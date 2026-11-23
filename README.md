@@ -1,0 +1,30 @@
+# tandem
+
+A shared browser for me and my agents.
+
+## The problem
+
+Coding agents get their own hidden browsers. I can't see what they're doing, they can't get past logins, and I can't step in when they get stuck.
+
+## The idea
+
+One browser, shared by me and my agents.
+
+- **Visible.** Every agent tab is in front of me, live.
+- **Shared sessions.** Log in once, every agent reuses it.
+- **Handoff.** An agent hits a CAPTCHA or 2FA, asks for me, I sort it, it carries on.
+- **Takeover.** I click into an agent's tab, the agent pauses.
+- **Ownership.** Each agent gets its own workspace. No fighting over tabs.
+- **Logged.** Every action recorded per agent.
+- **MCP native.** Any agent drives it through MCP.
+
+## How
+
+- **Shell:** Rust, Chromium via CEF for the tabs I use.
+- **Agent engine:** our own lightweight Rust engine. DOM, V8, network, accessibility tree. No pixels. Dozens of workers at once.
+- **Broker:** Rust core that owns tabs, locks, handoffs and the log.
+- **Escalation:** when the light engine breaks or needs a human, the task moves to a visible tab.
+
+## First milestone
+
+Load a real page in the agent engine, run its JS through V8, return an accessibility tree over MCP.
