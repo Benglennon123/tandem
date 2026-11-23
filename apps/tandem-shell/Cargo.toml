@@ -1,0 +1,18 @@
+[package]
+name = "tandem-shell"
+description = "The visible tandem browser: CEF tabs plus the broker. Stub."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+tandem-engine-cef.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

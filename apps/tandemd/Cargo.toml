@@ -1,0 +1,23 @@
+[package]
+name = "tandemd"
+description = "Headless tandem daemon: broker, light engine and MCP socket. No CEF."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+tandem-broker.workspace = true
+tandem-engine-lite.workspace = true
+tandem-session.workspace = true
+tandem-mcp.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "tandem-session"
+description = "Cookie and storage store shared by the light engine and the CEF profile."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

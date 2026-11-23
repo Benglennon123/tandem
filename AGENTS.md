@@ -1,0 +1,65 @@
+# Agent guide
+
+Conventions for agents working in this repo. Read `docs/architecture.md` first.
+
+## Layout
+
+- `crates/` holds libraries. `apps/` holds binaries.
+- `crates/tandem-core`: shared plain-data types. No I/O, no async.
+- `crates/tandem-engine`: engine traits only.
+- `crates/tandem-engine-lite`, `crates/tandem-engine-cef`: engine implementations.
+- `crates/tandem-session`: cookies and storage, shared by engines.
+- `crates/tandem-broker`: all tab state and policy.
+- `crates/tandem-mcp`: MCP tools. Thin layer over the broker.
+- `docs/adr/`: one record per significant decision.
+
+## Crate boundaries
+
+- Engines never depend on the broker. The broker never depends on a concrete engine.
+- Only apps wire concrete engines into the broker.
+- MCP tools hold no state. Put logic in the broker and call it.
+- Cookies and storage belong in `tandem-session`, never inside an engine.
+- New shared types go in `tandem-core` only if two or more crates need them.
+- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate.
+
+## Errors
+
+- Libraries: one `thiserror` enum per crate, named `<Crate>Error`. No `anyhow` in libraries.
+- Apps: `anyhow::Result` with `.context(...)` on fallible calls.
+- No `unwrap` or `expect` outside tests. Clippy enforces this.
+- An engine returns `EngineError::Unsupported` for things it cannot do. That signals escalation.
+
+## Logging
+
+- Use `tracing`. Never `println!` or `eprintln!`. Clippy enforces this.
+- Log with fields: `tracing::info!(%agent, %tab, "tab opened")`.
+- Apps set up `tracing-subscriber` and write to stderr. Stdout is reserved for MCP.
+
+## Tests
+
+- Unit tests sit in a `#[cfg(test)] mod tests` at the bottom of the file.
+- Cross-crate or end-to-end tests go in `crates/<name>/tests/`.
+- Async tests use `#[tokio::test]`.
+- Tests must not need network or CEF. V8 tests run only with `--features v8`.
+
+## Code style
+
+- `missing_docs` is on. Every public item gets a one-line doc comment.
+- Every crate starts with a `//!` module doc saying what it owns.
+- `unsafe` is denied workspace wide. If an engine crate needs it, allow it in that crate with a comment.
+
+## Before you finish
+
+Run `just ci`, or the same by hand:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+If you touched `tandem-engine-lite/src/js.rs`, also run `just check-v8`.
+
+## Docs
+
+Short sentences. Sentence case headings. No em dashes.
