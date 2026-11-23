@@ -1,0 +1,25 @@
+[package]
+name = "tandem-broker"
+description = "Owns tabs, sessions, agent workspaces, locks, handoff, takeover and the action log."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+tandem-engine.workspace = true
+tandem-session.workspace = true
+serde.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tandem-engine-lite.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,29 @@
+[package]
+name = "tandem-engine-lite"
+description = "Lightweight headless engine for agent workers: DOM, V8, network, accessibility tree. No layout or paint."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Embed V8 via rusty_v8. Off by default because the first build downloads a large static library.
+v8 = ["dep:v8"]
+
+[dependencies]
+tandem-core.workspace = true
+tandem-engine.workspace = true
+tandem-session.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+v8 = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true
