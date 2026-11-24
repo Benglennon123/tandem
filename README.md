@@ -28,3 +28,21 @@ One browser, shared by me and my agents.
 ## First milestone
 
 Load a real page in the agent engine, run its JS through V8, return an accessibility tree over MCP.
+
+## Layout
+
+- `crates/`: libraries. Core types, broker, engine trait, light engine, CEF engine, session store, MCP server.
+- `apps/`: binaries. `tandemd` (headless daemon), `tandem-shell` (visible browser), `tandem-mcp-stdio` (stdio bridge).
+- `docs/`: [architecture](docs/architecture.md) and [decision records](docs/adr/).
+
+## Dev
+
+Needs stable Rust. [just](https://github.com/casey/just) is optional.
+
+```sh
+just ci          # fmt check, clippy, tests
+just run         # start tandemd on the default socket
+just check-v8    # build the light engine with V8
+```
+
+Point an agent at `tandem-mcp-stdio` as its MCP server command.
