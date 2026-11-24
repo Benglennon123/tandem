@@ -1,0 +1,27 @@
+[package]
+name = "tandem-mcp"
+description = "MCP server for tandem, built on rmcp, served over a local Unix socket."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+tandem-broker.workspace = true
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tandem-engine-lite.workspace = true
+tandem-session.workspace = true
+
+[lints]
+workspace = true

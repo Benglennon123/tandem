@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/*"]
+default-members = ["crates/*", "apps/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "UNLICENSED"
+repository = "https://github.com/Benglennon123/tandem"
+publish = false
+
+[workspace.dependencies]
+# Internal crates.
+tandem-core = { path = "crates/tandem-core" }
+tandem-broker = { path = "crates/tandem-broker" }
+tandem-engine = { path = "crates/tandem-engine" }
+tandem-engine-lite = { path = "crates/tandem-engine-lite" }
+tandem-engine-cef = { path = "crates/tandem-engine-cef" }
+tandem-session = { path = "crates/tandem-session" }
+tandem-mcp = { path = "crates/tandem-mcp" }
+
+# Errors and logging.
+anyhow = "1.0.105"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# Async.
+async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "io-util", "io-std", "sync", "signal"] }
+
+# Data.
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+schemars = { version = "1.2.3", features = ["uuid1", "url2"] }
+url = { version = "2.5.9", features = ["serde"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+
+# MCP.
+rmcp = { version = "3.11.0", default-features = false, features = ["server", "macros"] }
+
+# Engine (light). Pinned here so milestone work picks one version.
+html5ever = "0.40.1"
+v8 = "152.2.0"
+
+# Apps.
+clap = { version = "4.6.9", features = ["derive"] }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+
+[profile.dev.package."*"]
+opt-level = 1
