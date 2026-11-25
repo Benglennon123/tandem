@@ -5,7 +5,7 @@
 //! collapsible. A space has one active tab. Closed tabs go on a stack so they
 //! can be reopened in place.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use tandem_core::{Control, TabId};
 
@@ -54,6 +54,8 @@ pub struct Tab {
     pub nav: NavState,
     /// The owning agent, for tabs an agent opened.
     pub agent: Option<AgentTab>,
+    /// The site's icon as PNG bytes, once the page reports one.
+    pub favicon: Option<Arc<[u8]>>,
 }
 
 impl Tab {
@@ -66,6 +68,7 @@ impl Tab {
             title: title.into(),
             nav: NavState::default(),
             agent: None,
+            favicon: None,
         }
     }
 
@@ -122,6 +125,13 @@ impl Tab {
             .find(|c| c.is_alphanumeric())
             .map_or('•', |c| c.to_uppercase().next().unwrap_or(c))
     }
+}
+
+/// Host of a URL, if it has one. Used to tell when a tab moves to another site.
+fn host_of(url: &str) -> Option<String> {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
 }
 
 /// The groups a space sorts its tabs into, top to bottom in the sidebar.
@@ -624,6 +634,9 @@ impl Browser {
     pub fn navigate(&mut self, tab: TabId, url: impl Into<String>) -> Result<(), UiMacError> {
         let url = url.into();
         let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        if host_of(&t.url) != host_of(&url) {
+            t.favicon = None;
+        }
         t.url.clone_from(&url);
         t.title.clear();
         self.record_typed(url);
@@ -631,10 +644,22 @@ impl Browser {
     }
 
     /// Sets a tab's URL as the page reports it, after a link or redirect.
-    /// Keeps the title and does not count as typed.
+    /// Keeps the title and does not count as typed. Drops the favicon when the
+    /// site changes, so another site's icon never shows.
     pub fn set_url(&mut self, tab: TabId, url: impl Into<String>) -> Result<(), UiMacError> {
         let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
-        t.url = url.into();
+        let url = url.into();
+        if host_of(&t.url) != host_of(&url) {
+            t.favicon = None;
+        }
+        t.url = url;
+        Ok(())
+    }
+
+    /// Sets a tab's favicon as PNG bytes, or clears it with `None`.
+    pub fn set_favicon(&mut self, tab: TabId, png: Option<Arc<[u8]>>) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.favicon = png;
         Ok(())
     }
 
@@ -872,5 +897,17 @@ mod tests {
         );
         assert_eq!(t.as_ref().map(|t| t.title.as_str()), Some("A"));
         assert!(b.typed_urls().is_empty());
+    }
+
+    #[test]
+    fn favicon_survives_same_site_moves_only() {
+        let mut b = Browser::new("Personal");
+        let tab = b.open_tab("https://a.example/", "A");
+        let icon: Arc<[u8]> = Arc::from(&[1u8, 2, 3][..]);
+        b.set_favicon(tab, Some(icon.clone())).ok();
+        b.set_url(tab, "https://a.example/next").ok();
+        assert_eq!(b.tab(tab).and_then(|t| t.favicon.clone()), Some(icon));
+        b.set_url(tab, "https://b.example/").ok();
+        assert_eq!(b.tab(tab).and_then(|t| t.favicon.clone()), None);
     }
 }
