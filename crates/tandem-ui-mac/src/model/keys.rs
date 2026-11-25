@@ -1,0 +1,248 @@
+//! Chrome commands and their keyboard shortcuts.
+//!
+//! The AppKit layer builds the menu bar from [`shortcuts`], so every shortcut is
+//! also discoverable in a menu. Menu items carry a command as an integer tag.
+
+/// Something the human can ask the chrome to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Command {
+    /// Open the command bar to make a new tab.
+    NewTab,
+    /// Open the command bar on the current URL.
+    EditUrl,
+    /// Close the active tab.
+    CloseTab,
+    /// Reopen the last closed tab.
+    ReopenClosedTab,
+    /// Show the tab at a 1-based position. 9 is the last tab.
+    SelectTab(u8),
+    /// Show the next tab.
+    NextTab,
+    /// Show the previous tab.
+    PreviousTab,
+    /// Pin or unpin the active tab.
+    TogglePin,
+    /// Show the space at a 1-based position.
+    SelectSpace(u8),
+    /// Show the next space.
+    NextSpace,
+    /// Show the previous space.
+    PreviousSpace,
+    /// Switch between the full sidebar and compact mode.
+    ToggleCompact,
+}
+
+impl Command {
+    /// Encodes the command as a menu item tag.
+    #[must_use]
+    pub fn tag(self) -> isize {
+        match self {
+            Self::NewTab => 1,
+            Self::EditUrl => 2,
+            Self::CloseTab => 3,
+            Self::ReopenClosedTab => 4,
+            Self::NextTab => 5,
+            Self::PreviousTab => 6,
+            Self::TogglePin => 7,
+            Self::NextSpace => 8,
+            Self::PreviousSpace => 9,
+            Self::ToggleCompact => 10,
+            Self::SelectTab(n) => 100 + isize::from(n),
+            Self::SelectSpace(n) => 200 + isize::from(n),
+        }
+    }
+
+    /// Decodes a menu item tag.
+    #[must_use]
+    pub fn from_tag(tag: isize) -> Option<Self> {
+        Some(match tag {
+            1 => Self::NewTab,
+            2 => Self::EditUrl,
+            3 => Self::CloseTab,
+            4 => Self::ReopenClosedTab,
+            5 => Self::NextTab,
+            6 => Self::PreviousTab,
+            7 => Self::TogglePin,
+            8 => Self::NextSpace,
+            9 => Self::PreviousSpace,
+            10 => Self::ToggleCompact,
+            101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
+            201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
+            _ => return None,
+        })
+    }
+}
+
+/// Modifier keys held with a shortcut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Modifiers {
+    /// Command key.
+    pub command: bool,
+    /// Shift key.
+    pub shift: bool,
+    /// Control key.
+    pub control: bool,
+    /// Option key.
+    pub option: bool,
+}
+
+impl Modifiers {
+    /// Command alone.
+    pub const CMD: Self = Self {
+        command: true,
+        shift: false,
+        control: false,
+        option: false,
+    };
+    /// Command and Shift.
+    pub const CMD_SHIFT: Self = Self {
+        command: true,
+        shift: true,
+        control: false,
+        option: false,
+    };
+    /// Control alone.
+    pub const CTRL: Self = Self {
+        command: false,
+        shift: false,
+        control: true,
+        option: false,
+    };
+    /// Control and Shift.
+    pub const CTRL_SHIFT: Self = Self {
+        command: false,
+        shift: true,
+        control: true,
+        option: false,
+    };
+}
+
+/// Which menu a shortcut appears in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MenuGroup {
+    /// File menu: tab lifecycle.
+    File,
+    /// View menu: sidebar and command bar.
+    View,
+    /// Tab menu: moving between tabs.
+    Tab,
+    /// Spaces menu.
+    Spaces,
+}
+
+/// The Tab key, as AppKit spells it in key equivalents.
+pub const TAB_KEY: &str = "\t";
+
+/// One shortcut and the menu item that carries it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shortcut {
+    /// What it does.
+    pub command: Command,
+    /// Key equivalent, lowercase.
+    pub key: String,
+    /// Modifiers held with the key.
+    pub modifiers: Modifiers,
+    /// Menu item title.
+    pub title: String,
+    /// Menu it appears in.
+    pub group: MenuGroup,
+}
+
+fn shortcut(command: Command, key: &str, modifiers: Modifiers, title: &str, group: MenuGroup) -> Shortcut {
+    Shortcut {
+        command,
+        key: key.to_owned(),
+        modifiers,
+        title: title.to_owned(),
+        group,
+    }
+}
+
+/// Every chrome shortcut, in menu order.
+#[must_use]
+pub fn shortcuts() -> Vec<Shortcut> {
+    use Command as C;
+    use MenuGroup as G;
+    use Modifiers as M;
+    let mut all = vec![
+        shortcut(C::NewTab, "t", M::CMD, "New Tab", G::File),
+        shortcut(C::EditUrl, "l", M::CMD, "Open Location", G::File),
+        shortcut(C::CloseTab, "w", M::CMD, "Close Tab", G::File),
+        shortcut(C::ReopenClosedTab, "t", M::CMD_SHIFT, "Reopen Closed Tab", G::File),
+        shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),
+        shortcut(C::PreviousTab, TAB_KEY, M::CTRL_SHIFT, "Previous Tab", G::Tab),
+        shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
+    ];
+    for n in 1..=9u8 {
+        let title = if n == 9 {
+            "Last Tab".to_owned()
+        } else {
+            format!("Tab {n}")
+        };
+        all.push(Shortcut {
+            command: C::SelectTab(n),
+            key: n.to_string(),
+            modifiers: M::CMD,
+            title,
+            group: G::Tab,
+        });
+    }
+    all.push(shortcut(C::NextSpace, "]", M::CMD_SHIFT, "Next Space", G::Spaces));
+    all.push(shortcut(C::PreviousSpace, "[", M::CMD_SHIFT, "Previous Space", G::Spaces));
+    for n in 1..=9u8 {
+        all.push(Shortcut {
+            command: C::SelectSpace(n),
+            key: n.to_string(),
+            modifiers: M::CTRL,
+            title: format!("Space {n}"),
+            group: G::Spaces,
+        });
+    }
+    all
+}
+
+/// Finds the command bound to a key and modifiers.
+#[must_use]
+pub fn lookup(key: &str, modifiers: Modifiers) -> Option<Command> {
+    shortcuts()
+        .into_iter()
+        .find(|s| s.modifiers == modifiers && s.key.eq_ignore_ascii_case(key))
+        .map(|s| s.command)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn no_two_shortcuts_share_a_key() {
+        let all = shortcuts();
+        let unique: HashSet<_> = all.iter().map(|s| (s.key.clone(), s.modifiers)).collect();
+        assert_eq!(unique.len(), all.len());
+    }
+
+    #[test]
+    fn tags_round_trip() {
+        for s in shortcuts() {
+            assert_eq!(Command::from_tag(s.command.tag()), Some(s.command));
+        }
+        assert_eq!(Command::from_tag(0), None);
+        assert_eq!(Command::from_tag(110), None);
+    }
+
+    #[test]
+    fn standard_bindings() {
+        assert_eq!(lookup("t", Modifiers::CMD), Some(Command::NewTab));
+        assert_eq!(lookup("l", Modifiers::CMD), Some(Command::EditUrl));
+        assert_eq!(lookup("w", Modifiers::CMD), Some(Command::CloseTab));
+        assert_eq!(lookup("T", Modifiers::CMD_SHIFT), Some(Command::ReopenClosedTab));
+        assert_eq!(lookup("s", Modifiers::CMD), Some(Command::ToggleCompact));
+        assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::NextTab));
+        assert_eq!(lookup("3", Modifiers::CMD), Some(Command::SelectTab(3)));
+        assert_eq!(lookup("3", Modifiers::CTRL), Some(Command::SelectSpace(3)));
+        assert_eq!(lookup("x", Modifiers::CMD), None);
+    }
+}
