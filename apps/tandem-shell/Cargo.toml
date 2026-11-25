@@ -1,18 +1,37 @@
 [package]
 name = "tandem-shell"
-description = "The visible tandem browser: CEF tabs plus the broker. Stub."
+description = "The visible tandem browser: CEF tabs plus the broker."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# Embed Chromium. Without it the shell only logs that CEF is not built.
+cef = ["tandem-engine-cef/cef", "dep:tokio", "dep:url"]
+
+[[bin]]
+name = "tandem-shell"
+path = "src/main.rs"
+
+# CEF subprocesses (renderer, GPU, utility). `just shell` copies it into the app bundle
+# as the `tandem-shell Helper*.app` executables.
+[[bin]]
+name = "tandem-shell-helper"
+path = "src/bin/helper.rs"
+required-features = ["cef"]
+
 [dependencies]
 tandem-core.workspace = true
+tandem-engine.workspace = true
 tandem-engine-cef.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+tokio = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 
 [lints]
 workspace = true

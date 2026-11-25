@@ -1,18 +1,118 @@
 //! `tandem-shell`: the visible browser the human uses.
 //!
-//! Stub. The real shell will embed Chromium through `tandem-engine-cef`, host the broker
-//! in-process, show every agent tab live, and report human input on agent tabs to the
-//! broker as takeover events. Until then, use `tandemd` for headless work.
+//! With the `cef` feature it starts Chromium, opens one window and loads the URL given
+//! as the first argument (default <https://example.com>). The app quits when the window
+//! closes. On macOS run it from the app bundle built by `just shell`.
+//!
+//! Later the shell will host the broker in-process, show every agent tab live, and
+//! report human input on agent tabs to the broker as takeover events.
 
 use tracing_subscriber::EnvFilter;
+
+/// Loaded when no URL is given on the command line.
+#[cfg(feature = "cef")]
+const DEFAULT_URL: &str = "https://example.com";
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
+    run()
+}
 
+#[cfg(not(feature = "cef"))]
+fn run() -> anyhow::Result<()> {
     let _engine = tandem_engine_cef::CefEngine::new();
-    tracing::warn!("tandem-shell is a stub. CEF is not wired in yet. Run tandemd instead.");
+    tracing::warn!("tandem-shell was built without the `cef` feature. Use `just shell`.");
     Ok(())
+}
+
+#[cfg(feature = "cef")]
+fn run() -> anyhow::Result<()> {
+    use anyhow::Context as _;
+
+    // CEF passes its own `--switches` to the browser process. The URL is the first
+    // argument that is not one of them.
+    let arg = std::env::args()
+        .skip(1)
+        .find(|a| !a.starts_with('-'))
+        .unwrap_or_else(|| DEFAULT_URL.to_owned());
+    let url = url::Url::parse(&arg).with_context(|| format!("invalid url: {arg}"))?;
+
+    let cache = cache_dir()?;
+    std::fs::create_dir_all(&cache)
+        .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
+    tracing::info!(cache = %cache.display(), "cef profile");
+
+    tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        // CEF calls this on its UI thread, which must not block. Drive pages from a
+        // separate thread with its own async runtime.
+        let spawned = std::thread::Builder::new()
+            .name("tandem-shell-pages".to_owned())
+            .spawn(move || {
+                if let Err(error) = open_window(engine, url) {
+                    tracing::error!(error = %format!("{error:#}"), "could not open the window");
+                    tandem_engine_cef::runtime::request_quit();
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::error!(%error, "could not spawn the page thread");
+            tandem_engine_cef::runtime::request_quit();
+        }
+    })
+    .context("cef runtime failed")?;
+    tracing::info!("tandem-shell exited cleanly");
+    Ok(())
+}
+
+/// CEF's profile directory. `TANDEM_CEF_CACHE` overrides the default.
+#[cfg(feature = "cef")]
+fn cache_dir() -> anyhow::Result<std::path::PathBuf> {
+    use anyhow::Context as _;
+
+    if let Some(dir) = std::env::var_os("TANDEM_CEF_CACHE") {
+        return Ok(dir.into());
+    }
+    let home = std::env::var_os("HOME").context("HOME is not set")?;
+    let base = std::path::PathBuf::from(home);
+    Ok(if cfg!(target_os = "macos") {
+        base.join("Library/Application Support/tandem/cef")
+    } else {
+        base.join(".local/share/tandem/cef")
+    })
+}
+
+/// Opens one window, loads `url`, and waits until the human closes it or presses Ctrl+C.
+#[cfg(feature = "cef")]
+fn open_window(engine: tandem_engine_cef::CefEngine, url: url::Url) -> anyhow::Result<()> {
+    use anyhow::Context as _;
+    use tandem_engine::Page as _;
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context("building the page runtime")?;
+    rt.block_on(async move {
+        let mut page = engine
+            .open(tandem_core::SessionId::new())
+            .await
+            .context("opening a cef page")?;
+        tracing::info!(%url, "loading");
+        if let Err(error) = page.navigate(&url).await {
+            // Chromium shows its own error page. Keep the window open.
+            tracing::warn!(%error, "navigation failed");
+        } else if let Some(landed) = page.url() {
+            tracing::info!(url = %landed, "loaded");
+        }
+        tokio::select! {
+            () = page.closed() => {}
+            _ = tokio::signal::ctrl_c() => {
+                tracing::info!("ctrl+c. closing windows");
+                tandem_engine_cef::runtime::request_quit();
+                page.closed().await;
+            }
+        }
+        anyhow::Ok(())
+    })
 }
