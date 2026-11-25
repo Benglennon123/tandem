@@ -1,1 +1,114 @@
-//! AppKit layer.
+//! The AppKit layer. macOS only.
+//!
+//! [`BrowserChrome`] builds the window, sidebar, command bar and menu from a
+//! [`Browser`] model, and shows each tab's page through a [`ContentSource`].
+//!
+//! This crate does not create `NSApplication`. The app does, so the CEF shell
+//! can install its own `NSApplication` subclass first (see ADR 0002).
+
+// AppKit is an Objective-C API. objc2 marks class definitions, message sends and
+// some framework calls `unsafe`, so this module, and only this module, allows it.
+// Each `unsafe` block says why it is sound.
+#![allow(unsafe_code)]
+
+mod content;
+mod controller;
+mod menu;
+mod style;
+mod views;
+
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2_app_kit::{
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSApplication, NSWindow,
+};
+use tandem_core::TabId;
+
+pub use self::content::{ContentSource, PlaceholderContent};
+use self::controller::ChromeController;
+use crate::model::{Browser, Command};
+
+/// The browser window and everything drawn around page content.
+///
+/// Keep it alive while the window is open: menu items and views point at it weakly.
+pub struct BrowserChrome {
+    controller: Retained<ChromeController>,
+}
+
+impl BrowserChrome {
+    /// Builds the window for a browser model. Call on the main thread after
+    /// `NSApplication` exists. The window is not shown until [`BrowserChrome::show`].
+    #[must_use]
+    pub fn new(mtm: MainThreadMarker, browser: Browser, content: Box<dyn ContentSource>) -> Self {
+        Self {
+            controller: ChromeController::new(mtm, browser, content),
+        }
+    }
+
+    /// The window.
+    #[must_use]
+    pub fn window(&self) -> Option<Retained<NSWindow>> {
+        self.controller.with_state(|s| s.window())
+    }
+
+    /// Shows the window and makes it key.
+    pub fn show(&self) {
+        if let Some(window) = self.window() {
+            window.makeKeyAndOrderFront(None);
+        }
+    }
+
+    /// Installs the menu bar with every chrome shortcut.
+    pub fn install_menu(&self, app: &NSApplication) {
+        let mtm = MainThreadMarker::from(app);
+        app.setMainMenu(Some(&menu::main_menu(mtm, &self.controller)));
+    }
+
+    /// Runs a command, exactly as its shortcut would.
+    pub fn perform(&self, command: Command) {
+        self.controller.perform(command);
+    }
+
+    /// Quits the app when the window closes. Off by default.
+    pub fn set_quit_on_close(&self, quit: bool) {
+        self.controller.with_state(|s| s.set_quit_on_close(quit));
+    }
+
+    /// Sets a tab's title, as its page reports it.
+    pub fn set_tab_title(&self, tab: TabId, title: &str) {
+        self.controller.with_state(|s| s.set_tab_title(tab, title));
+    }
+
+    /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
+    pub fn set_sidebar_peek(&self, peek: bool) {
+        self.controller.with_state(|s| s.set_peek(peek));
+    }
+
+    /// Types into the open command bar, replacing its input.
+    pub fn set_command_query(&self, query: &str) {
+        self.controller.with_state(|s| s.set_command_query(query));
+    }
+
+    /// Forces light or dark mode for the window. `None` follows the system.
+    pub fn set_dark_mode(&self, dark: Option<bool>) {
+        if let Some(window) = self.window() {
+            // SAFETY: reading immutable framework constants.
+            let name = dark.map(|d| unsafe {
+                if d {
+                    NSAppearanceNameDarkAqua
+                } else {
+                    NSAppearanceNameAqua
+                }
+            });
+            let appearance = name.and_then(NSAppearance::appearanceNamed);
+            window.setAppearance(appearance.as_deref());
+        }
+    }
+
+    /// A copy of the current browser model.
+    #[must_use]
+    pub fn browser(&self) -> Option<Browser> {
+        self.controller.with_state(|s| s.browser().clone())
+    }
+}

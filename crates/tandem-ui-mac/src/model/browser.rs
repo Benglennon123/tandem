@@ -47,7 +47,10 @@ impl Tab {
     pub fn host(&self) -> String {
         url::Url::parse(&self.url)
             .ok()
-            .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_owned()))
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_owned())
+            })
             .unwrap_or_else(|| self.url.clone())
     }
 
@@ -318,7 +321,9 @@ impl Browser {
 
     /// Shows a tab. Switches to its space if needed.
     pub fn activate(&mut self, tab: TabId) -> Result<(), UiMacError> {
-        let index = self.space_index_of(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
         self.active_space = index;
         self.spaces[index].active = Some(tab);
         Ok(())
@@ -359,7 +364,9 @@ impl Browser {
 
     /// Closes a tab. The tab below it becomes active, or the one above if it was last.
     pub fn close(&mut self, tab: TabId) -> Result<(), UiMacError> {
-        let index = self.space_index_of(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
         let space = &mut self.spaces[index];
         let pos = space
             .ordered()
@@ -411,7 +418,9 @@ impl Browser {
 
     /// Pins or unpins a tab. Pinned tabs join the end of the grid. Unpinned tabs go to the top of the list.
     pub fn set_pinned(&mut self, tab: TabId, pinned: bool) -> Result<(), UiMacError> {
-        let index = self.space_index_of(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
         let space = &mut self.spaces[index];
         let (section, _) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
         let target = if pinned {
@@ -432,7 +441,9 @@ impl Browser {
 
     /// Moves a tab within its section. The index is clamped to the section.
     pub fn move_tab(&mut self, tab: TabId, to: usize) -> Result<(), UiMacError> {
-        let index = self.space_index_of(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
         let space = &mut self.spaces[index];
         let (section, from) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
         let list = space.section_mut(section);

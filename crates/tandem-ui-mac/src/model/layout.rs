@@ -445,7 +445,10 @@ mod tests {
         let (b, ids) = space(0, 3);
         let l = layout_space(b.active_space(), 240.0);
         let last = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
-        assert_eq!(l.drop_index(Section::Tabs, 50.0, last.max_y() + 40.0), Some(2));
+        assert_eq!(
+            l.drop_index(Section::Tabs, 50.0, last.max_y() + 40.0),
+            Some(2)
+        );
         assert_eq!(l.drop_index(Section::Tabs, 50.0, 0.0), Some(0));
         assert_eq!(l.drop_index(Section::Pinned, 50.0, 0.0), None);
     }

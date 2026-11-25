@@ -1,0 +1,152 @@
+//! The content seam: how page views get into the chrome.
+//!
+//! The chrome owns a rounded content area. For the active tab it asks a
+//! [`ContentSource`] for an `NSView`, sizes it to fill the area and keeps it
+//! until the tab closes. Any `NSView` works. [`PlaceholderContent`] draws the
+//! tab's title and URL. The CEF engine will supply a view that hosts a
+//! Chromium browser instead.
+
+use std::collections::HashMap;
+
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSTextField, NSView};
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+use tandem_core::TabId;
+
+use super::style::{Weight, center_text, label, set_text};
+use super::views::{Fill, Surface};
+use crate::model::Tab;
+
+/// Supplies the view that shows each tab's page.
+///
+/// Calls arrive on the main thread while the chrome is updating. Do not call
+/// back into [`super::BrowserChrome`] from inside them. Post the update instead.
+pub trait ContentSource {
+    /// Returns the view for a tab. Called once, when the tab is first shown.
+    /// The chrome sets its frame and autoresizing mask.
+    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView>;
+
+    /// The human loaded a new URL in an existing tab from the command bar.
+    fn navigate(&mut self, _tab: &Tab) {}
+
+    /// The tab closed. Drop its page. A reopened tab asks for a new view.
+    fn tab_closed(&mut self, _tab: TabId) {}
+}
+
+struct Placeholder {
+    title: Retained<NSTextField>,
+    url: Retained<NSTextField>,
+}
+
+/// A stand-in page: the tab's title and URL on a plain background.
+#[derive(Default)]
+pub struct PlaceholderContent {
+    pages: HashMap<TabId, Placeholder>,
+}
+
+impl PlaceholderContent {
+    /// Creates an empty placeholder source.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Size the placeholder is built at. Autoresizing keeps the text centred at any size.
+const BUILD_SIZE: (f64, f64) = (800.0, 600.0);
+
+fn centered(view: &NSView, y: f64, height: f64) {
+    let width = 640.0;
+    view.setFrame(NSRect::new(
+        NSPoint::new((BUILD_SIZE.0 - width) / 2.0, y),
+        NSSize::new(width, height),
+    ));
+    view.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewMinXMargin
+            | NSAutoresizingMaskOptions::ViewMaxXMargin
+            | NSAutoresizingMaskOptions::ViewMinYMargin
+            | NSAutoresizingMaskOptions::ViewMaxYMargin,
+    );
+}
+
+impl ContentSource for PlaceholderContent {
+    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView> {
+        let page = Surface::new(mtm, Fill::Page, 0.0);
+        page.setFrame(NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(BUILD_SIZE.0, BUILD_SIZE.1),
+        ));
+
+        let mid = BUILD_SIZE.1 / 2.0;
+        let badge = Surface::new(mtm, Fill::Badge, 14.0);
+        badge.setFrame(NSRect::new(
+            NSPoint::new((BUILD_SIZE.0 - 56.0) / 2.0, mid - 96.0),
+            NSSize::new(56.0, 56.0),
+        ));
+        badge.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewMinXMargin
+                | NSAutoresizingMaskOptions::ViewMaxXMargin
+                | NSAutoresizingMaskOptions::ViewMinYMargin
+                | NSAutoresizingMaskOptions::ViewMaxYMargin,
+        );
+        let letter = label(
+            mtm,
+            &tab.badge().to_string(),
+            24.0,
+            Weight::Semibold,
+            &NSColor::secondaryLabelColor(),
+        );
+        center_text(&letter);
+        super::style::place_label(&letter, 0.0, 56.0, 56.0);
+        badge.addSubview(&letter);
+        page.addSubview(&badge);
+
+        let title = label(
+            mtm,
+            &tab.display_title(),
+            22.0,
+            Weight::Semibold,
+            &NSColor::labelColor(),
+        );
+        center_text(&title);
+        centered(&title, mid - 24.0, 30.0);
+        page.addSubview(&title);
+
+        let url = label(
+            mtm,
+            &tab.url,
+            13.0,
+            Weight::Regular,
+            &NSColor::secondaryLabelColor(),
+        );
+        center_text(&url);
+        centered(&url, mid + 12.0, 18.0);
+        page.addSubview(&url);
+
+        let hint = label(
+            mtm,
+            "Placeholder page. The CEF browser view plugs in here.",
+            11.0,
+            Weight::Regular,
+            &NSColor::tertiaryLabelColor(),
+        );
+        center_text(&hint);
+        centered(&hint, mid + 44.0, 16.0);
+        page.addSubview(&hint);
+
+        self.pages.insert(tab.id, Placeholder { title, url });
+        Retained::into_super(page)
+    }
+
+    fn navigate(&mut self, tab: &Tab) {
+        if let Some(p) = self.pages.get(&tab.id) {
+            set_text(&p.title, &tab.display_title());
+            set_text(&p.url, &tab.url);
+        }
+    }
+
+    fn tab_closed(&mut self, tab: TabId) {
+        self.pages.remove(&tab);
+    }
+}

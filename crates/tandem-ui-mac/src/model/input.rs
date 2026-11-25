@@ -6,7 +6,15 @@ use url::Url;
 pub const SEARCH_URL: &str = "https://duckduckgo.com/";
 
 /// Schemes accepted as typed, without adding `https://`.
-const SCHEMES: &[&str] = &["http", "https", "file", "about", "data", "mailto", "view-source"];
+const SCHEMES: &[&str] = &[
+    "http",
+    "https",
+    "file",
+    "about",
+    "data",
+    "mailto",
+    "view-source",
+];
 
 /// What typed input turned into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +99,10 @@ mod tests {
 
     #[test]
     fn full_urls_pass_through() {
-        assert_eq!(url("https://example.com/a?b=1"), "https://example.com/a?b=1");
+        assert_eq!(
+            url("https://example.com/a?b=1"),
+            "https://example.com/a?b=1"
+        );
         assert_eq!(url("about:blank"), "about:blank");
     }
 
