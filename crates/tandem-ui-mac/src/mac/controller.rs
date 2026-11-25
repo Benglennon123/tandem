@@ -8,19 +8,22 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
+};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSControl,
-    NSControlSize, NSControlTextEditingDelegate, NSFocusRingType, NSImageView, NSMenuItem,
-    NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate, NSTextView,
-    NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask,
-    NSWindowTitleVisibility,
+    NSControlSize, NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling,
+    NSImageView, NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField,
+    NSTextFieldDelegate, NSTextView, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
+    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
-use objc2_foundation::{NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{NSData, NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_core::{Control, TabId};
 
 use super::content::ContentSource;
@@ -49,7 +52,7 @@ const RUBBER_BAND: f64 = 0.25;
 /// Corner radius of the command bar.
 const COMMAND_RADIUS: f64 = 14.0;
 
-/// Size of the stand-in favicon in a tab row.
+/// Size of the favicon, or its stand-in, in a tab row.
 const ROW_BADGE: f64 = 16.0;
 /// Size of a tab row's close button.
 const CLOSE_BUTTON: f64 = 20.0;
@@ -73,6 +76,8 @@ struct RowViews {
     root: Retained<Surface>,
     badge: Option<Retained<Surface>>,
     letter: Option<Retained<NSTextField>>,
+    /// Tab rows only: the site's favicon, and the bytes it shows now.
+    favicon: Option<(Retained<NSImageView>, ShownFavicon)>,
     title: Option<Retained<NSTextField>>,
     close: Option<Retained<Surface>>,
     spinner: Option<Retained<NSProgressIndicator>>,
@@ -83,6 +88,29 @@ struct RowViews {
     /// Group headers only: the fold chevron and the tab count.
     chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
     count: Option<Retained<NSTextField>>,
+}
+
+/// The PNG bytes a favicon view shows now, so it is only decoded again on change.
+type ShownFavicon = RefCell<Option<Arc<[u8]>>>;
+
+/// Shows `png` in a tab row's favicon view, decoding it only when it changes.
+/// Returns true when the view shows an image.
+fn show_favicon(view: &NSImageView, shown: &ShownFavicon, png: Option<&Arc<[u8]>>) -> bool {
+    let same = match (shown.borrow().as_ref(), png) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    if !same {
+        let image = png.and_then(|bytes| {
+            let data = NSData::with_bytes(bytes);
+            NSImage::initWithData(NSImage::alloc(), &data)
+        });
+        view.setImage(image.as_deref());
+        view.setHidden(image.is_none());
+        shown.replace(png.cloned());
+    }
+    !view.isHidden()
 }
 
 /// Views for one space's page in the sidebar.
@@ -310,6 +338,17 @@ impl State {
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
         if self.browser.set_url(tab, url).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Sets a tab's favicon from PNG bytes, as the page reports it.
+    pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
+        let same = self
+            .browser
+            .tab(tab)
+            .is_some_and(|t| t.favicon.as_deref() == Some(png.as_slice()));
+        if !same && self.browser.set_favicon(tab, Some(png.into())).is_ok() {
             self.render(0.0);
         }
     }
@@ -1057,7 +1096,12 @@ impl State {
                 if let Some(t) = &row.title {
                     set_text(t, &title);
                 }
+                let icon = row
+                    .favicon
+                    .as_ref()
+                    .is_some_and(|(view, shown)| show_favicon(view, shown, tab.favicon.as_ref()));
                 if let Some(letter) = &row.letter {
+                    letter.setHidden(icon);
                     set_text(letter, &tab.badge().to_string());
                     // Agent tabs wear an inverted badge, so they read apart at a glance.
                     let agent = tab.agent.is_some();
@@ -1068,7 +1112,12 @@ impl State {
                     };
                     letter.setTextColor(Some(&ink));
                     if let Some(badge) = &row.badge {
-                        badge.set_fill(if agent { Fill::AgentBadge } else { Fill::Badge });
+                        let fill = match (icon, agent) {
+                            (true, _) => Fill::Clear,
+                            (false, true) => Fill::AgentBadge,
+                            (false, false) => Fill::Badge,
+                        };
+                        badge.set_fill(fill);
                     }
                 }
                 if let Some(status) = &row.status {
@@ -1515,6 +1564,7 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
                 root,
                 badge: None,
                 letter: None,
+                favicon: None,
                 title: None,
                 close: None,
                 spinner: None,
@@ -1536,6 +1586,13 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
             center_text(&letter);
             place_label(&letter, 0.0, size, size);
             badge.addSubview(&letter);
+            let favicon = NSImageView::initWithFrame(
+                NSImageView::alloc(mtm),
+                ns_rect(Rect::new(0.0, 0.0, size, size)),
+            );
+            favicon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+            favicon.setHidden(true);
+            badge.addSubview(&favicon);
             root.addSubview(&badge);
 
             let spinner =
@@ -1594,6 +1651,7 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
                 root,
                 badge: Some(badge),
                 letter: Some(letter),
+                favicon: Some((favicon, RefCell::new(None))),
                 title: Some(title),
                 close: Some(close),
                 spinner: Some(spinner),
@@ -1635,6 +1693,7 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
                 root,
                 badge: None,
                 letter: None,
+                favicon: None,
                 title: None,
                 close: None,
                 spinner: None,
