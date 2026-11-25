@@ -4,10 +4,12 @@
 //! [`AgentId`] and forwards tool calls to the broker. Agents that only speak stdio use the
 //! `tandem-mcp-stdio` bridge, which pipes stdio to this socket.
 //!
-//! Tools live in [`server`]. The socket listener lives in [`serve_unix`].
+//! Tools live in [`server`]. The socket listener lives in [`serve_unix`]. Only one server
+//! may own a socket path. [`server_running`] tells a second process to stand down.
 
 pub mod server;
 
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -28,23 +30,48 @@ pub enum McpServeError {
         /// Underlying error.
         source: std::io::Error,
     },
+    /// Another tandem process already serves MCP on this socket.
+    #[error("another tandem is already serving mcp at {0}")]
+    AlreadyRunning(String),
+}
+
+/// Whether a live MCP server answers on `path`.
+///
+/// A socket file with nothing listening is stale and returns `false`.
+#[must_use]
+pub fn server_running(path: &Path) -> bool {
+    std::os::unix::net::UnixStream::connect(path).is_ok()
 }
 
 /// Listens on `path` and serves one MCP session per connection, until the task is dropped.
 ///
-/// A stale socket file at `path` is removed first.
+/// Creates the parent directory if needed, readable only by the current user. A stale
+/// socket file at `path` is removed first. A live one is left alone.
 ///
 /// # Errors
-/// Returns [`McpServeError::Socket`] if the socket cannot be bound or accept fails.
+/// Returns [`McpServeError::AlreadyRunning`] if another server answers on `path`, and
+/// [`McpServeError::Socket`] if the socket cannot be bound or accept fails.
 pub async fn serve_unix(path: &Path, broker: Arc<Broker>) -> Result<(), McpServeError> {
     let socket_err = |source| McpServeError::Socket {
         path: path.display().to_string(),
         source,
     };
+    if server_running(path) {
+        return Err(McpServeError::AlreadyRunning(path.display().to_string()));
+    }
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty())
+        && !dir.exists()
+    {
+        std::fs::create_dir_all(dir).map_err(socket_err)?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(socket_err)?;
+    }
     if path.exists() {
         std::fs::remove_file(path).map_err(socket_err)?;
     }
     let listener = UnixListener::bind(path).map_err(socket_err)?;
+    // Any local process that can open the socket can drive the browser. Keep it to us.
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(socket_err)?;
     tracing::info!(path = %path.display(), "mcp listening");
 
     loop {
@@ -63,5 +90,74 @@ pub async fn serve_unix(path: &Path, broker: Arc<Broker>) -> Result<(), McpServe
             }
             tracing::info!(%agent, "agent disconnected");
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tandem_session::SessionStore;
+
+    fn broker() -> Arc<Broker> {
+        Arc::new(Broker::new(Arc::new(SessionStore::new())))
+    }
+
+    #[tokio::test]
+    async fn live_socket_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tandem.sock");
+        let _live = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        assert!(server_running(&path));
+        let err = serve_unix(&path, broker()).await.unwrap_err();
+        assert!(matches!(err, McpServeError::AlreadyRunning(_)));
+        assert!(path.exists());
+    }
+
+    #[tokio::test]
+    async fn stale_socket_is_replaced_and_dir_is_private() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested/tandem.sock");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        assert!(path.exists());
+        assert!(!server_running(&path));
+
+        let task = tokio::spawn({
+            let path = path.clone();
+            async move { serve_unix(&path, broker()).await }
+        });
+        for _ in 0..100 {
+            if server_running(&path) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(server_running(&path));
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn missing_parent_dir_is_created_private() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fresh/tandem.sock");
+        let task = tokio::spawn({
+            let path = path.clone();
+            async move { serve_unix(&path, broker()).await }
+        });
+        for _ in 0..100 {
+            if server_running(&path) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let mode = std::fs::metadata(path.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o700);
+        task.abort();
     }
 }

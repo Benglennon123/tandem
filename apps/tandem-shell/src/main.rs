@@ -6,11 +6,17 @@
 //! CEF window. The app quits when the window closes. On macOS run it from the app
 //! bundle built by `just shell`.
 //!
-//! Later the shell will host the broker in-process, show every agent tab live, and
-//! report human input on agent tabs to the broker as takeover events.
+//! The shell also hosts the broker and the MCP server (see `agents`). Agents connect
+//! while the browser is open, through the socket or the `tandem-mcp` bridge that ships
+//! in the same app bundle. Only one shell runs per socket. A second launch exits.
+//!
+//! Later the shell will show every agent tab in the chrome and report human input on
+//! agent tabs to the broker as takeover events.
 
 use tracing_subscriber::EnvFilter;
 
+#[cfg(feature = "cef")]
+mod agents;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod chrome;
 
@@ -45,23 +51,32 @@ fn run() -> anyhow::Result<()> {
         .unwrap_or_else(|| DEFAULT_URL.to_owned());
     let url = url::Url::parse(&arg).with_context(|| format!("invalid url: {arg}"))?;
 
+    let socket = agents::socket_path();
+    // Off macOS, CEF runs its subprocesses from this same executable with `--type=`.
+    // Only the browser process owns the socket.
+    if !std::env::args().any(|a| a.starts_with("--type=")) {
+        agents::ensure_single_instance(&socket)?;
+    }
+
     let cache = cache_dir()?;
     std::fs::create_dir_all(&cache)
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
 
+    let mcp_socket = socket.clone();
     #[cfg(target_os = "macos")]
-    tandem_engine_cef::runtime::run_browser(&cache, move |_engine| {
+    let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        agents::start(engine, mcp_socket);
         // CEF calls this on its UI thread, which is the main thread on macOS.
         if let Err(error) = chrome::open(url.as_str()) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
-    })
-    .context("cef runtime failed")?;
+    });
 
     #[cfg(not(target_os = "macos"))]
-    tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+    let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        agents::start(engine.clone(), mcp_socket);
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
         let spawned = std::thread::Builder::new()
@@ -76,8 +91,10 @@ fn run() -> anyhow::Result<()> {
             tracing::error!(%error, "could not spawn the page thread");
             tandem_engine_cef::runtime::request_quit();
         }
-    })
-    .context("cef runtime failed")?;
+    });
+
+    agents::cleanup(&socket);
+    result.context("cef runtime failed")?;
     tracing::info!("tandem-shell exited cleanly");
     Ok(())
 }
