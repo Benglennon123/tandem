@@ -32,12 +32,12 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
 | `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8, network, accessibility tree. No layout or paint. |
-| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Stub for now. |
+| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. No accessibility tree or input yet. |
 | `tandem-session` | Cookie and storage store used by both engines. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
 | `apps/tandemd` | Headless daemon: broker, light engine, MCP socket. |
-| `apps/tandem-shell` | The visible browser. Hosts the broker and CEF. Stub. |
+| `apps/tandem-shell` | The visible browser. Opens one CEF window on a URL. Broker not wired in yet. |
 | `apps/tandem-mcp-stdio` | Pipes stdio to the socket for stdio-only clients. |
 
 ## Dependency rules

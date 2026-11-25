@@ -1,3 +1,6 @@
+# Where cef-dll-sys downloads and finds the CEF binary distribution.
+export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef")
+
 # List recipes.
 default:
     @just --list
@@ -32,3 +35,15 @@ ci: fmt-check lint test
 # Run the headless daemon.
 run *ARGS:
     cargo run -p tandemd -- {{ARGS}}
+
+# Check the CEF engine and shell with CEF linked. Downloads CEF on first run. Needs cmake and ninja.
+check-cef:
+    cargo clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets -- -D warnings
+
+# Build the macOS app bundle for the visible shell.
+bundle-shell *ARGS:
+    scripts/bundle-shell-macos.sh {{ARGS}}
+
+# Build the shell bundle and open a window on a URL (default https://example.com).
+shell URL="https://example.com": bundle-shell
+    target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell {{URL}}
