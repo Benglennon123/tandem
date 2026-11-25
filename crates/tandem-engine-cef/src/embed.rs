@@ -5,12 +5,12 @@
 //! area in the native chrome. Everything here runs on the CEF UI thread, which on
 //! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
 //!
-//! The page reports titles, URLs, loading state and new window requests through a [`PageEvents`]
+//! The page reports titles, URLs, favicons, loading state and new window requests through a [`PageEvents`]
 //! callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
 use std::sync::{
-    Arc,
+    Arc, Mutex, PoisonError,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -26,6 +26,8 @@ pub enum PageEvent {
     Title(String),
     /// The main frame moved to a new URL.
     Address(String),
+    /// The page's favicon, as PNG bytes.
+    Favicon(Vec<u8>),
     /// The page asked for a new window or tab, such as a `target=_blank` link.
     OpenTab(String),
     /// Loading started or stopped, or history changed.
@@ -41,6 +43,9 @@ pub enum PageEvent {
 
 /// Receives [`PageEvent`]s. Called on the CEF UI thread.
 pub type PageEvents = Arc<dyn Fn(PageEvent) + Send + Sync>;
+
+/// Largest favicon edge to fetch, in pixels. Twice the 16 point row icon, for Retina.
+const FAVICON_PX: u32 = 32;
 
 /// Set once the app starts quitting. Embedded browsers then let CEF close normally.
 static QUITTING: AtomicBool = AtomicBool::new(false);
@@ -82,7 +87,7 @@ impl EmbeddedBrowser {
             ..Default::default()
         }
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
-        let mut client = EmbedClient::new(events);
+        let mut client = EmbedClient::new(events, Arc::default());
         let browser = browser_host_create_browser_sync(
             Some(&info),
             Some(&mut client),
@@ -187,11 +192,15 @@ fn to_px(points: f64) -> i32 {
 wrap_client! {
     struct EmbedClient {
         events: PageEvents,
+        favicon: FaviconRequest,
     }
 
     impl Client {
         fn display_handler(&self) -> Option<DisplayHandler> {
-            Some(EmbedDisplayHandler::new(self.events.clone()))
+            Some(EmbedDisplayHandler::new(
+                self.events.clone(),
+                self.favicon.clone(),
+            ))
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
@@ -199,7 +208,10 @@ wrap_client! {
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
-            Some(EmbedLoadHandler::new(self.events.clone()))
+            Some(EmbedLoadHandler::new(
+                self.events.clone(),
+                self.favicon.clone(),
+            ))
         }
     }
 }
@@ -207,9 +219,39 @@ wrap_client! {
 wrap_load_handler! {
     struct EmbedLoadHandler {
         events: PageEvents,
+        favicon: FaviconRequest,
     }
 
     impl LoadHandler {
+        fn on_load_end(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _http_status_code: i32,
+        ) {
+            let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
+                return;
+            };
+            let Some(browser) = browser else {
+                return;
+            };
+            // CEF often reports no icon URLs, even for pages that declare them.
+            // Then read the icon links from the page source, ending with the
+            // site's /favicon.ico, as other browsers do.
+            let reported = !self.favicon.lock().unwrap_or_else(PoisonError::into_inner).is_empty();
+            if reported {
+                return;
+            }
+            let page = CefString::from(&frame.url()).to_string();
+            let mut visitor = IconLinkVisitor::new(
+                browser.clone(),
+                page,
+                self.favicon.clone(),
+                self.events.clone(),
+            );
+            frame.source(Some(&mut visitor));
+        }
+
         fn on_loading_state_change(
             &self,
             _browser: Option<&mut Browser>,
@@ -229,9 +271,25 @@ wrap_load_handler! {
 wrap_display_handler! {
     struct EmbedDisplayHandler {
         events: PageEvents,
+        favicon: FaviconRequest,
     }
 
     impl DisplayHandler {
+        fn on_favicon_urlchange(
+            &self,
+            browser: Option<&mut Browser>,
+            icon_urls: Option<&mut CefStringList>,
+        ) {
+            let urls: Vec<String> = icon_urls
+                .map(|list| list.clone().into_iter().filter(|u| !u.is_empty()).collect())
+                .unwrap_or_default();
+            let Some(browser) = browser.filter(|_| !urls.is_empty()) else {
+                return;
+            };
+            *self.favicon.lock().unwrap_or_else(PoisonError::into_inner) = urls.clone();
+            fetch_favicon(browser, urls, 0, self.favicon.clone(), self.events.clone());
+        }
+
         fn on_title_change(&self, _browser: Option<&mut Browser>, title: Option<&CefString>) {
             if let Some(title) = title {
                 (self.events)(PageEvent::Title(title.to_string()));
@@ -246,10 +304,122 @@ wrap_display_handler! {
         ) {
             let main = frame.is_some_and(|f| f.is_main() != 0);
             if let (true, Some(url)) = (main, url) {
+                // A new page: forget the last page's icon URLs.
+                self.favicon.lock().unwrap_or_else(PoisonError::into_inner).clear();
                 (self.events)(PageEvent::Address(url.to_string()));
             }
         }
     }
+}
+
+/// Favicon URLs for the page showing now. Empty until the page reports some or
+/// finishes loading. A download whose list has since changed is stale and dropped.
+type FaviconRequest = Arc<Mutex<Vec<String>>>;
+
+wrap_string_visitor! {
+    struct IconLinkVisitor {
+        browser: Browser,
+        page: String,
+        current: FaviconRequest,
+        events: PageEvents,
+    }
+
+    impl CefStringVisitor {
+        fn visit(&self, string: Option<&CefString>) {
+            let html = string.map(CefString::to_string).unwrap_or_default();
+            let urls = crate::favicon::candidates(&html, &self.page);
+            if urls.is_empty() {
+                return;
+            }
+            {
+                let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+                // The page reported its own icons, or moved on, while the source was read.
+                let moved = self
+                    .browser
+                    .main_frame()
+                    .is_none_or(|f| CefString::from(&f.url()).to_string() != self.page);
+                if !current.is_empty() || moved {
+                    return;
+                }
+                current.clone_from(&urls);
+            }
+            fetch_favicon(&self.browser, urls, 0, self.current.clone(), self.events.clone());
+        }
+    }
+}
+
+/// Downloads `urls[index]` and reports it as a [`PageEvent::Favicon`]. Tries the
+/// next URL when one fails.
+fn fetch_favicon(
+    browser: &Browser,
+    urls: Vec<String>,
+    index: usize,
+    current: FaviconRequest,
+    events: PageEvents,
+) {
+    let Some(next) = urls.get(index) else {
+        return;
+    };
+    let Some(host) = browser.host() else {
+        return;
+    };
+    let url = CefString::from(next.as_str());
+    let mut callback = FaviconCallback::new(browser.clone(), urls, index, current, events);
+    host.download_image(Some(&url), 1, FAVICON_PX, 0, Some(&mut callback));
+}
+
+wrap_download_image_callback! {
+    struct FaviconCallback {
+        browser: Browser,
+        urls: Vec<String>,
+        index: usize,
+        current: FaviconRequest,
+        events: PageEvents,
+    }
+
+    impl DownloadImageCallback {
+        fn on_download_image_finished(
+            &self,
+            _image_url: Option<&CefString>,
+            http_status_code: i32,
+            image: Option<&mut Image>,
+        ) {
+            let stale = *self.current.lock().unwrap_or_else(PoisonError::into_inner) != self.urls;
+            if stale {
+                return;
+            }
+            if let Some(png) = image.and_then(|i| png_bytes(i)) {
+                (self.events)(PageEvent::Favicon(png));
+                return;
+            }
+            tracing::debug!(
+                url = self.urls.get(self.index).map(String::as_str),
+                status = http_status_code,
+                "favicon failed, trying next"
+            );
+            fetch_favicon(
+                &self.browser,
+                self.urls.clone(),
+                self.index + 1,
+                self.current.clone(),
+                self.events.clone(),
+            );
+        }
+    }
+}
+
+/// Encodes the image as PNG at Retina scale. `None` for an empty image.
+fn png_bytes(image: &Image) -> Option<Vec<u8>> {
+    if image.is_empty() != 0 {
+        return None;
+    }
+    // CEF returns nothing unless it can write the pixel size out.
+    let (mut width, mut height) = (0, 0);
+    let data = image.as_png(2.0, 1, Some(&mut width), Some(&mut height))?;
+    let mut bytes = vec![0u8; data.size()];
+    let read = data.data(Some(&mut bytes), 0);
+    bytes.truncate(read);
+    (!bytes.is_empty()).then_some(bytes)
 }
 
 wrap_life_span_handler! {
