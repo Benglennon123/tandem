@@ -1,9 +1,9 @@
 name: ci
 
+# Manual only, to keep GitHub Actions minutes down on this private repo.
+# Agents and humans run `just ci` locally before pushing. Run this from the Actions tab when needed.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
