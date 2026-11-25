@@ -14,27 +14,30 @@ use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSControl,
-    NSControlTextEditingDelegate, NSFocusRingType, NSFont, NSImage, NSImageView, NSMenuItem,
-    NSTextField, NSTextFieldDelegate, NSTextView, NSView, NSVisualEffectBlendingMode,
-    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowButton,
-    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSControlSize, NSControlTextEditingDelegate, NSFocusRingType, NSImageView, NSMenuItem,
+    NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate, NSTextView,
+    NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask,
+    NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
 
 use super::content::ContentSource;
 use super::style::{
     self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, Weight,
-    animate, center_text, label, ns_rect, place_label, set_text,
+    animate, center_text, font, label, ns_rect, place_label, pulse, set_text, symbol, symbol_view,
+    text_width,
 };
 use super::views::{EventView, Fill, Handler, Pointer, ScrollPhase, Source, Surface, ViewEvent};
 use crate::model::command::MAX_ITEMS;
 use crate::model::layout::{
-    self, BOTTOM_BAR_HEIGHT, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD, COMMAND_ROW_HEIGHT,
-    ChromeLayout, Rect, SidebarHit, SidebarItem,
+    self, ADDRESS_RADIUS, BOTTOM_BAR_HEIGHT, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD,
+    COMMAND_ROW_HEIGHT, ChromeHit, ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit,
+    SidebarItem, ToolbarButton,
 };
 use crate::model::{
-    Browser, Command, CommandBar, CommandMode, CommandOutcome, Section, Sidebar, SpaceId,
+    Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
 
 /// Pointer travel before a press on a tab becomes a drag, in points.
@@ -46,12 +49,40 @@ const RUBBER_BAND: f64 = 0.25;
 /// Corner radius of the command bar.
 const COMMAND_RADIUS: f64 = 14.0;
 
+/// Size of the stand-in favicon in a tab row.
+const ROW_BADGE: f64 = 16.0;
+/// Size of a tab row's close button.
+const CLOSE_BUTTON: f64 = 20.0;
+/// Widest agent status at the right of a tab row.
+const STATUS_WIDTH: f64 = 74.0;
+/// Height of the control pill over an agent's page.
+const PILL_HEIGHT: f64 = 30.0;
+
+/// The pill over the page of a tab an agent owns: who drives it and the
+/// one action the human can take.
+struct PillViews {
+    host: Retained<EventView>,
+    body: Retained<Surface>,
+    dot: Retained<Surface>,
+    message: Retained<NSTextField>,
+    action: Retained<NSTextField>,
+}
+
 /// Views for one row or tile in the sidebar.
 struct RowViews {
     root: Retained<Surface>,
-    letter: Retained<NSTextField>,
+    badge: Option<Retained<Surface>>,
+    letter: Option<Retained<NSTextField>>,
     title: Option<Retained<NSTextField>>,
-    close: Option<Retained<NSTextField>>,
+    close: Option<Retained<Surface>>,
+    spinner: Option<Retained<NSProgressIndicator>>,
+    emphasis: std::cell::Cell<bool>,
+    /// Tab rows only: who drives an agent's tab, and a dot that pulses while it does.
+    status: Option<Retained<NSTextField>>,
+    pulse: Option<Retained<Surface>>,
+    /// Group headers only: the fold chevron and the tab count.
+    chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
+    count: Option<Retained<NSTextField>>,
 }
 
 /// Views for one space's page in the sidebar.
@@ -59,6 +90,22 @@ struct PageViews {
     view: Retained<Surface>,
     header: Retained<NSTextField>,
     rows: HashMap<SidebarItem, RowViews>,
+}
+
+/// Views for one toolbar button.
+struct ToolViews {
+    root: Retained<Surface>,
+    icon: Retained<NSImageView>,
+    /// Symbol shown now, so it is only swapped when it changes.
+    symbol: std::cell::Cell<&'static str>,
+}
+
+/// The address bar's views.
+struct AddressViews {
+    root: Retained<Surface>,
+    icon: Retained<NSImageView>,
+    symbol: std::cell::Cell<&'static str>,
+    text: Retained<NSTextField>,
 }
 
 /// Views for one command bar result.
@@ -96,6 +143,10 @@ struct Ui {
     sidebar: Retained<EventView>,
     pages_clip: Retained<Surface>,
     pages: HashMap<SpaceId, PageViews>,
+    tools: Vec<(ToolbarButton, ToolViews)>,
+    address: AddressViews,
+    brand: Retained<Surface>,
+    pill: PillViews,
     dots: Vec<Retained<Surface>>,
     command: CommandViews,
     mounted: Option<(TabId, Retained<NSView>)>,
@@ -119,6 +170,7 @@ pub(crate) struct State {
     content: Box<dyn ContentSource>,
     tab_views: HashMap<TabId, Retained<NSView>>,
     hover: Option<SidebarHit>,
+    chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
     swipe: Option<f64>,
     shown_space: usize,
@@ -203,6 +255,7 @@ impl ChromeController {
             content,
             tab_views: HashMap::new(),
             hover: None,
+            chrome_hover: None,
             drag: None,
             swipe: None,
             shown_space,
@@ -257,6 +310,15 @@ impl State {
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
         if self.browser.set_url(tab, url).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Sets a tab's loading and history state, as the page reports it.
+    pub(crate) fn set_tab_nav(&mut self, tab: TabId, nav: NavState) {
+        if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
+            && self.browser.set_nav(tab, nav).is_ok()
+        {
             self.render(0.0);
         }
     }
@@ -349,7 +411,7 @@ impl State {
                 self.sidebar.toggle_compact();
                 COMPACT_DURATION
             }
-            Command::Back | Command::Forward | Command::Reload => {
+            Command::Back | Command::Forward | Command::Reload | Command::Stop => {
                 if let Some(tab) = active {
                     self.content.page_command(tab, command);
                 }
@@ -451,6 +513,16 @@ impl State {
                 true
             }
             (
+                Source::Pill,
+                ViewEvent::Pointer {
+                    kind: Pointer::Down,
+                    ..
+                },
+            ) => {
+                self.pill_click();
+                true
+            }
+            (
                 Source::Scrim,
                 ViewEvent::Pointer {
                     kind: Pointer::Down,
@@ -470,8 +542,112 @@ impl State {
         (size.width, size.height)
     }
 
+    /// Right edge and vertical centre of the traffic lights in sidebar coordinates.
+    fn traffic_lights(&self, chrome: &ChromeLayout) -> Option<(f64, f64)> {
+        if !chrome.traffic_lights {
+            return None;
+        }
+        let zoom = self
+            .ui
+            .window
+            .standardWindowButton(NSWindowButton::ZoomButton)?;
+        // SAFETY: reading the view hierarchy on the main thread.
+        let parent = unsafe { zoom.superview() }?;
+        // Convert through the root view, which never moves, then into the sidebar's
+        // target frame. The sidebar's own view may still be sliding into place.
+        let r = self
+            .ui
+            .root
+            .convertRect_fromView(zoom.frame(), Some(&parent));
+        Some((
+            r.origin.x + r.size.width - chrome.sidebar.x,
+            r.origin.y + r.size.height / 2.0 - chrome.sidebar.y,
+        ))
+    }
+
+    /// The toolbar and address bar geometry for the current window.
+    fn sidebar_chrome(&self) -> SidebarChrome {
+        let bounds = self.ui.root.bounds().size;
+        let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
+        layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome))
+    }
+
+    /// The human pressed the control pill: take over from a working agent, or
+    /// hand the tab back to the agent.
+    fn pill_click(&mut self) {
+        let Some((tab, control)) = self
+            .browser
+            .active_tab()
+            .and_then(|t| t.agent.as_ref().map(|a| (t.id, a.control.clone())))
+        else {
+            return;
+        };
+        let next = match control {
+            Control::Agent => Control::Human,
+            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
+        };
+        tracing::info!(%tab, ?next, "human changed agent control");
+        if self.browser.set_control(tab, next.clone()).is_ok() {
+            self.content.control_changed(tab, &next);
+            self.render(FADE_DURATION);
+        }
+    }
+
+    /// Sets who controls an agent's tab, as the broker reports it.
+    pub(crate) fn set_control(&mut self, tab: TabId, control: Control) {
+        if self.browser.set_control(tab, control).is_ok() {
+            self.render(FADE_DURATION);
+        }
+    }
+
+    /// Opens a tab for an agent in the active space. The human's view stays put.
+    pub(crate) fn open_agent_tab(&mut self, agent: &str, url: &str) -> TabId {
+        let tab = self.browser.open_agent_tab(agent, url, "");
+        self.render(ROWS_DURATION);
+        tab
+    }
+
+    /// A press on the toolbar or address bar.
+    fn chrome_click(&mut self, hit: ChromeHit) {
+        let command = match hit {
+            ChromeHit::Address => Command::EditUrl,
+            ChromeHit::Tool(ToolbarButton::Sidebar) => Command::ToggleCompact,
+            ChromeHit::Tool(ToolbarButton::Back) => Command::Back,
+            ChromeHit::Tool(ToolbarButton::Forward) => Command::Forward,
+            ChromeHit::Tool(ToolbarButton::Reload) => {
+                if self.browser.active_tab().is_some_and(|t| t.nav.loading) {
+                    Command::Stop
+                } else {
+                    Command::Reload
+                }
+            }
+        };
+        self.perform(command);
+    }
+
     fn sidebar_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
         let (width, height) = self.sidebar_size();
+        if y < SPACE_TOP {
+            let hit = self.sidebar_chrome().hit(x, y);
+            if self.hover.take().is_some() {
+                self.update_fills();
+            }
+            if hit != self.chrome_hover && matches!(kind, Pointer::Moved | Pointer::Exited) {
+                self.chrome_hover = if kind == Pointer::Exited { None } else { hit };
+                self.update_toolbar();
+            }
+            return match (kind, hit) {
+                (Pointer::Down, Some(hit)) => {
+                    self.chrome_click(hit);
+                    true
+                }
+                (Pointer::Down, None) => false,
+                _ => true,
+            };
+        }
+        if self.chrome_hover.take().is_some() {
+            self.update_toolbar();
+        }
         let layout = layout::layout_space(self.browser.active_space(), width);
         match kind {
             Pointer::Moved => {
@@ -489,6 +665,9 @@ impl State {
             Pointer::Exited => {
                 if self.hover.take().is_some() {
                     self.update_fills();
+                }
+                if self.chrome_hover.take().is_some() {
+                    self.update_toolbar();
                 }
                 true
             }
@@ -513,6 +692,11 @@ impl State {
                     Some(SidebarHit::Item(SidebarItem::NewTab)) => {
                         self.command.open(CommandMode::NewTab, &self.browser);
                         self.render(0.0);
+                        true
+                    }
+                    Some(SidebarHit::Item(SidebarItem::Header(section))) => {
+                        self.browser.toggle_collapsed(section);
+                        self.render(ROWS_DURATION);
                         true
                     }
                     Some(SidebarHit::Item(item)) => {
@@ -551,23 +735,20 @@ impl State {
                 if !drag.active {
                     return true;
                 }
-                let Some(section) = drag.item.section() else {
-                    return true;
-                };
                 if let (Some(rect), Some(tab)) = (layout.rect_of(drag.item), drag.item.tab()) {
-                    let rx = if section == Section::Tabs {
-                        rect.x
-                    } else {
-                        x - drag.grab.0
-                    };
-                    let frame = Rect::new(rx, y - drag.grab.1, rect.width, rect.height);
+                    let frame = Rect::new(rect.x, y - drag.grab.1, rect.width, rect.height);
                     if let Some(row) = self.active_row(drag.item) {
                         row.root.setFrame(ns_rect(frame));
                     }
-                    let current = self.browser.active_space().position(tab).map(|p| p.1);
-                    let target = layout.drop_index(section, x, y);
-                    if target.is_some() && target != current {
-                        let _ = self.browser.move_tab(tab, target.unwrap_or(0));
+                    // Aim with the row's centre, not the pointer, so a drag feels the same
+                    // wherever the row was grabbed.
+                    let current = self.browser.active_space().position(tab);
+                    let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
+                    let target = layout.drop_target(frame.center().1, agent);
+                    if let Some((section, index)) = target
+                        && target != current
+                    {
+                        let _ = self.browser.move_to(tab, section, index);
                         self.render(ROWS_DURATION);
                     }
                 }
@@ -665,8 +846,10 @@ impl State {
         self.mount_active_tab();
         self.update_texts();
         self.update_fills();
+        self.update_toolbar();
 
-        animate(duration, || self.apply_frames(&chrome));
+        let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
+        animate(duration, || self.apply_frames(&chrome, &top));
         if reduce && space_changed {
             // Reduce Motion: no slide. Fade the new space in instead.
             if let Some(page) = self.active_page_view() {
@@ -685,7 +868,69 @@ impl State {
                 b.setHidden(!chrome.traffic_lights);
             }
         }
+        self.sync_pill(&chrome);
         self.sync_command(&chrome);
+    }
+
+    /// Shows the control pill and page outline while the active tab belongs to an agent.
+    fn sync_pill(&self, chrome: &ChromeLayout) {
+        let pill = &self.ui.pill;
+        let agent = self.browser.active_tab().and_then(|t| t.agent.as_ref());
+        let Some(agent) = agent else {
+            pill.host.setHidden(true);
+            self.ui.card.set_outline(0.0);
+            pulse(&pill.dot, false);
+            return;
+        };
+        let (message, action, live) = match &agent.control {
+            Control::Agent => (
+                format!("{} is working in this tab", agent.name),
+                "Take over",
+                true,
+            ),
+            Control::AwaitingHuman { reason } if reason.trim().is_empty() => {
+                (format!("{} needs you", agent.name), "Hand back", true)
+            }
+            Control::AwaitingHuman { reason } => (
+                format!("{} needs you: {reason}", agent.name),
+                "Hand back",
+                true,
+            ),
+            Control::Human => ("You have control".to_owned(), "Hand back", false),
+        };
+        set_text(&pill.message, &message);
+        set_text(&pill.action, action);
+        self.ui.card.set_outline(if live { 2.0 } else { 0.0 });
+        pill.dot.setHidden(!live);
+        pulse(&pill.dot, matches!(agent.control, Control::Agent));
+
+        let pad = 14.0;
+        let dot_w = if live { 16.0 } else { 0.0 };
+        let msg_w = text_width(&pill.message);
+        let act_w = text_width(&pill.action);
+        let max_w = (chrome.content.width - 48.0).max(160.0);
+        let width = (pad + dot_w + msg_w + 14.0 + act_w + pad).min(max_w);
+        let c = chrome.content;
+        let frame = Rect::new(
+            (c.x + (c.width - width) / 2.0).round(),
+            c.y + 12.0,
+            width,
+            PILL_HEIGHT,
+        );
+        pill.host.setFrame(ns_rect(frame));
+        pill.body
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, width, PILL_HEIGHT)));
+        pill.dot
+            .setFrame(ns_rect(Rect::new(pad, (PILL_HEIGHT - 6.0) / 2.0, 6.0, 6.0)));
+        let act_x = width - pad - act_w;
+        place_label(
+            &pill.message,
+            pad + dot_w,
+            act_x - 14.0 - pad - dot_w,
+            PILL_HEIGHT,
+        );
+        place_label(&pill.action, act_x, act_w, PILL_HEIGHT);
+        pill.host.setHidden(false);
     }
 
     fn sync_pages(&mut self, chrome: &ChromeLayout) {
@@ -707,9 +952,9 @@ impl State {
                 let header = label(
                     mtm,
                     space.name(),
-                    12.0,
+                    11.5,
                     Weight::Semibold,
-                    &NSColor::secondaryLabelColor(),
+                    &NSColor::tertiaryLabelColor(),
                 );
                 view.addSubview(&header);
                 self.ui.pages_clip.addSubview(&view);
@@ -788,6 +1033,23 @@ impl State {
                 continue;
             };
             for (item, row) in &page.rows {
+                if let SidebarItem::Header(section) = item {
+                    if let Some(count) = &row.count {
+                        let n = space.section(*section).len();
+                        set_text(count, &if n == 0 { String::new() } else { n.to_string() });
+                    }
+                    if let Some((chevron, shown)) = &row.chevron {
+                        let name = if space.is_collapsed(*section) {
+                            "chevron.right"
+                        } else {
+                            "chevron.down"
+                        };
+                        if shown.replace(name) != name {
+                            chevron.setImage(symbol(name, 9.0, Weight::Semibold).as_deref());
+                        }
+                    }
+                    continue;
+                }
                 let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) else {
                     continue;
                 };
@@ -795,10 +1057,127 @@ impl State {
                 if let Some(t) = &row.title {
                     set_text(t, &title);
                 }
-                set_text(&row.letter, &tab.badge().to_string());
+                if let Some(letter) = &row.letter {
+                    set_text(letter, &tab.badge().to_string());
+                    // Agent tabs wear an inverted badge, so they read apart at a glance.
+                    let agent = tab.agent.is_some();
+                    let ink = if agent {
+                        NSColor::textBackgroundColor()
+                    } else {
+                        NSColor::labelColor()
+                    };
+                    letter.setTextColor(Some(&ink));
+                    if let Some(badge) = &row.badge {
+                        badge.set_fill(if agent { Fill::AgentBadge } else { Fill::Badge });
+                    }
+                }
+                if let Some(status) = &row.status {
+                    let text = match &tab.agent {
+                        None => String::new(),
+                        Some(a) => match a.control {
+                            Control::Agent => a.name.clone(),
+                            Control::AwaitingHuman { .. } => "needs you".to_owned(),
+                            Control::Human => "you".to_owned(),
+                        },
+                    };
+                    set_text(status, &text);
+                    let needs = matches!(
+                        tab.agent.as_ref().map(|a| &a.control),
+                        Some(Control::AwaitingHuman { .. })
+                    );
+                    let color = if needs {
+                        NSColor::labelColor()
+                    } else {
+                        NSColor::secondaryLabelColor()
+                    };
+                    status.setTextColor(Some(&color));
+                }
+                if let Some(spinner) = &row.spinner {
+                    let loading = tab.nav.loading;
+                    if spinner.isHidden() == loading {
+                        spinner.setHidden(!loading);
+                        // SAFETY: both accept a nil sender.
+                        unsafe {
+                            if loading {
+                                spinner.startAnimation(None);
+                            } else {
+                                spinner.stopAnimation(None);
+                            }
+                        }
+                        if let Some(badge) = &row.badge {
+                            badge.setHidden(loading);
+                        }
+                    }
+                }
                 row.root.setToolTip(Some(&NSString::from_str(&title)));
             }
         }
+
+        // Address bar.
+        let address = &self.ui.address;
+        let active = self.browser.active_tab();
+        let text = active
+            .map(crate::model::Tab::address_label)
+            .unwrap_or_default();
+        let (shown, color, icon) = if text.is_empty() {
+            (
+                "Search or enter address".to_owned(),
+                NSColor::tertiaryLabelColor(),
+                "magnifyingglass",
+            )
+        } else {
+            let icon = if active.is_some_and(crate::model::Tab::is_secure) {
+                "lock.fill"
+            } else {
+                "globe"
+            };
+            (text, NSColor::labelColor(), icon)
+        };
+        set_text(&address.text, &shown);
+        address.text.setTextColor(Some(&color));
+        if address.symbol.replace(icon) != icon {
+            address
+                .icon
+                .setImage(symbol(icon, 11.0, Weight::Semibold).as_deref());
+        }
+        let tip = active.map_or(String::new(), |t| t.url.clone());
+        address.root.setToolTip(Some(&NSString::from_str(&tip)));
+    }
+
+    /// Hover fills, icons and enabled state of the toolbar and address bar.
+    fn update_toolbar(&self) {
+        let nav = self.browser.active_tab().map(|t| t.nav).unwrap_or_default();
+        let has_tab = self.browser.active_tab().is_some();
+        for (button, views) in &self.ui.tools {
+            let (name, enabled, tip) = match button {
+                ToolbarButton::Sidebar => ("sidebar.left", true, "Toggle sidebar  \u{2318}S"),
+                ToolbarButton::Back => ("chevron.left", nav.can_go_back, "Back  \u{2318}["),
+                ToolbarButton::Forward => {
+                    ("chevron.right", nav.can_go_forward, "Forward  \u{2318}]")
+                }
+                ToolbarButton::Reload if nav.loading => ("xmark", true, "Stop  \u{2318}."),
+                ToolbarButton::Reload => ("arrow.clockwise", has_tab, "Reload  \u{2318}R"),
+            };
+            if views.symbol.replace(name) != name {
+                views
+                    .icon
+                    .setImage(symbol(name, 13.0, Weight::Medium).as_deref());
+                views.root.setToolTip(Some(&NSString::from_str(tip)));
+            }
+            let hovered = self.chrome_hover == Some(ChromeHit::Tool(*button));
+            views.root.set_fill(Fill::Tool {
+                hovered: hovered && enabled,
+            });
+            let tint = if enabled {
+                NSColor::secondaryLabelColor()
+            } else {
+                NSColor::quaternaryLabelColor()
+            };
+            views.icon.setContentTintColor(Some(&tint));
+        }
+        self.ui.address.root.set_fill(Fill::Address {
+            hovered: self.chrome_hover == Some(ChromeHit::Address),
+        });
     }
 
     fn update_fills(&self) {
@@ -815,13 +1194,60 @@ impl State {
                         Some(SidebarHit::Close(t)) => *item == SidebarItem::Tab(t),
                         None => false,
                     };
-                let fill = match item {
-                    SidebarItem::Pinned(_) => Fill::Tile { selected, hovered },
-                    _ => Fill::Row { selected, hovered },
-                };
-                row.root.set_fill(fill);
+                row.root.set_fill(Fill::Row { selected, hovered });
+                let control = item
+                    .tab()
+                    .and_then(|t| self.browser.tab(t))
+                    .and_then(|t| t.agent.as_ref())
+                    .map(|a| &a.control);
+                let driving = matches!(control, Some(Control::Agent));
+                let needs = matches!(control, Some(Control::AwaitingHuman { .. }));
+                // An agent at work outlines its row; one waiting on the human does too.
+                row.root
+                    .set_outline(if driving || needs { 1.0 } else { 0.0 });
+                // On an agent row the status gives way to the close button on hover.
+                let show_status = control.is_some() && !hovered;
+                if let Some(status) = &row.status {
+                    status.setHidden(!show_status);
+                }
+                if let (Some(dot), Some(status)) = (&row.pulse, &row.status) {
+                    let on = show_status && (driving || needs);
+                    dot.setHidden(!on);
+                    if on {
+                        let text_w = text_width(status).min(STATUS_WIDTH);
+                        let bounds = row.root.bounds();
+                        let x = bounds.size.width - 10.0 - text_w - 11.0;
+                        dot.setFrame(ns_rect(Rect::new(
+                            x,
+                            ((bounds.size.height - 6.0) / 2.0).round(),
+                            6.0,
+                            6.0,
+                        )));
+                    }
+                    pulse(dot, on && driving);
+                }
                 if let Some(close) = &row.close {
-                    close.setHidden(!hovered);
+                    let close_hidden = if control.is_some() {
+                        !hovered
+                    } else {
+                        !hovered && !selected
+                    };
+                    close.setHidden(close_hidden);
+                    let on_close = is_active_space
+                        && item
+                            .tab()
+                            .is_some_and(|t| self.hover == Some(SidebarHit::Close(t)));
+                    close.set_fill(Fill::Tool { hovered: on_close });
+                }
+                if let Some(title) = &row.title
+                    && row.emphasis.replace(selected) != selected
+                {
+                    let weight = if selected {
+                        Weight::Medium
+                    } else {
+                        Weight::Regular
+                    };
+                    title.setFont(Some(&font(self.mtm, 13.0, weight)));
                 }
             }
         }
@@ -833,7 +1259,7 @@ impl State {
         }
     }
 
-    fn apply_frames(&self, chrome: &ChromeLayout) {
+    fn apply_frames(&self, chrome: &ChromeLayout, top: &SidebarChrome) {
         let ui = &self.ui;
         let root = ui.root.bounds();
         ui.backdrop.setFrame(root);
@@ -887,7 +1313,35 @@ impl State {
             }
         }
 
+        // Toolbar and address bar.
+        for (button, views) in &ui.tools {
+            match top.tool(*button) {
+                Some(rect) => {
+                    views.root.setHidden(false);
+                    views.root.setFrame(ns_rect(rect));
+                    views
+                        .icon
+                        .setFrame(ns_rect(Rect::new(0.0, 0.0, rect.width, rect.height)));
+                }
+                None => views.root.setHidden(true),
+            }
+        }
+        let a = top.address;
+        ui.address.root.setFrame(ns_rect(a));
+        ui.address.icon.setFrame(ns_rect(Rect::new(
+            10.0,
+            (a.height - 14.0) / 2.0,
+            14.0,
+            14.0,
+        )));
+        place_label(&ui.address.text, 30.0, a.width - 40.0, a.height);
+
+        ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
+        // The wordmark gives way to the space dots in a narrow sidebar.
         let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
+        let brand_room = dots.first().map_or(sb.width, |d| d.x) - layout::brand_frame(sb.height).x;
+        ui.brand
+            .setAlphaValue(if brand_room >= 84.0 { 1.0 } else { 0.0 });
         for (dot, target) in ui.dots.iter().zip(dots) {
             let (cx, cy) = target.center();
             let size = 7.0;
@@ -1019,104 +1473,154 @@ fn fill_mask() -> NSAutoresizingMaskOptions {
 
 fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
     let (w, h) = (rect.width, rect.height);
+    let unselected = Fill::Row {
+        selected: false,
+        hovered: false,
+    };
     match item {
-        SidebarItem::Pinned(_) => {
-            let root = Surface::new(
-                mtm,
-                Fill::Tile {
-                    selected: false,
-                    hovered: false,
-                },
-                10.0,
-            );
+        SidebarItem::Header(section) => {
+            let root = Surface::new(mtm, unselected, 7.0);
             root.setFrame(ns_rect(rect));
-            let size = 20.0;
-            let badge = Surface::new(mtm, Fill::Badge, 5.0);
-            badge.setFrame(ns_rect(Rect::new(
-                (w - size) / 2.0,
-                (h - size) / 2.0,
-                size,
-                size,
-            )));
-            badge.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewMinXMargin
-                    | NSAutoresizingMaskOptions::ViewMaxXMargin,
+            let chevron = symbol_view(
+                mtm,
+                "chevron.down",
+                9.0,
+                Weight::Semibold,
+                &NSColor::tertiaryLabelColor(),
             );
-            let letter = label(mtm, "", 11.0, Weight::Semibold, &NSColor::labelColor());
-            center_text(&letter);
-            place_label(&letter, 0.0, size, size);
-            badge.addSubview(&letter);
-            root.addSubview(&badge);
+            chevron.setFrame(ns_rect(Rect::new(10.0, (h - 16.0) / 2.0, 16.0, 16.0)));
+            root.addSubview(&chevron);
+            let name = label(
+                mtm,
+                section.name(),
+                11.5,
+                Weight::Semibold,
+                &NSColor::secondaryLabelColor(),
+            );
+            place_label(&name, 32.0, w - 32.0 - 40.0, h);
+            name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+            root.addSubview(&name);
+            let count = label(
+                mtm,
+                "",
+                11.0,
+                Weight::Medium,
+                &NSColor::tertiaryLabelColor(),
+            );
+            count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+            place_label(&count, w - 40.0, 30.0, h);
+            count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            root.addSubview(&count);
             RowViews {
                 root,
-                letter,
+                badge: None,
+                letter: None,
                 title: None,
                 close: None,
+                spinner: None,
+                emphasis: std::cell::Cell::new(false),
+                chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
+                count: Some(count),
+                status: None,
+                pulse: None,
             }
         }
         SidebarItem::Tab(_) => {
-            let root = Surface::new(
-                mtm,
-                Fill::Row {
-                    selected: false,
-                    hovered: false,
-                },
-                8.0,
-            );
+            let root = Surface::new(mtm, unselected, 8.0);
             root.setFrame(ns_rect(rect));
-            let size = 16.0;
-            let badge = Surface::new(mtm, Fill::Badge, 4.0);
-            badge.setFrame(ns_rect(Rect::new(9.0, (h - size) / 2.0, size, size)));
+            let size = ROW_BADGE;
+            let badge_frame = Rect::new(10.0, (h - size) / 2.0, size, size);
+            let badge = Surface::new(mtm, Fill::Badge, 4.5);
+            badge.setFrame(ns_rect(badge_frame));
             let letter = label(mtm, "", 9.5, Weight::Semibold, &NSColor::labelColor());
             center_text(&letter);
             place_label(&letter, 0.0, size, size);
             badge.addSubview(&letter);
             root.addSubview(&badge);
 
+            let spinner =
+                NSProgressIndicator::initWithFrame(NSProgressIndicator::alloc(mtm), NSRect::ZERO);
+            spinner.setStyle(NSProgressIndicatorStyle::Spinning);
+            spinner.setControlSize(NSControlSize::Small);
+            spinner.setIndeterminate(true);
+            spinner.setDisplayedWhenStopped(false);
+            spinner.setFrame(ns_rect(badge_frame));
+            spinner.setHidden(true);
+            root.addSubview(&spinner);
+
             let title = label(mtm, "", 13.0, Weight::Regular, &NSColor::labelColor());
-            place_label(&title, 33.0, w - 33.0 - 28.0, h);
+            place_label(&title, 34.0, w - 34.0 - CLOSE_BUTTON - 8.0, h);
             title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             root.addSubview(&title);
 
-            let close = label(
+            let close = Surface::new(mtm, Fill::Tool { hovered: false }, 5.0);
+            close.setFrame(ns_rect(Rect::new(
+                w - CLOSE_BUTTON - 6.0,
+                (h - CLOSE_BUTTON) / 2.0,
+                CLOSE_BUTTON,
+                CLOSE_BUTTON,
+            )));
+            close.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            let icon = symbol_view(
                 mtm,
-                "\u{00d7}",
-                15.0,
-                Weight::Regular,
+                "xmark",
+                9.0,
+                Weight::Semibold,
                 &NSColor::secondaryLabelColor(),
             );
-            center_text(&close);
-            place_label(&close, w - 26.0, 20.0, h);
-            close.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            icon.setFrame(ns_rect(Rect::new(0.0, 0.0, CLOSE_BUTTON, CLOSE_BUTTON)));
+            close.addSubview(&icon);
             close.setHidden(true);
             root.addSubview(&close);
+
+            // Agent tabs: the agent's name or state at the right, with a pulsing dot.
+            let status = label(
+                mtm,
+                "",
+                11.0,
+                Weight::Medium,
+                &NSColor::secondaryLabelColor(),
+            );
+            status.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+            place_label(&status, w - 10.0 - STATUS_WIDTH, STATUS_WIDTH, h);
+            status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            status.setHidden(true);
+            root.addSubview(&status);
+            let pulse_dot = Surface::new(mtm, Fill::Mark { solid: true }, 3.0);
+            pulse_dot.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            pulse_dot.setHidden(true);
+            root.addSubview(&pulse_dot);
             RowViews {
                 root,
-                letter,
+                badge: Some(badge),
+                letter: Some(letter),
                 title: Some(title),
                 close: Some(close),
+                spinner: Some(spinner),
+                emphasis: std::cell::Cell::new(false),
+                chevron: None,
+                count: None,
+                status: Some(status),
+                pulse: Some(pulse_dot),
             }
         }
         SidebarItem::NewTab => {
-            let root = Surface::new(
-                mtm,
-                Fill::Row {
-                    selected: false,
-                    hovered: false,
-                },
-                8.0,
-            );
+            let root = Surface::new(mtm, unselected, 8.0);
             root.setFrame(ns_rect(rect));
-            let letter = label(
+            let icon = symbol_view(
                 mtm,
-                "+",
-                15.0,
-                Weight::Regular,
+                "plus",
+                12.0,
+                Weight::Medium,
                 &NSColor::secondaryLabelColor(),
             );
-            center_text(&letter);
-            place_label(&letter, 7.0, 20.0, h);
-            root.addSubview(&letter);
+            icon.setFrame(ns_rect(Rect::new(
+                10.0,
+                (h - ROW_BADGE) / 2.0,
+                ROW_BADGE,
+                ROW_BADGE,
+            )));
+            root.addSubview(&icon);
             let title = label(
                 mtm,
                 "New Tab",
@@ -1124,17 +1628,123 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
                 Weight::Regular,
                 &NSColor::secondaryLabelColor(),
             );
-            place_label(&title, 33.0, w - 33.0, h);
+            place_label(&title, 34.0, w - 34.0, h);
             title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             root.addSubview(&title);
             RowViews {
                 root,
-                letter,
+                badge: None,
+                letter: None,
                 title: None,
                 close: None,
+                spinner: None,
+                emphasis: std::cell::Cell::new(false),
+                chevron: None,
+                count: None,
+                status: None,
+                pulse: None,
             }
         }
     }
+}
+
+/// The toolbar buttons, in [`ToolbarButton::ALL`] order.
+fn build_tools(mtm: MainThreadMarker, parent: &NSView) -> Vec<(ToolbarButton, ToolViews)> {
+    ToolbarButton::ALL
+        .iter()
+        .map(|button| {
+            let root = Surface::new(mtm, Fill::Tool { hovered: false }, 7.0);
+            let icon = symbol_view(
+                mtm,
+                "",
+                13.0,
+                Weight::Medium,
+                &NSColor::secondaryLabelColor(),
+            );
+            root.addSubview(&icon);
+            parent.addSubview(&root);
+            (
+                *button,
+                ToolViews {
+                    root,
+                    icon,
+                    symbol: std::cell::Cell::new(""),
+                },
+            )
+        })
+        .collect()
+}
+
+/// The address bar: a rounded field that opens the command bar on the current URL.
+fn build_address(mtm: MainThreadMarker, parent: &NSView) -> AddressViews {
+    let root = Surface::new(mtm, Fill::Address { hovered: false }, ADDRESS_RADIUS);
+    let icon = symbol_view(
+        mtm,
+        "",
+        11.0,
+        Weight::Semibold,
+        &NSColor::tertiaryLabelColor(),
+    );
+    root.addSubview(&icon);
+    let text = label(mtm, "", 13.0, Weight::Medium, &NSColor::labelColor());
+    root.addSubview(&text);
+    parent.addSubview(&root);
+    AddressViews {
+        root,
+        icon,
+        symbol: std::cell::Cell::new(""),
+        text,
+    }
+}
+
+/// The control pill over an agent's page. Hidden until an agent's tab shows.
+fn build_pill(mtm: MainThreadMarker, controller: &ChromeController, root: &NSView) -> PillViews {
+    let host = EventView::new(mtm, Source::Pill, true, false);
+    host.set_handler(handler(controller));
+    host.setHidden(true);
+    let body = Surface::new(mtm, Fill::Pill, PILL_HEIGHT / 2.0);
+    body.set_shadow(true);
+    host.addSubview(&body);
+    let dot = Surface::new(mtm, Fill::Inverse, 3.0);
+    body.addSubview(&dot);
+    let ink = NSColor::textBackgroundColor();
+    let message = label(mtm, "", 12.5, Weight::Medium, &ink);
+    body.addSubview(&message);
+    let action = label(mtm, "", 12.5, Weight::Semibold, &ink);
+    body.addSubview(&action);
+    root.addSubview(&host);
+    PillViews {
+        host,
+        body,
+        dot,
+        message,
+        action,
+    }
+}
+
+/// The tandem brand: two overlapping circles, one solid and one open, then the wordmark.
+fn build_brand(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
+    let brand = Surface::new(mtm, Fill::Clear, 0.0);
+    let size = 12.0;
+    let y = 4.0;
+    let ring = Surface::new(mtm, Fill::Mark { solid: false }, size / 2.0);
+    ring.setFrame(ns_rect(Rect::new(8.0, y, size, size)));
+    let dot = Surface::new(mtm, Fill::Mark { solid: true }, size / 2.0);
+    dot.setFrame(ns_rect(Rect::new(0.0, y, size, size)));
+    brand.addSubview(&ring);
+    brand.addSubview(&dot);
+    let word = label(
+        mtm,
+        "tandem",
+        13.0,
+        Weight::Semibold,
+        &NSColor::labelColor(),
+    );
+    place_label(&word, 27.0, 64.0, 20.0);
+    brand.addSubview(&word);
+    brand.setToolTip(Some(&NSString::from_str("tandem")));
+    parent.addSubview(&brand);
+    brand
 }
 
 fn build_command(
@@ -1168,23 +1778,22 @@ fn build_command(
     body.setAutoresizingMask(fill_mask());
     panel.addSubview(&body);
 
-    let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        &NSString::from_str("magnifyingglass"),
-        None,
-    )
-    .map(|image| {
-        let view = NSImageView::imageViewWithImage(&image, mtm);
-        view.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
-        body.addSubview(&view);
-        view
-    });
+    let icon = symbol_view(
+        mtm,
+        "magnifyingglass",
+        15.0,
+        Weight::Medium,
+        &NSColor::secondaryLabelColor(),
+    );
+    body.addSubview(&icon);
+    let icon = Some(icon);
 
     let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::ZERO);
     field.setBezeled(false);
     field.setBordered(false);
     field.setDrawsBackground(false);
     field.setFocusRingType(NSFocusRingType::None);
-    field.setFont(Some(&NSFont::systemFontOfSize(20.0)));
+    field.setFont(Some(&font(mtm, 20.0, Weight::Regular)));
     field.setPlaceholderString(Some(&NSString::from_str("Search or enter address")));
     field.setUsesSingleLineMode(true);
     if let Some(cell) = field.cell() {
@@ -1330,7 +1939,11 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
     let pages_clip = Surface::new(mtm, Fill::Clear, 0.0);
     pages_clip.set_clips(true);
     sidebar.addSubview(&pages_clip);
+    let tools = build_tools(mtm, &sidebar);
+    let address = build_address(mtm, &sidebar);
+    let brand = build_brand(mtm, &sidebar);
 
+    let pill = build_pill(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
 
     window.setContentView(Some(&root));
@@ -1348,6 +1961,10 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
         sidebar,
         pages_clip,
         pages: HashMap::new(),
+        tools,
+        address,
+        brand,
+        pill,
         dots: Vec::new(),
         command,
         mounted: None,

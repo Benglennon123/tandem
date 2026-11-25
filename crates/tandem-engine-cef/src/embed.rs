@@ -5,7 +5,7 @@
 //! area in the native chrome. Everything here runs on the CEF UI thread, which on
 //! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
 //!
-//! The page reports titles, URLs and new window requests through a [`PageEvents`]
+//! The page reports titles, URLs, loading state and new window requests through a [`PageEvents`]
 //! callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
@@ -28,6 +28,15 @@ pub enum PageEvent {
     Address(String),
     /// The page asked for a new window or tab, such as a `target=_blank` link.
     OpenTab(String),
+    /// Loading started or stopped, or history changed.
+    Loading {
+        /// The page is loading.
+        loading: bool,
+        /// History has a page to go back to.
+        can_go_back: bool,
+        /// History has a page to go forward to.
+        can_go_forward: bool,
+    },
 }
 
 /// Receives [`PageEvent`]s. Called on the CEF UI thread.
@@ -116,6 +125,11 @@ impl EmbeddedBrowser {
         self.browser.reload();
     }
 
+    /// Stops loading the page.
+    pub fn stop(&self) {
+        self.browser.stop_load();
+    }
+
     /// Gives the page keyboard focus.
     pub fn focus(&self) {
         if let Some(host) = self.browser.host() {
@@ -182,6 +196,32 @@ wrap_client! {
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
             Some(EmbedLifeSpanHandler::new(self.events.clone()))
+        }
+
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(EmbedLoadHandler::new(self.events.clone()))
+        }
+    }
+}
+
+wrap_load_handler! {
+    struct EmbedLoadHandler {
+        events: PageEvents,
+    }
+
+    impl LoadHandler {
+        fn on_loading_state_change(
+            &self,
+            _browser: Option<&mut Browser>,
+            is_loading: i32,
+            can_go_back: i32,
+            can_go_forward: i32,
+        ) {
+            (self.events)(PageEvent::Loading {
+                loading: is_loading != 0,
+                can_go_back: can_go_back != 0,
+                can_go_forward: can_go_forward != 0,
+            });
         }
     }
 }

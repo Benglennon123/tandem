@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit` or `space`. `--dark` and `--light` force an appearance.
+//! `command`, `edit`, `space` or `agent`. `--dark` and `--light` force an appearance.
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
@@ -41,7 +41,12 @@ fn main() -> anyhow::Result<()> {
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
-    let browser = demo_browser().context("could not build the demo tabs")?;
+    let mut browser = demo_browser().context("could not build the demo tabs")?;
+    if demo.as_deref() == Some("agent") {
+        // Show the tab the agent is driving.
+        let driving = browser.active_space().section(Section::Agents)[0];
+        browser.activate(driving)?;
+    }
     let chrome = BrowserChrome::new(mtm, browser, Box::new(PlaceholderContent::new()));
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
@@ -62,6 +67,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
+        Some("agent") => {}
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }
@@ -158,6 +164,15 @@ fn main() -> anyhow::Result<()> {
         ] {
             b.add_tab(space, section, url, title, false)?;
         }
+        // Two agent tabs: one an agent is driving, one where it asked for help.
+        b.open_agent_tab("claude", "https://www.amazon.com/", "Amazon.com");
+        let blocked = b.open_agent_tab("claude", "https://accounts.example.com/login", "Sign in");
+        b.set_control(
+            blocked,
+            tandem_core::Control::AwaitingHuman {
+                reason: "sign in to continue".to_owned(),
+            },
+        )?;
         let first = b.active_space().tabs()[0];
         b.activate(first)?;
         Ok(b)

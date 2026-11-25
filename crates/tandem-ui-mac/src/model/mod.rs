@@ -11,7 +11,7 @@ pub mod keys;
 pub mod layout;
 pub mod sidebar;
 
-pub use browser::{Browser, Section, Space, SpaceId, Tab};
+pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use keys::{Command, Shortcut};
 pub use sidebar::{Sidebar, SidebarMode};
