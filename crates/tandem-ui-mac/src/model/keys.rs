@@ -30,6 +30,20 @@ pub enum Command {
     PreviousSpace,
     /// Switch between the full sidebar and compact mode.
     ToggleCompact,
+    /// Go back in the active tab's history.
+    Back,
+    /// Go forward in the active tab's history.
+    Forward,
+    /// Reload the active tab.
+    Reload,
+}
+
+impl Command {
+    /// True for commands the page handles rather than the chrome.
+    #[must_use]
+    pub fn is_page_command(self) -> bool {
+        matches!(self, Self::Back | Self::Forward | Self::Reload)
+    }
 }
 
 impl Command {
@@ -47,6 +61,9 @@ impl Command {
             Self::NextSpace => 8,
             Self::PreviousSpace => 9,
             Self::ToggleCompact => 10,
+            Self::Back => 11,
+            Self::Forward => 12,
+            Self::Reload => 13,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -66,6 +83,9 @@ impl Command {
             8 => Self::NextSpace,
             9 => Self::PreviousSpace,
             10 => Self::ToggleCompact,
+            11 => Self::Back,
+            12 => Self::Forward,
+            13 => Self::Reload,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -182,6 +202,9 @@ pub fn shortcuts() -> Vec<Shortcut> {
             G::File,
         ),
         shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
+        shortcut(C::Back, "[", M::CMD, "Back", G::View),
+        shortcut(C::Forward, "]", M::CMD, "Forward", G::View),
         shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),
         shortcut(
             C::PreviousTab,
@@ -276,6 +299,9 @@ mod tests {
         assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::NextTab));
         assert_eq!(lookup("3", Modifiers::CMD), Some(Command::SelectTab(3)));
         assert_eq!(lookup("3", Modifiers::CTRL), Some(Command::SelectSpace(3)));
+        assert_eq!(lookup("r", Modifiers::CMD), Some(Command::Reload));
+        assert_eq!(lookup("[", Modifiers::CMD), Some(Command::Back));
+        assert_eq!(lookup("]", Modifiers::CMD), Some(Command::Forward));
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 }

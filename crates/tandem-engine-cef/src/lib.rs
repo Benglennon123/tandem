@@ -7,7 +7,8 @@
 //! With the `cef` feature it embeds Chromium through cef-rs:
 //! - [`runtime`] owns process startup, the CEF message loop and shutdown,
 //! - [`CefEngine::open_page`] opens a top level window with one browser view,
-//! - [`CefPage::navigate`] loads a URL and waits until loading stops.
+//! - [`CefPage::navigate`] loads a URL and waits until loading stops,
+//! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -21,6 +22,8 @@ use tandem_core::{AxTree, EngineKind, SessionId};
 use tandem_engine::{EngineBackend, EngineError, Page};
 use url::Url;
 
+#[cfg(all(feature = "cef", target_os = "macos"))]
+pub mod embed;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
 #[cfg(feature = "cef")]
