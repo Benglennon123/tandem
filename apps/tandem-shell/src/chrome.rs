@@ -58,6 +58,7 @@ fn events_for(tab: TabId) -> PageEvents {
             with_chrome(|chrome| match event {
                 PageEvent::Title(title) => chrome.set_tab_title(tab, &title),
                 PageEvent::Address(url) => chrome.set_tab_url(tab, &url),
+                PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
