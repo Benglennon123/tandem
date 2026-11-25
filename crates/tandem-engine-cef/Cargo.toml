@@ -1,6 +1,6 @@
 [package]
 name = "tandem-engine-cef"
-description = "Visible Chromium tabs via CEF. Stub until cef-rs is wired in."
+description = "Visible Chromium tabs via CEF. The cef-rs runtime sits behind the `cef` feature."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,14 +9,26 @@ publish.workspace = true
 
 [features]
 default = []
-# Reserved. Will enable the cef-rs dependency. Does nothing yet.
-cef = []
+# Links Chromium through cef-rs. The first build downloads the CEF binary distribution.
+cef = ["dep:cef", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:tokio"]
 
 [dependencies]
 tandem-core.workspace = true
 tandem-engine.workspace = true
 async-trait.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 url.workspace = true
+cef = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true, optional = true }
+objc2-app-kit = { workspace = true, optional = true }
+objc2-foundation = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
 
 [lints]
 workspace = true
