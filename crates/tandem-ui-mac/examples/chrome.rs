@@ -7,6 +7,8 @@
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space` or `agent`. `--dark` and `--light` force an appearance.
+//! `--snapshot <path>` writes the window to a PNG and quits, without needing
+//! screen recording permission.
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
@@ -27,6 +29,11 @@ fn main() -> anyhow::Result<()> {
     let demo = args
         .iter()
         .position(|a| a == "--demo")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    let snapshot_path = args
+        .iter()
+        .position(|a| a == "--snapshot")
         .and_then(|i| args.get(i + 1))
         .cloned();
     let dark = if args.iter().any(|a| a == "--dark") {
@@ -75,9 +82,41 @@ fn main() -> anyhow::Result<()> {
         tracing::info!(window = window.windowNumber(), "chrome window open");
     }
 
+    if let Some(path) = snapshot_path {
+        let window = chrome.window().context("the chrome has no window")?;
+        snapshot(&window, &path)?;
+        tracing::info!(%path, "snapshot written");
+        return Ok(());
+    }
+
     app.run();
     drop(chrome);
     return Ok(());
+
+    // Draws the window's content into a PNG. AppKit marks these calls unsafe.
+    #[allow(unsafe_code)]
+    fn snapshot(window: &objc2_app_kit::NSWindow, path: &str) -> anyhow::Result<()> {
+        use objc2_app_kit::NSBitmapImageFileType;
+        use objc2_foundation::NSDictionary;
+
+        let view = window
+            .contentView()
+            .context("the window has no content view")?;
+        view.layoutSubtreeIfNeeded();
+        window.displayIfNeeded();
+        let bounds = view.bounds();
+        let rep = view
+            .bitmapImageRepForCachingDisplayInRect(bounds)
+            .context("could not make a bitmap")?;
+        view.cacheDisplayInRect_toBitmapImageRep(bounds, &rep);
+        // SAFETY: an empty property dictionary is valid for PNG.
+        let data = unsafe {
+            rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+        }
+        .context("could not encode the PNG")?;
+        std::fs::write(path, data.to_vec()).context("could not write the snapshot")?;
+        Ok(())
+    }
 
     // Spaces and tabs to look at.
     fn demo_browser() -> anyhow::Result<Browser> {

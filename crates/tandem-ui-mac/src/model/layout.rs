@@ -9,15 +9,16 @@ use tandem_core::TabId;
 
 use super::browser::{Section, Space};
 use super::sidebar::Sidebar;
+use crate::tokens::{radius, space};
 
 /// Height of the toolbar row that shares the top of the sidebar with the traffic lights.
 pub const TRAFFIC_LIGHT_ZONE: f64 = 40.0;
 /// Height of the address bar under the toolbar.
 pub const ADDRESS_HEIGHT: f64 = 34.0;
 /// Corner radius of the address bar.
-pub const ADDRESS_RADIUS: f64 = 9.0;
+pub const ADDRESS_RADIUS: f64 = radius::CONTROL;
 /// Top of a space's page content: below the toolbar, address bar and a gap.
-pub const SPACE_TOP: f64 = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT + 14.0;
+pub const SPACE_TOP: f64 = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT + space::S12;
 /// Size of a toolbar button.
 pub const TOOL_SIZE: f64 = 28.0;
 /// Gap between toolbar buttons.
@@ -25,17 +26,17 @@ pub const TOOL_GAP: f64 = 2.0;
 /// Vertical centre of the toolbar when the traffic lights are hidden.
 pub const TOOL_CENTER: f64 = 18.0;
 /// Horizontal padding inside the sidebar.
-pub const SIDEBAR_PAD: f64 = 10.0;
+pub const SIDEBAR_PAD: f64 = space::S8;
 /// Height of the space name above the tabs.
 pub const HEADER_HEIGHT: f64 = 20.0;
 /// Height of a group header: Pinned, Tabs, Agents.
 pub const GROUP_HEIGHT: f64 = 26.0;
 /// Gap after each group.
-pub const GROUP_GAP: f64 = 10.0;
+pub const GROUP_GAP: f64 = space::S8;
 /// Height of a tab row.
 pub const ROW_HEIGHT: f64 = 32.0;
 /// Gap between tab rows.
-pub const ROW_GAP: f64 = 2.0;
+pub const ROW_GAP: f64 = space::S4;
 /// Width of the close target at the right end of a tab row.
 pub const CLOSE_SIZE: f64 = 26.0;
 /// Height of the space switcher at the bottom of the sidebar.
@@ -43,23 +44,23 @@ pub const BOTTOM_BAR_HEIGHT: f64 = 40.0;
 /// Size of one space dot's click target.
 pub const DOT_TARGET: f64 = 20.0;
 /// Gap between space dot targets.
-pub const DOT_GAP: f64 = 4.0;
+pub const DOT_GAP: f64 = space::S4;
 /// Inset around page content when the sidebar is expanded.
-pub const CONTENT_INSET: f64 = 8.0;
-/// Corner radius of page content when inset.
-pub const CONTENT_RADIUS: f64 = 10.0;
+pub const CONTENT_INSET: f64 = space::S8;
+/// Corner radius of the page sheet when inset.
+pub const CONTENT_RADIUS: f64 = radius::SHEET;
 /// Inset of the peeking sidebar from the window edges.
-pub const PEEK_INSET: f64 = 6.0;
+pub const PEEK_INSET: f64 = space::S8;
 /// Corner radius of the peeking sidebar.
-pub const PEEK_RADIUS: f64 = 12.0;
+pub const PEEK_RADIUS: f64 = radius::SHEET;
 /// Widest command bar.
 pub const COMMAND_WIDTH: f64 = 640.0;
 /// Height of the command bar's input line.
-pub const COMMAND_INPUT_HEIGHT: f64 = 54.0;
+pub const COMMAND_INPUT_HEIGHT: f64 = space::S48;
 /// Height of one command bar result.
 pub const COMMAND_ROW_HEIGHT: f64 = 44.0;
 /// Padding above and below the command bar results.
-pub const COMMAND_LIST_PAD: f64 = 6.0;
+pub const COMMAND_LIST_PAD: f64 = space::S8;
 
 /// A rectangle with a top-left origin.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

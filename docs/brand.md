@@ -120,6 +120,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
 - **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
 - **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk.
+- **Agent outline:** 2 pt around the page sheet, 1 pt on sidebar rows and the control pill.
 - **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
 
 ## Motion
