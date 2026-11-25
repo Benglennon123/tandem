@@ -85,6 +85,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_tab_url(tab, url));
     }
 
+    /// Sets a tab's favicon from PNG bytes, as its page reports it.
+    pub fn set_tab_favicon(&self, tab: TabId, png: Vec<u8>) {
+        self.controller.with_state(|s| s.set_tab_favicon(tab, png));
+    }
+
     /// Sets a tab's loading and history state, as its page reports it.
     pub fn set_tab_nav(&self, tab: TabId, nav: NavState) {
         self.controller.with_state(|s| s.set_tab_nav(tab, nav));
