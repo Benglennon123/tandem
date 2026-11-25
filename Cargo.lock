@@ -2034,6 +2034,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine-lite",
  "tandem-session",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -2046,8 +2047,12 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
+ "serde_json",
  "tandem-core",
+ "tempfile",
  "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2074,9 +2079,13 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "tandem-broker",
  "tandem-core",
  "tandem-engine",
  "tandem-engine-cef",
+ "tandem-engine-lite",
+ "tandem-mcp",
+ "tandem-session",
  "tandem-ui-mac",
  "tokio",
  "tracing",

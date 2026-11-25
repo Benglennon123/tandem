@@ -28,11 +28,19 @@ pub fn default_profile_dir() -> PathBuf {
 
 /// Default Unix socket path for the MCP server.
 ///
-/// Order: `$TANDEM_SOCKET`, then `$XDG_RUNTIME_DIR/tandem.sock`, then the system temp dir.
+/// Order: `$TANDEM_SOCKET`, then on macOS
+/// `~/Library/Application Support/tandem/tandem.sock`, then `$XDG_RUNTIME_DIR/tandem.sock`,
+/// then the system temp dir. The macOS path is stable across logins, so agent configs and
+/// the stdio bridge can rely on it. macOS gives `$TMPDIR` a random name per user.
 #[must_use]
 pub fn default_socket_path() -> PathBuf {
     if let Some(p) = std::env::var_os(SOCKET_ENV) {
         return PathBuf::from(p);
+    }
+    if cfg!(target_os = "macos")
+        && let Some(home) = std::env::var_os("HOME")
+    {
+        return PathBuf::from(home).join("Library/Application Support/tandem/tandem.sock");
     }
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     dir.join("tandem.sock")

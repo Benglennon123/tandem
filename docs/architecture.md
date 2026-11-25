@@ -7,10 +7,11 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 ```text
   Agent (stdio MCP)           Agent (socket MCP)
         |                           |
-  tandem-mcp-stdio                  |
+  tandem-mcp (bridge)               |
         |  bytes over Unix socket   |
         +-------------+-------------+
                       |
+  - - - - - - - - - - | - - - - - - - - - -  tandem-shell process
                  tandem-mcp            one connection = one agent
                       |
                 tandem-broker          tabs, ownership, handoff,
@@ -37,9 +38,9 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
-| `apps/tandemd` | Headless daemon: broker, light engine, MCP socket. |
-| `apps/tandem-shell` | The visible browser. Opens one CEF window on a URL. Broker not wired in yet. |
-| `apps/tandem-mcp-stdio` | Pipes stdio to the socket for stdio-only clients. |
+| `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
+| `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
+| `apps/tandemd` | Headless daemon for development and CI: broker, light engine, MCP socket. Not shipped. |
 
 ## Dependency rules
 
@@ -47,6 +48,25 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 - The broker depends on the engine traits, never on a concrete engine.
 - Only apps pick concrete engines and wire them into the broker.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
+
+## One app
+
+We ship one app. See [ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md).
+
+```text
+  tandem-shell.app/Contents/MacOS/
+    tandem-shell     main thread: CEF and the chrome
+                     thread "tandem-mcp": tokio, broker, MCP socket
+    tandem-mcp       the command agent configs name
+```
+
+1. The agent tool runs `tandem-mcp`.
+2. It connects to the socket. On macOS that is `~/Library/Application Support/tandem/tandem.sock`. `$TANDEM_SOCKET` overrides it.
+3. If nothing answers, it starts the app with `open -g` and waits up to 30 seconds.
+4. The shell checks that no other tandem owns the socket, starts CEF, and on CEF's ready hook starts the broker and the MCP server.
+5. When the browser quits, the socket goes away and agents disconnect.
+
+`tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` points an agent tool at the bundled `tandem-mcp`. `just connect <client>` builds the bundle and runs it.
 
 ## Session state
 

@@ -32,7 +32,7 @@ Load a real page in the agent engine, run its JS through V8, return an accessibi
 ## Layout
 
 - `crates/`: libraries. Core types, broker, engine trait, light engine, CEF engine, session store, MCP server.
-- `apps/`: binaries. `tandemd` (headless daemon), `tandem-shell` (visible browser), `tandem-mcp-stdio` (stdio bridge).
+- `apps/`: binaries. `tandem-shell` (the app: browser, broker and MCP server), `tandem-mcp-stdio` (builds `tandem-mcp`, the command agents run), `tandemd` (headless daemon for dev and CI).
 - `docs/`: [architecture](docs/architecture.md) and [decision records](docs/adr/).
 
 ## Dev
@@ -45,7 +45,15 @@ just run         # start tandemd on the default socket
 just check-v8    # build the light engine with V8
 ```
 
-Point an agent at `tandem-mcp-stdio` as its MCP server command.
+### Connect an agent
+
+The app and its MCP server are one thing. The bundle holds `tandem-mcp`, the command agent tools run. It starts the app if it is not open.
+
+```sh
+just connect claude-code      # or claude-desktop, cursor, codex, print
+```
+
+Without CEF, `just run` starts `tandemd` and `cargo run -p tandem-mcp-stdio -- --no-launch` reaches it.
 
 ### Browser chrome (macOS)
 
