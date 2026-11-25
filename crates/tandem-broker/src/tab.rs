@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 use tandem_core::{AgentId, Control, EngineKind, SessionId, TabId};
+use url::Url;
 
 use crate::BrokerError;
 
@@ -12,6 +13,8 @@ pub(crate) struct TabEntry {
     pub(crate) session: SessionId,
     pub(crate) engine: EngineKind,
     pub(crate) control: Control,
+    /// Last URL the tab loaded or was asked to load. Escalation reloads it.
+    pub(crate) url: Option<Url>,
 }
 
 impl TabEntry {
@@ -21,10 +24,11 @@ impl TabEntry {
             session,
             engine,
             control: Control::Agent,
+            url: None,
         }
     }
 
-    pub(crate) fn authorize(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
+    pub(crate) fn check_owner(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         if self.owner != agent {
             return Err(BrokerError::NotOwner {
                 tab,
@@ -32,6 +36,11 @@ impl TabEntry {
                 agent,
             });
         }
+        Ok(())
+    }
+
+    pub(crate) fn authorize(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
+        self.check_owner(agent, tab)?;
         if !self.control.agent_may_act() {
             return Err(BrokerError::Paused { tab });
         }
@@ -44,6 +53,7 @@ impl TabEntry {
             owner: self.owner,
             engine: self.engine,
             control: self.control.clone(),
+            url: self.url.clone(),
         }
     }
 }
@@ -57,6 +67,8 @@ pub struct TabInfo {
     pub owner: AgentId,
     /// Engine the tab runs in.
     pub engine: EngineKind,
-    /// Who has control.
+    /// Who has control. The agent may act only when this is `agent`.
     pub control: Control,
+    /// Last URL the tab loaded or was asked to load, if any.
+    pub url: Option<Url>,
 }
