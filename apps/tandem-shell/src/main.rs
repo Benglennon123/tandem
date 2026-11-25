@@ -1,13 +1,18 @@
 //! `tandem-shell`: the visible browser the human uses.
 //!
-//! With the `cef` feature it starts Chromium, opens one window and loads the URL given
-//! as the first argument (default <https://example.com>). The app quits when the window
-//! closes. On macOS run it from the app bundle built by `just shell`.
+//! With the `cef` feature it starts Chromium and loads the URL given as the first
+//! argument (default <https://example.com>). On macOS that opens the native chrome
+//! (`tandem-ui-mac`) with a Chromium browser in each tab. Elsewhere it opens one plain
+//! CEF window. The app quits when the window closes. On macOS run it from the app
+//! bundle built by `just shell`.
 //!
 //! Later the shell will host the broker in-process, show every agent tab live, and
 //! report human input on agent tabs to the broker as takeover events.
 
 use tracing_subscriber::EnvFilter;
+
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod chrome;
 
 /// Loaded when no URL is given on the command line.
 #[cfg(feature = "cef")]
@@ -45,6 +50,17 @@ fn run() -> anyhow::Result<()> {
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
 
+    #[cfg(target_os = "macos")]
+    tandem_engine_cef::runtime::run_browser(&cache, move |_engine| {
+        // CEF calls this on its UI thread, which is the main thread on macOS.
+        if let Err(error) = chrome::open(url.as_str()) {
+            tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
+            tandem_engine_cef::runtime::request_quit();
+        }
+    })
+    .context("cef runtime failed")?;
+
+    #[cfg(not(target_os = "macos"))]
     tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
@@ -84,7 +100,7 @@ fn cache_dir() -> anyhow::Result<std::path::PathBuf> {
 }
 
 /// Opens one window, loads `url`, and waits until the human closes it or presses Ctrl+C.
-#[cfg(feature = "cef")]
+#[cfg(all(feature = "cef", not(target_os = "macos")))]
 fn open_window(engine: tandem_engine_cef::CefEngine, url: url::Url) -> anyhow::Result<()> {
     use anyhow::Context as _;
     use tandem_engine::Page as _;

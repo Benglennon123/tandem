@@ -154,6 +154,22 @@ wrap_app! {
     }
 
     impl App {
+        fn on_before_command_line_processing(
+            &self,
+            _process_type: Option<&CefString>,
+            command_line: Option<&mut CommandLine>,
+        ) {
+            // Chromium keeps its cookie encryption key in the login keychain. An unsigned
+            // dev build changes on every rebuild, so macOS asks for the keychain password
+            // each launch. Use Chromium's mock keychain until the app is signed.
+            #[cfg(target_os = "macos")]
+            if let Some(command_line) = command_line {
+                command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = command_line;
+        }
+
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
             Some(TandemBrowserProcessHandler::new(self.on_ready.clone()))
         }

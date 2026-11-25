@@ -3,7 +3,7 @@
 use url::Url;
 
 /// Search engine used for input that is not a URL.
-pub const SEARCH_URL: &str = "https://duckduckgo.com/";
+pub const SEARCH_URL: &str = "https://www.google.com/search";
 
 /// Schemes accepted as typed, without adding `https://`.
 const SCHEMES: &[&str] = &[
@@ -123,7 +123,7 @@ mod tests {
     fn text_becomes_a_search() {
         let i = interpret("rust objc2 appkit");
         assert_eq!(i.kind, InputKind::Search);
-        assert_eq!(i.url, "https://duckduckgo.com/?q=rust+objc2+appkit");
+        assert_eq!(i.url, "https://www.google.com/search?q=rust+objc2+appkit");
         assert_eq!(interpret("hello").kind, InputKind::Search);
         assert_eq!(interpret("v1.2").kind, InputKind::Search);
         assert_eq!(interpret("e.g. this").kind, InputKind::Search);

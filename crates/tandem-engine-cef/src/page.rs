@@ -148,9 +148,28 @@ impl Drop for PageHandle {
     }
 }
 
+/// Tracks a browser created outside this module, so [`close_all_browsers`] reaches it.
+pub(crate) fn register_browser(browser: Browser) {
+    BROWSERS.with(|b| b.borrow_mut().insert(browser.identifier(), browser));
+}
+
+/// Forgets a browser. Ends the message loop if it was the last and `quit_if_empty`.
+pub(crate) fn unregister_browser(id: i32, quit_if_empty: bool) {
+    let empty = BROWSERS.with(|b| {
+        let mut b = b.borrow_mut();
+        b.remove(&id);
+        b.is_empty()
+    });
+    if empty && quit_if_empty {
+        quit_message_loop();
+    }
+}
+
 /// Asks every browser to close. The message loop quits after the last one goes.
 /// Runs on the UI thread.
 pub(crate) fn close_all_browsers() {
+    #[cfg(target_os = "macos")]
+    crate::embed::set_quitting();
     let browsers: Vec<Browser> = BROWSERS.with(|b| b.borrow().values().cloned().collect());
     if browsers.is_empty() {
         quit_message_loop();
