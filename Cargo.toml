@@ -43,6 +43,7 @@ rmcp = { version = "3.11.0", default-features = false, features = ["server", "ma
 
 # Engine (light). Pinned here so milestone work picks one version.
 html5ever = "0.40.1"
+data-url = "0.3.2"
 v8 = "152.2.0"
 
 # Apps.
