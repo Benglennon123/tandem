@@ -38,6 +38,13 @@ schemars = { version = "1.2.3", features = ["uuid1", "url2"] }
 url = { version = "2.5.9", features = ["serde"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
+# Session.
+cookie = "0.18.3"
+psl = "2.1.263"
+
+# Testing.
+tempfile = "3.27.0"
+
 # MCP.
 rmcp = { version = "3.11.0", default-features = false, features = ["server", "macros"] }
 
