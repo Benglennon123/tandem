@@ -115,7 +115,7 @@ async fn agent_can_open_tab_and_snapshot() {
     assert_eq!(tree["root"]["role"], "document");
 }
 
-/// Starts a server over an in-memory pipe and completes the MCP handshake.
+/// Starts a server, completes the MCP handshake and returns the client's two halves.
 async fn connect() -> (
     BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>,
     tokio::io::WriteHalf<tokio::io::DuplexStream>,
@@ -229,4 +229,33 @@ async fn click_without_cef_explains_why_and_hand_back_resumes() {
     assert_eq!(body(&resp)["ok"], true);
     let tabs = body(&call(&mut rd, &mut wr, 8, "list_tabs", json!({})).await);
     assert_eq!(tabs[0]["control"]["state"], "agent", "{tabs}");
+}
+
+#[tokio::test]
+async fn agent_can_load_html_and_read_its_tree() {
+    let (mut rd, mut wr) = connect().await;
+    let opened = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await);
+    let tab = opened["tab"].clone();
+
+    let page = "data:text/html,<h1>Sign in</h1><form><input aria-label=Email>\
+                <button>Continue</button></form>";
+    let resp = call(
+        &mut rd,
+        &mut wr,
+        2,
+        "navigate",
+        json!({ "tab": tab, "url": page }),
+    )
+    .await;
+    assert!(resp["error"].is_null(), "{resp}");
+
+    let tree = body(&call(&mut rd, &mut wr, 3, "snapshot", json!({ "tab": tab })).await);
+    let root = &tree["root"];
+    assert_eq!(root["children"][0]["role"], "heading", "{tree}");
+    assert_eq!(root["children"][0]["name"], "Sign in");
+    let form = &root["children"][1];
+    assert_eq!(form["role"], "form");
+    assert_eq!(form["children"][0]["name"], "Email");
+    assert_eq!(form["children"][1]["role"], "button");
+    assert_eq!(form["children"][1]["name"], "Continue");
 }

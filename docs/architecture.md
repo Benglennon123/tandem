@@ -106,6 +106,6 @@ Page state that is not in cookies or storage, such as in-memory JS state, does n
 
 Load a real page in the light engine, run its JS through V8, return an accessibility tree over MCP.
 
-Done: the MCP server, broker, tab ownership, the accessibility tree builder and a V8 eval path behind the `v8` feature.
+Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, and a V8 eval path behind the `v8` feature. An agent can load a `data:text/html` URL over MCP and read its accessibility tree.
 
-Left: network fetch, the html5ever sink into the lean DOM, and DOM bindings for V8.
+Left: network fetch, and DOM bindings for V8.
