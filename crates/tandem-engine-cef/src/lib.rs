@@ -24,6 +24,7 @@ use url::Url;
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
+pub mod favicon;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
 #[cfg(feature = "cef")]
