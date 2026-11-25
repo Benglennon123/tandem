@@ -1,0 +1,349 @@
+//! Brand tokens from `docs/brand.md`, as plain data.
+//!
+//! Colors, type, space, radii, the floating shadow and motion live here so
+//! every view reads the same numbers. This module is platform independent: the
+//! geometry in [`crate::model::layout`] uses it on every platform, and the AppKit
+//! layer turns colors and type into `NSColor` and `NSFont`.
+//!
+//! Change a value in `docs/brand.md` first, then here.
+
+/// An sRGB color, one byte per channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rgb {
+    /// Red.
+    pub r: u8,
+    /// Green.
+    pub g: u8,
+    /// Blue.
+    pub b: u8,
+}
+
+impl Rgb {
+    /// A color from a `0xRRGGBB` hex value, as written in the brand guide.
+    #[must_use]
+    pub const fn hex(value: u32) -> Self {
+        Self {
+            r: ((value >> 16) & 0xFF) as u8,
+            g: ((value >> 8) & 0xFF) as u8,
+            b: (value & 0xFF) as u8,
+        }
+    }
+
+    /// The channels as fractions from 0 to 1, for AppKit and Core Graphics.
+    #[must_use]
+    pub fn unit(self) -> (f64, f64, f64) {
+        (
+            f64::from(self.r) / 255.0,
+            f64::from(self.g) / 255.0,
+            f64::from(self.b) / 255.0,
+        )
+    }
+}
+
+/// A color with a value for Paper (light) and one for Ink (dark).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pair {
+    /// The Paper value.
+    pub light: Rgb,
+    /// The Ink value.
+    pub dark: Rgb,
+}
+
+impl Pair {
+    /// The value for an appearance.
+    #[must_use]
+    pub const fn pick(self, dark: bool) -> Rgb {
+        if dark { self.dark } else { self.light }
+    }
+}
+
+const fn pair(light: u32, dark: u32) -> Pair {
+    Pair {
+        light: Rgb::hex(light),
+        dark: Rgb::hex(dark),
+    }
+}
+
+/// Every named color in the brand guide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Color {
+    /// Window and sidebar background.
+    Paper,
+    /// Raised surfaces: command bar, menus, cards, the page sheet.
+    Sheet,
+    /// Hover and selected rows.
+    Wash,
+    /// Hairlines and dividers.
+    Rule,
+    /// Primary text and icons.
+    Ink,
+    /// Secondary text.
+    Ink2,
+    /// Placeholders, disabled, hints.
+    Ink3,
+    /// The agent accent. Only for agent activity.
+    Accent,
+    /// An agent is waiting for you.
+    NeedsYou,
+    /// Errors and destructive actions.
+    Danger,
+}
+
+impl Color {
+    /// The light and dark values.
+    #[must_use]
+    pub const fn pair(self) -> Pair {
+        match self {
+            Self::Paper => pair(0xF4F1EA, 0x1C1B19),
+            Self::Sheet => pair(0xFBFAF6, 0x252421),
+            Self::Wash => pair(0xECE8DF, 0x2D2B28),
+            Self::Rule => pair(0xE2DDD2, 0x36342F),
+            Self::Ink => pair(0x22201C, 0xECE8DF),
+            Self::Ink2 => pair(0x6B665D, 0xA39E94),
+            Self::Ink3 => pair(0xA09A8E, 0x6F6A62),
+            Self::Accent => AGENT_ACCENT.pair(),
+            Self::NeedsYou => pair(0xB7791F, 0xE3A857),
+            Self::Danger => pair(0xB4443A, 0xE58C82),
+        }
+    }
+}
+
+/// The five agent accents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Accent {
+    /// The default.
+    InkBlue,
+    /// A warm grey.
+    Graphite,
+    /// Green.
+    Moss,
+    /// Terracotta.
+    Clay,
+    /// Purple.
+    Plum,
+}
+
+impl Accent {
+    /// Every accent, in the order the guide lists them.
+    pub const ALL: [Self; 5] = [
+        Self::InkBlue,
+        Self::Graphite,
+        Self::Moss,
+        Self::Clay,
+        Self::Plum,
+    ];
+
+    /// The light and dark values.
+    #[must_use]
+    pub const fn pair(self) -> Pair {
+        match self {
+            Self::InkBlue => pair(0x3A5BB8, 0x8FA7EC),
+            Self::Graphite => pair(0x55524C, 0xB9B4AA),
+            Self::Moss => pair(0x4E7A4B, 0x93BF8C),
+            Self::Clay => pair(0xB05F3E, 0xE39A78),
+            Self::Plum => pair(0x7A4E8C, 0xC49AD6),
+        }
+    }
+}
+
+/// The accent the chrome uses. Swap this one value to change it everywhere,
+/// until the accent becomes a setting.
+pub const AGENT_ACCENT: Accent = Accent::InkBlue;
+
+/// A font weight from the type scale. The guide allows two in one view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weight {
+    /// 400.
+    Regular,
+    /// 500.
+    Medium,
+}
+
+/// Which family a piece of text uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Face {
+    /// Google Sans Flex, else the system UI font. All interface text.
+    Ui,
+    /// JetBrains Mono, else SF Mono. The agent's voice.
+    Mono,
+}
+
+/// One step of the type scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TypeStyle {
+    /// Point size.
+    pub size: f64,
+    /// Line height in points.
+    pub line: f64,
+    /// Weight.
+    pub weight: Weight,
+}
+
+/// The type scale.
+pub mod text {
+    use super::{TypeStyle, Weight};
+
+    /// Group headers, badges, shortcuts.
+    pub const CAPTION: TypeStyle = TypeStyle {
+        size: 11.0,
+        line: 14.0,
+        weight: Weight::Medium,
+    };
+    /// Secondary labels, hints.
+    pub const SMALL: TypeStyle = TypeStyle {
+        size: 12.0,
+        line: 16.0,
+        weight: Weight::Regular,
+    };
+    /// Tab titles, menus, most UI text.
+    pub const BODY: TypeStyle = TypeStyle {
+        size: 13.0,
+        line: 18.0,
+        weight: Weight::Regular,
+    };
+    /// Panel titles, command bar input.
+    pub const TITLE: TypeStyle = TypeStyle {
+        size: 15.0,
+        line: 20.0,
+        weight: Weight::Medium,
+    };
+    /// Settings sections.
+    pub const HEADING: TypeStyle = TypeStyle {
+        size: 20.0,
+        line: 26.0,
+        weight: Weight::Medium,
+    };
+    /// Onboarding and empty states, in the serif.
+    pub const DISPLAY: TypeStyle = TypeStyle {
+        size: 32.0,
+        line: 38.0,
+        weight: Weight::Regular,
+    };
+}
+
+/// The 4 pt spacing grid.
+pub mod space {
+    /// 4 pt.
+    pub const S4: f64 = 4.0;
+    /// 8 pt.
+    pub const S8: f64 = 8.0;
+    /// 12 pt.
+    pub const S12: f64 = 12.0;
+    /// 16 pt.
+    pub const S16: f64 = 16.0;
+    /// 24 pt.
+    pub const S24: f64 = 24.0;
+    /// 32 pt.
+    pub const S32: f64 = 32.0;
+    /// 48 pt.
+    pub const S48: f64 = 48.0;
+}
+
+/// Corner radii.
+pub mod radius {
+    /// Controls and pills.
+    pub const CONTROL: f64 = 6.0;
+    /// Rows and cards.
+    pub const ROW: f64 = 10.0;
+    /// The page sheet and floating panels.
+    pub const SHEET: f64 = 14.0;
+}
+
+/// Hairline width, in points.
+pub const HAIRLINE: f64 = 1.0;
+
+/// The one shadow, for floating surfaces in Paper: `0 8 24 rgba(34, 32, 28, 0.08)`.
+/// Ink uses a `rule` hairline instead.
+pub mod shadow {
+    use super::Rgb;
+
+    /// Downward offset.
+    pub const Y: f64 = 8.0;
+    /// Blur, as in CSS. Core Animation's shadow radius is about half of this.
+    pub const BLUR: f64 = 24.0;
+    /// Shadow color: Paper ink.
+    pub const COLOR: Rgb = Rgb::hex(0x22201C);
+    /// Shadow opacity.
+    pub const OPACITY: f64 = 0.08;
+}
+
+/// Motion durations, in seconds.
+pub mod motion {
+    /// Fades, hover, small state changes.
+    pub const FAST: f64 = 0.12;
+    /// Rows, pills, menus.
+    pub const BASE: f64 = 0.2;
+    /// Shortest layout change: peek.
+    pub const LAYOUT_MIN: f64 = 0.24;
+    /// Longest layout change: space switching.
+    pub const LAYOUT_MAX: f64 = 0.38;
+    /// One full breath of the agent working dot.
+    pub const BREATHE: f64 = 2.4;
+}
+
+/// Width of the outline on an agent's page sheet.
+pub const SHEET_OUTLINE: f64 = 2.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_splits_channels() {
+        assert_eq!(
+            Rgb::hex(0x3A5BB8),
+            Rgb {
+                r: 0x3A,
+                g: 0x5B,
+                b: 0xB8
+            }
+        );
+        let (r, g, b) = Rgb::hex(0xFF0080).unit();
+        assert!((r - 1.0).abs() < 1e-9 && g.abs() < 1e-9 && (b - 128.0 / 255.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn paper_is_never_pure_white_or_black() {
+        for color in [Color::Paper, Color::Sheet, Color::Ink] {
+            for rgb in [color.pair().light, color.pair().dark] {
+                assert_ne!(rgb, Rgb::hex(0xFFFFFF));
+                assert_ne!(rgb, Rgb::hex(0x000000));
+            }
+        }
+    }
+
+    #[test]
+    fn accent_is_one_value() {
+        assert_eq!(Color::Accent.pair(), AGENT_ACCENT.pair());
+        assert_eq!(AGENT_ACCENT, Accent::InkBlue);
+        assert_eq!(Accent::ALL.len(), 5);
+    }
+
+    #[test]
+    fn motion_fits_the_table() {
+        for d in [
+            motion::FAST,
+            motion::BASE,
+            motion::LAYOUT_MIN,
+            motion::LAYOUT_MAX,
+        ] {
+            assert!((0.12..=0.38).contains(&d));
+        }
+        assert!((motion::BREATHE - 2.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn space_is_on_the_grid() {
+        for s in [
+            space::S4,
+            space::S8,
+            space::S12,
+            space::S16,
+            space::S24,
+            space::S32,
+            space::S48,
+        ] {
+            assert!(s % 4.0 == 0.0);
+        }
+    }
+}
