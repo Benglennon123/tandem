@@ -1,0 +1,127 @@
+//! The integrated macOS browser: the native chrome with a CEF browser in each tab.
+//!
+//! Everything here runs on the main thread, which is CEF's UI thread on macOS.
+//! The chrome lives in a thread local so page events, posted back to the UI thread,
+//! can reach it.
+
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
+
+use anyhow::Context as _;
+use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSView};
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+use tandem_core::TabId;
+use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
+use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
+use tandem_ui_mac::model::{Browser, Command, Tab};
+
+thread_local! {
+    /// The one browser window. Set once CEF is ready, cleared on quit.
+    static CHROME: RefCell<Option<BrowserChrome>> = const { RefCell::new(None) };
+}
+
+/// Opens the browser window on `url`. Call on the main thread from CEF's ready hook.
+pub(crate) fn open(url: &str) -> anyhow::Result<()> {
+    let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+
+    let mut browser = Browser::new("Personal");
+    browser.open_tab(url, "");
+
+    let chrome = BrowserChrome::new(mtm, browser, Box::new(CefContent::default()));
+    chrome.install_menu(&app);
+    chrome.set_quit_on_close(true);
+    chrome.show();
+    #[allow(deprecated)]
+    app.activateIgnoringOtherApps(true);
+    if let Some(window) = chrome.window() {
+        tracing::info!(window = window.windowNumber(), "browser window open");
+    }
+    CHROME.with(|c| *c.borrow_mut() = Some(chrome));
+    Ok(())
+}
+
+/// Runs `f` on the chrome, if it is still open.
+fn with_chrome(f: impl FnOnce(&BrowserChrome)) {
+    CHROME.with(|c| {
+        if let Some(chrome) = c.borrow().as_ref() {
+            f(chrome);
+        }
+    });
+}
+
+/// Sends a page's events to the chrome, outside the CEF callback that raised them.
+fn events_for(tab: TabId) -> PageEvents {
+    Arc::new(move |event: PageEvent| {
+        post_to_ui(move || {
+            with_chrome(|chrome| match event {
+                PageEvent::Title(title) => chrome.set_tab_title(tab, &title),
+                PageEvent::Address(url) => chrome.set_tab_url(tab, &url),
+                PageEvent::OpenTab(url) => {
+                    chrome.open_tab(&url);
+                }
+            });
+        });
+    })
+}
+
+/// Gives every tab a Chromium browser.
+#[derive(Default)]
+struct CefContent {
+    pages: HashMap<TabId, EmbeddedBrowser>,
+}
+
+/// URL for a tab, with a blank page for tabs that have none yet.
+fn url_of(tab: &Tab) -> &str {
+    if tab.url.is_empty() {
+        "about:blank"
+    } else {
+        &tab.url
+    }
+}
+
+impl ContentSource for CefContent {
+    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView> {
+        // The chrome resizes this view to fill the content area. CEF's own view
+        // follows it through autoresizing.
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1024.0, 768.0));
+        let view = NSView::initWithFrame(NSView::alloc(mtm), frame);
+        view.setAutoresizesSubviews(true);
+        match EmbeddedBrowser::create(&view, url_of(tab), events_for(tab.id)) {
+            Some(page) => {
+                self.pages.insert(tab.id, page);
+            }
+            None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
+        }
+        view
+    }
+
+    fn navigate(&mut self, tab: &Tab) {
+        if let Some(page) = self.pages.get(&tab.id) {
+            page.load(url_of(tab));
+        }
+    }
+
+    fn tab_closed(&mut self, tab: TabId) {
+        self.pages.remove(&tab);
+    }
+
+    fn tab_shown(&mut self, tab: TabId) {
+        if let Some(page) = self.pages.get(&tab) {
+            page.focus();
+        }
+    }
+
+    fn page_command(&mut self, tab: TabId, command: Command) {
+        let Some(page) = self.pages.get(&tab) else {
+            return;
+        };
+        match command {
+            Command::Back => page.back(),
+            Command::Forward => page.forward(),
+            Command::Reload => page.reload(),
+            _ => {}
+        }
+    }
+}

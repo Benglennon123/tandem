@@ -484,6 +484,14 @@ impl Browser {
         Ok(())
     }
 
+    /// Sets a tab's URL as the page reports it, after a link or redirect.
+    /// Keeps the title and does not count as typed.
+    pub fn set_url(&mut self, tab: TabId, url: impl Into<String>) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.url = url.into();
+        Ok(())
+    }
+
     /// Sets a tab's title, as reported by the page.
     pub fn set_title(&mut self, tab: TabId, title: impl Into<String>) -> Result<(), UiMacError> {
         let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
@@ -654,5 +662,19 @@ mod tests {
         let t = Tab::new("https://www.github.com/x", "");
         assert_eq!(t.badge(), 'G');
         assert_eq!(t.display_title(), "github.com");
+    }
+
+    #[test]
+    fn set_url_keeps_title_and_typed_history() {
+        let mut b = Browser::new("Personal");
+        let tab = b.open_tab("https://a.example/", "A");
+        b.set_url(tab, "https://a.example/next").ok();
+        let t = b.tab(tab).cloned();
+        assert_eq!(
+            t.as_ref().map(|t| t.url.as_str()),
+            Some("https://a.example/next")
+        );
+        assert_eq!(t.as_ref().map(|t| t.title.as_str()), Some("A"));
+        assert!(b.typed_urls().is_empty());
     }
 }

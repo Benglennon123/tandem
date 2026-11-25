@@ -80,6 +80,16 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_tab_title(tab, title));
     }
 
+    /// Sets a tab's URL, as its page reports it after a link or redirect.
+    pub fn set_tab_url(&self, tab: TabId, url: &str) {
+        self.controller.with_state(|s| s.set_tab_url(tab, url));
+    }
+
+    /// Opens a tab in the active space and shows it, as a link to a new window would.
+    pub fn open_tab(&self, url: &str) -> Option<TabId> {
+        self.controller.with_state(|s| s.open_tab(url))
+    }
+
     /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
     pub fn set_sidebar_peek(&self, peek: bool) {
         self.controller.with_state(|s| s.set_peek(peek));
