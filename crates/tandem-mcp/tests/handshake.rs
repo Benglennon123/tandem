@@ -81,6 +81,10 @@ async fn agent_can_open_tab_and_snapshot() {
         "navigate",
         "snapshot",
         "request_human",
+        "click",
+        "type_text",
+        "hand_back",
+        "escalate",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
@@ -109,4 +113,120 @@ async fn agent_can_open_tab_and_snapshot() {
     let text = snap["result"]["content"][0]["text"].as_str().unwrap();
     let tree: Value = serde_json::from_str(text).unwrap();
     assert_eq!(tree["root"]["role"], "document");
+}
+
+/// Starts a server over an in-memory pipe and completes the MCP handshake.
+async fn connect() -> (
+    BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>,
+    tokio::io::WriteHalf<tokio::io::DuplexStream>,
+) {
+    let sessions = Arc::new(SessionStore::new());
+    let broker = Arc::new(
+        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions))),
+    );
+    let (client, server_io) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(async move {
+        let running = TandemServer::new(broker).serve(server_io).await.unwrap();
+        let _ = running.waiting().await;
+    });
+    let (rd, mut wr) = tokio::io::split(client);
+    let mut rd = BufReader::new(rd);
+    send(
+        &mut wr,
+        json!({
+            "jsonrpc": "2.0", "id": 0, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "test", "version": "0" }
+            }
+        }),
+    )
+    .await;
+    recv(&mut rd).await;
+    send(
+        &mut wr,
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+    )
+    .await;
+    (rd, wr)
+}
+
+/// Calls a tool and returns the raw JSON-RPC response.
+async fn call(
+    rd: &mut (impl AsyncBufReadExt + Unpin),
+    wr: &mut (impl AsyncWriteExt + Unpin),
+    id: u64,
+    name: &str,
+    arguments: Value,
+) -> Value {
+    send(
+        wr,
+        json!({
+            "jsonrpc": "2.0", "id": id, "method": "tools/call",
+            "params": { "name": name, "arguments": arguments }
+        }),
+    )
+    .await;
+    recv(rd).await
+}
+
+fn body(resp: &Value) -> Value {
+    let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+    serde_json::from_str(text).unwrap()
+}
+
+#[tokio::test]
+async fn click_without_cef_explains_why_and_hand_back_resumes() {
+    let (mut rd, mut wr) = connect().await;
+
+    let tab = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await)["tab"].clone();
+
+    // The light engine cannot click yet and tandemd registers no CEF engine.
+    let resp = call(
+        &mut rd,
+        &mut wr,
+        2,
+        "click",
+        json!({ "tab": tab, "node_ref": 1 }),
+    )
+    .await;
+    let msg = resp["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("no CEF engine is registered"), "{resp}");
+
+    let resp = call(&mut rd, &mut wr, 3, "escalate", json!({ "tab": tab })).await;
+    assert!(resp["error"].is_object(), "{resp}");
+
+    call(
+        &mut rd,
+        &mut wr,
+        4,
+        "request_human",
+        json!({ "tab": tab, "reason": "captcha" }),
+    )
+    .await;
+    let tabs = body(&call(&mut rd, &mut wr, 5, "list_tabs", json!({})).await);
+    assert_eq!(tabs[0]["control"]["state"], "awaiting_human", "{tabs}");
+    assert_eq!(tabs[0]["engine"], "lite");
+
+    let resp = call(
+        &mut rd,
+        &mut wr,
+        6,
+        "type_text",
+        json!({ "tab": tab, "node_ref": 1, "text": "x" }),
+    )
+    .await;
+    assert!(
+        resp["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("paused"),
+        "{resp}"
+    );
+
+    let resp = call(&mut rd, &mut wr, 7, "hand_back", json!({ "tab": tab })).await;
+    assert_eq!(body(&resp)["ok"], true);
+    let tabs = body(&call(&mut rd, &mut wr, 8, "list_tabs", json!({})).await);
+    assert_eq!(tabs[0]["control"]["state"], "agent", "{tabs}");
 }
