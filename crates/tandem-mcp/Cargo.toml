@@ -22,6 +22,7 @@ url.workspace = true
 [dev-dependencies]
 tandem-engine-lite.workspace = true
 tandem-session.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

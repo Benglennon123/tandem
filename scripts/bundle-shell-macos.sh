@@ -2,7 +2,8 @@
 # Builds tandem-shell with CEF and lays it out as a macOS app bundle.
 #
 # Layout, as CEF requires on macOS:
-#   tandem-shell.app/Contents/MacOS/tandem-shell
+#   tandem-shell.app/Contents/MacOS/tandem-shell        the browser, broker and MCP server
+#   tandem-shell.app/Contents/MacOS/tandem-mcp          the command agents run (stdio bridge)
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #
@@ -26,6 +27,7 @@ helper_bin="tandem-shell-helper"
 bundle_id="com.tandem.shell"
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
+cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
 
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
 bin_dir="$target_dir/$profile"
@@ -74,6 +76,9 @@ PLIST
 
 cp "$bin_dir/$name" "$app/Contents/MacOS/$name"
 write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0
+
+# Agents run this. It finds the app it sits in and starts it when needed.
+cp "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 cp -R "$framework" "$app/Contents/Frameworks/"
 

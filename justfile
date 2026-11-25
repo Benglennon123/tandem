@@ -48,6 +48,10 @@ check-cef:
 bundle-shell *ARGS:
     scripts/bundle-shell-macos.sh {{ARGS}}
 
+# Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
+connect CLIENT: bundle-shell
+    target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp setup {{CLIENT}}
+
 # Build the shell bundle and open a window on a URL (default https://example.com).
 shell URL="https://example.com": bundle-shell
     target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell {{URL}}
