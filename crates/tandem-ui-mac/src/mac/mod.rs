@@ -23,11 +23,11 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSWindow,
 };
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::ChromeController;
-use crate::model::{Browser, Command};
+use crate::model::{Browser, Command, NavState};
 
 /// The browser window and everything drawn around page content.
 ///
@@ -83,6 +83,21 @@ impl BrowserChrome {
     /// Sets a tab's URL, as its page reports it after a link or redirect.
     pub fn set_tab_url(&self, tab: TabId, url: &str) {
         self.controller.with_state(|s| s.set_tab_url(tab, url));
+    }
+
+    /// Sets a tab's loading and history state, as its page reports it.
+    pub fn set_tab_nav(&self, tab: TabId, nav: NavState) {
+        self.controller.with_state(|s| s.set_tab_nav(tab, nav));
+    }
+
+    /// Opens a tab for an agent in the active space's agent group. The human's view stays put.
+    pub fn open_agent_tab(&self, agent: &str, url: &str) -> Option<TabId> {
+        self.controller.with_state(|s| s.open_agent_tab(agent, url))
+    }
+
+    /// Sets who controls an agent's tab, as the broker reports it.
+    pub fn set_agent_control(&self, tab: TabId, control: Control) {
+        self.controller.with_state(|s| s.set_control(tab, control));
     }
 
     /// Opens a tab in the active space and shows it, as a link to a new window would.

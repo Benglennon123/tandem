@@ -36,13 +36,15 @@ pub enum Command {
     Forward,
     /// Reload the active tab.
     Reload,
+    /// Stop loading the page.
+    Stop,
 }
 
 impl Command {
     /// True for commands the page handles rather than the chrome.
     #[must_use]
     pub fn is_page_command(self) -> bool {
-        matches!(self, Self::Back | Self::Forward | Self::Reload)
+        matches!(self, Self::Back | Self::Forward | Self::Reload | Self::Stop)
     }
 }
 
@@ -64,6 +66,7 @@ impl Command {
             Self::Back => 11,
             Self::Forward => 12,
             Self::Reload => 13,
+            Self::Stop => 14,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -86,6 +89,7 @@ impl Command {
             11 => Self::Back,
             12 => Self::Forward,
             13 => Self::Reload,
+            14 => Self::Stop,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -203,6 +207,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         ),
         shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
+        shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),
         shortcut(C::Forward, "]", M::CMD, "Forward", G::View),
         shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),

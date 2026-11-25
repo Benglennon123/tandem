@@ -13,4 +13,7 @@ pub enum UiMacError {
     /// No space with this ID exists.
     #[error("unknown space {0:?}")]
     UnknownSpace(SpaceId),
+    /// The tab exists but no agent owns it.
+    #[error("tab {0} is not an agent tab")]
+    NotAgentTab(TabId),
 }

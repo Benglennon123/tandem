@@ -1,12 +1,13 @@
 //! Spaces and tabs as the human sees them in the sidebar.
 //!
-//! A [`Browser`] holds spaces. Each [`Space`] has pinned tabs and ordinary tabs,
-//! each in its own order, and one active tab. Closed tabs go on a stack so they
+//! A [`Browser`] holds spaces. Each [`Space`] sorts its tabs into groups, the
+//! [`Section`]s: pinned, tabs and agents, each in its own order and each
+//! collapsible. A space has one active tab. Closed tabs go on a stack so they
 //! can be reopened in place.
 
 use std::collections::HashMap;
 
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
 
 use crate::UiMacError;
 
@@ -20,6 +21,26 @@ const TYPED_LIMIT: usize = 256;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SpaceId(u64);
 
+/// Loading and history state, as the page reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NavState {
+    /// The page is loading.
+    pub loading: bool,
+    /// History has a page to go back to.
+    pub can_go_back: bool,
+    /// History has a page to go forward to.
+    pub can_go_forward: bool,
+}
+
+/// The agent that owns a tab, and who drives it right now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentTab {
+    /// The agent's display name.
+    pub name: String,
+    /// Who controls the tab, as the broker reports it.
+    pub control: Control,
+}
+
 /// One tab as the chrome knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tab {
@@ -29,6 +50,10 @@ pub struct Tab {
     pub url: String,
     /// Page title. Empty until the page reports one.
     pub title: String,
+    /// Loading and history state.
+    pub nav: NavState,
+    /// The owning agent, for tabs an agent opened.
+    pub agent: Option<AgentTab>,
 }
 
 impl Tab {
@@ -39,6 +64,30 @@ impl Tab {
             id: TabId::new(),
             url: url.into(),
             title: title.into(),
+            nav: NavState::default(),
+            agent: None,
+        }
+    }
+
+    /// True when the tab has no real page yet: no URL or `about:blank`.
+    #[must_use]
+    pub fn is_blank(&self) -> bool {
+        self.url.is_empty() || self.url == "about:blank"
+    }
+
+    /// True for an `https` page.
+    #[must_use]
+    pub fn is_secure(&self) -> bool {
+        self.url.starts_with("https://")
+    }
+
+    /// Short address for the sidebar's address bar: the host, or nothing for a blank tab.
+    #[must_use]
+    pub fn address_label(&self) -> String {
+        if self.is_blank() {
+            String::new()
+        } else {
+            self.host()
         }
     }
 
@@ -75,22 +124,47 @@ impl Tab {
     }
 }
 
-/// The two tab lists inside a space.
+/// The groups a space sorts its tabs into, top to bottom in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
-    /// Pinned tabs, shown as a grid at the top of the sidebar.
+    /// Tabs kept within reach: mail, calendar, docs.
     Pinned,
-    /// Ordinary tabs, shown as a list.
+    /// The human's tabs. New tabs land here.
     Tabs,
+    /// Tabs agents opened and work in.
+    Agents,
 }
 
-/// A named group of tabs. The sidebar shows one space at a time.
+impl Section {
+    /// Every section, in sidebar order.
+    pub const ALL: [Self; 3] = [Self::Pinned, Self::Tabs, Self::Agents];
+
+    /// Name shown in the group header.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Pinned => "Pinned",
+            Self::Tabs => "Tabs",
+            Self::Agents => "Agents",
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::Pinned => 0,
+            Self::Tabs => 1,
+            Self::Agents => 2,
+        }
+    }
+}
+
+/// A named set of tabs. The sidebar shows one space at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Space {
     id: SpaceId,
     name: String,
-    pinned: Vec<TabId>,
-    tabs: Vec<TabId>,
+    groups: [Vec<TabId>; 3],
+    collapsed: [bool; 3],
     active: Option<TabId>,
 }
 
@@ -99,8 +173,8 @@ impl Space {
         Self {
             id,
             name,
-            pinned: Vec::new(),
-            tabs: Vec::new(),
+            groups: Default::default(),
+            collapsed: [false; 3],
             active: None,
         }
     }
@@ -120,29 +194,29 @@ impl Space {
     /// Pinned tabs in order.
     #[must_use]
     pub fn pinned(&self) -> &[TabId] {
-        &self.pinned
+        self.section(Section::Pinned)
     }
 
-    /// Ordinary tabs in order.
+    /// The human's tabs in order.
     #[must_use]
     pub fn tabs(&self) -> &[TabId] {
-        &self.tabs
+        self.section(Section::Tabs)
     }
 
     /// The tabs of one section in order.
     #[must_use]
     pub fn section(&self, section: Section) -> &[TabId] {
-        match section {
-            Section::Pinned => &self.pinned,
-            Section::Tabs => &self.tabs,
-        }
+        &self.groups[section.index()]
     }
 
     fn section_mut(&mut self, section: Section) -> &mut Vec<TabId> {
-        match section {
-            Section::Pinned => &mut self.pinned,
-            Section::Tabs => &mut self.tabs,
-        }
+        &mut self.groups[section.index()]
+    }
+
+    /// True when a section is folded away in the sidebar.
+    #[must_use]
+    pub fn is_collapsed(&self, section: Section) -> bool {
+        self.collapsed[section.index()]
     }
 
     /// The tab shown in the content area while this space is active.
@@ -151,15 +225,15 @@ impl Space {
         self.active
     }
 
-    /// All tabs in sidebar order: pinned first, then ordinary.
+    /// All tabs in sidebar order: pinned, tabs, then agents.
     pub fn ordered(&self) -> impl Iterator<Item = TabId> + '_ {
-        self.pinned.iter().chain(self.tabs.iter()).copied()
+        self.groups.iter().flatten().copied()
     }
 
-    /// Number of tabs in both sections.
+    /// Number of tabs in every section.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.pinned.len() + self.tabs.len()
+        self.groups.iter().map(Vec::len).sum()
     }
 
     /// True when the space has no tabs.
@@ -171,13 +245,12 @@ impl Space {
     /// Section and index of a tab, if it lives in this space.
     #[must_use]
     pub fn position(&self, tab: TabId) -> Option<(Section, usize)> {
-        if let Some(i) = self.pinned.iter().position(|t| *t == tab) {
-            return Some((Section::Pinned, i));
-        }
-        self.tabs
-            .iter()
-            .position(|t| *t == tab)
-            .map(|i| (Section::Tabs, i))
+        Section::ALL.into_iter().find_map(|section| {
+            self.section(section)
+                .iter()
+                .position(|t| *t == tab)
+                .map(|i| (section, i))
+        })
     }
 
     fn remove(&mut self, tab: TabId) -> Option<(Section, usize)> {
@@ -282,12 +355,12 @@ impl Browser {
         self.spaces.iter().position(|s| s.position(tab).is_some())
     }
 
-    /// Opens a tab at the end of the active space's list and activates it.
+    /// Opens a tab at the end of the active space's tab group and activates it.
     pub fn open_tab(&mut self, url: impl Into<String>, title: impl Into<String>) -> TabId {
         let tab = Tab::new(url, title);
         let id = tab.id;
         let space = &mut self.spaces[self.active_space];
-        space.tabs.push(id);
+        space.section_mut(Section::Tabs).push(id);
         space.active = Some(id);
         self.tabs.insert(id, tab);
         tracing::debug!(%id, "tab opened");
@@ -416,27 +489,100 @@ impl Browser {
         Some(id)
     }
 
-    /// Pins or unpins a tab. Pinned tabs join the end of the grid. Unpinned tabs go to the top of the list.
+    /// Pins or unpins a tab. Pinned tabs join the end of the pinned group.
+    /// Unpinned tabs go to the top of the working group.
     pub fn set_pinned(&mut self, tab: TabId, pinned: bool) -> Result<(), UiMacError> {
-        let index = self
+        self.toggle_section(tab, Section::Pinned, pinned)
+    }
+
+    /// Opens a tab for an agent at the end of the active space's agent group.
+    /// The agent drives it. It is not shown unless the space has no active tab.
+    pub fn open_agent_tab(
+        &mut self,
+        agent: impl Into<String>,
+        url: impl Into<String>,
+        title: impl Into<String>,
+    ) -> TabId {
+        let mut tab = Tab::new(url, title);
+        tab.agent = Some(AgentTab {
+            name: agent.into(),
+            control: Control::Agent,
+        });
+        let id = tab.id;
+        let space = &mut self.spaces[self.active_space];
+        space.section_mut(Section::Agents).push(id);
+        space.active.get_or_insert(id);
+        self.tabs.insert(id, tab);
+        tracing::debug!(%id, "agent tab opened");
+        id
+    }
+
+    /// Sets who controls an agent's tab. Fails for tabs no agent owns.
+    pub fn set_control(&mut self, tab: TabId, control: Control) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let agent = t.agent.as_mut().ok_or(UiMacError::NotAgentTab(tab))?;
+        agent.control = control;
+        Ok(())
+    }
+
+    /// Moves a tab into `section` when `into`, or out of it to the top of the
+    /// tab group otherwise. A tab already where it should be stays put.
+    /// Agent tabs stay in the agent group.
+    fn toggle_section(
+        &mut self,
+        tab: TabId,
+        section: Section,
+        into: bool,
+    ) -> Result<(), UiMacError> {
+        let (current, _) = self
             .space_index_of(tab)
+            .and_then(|i| self.spaces[i].position(tab))
             .ok_or(UiMacError::UnknownTab(tab))?;
-        let space = &mut self.spaces[index];
-        let (section, _) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
-        let target = if pinned {
-            Section::Pinned
-        } else {
-            Section::Tabs
-        };
-        if section == target {
+        if current == Section::Agents {
             return Ok(());
         }
-        space.remove(tab);
-        match target {
-            Section::Pinned => space.pinned.push(tab),
-            Section::Tabs => space.tabs.insert(0, tab),
+        match (into, current == section) {
+            (true, false) => self.move_to(tab, section, usize::MAX),
+            (false, true) => self.move_to(tab, Section::Tabs, 0),
+            _ => Ok(()),
         }
+    }
+
+    /// Moves a tab to a section of its space, at an index clamped to that section.
+    /// Expands the section so the tab stays in view. Agent tabs live only in the
+    /// agent group and human tabs never do; other moves are ignored.
+    pub fn move_to(
+        &mut self,
+        tab: TabId,
+        section: Section,
+        index: usize,
+    ) -> Result<(), UiMacError> {
+        let is_agent = self
+            .tabs
+            .get(&tab)
+            .ok_or(UiMacError::UnknownTab(tab))?
+            .agent
+            .is_some();
+        if is_agent != (section == Section::Agents) {
+            return Ok(());
+        }
+        let space_index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &mut self.spaces[space_index];
+        space.remove(tab);
+        let list = space.section_mut(section);
+        let at = index.min(list.len());
+        list.insert(at, tab);
+        space.collapsed[section.index()] = false;
         Ok(())
+    }
+
+    /// Folds or unfolds a section of the active space.
+    pub fn toggle_collapsed(&mut self, section: Section) {
+        let space = &mut self.spaces[self.active_space];
+        let c = &mut space.collapsed[section.index()];
+        *c = !*c;
     }
 
     /// Moves a tab within its section. The index is clamped to the section.
@@ -496,6 +642,13 @@ impl Browser {
     pub fn set_title(&mut self, tab: TabId, title: impl Into<String>) -> Result<(), UiMacError> {
         let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
         t.title = title.into();
+        Ok(())
+    }
+
+    /// Sets a tab's loading and history state, as the page reports it.
+    pub fn set_nav(&mut self, tab: TabId, nav: NavState) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.nav = nav;
         Ok(())
     }
 
@@ -583,6 +736,49 @@ mod tests {
         b.set_pinned(ids[1], false).unwrap();
         assert_eq!(b.active_space().tabs(), &[ids[1], ids[0], ids[2]]);
         assert!(b.active_space().pinned().is_empty());
+    }
+
+    #[test]
+    fn move_to_crosses_groups_and_expands_the_target() {
+        let (mut b, ids) = browser_with(3);
+        b.toggle_collapsed(Section::Pinned);
+        assert!(b.active_space().is_collapsed(Section::Pinned));
+        b.move_to(ids[2], Section::Pinned, 5).unwrap();
+        assert!(!b.active_space().is_collapsed(Section::Pinned));
+        b.move_to(ids[1], Section::Pinned, 0).unwrap();
+        assert_eq!(b.active_space().pinned(), &[ids[1], ids[2]]);
+        let ordered: Vec<_> = b.active_space().ordered().collect();
+        assert_eq!(ordered, vec![ids[1], ids[2], ids[0]]);
+    }
+
+    #[test]
+    fn agent_tabs_stay_in_the_agent_group() {
+        let (mut b, ids) = browser_with(1);
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        assert_eq!(b.active_space().section(Section::Agents), &[agent]);
+        assert_eq!(b.active_tab().map(|t| t.id), Some(ids[0]), "not shown");
+        b.move_to(agent, Section::Tabs, 0).unwrap();
+        b.set_pinned(agent, true).unwrap();
+        b.move_to(ids[0], Section::Agents, 0).unwrap();
+        assert_eq!(b.active_space().section(Section::Agents), &[agent]);
+        assert_eq!(b.active_space().tabs(), &[ids[0]]);
+    }
+
+    #[test]
+    fn control_changes_only_for_agent_tabs() {
+        let (mut b, ids) = browser_with(1);
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        b.set_control(agent, Control::Human).unwrap();
+        assert_eq!(
+            b.tab(agent)
+                .and_then(|t| t.agent.as_ref())
+                .map(|a| &a.control),
+            Some(&Control::Human)
+        );
+        assert_eq!(
+            b.set_control(ids[0], Control::Agent),
+            Err(UiMacError::NotAgentTab(ids[0]))
+        );
     }
 
     #[test]

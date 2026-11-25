@@ -35,6 +35,8 @@ pub(crate) enum Source {
     Results,
     /// The transparent layer behind the command bar that dismisses it.
     Scrim,
+    /// The control pill over an agent's page.
+    Pill,
 }
 
 /// Kind of pointer event.
@@ -282,13 +284,6 @@ pub(crate) enum Fill {
         /// The pointer is over it.
         hovered: bool,
     },
-    /// A pinned tab tile.
-    Tile {
-        /// The tile's tab is active.
-        selected: bool,
-        /// The pointer is over it.
-        hovered: bool,
-    },
     /// The square behind a stand-in favicon.
     Badge,
     /// A space dot.
@@ -305,6 +300,34 @@ pub(crate) enum Fill {
         /// The result is highlighted.
         selected: bool,
     },
+    /// A small icon button: toolbar buttons and tab close buttons.
+    Tool {
+        /// The pointer is over it.
+        hovered: bool,
+    },
+    /// The address bar.
+    Address {
+        /// The pointer is over it.
+        hovered: bool,
+    },
+    /// The inverted badge of a tab an agent owns.
+    AgentBadge,
+    /// The control pill: solid ink.
+    Pill,
+    /// Paper colour, for marks drawn on the pill.
+    Inverse,
+    /// One circle of the brand mark.
+    Mark {
+        /// Filled, or drawn as a ring.
+        solid: bool,
+    },
+}
+
+impl Fill {
+    /// True for a selected row or tile, which lifts off the sidebar in light mode.
+    fn lifted(self) -> bool {
+        matches!(self, Self::Row { selected: true, .. })
+    }
 }
 
 /// Instance variables of [`Surface`].
@@ -312,6 +335,7 @@ pub(crate) struct SurfaceIvars {
     fill: Cell<Fill>,
     radius: Cell<f64>,
     shadow: Cell<bool>,
+    outline: Cell<f64>,
 }
 
 define_class!(
@@ -343,7 +367,7 @@ define_class!(
         fn set_frame_size(&self, size: NSSize) {
             // SAFETY: NSView's own setFrameSize: does the resize.
             let () = unsafe { msg_send![super(self), setFrameSize: size] };
-            if self.ivars().shadow.get() {
+            if self.ivars().shadow.get() || self.ivars().fill.get().lifted() {
                 self.update_shadow_path();
             }
         }
@@ -364,6 +388,7 @@ impl Surface {
             fill: Cell::new(fill),
             radius: Cell::new(radius),
             shadow: Cell::new(false),
+            outline: Cell::new(0.0),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -391,6 +416,13 @@ impl Surface {
         }
         if self.ivars().shadow.get() {
             self.update_shadow_path();
+        }
+    }
+
+    /// Draws an ink outline of `width` points. Zero removes it.
+    pub(crate) fn set_outline(&self, width: f64) {
+        if self.ivars().outline.replace(width).to_bits() != width.to_bits() {
+            self.setNeedsDisplay(true);
         }
     }
 
@@ -430,15 +462,43 @@ impl Surface {
     fn apply(&self) {
         let Some(layer) = self.layer() else { return };
         let dark = is_dark(&self.effectiveAppearance());
-        let color = fill_color(self.ivars().fill.get(), dark);
+        let fill = self.ivars().fill.get();
+        let color = fill_color(fill, dark);
         layer.setBackgroundColor(color.map(|c| c.CGColor()).as_deref());
         layer.setCornerRadius(self.ivars().radius.get());
+        let outline = self.ivars().outline.get();
+        if let Fill::Mark { solid: false } = fill {
+            layer.setBorderWidth(1.5);
+            layer.setBorderColor(Some(&NSColor::labelColor().CGColor()));
+        } else if outline > 0.0 {
+            // Hairlines on rows stay quiet. The page outline is the strong signal.
+            let alpha = match (outline >= 2.0, dark) {
+                (true, false) => 0.7,
+                (true, true) => 0.55,
+                (false, false) => 0.28,
+                (false, true) => 0.3,
+            };
+            let ink = NSColor::labelColor().colorWithAlphaComponent(alpha);
+            layer.setBorderWidth(outline);
+            layer.setBorderColor(Some(&ink.CGColor()));
+        } else {
+            layer.setBorderWidth(0.0);
+        }
         if self.ivars().shadow.get() {
             layer.setShadowColor(Some(&NSColor::blackColor().CGColor()));
             layer.setShadowRadius(if dark { 16.0 } else { 14.0 });
             layer.setShadowOffset(CGSize::new(0.0, -2.0));
             layer.setShadowOpacity(if dark { 0.45 } else { 0.14 });
             self.update_shadow_path();
+        } else if fill.lifted() && !dark {
+            // A hairline lift under the selected tab, like a sheet of paper.
+            layer.setShadowColor(Some(&NSColor::blackColor().CGColor()));
+            layer.setShadowRadius(2.0);
+            layer.setShadowOffset(CGSize::new(0.0, -0.5));
+            layer.setShadowOpacity(0.12);
+            self.update_shadow_path();
+        } else {
+            layer.setShadowOpacity(0.0);
         }
     }
 }
@@ -451,18 +511,11 @@ fn white(white: f64, alpha: f64) -> Option<Retained<NSColor>> {
 fn fill_color(fill: Fill, dark: bool) -> Option<Retained<NSColor>> {
     match (fill, dark) {
         (Fill::Clear, _) => None,
-        (Fill::Row { selected: true, .. } | Fill::Tile { selected: true, .. }, false) => {
-            white(1.0, 0.78)
-        }
+        (Fill::Row { selected: true, .. }, false) => white(1.0, 0.78),
         (Fill::Row { selected: true, .. }, true) => white(1.0, 0.12),
-        (Fill::Tile { selected: true, .. }, true) => white(1.0, 0.16),
         (Fill::Row { hovered: true, .. }, false) => white(0.0, 0.05),
         (Fill::Row { hovered: true, .. }, true) => white(1.0, 0.06),
         (Fill::Row { .. }, _) => None,
-        (Fill::Tile { hovered: true, .. }, false) => white(0.0, 0.09),
-        (Fill::Tile { hovered: true, .. }, true) => white(1.0, 0.11),
-        (Fill::Tile { .. }, false) => white(0.0, 0.05),
-        (Fill::Tile { .. }, true) => white(1.0, 0.07),
         (Fill::Badge, false) => white(0.0, 0.08),
         (Fill::Badge, true) => white(1.0, 0.14),
         (Fill::Dot { active: true }, _) => Some(NSColor::labelColor()),
@@ -472,6 +525,18 @@ fn fill_color(fill: Fill, dark: bool) -> Option<Retained<NSColor>> {
         (Fill::Result { selected: true }, false) => white(0.0, 0.07),
         (Fill::Result { selected: true }, true) => white(1.0, 0.09),
         (Fill::Result { selected: false }, _) => None,
+        (Fill::Tool { hovered: true }, false) => white(0.0, 0.07),
+        (Fill::Tool { hovered: true }, true) => white(1.0, 0.10),
+        (Fill::Tool { hovered: false }, _) => None,
+        (Fill::Address { hovered: false }, false) => white(0.0, 0.045),
+        (Fill::Address { hovered: true }, false) => white(0.0, 0.075),
+        (Fill::Address { hovered: false }, true) => white(1.0, 0.065),
+        (Fill::Address { hovered: true }, true) => white(1.0, 0.095),
+        (Fill::Mark { solid: true } | Fill::AgentBadge | Fill::Pill, _) => {
+            Some(NSColor::labelColor())
+        }
+        (Fill::Inverse, _) => Some(NSColor::textBackgroundColor()),
+        (Fill::Mark { solid: false }, _) => None,
     }
 }
 
