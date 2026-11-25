@@ -19,8 +19,10 @@ tandem-session.workspace = true
 async-trait.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+html5ever.workspace = true
 url.workspace = true
 v8 = { workspace = true, optional = true }
+data-url.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true

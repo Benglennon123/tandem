@@ -81,6 +81,7 @@ fn walk(doc: &Document, id: NodeId, out: &mut Vec<AxNode>) {
     let Some(node) = doc.get(id) else { return };
     match &node.data {
         NodeData::Document => walk_children(doc, id, out),
+        NodeData::Fragment | NodeData::Comment(_) => {}
         NodeData::Text(t) => {
             let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
             if !text.is_empty() {
