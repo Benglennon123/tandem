@@ -49,7 +49,7 @@ Point an agent at `tandem-mcp-stdio` as its MCP server command.
 
 ### Browser chrome (macOS)
 
-The sidebar, spaces, command bar and compact mode live in `crates/tandem-ui-mac`. They run without CEF, on placeholder pages.
+The sidebar, spaces, command bar and compact mode live in `crates/tandem-ui-mac`. `just shell` runs them with a Chromium browser in each tab. `just chrome` runs them without CEF, on placeholder pages.
 
 ```sh
 just chrome                   # or: cargo run -p tandem-ui-mac --example chrome
@@ -66,6 +66,7 @@ just chrome --dark            # force dark mode (or --light)
 | Cmd+D | Pin or unpin tab |
 | Ctrl+1..9, two-finger swipe on the sidebar | Switch space |
 | Cmd+S | Compact mode. Move the pointer to the left edge to peek the sidebar. |
+| Cmd+[, Cmd+], Cmd+R | Back, forward, reload |
 
 See [ADR 0004](docs/adr/0004-native-appkit-chrome-through-objc2.md).
 
@@ -80,4 +81,4 @@ just shell https://news.ycombinator.com
 just check-cef                # clippy with CEF linked
 ```
 
-The first build downloads the CEF binary distribution (about 150 MB compressed) to `CEF_PATH`, which defaults to `~/.local/share/cef`. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Close the window or press Ctrl+C to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
+The first build downloads the CEF binary distribution (about 150 MB compressed) to `CEF_PATH`, which defaults to `~/.local/share/cef`. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Links that open a new window open a new tab instead. Dev builds use Chromium's mock keychain, so macOS does not ask for the keychain password on each rebuild. Close the window or press Cmd+Q to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).

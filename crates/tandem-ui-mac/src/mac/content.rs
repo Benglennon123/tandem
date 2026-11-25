@@ -16,7 +16,7 @@ use tandem_core::TabId;
 
 use super::style::{Weight, center_text, label, set_text};
 use super::views::{Fill, Surface};
-use crate::model::Tab;
+use crate::model::{Command, Tab};
 
 /// Supplies the view that shows each tab's page.
 ///
@@ -32,6 +32,13 @@ pub trait ContentSource {
 
     /// The tab closed. Drop its page. A reopened tab asks for a new view.
     fn tab_closed(&mut self, _tab: TabId) {}
+
+    /// The tab's view was just mounted in the content area. Give it focus here.
+    fn tab_shown(&mut self, _tab: TabId) {}
+
+    /// A command for the page itself: back, forward or reload.
+    /// See [`Command::is_page_command`].
+    fn page_command(&mut self, _tab: TabId, _command: Command) {}
 }
 
 struct Placeholder {

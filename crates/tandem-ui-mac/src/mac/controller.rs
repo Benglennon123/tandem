@@ -254,6 +254,20 @@ impl State {
         }
     }
 
+    /// Sets a tab's URL, as the page reports it after a link or redirect.
+    pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
+        if self.browser.set_url(tab, url).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Opens a tab in the active space and shows it.
+    pub(crate) fn open_tab(&mut self, url: &str) -> TabId {
+        let tab = self.browser.open_tab(url, "");
+        self.render(ROWS_DURATION);
+        tab
+    }
+
     /// Shows or hides the compact mode peek directly.
     pub(crate) fn set_peek(&mut self, peek: bool) {
         if self.sidebar.set_peeking(peek) {
@@ -334,6 +348,12 @@ impl State {
             Command::ToggleCompact => {
                 self.sidebar.toggle_compact();
                 COMPACT_DURATION
+            }
+            Command::Back | Command::Forward | Command::Reload => {
+                if let Some(tab) = active {
+                    self.content.page_command(tab, command);
+                }
+                return;
             }
         };
         self.render(duration);
@@ -758,6 +778,7 @@ impl State {
         );
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
+        self.content.tab_shown(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
 
