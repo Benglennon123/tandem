@@ -1,31 +1,97 @@
 //! CEF backend: the visible Chromium tabs the human uses.
 //!
-//! Stub. Every call returns [`EngineError::Unsupported`]. The real implementation will:
-//! - embed Chromium via cef-rs behind the `cef` feature, so default builds stay CEF free,
-//! - point CEF's cookie manager at the shared `tandem-session` store,
-//! - report human input on agent tabs to the broker as takeover events.
+//! Without the `cef` feature this crate is a stub. Every call returns
+//! [`EngineError::Unsupported`], and nothing links Chromium. That keeps default workspace
+//! builds CEF free.
+//!
+//! With the `cef` feature it embeds Chromium through cef-rs:
+//! - [`runtime`] owns process startup, the CEF message loop and shutdown,
+//! - [`CefEngine::open_page`] opens a top level window with one browser view,
+//! - [`CefPage::navigate`] loads a URL and waits until loading stops.
+//!
+//! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
+//! shared `tandem-session` store.
+
+// cef-rs is a thin FFI binding. Its wrapper macros and the macOS `NSApplication`
+// subclass that CEF requires both expand to `unsafe` code. Only the `cef` build needs it.
+#![cfg_attr(feature = "cef", allow(unsafe_code))]
 
 use async_trait::async_trait;
 use tandem_core::{AxTree, EngineKind, SessionId};
 use tandem_engine::{EngineBackend, EngineError, Page};
 use url::Url;
 
-/// Placeholder CEF engine.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod mac;
+#[cfg(feature = "cef")]
+mod page;
+#[cfg(feature = "cef")]
+pub mod runtime;
+
+/// Errors from starting or running the CEF runtime.
+#[derive(Debug, thiserror::Error)]
+pub enum CefError {
+    /// The current executable path could not be read.
+    #[error("cannot find the current executable: {0}")]
+    CurrentExe(#[from] std::io::Error),
+    /// The CEF framework is not where an app bundle would put it.
+    #[error("CEF framework not found at {0}. Run the shell from its app bundle (`just shell`).")]
+    FrameworkMissing(std::path::PathBuf),
+    /// The CEF framework exists but could not be loaded.
+    #[error("failed to load the CEF framework at {0}")]
+    FrameworkLoad(std::path::PathBuf),
+    /// The process command line could not be handed to CEF.
+    #[error("failed to read the process command line")]
+    CommandLine,
+    /// `cef_initialize` returned failure.
+    #[error("CEF failed to initialize")]
+    Initialize,
+}
+
+fn unsupported(what: &str) -> EngineError {
+    EngineError::Unsupported {
+        engine: EngineKind::Cef,
+        what: what.to_owned(),
+    }
+}
+
+/// The CEF engine. Cheap to clone.
+///
+/// Without the `cef` feature, or before [`runtime`] has started CEF, `open_page` returns
+/// [`EngineError::Unsupported`].
 #[derive(Debug, Default, Clone)]
 pub struct CefEngine;
 
 impl CefEngine {
-    /// Creates the stub engine.
+    /// Creates the engine handle.
     #[must_use]
     pub fn new() -> Self {
         Self
     }
-}
 
-fn unsupported() -> EngineError {
-    EngineError::Unsupported {
-        engine: EngineKind::Cef,
-        what: "cef backend not built".to_owned(),
+    /// Like [`EngineBackend::open_page`], but returns the concrete page.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Unsupported`] if CEF is not built or not running.
+    #[cfg(not(feature = "cef"))]
+    pub async fn open(&self, _session: SessionId) -> Result<CefPage, EngineError> {
+        Err(unsupported("cef backend not built"))
+    }
+
+    /// Like [`EngineBackend::open_page`], but returns the concrete page.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Unsupported`] if CEF is not running, or [`EngineError::Closed`] if
+    /// the window could not be created.
+    #[cfg(feature = "cef")]
+    pub async fn open(&self, session: SessionId) -> Result<CefPage, EngineError> {
+        // The session is not wired into CEF's cookie manager yet. Every page uses the
+        // global request context for now.
+        let _ = session;
+        let handle = page::open().await?;
+        Ok(CefPage { handle, url: None })
     }
 }
 
@@ -35,21 +101,43 @@ impl EngineBackend for CefEngine {
         EngineKind::Cef
     }
 
-    async fn open_page(&self, _session: SessionId) -> Result<Box<dyn Page>, EngineError> {
-        Err(unsupported())
+    async fn open_page(&self, session: SessionId) -> Result<Box<dyn Page>, EngineError> {
+        Ok(Box::new(self.open(session).await?))
     }
 }
 
-/// Placeholder CEF page. Never constructed yet. Kept so the shape is visible.
-#[derive(Debug, Default)]
+/// One CEF browser in its own top level window.
+///
+/// Dropping the page closes its window.
+#[derive(Debug)]
 pub struct CefPage {
+    #[cfg(feature = "cef")]
+    handle: page::PageHandle,
     url: Option<Url>,
+}
+
+impl CefPage {
+    /// Waits until the window is closed, by the human or by CEF shutting down.
+    pub async fn closed(&self) {
+        #[cfg(feature = "cef")]
+        self.handle.closed().await;
+    }
 }
 
 #[async_trait]
 impl Page for CefPage {
+    #[cfg(not(feature = "cef"))]
     async fn navigate(&mut self, _url: &Url) -> Result<(), EngineError> {
-        Err(unsupported())
+        Err(unsupported("cef backend not built"))
+    }
+
+    #[cfg(feature = "cef")]
+    async fn navigate(&mut self, url: &Url) -> Result<(), EngineError> {
+        let landed = self.handle.navigate(url).await?;
+        // Redirects can move us. Fall back to the requested URL if CEF reports nothing
+        // parseable, such as an internal error page.
+        self.url = Some(Url::parse(&landed).unwrap_or_else(|_| url.clone()));
+        Ok(())
     }
 
     fn url(&self) -> Option<&Url> {
@@ -57,14 +145,30 @@ impl Page for CefPage {
     }
 
     async fn accessibility_tree(&self) -> Result<AxTree, EngineError> {
-        Err(unsupported())
+        Err(unsupported("accessibility tree"))
     }
 
     async fn click(&mut self, _node_ref: u64) -> Result<(), EngineError> {
-        Err(unsupported())
+        Err(unsupported("click"))
     }
 
     async fn type_text(&mut self, _node_ref: u64, _text: &str) -> Result<(), EngineError> {
-        Err(unsupported())
+        Err(unsupported("type_text"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Holds for the stub, and for the `cef` build before the runtime has started.
+    #[tokio::test]
+    async fn open_page_without_runtime_is_unsupported() {
+        let err = CefEngine::new()
+            .open_page(SessionId::default())
+            .await
+            .err()
+            .map(|e| e.should_escalate());
+        assert_eq!(err, Some(true));
     }
 }

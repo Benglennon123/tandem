@@ -32,12 +32,12 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
 | `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8, network, accessibility tree. No layout or paint. |
-| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Stub for now. |
+| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. No accessibility tree or input yet. |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
 | `apps/tandemd` | Headless daemon: broker, light engine, MCP socket. |
-| `apps/tandem-shell` | The visible browser. Hosts the broker and CEF. Stub. |
+| `apps/tandem-shell` | The visible browser. Opens one CEF window on a URL. Broker not wired in yet. |
 | `apps/tandem-mcp-stdio` | Pipes stdio to the socket for stdio-only clients. |
 
 ## Dependency rules
@@ -56,7 +56,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 - `cookie_header` returns the `Cookie` header for a URL. It matches domain and path, sends `Secure` cookies only over https, skips expired ones, and orders by path length, then creation time.
 - `SessionStore::open(profile)` loads saved jars and writes changes on a background thread. Each session is one versioned JSON file at `<profile>/cookies/<session-id>.json`. Session cookies are dropped on load. The default profile is `tandem_core::paths::default_profile_dir`.
 
-Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0002](adr/0002-cookie-store-and-persistence.md).
+Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
 
 ## Control states
 
@@ -104,6 +104,6 @@ Page state that is not in cookies or storage, such as in-memory JS state, does n
 
 Load a real page in the light engine, run its JS through V8, return an accessibility tree over MCP.
 
-Done: the MCP server, broker, tab ownership, the accessibility tree builder and a V8 eval path behind the `v8` feature.
+Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, and a V8 eval path behind the `v8` feature. An agent can load a `data:text/html` URL over MCP and read its accessibility tree.
 
-Left: network fetch, the html5ever sink into the lean DOM, and DOM bindings for V8.
+Left: network fetch, and DOM bindings for V8.
