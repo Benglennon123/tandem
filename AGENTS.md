@@ -2,6 +2,18 @@
 
 Conventions for agents working in this repo. Read `docs/architecture.md` first.
 
+## Brand
+
+Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.md`. Read its relevant section before you start. The rules you must always keep:
+
+- Paper and ink: warm off-white and warm charcoal, never pure white or black. Flat surfaces, no blur or gradients.
+- Color means agent. The accent appears only on agent activity. Your own actions stay in ink.
+- Mono text is the agent's voice. Serif only for onboarding and empty states.
+- Wordmark is always lowercase `tandem`.
+- Copy is sentence case, short and calm. No exclamation marks, no emoji.
+- Motion is 120 to 380 ms, no bounce. Respect Reduce Motion.
+- Never hard-code a color or size that has a token. Add new tokens to `docs/brand.md` first.
+
 ## Layout
 
 - `crates/` holds libraries. `apps/` holds binaries.
