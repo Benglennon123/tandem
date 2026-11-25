@@ -1899,6 +1899,7 @@ dependencies = [
 name = "tandem-broker"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "schemars",
  "serde",
  "tandem-core",

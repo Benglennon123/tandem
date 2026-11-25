@@ -81,6 +81,10 @@ async fn agent_can_open_tab_and_snapshot() {
         "navigate",
         "snapshot",
         "request_human",
+        "click",
+        "type_text",
+        "hand_back",
+        "escalate",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
@@ -148,8 +152,7 @@ async fn connect() -> (
     (rd, wr)
 }
 
-/// Calls a tool and returns its first text content parsed as JSON, or the raw response
-/// if the call failed.
+/// Calls a tool and returns the raw JSON-RPC response.
 async fn call(
     rd: &mut (impl AsyncBufReadExt + Unpin),
     wr: &mut (impl AsyncWriteExt + Unpin),
@@ -165,24 +168,78 @@ async fn call(
         }),
     )
     .await;
-    let resp = recv(rd).await;
-    match resp["result"]["content"][0]["text"].as_str() {
-        Some(text) if resp["result"]["isError"] != true => {
-            serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_owned()))
-        }
-        _ => panic!("{name} failed: {resp}"),
-    }
+    recv(rd).await
+}
+
+fn body(resp: &Value) -> Value {
+    let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+    serde_json::from_str(text).unwrap()
+}
+
+#[tokio::test]
+async fn click_without_cef_explains_why_and_hand_back_resumes() {
+    let (mut rd, mut wr) = connect().await;
+
+    let tab = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await)["tab"].clone();
+
+    // The light engine cannot click yet and tandemd registers no CEF engine.
+    let resp = call(
+        &mut rd,
+        &mut wr,
+        2,
+        "click",
+        json!({ "tab": tab, "node_ref": 1 }),
+    )
+    .await;
+    let msg = resp["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("no CEF engine is registered"), "{resp}");
+
+    let resp = call(&mut rd, &mut wr, 3, "escalate", json!({ "tab": tab })).await;
+    assert!(resp["error"].is_object(), "{resp}");
+
+    call(
+        &mut rd,
+        &mut wr,
+        4,
+        "request_human",
+        json!({ "tab": tab, "reason": "captcha" }),
+    )
+    .await;
+    let tabs = body(&call(&mut rd, &mut wr, 5, "list_tabs", json!({})).await);
+    assert_eq!(tabs[0]["control"]["state"], "awaiting_human", "{tabs}");
+    assert_eq!(tabs[0]["engine"], "lite");
+
+    let resp = call(
+        &mut rd,
+        &mut wr,
+        6,
+        "type_text",
+        json!({ "tab": tab, "node_ref": 1, "text": "x" }),
+    )
+    .await;
+    assert!(
+        resp["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("paused"),
+        "{resp}"
+    );
+
+    let resp = call(&mut rd, &mut wr, 7, "hand_back", json!({ "tab": tab })).await;
+    assert_eq!(body(&resp)["ok"], true);
+    let tabs = body(&call(&mut rd, &mut wr, 8, "list_tabs", json!({})).await);
+    assert_eq!(tabs[0]["control"]["state"], "agent", "{tabs}");
 }
 
 #[tokio::test]
 async fn agent_can_load_html_and_read_its_tree() {
     let (mut rd, mut wr) = connect().await;
-    let opened = call(&mut rd, &mut wr, 1, "open_tab", json!({})).await;
+    let opened = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await);
     let tab = opened["tab"].clone();
 
     let page = "data:text/html,<h1>Sign in</h1><form><input aria-label=Email>\
                 <button>Continue</button></form>";
-    call(
+    let resp = call(
         &mut rd,
         &mut wr,
         2,
@@ -190,8 +247,9 @@ async fn agent_can_load_html_and_read_its_tree() {
         json!({ "tab": tab, "url": page }),
     )
     .await;
+    assert!(resp["error"].is_null(), "{resp}");
 
-    let tree = call(&mut rd, &mut wr, 3, "snapshot", json!({ "tab": tab })).await;
+    let tree = body(&call(&mut rd, &mut wr, 3, "snapshot", json!({ "tab": tab })).await);
     let root = &tree["root"];
     assert_eq!(root["children"][0]["role"], "heading", "{tree}");
     assert_eq!(root["children"][0]["name"], "Sign in");

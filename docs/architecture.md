@@ -63,6 +63,16 @@ Each tab has one owner agent and one control state.
 
 The agent may act only in `Agent`. In any other state the broker returns `Paused`.
 
+The human hands back through the shell. The agent can also call `hand_back`, but only to undo its own `request_human`, for example when the human solved a CAPTCHA in a setup with no shell. A tab the human took over stays paused until the human hands it back.
+
+## Action flow
+
+1. The agent calls `click` or `type_text` with a `node_ref` from its last `snapshot`.
+2. The broker checks that the agent owns the tab and that the tab is in `Agent`. If not, it returns `NotOwner` or `Paused` and nothing is logged.
+3. The broker logs the action and calls the engine's `Page` method.
+4. If the light engine returns `Unsupported`, the broker escalates the tab to CEF and retries the action once. Without a CEF engine it returns `CannotEscalate`.
+5. The broker returns the engine that ran the action, so the agent knows if the tab moved.
+
 ## Handoff flow
 
 1. The agent hits a CAPTCHA or 2FA and calls the `request_human` tool.
@@ -81,11 +91,14 @@ The agent may act only in `Agent`. In any other state the broker returns `Paused
 
 ## Escalation flow
 
-1. The light engine returns `EngineError::Unsupported`, or the agent asks for a human.
-2. The broker calls `escalate(tab, Cef)`.
+1. The light engine returns `EngineError::Unsupported` for a click or type, or the agent calls the `escalate` tool.
+2. The broker calls `escalate(tab, Cef)`. It checks ownership and control first.
 3. The CEF backend opens a page on the same `SessionId`, so it sees the same cookies.
-4. The broker reloads the tab's last URL there and swaps the page behind the same `TabId`.
-5. The agent keeps using the same tab ID. Only the engine changed.
+4. The broker reloads the tab's last URL there and swaps the page behind the same `TabId`. The last URL is the one the agent last navigated to, even if that load failed, or the URL the page reached after a later action.
+5. The broker logs an `Escalate` action. If opening or loading the CEF page fails, the tab stays in the light engine.
+6. The agent keeps using the same tab ID. Only the engine changed.
+
+Escalating a tab that already runs in CEF does nothing. `navigate` does not escalate on its own yet. The agent calls `escalate` when a load returns `Unsupported`.
 
 Page state that is not in cookies or storage, such as in-memory JS state, does not carry over. Escalation is a reload, not a migration.
 
