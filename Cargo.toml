@@ -45,6 +45,13 @@ rmcp = { version = "3.11.0", default-features = false, features = ["server", "ma
 html5ever = "0.40.1"
 v8 = "152.2.0"
 
+# Engine (CEF). Only built with the `cef` feature. See docs/adr/0002-cef-rs-for-the-visible-shell.md.
+# Default features off: no sandbox and no bundling utilities in our build graph.
+cef = { version = "=156.7.0", default-features = false }
+objc2 = "0.6.3"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSResponder"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+
 # Apps.
 clap = { version = "4.6.9", features = ["derive"] }
 
