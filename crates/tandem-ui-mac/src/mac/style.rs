@@ -1,13 +1,15 @@
 //! Shared helpers: labels, geometry conversion and animation.
 
-use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{
-    NSAnimationContext, NSColor, NSFont, NSFontWeightMedium, NSFontWeightRegular,
-    NSFontWeightSemibold, NSLineBreakMode, NSTextAlignment, NSTextField, NSView, NSWorkspace,
+    NSAnimationContext, NSColor, NSFont, NSFontManager, NSFontTraitMask, NSFontWeightMedium,
+    NSFontWeightRegular, NSFontWeightSemibold, NSImage, NSImageSymbolConfiguration, NSImageView,
+    NSLineBreakMode, NSTextAlignment, NSTextField, NSView, NSWorkspace,
 };
+use objc2_foundation::NSNumber;
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-use objc2_quartz_core::CAMediaTimingFunction;
+use objc2_quartz_core::{CABasicAnimation, CAMediaTiming as _, CAMediaTimingFunction};
 
 use crate::model::layout::Rect;
 
@@ -38,6 +40,74 @@ pub(crate) fn ns_rect(r: Rect) -> NSRect {
     NSRect::new(NSPoint::new(r.x, r.y), NSSize::new(r.width, r.height))
 }
 
+/// The brand typeface, in order of preference. The system font stands in when
+/// none is installed.
+const BRAND_FAMILIES: [&str; 3] = ["Google Sans", "Google Sans Text", "Google Sans Flex"];
+
+impl Weight {
+    /// The AppKit system font weight.
+    fn system(self) -> f64 {
+        // SAFETY: reading immutable framework constants.
+        unsafe {
+            match self {
+                Self::Regular => NSFontWeightRegular,
+                Self::Medium => NSFontWeightMedium,
+                Self::Semibold => NSFontWeightSemibold,
+            }
+        }
+    }
+
+    /// The `NSFontManager` weight, on its 0 to 15 scale.
+    fn manager(self) -> isize {
+        match self {
+            Self::Regular => 5,
+            Self::Medium => 6,
+            Self::Semibold => 8,
+        }
+    }
+}
+
+/// The chrome's font: the brand typeface when installed, else the system font.
+pub(crate) fn font(mtm: MainThreadMarker, size: f64, weight: Weight) -> Retained<NSFont> {
+    let manager = NSFontManager::sharedFontManager(mtm);
+    BRAND_FAMILIES
+        .iter()
+        .find_map(|family| {
+            manager.fontWithFamily_traits_weight_size(
+                &NSString::from_str(family),
+                NSFontTraitMask::empty(),
+                weight.manager(),
+                size,
+            )
+        })
+        .unwrap_or_else(|| NSFont::systemFontOfSize_weight(size, weight.system()))
+}
+
+/// An SF Symbol, sized for the chrome. `None` if the system lacks the symbol.
+pub(crate) fn symbol(name: &str, size: f64, weight: Weight) -> Option<Retained<NSImage>> {
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str(name),
+        None,
+    )?;
+    let config =
+        NSImageSymbolConfiguration::configurationWithPointSize_weight(size, weight.system());
+    image.imageWithSymbolConfiguration(&config)
+}
+
+/// An image view showing an SF Symbol in a tint colour.
+pub(crate) fn symbol_view(
+    mtm: MainThreadMarker,
+    name: &str,
+    size: f64,
+    weight: Weight,
+    tint: &NSColor,
+) -> Retained<NSImageView> {
+    let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), NSRect::ZERO);
+    view.setImage(symbol(name, size, weight).as_deref());
+    view.setContentTintColor(Some(tint));
+    view
+}
+
 /// A non-editable, single-line label with tail truncation.
 pub(crate) fn label(
     mtm: MainThreadMarker,
@@ -47,15 +117,7 @@ pub(crate) fn label(
     color: &NSColor,
 ) -> Retained<NSTextField> {
     let field = NSTextField::labelWithString(&NSString::from_str(text), mtm);
-    // SAFETY: reading immutable framework constants.
-    let weight = unsafe {
-        match weight {
-            Weight::Regular => NSFontWeightRegular,
-            Weight::Medium => NSFontWeightMedium,
-            Weight::Semibold => NSFontWeightSemibold,
-        }
-    };
-    field.setFont(Some(&NSFont::systemFontOfSize_weight(size, weight)));
+    field.setFont(Some(&font(mtm, size, weight)));
     field.setTextColor(Some(color));
     field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
     field.setSelectable(false);
@@ -69,6 +131,13 @@ pub(crate) fn place_label(label: &NSView, x: f64, width: f64, height: f64) {
         NSPoint::new(x, ((height - h) / 2.0).round()),
         NSSize::new(width.max(0.0), h),
     ));
+}
+
+/// Width a label needs to show its text in full.
+pub(crate) fn text_width(label: &NSTextField) -> f64 {
+    label
+        .cell()
+        .map_or(0.0, |cell| cell.cellSize().width.ceil())
 }
 
 /// Centres text in a label.
@@ -104,4 +173,34 @@ pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
     }
     f();
     NSAnimationContext::endGrouping();
+}
+
+/// Key of the pulse animation on a layer.
+const PULSE_KEY: &str = "tandem.pulse";
+
+/// Starts or stops a slow breathing pulse on a view's opacity. Used for the dot
+/// that shows an agent is at work. Reduce Motion keeps the dot still.
+pub(crate) fn pulse(view: &NSView, on: bool) {
+    let Some(layer) = view.layer() else { return };
+    let key = NSString::from_str(PULSE_KEY);
+    if !on || reduce_motion() {
+        layer.removeAnimationForKey(&key);
+        return;
+    }
+    // SAFETY: reads the layer's own animation by key on the main thread.
+    if unsafe { layer.animationForKey(&key) }.is_some() {
+        return;
+    }
+    let anim = CABasicAnimation::animationWithKeyPath(Some(&NSString::from_str("opacity")));
+    // SAFETY: NSNumber is a valid value for an opacity animation.
+    unsafe {
+        anim.setFromValue(Some(&NSNumber::new_f64(1.0)));
+        anim.setToValue(Some(&NSNumber::new_f64(0.25)));
+    }
+    anim.setDuration(0.9);
+    anim.setAutoreverses(true);
+    anim.setRepeatCount(f32::INFINITY);
+    let curve = CAMediaTimingFunction::functionWithControlPoints(0.4, 0.0, 0.6, 1.0);
+    anim.setTimingFunction(Some(&curve));
+    layer.addAnimation_forKey(&anim, Some(&key));
 }

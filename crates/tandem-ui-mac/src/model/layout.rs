@@ -10,20 +10,28 @@ use tandem_core::TabId;
 use super::browser::{Section, Space};
 use super::sidebar::Sidebar;
 
-/// Space kept clear at the top of the sidebar for the traffic lights.
-pub const TRAFFIC_LIGHT_ZONE: f64 = 44.0;
+/// Height of the toolbar row that shares the top of the sidebar with the traffic lights.
+pub const TRAFFIC_LIGHT_ZONE: f64 = 40.0;
+/// Height of the address bar under the toolbar.
+pub const ADDRESS_HEIGHT: f64 = 34.0;
+/// Corner radius of the address bar.
+pub const ADDRESS_RADIUS: f64 = 9.0;
+/// Top of a space's page content: below the toolbar, address bar and a gap.
+pub const SPACE_TOP: f64 = TRAFFIC_LIGHT_ZONE + ADDRESS_HEIGHT + 14.0;
+/// Size of a toolbar button.
+pub const TOOL_SIZE: f64 = 28.0;
+/// Gap between toolbar buttons.
+pub const TOOL_GAP: f64 = 2.0;
+/// Vertical centre of the toolbar when the traffic lights are hidden.
+pub const TOOL_CENTER: f64 = 18.0;
 /// Horizontal padding inside the sidebar.
 pub const SIDEBAR_PAD: f64 = 10.0;
 /// Height of the space name above the tabs.
 pub const HEADER_HEIGHT: f64 = 20.0;
-/// Height of a pinned tab tile.
-pub const TILE_HEIGHT: f64 = 40.0;
-/// Narrowest pinned tab tile before the grid drops a column.
-pub const MIN_TILE_WIDTH: f64 = 52.0;
-/// Gap between pinned tiles.
-pub const TILE_GAP: f64 = 8.0;
-/// Gap between the pinned grid and the tab list.
-pub const SECTION_GAP: f64 = 14.0;
+/// Height of a group header: Pinned, Tabs, Agents.
+pub const GROUP_HEIGHT: f64 = 26.0;
+/// Gap after each group.
+pub const GROUP_GAP: f64 = 10.0;
 /// Height of a tab row.
 pub const ROW_HEIGHT: f64 = 32.0;
 /// Gap between tab rows.
@@ -166,14 +174,113 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout
     }
 }
 
+/// A button in the sidebar's toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ToolbarButton {
+    /// Switch between the full sidebar and compact mode.
+    Sidebar,
+    /// Go back.
+    Back,
+    /// Go forward.
+    Forward,
+    /// Reload, or stop while the page loads.
+    Reload,
+}
+
+impl ToolbarButton {
+    /// Every button, left to right.
+    pub const ALL: [Self; 4] = [Self::Sidebar, Self::Back, Self::Forward, Self::Reload];
+}
+
+/// What a point in the sidebar's fixed top area lands on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChromeHit {
+    /// A toolbar button.
+    Tool(ToolbarButton),
+    /// The address bar.
+    Address,
+}
+
+/// Geometry of the sidebar's fixed top area: toolbar and address bar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SidebarChrome {
+    /// Toolbar buttons that fit, left to right.
+    pub tools: Vec<(ToolbarButton, Rect)>,
+    /// The address bar.
+    pub address: Rect,
+}
+
+/// Lays out the toolbar and address bar for a sidebar width.
+///
+/// `lights` is the right edge and vertical centre of the traffic lights in
+/// sidebar coordinates, when they show. Navigation buttons sit at the right,
+/// lined up with the lights. The sidebar button follows the lights when there
+/// is room for it.
+#[must_use]
+pub fn sidebar_chrome(width: f64, lights: Option<(f64, f64)>) -> SidebarChrome {
+    let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
+    let (left, center) = lights.map_or((SIDEBAR_PAD - 2.0, TOOL_CENTER), |(right, cy)| {
+        (right + 8.0, cy)
+    });
+    let center = center.max(TOOL_SIZE / 2.0);
+    let y = center - TOOL_SIZE / 2.0;
+    let nav = [
+        ToolbarButton::Back,
+        ToolbarButton::Forward,
+        ToolbarButton::Reload,
+    ];
+    #[allow(clippy::cast_precision_loss)]
+    let nav_width = nav.len() as f64 * (TOOL_SIZE + TOOL_GAP) - TOOL_GAP;
+    let nav_x = width - SIDEBAR_PAD + 2.0 - nav_width;
+    let mut tools = Vec::with_capacity(ToolbarButton::ALL.len());
+    if left + TOOL_SIZE + 6.0 <= nav_x {
+        tools.push((
+            ToolbarButton::Sidebar,
+            Rect::new(left, y, TOOL_SIZE, TOOL_SIZE),
+        ));
+    }
+    for (i, button) in nav.into_iter().enumerate() {
+        #[allow(clippy::cast_precision_loss)]
+        let x = nav_x + i as f64 * (TOOL_SIZE + TOOL_GAP);
+        tools.push((button, Rect::new(x, y, TOOL_SIZE, TOOL_SIZE)));
+    }
+    SidebarChrome {
+        tools,
+        address: Rect::new(SIDEBAR_PAD, TRAFFIC_LIGHT_ZONE, inner, ADDRESS_HEIGHT),
+    }
+}
+
+impl SidebarChrome {
+    /// Frame of a toolbar button, if it fits.
+    #[must_use]
+    pub fn tool(&self, button: ToolbarButton) -> Option<Rect> {
+        self.tools
+            .iter()
+            .find(|(b, _)| *b == button)
+            .map(|(_, r)| *r)
+    }
+
+    /// What lies under a point.
+    #[must_use]
+    pub fn hit(&self, x: f64, y: f64) -> Option<ChromeHit> {
+        if self.address.contains(x, y) {
+            return Some(ChromeHit::Address);
+        }
+        self.tools
+            .iter()
+            .find(|(_, r)| r.contains(x, y))
+            .map(|(b, _)| ChromeHit::Tool(*b))
+    }
+}
+
 /// Something drawn in a space's sidebar page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SidebarItem {
-    /// A pinned tab tile.
-    Pinned(TabId),
+    /// The header of a group. Clicking it folds the group.
+    Header(Section),
     /// A tab row.
     Tab(TabId),
-    /// The new tab row at the end of the list.
+    /// The new tab row above the groups.
     NewTab,
 }
 
@@ -182,18 +289,8 @@ impl SidebarItem {
     #[must_use]
     pub fn tab(self) -> Option<TabId> {
         match self {
-            Self::Pinned(t) | Self::Tab(t) => Some(t),
-            Self::NewTab => None,
-        }
-    }
-
-    /// The section this item belongs to, if it is a tab.
-    #[must_use]
-    pub fn section(self) -> Option<Section> {
-        match self {
-            Self::Pinned(_) => Some(Section::Pinned),
-            Self::Tab(_) => Some(Section::Tabs),
-            Self::NewTab => None,
+            Self::Tab(t) => Some(t),
+            Self::Header(_) | Self::NewTab => None,
         }
     }
 }
@@ -201,10 +298,19 @@ impl SidebarItem {
 /// What a point in the sidebar lands on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidebarHit {
-    /// A tile or row.
+    /// A header or row.
     Item(SidebarItem),
     /// The close button of a tab row.
     Close(TabId),
+}
+
+/// A place a dragged tab can land: a section, an index in it, and the
+/// vertical centre of the target on screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Slot {
+    section: Section,
+    index: usize,
+    y: f64,
 }
 
 /// Geometry of one space's page in the sidebar.
@@ -212,71 +318,64 @@ pub enum SidebarHit {
 pub struct SpaceLayout {
     /// Where the space name goes.
     pub header: Rect,
-    /// Tiles and rows, in drawing order.
+    /// Headers and rows, in drawing order.
     pub items: Vec<(SidebarItem, Rect)>,
     /// Bottom of the last item.
     pub height: f64,
+    slots: Vec<Slot>,
 }
 
-/// Number of pinned tile columns for a sidebar width.
-#[must_use]
-pub fn pinned_columns(width: f64) -> usize {
-    let inner = width - 2.0 * SIDEBAR_PAD;
-    let fit = ((inner + TILE_GAP) / (MIN_TILE_WIDTH + TILE_GAP)).floor();
-    // Bounded to 2..=4 before converting, so the cast cannot truncate.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let cols = fit.clamp(2.0, 4.0) as usize;
-    cols
-}
-
-/// Lays out one space's page for a sidebar width.
+/// Lays out one space's page for a sidebar width: the space name, the new
+/// tab row, then each group's header and, unless folded, its tabs.
 #[must_use]
 pub fn layout_space(space: &Space, width: f64) -> SpaceLayout {
     let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
-    let mut y = TRAFFIC_LIGHT_ZONE;
-    let header = Rect::new(SIDEBAR_PAD + 4.0, y, inner - 4.0, HEADER_HEIGHT);
-    y += HEADER_HEIGHT + 8.0;
+    let mut y = SPACE_TOP;
+    let header = Rect::new(SIDEBAR_PAD + 6.0, y, inner - 6.0, HEADER_HEIGHT);
+    y += HEADER_HEIGHT + 4.0;
 
-    let mut items = Vec::with_capacity(space.len() + 1);
-    let pinned = space.pinned();
-    if !pinned.is_empty() {
-        let cols = pinned_columns(width);
-        #[allow(clippy::cast_precision_loss)]
-        let colsf = cols as f64;
-        let tile_w = (inner - (colsf - 1.0) * TILE_GAP) / colsf;
-        for (i, id) in pinned.iter().enumerate() {
-            #[allow(clippy::cast_precision_loss)]
-            let (col, row) = ((i % cols) as f64, (i / cols) as f64);
-            items.push((
-                SidebarItem::Pinned(*id),
-                Rect::new(
-                    SIDEBAR_PAD + col * (tile_w + TILE_GAP),
-                    y + row * (TILE_HEIGHT + TILE_GAP),
-                    tile_w,
-                    TILE_HEIGHT,
-                ),
-            ));
-        }
-        let rows = pinned.len().div_ceil(cols);
-        #[allow(clippy::cast_precision_loss)]
-        let rowsf = rows as f64;
-        y += rowsf * (TILE_HEIGHT + TILE_GAP) - TILE_GAP + SECTION_GAP;
-    }
-    for id in space.tabs() {
-        items.push((
-            SidebarItem::Tab(*id),
-            Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
-        ));
-        y += ROW_HEIGHT + ROW_GAP;
-    }
+    let mut items = Vec::with_capacity(space.len() + 4);
+    let mut slots = Vec::with_capacity(space.len() + 3);
     items.push((
         SidebarItem::NewTab,
         Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
     ));
+    y += ROW_HEIGHT + GROUP_GAP;
+
+    for section in Section::ALL {
+        let tabs = space.section(section);
+        // The agent group appears once an agent opens a tab.
+        if section == Section::Agents && tabs.is_empty() {
+            continue;
+        }
+        let collapsed = space.is_collapsed(section);
+        let head = Rect::new(SIDEBAR_PAD, y, inner, GROUP_HEIGHT);
+        items.push((SidebarItem::Header(section), head));
+        slots.push(Slot {
+            section,
+            index: if collapsed { tabs.len() } else { 0 },
+            y: head.center().1,
+        });
+        y += GROUP_HEIGHT + 2.0;
+        if !collapsed {
+            for (index, id) in tabs.iter().enumerate() {
+                let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
+                items.push((SidebarItem::Tab(*id), row));
+                slots.push(Slot {
+                    section,
+                    index,
+                    y: row.center().1,
+                });
+                y += ROW_HEIGHT + ROW_GAP;
+            }
+        }
+        y += GROUP_GAP;
+    }
     SpaceLayout {
         header,
         items,
-        height: y + ROW_HEIGHT,
+        height: y,
+        slots,
     }
 }
 
@@ -297,31 +396,27 @@ impl SpaceLayout {
         }
     }
 
-    /// Where in a section a dragged item would land: the slot nearest the point.
+    /// Where a dragged tab would land: the section and index of the slot
+    /// nearest the pointer. Group headers are slots too, so a tab can be
+    /// dropped into an empty or folded group. Agent tabs land only in the
+    /// agent group, and the human's tabs only outside it.
     #[must_use]
-    pub fn drop_index(&self, section: Section, x: f64, y: f64) -> Option<usize> {
-        self.items
+    pub fn drop_target(&self, y: f64, agent: bool) -> Option<(Section, usize)> {
+        self.slots
             .iter()
-            .filter(|(i, _)| i.section() == Some(section))
-            .enumerate()
-            .min_by(|(_, (_, a)), (_, (_, b))| {
-                distance(a.center(), (x, y)).total_cmp(&distance(b.center(), (x, y)))
-            })
-            .map(|(i, _)| i)
+            .filter(|s| (s.section == Section::Agents) == agent)
+            .min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
+            .map(|s| (s.section, s.index))
     }
 }
 
-fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
-    (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)
-}
-
-/// Click targets of the space dots, centred in the bottom bar of a sidebar.
+/// Click targets of the space dots, at the right of the sidebar's bottom bar.
 #[must_use]
 pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
     #[allow(clippy::cast_precision_loss)]
     let n = count as f64;
     let total = n * DOT_TARGET + (n - 1.0).max(0.0) * DOT_GAP;
-    let x0 = (width - total) / 2.0;
+    let x0 = width - SIDEBAR_PAD - total;
     let y = height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0;
     (0..count)
         .map(|i| {
@@ -330,6 +425,18 @@ pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
             Rect::new(x0 + i * (DOT_TARGET + DOT_GAP), y, DOT_TARGET, DOT_TARGET)
         })
         .collect()
+}
+
+/// Frame of the brand mark and wordmark at the left of the sidebar's bottom bar.
+#[must_use]
+pub fn brand_frame(height: f64) -> Rect {
+    let h = 20.0;
+    Rect::new(
+        SIDEBAR_PAD + 6.0,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - h) / 2.0,
+        90.0,
+        h,
+    )
 }
 
 /// Frame of a space's page. Pages sit side by side, the active one at x = 0.
@@ -370,6 +477,7 @@ mod tests {
     use crate::model::Browser;
 
     fn space(pinned: usize, tabs: usize) -> (Browser, Vec<TabId>) {
+        // Pinned tabs come first in `ids`, then working tabs.
         let mut b = Browser::default();
         let ids: Vec<TabId> = (0..pinned + tabs)
             .map(|i| b.open_tab(format!("https://t{i}.test/"), ""))
@@ -404,24 +512,53 @@ mod tests {
     }
 
     #[test]
-    fn pinned_grid_wraps_then_list_follows() {
-        let (b, ids) = space(4, 2);
+    fn groups_stack_as_a_list() {
+        let (b, ids) = space(2, 2);
         let l = layout_space(b.active_space(), 240.0);
-        assert_eq!(pinned_columns(240.0), 3);
-        let r0 = l.rect_of(SidebarItem::Pinned(ids[0])).unwrap();
-        let r3 = l.rect_of(SidebarItem::Pinned(ids[3])).unwrap();
-        assert!((r3.y - (r0.y + TILE_HEIGHT + TILE_GAP)).abs() < 1e-9);
-        assert!((r3.x - r0.x).abs() < 1e-9);
-        let t0 = l.rect_of(SidebarItem::Tab(ids[4])).unwrap();
-        assert!(t0.y > r3.max_y());
         let new_tab = l.rect_of(SidebarItem::NewTab).unwrap();
-        assert!((new_tab.y - (t0.y + 2.0 * (ROW_HEIGHT + ROW_GAP))).abs() < 1e-9);
+        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
+        let p0 = l.rect_of(SidebarItem::Tab(ids[0])).unwrap();
+        let p1 = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
+        let working = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
+        let w0 = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
+        let order = [new_tab, pinned, p0, p1, working, w0];
+        assert!(order.windows(2).all(|w| w[0].max_y() <= w[1].y));
+        assert!(
+            (p0.width - w0.width).abs() < 1e-9,
+            "every tab is a full row"
+        );
+        assert!((p1.y - (p0.y + ROW_HEIGHT + ROW_GAP)).abs() < 1e-9);
+        assert_eq!(l.rect_of(SidebarItem::Header(Section::Agents)), None);
     }
 
     #[test]
-    fn columns_follow_width() {
-        assert_eq!(pinned_columns(180.0), 2);
-        assert_eq!(pinned_columns(420.0), 4);
+    fn agent_group_follows_the_tabs_once_an_agent_opens_one() {
+        let (mut b, ids) = space(0, 1);
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        let l = layout_space(b.active_space(), 240.0);
+        let head = l.rect_of(SidebarItem::Header(Section::Agents)).unwrap();
+        let row = l.rect_of(SidebarItem::Tab(agent)).unwrap();
+        assert!(l.rect_of(SidebarItem::Tab(ids[0])).unwrap().max_y() < head.y);
+        assert!(head.max_y() <= row.y);
+        assert_eq!(l.drop_target(0.0, true), Some((Section::Agents, 0)));
+        assert_eq!(
+            l.drop_target(row.center().1, false).map(|t| t.0),
+            Some(Section::Tabs)
+        );
+    }
+
+    #[test]
+    fn folded_groups_hide_their_rows() {
+        let (mut b, ids) = space(0, 2);
+        b.toggle_collapsed(Section::Tabs);
+        let l = layout_space(b.active_space(), 240.0);
+        assert_eq!(l.rect_of(SidebarItem::Tab(ids[0])), None);
+        assert!(l.rect_of(SidebarItem::Header(Section::Tabs)).is_some());
+        let (_, y) = l
+            .rect_of(SidebarItem::Header(Section::Tabs))
+            .unwrap()
+            .center();
+        assert_eq!(l.drop_target(y, false), Some((Section::Tabs, 2)));
     }
 
     #[test]
@@ -441,26 +578,66 @@ mod tests {
     }
 
     #[test]
-    fn drop_index_picks_the_nearest_slot() {
+    fn drop_target_picks_the_nearest_slot_in_any_group() {
         let (b, ids) = space(0, 3);
         let l = layout_space(b.active_space(), 240.0);
         let last = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
         assert_eq!(
-            l.drop_index(Section::Tabs, 50.0, last.max_y() + 40.0),
-            Some(2)
+            l.drop_target(last.center().1 + 4.0, false),
+            Some((Section::Tabs, 2))
         );
-        assert_eq!(l.drop_index(Section::Tabs, 50.0, 0.0), Some(0));
-        assert_eq!(l.drop_index(Section::Pinned, 50.0, 0.0), None);
+        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
+        assert_eq!(l.drop_target(pinned.y, false), Some((Section::Pinned, 0)));
+        assert_eq!(l.drop_target(9_000.0, false), Some((Section::Tabs, 2)));
+        assert_eq!(l.drop_target(9_000.0, true), None);
     }
 
     #[test]
-    fn dots_are_centred_in_the_bottom_bar() {
+    fn dots_sit_right_of_the_brand() {
         let dots = space_dots(240.0, 800.0, 3);
         assert_eq!(dots.len(), 3);
-        let left = dots[0].x;
-        let right = 240.0 - dots[2].max_x();
-        assert!((left - right).abs() < 1e-9);
+        assert!((240.0 - dots[2].max_x() - SIDEBAR_PAD).abs() < 1e-9);
         assert!(dots[0].max_y() <= 800.0 && dots[0].y >= 800.0 - BOTTOM_BAR_HEIGHT);
+        let brand = brand_frame(800.0);
+        assert!(brand.y >= 800.0 - BOTTOM_BAR_HEIGHT);
+        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= brand.x + 60.0);
+    }
+
+    const MIN_SIDEBAR: f64 = crate::model::sidebar::MIN_WIDTH;
+
+    #[test]
+    fn toolbar_lines_up_with_the_traffic_lights() {
+        let c = sidebar_chrome(240.0, Some((78.0, 14.0)));
+        let buttons: Vec<_> = c.tools.iter().map(|(b, _)| *b).collect();
+        assert_eq!(buttons, ToolbarButton::ALL);
+        let toggle = c.tool(ToolbarButton::Sidebar).unwrap();
+        assert!(toggle.x > 78.0);
+        let reload = c.tool(ToolbarButton::Reload).unwrap();
+        assert!((240.0 - reload.max_x() - (SIDEBAR_PAD - 2.0)).abs() < 1e-9);
+        let (_, cy) = reload.center();
+        assert!((cy - 14.0).abs() < 1e-9);
+        let peeking = sidebar_chrome(240.0, Some((72.0, 8.0)));
+        let (_, cy) = peeking.tool(ToolbarButton::Back).unwrap().center();
+        assert!(
+            (cy - TOOL_SIZE / 2.0).abs() < 1e-9,
+            "clamped so the button stays inside"
+        );
+        let back = c.tool(ToolbarButton::Back).unwrap();
+        assert_eq!(
+            c.hit(back.x + 2.0, back.y + 2.0),
+            Some(ChromeHit::Tool(ToolbarButton::Back))
+        );
+        assert_eq!(c.hit(40.0, c.address.y + 4.0), Some(ChromeHit::Address));
+        assert!(c.address.max_y() < SPACE_TOP);
+    }
+
+    #[test]
+    fn narrow_toolbar_drops_the_sidebar_button() {
+        let c = sidebar_chrome(MIN_SIDEBAR, Some((78.0, 20.0)));
+        assert_eq!(c.tool(ToolbarButton::Sidebar), None);
+        assert!(c.tool(ToolbarButton::Back).unwrap().x > 78.0);
+        let hidden = sidebar_chrome(MIN_SIDEBAR, None);
+        assert!(hidden.tool(ToolbarButton::Sidebar).is_some());
     }
 
     #[test]
