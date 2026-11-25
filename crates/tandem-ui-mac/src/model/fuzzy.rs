@@ -184,6 +184,10 @@ mod tests {
     #[test]
     fn contiguous_tells_substring_matches_apart() {
         assert!(fuzzy_match("hub", "github.com").unwrap().is_contiguous());
-        assert!(!fuzzy_match("hub", "hello umbrella bob").unwrap().is_contiguous());
+        assert!(
+            !fuzzy_match("hub", "hello umbrella bob")
+                .unwrap()
+                .is_contiguous()
+        );
     }
 }

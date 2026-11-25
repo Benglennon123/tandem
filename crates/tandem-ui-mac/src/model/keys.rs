@@ -148,7 +148,13 @@ pub struct Shortcut {
     pub group: MenuGroup,
 }
 
-fn shortcut(command: Command, key: &str, modifiers: Modifiers, title: &str, group: MenuGroup) -> Shortcut {
+fn shortcut(
+    command: Command,
+    key: &str,
+    modifiers: Modifiers,
+    title: &str,
+    group: MenuGroup,
+) -> Shortcut {
     Shortcut {
         command,
         key: key.to_owned(),
@@ -168,10 +174,22 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::NewTab, "t", M::CMD, "New Tab", G::File),
         shortcut(C::EditUrl, "l", M::CMD, "Open Location", G::File),
         shortcut(C::CloseTab, "w", M::CMD, "Close Tab", G::File),
-        shortcut(C::ReopenClosedTab, "t", M::CMD_SHIFT, "Reopen Closed Tab", G::File),
+        shortcut(
+            C::ReopenClosedTab,
+            "t",
+            M::CMD_SHIFT,
+            "Reopen Closed Tab",
+            G::File,
+        ),
         shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),
-        shortcut(C::PreviousTab, TAB_KEY, M::CTRL_SHIFT, "Previous Tab", G::Tab),
+        shortcut(
+            C::PreviousTab,
+            TAB_KEY,
+            M::CTRL_SHIFT,
+            "Previous Tab",
+            G::Tab,
+        ),
         shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
     ];
     for n in 1..=9u8 {
@@ -188,8 +206,20 @@ pub fn shortcuts() -> Vec<Shortcut> {
             group: G::Tab,
         });
     }
-    all.push(shortcut(C::NextSpace, "]", M::CMD_SHIFT, "Next Space", G::Spaces));
-    all.push(shortcut(C::PreviousSpace, "[", M::CMD_SHIFT, "Previous Space", G::Spaces));
+    all.push(shortcut(
+        C::NextSpace,
+        "]",
+        M::CMD_SHIFT,
+        "Next Space",
+        G::Spaces,
+    ));
+    all.push(shortcut(
+        C::PreviousSpace,
+        "[",
+        M::CMD_SHIFT,
+        "Previous Space",
+        G::Spaces,
+    ));
     for n in 1..=9u8 {
         all.push(Shortcut {
             command: C::SelectSpace(n),
@@ -238,7 +268,10 @@ mod tests {
         assert_eq!(lookup("t", Modifiers::CMD), Some(Command::NewTab));
         assert_eq!(lookup("l", Modifiers::CMD), Some(Command::EditUrl));
         assert_eq!(lookup("w", Modifiers::CMD), Some(Command::CloseTab));
-        assert_eq!(lookup("T", Modifiers::CMD_SHIFT), Some(Command::ReopenClosedTab));
+        assert_eq!(
+            lookup("T", Modifiers::CMD_SHIFT),
+            Some(Command::ReopenClosedTab)
+        );
         assert_eq!(lookup("s", Modifiers::CMD), Some(Command::ToggleCompact));
         assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::NextTab));
         assert_eq!(lookup("3", Modifiers::CMD), Some(Command::SelectTab(3)));

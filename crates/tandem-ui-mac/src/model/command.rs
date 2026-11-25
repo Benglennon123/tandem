@@ -71,7 +71,9 @@ impl CommandBar {
         self.mode = Some(mode);
         let query = match mode {
             CommandMode::NewTab => String::new(),
-            CommandMode::EditUrl(tab) => browser.tab(tab).map(|t| t.url.clone()).unwrap_or_default(),
+            CommandMode::EditUrl(tab) => {
+                browser.tab(tab).map(|t| t.url.clone()).unwrap_or_default()
+            }
         };
         self.set_query(query, browser);
     }
@@ -176,7 +178,12 @@ fn results(mode: CommandMode, query: &str, browser: &Browser) -> Vec<CommandItem
         InputKind::Url => CommandItem {
             action: CommandAction::Open(typed.url.clone()),
             title: q.to_owned(),
-            subtitle: typed.url.clone(),
+            // No need to repeat the URL when it is exactly what was typed.
+            subtitle: if typed.url == q {
+                String::new()
+            } else {
+                typed.url.clone()
+            },
             hint: "Open",
         },
         InputKind::Search => CommandItem {
@@ -232,12 +239,7 @@ fn results(mode: CommandMode, query: &str, browser: &Browser) -> Vec<CommandItem
     if !lead_with_match {
         out.push(typed_item.clone());
     }
-    out.extend(
-        scored
-            .into_iter()
-            .map(|s| s.2)
-            .take(MAX_ITEMS - 1),
-    );
+    out.extend(scored.into_iter().map(|s| s.2).take(MAX_ITEMS - 1));
     if lead_with_match {
         out.push(typed_item);
     }
@@ -348,9 +350,11 @@ mod tests {
         let mut bar = CommandBar::default();
         bar.open(CommandMode::NewTab, &b);
         bar.set_query("ycomb", &b);
-        assert!(bar.items().iter().any(
-            |i| i.action == CommandAction::Open("https://news.ycombinator.com/".into())
-        ));
+        assert!(
+            bar.items()
+                .iter()
+                .any(|i| i.action == CommandAction::Open("https://news.ycombinator.com/".into()))
+        );
     }
 
     #[test]
