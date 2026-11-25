@@ -12,7 +12,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
 
 use super::style::{Weight, center_text, label, set_text};
 use super::views::{Fill, Surface};
@@ -39,6 +39,10 @@ pub trait ContentSource {
     /// A command for the page itself: back, forward or reload.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}
+
+    /// The human took over an agent's tab, or handed it back, from the control pill.
+    /// The app reports this to the broker.
+    fn control_changed(&mut self, _tab: TabId, _control: &Control) {}
 }
 
 struct Placeholder {

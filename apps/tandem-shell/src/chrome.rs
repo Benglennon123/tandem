@@ -13,7 +13,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::TabId;
 use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
-use tandem_ui_mac::model::{Browser, Command, Tab};
+use tandem_ui_mac::model::{Browser, Command, NavState, Tab};
 
 thread_local! {
     /// The one browser window. Set once CEF is ready, cleared on quit.
@@ -61,6 +61,18 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
+                PageEvent::Loading {
+                    loading,
+                    can_go_back,
+                    can_go_forward,
+                } => chrome.set_tab_nav(
+                    tab,
+                    NavState {
+                        loading,
+                        can_go_back,
+                        can_go_forward,
+                    },
+                ),
             });
         });
     })
@@ -121,6 +133,7 @@ impl ContentSource for CefContent {
             Command::Back => page.back(),
             Command::Forward => page.forward(),
             Command::Reload => page.reload(),
+            Command::Stop => page.stop(),
             _ => {}
         }
     }
