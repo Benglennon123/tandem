@@ -3,7 +3,7 @@
 //! - [`EventView`] forwards pointer, scroll and resize events to a Rust closure.
 //!   It draws nothing.
 //! - [`Surface`] is a layer-backed view whose background, corner radius and
-//!   shadow follow a [`Fill`]. It resolves colours in `updateLayer`, so light
+//!   shadow follow a [`Fill`] of brand tokens. It resolves colors in `updateLayer`, so light
 //!   and dark mode switch without redrawing anything else.
 //!
 //! Both are flipped, so frames use the model's top-left origin.
@@ -16,13 +16,16 @@ use objc2::{
     AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
 };
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSColor, NSEvent, NSEventPhase, NSResponder, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSAppearanceCustomization, NSEvent, NSEventPhase, NSResponder, NSTrackingArea,
+    NSTrackingAreaOptions, NSView,
 };
 use objc2_core_foundation::CGSize;
 use objc2_core_graphics::CGPath;
-use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
+
+use super::style::{is_dark, resolved, srgb};
+use crate::tokens::{Color, HAIRLINE, shadow};
 
 /// Which chrome part an [`EventView`] belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,11 +275,15 @@ impl EventView {
     }
 }
 
-/// What a [`Surface`] paints.
+/// What a [`Surface`] paints. Every fill is a brand token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Fill {
     /// Nothing. Still clips and casts a shadow if asked.
     Clear,
+    /// The window and sidebar background.
+    Paper,
+    /// A raised surface: the command bar and the control pill.
+    Sheet,
     /// A tab row.
     Row {
         /// The row's tab is active.
@@ -291,7 +298,7 @@ pub(crate) enum Fill {
         /// The dot's space is showing.
         active: bool,
     },
-    /// Page background.
+    /// The page sheet behind web content.
     Page,
     /// A hairline.
     Separator,
@@ -312,22 +319,60 @@ pub(crate) enum Fill {
     },
     /// The inverted badge of a tab an agent owns.
     AgentBadge,
-    /// The control pill: solid ink.
-    Pill,
-    /// Paper colour, for marks drawn on the pill.
-    Inverse,
-    /// One circle of the brand mark.
+    /// A status dot in a token color: the agent accent or needs-you.
+    Status(Color),
+    /// One circle of the brand mark, always in ink.
     Mark {
         /// Filled, or drawn as a ring.
         solid: bool,
     },
 }
 
+/// Opacity of `wash` on a row the pointer is over but that is not selected,
+/// so hover reads lighter than selection.
+const HOVER_WASH: f64 = 0.6;
+
+/// Width of the ring in the brand mark.
+const MARK_RING: f64 = 1.5;
+
 impl Fill {
-    /// True for a selected row or tile, which lifts off the sidebar in light mode.
-    fn lifted(self) -> bool {
-        matches!(self, Self::Row { selected: true, .. })
+    /// The token and opacity this fill paints, or `None` for nothing.
+    fn token(self) -> Option<(Color, f64)> {
+        match self {
+            Self::Clear
+            | Self::Mark { solid: false }
+            | Self::Row {
+                selected: false,
+                hovered: false,
+            }
+            | Self::Result { selected: false }
+            | Self::Tool { hovered: false } => None,
+            Self::Paper => Some((Color::Paper, 1.0)),
+            Self::Sheet | Self::Page | Self::Address { hovered: false } => {
+                Some((Color::Sheet, 1.0))
+            }
+            Self::Row { selected: true, .. }
+            | Self::Result { selected: true }
+            | Self::Tool { hovered: true }
+            | Self::Address { hovered: true } => Some((Color::Wash, 1.0)),
+            Self::Row { hovered: true, .. } => Some((Color::Wash, HOVER_WASH)),
+            Self::Badge | Self::Separator => Some((Color::Rule, 1.0)),
+            Self::Dot { active: true } | Self::AgentBadge | Self::Mark { solid: true } => {
+                Some((Color::Ink, 1.0))
+            }
+            Self::Dot { active: false } => Some((Color::Ink3, 1.0)),
+            Self::Status(color) => Some((color, 1.0)),
+        }
     }
+}
+
+/// A border drawn around a [`Surface`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Outline {
+    /// The token it is drawn in.
+    pub(crate) color: Color,
+    /// Width in points.
+    pub(crate) width: f64,
 }
 
 /// Instance variables of [`Surface`].
@@ -335,7 +380,7 @@ pub(crate) struct SurfaceIvars {
     fill: Cell<Fill>,
     radius: Cell<f64>,
     shadow: Cell<bool>,
-    outline: Cell<f64>,
+    outline: Cell<Option<Outline>>,
 }
 
 define_class!(
@@ -367,7 +412,7 @@ define_class!(
         fn set_frame_size(&self, size: NSSize) {
             // SAFETY: NSView's own setFrameSize: does the resize.
             let () = unsafe { msg_send![super(self), setFrameSize: size] };
-            if self.ivars().shadow.get() || self.ivars().fill.get().lifted() {
+            if self.ivars().shadow.get() {
                 self.update_shadow_path();
             }
         }
@@ -388,7 +433,7 @@ impl Surface {
             fill: Cell::new(fill),
             radius: Cell::new(radius),
             shadow: Cell::new(false),
-            outline: Cell::new(0.0),
+            outline: Cell::new(None),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -419,9 +464,9 @@ impl Surface {
         }
     }
 
-    /// Draws an ink outline of `width` points. Zero removes it.
-    pub(crate) fn set_outline(&self, width: f64) {
-        if self.ivars().outline.replace(width).to_bits() != width.to_bits() {
+    /// Draws an outline in a token color. `None` removes it.
+    pub(crate) fn set_outline(&self, outline: Option<Outline>) {
+        if self.ivars().outline.replace(outline) != outline {
             self.setNeedsDisplay(true);
         }
     }
@@ -433,21 +478,20 @@ impl Surface {
         }
     }
 
-    /// Turns the soft drop shadow on or off. Animates inside an animation group.
+    /// Marks the surface as floating. In Paper it casts the one brand shadow; in
+    /// Ink it gets a `rule` hairline instead. Animates inside an animation group.
     pub(crate) fn set_shadow(&self, on: bool) {
-        self.ivars().shadow.set(on);
+        if self.ivars().shadow.replace(on) == on {
+            return;
+        }
         let dark = is_dark(&self.effectiveAppearance());
         if let Some(layer) = self.layer() {
-            let opacity = match (on, dark) {
-                (false, _) => 0.0,
-                (true, false) => 0.14,
-                (true, true) => 0.45,
-            };
-            layer.setShadowOpacity(opacity);
+            layer.setShadowOpacity(if on && !dark { SHADOW_OPACITY } else { 0.0 });
         }
         if on {
             self.update_shadow_path();
         }
+        self.setNeedsDisplay(true);
     }
 
     fn update_shadow_path(&self) {
@@ -463,39 +507,42 @@ impl Surface {
         let Some(layer) = self.layer() else { return };
         let dark = is_dark(&self.effectiveAppearance());
         let fill = self.ivars().fill.get();
-        let color = fill_color(fill, dark);
+        let color = fill.token().map(|(c, a)| resolved(c, dark, a));
         layer.setBackgroundColor(color.map(|c| c.CGColor()).as_deref());
         layer.setCornerRadius(self.ivars().radius.get());
-        let outline = self.ivars().outline.get();
-        if let Fill::Mark { solid: false } = fill {
-            layer.setBorderWidth(1.5);
-            layer.setBorderColor(Some(&NSColor::labelColor().CGColor()));
-        } else if outline > 0.0 {
-            // Hairlines on rows stay quiet. The page outline is the strong signal.
-            let alpha = match (outline >= 2.0, dark) {
-                (true, false) => 0.7,
-                (true, true) => 0.55,
-                (false, false) => 0.28,
-                (false, true) => 0.3,
-            };
-            let ink = NSColor::labelColor().colorWithAlphaComponent(alpha);
-            layer.setBorderWidth(outline);
-            layer.setBorderColor(Some(&ink.CGColor()));
+
+        let floating = self.ivars().shadow.get();
+        let border = if let Fill::Mark { solid: false } = fill {
+            Some(Outline {
+                color: Color::Ink,
+                width: MARK_RING,
+            })
+        } else if let Some(outline) = self.ivars().outline.get() {
+            Some(outline)
+        } else if floating && dark {
+            // Ink has no shadows. A hairline lifts floating surfaces instead.
+            Some(Outline {
+                color: Color::Rule,
+                width: HAIRLINE,
+            })
         } else {
-            layer.setBorderWidth(0.0);
+            None
+        };
+        match border {
+            Some(o) => {
+                layer.setBorderWidth(o.width);
+                layer.setBorderColor(Some(&resolved(o.color, dark, 1.0).CGColor()));
+            }
+            None => layer.setBorderWidth(0.0),
         }
-        if self.ivars().shadow.get() {
-            layer.setShadowColor(Some(&NSColor::blackColor().CGColor()));
-            layer.setShadowRadius(if dark { 16.0 } else { 14.0 });
-            layer.setShadowOffset(CGSize::new(0.0, -2.0));
-            layer.setShadowOpacity(if dark { 0.45 } else { 0.14 });
-            self.update_shadow_path();
-        } else if fill.lifted() && !dark {
-            // A hairline lift under the selected tab, like a sheet of paper.
-            layer.setShadowColor(Some(&NSColor::blackColor().CGColor()));
-            layer.setShadowRadius(2.0);
-            layer.setShadowOffset(CGSize::new(0.0, -0.5));
-            layer.setShadowOpacity(0.12);
+
+        if floating && !dark {
+            layer.setShadowColor(Some(&srgb(shadow::COLOR, 1.0).CGColor()));
+            // Core Animation's radius is about half a CSS blur.
+            layer.setShadowRadius(shadow::BLUR / 2.0);
+            // Layers are not flipped, so a downward shadow has a negative y.
+            layer.setShadowOffset(CGSize::new(0.0, -shadow::Y));
+            layer.setShadowOpacity(SHADOW_OPACITY);
             self.update_shadow_path();
         } else {
             layer.setShadowOpacity(0.0);
@@ -503,49 +550,6 @@ impl Surface {
     }
 }
 
-fn white(white: f64, alpha: f64) -> Option<Retained<NSColor>> {
-    Some(NSColor::colorWithWhite_alpha(white, alpha))
-}
-
-/// The colour for a fill in light or dark mode. A calm, grey palette on top of system colours.
-fn fill_color(fill: Fill, dark: bool) -> Option<Retained<NSColor>> {
-    match (fill, dark) {
-        (Fill::Clear, _) => None,
-        (Fill::Row { selected: true, .. }, false) => white(1.0, 0.78),
-        (Fill::Row { selected: true, .. }, true) => white(1.0, 0.12),
-        (Fill::Row { hovered: true, .. }, false) => white(0.0, 0.05),
-        (Fill::Row { hovered: true, .. }, true) => white(1.0, 0.06),
-        (Fill::Row { .. }, _) => None,
-        (Fill::Badge, false) => white(0.0, 0.08),
-        (Fill::Badge, true) => white(1.0, 0.14),
-        (Fill::Dot { active: true }, _) => Some(NSColor::labelColor()),
-        (Fill::Dot { active: false }, _) => Some(NSColor::quaternaryLabelColor()),
-        (Fill::Page, _) => Some(NSColor::textBackgroundColor()),
-        (Fill::Separator, _) => Some(NSColor::separatorColor()),
-        (Fill::Result { selected: true }, false) => white(0.0, 0.07),
-        (Fill::Result { selected: true }, true) => white(1.0, 0.09),
-        (Fill::Result { selected: false }, _) => None,
-        (Fill::Tool { hovered: true }, false) => white(0.0, 0.07),
-        (Fill::Tool { hovered: true }, true) => white(1.0, 0.10),
-        (Fill::Tool { hovered: false }, _) => None,
-        (Fill::Address { hovered: false }, false) => white(0.0, 0.045),
-        (Fill::Address { hovered: true }, false) => white(0.0, 0.075),
-        (Fill::Address { hovered: false }, true) => white(1.0, 0.065),
-        (Fill::Address { hovered: true }, true) => white(1.0, 0.095),
-        (Fill::Mark { solid: true } | Fill::AgentBadge | Fill::Pill, _) => {
-            Some(NSColor::labelColor())
-        }
-        (Fill::Inverse, _) => Some(NSColor::textBackgroundColor()),
-        (Fill::Mark { solid: false }, _) => None,
-    }
-}
-
-/// True when an appearance is a dark one.
-pub(crate) fn is_dark(appearance: &NSAppearance) -> bool {
-    // SAFETY: reading immutable framework constants.
-    let (aqua, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
-    let names = NSArray::from_slice(&[aqua, dark]);
-    appearance
-        .bestMatchFromAppearancesWithNames(&names)
-        .is_some_and(|name| name.isEqualToString(dark))
-}
+/// The brand shadow's opacity as Core Animation wants it.
+#[allow(clippy::cast_possible_truncation)]
+const SHADOW_OPACITY: f32 = shadow::OPACITY as f32;

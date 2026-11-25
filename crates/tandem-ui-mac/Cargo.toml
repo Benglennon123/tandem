@@ -15,14 +15,15 @@ url.workspace = true
 
 # AppKit bindings exist only on macOS. Other platforms build the model alone.
 [target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
 objc2.workspace = true
 objc2-foundation = { workspace = true, features = [
     "NSArray", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSValue",
 ] }
 objc2-app-kit = { workspace = true, features = [
-    "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core",
+    "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
     "NSAccessibility", "NSActionCell", "NSAnimation", "NSAnimationContext", "NSAppearance",
-    "NSApplication", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont",
+    "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem",
     "NSParagraphStyle", "NSResponder", "NSRunningApplication", "NSText", "NSTextField",
@@ -42,7 +43,8 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics"] }
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSView"] }
+objc2-foundation = { workspace = true, features = ["NSData", "NSDictionary", "NSGeometry"] }
 
 [[example]]
 name = "chrome"

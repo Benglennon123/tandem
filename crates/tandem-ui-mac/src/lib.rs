@@ -19,5 +19,6 @@ pub mod error;
 #[cfg(target_os = "macos")]
 pub mod mac;
 pub mod model;
+pub mod tokens;
 
 pub use error::UiMacError;

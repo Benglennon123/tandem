@@ -16,23 +16,24 @@ use objc2::{
     AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSControl,
-    NSControlSize, NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling,
-    NSImageView, NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField,
-    NSTextFieldDelegate, NSTextView, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate,
-    NSWindowStyleMask, NSWindowTitleVisibility,
+    NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSControl, NSControlSize,
+    NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling, NSImageView,
+    NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate,
+    NSTextView, NSView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask,
+    NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSData, NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_core::{Control, TabId};
 
 use super::content::ContentSource;
 use super::style::{
-    self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, Weight,
-    animate, center_text, font, label, ns_rect, place_label, pulse, set_text, symbol, symbol_view,
+    self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, animate,
+    breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol, symbol_view,
     text_width,
 };
-use super::views::{EventView, Fill, Handler, Pointer, ScrollPhase, Source, Surface, ViewEvent};
+use super::views::{
+    EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
+};
 use crate::model::command::MAX_ITEMS;
 use crate::model::layout::{
     self, ADDRESS_RADIUS, BOTTOM_BAR_HEIGHT, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD,
@@ -42,6 +43,7 @@ use crate::model::layout::{
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
+use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
 
 /// Pointer travel before a press on a tab becomes a drag, in points.
 const DRAG_SLOP: f64 = 4.0;
@@ -49,17 +51,23 @@ const DRAG_SLOP: f64 = 4.0;
 const SWIPE_FRACTION: f64 = 0.22;
 /// How much a swipe past the first or last space moves, as a fraction of the finger travel.
 const RUBBER_BAND: f64 = 0.25;
-/// Corner radius of the command bar.
-const COMMAND_RADIUS: f64 = 14.0;
+/// Corner radius of the command bar: a floating panel.
+const COMMAND_RADIUS: f64 = radius::SHEET;
 
 /// Size of the favicon, or its stand-in, in a tab row.
-const ROW_BADGE: f64 = 16.0;
+const ROW_BADGE: f64 = space::S16;
+/// Corner radius of the stand-in favicon. Smaller than any token, to suit its size.
+const BADGE_RADIUS: f64 = 4.5;
+/// Point size of the smallest glyphs: fold chevrons and close crosses.
+const ICON_TINY: f64 = 9.0;
+/// Size of a status dot: the working dot and the needs-you dot.
+const STATUS_DOT: f64 = 6.0;
 /// Size of a tab row's close button.
 const CLOSE_BUTTON: f64 = 20.0;
 /// Widest agent status at the right of a tab row.
 const STATUS_WIDTH: f64 = 74.0;
 /// Height of the control pill over an agent's page.
-const PILL_HEIGHT: f64 = 30.0;
+const PILL_HEIGHT: f64 = space::S32;
 
 /// The pill over the page of a tab an agent owns: who drives it and the
 /// one action the human can take.
@@ -148,7 +156,7 @@ struct ResultViews {
 struct CommandViews {
     scrim: Retained<EventView>,
     host: Retained<Surface>,
-    panel: Retained<NSVisualEffectView>,
+    panel: Retained<Surface>,
     body: Retained<Surface>,
     icon: Option<Retained<NSImageView>>,
     field: Retained<NSTextField>,
@@ -162,12 +170,12 @@ struct CommandViews {
 struct Ui {
     window: Retained<NSWindow>,
     root: Retained<EventView>,
-    backdrop: Retained<NSVisualEffectView>,
+    backdrop: Retained<Surface>,
     card: Retained<Surface>,
     clip: Retained<Surface>,
     empty: Retained<NSTextField>,
     sidebar_host: Retained<Surface>,
-    sidebar_fx: Retained<NSVisualEffectView>,
+    sidebar_bg: Retained<Surface>,
     sidebar: Retained<EventView>,
     pages_clip: Retained<Surface>,
     pages: HashMap<SpaceId, PageViews>,
@@ -917,55 +925,77 @@ impl State {
         let agent = self.browser.active_tab().and_then(|t| t.agent.as_ref());
         let Some(agent) = agent else {
             pill.host.setHidden(true);
-            self.ui.card.set_outline(0.0);
-            pulse(&pill.dot, false);
+            self.ui.card.set_outline(None);
+            breathe(&pill.dot, false);
             return;
         };
-        let (message, action, live) = match &agent.control {
+        // The state's color: the accent while the agent works, needs-you while it waits.
+        let (message, action, tone) = match &agent.control {
             Control::Agent => (
                 format!("{} is working in this tab", agent.name),
                 "Take over",
-                true,
+                Some(Color::Accent),
             ),
-            Control::AwaitingHuman { reason } if reason.trim().is_empty() => {
-                (format!("{} needs you", agent.name), "Hand back", true)
-            }
+            Control::AwaitingHuman { reason } if reason.trim().is_empty() => (
+                format!("{} needs you", agent.name),
+                "Hand back",
+                Some(Color::NeedsYou),
+            ),
             Control::AwaitingHuman { reason } => (
                 format!("{} needs you: {reason}", agent.name),
                 "Hand back",
-                true,
+                Some(Color::NeedsYou),
             ),
-            Control::Human => ("You have control".to_owned(), "Hand back", false),
+            Control::Human => ("You have control".to_owned(), "Hand back", None),
         };
         set_text(&pill.message, &message);
         set_text(&pill.action, action);
-        self.ui.card.set_outline(if live { 2.0 } else { 0.0 });
-        pill.dot.setHidden(!live);
-        pulse(&pill.dot, matches!(agent.control, Control::Agent));
+        self.ui.card.set_outline(tone.map(|color| Outline {
+            color,
+            width: SHEET_OUTLINE,
+        }));
+        pill.body.set_outline(tone.map(|color| Outline {
+            color,
+            width: HAIRLINE,
+        }));
+        if let Some(tone) = tone {
+            pill.dot.set_fill(Fill::Status(tone));
+        }
+        pill.dot.setHidden(tone.is_none());
+        breathe(&pill.dot, matches!(agent.control, Control::Agent));
 
-        let pad = 14.0;
-        let dot_w = if live { 16.0 } else { 0.0 };
+        let pad = space::S12;
+        let gap = space::S12;
+        let dot_w = if tone.is_some() {
+            STATUS_DOT + space::S8
+        } else {
+            0.0
+        };
         let msg_w = text_width(&pill.message);
         let act_w = text_width(&pill.action);
-        let max_w = (chrome.content.width - 48.0).max(160.0);
-        let width = (pad + dot_w + msg_w + 14.0 + act_w + pad).min(max_w);
+        let max_w = (chrome.content.width - space::S48).max(160.0);
+        let width = (pad + dot_w + msg_w + gap + act_w + pad).min(max_w);
         let c = chrome.content;
         let frame = Rect::new(
             (c.x + (c.width - width) / 2.0).round(),
-            c.y + 12.0,
+            c.y + space::S12,
             width,
             PILL_HEIGHT,
         );
         pill.host.setFrame(ns_rect(frame));
         pill.body
             .setFrame(ns_rect(Rect::new(0.0, 0.0, width, PILL_HEIGHT)));
-        pill.dot
-            .setFrame(ns_rect(Rect::new(pad, (PILL_HEIGHT - 6.0) / 2.0, 6.0, 6.0)));
+        pill.dot.setFrame(ns_rect(Rect::new(
+            pad,
+            (PILL_HEIGHT - STATUS_DOT) / 2.0,
+            STATUS_DOT,
+            STATUS_DOT,
+        )));
         let act_x = width - pad - act_w;
         place_label(
             &pill.message,
             pad + dot_w,
-            act_x - 14.0 - pad - dot_w,
+            act_x - gap - pad - dot_w,
             PILL_HEIGHT,
         );
         place_label(&pill.action, act_x, act_w, PILL_HEIGHT);
@@ -988,13 +1018,7 @@ impl State {
         for space in spaces {
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
-                let header = label(
-                    mtm,
-                    space.name(),
-                    11.5,
-                    Weight::Semibold,
-                    &NSColor::tertiaryLabelColor(),
-                );
+                let header = label(mtm, space.name(), text::CAPTION, Face::Ui, Color::Ink3);
                 view.addSubview(&header);
                 self.ui.pages_clip.addSubview(&view);
                 PageViews {
@@ -1084,7 +1108,7 @@ impl State {
                             "chevron.down"
                         };
                         if shown.replace(name) != name {
-                            chevron.setImage(symbol(name, 9.0, Weight::Semibold).as_deref());
+                            chevron.setImage(symbol(name, ICON_TINY, Weight::Medium).as_deref());
                         }
                     }
                     continue;
@@ -1105,12 +1129,8 @@ impl State {
                     set_text(letter, &tab.badge().to_string());
                     // Agent tabs wear an inverted badge, so they read apart at a glance.
                     let agent = tab.agent.is_some();
-                    let ink = if agent {
-                        NSColor::textBackgroundColor()
-                    } else {
-                        NSColor::labelColor()
-                    };
-                    letter.setTextColor(Some(&ink));
+                    let ink = if agent { Color::Paper } else { Color::Ink };
+                    letter.setTextColor(Some(&color(ink)));
                     if let Some(badge) = &row.badge {
                         let fill = match (icon, agent) {
                             (true, _) => Fill::Clear,
@@ -1130,16 +1150,13 @@ impl State {
                         },
                     };
                     set_text(status, &text);
-                    let needs = matches!(
-                        tab.agent.as_ref().map(|a| &a.control),
-                        Some(Control::AwaitingHuman { .. })
-                    );
-                    let color = if needs {
-                        NSColor::labelColor()
-                    } else {
-                        NSColor::secondaryLabelColor()
+                    // The agent's name speaks in the accent. "needs you" is a status label.
+                    let tint = match tab.agent.as_ref().map(|a| &a.control) {
+                        Some(Control::Agent) => Color::Accent,
+                        Some(Control::AwaitingHuman { .. }) => Color::NeedsYou,
+                        _ => Color::Ink3,
                     };
-                    status.setTextColor(Some(&color));
+                    status.setTextColor(Some(&color(tint)));
                 }
                 if let Some(spinner) = &row.spinner {
                     let loading = tab.nav.loading;
@@ -1168,10 +1185,10 @@ impl State {
         let text = active
             .map(crate::model::Tab::address_label)
             .unwrap_or_default();
-        let (shown, color, icon) = if text.is_empty() {
+        let (shown, tint, icon) = if text.is_empty() {
             (
                 "Search or enter address".to_owned(),
-                NSColor::tertiaryLabelColor(),
+                Color::Ink3,
                 "magnifyingglass",
             )
         } else {
@@ -1180,14 +1197,14 @@ impl State {
             } else {
                 "globe"
             };
-            (text, NSColor::labelColor(), icon)
+            (text, Color::Ink, icon)
         };
         set_text(&address.text, &shown);
-        address.text.setTextColor(Some(&color));
+        address.text.setTextColor(Some(&color(tint)));
         if address.symbol.replace(icon) != icon {
             address
                 .icon
-                .setImage(symbol(icon, 11.0, Weight::Semibold).as_deref());
+                .setImage(symbol(icon, text::CAPTION.size, Weight::Medium).as_deref());
         }
         let tip = active.map_or(String::new(), |t| t.url.clone());
         address.root.setToolTip(Some(&NSString::from_str(&tip)));
@@ -1210,19 +1227,15 @@ impl State {
             if views.symbol.replace(name) != name {
                 views
                     .icon
-                    .setImage(symbol(name, 13.0, Weight::Medium).as_deref());
+                    .setImage(symbol(name, text::BODY.size, Weight::Medium).as_deref());
                 views.root.setToolTip(Some(&NSString::from_str(tip)));
             }
             let hovered = self.chrome_hover == Some(ChromeHit::Tool(*button));
             views.root.set_fill(Fill::Tool {
                 hovered: hovered && enabled,
             });
-            let tint = if enabled {
-                NSColor::secondaryLabelColor()
-            } else {
-                NSColor::quaternaryLabelColor()
-            };
-            views.icon.setContentTintColor(Some(&tint));
+            let tint = if enabled { Color::Ink2 } else { Color::Ink3 };
+            views.icon.setContentTintColor(Some(&color(tint)));
         }
         self.ui.address.root.set_fill(Fill::Address {
             hovered: self.chrome_hover == Some(ChromeHit::Address),
@@ -1251,9 +1264,12 @@ impl State {
                     .map(|a| &a.control);
                 let driving = matches!(control, Some(Control::Agent));
                 let needs = matches!(control, Some(Control::AwaitingHuman { .. }));
-                // An agent at work outlines its row; one waiting on the human does too.
-                row.root
-                    .set_outline(if driving || needs { 1.0 } else { 0.0 });
+                // An agent at work outlines its row in the accent. A row waiting on
+                // you shows only its needs-you dot and label.
+                row.root.set_outline(driving.then_some(Outline {
+                    color: Color::Accent,
+                    width: HAIRLINE,
+                }));
                 // On an agent row the status gives way to the close button on hover.
                 let show_status = control.is_some() && !hovered;
                 if let Some(status) = &row.status {
@@ -1263,17 +1279,22 @@ impl State {
                     let on = show_status && (driving || needs);
                     dot.setHidden(!on);
                     if on {
+                        dot.set_fill(Fill::Status(if driving {
+                            Color::Accent
+                        } else {
+                            Color::NeedsYou
+                        }));
                         let text_w = text_width(status).min(STATUS_WIDTH);
                         let bounds = row.root.bounds();
-                        let x = bounds.size.width - 10.0 - text_w - 11.0;
+                        let x = bounds.size.width - space::S8 - text_w - space::S4 - STATUS_DOT;
                         dot.setFrame(ns_rect(Rect::new(
                             x,
-                            ((bounds.size.height - 6.0) / 2.0).round(),
-                            6.0,
-                            6.0,
+                            ((bounds.size.height - STATUS_DOT) / 2.0).round(),
+                            STATUS_DOT,
+                            STATUS_DOT,
                         )));
                     }
-                    pulse(dot, on && driving);
+                    breathe(dot, on && driving);
                 }
                 if let Some(close) = &row.close {
                     let close_hidden = if control.is_some() {
@@ -1296,7 +1317,11 @@ impl State {
                     } else {
                         Weight::Regular
                     };
-                    title.setFont(Some(&font(self.mtm, 13.0, weight)));
+                    let style = TypeStyle {
+                        weight,
+                        ..text::BODY
+                    };
+                    title.setFont(Some(&font(self.mtm, style, Face::Ui)));
                 }
             }
         }
@@ -1314,9 +1339,9 @@ impl State {
         ui.backdrop.setFrame(root);
 
         // Page content.
+        // The page sheet sits flat on the paper. Only floating surfaces cast a shadow.
         ui.card.setFrame(ns_rect(chrome.content));
         ui.card.set_radius(chrome.content_radius);
-        ui.card.set_shadow(chrome.content_inset);
         let inner = Rect::new(0.0, 0.0, chrome.content.width, chrome.content.height);
         ui.clip.setFrame(ns_rect(inner));
         ui.clip.set_radius(chrome.content_radius);
@@ -1327,11 +1352,9 @@ impl State {
         ui.sidebar_host.set_radius(chrome.sidebar_radius);
         ui.sidebar_host.set_shadow(chrome.sidebar_floats);
         let local = Rect::new(0.0, 0.0, sb.width, sb.height);
-        ui.sidebar_fx.setFrame(ns_rect(local));
-        if let Some(layer) = ui.sidebar_fx.layer() {
-            layer.setCornerRadius(chrome.sidebar_radius);
-            layer.setMasksToBounds(chrome.sidebar_radius > 0.0);
-        }
+        ui.sidebar_bg.setFrame(ns_rect(local));
+        ui.sidebar_bg.set_radius(chrome.sidebar_radius);
+        ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
         ui.sidebar.setFrame(ns_rect(local));
         ui.pages_clip.setFrame(ns_rect(Rect::new(
             0.0,
@@ -1377,13 +1400,20 @@ impl State {
         }
         let a = top.address;
         ui.address.root.setFrame(ns_rect(a));
+        let icon = text::CAPTION.line;
         ui.address.icon.setFrame(ns_rect(Rect::new(
-            10.0,
-            (a.height - 14.0) / 2.0,
-            14.0,
-            14.0,
+            space::S12,
+            (a.height - icon) / 2.0,
+            icon,
+            icon,
         )));
-        place_label(&ui.address.text, 30.0, a.width - 40.0, a.height);
+        let text_x = space::S12 + icon + space::S8;
+        place_label(
+            &ui.address.text,
+            text_x,
+            a.width - text_x - space::S12,
+            a.height,
+        );
 
         ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
         // The wordmark gives way to the space dots in a narrow sidebar.
@@ -1427,26 +1457,33 @@ impl State {
         cv.panel.setFrame(ns_rect(local));
         cv.body.setFrame(ns_rect(local));
         if let Some(icon) = &cv.icon {
+            let size = text::TITLE.line;
             icon.setFrame(ns_rect(Rect::new(
-                18.0,
-                (COMMAND_INPUT_HEIGHT - 20.0) / 2.0,
-                20.0,
-                20.0,
+                space::S16,
+                (COMMAND_INPUT_HEIGHT - size) / 2.0,
+                size,
+                size,
             )));
         }
-        place_label(&cv.field, 48.0, frame.width - 64.0, COMMAND_INPUT_HEIGHT);
+        let field_x = space::S16 + text::TITLE.line + space::S12;
+        place_label(
+            &cv.field,
+            field_x,
+            frame.width - field_x - space::S16,
+            COMMAND_INPUT_HEIGHT,
+        );
         cv.separator.setHidden(items.is_empty());
         cv.separator.setFrame(ns_rect(Rect::new(
             0.0,
             COMMAND_INPUT_HEIGHT,
             frame.width,
-            1.0,
+            HAIRLINE,
         )));
         cv.results.setFrame(ns_rect(Rect::new(
             0.0,
-            COMMAND_INPUT_HEIGHT + 1.0,
+            COMMAND_INPUT_HEIGHT + HAIRLINE,
             frame.width,
-            frame.height - COMMAND_INPUT_HEIGHT - 1.0,
+            frame.height - COMMAND_INPUT_HEIGHT - HAIRLINE,
         )));
 
         let selected = self.command.selected();
@@ -1458,9 +1495,9 @@ impl State {
             row.root.setHidden(false);
             #[allow(clippy::cast_precision_loss)]
             let y = COMMAND_LIST_PAD + i as f64 * COMMAND_ROW_HEIGHT;
-            let width = frame.width - 12.0;
+            let width = frame.width - 2.0 * space::S8;
             row.root
-                .setFrame(ns_rect(Rect::new(6.0, y, width, COMMAND_ROW_HEIGHT)));
+                .setFrame(ns_rect(Rect::new(space::S8, y, width, COMMAND_ROW_HEIGHT)));
             row.root.set_fill(Fill::Result {
                 selected: i == selected,
             });
@@ -1468,13 +1505,21 @@ impl State {
             set_text(&row.subtitle, &item.subtitle);
             set_text(&row.hint, item.hint);
             row.hint.setHidden(i != selected);
-            let text_w = width - 24.0 - 110.0;
+            let hint_w = 100.0;
+            let text_w = width - 2.0 * space::S12 - hint_w - space::S8;
+            let (title_h, sub_h) = (text::BODY.line, text::SMALL.line);
+            let top = ((COMMAND_ROW_HEIGHT - title_h - sub_h) / 2.0).round();
             row.title
-                .setFrame(ns_rect(Rect::new(12.0, 5.0, text_w, 18.0)));
+                .setFrame(ns_rect(Rect::new(space::S12, top, text_w, title_h)));
             row.subtitle
-                .setFrame(ns_rect(Rect::new(12.0, 23.0, text_w, 16.0)));
+                .setFrame(ns_rect(Rect::new(space::S12, top + title_h, text_w, sub_h)));
             row.subtitle.setHidden(item.subtitle.is_empty());
-            place_label(&row.hint, width - 112.0, 100.0, COMMAND_ROW_HEIGHT);
+            place_label(
+                &row.hint,
+                width - space::S12 - hint_w,
+                hint_w,
+                COMMAND_ROW_HEIGHT,
+            );
         }
 
         if opening {
@@ -1503,19 +1548,6 @@ fn handler(controller: &ChromeController) -> Handler {
     })
 }
 
-fn effect_view(
-    mtm: MainThreadMarker,
-    material: NSVisualEffectMaterial,
-    blending: NSVisualEffectBlendingMode,
-) -> Retained<NSVisualEffectView> {
-    let fx = NSVisualEffectView::initWithFrame(NSVisualEffectView::alloc(mtm), NSRect::ZERO);
-    fx.setMaterial(material);
-    fx.setBlendingMode(blending);
-    fx.setState(NSVisualEffectState::FollowsWindowActiveState);
-    fx.setWantsLayer(true);
-    fx
-}
-
 fn fill_mask() -> NSAutoresizingMaskOptions {
     NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable
 }
@@ -1528,36 +1560,21 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
     };
     match item {
         SidebarItem::Header(section) => {
-            let root = Surface::new(mtm, unselected, 7.0);
+            let root = Surface::new(mtm, unselected, radius::ROW);
             root.setFrame(ns_rect(rect));
-            let chevron = symbol_view(
-                mtm,
-                "chevron.down",
-                9.0,
-                Weight::Semibold,
-                &NSColor::tertiaryLabelColor(),
-            );
-            chevron.setFrame(ns_rect(Rect::new(10.0, (h - 16.0) / 2.0, 16.0, 16.0)));
+            let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink3);
+            let box_ = space::S16;
+            chevron.setFrame(ns_rect(Rect::new(space::S8, (h - box_) / 2.0, box_, box_)));
             root.addSubview(&chevron);
-            let name = label(
-                mtm,
-                section.name(),
-                11.5,
-                Weight::Semibold,
-                &NSColor::secondaryLabelColor(),
-            );
-            place_label(&name, 32.0, w - 32.0 - 40.0, h);
+            // Group headers: caption, sentence case, ink-3. Never all caps.
+            let name = label(mtm, section.name(), text::CAPTION, Face::Ui, Color::Ink3);
+            let name_x = space::S8 + box_ + space::S8;
+            place_label(&name, name_x, w - name_x - space::S48, h);
             name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             root.addSubview(&name);
-            let count = label(
-                mtm,
-                "",
-                11.0,
-                Weight::Medium,
-                &NSColor::tertiaryLabelColor(),
-            );
+            let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
             count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
-            place_label(&count, w - 40.0, 30.0, h);
+            place_label(&count, w - space::S8 - space::S32, space::S32, h);
             count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             root.addSubview(&count);
             RowViews {
@@ -1576,13 +1593,13 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
             }
         }
         SidebarItem::Tab(_) => {
-            let root = Surface::new(mtm, unselected, 8.0);
+            let root = Surface::new(mtm, unselected, radius::ROW);
             root.setFrame(ns_rect(rect));
             let size = ROW_BADGE;
-            let badge_frame = Rect::new(10.0, (h - size) / 2.0, size, size);
-            let badge = Surface::new(mtm, Fill::Badge, 4.5);
+            let badge_frame = Rect::new(space::S8, (h - size) / 2.0, size, size);
+            let badge = Surface::new(mtm, Fill::Badge, BADGE_RADIUS);
             badge.setFrame(ns_rect(badge_frame));
-            let letter = label(mtm, "", 9.5, Weight::Semibold, &NSColor::labelColor());
+            let letter = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink);
             center_text(&letter);
             place_label(&letter, 0.0, size, size);
             badge.addSubview(&letter);
@@ -1605,45 +1622,35 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
             spinner.setHidden(true);
             root.addSubview(&spinner);
 
-            let title = label(mtm, "", 13.0, Weight::Regular, &NSColor::labelColor());
-            place_label(&title, 34.0, w - 34.0 - CLOSE_BUTTON - 8.0, h);
+            let title_x = space::S8 + ROW_BADGE + space::S8;
+            let title = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
+            place_label(&title, title_x, w - title_x - CLOSE_BUTTON - space::S8, h);
             title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             root.addSubview(&title);
 
-            let close = Surface::new(mtm, Fill::Tool { hovered: false }, 5.0);
+            let close = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
             close.setFrame(ns_rect(Rect::new(
-                w - CLOSE_BUTTON - 6.0,
+                w - CLOSE_BUTTON - space::S8,
                 (h - CLOSE_BUTTON) / 2.0,
                 CLOSE_BUTTON,
                 CLOSE_BUTTON,
             )));
             close.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
-            let icon = symbol_view(
-                mtm,
-                "xmark",
-                9.0,
-                Weight::Semibold,
-                &NSColor::secondaryLabelColor(),
-            );
+            let icon = symbol_view(mtm, "xmark", ICON_TINY, Weight::Medium, Color::Ink2);
             icon.setFrame(ns_rect(Rect::new(0.0, 0.0, CLOSE_BUTTON, CLOSE_BUTTON)));
             close.addSubview(&icon);
             close.setHidden(true);
             root.addSubview(&close);
 
-            // Agent tabs: the agent's name or state at the right, with a pulsing dot.
-            let status = label(
-                mtm,
-                "",
-                11.0,
-                Weight::Medium,
-                &NSColor::secondaryLabelColor(),
-            );
+            // Agent tabs: the agent's name or state at the right, in mono, the
+            // agent's voice, with a status dot that breathes while it works.
+            let status = label(mtm, "", text::CAPTION, Face::Mono, Color::Ink3);
             status.setAlignment(objc2_app_kit::NSTextAlignment::Right);
-            place_label(&status, w - 10.0 - STATUS_WIDTH, STATUS_WIDTH, h);
+            place_label(&status, w - space::S8 - STATUS_WIDTH, STATUS_WIDTH, h);
             status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             status.setHidden(true);
             root.addSubview(&status);
-            let pulse_dot = Surface::new(mtm, Fill::Mark { solid: true }, 3.0);
+            let pulse_dot = Surface::new(mtm, Fill::Status(Color::Accent), STATUS_DOT / 2.0);
             pulse_dot.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             pulse_dot.setHidden(true);
             root.addSubview(&pulse_dot);
@@ -1663,30 +1670,19 @@ fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
             }
         }
         SidebarItem::NewTab => {
-            let root = Surface::new(mtm, unselected, 8.0);
+            let root = Surface::new(mtm, unselected, radius::ROW);
             root.setFrame(ns_rect(rect));
-            let icon = symbol_view(
-                mtm,
-                "plus",
-                12.0,
-                Weight::Medium,
-                &NSColor::secondaryLabelColor(),
-            );
+            let icon = symbol_view(mtm, "plus", text::SMALL.size, Weight::Medium, Color::Ink2);
             icon.setFrame(ns_rect(Rect::new(
-                10.0,
+                space::S8,
                 (h - ROW_BADGE) / 2.0,
                 ROW_BADGE,
                 ROW_BADGE,
             )));
             root.addSubview(&icon);
-            let title = label(
-                mtm,
-                "New Tab",
-                13.0,
-                Weight::Regular,
-                &NSColor::secondaryLabelColor(),
-            );
-            place_label(&title, 34.0, w - 34.0, h);
+            let title_x = space::S8 + ROW_BADGE + space::S8;
+            let title = label(mtm, "New tab", text::BODY, Face::Ui, Color::Ink2);
+            place_label(&title, title_x, w - title_x, h);
             title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             root.addSubview(&title);
             RowViews {
@@ -1712,14 +1708,8 @@ fn build_tools(mtm: MainThreadMarker, parent: &NSView) -> Vec<(ToolbarButton, To
     ToolbarButton::ALL
         .iter()
         .map(|button| {
-            let root = Surface::new(mtm, Fill::Tool { hovered: false }, 7.0);
-            let icon = symbol_view(
-                mtm,
-                "",
-                13.0,
-                Weight::Medium,
-                &NSColor::secondaryLabelColor(),
-            );
+            let root = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
+            let icon = symbol_view(mtm, "", text::BODY.size, Weight::Medium, Color::Ink2);
             root.addSubview(&icon);
             parent.addSubview(&root);
             (
@@ -1737,15 +1727,9 @@ fn build_tools(mtm: MainThreadMarker, parent: &NSView) -> Vec<(ToolbarButton, To
 /// The address bar: a rounded field that opens the command bar on the current URL.
 fn build_address(mtm: MainThreadMarker, parent: &NSView) -> AddressViews {
     let root = Surface::new(mtm, Fill::Address { hovered: false }, ADDRESS_RADIUS);
-    let icon = symbol_view(
-        mtm,
-        "",
-        11.0,
-        Weight::Semibold,
-        &NSColor::tertiaryLabelColor(),
-    );
+    let icon = symbol_view(mtm, "", text::CAPTION.size, Weight::Medium, Color::Ink3);
     root.addSubview(&icon);
-    let text = label(mtm, "", 13.0, Weight::Medium, &NSColor::labelColor());
+    let text = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
     root.addSubview(&text);
     parent.addSubview(&root);
     AddressViews {
@@ -1761,15 +1745,20 @@ fn build_pill(mtm: MainThreadMarker, controller: &ChromeController, root: &NSVie
     let host = EventView::new(mtm, Source::Pill, true, false);
     host.set_handler(handler(controller));
     host.setHidden(true);
-    let body = Surface::new(mtm, Fill::Pill, PILL_HEIGHT / 2.0);
+    // A floating sheet. The accent shows only in its dot and outline; the
+    // message is a status line, so it is mono; the action is yours, so it is ink.
+    let body = Surface::new(mtm, Fill::Sheet, radius::CONTROL);
     body.set_shadow(true);
     host.addSubview(&body);
-    let dot = Surface::new(mtm, Fill::Inverse, 3.0);
+    let dot = Surface::new(mtm, Fill::Status(Color::Accent), STATUS_DOT / 2.0);
     body.addSubview(&dot);
-    let ink = NSColor::textBackgroundColor();
-    let message = label(mtm, "", 12.5, Weight::Medium, &ink);
+    let message = label(mtm, "", text::SMALL, Face::Mono, Color::Ink);
     body.addSubview(&message);
-    let action = label(mtm, "", 12.5, Weight::Semibold, &ink);
+    let action_style = TypeStyle {
+        weight: Weight::Medium,
+        ..text::SMALL
+    };
+    let action = label(mtm, "", action_style, Face::Ui, Color::Ink);
     body.addSubview(&action);
     root.addSubview(&host);
     PillViews {
@@ -1784,22 +1773,23 @@ fn build_pill(mtm: MainThreadMarker, controller: &ChromeController, root: &NSVie
 /// The tandem brand: two overlapping circles, one solid and one open, then the wordmark.
 fn build_brand(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
     let brand = Surface::new(mtm, Fill::Clear, 0.0);
-    let size = 12.0;
-    let y = 4.0;
+    // The mark is drawn in ink, never the accent: you solid, your agent open.
+    let size = space::S12;
+    let y = space::S4;
     let ring = Surface::new(mtm, Fill::Mark { solid: false }, size / 2.0);
-    ring.setFrame(ns_rect(Rect::new(8.0, y, size, size)));
+    ring.setFrame(ns_rect(Rect::new(space::S8, y, size, size)));
     let dot = Surface::new(mtm, Fill::Mark { solid: true }, size / 2.0);
     dot.setFrame(ns_rect(Rect::new(0.0, y, size, size)));
     brand.addSubview(&ring);
     brand.addSubview(&dot);
-    let word = label(
-        mtm,
-        "tandem",
-        13.0,
-        Weight::Semibold,
-        &NSColor::labelColor(),
-    );
-    place_label(&word, 27.0, 64.0, 20.0);
+    let style = TypeStyle {
+        weight: Weight::Medium,
+        ..text::BODY
+    };
+    let word = label(mtm, "tandem", style, Face::Ui, Color::Ink);
+    // Clear space of at least half the mark's height between mark and wordmark.
+    let word_x = space::S8 + size + space::S8;
+    place_label(&word, word_x, 64.0, 20.0);
     brand.addSubview(&word);
     brand.setToolTip(Some(&NSString::from_str("tandem")));
     parent.addSubview(&brand);
@@ -1821,18 +1811,10 @@ fn build_command(
     host.setHidden(true);
     root.addSubview(&host);
 
-    let panel = effect_view(
-        mtm,
-        NSVisualEffectMaterial::Popover,
-        NSVisualEffectBlendingMode::WithinWindow,
-    );
-    panel.setState(NSVisualEffectState::Active);
-    if let Some(layer) = panel.layer() {
-        layer.setCornerRadius(COMMAND_RADIUS);
-        layer.setMasksToBounds(true);
-    }
+    // Paper, not glass: a flat sheet, no blur.
+    let panel = Surface::new(mtm, Fill::Sheet, COMMAND_RADIUS);
+    panel.set_clips(true);
     host.addSubview(&panel);
-    // NSVisualEffectView is not flipped. A flipped surface inside it keeps top-down frames.
     let body = Surface::new(mtm, Fill::Clear, 0.0);
     body.setAutoresizingMask(fill_mask());
     panel.addSubview(&body);
@@ -1840,9 +1822,9 @@ fn build_command(
     let icon = symbol_view(
         mtm,
         "magnifyingglass",
-        15.0,
+        text::TITLE.size,
         Weight::Medium,
-        &NSColor::secondaryLabelColor(),
+        Color::Ink2,
     );
     body.addSubview(&icon);
     let icon = Some(icon);
@@ -1852,7 +1834,8 @@ fn build_command(
     field.setBordered(false);
     field.setDrawsBackground(false);
     field.setFocusRingType(NSFocusRingType::None);
-    field.setFont(Some(&font(mtm, 20.0, Weight::Regular)));
+    field.setFont(Some(&font(mtm, text::TITLE, Face::Ui)));
+    field.setTextColor(Some(&color(Color::Ink)));
     field.setPlaceholderString(Some(&NSString::from_str("Search or enter address")));
     field.setUsesSingleLineMode(true);
     if let Some(cell) = field.cell() {
@@ -1873,22 +1856,14 @@ fn build_command(
 
     let rows = (0..MAX_ITEMS)
         .map(|_| {
-            let root = Surface::new(mtm, Fill::Result { selected: false }, 8.0);
-            let title = label(mtm, "", 13.5, Weight::Medium, &NSColor::labelColor());
-            let subtitle = label(
-                mtm,
-                "",
-                11.5,
-                Weight::Regular,
-                &NSColor::secondaryLabelColor(),
-            );
-            let hint = label(
-                mtm,
-                "",
-                11.5,
-                Weight::Regular,
-                &NSColor::tertiaryLabelColor(),
-            );
+            let root = Surface::new(mtm, Fill::Result { selected: false }, radius::ROW);
+            let title_style = TypeStyle {
+                weight: Weight::Medium,
+                ..text::BODY
+            };
+            let title = label(mtm, "", title_style, Face::Ui, Color::Ink);
+            let subtitle = label(mtm, "", text::SMALL, Face::Ui, Color::Ink2);
+            let hint = label(mtm, "", text::SMALL, Face::Ui, Color::Ink3);
             hint.setAlignment(objc2_app_kit::NSTextAlignment::Right);
             root.addSubview(&title);
             root.addSubview(&subtitle);
@@ -1941,17 +1916,15 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
     window.setMinSize(NSSize::new(640.0, 420.0));
+    window.setBackgroundColor(Some(&color(Color::Paper)));
     window.setDelegate(Some(ProtocolObject::from_ref(controller)));
 
     let root = EventView::new(mtm, Source::Root, false, true);
     root.set_handler(handler(controller));
     root.track_pointer();
 
-    let backdrop = effect_view(
-        mtm,
-        NSVisualEffectMaterial::Sidebar,
-        NSVisualEffectBlendingMode::BehindWindow,
-    );
+    // Paper, not glass: the window is flat warm paper, with no vibrancy.
+    let backdrop = Surface::new(mtm, Fill::Paper, 0.0);
     root.addSubview(&backdrop);
 
     let card = Surface::new(mtm, Fill::Page, layout::CONTENT_RADIUS);
@@ -1962,10 +1935,10 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
     card.addSubview(&clip);
     let empty = label(
         mtm,
-        "No tabs. Press \u{2318}T to open one.",
-        13.0,
-        Weight::Regular,
-        &NSColor::tertiaryLabelColor(),
+        "No tabs yet. Press \u{2318}T to open one.",
+        text::BODY,
+        Face::Ui,
+        Color::Ink3,
     );
     center_text(&empty);
     empty.setFrame(NSRect::new(
@@ -1985,16 +1958,12 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
 
     let sidebar_host = Surface::new(mtm, Fill::Clear, 0.0);
     root.addSubview(&sidebar_host);
-    let sidebar_fx = effect_view(
-        mtm,
-        NSVisualEffectMaterial::Sidebar,
-        NSVisualEffectBlendingMode::BehindWindow,
-    );
-    sidebar_host.addSubview(&sidebar_fx);
+    let sidebar_bg = Surface::new(mtm, Fill::Paper, 0.0);
+    sidebar_host.addSubview(&sidebar_bg);
     let sidebar = EventView::new(mtm, Source::Sidebar, true, false);
     sidebar.set_handler(handler(controller));
     sidebar.track_pointer();
-    sidebar_fx.addSubview(&sidebar);
+    sidebar_bg.addSubview(&sidebar);
     let pages_clip = Surface::new(mtm, Fill::Clear, 0.0);
     pages_clip.set_clips(true);
     sidebar.addSubview(&pages_clip);
@@ -2016,7 +1985,7 @@ fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
         clip,
         empty,
         sidebar_host,
-        sidebar_fx,
+        sidebar_bg,
         sidebar,
         pages_clip,
         pages: HashMap::new(),
