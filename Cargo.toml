@@ -62,6 +62,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 
 # macOS chrome (tandem-ui-mac). Shares the objc2 pins above. Crates enable the framework features they use.
+block2 = { version = "0.6.2", default-features = false, features = ["std"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }

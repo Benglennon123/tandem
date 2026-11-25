@@ -1,86 +1,167 @@
-//! Shared helpers: labels, geometry conversion and animation.
+//! The brand tokens in AppKit terms, plus shared helpers for labels, geometry
+//! and animation.
+//!
+//! Colors come from [`crate::tokens`] as dynamic `NSColor`s, so every label and
+//! icon follows the system appearance: Paper in light, Ink in dark. Fonts prefer
+//! the brand typefaces when installed and fall back to the system ones.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ptr::NonNull;
+
+use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{
-    NSAnimationContext, NSColor, NSFont, NSFontManager, NSFontTraitMask, NSFontWeightMedium,
-    NSFontWeightRegular, NSFontWeightSemibold, NSImage, NSImageSymbolConfiguration, NSImageView,
-    NSLineBreakMode, NSTextAlignment, NSTextField, NSView, NSWorkspace,
+    NSAnimationContext, NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor,
+    NSFont, NSFontManager, NSFontTraitMask, NSFontWeightMedium, NSFontWeightRegular, NSImage,
+    NSImageSymbolConfiguration, NSImageView, NSLineBreakMode, NSTextAlignment, NSTextField, NSView,
+    NSWorkspace,
 };
-use objc2_foundation::NSNumber;
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRect, NSSize, NSString};
 use objc2_quartz_core::{CABasicAnimation, CAMediaTiming as _, CAMediaTimingFunction};
 
 use crate::model::layout::Rect;
+use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
 
-/// Collapsing or expanding the sidebar.
+/// Collapsing or expanding the sidebar. A `layout` motion.
 pub(crate) const COMPACT_DURATION: f64 = 0.34;
-/// The sidebar peeking in or out.
-pub(crate) const PEEK_DURATION: f64 = 0.24;
-/// Sliding between spaces.
-pub(crate) const SPACE_DURATION: f64 = 0.38;
+/// The sidebar peeking in or out. A `layout` motion.
+pub(crate) const PEEK_DURATION: f64 = motion::LAYOUT_MIN;
+/// Sliding between spaces. A `layout` motion.
+pub(crate) const SPACE_DURATION: f64 = motion::LAYOUT_MAX;
 /// Rows moving after a close, reorder or new tab.
-pub(crate) const ROWS_DURATION: f64 = 0.22;
+pub(crate) const ROWS_DURATION: f64 = motion::BASE;
 /// Fading things in.
-pub(crate) const FADE_DURATION: f64 = 0.12;
+pub(crate) const FADE_DURATION: f64 = motion::FAST;
 
-/// Font weights the chrome uses.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Weight {
-    /// Body text.
-    Regular,
-    /// Slight emphasis.
-    Medium,
-    /// Headings and badges.
-    Semibold,
-}
+// The compact duration must stay inside the brand's layout range.
+const _: () =
+    assert!(COMPACT_DURATION >= motion::LAYOUT_MIN && COMPACT_DURATION <= motion::LAYOUT_MAX);
 
 /// Converts a model rectangle to an AppKit one. Views are flipped, so no y flip is needed.
 pub(crate) fn ns_rect(r: Rect) -> NSRect {
     NSRect::new(NSPoint::new(r.x, r.y), NSSize::new(r.width, r.height))
 }
 
-/// The brand typeface, in order of preference. The system font stands in when
-/// none is installed.
-const BRAND_FAMILIES: [&str; 3] = ["Google Sans", "Google Sans Text", "Google Sans Flex"];
+/// True when an appearance is a dark one.
+pub(crate) fn is_dark(appearance: &NSAppearance) -> bool {
+    // SAFETY: reading immutable framework constants.
+    let (aqua, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
+    let names = NSArray::from_slice(&[aqua, dark]);
+    appearance
+        .bestMatchFromAppearancesWithNames(&names)
+        .is_some_and(|name| name.isEqualToString(dark))
+}
 
-impl Weight {
-    /// The AppKit system font weight.
-    fn system(self) -> f64 {
-        // SAFETY: reading immutable framework constants.
-        unsafe {
-            match self {
-                Self::Regular => NSFontWeightRegular,
-                Self::Medium => NSFontWeightMedium,
-                Self::Semibold => NSFontWeightSemibold,
-            }
-        }
-    }
+/// A fixed sRGB color with an alpha.
+pub(crate) fn srgb(rgb: Rgb, alpha: f64) -> Retained<NSColor> {
+    let (r, g, b) = rgb.unit();
+    NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, alpha)
+}
 
-    /// The `NSFontManager` weight, on its 0 to 15 scale.
-    fn manager(self) -> isize {
-        match self {
-            Self::Regular => 5,
-            Self::Medium => 6,
-            Self::Semibold => 8,
+/// A token's value for one appearance. Layers need this: a `CGColor` does not
+/// follow the appearance by itself.
+pub(crate) fn resolved(color: Color, dark: bool, alpha: f64) -> Retained<NSColor> {
+    srgb(color.pair().pick(dark), alpha)
+}
+
+thread_local! {
+    /// Dynamic colors, built once per token.
+    static COLORS: RefCell<HashMap<Color, Retained<NSColor>>> = RefCell::new(HashMap::new());
+}
+
+/// A token as a dynamic color that switches between Paper and Ink with the
+/// appearance it is drawn in. Use it for text and icon tints.
+pub(crate) fn color(token: Color) -> Retained<NSColor> {
+    COLORS.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry(token)
+            .or_insert_with(|| dynamic(token))
+            .clone()
+    })
+}
+
+fn dynamic(token: Color) -> Retained<NSColor> {
+    let light = srgb(token.pair().light, 1.0);
+    let dark = srgb(token.pair().dark, 1.0);
+    let provider = RcBlock::new(
+        move |appearance: NonNull<NSAppearance>| -> NonNull<NSColor> {
+            // SAFETY: AppKit passes a valid appearance for the duration of the call.
+            let appearance = unsafe { appearance.as_ref() };
+            let pick = if is_dark(appearance) { &dark } else { &light };
+            NonNull::from(&**pick)
+        },
+    );
+    // SAFETY: the block returns a pointer to a color it owns. The block lives as
+    // long as the dynamic color that holds it, so the pointer stays valid.
+    unsafe { NSColor::colorWithName_dynamicProvider(None, &provider) }
+}
+
+/// The interface typeface, in order of preference. The system font stands in
+/// when none is installed.
+const UI_FAMILIES: [&str; 3] = ["Google Sans Flex", "Google Sans", "Google Sans Text"];
+
+/// The agent's typeface, in order of preference. SF Mono stands in when none is
+/// installed. The Nerd Font builds share JetBrains Mono's metrics.
+const MONO_FAMILIES: [&str; 3] = [
+    "JetBrains Mono",
+    "JetBrainsMono Nerd Font",
+    "JetBrainsMono NF",
+];
+
+/// The AppKit system font weight.
+fn system_weight(weight: Weight) -> f64 {
+    // SAFETY: reading immutable framework constants.
+    unsafe {
+        match weight {
+            Weight::Regular => NSFontWeightRegular,
+            Weight::Medium => NSFontWeightMedium,
         }
     }
 }
 
-/// The chrome's font: the brand typeface when installed, else the system font.
-pub(crate) fn font(mtm: MainThreadMarker, size: f64, weight: Weight) -> Retained<NSFont> {
+/// The `NSFontManager` weight, on its 0 to 15 scale.
+fn manager_weight(weight: Weight) -> isize {
+    match weight {
+        Weight::Regular => 5,
+        Weight::Medium => 6,
+    }
+}
+
+/// A font from the type scale in a face: the brand typeface when installed,
+/// else the system one.
+pub(crate) fn font(mtm: MainThreadMarker, style: TypeStyle, face: Face) -> Retained<NSFont> {
+    font_with(mtm, style.size, style.weight, face)
+}
+
+/// Like [`font`] with a size off the scale, for marks drawn inside small shapes.
+pub(crate) fn font_with(
+    mtm: MainThreadMarker,
+    size: f64,
+    weight: Weight,
+    face: Face,
+) -> Retained<NSFont> {
+    let families: &[&str] = match face {
+        Face::Ui => &UI_FAMILIES,
+        Face::Mono => &MONO_FAMILIES,
+    };
     let manager = NSFontManager::sharedFontManager(mtm);
-    BRAND_FAMILIES
+    families
         .iter()
         .find_map(|family| {
             manager.fontWithFamily_traits_weight_size(
                 &NSString::from_str(family),
                 NSFontTraitMask::empty(),
-                weight.manager(),
+                manager_weight(weight),
                 size,
             )
         })
-        .unwrap_or_else(|| NSFont::systemFontOfSize_weight(size, weight.system()))
+        .unwrap_or_else(|| match face {
+            Face::Ui => NSFont::systemFontOfSize_weight(size, system_weight(weight)),
+            Face::Mono => NSFont::monospacedSystemFontOfSize_weight(size, system_weight(weight)),
+        })
 }
 
 /// An SF Symbol, sized for the chrome. `None` if the system lacks the symbol.
@@ -90,21 +171,21 @@ pub(crate) fn symbol(name: &str, size: f64, weight: Weight) -> Option<Retained<N
         None,
     )?;
     let config =
-        NSImageSymbolConfiguration::configurationWithPointSize_weight(size, weight.system());
+        NSImageSymbolConfiguration::configurationWithPointSize_weight(size, system_weight(weight));
     image.imageWithSymbolConfiguration(&config)
 }
 
-/// An image view showing an SF Symbol in a tint colour.
+/// An image view showing an SF Symbol in a token color.
 pub(crate) fn symbol_view(
     mtm: MainThreadMarker,
     name: &str,
     size: f64,
     weight: Weight,
-    tint: &NSColor,
+    tint: Color,
 ) -> Retained<NSImageView> {
     let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), NSRect::ZERO);
     view.setImage(symbol(name, size, weight).as_deref());
-    view.setContentTintColor(Some(tint));
+    view.setContentTintColor(Some(&color(tint)));
     view
 }
 
@@ -112,13 +193,13 @@ pub(crate) fn symbol_view(
 pub(crate) fn label(
     mtm: MainThreadMarker,
     text: &str,
-    size: f64,
-    weight: Weight,
-    color: &NSColor,
+    style: TypeStyle,
+    face: Face,
+    tint: Color,
 ) -> Retained<NSTextField> {
     let field = NSTextField::labelWithString(&NSString::from_str(text), mtm);
-    field.setFont(Some(&font(mtm, size, weight)));
-    field.setTextColor(Some(color));
+    field.setFont(Some(&font(mtm, style, face)));
+    field.setTextColor(Some(&color(tint)));
     field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
     field.setSelectable(false);
     field
@@ -167,7 +248,7 @@ pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
     ctx.setDuration(if on { duration } else { 0.0 });
     ctx.setAllowsImplicitAnimation(on);
     if on {
-        // A soft ease out: quick to respond, slow to settle.
+        // A soft ease out: quick to respond, slow to settle. No overshoot.
         let curve = CAMediaTimingFunction::functionWithControlPoints(0.2, 0.9, 0.3, 1.0);
         ctx.setTimingFunction(Some(&curve));
     }
@@ -175,14 +256,19 @@ pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
     NSAnimationContext::endGrouping();
 }
 
-/// Key of the pulse animation on a layer.
-const PULSE_KEY: &str = "tandem.pulse";
+/// Key of the breathing animation on a layer.
+const BREATHE_KEY: &str = "tandem.breathe";
 
-/// Starts or stops a slow breathing pulse on a view's opacity. Used for the dot
-/// that shows an agent is at work. Reduce Motion keeps the dot still.
-pub(crate) fn pulse(view: &NSView, on: bool) {
+/// Lowest opacity of the working dot mid-breath. High enough that it never
+/// reads as a blink.
+const BREATHE_LOW: f64 = 0.35;
+
+/// Starts or stops the slow breath on a view's opacity: the dot that shows an
+/// agent is at work. One full breath takes [`motion::BREATHE`]. Reduce Motion
+/// keeps the dot still.
+pub(crate) fn breathe(view: &NSView, on: bool) {
     let Some(layer) = view.layer() else { return };
-    let key = NSString::from_str(PULSE_KEY);
+    let key = NSString::from_str(BREATHE_KEY);
     if !on || reduce_motion() {
         layer.removeAnimationForKey(&key);
         return;
@@ -195,12 +281,14 @@ pub(crate) fn pulse(view: &NSView, on: bool) {
     // SAFETY: NSNumber is a valid value for an opacity animation.
     unsafe {
         anim.setFromValue(Some(&NSNumber::new_f64(1.0)));
-        anim.setToValue(Some(&NSNumber::new_f64(0.25)));
+        anim.setToValue(Some(&NSNumber::new_f64(BREATHE_LOW)));
     }
-    anim.setDuration(0.9);
+    // Out and back makes one breath.
+    anim.setDuration(motion::BREATHE / 2.0);
     anim.setAutoreverses(true);
     anim.setRepeatCount(f32::INFINITY);
-    let curve = CAMediaTimingFunction::functionWithControlPoints(0.4, 0.0, 0.6, 1.0);
+    // A sine-like ease in and out, so the breath has no hard edges.
+    let curve = CAMediaTimingFunction::functionWithControlPoints(0.37, 0.0, 0.63, 1.0);
     anim.setTimingFunction(Some(&curve));
     layer.addAnimation_forKey(&anim, Some(&key));
 }

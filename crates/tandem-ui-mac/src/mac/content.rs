@@ -10,13 +10,14 @@ use std::collections::HashMap;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSTextField, NSView};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::{Control, TabId};
 
-use super::style::{Weight, center_text, label, set_text};
+use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
 use crate::model::{Command, Tab};
+use crate::tokens::{Color, Face, radius, text};
 
 /// Supplies the view that shows each tab's page.
 ///
@@ -90,7 +91,7 @@ impl ContentSource for PlaceholderContent {
         ));
 
         let mid = BUILD_SIZE.1 / 2.0;
-        let badge = Surface::new(mtm, Fill::Badge, 14.0);
+        let badge = Surface::new(mtm, Fill::Badge, radius::ROW);
         badge.setFrame(NSRect::new(
             NSPoint::new((BUILD_SIZE.0 - 56.0) / 2.0, mid - 96.0),
             NSSize::new(56.0, 56.0),
@@ -104,9 +105,9 @@ impl ContentSource for PlaceholderContent {
         let letter = label(
             mtm,
             &tab.badge().to_string(),
-            24.0,
-            Weight::Semibold,
-            &NSColor::secondaryLabelColor(),
+            text::HEADING,
+            Face::Ui,
+            Color::Ink2,
         );
         center_text(&letter);
         super::style::place_label(&letter, 0.0, 56.0, 56.0);
@@ -116,21 +117,15 @@ impl ContentSource for PlaceholderContent {
         let title = label(
             mtm,
             &tab.display_title(),
-            22.0,
-            Weight::Semibold,
-            &NSColor::labelColor(),
+            text::HEADING,
+            Face::Ui,
+            Color::Ink,
         );
         center_text(&title);
         centered(&title, mid - 24.0, 30.0);
         page.addSubview(&title);
 
-        let url = label(
-            mtm,
-            &tab.url,
-            13.0,
-            Weight::Regular,
-            &NSColor::secondaryLabelColor(),
-        );
+        let url = label(mtm, &tab.url, text::BODY, Face::Ui, Color::Ink2);
         center_text(&url);
         centered(&url, mid + 12.0, 18.0);
         page.addSubview(&url);
@@ -138,9 +133,9 @@ impl ContentSource for PlaceholderContent {
         let hint = label(
             mtm,
             "Placeholder page. The CEF browser view plugs in here.",
-            11.0,
-            Weight::Regular,
-            &NSColor::tertiaryLabelColor(),
+            text::SMALL,
+            Face::Ui,
+            Color::Ink3,
         );
         center_text(&hint);
         centered(&hint, mid + 44.0, 16.0);
