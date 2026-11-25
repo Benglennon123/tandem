@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Builds tandem-shell with CEF and lays it out as a macOS app bundle.
+#
+# Layout, as CEF requires on macOS:
+#   tandem-shell.app/Contents/MacOS/tandem-shell
+#   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
+#   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
+#
+# Usage: scripts/bundle-shell-macos.sh [--release] [output-dir]
+# Needs CEF_PATH. cef-dll-sys downloads CEF there on the first build.
+set -euo pipefail
+
+profile=debug
+cargo_flags=()
+if [[ "${1:-}" == "--release" ]]; then
+  profile=release
+  cargo_flags+=(--release)
+  shift
+fi
+out_dir="${1:-target/bundle}"
+
+: "${CEF_PATH:?set CEF_PATH, for example to \$HOME/.local/share/cef}"
+
+name="tandem-shell"
+helper_bin="tandem-shell-helper"
+bundle_id="com.tandem.shell"
+
+cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
+
+target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+bin_dir="$target_dir/$profile"
+
+# cef-dll-sys puts the distribution at $CEF_PATH/<cef version>/cef_macos_<arch>, or uses
+# $CEF_PATH directly if it already holds one. Take the newest framework we can find.
+framework="$(find "$CEF_PATH" -maxdepth 3 -type d -name 'Chromium Embedded Framework.framework' | sort -V | tail -n 1)"
+if [[ -z "$framework" ]]; then
+  echo "no CEF framework under $CEF_PATH. Build once with --features cef to download it." >&2
+  exit 1
+fi
+
+app="$out_dir/$name.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+
+# Writes an Info.plist. $1: plist path, $2: executable name, $3: bundle id, $4: 1 for helpers.
+write_plist() {
+  local ui_element=""
+  if [[ "$4" == 1 ]]; then
+    ui_element="  <key>LSUIElement</key><string>1</string>"
+  fi
+  cat > "$1" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleDisplayName</key><string>$2</string>
+  <key>CFBundleExecutable</key><string>$2</string>
+  <key>CFBundleIdentifier</key><string>$3</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>$2</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.0.0</string>
+  <key>CFBundleVersion</key><string>0.0.0</string>
+  <key>LSEnvironment</key><dict><key>MallocNanoZone</key><string>0</string></dict>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+$ui_element
+</dict>
+</plist>
+PLIST
+}
+
+cp "$bin_dir/$name" "$app/Contents/MacOS/$name"
+write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0
+
+cp -R "$framework" "$app/Contents/Frameworks/"
+
+# CEF looks for these exact names next to the framework.
+for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
+  helper="$name Helper$suffix"
+  helper_app="$app/Contents/Frameworks/$helper.app"
+  mkdir -p "$helper_app/Contents/MacOS"
+  cp "$bin_dir/$helper_bin" "$helper_app/Contents/MacOS/$helper"
+  id_suffix="$(echo "$suffix" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
+  write_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}" 1
+done
+
+echo "$app"

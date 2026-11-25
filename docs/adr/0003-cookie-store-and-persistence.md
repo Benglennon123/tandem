@@ -1,4 +1,4 @@
-# 0002. Cookie store and persistence
+# 0003. Cookie store and persistence
 
 - Status: proposed
 - Date: 2026-11-25

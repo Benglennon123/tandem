@@ -12,8 +12,9 @@
 //!   -> a11y (DOM to accessibility tree)
 //! ```
 //!
-//! Status: the DOM and accessibility tree are real. Fetching and parsing are stubs.
-//! V8 sits behind the `v8` feature.
+//! Status: parsing, the DOM and the accessibility tree are real. `about:blank` and
+//! `data:text/html` URLs load without the network. Fetching is a stub, so other URLs return
+//! `Unsupported`. V8 sits behind the `v8` feature and cannot see the DOM yet.
 
 pub mod a11y;
 pub mod dom;

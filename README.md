@@ -46,3 +46,16 @@ just check-v8    # build the light engine with V8
 ```
 
 Point an agent at `tandem-mcp-stdio` as its MCP server command.
+
+### Visible shell (CEF, macOS)
+
+Default builds do not touch CEF. The shell needs the `cef` feature and an app bundle.
+
+```sh
+brew install cmake ninja      # cef-dll-sys builds its C++ wrapper with these
+just shell                    # build, bundle, open https://example.com
+just shell https://news.ycombinator.com
+just check-cef                # clippy with CEF linked
+```
+
+The first build downloads the CEF binary distribution (about 150 MB compressed) to `CEF_PATH`, which defaults to `~/.local/share/cef`. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Close the window or press Ctrl+C to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
