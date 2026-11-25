@@ -28,6 +28,17 @@ pub enum BrokerError {
     /// The requested engine is not registered.
     #[error("no {0:?} engine registered")]
     NoBackend(EngineKind),
+    /// The light engine cannot do this, and there is no CEF engine to escalate to.
+    #[error(
+        "tab {tab} needs the CEF engine, but no CEF engine is registered in this process \
+         (light engine said: {source})"
+    )]
+    CannotEscalate {
+        /// Tab in question.
+        tab: TabId,
+        /// The light engine's refusal.
+        source: Box<EngineError>,
+    },
     /// The engine failed.
     #[error(transparent)]
     Engine(#[from] EngineError),
