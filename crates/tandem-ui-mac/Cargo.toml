@@ -1,0 +1,33 @@
+[package]
+name = "tandem-ui-mac"
+description = "Native macOS browser chrome: vertical tabs, spaces, command bar and compact mode."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+# AppKit bindings exist only on macOS. Other platforms build the model alone.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+objc2-quartz-core.workspace = true
+objc2-core-foundation.workspace = true
+objc2-core-graphics.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+tracing-subscriber.workspace = true
+
+[[example]]
+name = "chrome"
+
+[lints]
+workspace = true
