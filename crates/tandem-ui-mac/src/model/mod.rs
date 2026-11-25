@@ -1,0 +1,17 @@
+//! The chrome model. Plain data and pure functions, no AppKit.
+//!
+//! The AppKit layer reads this model to decide what to draw and calls into it
+//! when the human does something. Everything here is unit tested.
+
+pub mod browser;
+pub mod command;
+pub mod fuzzy;
+pub mod input;
+pub mod keys;
+pub mod layout;
+pub mod sidebar;
+
+pub use browser::{Browser, Section, Space, SpaceId, Tab};
+pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
+pub use keys::{Command, Shortcut};
+pub use sidebar::{Sidebar, SidebarMode};

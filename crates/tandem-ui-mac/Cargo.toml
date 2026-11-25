@@ -1,0 +1,49 @@
+[package]
+name = "tandem-ui-mac"
+description = "Native macOS browser chrome: vertical tabs, spaces, command bar and compact mode."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+# AppKit bindings exist only on macOS. Other platforms build the model alone.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = [
+    "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSValue",
+] }
+objc2-app-kit = { workspace = true, features = [
+    "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core",
+    "NSAccessibility", "NSActionCell", "NSAnimation", "NSAnimationContext", "NSAppearance",
+    "NSApplication", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont",
+    "NSFontDescriptor", "NSGraphics", "NSImage", "NSImageView", "NSLayoutConstraint", "NSMenu", "NSMenuItem",
+    "NSParagraphStyle", "NSResponder", "NSRunningApplication", "NSText", "NSTextField",
+    "NSTextFieldCell", "NSTextView", "NSTrackingArea", "NSView", "NSVisualEffectView",
+    "NSWindow", "NSWorkspace",
+] }
+objc2-quartz-core = { workspace = true, features = [
+    "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAMediaTimingFunction",
+] }
+objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
+objc2-core-graphics = { workspace = true, features = ["CGColor", "CGPath", "CGAffineTransform"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics"] }
+
+[[example]]
+name = "chrome"
+
+[lints]
+workspace = true

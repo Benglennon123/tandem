@@ -1,0 +1,173 @@
+//! Opens the tandem browser chrome with placeholder pages.
+//!
+//! ```sh
+//! cargo run -p tandem-ui-mac --example chrome
+//! cargo run -p tandem-ui-mac --example chrome -- --demo compact --dark
+//! ```
+//!
+//! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
+//! `command`, `edit` or `space`. `--dark` and `--light` force an appearance.
+
+#[cfg(target_os = "macos")]
+fn main() -> anyhow::Result<()> {
+    use anyhow::Context as _;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+    use tandem_ui_mac::mac::{BrowserChrome, PlaceholderContent};
+    use tandem_ui_mac::model::{Browser, Command, Section};
+
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let demo = args
+        .iter()
+        .position(|a| a == "--demo")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    let dark = if args.iter().any(|a| a == "--dark") {
+        Some(true)
+    } else if args.iter().any(|a| a == "--light") {
+        Some(false)
+    } else {
+        None
+    };
+
+    let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+
+    let browser = demo_browser().context("could not build the demo tabs")?;
+    let chrome = BrowserChrome::new(mtm, browser, Box::new(PlaceholderContent::new()));
+    chrome.install_menu(&app);
+    chrome.set_quit_on_close(true);
+    chrome.set_dark_mode(dark);
+    chrome.show();
+    #[allow(deprecated)]
+    app.activateIgnoringOtherApps(true);
+
+    match demo.as_deref() {
+        Some("compact") => chrome.perform(Command::ToggleCompact),
+        Some("peek") => {
+            chrome.perform(Command::ToggleCompact);
+            chrome.set_sidebar_peek(true);
+        }
+        Some("command") => {
+            chrome.perform(Command::NewTab);
+            chrome.set_command_query("git");
+        }
+        Some("edit") => chrome.perform(Command::EditUrl),
+        Some("space") => chrome.perform(Command::SelectSpace(2)),
+        Some(other) => tracing::warn!(demo = other, "unknown demo state"),
+        None => {}
+    }
+    if let Some(window) = chrome.window() {
+        tracing::info!(window = window.windowNumber(), "chrome window open");
+    }
+
+    app.run();
+    drop(chrome);
+    return Ok(());
+
+    // Spaces and tabs to look at.
+    fn demo_browser() -> anyhow::Result<Browser> {
+        let mut b = Browser::new("Personal");
+        let personal = b.active_space().id();
+        let work = b.add_space("Work");
+        let research = b.add_space("Research");
+        for (space, section, url, title) in [
+            (
+                personal,
+                Section::Pinned,
+                "https://mail.example.com/",
+                "Mail",
+            ),
+            (
+                personal,
+                Section::Pinned,
+                "https://calendar.example.com/",
+                "Calendar",
+            ),
+            (
+                personal,
+                Section::Pinned,
+                "https://music.example.com/",
+                "Music",
+            ),
+            (
+                personal,
+                Section::Pinned,
+                "https://notes.example.com/",
+                "Notes",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://news.ycombinator.com/",
+                "Hacker News",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://www.rust-lang.org/",
+                "Rust Programming Language",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://docs.rs/objc2",
+                "objc2 - Rust",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://en.wikipedia.org/wiki/Arc",
+                "Arc - Wikipedia",
+            ),
+            (work, Section::Pinned, "https://github.com/", "GitHub"),
+            (work, Section::Pinned, "https://linear.app/", "Linear"),
+            (
+                work,
+                Section::Tabs,
+                "https://github.com/Benglennon123/tandem",
+                "tandem",
+            ),
+            (
+                work,
+                Section::Tabs,
+                "https://developer.apple.com/documentation/appkit",
+                "AppKit",
+            ),
+            (
+                work,
+                Section::Tabs,
+                "https://bitbucket.org/chromiumembedded/cef",
+                "CEF",
+            ),
+            (research, Section::Tabs, "https://arxiv.org/", "arXiv"),
+            (
+                research,
+                Section::Tabs,
+                "https://scholar.google.com/",
+                "Google Scholar",
+            ),
+        ] {
+            b.add_tab(space, section, url, title, false)?;
+        }
+        let first = b.active_space().tabs()[0];
+        b.activate(first)?;
+        Ok(b)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .init();
+    tracing::error!("the chrome example runs on macOS only");
+}

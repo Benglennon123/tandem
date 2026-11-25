@@ -1,0 +1,658 @@
+//! Spaces and tabs as the human sees them in the sidebar.
+//!
+//! A [`Browser`] holds spaces. Each [`Space`] has pinned tabs and ordinary tabs,
+//! each in its own order, and one active tab. Closed tabs go on a stack so they
+//! can be reopened in place.
+
+use std::collections::HashMap;
+
+use tandem_core::TabId;
+
+use crate::UiMacError;
+
+/// Most closed tabs kept for reopening.
+const CLOSED_LIMIT: usize = 64;
+
+/// Most typed URLs kept for command bar suggestions.
+const TYPED_LIMIT: usize = 256;
+
+/// Identifier of a space. Local to the chrome, unlike [`TabId`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SpaceId(u64);
+
+/// One tab as the chrome knows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tab {
+    /// Same ID the broker uses, so chrome and broker agree on tabs.
+    pub id: TabId,
+    /// Current URL.
+    pub url: String,
+    /// Page title. Empty until the page reports one.
+    pub title: String,
+}
+
+impl Tab {
+    /// Creates a tab with a fresh ID.
+    #[must_use]
+    pub fn new(url: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            id: TabId::new(),
+            url: url.into(),
+            title: title.into(),
+        }
+    }
+
+    /// Host of the URL, or the whole URL when it has no host.
+    #[must_use]
+    pub fn host(&self) -> String {
+        url::Url::parse(&self.url)
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_owned())
+            })
+            .unwrap_or_else(|| self.url.clone())
+    }
+
+    /// Title to show. Falls back to the host while the page has no title.
+    #[must_use]
+    pub fn display_title(&self) -> String {
+        if self.title.trim().is_empty() {
+            self.host()
+        } else {
+            self.title.clone()
+        }
+    }
+
+    /// One letter used as a stand-in favicon.
+    #[must_use]
+    pub fn badge(&self) -> char {
+        self.host()
+            .chars()
+            .chain(self.title.chars())
+            .find(|c| c.is_alphanumeric())
+            .map_or('•', |c| c.to_uppercase().next().unwrap_or(c))
+    }
+}
+
+/// The two tab lists inside a space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Section {
+    /// Pinned tabs, shown as a grid at the top of the sidebar.
+    Pinned,
+    /// Ordinary tabs, shown as a list.
+    Tabs,
+}
+
+/// A named group of tabs. The sidebar shows one space at a time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Space {
+    id: SpaceId,
+    name: String,
+    pinned: Vec<TabId>,
+    tabs: Vec<TabId>,
+    active: Option<TabId>,
+}
+
+impl Space {
+    fn new(id: SpaceId, name: String) -> Self {
+        Self {
+            id,
+            name,
+            pinned: Vec::new(),
+            tabs: Vec::new(),
+            active: None,
+        }
+    }
+
+    /// This space's ID.
+    #[must_use]
+    pub fn id(&self) -> SpaceId {
+        self.id
+    }
+
+    /// Display name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Pinned tabs in order.
+    #[must_use]
+    pub fn pinned(&self) -> &[TabId] {
+        &self.pinned
+    }
+
+    /// Ordinary tabs in order.
+    #[must_use]
+    pub fn tabs(&self) -> &[TabId] {
+        &self.tabs
+    }
+
+    /// The tabs of one section in order.
+    #[must_use]
+    pub fn section(&self, section: Section) -> &[TabId] {
+        match section {
+            Section::Pinned => &self.pinned,
+            Section::Tabs => &self.tabs,
+        }
+    }
+
+    fn section_mut(&mut self, section: Section) -> &mut Vec<TabId> {
+        match section {
+            Section::Pinned => &mut self.pinned,
+            Section::Tabs => &mut self.tabs,
+        }
+    }
+
+    /// The tab shown in the content area while this space is active.
+    #[must_use]
+    pub fn active(&self) -> Option<TabId> {
+        self.active
+    }
+
+    /// All tabs in sidebar order: pinned first, then ordinary.
+    pub fn ordered(&self) -> impl Iterator<Item = TabId> + '_ {
+        self.pinned.iter().chain(self.tabs.iter()).copied()
+    }
+
+    /// Number of tabs in both sections.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.pinned.len() + self.tabs.len()
+    }
+
+    /// True when the space has no tabs.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Section and index of a tab, if it lives in this space.
+    #[must_use]
+    pub fn position(&self, tab: TabId) -> Option<(Section, usize)> {
+        if let Some(i) = self.pinned.iter().position(|t| *t == tab) {
+            return Some((Section::Pinned, i));
+        }
+        self.tabs
+            .iter()
+            .position(|t| *t == tab)
+            .map(|i| (Section::Tabs, i))
+    }
+
+    fn remove(&mut self, tab: TabId) -> Option<(Section, usize)> {
+        let (section, index) = self.position(tab)?;
+        self.section_mut(section).remove(index);
+        Some((section, index))
+    }
+}
+
+/// A closed tab and where it was, for reopening.
+#[derive(Debug, Clone)]
+struct ClosedTab {
+    tab: Tab,
+    space: SpaceId,
+    section: Section,
+    index: usize,
+}
+
+/// All spaces and tabs in one window.
+#[derive(Debug, Clone)]
+pub struct Browser {
+    tabs: HashMap<TabId, Tab>,
+    spaces: Vec<Space>,
+    active_space: usize,
+    closed: Vec<ClosedTab>,
+    typed: Vec<String>,
+    next_space: u64,
+}
+
+impl Default for Browser {
+    fn default() -> Self {
+        Self::new("Home")
+    }
+}
+
+impl Browser {
+    /// Creates a browser with one empty space. There is always at least one.
+    #[must_use]
+    pub fn new(first_space: impl Into<String>) -> Self {
+        Self {
+            tabs: HashMap::new(),
+            spaces: vec![Space::new(SpaceId(0), first_space.into())],
+            active_space: 0,
+            closed: Vec::new(),
+            typed: Vec::new(),
+            next_space: 1,
+        }
+    }
+
+    /// Adds a space at the end and returns its ID. Does not switch to it.
+    pub fn add_space(&mut self, name: impl Into<String>) -> SpaceId {
+        let id = SpaceId(self.next_space);
+        self.next_space += 1;
+        self.spaces.push(Space::new(id, name.into()));
+        id
+    }
+
+    /// All spaces in order.
+    #[must_use]
+    pub fn spaces(&self) -> &[Space] {
+        &self.spaces
+    }
+
+    /// Index of the active space in [`Browser::spaces`].
+    #[must_use]
+    pub fn active_space_index(&self) -> usize {
+        self.active_space
+    }
+
+    /// The space shown in the sidebar.
+    #[must_use]
+    pub fn active_space(&self) -> &Space {
+        &self.spaces[self.active_space]
+    }
+
+    /// A space by ID.
+    #[must_use]
+    pub fn space(&self, id: SpaceId) -> Option<&Space> {
+        self.spaces.iter().find(|s| s.id == id)
+    }
+
+    /// A tab by ID.
+    #[must_use]
+    pub fn tab(&self, id: TabId) -> Option<&Tab> {
+        self.tabs.get(&id)
+    }
+
+    /// Every open tab, in no particular order.
+    pub fn tabs(&self) -> impl Iterator<Item = &Tab> {
+        self.tabs.values()
+    }
+
+    /// The tab shown in the content area.
+    #[must_use]
+    pub fn active_tab(&self) -> Option<&Tab> {
+        self.active_space().active.and_then(|id| self.tabs.get(&id))
+    }
+
+    /// Index of the space holding a tab.
+    #[must_use]
+    pub fn space_index_of(&self, tab: TabId) -> Option<usize> {
+        self.spaces.iter().position(|s| s.position(tab).is_some())
+    }
+
+    /// Opens a tab at the end of the active space's list and activates it.
+    pub fn open_tab(&mut self, url: impl Into<String>, title: impl Into<String>) -> TabId {
+        let tab = Tab::new(url, title);
+        let id = tab.id;
+        let space = &mut self.spaces[self.active_space];
+        space.tabs.push(id);
+        space.active = Some(id);
+        self.tabs.insert(id, tab);
+        tracing::debug!(%id, "tab opened");
+        id
+    }
+
+    /// Adds a tab to a section of any space. Activates it only if asked.
+    pub fn add_tab(
+        &mut self,
+        space: SpaceId,
+        section: Section,
+        url: impl Into<String>,
+        title: impl Into<String>,
+        activate: bool,
+    ) -> Result<TabId, UiMacError> {
+        let index = self
+            .spaces
+            .iter()
+            .position(|s| s.id == space)
+            .ok_or(UiMacError::UnknownSpace(space))?;
+        let tab = Tab::new(url, title);
+        let id = tab.id;
+        let s = &mut self.spaces[index];
+        s.section_mut(section).push(id);
+        if activate || s.active.is_none() {
+            s.active = Some(id);
+        }
+        self.tabs.insert(id, tab);
+        Ok(id)
+    }
+
+    /// Shows a tab. Switches to its space if needed.
+    pub fn activate(&mut self, tab: TabId) -> Result<(), UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        self.active_space = index;
+        self.spaces[index].active = Some(tab);
+        Ok(())
+    }
+
+    /// Activates the tab at a 1-based position, as Cmd+1..9 do. 9 means the last tab.
+    pub fn select_number(&mut self, number: u8) -> Option<TabId> {
+        let ordered: Vec<TabId> = self.active_space().ordered().collect();
+        let id = match number {
+            0 => return None,
+            9 => *ordered.last()?,
+            n => *ordered.get(usize::from(n) - 1)?,
+        };
+        self.spaces[self.active_space].active = Some(id);
+        Some(id)
+    }
+
+    /// Activates the next or previous tab in sidebar order, wrapping around.
+    pub fn cycle_tab(&mut self, forward: bool) -> Option<TabId> {
+        let ordered: Vec<TabId> = self.active_space().ordered().collect();
+        if ordered.is_empty() {
+            return None;
+        }
+        let current = self
+            .active_space()
+            .active
+            .and_then(|a| ordered.iter().position(|t| *t == a));
+        let n = ordered.len();
+        let next = match (current, forward) {
+            (None, _) => 0,
+            (Some(i), true) => (i + 1) % n,
+            (Some(i), false) => (i + n - 1) % n,
+        };
+        let id = ordered[next];
+        self.spaces[self.active_space].active = Some(id);
+        Some(id)
+    }
+
+    /// Closes a tab. The tab below it becomes active, or the one above if it was last.
+    pub fn close(&mut self, tab: TabId) -> Result<(), UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &mut self.spaces[index];
+        let pos = space
+            .ordered()
+            .position(|t| t == tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let (section, slot) = space.remove(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        if space.active == Some(tab) {
+            let remaining: Vec<TabId> = space.ordered().collect();
+            space.active = remaining.get(pos).or(remaining.last()).copied();
+        }
+        let space_id = space.id;
+        let data = self.tabs.remove(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        self.closed.push(ClosedTab {
+            tab: data,
+            space: space_id,
+            section,
+            index: slot,
+        });
+        if self.closed.len() > CLOSED_LIMIT {
+            self.closed.remove(0);
+        }
+        tracing::debug!(%tab, "tab closed");
+        Ok(())
+    }
+
+    /// Number of closed tabs that can be reopened.
+    #[must_use]
+    pub fn closed_count(&self) -> usize {
+        self.closed.len()
+    }
+
+    /// Reopens the most recently closed tab where it was and activates it.
+    pub fn reopen_closed(&mut self) -> Option<TabId> {
+        let closed = self.closed.pop()?;
+        let index = self
+            .spaces
+            .iter()
+            .position(|s| s.id == closed.space)
+            .unwrap_or(self.active_space);
+        let id = closed.tab.id;
+        let list = self.spaces[index].section_mut(closed.section);
+        let at = closed.index.min(list.len());
+        list.insert(at, id);
+        self.spaces[index].active = Some(id);
+        self.active_space = index;
+        self.tabs.insert(id, closed.tab);
+        Some(id)
+    }
+
+    /// Pins or unpins a tab. Pinned tabs join the end of the grid. Unpinned tabs go to the top of the list.
+    pub fn set_pinned(&mut self, tab: TabId, pinned: bool) -> Result<(), UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &mut self.spaces[index];
+        let (section, _) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let target = if pinned {
+            Section::Pinned
+        } else {
+            Section::Tabs
+        };
+        if section == target {
+            return Ok(());
+        }
+        space.remove(tab);
+        match target {
+            Section::Pinned => space.pinned.push(tab),
+            Section::Tabs => space.tabs.insert(0, tab),
+        }
+        Ok(())
+    }
+
+    /// Moves a tab within its section. The index is clamped to the section.
+    pub fn move_tab(&mut self, tab: TabId, to: usize) -> Result<(), UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &mut self.spaces[index];
+        let (section, from) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let list = space.section_mut(section);
+        let item = list.remove(from);
+        let to = to.min(list.len());
+        list.insert(to, item);
+        Ok(())
+    }
+
+    /// Switches to the space at `index`. Returns false if it does not exist or is already active.
+    pub fn switch_space(&mut self, index: usize) -> bool {
+        if index >= self.spaces.len() || index == self.active_space {
+            return false;
+        }
+        self.active_space = index;
+        true
+    }
+
+    /// Switches to the next or previous space without wrapping.
+    pub fn cycle_space(&mut self, forward: bool) -> bool {
+        let next = if forward {
+            self.active_space + 1
+        } else if self.active_space == 0 {
+            return false;
+        } else {
+            self.active_space - 1
+        };
+        self.switch_space(next)
+    }
+
+    /// Points a tab at a new URL and remembers it as typed.
+    pub fn navigate(&mut self, tab: TabId, url: impl Into<String>) -> Result<(), UiMacError> {
+        let url = url.into();
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.url.clone_from(&url);
+        t.title.clear();
+        self.record_typed(url);
+        Ok(())
+    }
+
+    /// Sets a tab's title, as reported by the page.
+    pub fn set_title(&mut self, tab: TabId, title: impl Into<String>) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.title = title.into();
+        Ok(())
+    }
+
+    /// Remembers a typed URL, most recent first, without duplicates.
+    pub fn record_typed(&mut self, url: impl Into<String>) {
+        let url = url.into();
+        self.typed.retain(|u| *u != url);
+        self.typed.insert(0, url);
+        self.typed.truncate(TYPED_LIMIT);
+    }
+
+    /// Typed URLs, most recent first.
+    #[must_use]
+    pub fn typed_urls(&self) -> &[String] {
+        &self.typed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn browser_with(n: usize) -> (Browser, Vec<TabId>) {
+        let mut b = Browser::default();
+        let ids = (0..n)
+            .map(|i| b.open_tab(format!("https://site{i}.test/"), format!("Site {i}")))
+            .collect();
+        (b, ids)
+    }
+
+    #[test]
+    fn open_appends_and_activates() {
+        let (b, ids) = browser_with(3);
+        assert_eq!(b.active_space().tabs(), ids.as_slice());
+        assert_eq!(b.active_tab().map(|t| t.id), Some(ids[2]));
+    }
+
+    #[test]
+    fn close_activates_tab_below_then_above() {
+        let (mut b, ids) = browser_with(3);
+        b.activate(ids[1]).unwrap();
+        b.close(ids[1]).unwrap();
+        assert_eq!(b.active_space().active(), Some(ids[2]));
+        b.close(ids[2]).unwrap();
+        assert_eq!(b.active_space().active(), Some(ids[0]));
+        b.close(ids[0]).unwrap();
+        assert_eq!(b.active_space().active(), None);
+    }
+
+    #[test]
+    fn close_inactive_keeps_active() {
+        let (mut b, ids) = browser_with(3);
+        b.close(ids[0]).unwrap();
+        assert_eq!(b.active_space().active(), Some(ids[2]));
+    }
+
+    #[test]
+    fn reopen_restores_position_and_id() {
+        let (mut b, ids) = browser_with(3);
+        b.close(ids[1]).unwrap();
+        b.close(ids[0]).unwrap();
+        assert_eq!(b.reopen_closed(), Some(ids[0]));
+        assert_eq!(b.reopen_closed(), Some(ids[1]));
+        assert_eq!(b.active_space().tabs(), ids.as_slice());
+        assert_eq!(b.active_space().active(), Some(ids[1]));
+        assert_eq!(b.reopen_closed(), None);
+    }
+
+    #[test]
+    fn reopen_switches_back_to_the_tabs_space() {
+        let (mut b, ids) = browser_with(1);
+        b.add_space("Work");
+        b.close(ids[0]).unwrap();
+        b.switch_space(1);
+        assert_eq!(b.reopen_closed(), Some(ids[0]));
+        assert_eq!(b.active_space_index(), 0);
+    }
+
+    #[test]
+    fn pin_and_unpin_move_between_sections() {
+        let (mut b, ids) = browser_with(3);
+        b.set_pinned(ids[1], true).unwrap();
+        assert_eq!(b.active_space().pinned(), &[ids[1]]);
+        assert_eq!(b.active_space().tabs(), &[ids[0], ids[2]]);
+        b.set_pinned(ids[1], false).unwrap();
+        assert_eq!(b.active_space().tabs(), &[ids[1], ids[0], ids[2]]);
+        assert!(b.active_space().pinned().is_empty());
+    }
+
+    #[test]
+    fn move_tab_reorders_within_section_and_clamps() {
+        let (mut b, ids) = browser_with(3);
+        b.move_tab(ids[0], 2).unwrap();
+        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
+        b.move_tab(ids[0], 0).unwrap();
+        assert_eq!(b.active_space().tabs(), ids.as_slice());
+        b.move_tab(ids[0], 99).unwrap();
+        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
+    }
+
+    #[test]
+    fn select_number_counts_pinned_first_and_nine_is_last() {
+        let (mut b, ids) = browser_with(4);
+        b.set_pinned(ids[3], true).unwrap();
+        assert_eq!(b.select_number(1), Some(ids[3]));
+        assert_eq!(b.select_number(2), Some(ids[0]));
+        assert_eq!(b.select_number(9), Some(ids[2]));
+        assert_eq!(b.select_number(7), None);
+        assert_eq!(b.select_number(0), None);
+    }
+
+    #[test]
+    fn cycle_tab_wraps() {
+        let (mut b, ids) = browser_with(3);
+        assert_eq!(b.cycle_tab(true), Some(ids[0]));
+        assert_eq!(b.cycle_tab(false), Some(ids[2]));
+        assert_eq!(b.cycle_tab(false), Some(ids[1]));
+    }
+
+    #[test]
+    fn spaces_switch_without_wrapping() {
+        let mut b = Browser::default();
+        b.add_space("Work");
+        assert!(!b.cycle_space(false));
+        assert!(b.cycle_space(true));
+        assert_eq!(b.active_space().name(), "Work");
+        assert!(!b.cycle_space(true));
+        assert!(!b.switch_space(5));
+        assert!(b.switch_space(0));
+    }
+
+    #[test]
+    fn activate_switches_space() {
+        let mut b = Browser::default();
+        let work = b.add_space("Work");
+        let t = b
+            .add_tab(work, Section::Tabs, "https://a.test", "A", false)
+            .unwrap();
+        b.activate(t).unwrap();
+        assert_eq!(b.active_space().id(), work);
+        assert_eq!(b.active_tab().map(|t| t.id), Some(t));
+    }
+
+    #[test]
+    fn navigate_records_typed_urls_most_recent_first() {
+        let (mut b, ids) = browser_with(1);
+        b.navigate(ids[0], "https://a.test/").unwrap();
+        b.navigate(ids[0], "https://b.test/").unwrap();
+        b.navigate(ids[0], "https://a.test/").unwrap();
+        assert_eq!(b.typed_urls(), &["https://a.test/", "https://b.test/"]);
+        assert_eq!(b.tab(ids[0]).unwrap().display_title(), "a.test");
+    }
+
+    #[test]
+    fn unknown_tab_is_an_error() {
+        let mut b = Browser::default();
+        let ghost = TabId::new();
+        assert_eq!(b.close(ghost), Err(UiMacError::UnknownTab(ghost)));
+        assert_eq!(b.activate(ghost), Err(UiMacError::UnknownTab(ghost)));
+    }
+
+    #[test]
+    fn badge_uses_host_without_www() {
+        let t = Tab::new("https://www.github.com/x", "");
+        assert_eq!(t.badge(), 'G');
+        assert_eq!(t.display_title(), "github.com");
+    }
+}

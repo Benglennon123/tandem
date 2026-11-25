@@ -47,6 +47,28 @@ just check-v8    # build the light engine with V8
 
 Point an agent at `tandem-mcp-stdio` as its MCP server command.
 
+### Browser chrome (macOS)
+
+The sidebar, spaces, command bar and compact mode live in `crates/tandem-ui-mac`. They run without CEF, on placeholder pages.
+
+```sh
+just chrome                   # or: cargo run -p tandem-ui-mac --example chrome
+just chrome --demo compact    # start in a given state: compact, peek, command, edit, space
+just chrome --dark            # force dark mode (or --light)
+```
+
+| Keys | Action |
+| --- | --- |
+| Cmd+T | Command bar: new tab, or switch to a matching tab |
+| Cmd+L | Command bar on the current URL |
+| Cmd+W, Cmd+Shift+T | Close tab, reopen closed tab |
+| Cmd+1..9, Ctrl+Tab | Go to tab, next tab |
+| Cmd+D | Pin or unpin tab |
+| Ctrl+1..9, two-finger swipe on the sidebar | Switch space |
+| Cmd+S | Compact mode. Move the pointer to the left edge to peek the sidebar. |
+
+See [ADR 0004](docs/adr/0004-native-appkit-chrome-through-objc2.md).
+
 ### Visible shell (CEF, macOS)
 
 Default builds do not touch CEF. The shell needs the `cef` feature and an app bundle.
