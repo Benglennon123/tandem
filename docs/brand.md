@@ -1,0 +1,190 @@
+# Brand guidelines
+
+How tandem looks, moves and speaks. Follow this when you build UI, write copy or make anything public. If something here gets in the way of a good result, change this file first. Do not quietly break it.
+
+## What tandem is
+
+tandem is a browser you share with your agents. You browse in your tabs. Your agents work in theirs, right beside you. You can watch them, and you can take over at any moment.
+
+It is for developers and vibe coders who run agents all day and still want their own browser.
+
+One line: **Your browser, with your agents riding along.**
+
+## Personality
+
+- **Calm.** Like a clean desk and a fresh sheet of paper. Nothing competes for attention.
+- **Productive.** Fast, keyboard first, no ceremony. Every element earns its place.
+- **Friendly.** Warm, not cold. Helpful, not cute.
+- **Opinionated.** It looks right the moment you open it. A few good choices beat many settings.
+
+We take inspiration from Zen's focus and quiet chrome, then make it warmer and friendlier.
+
+## Principles
+
+1. **The page is the hero.** The browser chrome stays quiet. Web content gets the space.
+2. **Paper, not glass.** Warm, flat surfaces told apart by tone and hairlines. No blur, no gradients, no heavy shadows.
+3. **Color means agent.** The interface is ink on paper. The accent appears only where an agent is working. You can always tell at a glance who is in control.
+4. **Hide, then reveal.** Controls show on hover, focus or ⌘K. The resting state is nearly empty.
+5. **Keyboard first.** Every action has a shortcut. The command bar reaches everything.
+6. **Motion explains.** Animation shows a change of state. It never decorates.
+
+## Logo
+
+The mark is two overlapping circles. The solid one is you. The open one is your agent. Together they make a tandem.
+
+- The wordmark is always lowercase: `tandem`. Never "Tandem" or "TANDEM", even at the start of a sentence.
+- The mark is drawn in ink. Never fill it with the accent color.
+- Keep clear space around the mark of at least half its height.
+- Do not rotate, stretch, outline or add effects to it.
+
+## Color
+
+The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
+
+### Paper (light, the default)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `paper` | `#F4F1EA` | Window and sidebar background |
+| `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards |
+| `wash` | `#ECE8DF` | Hover and selected rows |
+| `rule` | `#E2DDD2` | Hairlines and dividers |
+| `ink` | `#22201C` | Primary text and icons |
+| `ink-2` | `#6B665D` | Secondary text |
+| `ink-3` | `#A09A8E` | Placeholders, disabled, hints |
+
+### Ink (dark)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `paper` | `#1C1B19` | Window and sidebar background |
+| `sheet` | `#252421` | Raised surfaces |
+| `wash` | `#2D2B28` | Hover and selected rows |
+| `rule` | `#36342F` | Hairlines and dividers |
+| `ink` | `#ECE8DF` | Primary text and icons |
+| `ink-2` | `#A39E94` | Secondary text |
+| `ink-3` | `#6F6A62` | Placeholders, disabled, hints |
+
+Dark mode is warm charcoal, never pure black. Light mode is warm paper, never pure white.
+
+### Agent accent
+
+The accent marks agent activity and nothing else: the working dot, the agent tab outline, the control pill and agent text in logs. Your own actions, focus rings and buttons stay in ink.
+
+| Accent | Light | Dark |
+| --- | --- | --- |
+| Ink blue (default) | `#3A5BB8` | `#8FA7EC` |
+| Graphite | `#55524C` | `#B9B4AA` |
+| Moss | `#4E7A4B` | `#93BF8C` |
+| Clay | `#B05F3E` | `#E39A78` |
+| Plum | `#7A4E8C` | `#C49AD6` |
+
+### Status
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `needs-you` | `#B7791F` | `#E3A857` | An agent is waiting for you |
+| `danger` | `#B4443A` | `#E58C82` | Errors and destructive actions |
+
+Status colors appear as a dot or a short label. Never as a filled background.
+
+## Type
+
+| Role | Typeface | Fallback |
+| --- | --- | --- |
+| Interface | Google Sans Flex | System UI font |
+| Agent and code | JetBrains Mono | SF Mono, system monospace |
+| Display | Newsreader | Georgia, system serif |
+
+- Google Sans Flex carries all interface text.
+- Mono is the agent's voice: status lines, tool calls, logs, URLs being typed. If you see mono, an agent said it.
+- The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting. Never in the chrome.
+
+### Scale
+
+| Token | Size / line | Weight | Use |
+| --- | --- | --- | --- |
+| `caption` | 11 / 14 | 500 | Group headers, badges, shortcuts |
+| `small` | 12 / 16 | 400 | Secondary labels, hints |
+| `body` | 13 / 18 | 400 | Tab titles, menus, most UI text |
+| `title` | 15 / 20 | 500 | Panel titles, command bar input |
+| `heading` | 20 / 26 | 500 | Settings sections |
+| `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
+
+Use two weights at most in one view. Use sentence case everywhere. Group headers may use `caption` in sentence case with ink-3, never all caps.
+
+## Space and shape
+
+- **Grid:** 4 pt. Use 4, 8, 12, 16, 24, 32 and 48.
+- **Radius:** 6 for controls and pills, 10 for rows and cards, 14 for the page sheet and floating panels.
+- **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
+- **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
+- **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk.
+- **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
+
+## Motion
+
+| Token | Duration | Use |
+| --- | --- | --- |
+| `fast` | 120 ms | Fades, hover, small state changes |
+| `base` | 200 ms | Rows, pills, menus |
+| `layout` | 240 to 380 ms | Sidebar collapse, peek, space switching |
+| `breathe` | 2.4 s loop | The agent working dot |
+
+- Ease out for things that enter, ease in for things that leave. No bounce, no overshoot.
+- The only looping animation is the working dot. It breathes slowly; it does not blink.
+- Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
+
+## Agents in the interface
+
+The core of tandem is showing who is in control. Every agent tab is in one of three states.
+
+| State | Sidebar row | Page | Pill |
+| --- | --- | --- | --- |
+| Agent working | Accent outline, agent name, breathing dot | Accent outline around the page sheet | "Take over" |
+| Needs you | `needs-you` dot, "needs you" | `needs-you` outline | "Hand back" with the reason |
+| You have control | Plain row, "you" | No outline | "Hand back" |
+
+- Agent names and status lines use mono.
+- An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
+- When an agent needs you, say why in one short line.
+
+## Voice
+
+Calm, plain and a little warm. We talk like a good pair programmer.
+
+- Short sentences. Say what happened, then what you can do.
+- Sentence case. No exclamation marks. No emoji in the interface.
+- Talk about agents plainly: "Claude is working", not "AI magic in progress".
+- Say "you", not "the user".
+
+| Do | Don't |
+| --- | --- |
+| needs you | Action required! |
+| You have control | Manual mode enabled |
+| Back to Claude | Return control to AI agent |
+| Couldn't load this page | Oops! Something went wrong |
+| No tabs yet | Nothing to see here 👀 |
+
+## Customization
+
+tandem ships with one look that works. People can adjust a few things, and nothing more.
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| Theme | Paper, Ink, Match system | Match system |
+| Agent accent | Ink blue, Graphite, Moss, Clay, Plum | Ink blue |
+| Density | Comfortable, Compact | Comfortable |
+| Sidebar side | Left, Right | Left |
+| Paper grain | On, Off | Off |
+| Agent activity | Show everything, Only when it needs me | Show everything |
+
+We do not offer custom CSS, theme files, free color pickers or layout builders. Add a new setting only when a default fails a real group of people.
+
+## Checklist for new UI
+
+- Does the page still get the most space?
+- Is the accent used only for agent activity?
+- Can you reach it from the keyboard and the command bar?
+- Does it work in Paper and Ink, and with Reduce Motion on?
+- Is all copy in sentence case, plain and short?
