@@ -1,0 +1,180 @@
+//! Process startup, the CEF message loop and shutdown.
+//!
+//! CEF runs several processes from one app. The browser process calls [`run_browser`].
+//! Every helper process (renderer, GPU, utility) calls [`run_helper`]. On macOS these
+//! are separate executables inside the app bundle, so the framework must sit at
+//! `Contents/Frameworks/Chromium Embedded Framework.framework`.
+
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use cef::*;
+
+use crate::{CefEngine, CefError, page};
+
+/// Called once on the CEF UI thread when CEF is ready to open pages.
+type OnReady = Box<dyn FnOnce(CefEngine) + Send>;
+
+/// Path to the framework binary, relative to the running executable.
+///
+/// The browser lives in `App.app/Contents/MacOS`. Helpers live in
+/// `App.app/Contents/Frameworks/App Helper.app/Contents/MacOS`.
+#[cfg(target_os = "macos")]
+fn framework_path(helper: bool) -> Result<PathBuf, CefError> {
+    let exe = std::env::current_exe()?;
+    let up = if helper { "../../.." } else { "../Frameworks" };
+    let path = exe
+        .parent()
+        .unwrap_or(&exe)
+        .join(up)
+        .join("Chromium Embedded Framework.framework/Chromium Embedded Framework");
+    if path.exists() {
+        Ok(path)
+    } else {
+        Err(CefError::FrameworkMissing(path))
+    }
+}
+
+/// Keeps the CEF framework loaded. Unloads on drop.
+struct Framework {
+    #[cfg(target_os = "macos")]
+    _loader: library_loader::LibraryLoader,
+}
+
+fn load_framework(helper: bool) -> Result<Framework, CefError> {
+    #[cfg(target_os = "macos")]
+    let framework = {
+        let path = framework_path(helper)?;
+        let loader = library_loader::LibraryLoader::new(&std::env::current_exe()?, helper);
+        if !loader.load() {
+            return Err(CefError::FrameworkLoad(path));
+        }
+        Framework { _loader: loader }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let framework = {
+        let _ = helper;
+        Framework {}
+    };
+    // Pin the CEF API version this build was generated against.
+    let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
+    Ok(framework)
+}
+
+/// Entry point for helper processes. Returns the exit code to use.
+///
+/// # Errors
+///
+/// Fails if the CEF framework cannot be found or loaded.
+pub fn run_helper() -> Result<i32, CefError> {
+    let _framework = load_framework(true)?;
+    let args = args::Args::new();
+    Ok(execute_process(
+        Some(args.as_main_args()),
+        None::<&mut App>,
+        std::ptr::null_mut(),
+    ))
+}
+
+/// Runs the browser process until the last window closes, then shuts CEF down.
+///
+/// `on_ready` runs once on the CEF UI thread when pages can be opened. It must not
+/// block. Spawn a thread there to drive [`CefEngine`] from async code.
+///
+/// `root_cache_path` is CEF's profile directory: its HTTP cache, and for now its cookies.
+/// Two running shells must not share one.
+///
+/// Must be called from the main thread, before anything else touches `NSApp`.
+///
+/// # Errors
+///
+/// Fails if the framework is missing or CEF does not initialize.
+pub fn run_browser(
+    root_cache_path: &Path,
+    on_ready: impl FnOnce(CefEngine) + Send + 'static,
+) -> Result<(), CefError> {
+    let _framework = load_framework(false)?;
+
+    #[cfg(target_os = "macos")]
+    crate::mac::init_application();
+
+    let args = args::Args::new();
+    if args.as_cmd_line().is_none() {
+        return Err(CefError::CommandLine);
+    }
+    let code = execute_process(Some(args.as_main_args()), None, std::ptr::null_mut());
+    if code >= 0 {
+        // A subprocess was launched with the browser executable. Not expected on macOS,
+        // where helpers have their own executables, but it is how CEF works elsewhere.
+        tracing::warn!(code, "browser executable ran as a cef subprocess");
+        return Ok(());
+    }
+
+    let ready: OnReady = Box::new(on_ready);
+    let mut app = TandemApp::new(Arc::new(Mutex::new(Some(ready))));
+    let settings = Settings {
+        // The macOS sandbox needs the helper to initialize it before loading the
+        // framework. Not wired up yet. See ADR 0002.
+        no_sandbox: 1,
+        log_severity: LogSeverity::WARNING,
+        root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
+        ..Default::default()
+    };
+    if initialize(
+        Some(args.as_main_args()),
+        Some(&settings),
+        Some(&mut app),
+        std::ptr::null_mut(),
+    ) != 1
+    {
+        return Err(CefError::Initialize);
+    }
+    page::set_running(true);
+    tracing::info!("cef initialized");
+
+    run_message_loop();
+
+    page::set_running(false);
+    tracing::info!("cef message loop ended. shutting down");
+    shutdown();
+    Ok(())
+}
+
+/// Asks every window to close. The message loop then ends and [`run_browser`] returns.
+/// Safe to call from any thread.
+pub fn request_quit() {
+    page::request_close_all();
+}
+
+wrap_app! {
+    struct TandemApp {
+        on_ready: Arc<Mutex<Option<OnReady>>>,
+    }
+
+    impl App {
+        fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
+            Some(TandemBrowserProcessHandler::new(self.on_ready.clone()))
+        }
+    }
+}
+
+wrap_browser_process_handler! {
+    struct TandemBrowserProcessHandler {
+        on_ready: Arc<Mutex<Option<OnReady>>>,
+    }
+
+    impl BrowserProcessHandler {
+        fn on_context_initialized(&self) {
+            let ready = self
+                .on_ready
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            if let Some(ready) = ready {
+                ready(CefEngine::new());
+            }
+        }
+    }
+}
