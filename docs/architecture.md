@@ -36,6 +36,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
+| `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `apps/tandemd` | Headless daemon: broker, light engine, MCP socket. |
 | `apps/tandem-shell` | The visible browser. Opens one CEF window on a URL. Broker not wired in yet. |
 | `apps/tandem-mcp-stdio` | Pipes stdio to the socket for stdio-only clients. |

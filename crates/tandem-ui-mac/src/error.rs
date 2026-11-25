@@ -1,0 +1,16 @@
+//! Errors for the chrome model.
+
+use tandem_core::TabId;
+
+use crate::model::browser::SpaceId;
+
+/// Everything that can go wrong in `tandem-ui-mac`.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum UiMacError {
+    /// No tab with this ID exists.
+    #[error("unknown tab {0}")]
+    UnknownTab(TabId),
+    /// No space with this ID exists.
+    #[error("unknown space {0:?}")]
+    UnknownSpace(SpaceId),
+}

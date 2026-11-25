@@ -36,6 +36,10 @@ ci: fmt-check lint test
 run *ARGS:
     cargo run -p tandemd -- {{ARGS}}
 
+# Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space, --dark or --light.
+chrome *ARGS:
+    cargo run -p tandem-ui-mac --example chrome -- {{ARGS}}
+
 # Check the CEF engine and shell with CEF linked. Downloads CEF on first run. Needs cmake and ninja.
 check-cef:
     cargo clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets -- -D warnings
