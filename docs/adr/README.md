@@ -8,4 +8,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | --- | --- | --- |
 | [0001](0001-two-engines-behind-one-broker.md) | Two engines behind one broker | Accepted |
 | [0002](0002-cef-rs-for-the-visible-shell.md) | cef-rs for the visible shell | Accepted |
+| [0003](0003-cookie-store-and-persistence.md) | Cookie store and persistence | Proposed |
 | [0004](0004-native-appkit-chrome-through-objc2.md) | Native AppKit chrome through objc2 | Accepted |
