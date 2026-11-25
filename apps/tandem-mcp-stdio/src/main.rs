@@ -1,34 +1,77 @@
-//! `tandem-mcp-stdio`: lets stdio-only MCP clients reach tandem.
+//! `tandem-mcp`: the one command agents run to reach tandem.
 //!
-//! Configure it as the MCP server command in an agent. It connects to the tandem Unix
-//! socket and copies bytes both ways. It does not parse MCP, so it never needs updating
-//! when the protocol changes.
+//! It ships inside the app bundle at `Contents/MacOS/tandem-mcp`. With no subcommand it
+//! is a stdio MCP server for the agent: it connects to the socket the tandem app serves,
+//! starting the app first if it is not running, and copies bytes both ways. It does not
+//! parse MCP, so it never needs updating when the protocol changes.
+//!
+//! `tandem-mcp setup <client>` points an agent tool's MCP config at this command.
+
+mod launch;
+mod setup;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Context as _;
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use tokio::io::{self, AsyncWriteExt as _};
-use tokio::net::UnixStream;
+use tracing_subscriber::EnvFilter;
 
-/// Stdio to Unix socket bridge for tandem's MCP server.
+/// Connects agents to the tandem browser over MCP.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 struct Args {
-    /// Socket to connect to. Defaults to `$TANDEM_SOCKET` or a runtime dir path.
-    #[arg(long)]
+    /// Socket to connect to. Defaults to `$TANDEM_SOCKET` or the platform default.
+    #[arg(long, global = true)]
     socket: Option<PathBuf>,
+
+    /// Fail instead of starting the tandem app when it is not running.
+    #[arg(long)]
+    no_launch: bool,
+
+    /// Seconds to wait for the app to start serving agents.
+    #[arg(long, default_value_t = 30)]
+    launch_timeout: u64,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Add tandem to an agent tool's MCP config.
+    Setup {
+        /// The tool to configure.
+        client: setup::Client,
+    },
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
+    // Stdout carries MCP in bridge mode. Logs go to stderr, which MCP clients keep.
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_writer(std::io::stderr)
+        .with_target(false)
+        .init();
+
     let args = Args::parse();
-    let path = args
-        .socket
-        .unwrap_or_else(tandem_core::paths::default_socket_path);
-    let stream = UnixStream::connect(&path)
-        .await
-        .with_context(|| format!("connecting to {} (is tandemd running?)", path.display()))?;
+    match args.command {
+        Some(Command::Setup { client }) => setup::run(client, args.socket.as_deref()),
+        None => {
+            let path = args
+                .socket
+                .unwrap_or_else(tandem_core::paths::default_socket_path);
+            let timeout = Duration::from_secs(args.launch_timeout);
+            bridge(&path, !args.no_launch, timeout).await
+        }
+    }
+}
+
+/// Copies stdio to the socket and back until either side closes.
+async fn bridge(path: &std::path::Path, launch: bool, timeout: Duration) -> anyhow::Result<()> {
+    let stream = launch::connect(path, launch, timeout).await?;
     let (mut sock_rd, mut sock_wr) = stream.into_split();
 
     let upstream = async {

@@ -1,6 +1,6 @@
 [package]
 name = "tandem-shell"
-description = "The visible tandem browser: CEF tabs plus the broker."
+description = "The tandem app: the visible browser, the broker and the MCP server in one process."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ default = []
 # Embed Chromium. Without it the shell only logs that CEF is not built.
 cef = [
     "tandem-engine-cef/cef", "dep:tokio", "dep:url",
+    "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-engine-lite", "dep:tandem-session",
     "dep:tandem-ui-mac", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
 ]
 
@@ -30,6 +31,10 @@ required-features = ["cef"]
 tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-engine-cef.workspace = true
+tandem-broker = { workspace = true, optional = true }
+tandem-mcp = { workspace = true, optional = true }
+tandem-engine-lite = { workspace = true, optional = true }
+tandem-session = { workspace = true, optional = true }
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
