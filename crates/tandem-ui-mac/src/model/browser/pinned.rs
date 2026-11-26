@@ -4,12 +4,14 @@
 //! pinned on. When it wanders off, the sidebar offers the way back, or to make
 //! the current page the pinned one. Closing a pinned tab unloads it: the row
 //! stays, back on its pinned page, and the page loads again when shown.
+//! Essentials keep their page the same way, see [`Section::keeps_tabs`].
+//!
+//! [`Section::keeps_tabs`]: super::Section::keeps_tabs
 
 use tandem_core::TabId;
 
 use super::super::tab::{NavState, TabAudio, host_of};
 use super::Browser;
-use super::closing::successor;
 use crate::UiMacError;
 
 impl Browser {
@@ -68,10 +70,9 @@ impl Browser {
         let index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        let space = &mut self.spaces[index];
-        if space.active == Some(tab) {
-            let next = successor(space, tab);
-            space.set_active(next);
+        if self.spaces[index].active == Some(tab) {
+            let next = self.successor(index, tab);
+            self.spaces[index].set_active(next);
         }
         tracing::debug!(%tab, "tab unloaded");
         Ok(())

@@ -7,6 +7,7 @@ pub mod browser;
 pub mod command;
 pub mod downloads;
 pub mod find;
+pub mod folder;
 pub mod fuzzy;
 pub mod history;
 pub mod history_rows;
@@ -24,7 +25,8 @@ pub mod windows;
 pub mod zoom;
 
 pub use browser::{
-    AgentTab, Browser, CloseOutcome, NavState, Section, Space, SpaceId, Tab, TabAudio,
+    AgentTab, Browser, CloseOutcome, Folder, FolderId, MAX_ESSENTIALS, NavState, PinnedEntry,
+    Section, Space, SpaceId, Tab, TabAudio,
 };
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};

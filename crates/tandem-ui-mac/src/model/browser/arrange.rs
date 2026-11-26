@@ -35,6 +35,10 @@ impl Browser {
     /// Moves a tab to a section of its space, at an index clamped to that section.
     /// Expands the section so the tab stays in view. Agent tabs live only in the
     /// agent group and human tabs never do; other moves are ignored.
+    ///
+    /// Moving to Essentials adds the tab to the window's grid, if it has room. An
+    /// Essential moved to a section joins the active space. A tab moved to a spot
+    /// in the Pinned section lands loose, in no folder, see [`Browser::move_to_folder`].
     pub fn move_to(
         &mut self,
         tab: TabId,
@@ -50,15 +54,24 @@ impl Browser {
         if !section.accepts(is_agent) {
             return Ok(());
         }
+        if section.is_window_wide() {
+            return self.add_essential(tab, index).map(|_| ());
+        }
         let space_index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        let space = &mut self.spaces[space_index];
-        space.remove(tab);
-        let list = space.section_mut(section);
+        if let Some(slot) = self.essentials.iter().position(|t| *t == tab) {
+            self.release(tab, Some(space_index));
+            self.essentials.remove(slot);
+        } else {
+            self.spaces[space_index].remove(tab);
+        }
+        let list = self.list_mut(space_index, section);
         let at = index.min(list.len());
         list.insert(at, tab);
-        space.collapsed[section.index()] = false;
+        let space = &mut self.spaces[space_index];
+        space.set_collapsed(section, false);
+        space.tidy_folders();
         self.placed(tab, section);
         Ok(())
     }
@@ -66,8 +79,8 @@ impl Browser {
     /// Folds or unfolds a section of the active space.
     pub fn toggle_collapsed(&mut self, section: Section) {
         let space = &mut self.spaces[self.active_space];
-        let c = &mut space.collapsed[section.index()];
-        *c = !*c;
+        let folded = space.is_collapsed(section);
+        space.set_collapsed(section, !folded);
     }
 
     /// Moves a tab within its section. The index is clamped to the section.
@@ -75,21 +88,25 @@ impl Browser {
         let index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        let space = &mut self.spaces[index];
-        let (section, from) = space.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
-        let list = space.section_mut(section);
+        let (section, from) = self.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        let list = self.list_mut(index, section);
         let item = list.remove(from);
         let to = to.min(list.len());
         list.insert(to, item);
+        self.spaces[index].tidy_folders();
         Ok(())
     }
 
     /// Moves a tab to the end of the same section in another space. The tab keeps
     /// its section, so a pinned tab stays pinned and an agent tab stays with the
     /// agents. This space shows its next tab, as on close. Moving to its own space
-    /// does nothing.
+    /// does nothing, and neither does moving an Essential, which every space shows.
+    /// A tab leaves its folder.
     pub fn move_to_space(&mut self, tab: TabId, to: SpaceId) -> Result<(), UiMacError> {
         let target = self.space_index(to)?;
+        if self.essentials.contains(&tab) {
+            return Ok(());
+        }
         let from = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
@@ -97,9 +114,9 @@ impl Browser {
             return Ok(());
         }
         let (section, _) = self.leave_space(from, tab)?;
+        self.list_mut(target, section).push(tab);
         let space = &mut self.spaces[target];
-        space.section_mut(section).push(tab);
-        space.collapsed[section.index()] = false;
+        space.set_collapsed(section, false);
         space.recent.push(tab);
         if space.active.is_none() {
             space.set_active(Some(tab));
@@ -123,9 +140,9 @@ impl Browser {
             Some((Section::Tabs, i)) => i + 1,
             _ => 0,
         };
+        self.list_mut(index, Section::Tabs).insert(at, id);
         let space = &mut self.spaces[index];
-        space.section_mut(Section::Tabs).insert(at, id);
-        space.collapsed[Section::Tabs.index()] = false;
+        space.set_collapsed(Section::Tabs, false);
         space.set_active(Some(id));
         self.active_space = index;
         self.tabs.insert(id, copy);

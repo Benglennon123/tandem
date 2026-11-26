@@ -6,7 +6,8 @@
 
 use tandem_core::TabId;
 
-use super::{Browser, Section, Space, SpaceId, Tab};
+use super::super::folder::Folder;
+use super::{Browser, FolderId, MAX_ESSENTIALS, Section, SpaceId, Tab};
 use crate::UiMacError;
 
 /// Most close batches kept for reopening.
@@ -19,29 +20,13 @@ pub(super) struct ClosedTab {
     space: SpaceId,
     section: Section,
     index: usize,
+    /// The folder it sat in, so reopening puts it back, making the folder again
+    /// if it went away.
+    folder: Option<(FolderId, String)>,
 }
 
 /// Tabs closed together, in the order they were closed.
 pub(super) type ClosedBatch = Vec<ClosedTab>;
-
-/// The tab to show once `tab` stops showing: the one below it, or the one above
-/// when it was last. A human tab hands over to another human tab when there is
-/// one, so an agent's tab never comes forward just because yours went away.
-pub(super) fn successor(space: &Space, tab: TabId) -> Option<TabId> {
-    let (section, _) = space.position(tab)?;
-    let kind = section.holds_agents();
-    let ordered: Vec<TabId> = space.ordered().collect();
-    let pos = ordered.iter().position(|t| *t == tab)?;
-    let same = |t: &TabId| {
-        space
-            .position(*t)
-            .is_some_and(|(s, _)| s.holds_agents() == kind)
-    };
-    let below = ordered[pos + 1..].iter().find(|t| same(t));
-    let above = ordered[..pos].iter().rev().find(|t| same(t));
-    let any = ordered.iter().find(|t| **t != tab);
-    below.or(above).or(any).copied()
-}
 
 /// What closing a tab did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +39,27 @@ pub enum CloseOutcome {
 }
 
 impl Browser {
+    /// The tab to show once `tab` stops showing in the space at `index`: the one
+    /// below it in sidebar order, Essentials first, or the one above when it was
+    /// last. A human tab hands over to another human tab when there is one, so an
+    /// agent's tab never comes forward just because yours went away.
+    pub(super) fn successor(&self, index: usize, tab: TabId) -> Option<TabId> {
+        let is_agent = |t: TabId| self.tabs.get(&t).is_some_and(|t| t.agent.is_some());
+        let kind = is_agent(tab);
+        let ordered: Vec<TabId> = self
+            .essentials
+            .iter()
+            .copied()
+            .chain(self.spaces.get(index)?.ordered())
+            .collect();
+        let pos = ordered.iter().position(|t| *t == tab)?;
+        let same = |t: &&TabId| is_agent(**t) == kind;
+        let below = ordered[pos + 1..].iter().find(same);
+        let above = ordered[..pos].iter().rev().find(same);
+        let any = ordered.iter().find(|t| **t != tab);
+        below.or(above).or(any).copied()
+    }
+
     /// Closes a tab as the human does: a pinned tab unloads and stays, any other
     /// tab is removed. See [`CloseOutcome`].
     pub fn close_tab(&mut self, tab: TabId) -> Result<CloseOutcome, UiMacError> {
@@ -134,36 +140,63 @@ impl Browser {
             .collect()
     }
 
-    /// Takes a tab out of its space, fixes the active tab, and returns what reopening needs.
+    /// Takes a tab out of its space or the Essentials, fixes the active tab, and
+    /// returns what reopening needs.
     fn take_out(&mut self, tab: TabId) -> Result<ClosedTab, UiMacError> {
         let index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        let (section, slot) = self.leave_space(index, tab)?;
+        let folder = self.spaces[index]
+            .folder_of(tab)
+            .and_then(|f| self.spaces[index].folder(f))
+            .map(|f| (f.id, f.name.clone()));
+        let (section, slot) = if let Some(slot) = self.essentials.iter().position(|t| *t == tab) {
+            self.release(tab, None);
+            self.essentials.remove(slot);
+            (Section::Essentials, slot)
+        } else {
+            self.leave_space(index, tab)?
+        };
         let data = self.tabs.remove(&tab).ok_or(UiMacError::UnknownTab(tab))?;
         Ok(ClosedTab {
             tab: data,
             space: self.spaces[index].id,
             section,
             index: slot,
+            folder,
         })
     }
 
     /// Removes a tab from the space at `index`. If it was showing, the next tab
-    /// shows, see [`successor`].
+    /// shows, see [`Browser::successor`].
     pub(super) fn leave_space(
         &mut self,
         index: usize,
         tab: TabId,
     ) -> Result<(Section, usize), UiMacError> {
+        let next = self.successor(index, tab);
         let space = &mut self.spaces[index];
-        let next = successor(space, tab);
         let at = space.remove(tab).ok_or(UiMacError::UnknownTab(tab))?;
         space.forget(tab);
         if space.active == Some(tab) {
             space.set_active(next);
         }
         Ok(at)
+    }
+
+    /// Lets go of an Essential in every space but `keep`: a space showing it shows
+    /// its next tab, and it leaves the recent lists. Call before it leaves the grid.
+    pub(super) fn release(&mut self, tab: TabId, keep: Option<usize>) {
+        for index in 0..self.spaces.len() {
+            if Some(index) == keep {
+                continue;
+            }
+            if self.spaces[index].active == Some(tab) {
+                let next = self.successor(index, tab);
+                self.spaces[index].set_active(next);
+            }
+            self.spaces[index].forget(tab);
+        }
     }
 
     /// Takes a tab out of this window, to move it to another. Unlike [`Browser::close`],
@@ -183,9 +216,9 @@ impl Browser {
         } else {
             Section::Tabs
         };
+        self.list_mut(self.active_space, section).push(id);
         let space = &mut self.spaces[self.active_space];
-        space.section_mut(section).push(id);
-        space.collapsed[section.index()] = false;
+        space.set_collapsed(section, false);
         space.set_active(Some(id));
         self.tabs.insert(id, tab);
         self.placed(id, section);
@@ -208,11 +241,24 @@ impl Browser {
         for closed in batch.into_iter().rev() {
             let index = self.space_index(closed.space).unwrap_or(self.active_space);
             let id = closed.tab.id;
-            let list = self.spaces[index].section_mut(closed.section);
+            let full = self.essentials.len() >= MAX_ESSENTIALS;
+            let section = match closed.section {
+                Section::Essentials if full => Section::Tabs,
+                s => s,
+            };
+            let list = self.list_mut(index, section);
             let at = closed.index.min(list.len());
             list.insert(at, id);
             self.tabs.insert(id, closed.tab);
-            self.placed(id, closed.section);
+            self.placed(id, section);
+            if let (Section::Pinned, Some((folder, name))) = (section, closed.folder) {
+                let space = &mut self.spaces[index];
+                match space.folder_mut(folder) {
+                    Some(f) => f.tabs.push(id),
+                    None => space.folders.push(Folder::new(folder, name, vec![id])),
+                }
+                space.tidy_folders();
+            }
             shown = Some((index, id));
         }
         let (index, id) = shown?;

@@ -1,10 +1,16 @@
 //! Spaces and the sections they sort tabs into.
 //!
 //! Section rules live on [`Section`], not in the code that moves tabs, so a new
-//! section, such as an Essentials grid, only has to answer the same questions:
-//! does it hold agent tabs, does it keep its tabs when they close, can it be cleared.
+//! section only has to answer the same questions: does it hold agent tabs, does
+//! it keep its tabs when they close, can it be cleared.
+//!
+//! Essentials are a section too, but they belong to the window, not a space:
+//! the same tiles show in every space. A [`Space`] holds the other three, and
+//! the folders inside its Pinned section, see [`super::folder`].
 
 use tandem_core::TabId;
+
+use super::folder::{Folder, FolderId, PinnedEntry, tidy};
 
 /// Identifier of a space. Local to the chrome, unlike [`TabId`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -13,6 +19,8 @@ pub struct SpaceId(pub(super) u64);
 /// The groups a space sorts its tabs into, top to bottom in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
+    /// The window's grid of tiles above every space. Same in every space.
+    Essentials,
     /// Tabs kept within reach: mail, calendar, docs.
     Pinned,
     /// The human's tabs. New tabs land here.
@@ -21,11 +29,15 @@ pub enum Section {
     Agents,
 }
 
-/// Number of sections. Sizes the per-section arrays in [`Space`].
+/// Number of sections a space holds. Sizes the per-section arrays in [`Space`].
 pub(super) const SECTIONS: usize = 3;
 
+/// Slot of the Pinned section in a space's per-section arrays.
+const PINNED_SLOT: usize = 0;
+
 impl Section {
-    /// Every section, in sidebar order.
+    /// Every section a space holds, in sidebar order. Essentials sit above them
+    /// and belong to the window.
     pub const ALL: [Self; SECTIONS] = [Self::Pinned, Self::Tabs, Self::Agents];
 
     /// True for the one section agent tabs live in. Agent tabs never leave it,
@@ -45,7 +57,13 @@ impl Section {
     /// are the bookmarks, see ADR 0009, and remember the page they were pinned on.
     #[must_use]
     pub fn keeps_tabs(self) -> bool {
-        self == Self::Pinned
+        matches!(self, Self::Essentials | Self::Pinned)
+    }
+
+    /// True for the window's section, shared by every space.
+    #[must_use]
+    pub fn is_window_wide(self) -> bool {
+        self == Self::Essentials
     }
 
     /// True when the section's header offers "Clear", closing every tab in it.
@@ -58,17 +76,21 @@ impl Section {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::Essentials => "Essentials",
             Self::Pinned => "Pinned",
             Self::Tabs => "Tabs",
             Self::Agents => "Agents",
         }
     }
 
-    pub(super) fn index(self) -> usize {
+    /// Slot in a space's per-section arrays. `None` for Essentials, which the
+    /// window holds.
+    pub(super) fn slot(self) -> Option<usize> {
         match self {
-            Self::Pinned => 0,
-            Self::Tabs => 1,
-            Self::Agents => 2,
+            Self::Essentials => None,
+            Self::Pinned => Some(PINNED_SLOT),
+            Self::Tabs => Some(1),
+            Self::Agents => Some(2),
         }
     }
 }
@@ -81,8 +103,10 @@ pub struct Space {
     pub(super) groups: [Vec<TabId>; SECTIONS],
     pub(super) collapsed: [bool; SECTIONS],
     pub(super) active: Option<TabId>,
-    /// Tabs most recently shown first, for Ctrl+Tab.
+    /// Tabs most recently shown first, for Ctrl+Tab. May hold Essentials shown here.
     pub(super) recent: Vec<TabId>,
+    /// Folders in the Pinned section. Their tabs sit together in the pinned list.
+    pub(super) folders: Vec<Folder>,
 }
 
 impl Space {
@@ -94,6 +118,7 @@ impl Space {
             collapsed: [false; SECTIONS],
             active: None,
             recent: Vec::new(),
+            folders: Vec::new(),
         }
     }
 
@@ -121,20 +146,76 @@ impl Space {
         self.section(Section::Tabs)
     }
 
-    /// The tabs of one section in order.
+    /// The tabs of one section in order. Empty for Essentials, which the window holds.
     #[must_use]
     pub fn section(&self, section: Section) -> &[TabId] {
-        &self.groups[section.index()]
+        section.slot().map_or(&[], |i| &self.groups[i])
     }
 
-    pub(super) fn section_mut(&mut self, section: Section) -> &mut Vec<TabId> {
-        &mut self.groups[section.index()]
+    /// The list of a section this space holds. `None` for Essentials.
+    pub(super) fn section_mut(&mut self, section: Section) -> Option<&mut Vec<TabId>> {
+        section.slot().map(|i| &mut self.groups[i])
     }
 
     /// True when a section is folded away in the sidebar.
     #[must_use]
     pub fn is_collapsed(&self, section: Section) -> bool {
-        self.collapsed[section.index()]
+        section.slot().is_some_and(|i| self.collapsed[i])
+    }
+
+    /// Folds or unfolds a section. Essentials never fold.
+    pub(super) fn set_collapsed(&mut self, section: Section, collapsed: bool) {
+        if let Some(i) = section.slot() {
+            self.collapsed[i] = collapsed;
+        }
+    }
+
+    /// Folders in the Pinned section, in sidebar order.
+    #[must_use]
+    pub fn folders(&self) -> &[Folder] {
+        &self.folders
+    }
+
+    /// A folder by ID.
+    #[must_use]
+    pub fn folder(&self, id: FolderId) -> Option<&Folder> {
+        self.folders.iter().find(|f| f.id == id)
+    }
+
+    pub(super) fn folder_mut(&mut self, id: FolderId) -> Option<&mut Folder> {
+        self.folders.iter_mut().find(|f| f.id == id)
+    }
+
+    /// The folder a pinned tab sits in, if any.
+    #[must_use]
+    pub fn folder_of(&self, tab: TabId) -> Option<FolderId> {
+        self.folders
+            .iter()
+            .find(|f| f.tabs.contains(&tab))
+            .map(|f| f.id)
+    }
+
+    /// The Pinned section as the sidebar lists it: loose tabs and folders, in order.
+    #[must_use]
+    pub fn pinned_entries(&self) -> Vec<PinnedEntry> {
+        let mut out = Vec::new();
+        for tab in self.pinned() {
+            match self.folder_of(*tab) {
+                None => out.push(PinnedEntry::Tab(*tab)),
+                Some(f) if !out.contains(&PinnedEntry::Folder(f)) => {
+                    out.push(PinnedEntry::Folder(f));
+                }
+                Some(_) => {}
+            }
+        }
+        out
+    }
+
+    /// Restores the folder rules after the pinned list changed: members are
+    /// pinned tabs, folders are never empty, and each folder's tabs sit together
+    /// where its first tab is.
+    pub(super) fn tidy_folders(&mut self) {
+        tidy(&mut self.groups[PINNED_SLOT], &mut self.folders);
     }
 
     /// The tab shown in the content area while this space is active.
@@ -191,9 +272,17 @@ impl Space {
         })
     }
 
+    /// Takes a tab out of its section, and out of its folder. Folders left
+    /// empty go away.
     pub(super) fn remove(&mut self, tab: TabId) -> Option<(Section, usize)> {
         let (section, index) = self.position(tab)?;
-        self.section_mut(section).remove(index);
+        self.section_mut(section)?.remove(index);
+        if section == Section::Pinned {
+            for folder in &mut self.folders {
+                folder.tabs.retain(|t| *t != tab);
+            }
+            self.tidy_folders();
+        }
         Some((section, index))
     }
 }
