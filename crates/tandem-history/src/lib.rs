@@ -7,17 +7,19 @@
 //! There are no bookmarks here. Pinned tabs fill that role, and session restore
 //! saves them. See ADR 0009.
 //!
-//! The store is synchronous. Writes are small and rare enough to run on the caller's
-//! thread.
+//! The store is synchronous. [`HistoryWriter`] runs its writes on a thread of its own,
+//! so a UI thread never waits on the disk.
 
 mod error;
 pub mod frecency;
 mod store;
+mod writer;
 
 use std::time::SystemTime;
 
 pub use error::HistoryError;
 pub use store::HistoryStore;
+pub use writer::HistoryWriter;
 
 /// Who made a visit.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -61,6 +61,9 @@ impl HistoryStore {
         std::fs::create_dir_all(profile)?;
         let conn = Connection::open(profile.join(FILE))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        // Safe with WAL: a crash may lose the last commits but never corrupts the file,
+        // and commits skip an fsync each.
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
         Self::init(conn)
     }
 
