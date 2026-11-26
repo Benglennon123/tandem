@@ -71,6 +71,17 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Every crate starts with a `//!` module doc saying what it owns.
 - `unsafe` is denied workspace wide. If an engine crate needs it, allow it in that crate with a comment.
 
+## Working with the browser
+
+The human is almost always working on the same Mac at the same time. Work in the background and leave their screen alone.
+
+- Use the `tandem` MCP tools (`open_tab`, `navigate`, `snapshot`, `click`, `type_text`). Read pages through `snapshot`, not screenshots.
+- For development, run the headless daemon with `just run` and reach it with `cargo run -p tandem-mcp-stdio -- --no-launch`.
+- Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
+- Do not launch a visible window yourself (`just shell`, `just chrome`, `open`). Do not call `escalate`, which opens a visible tab, unless the human said yes.
+- Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs. When something needs eyes on the real app, build it and ask the human to check, listing exactly what to look at.
+- If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
+
 ## Before you finish
 
 Run `just ci`, or the same by hand:
