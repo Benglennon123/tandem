@@ -25,6 +25,7 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 mod card;
 
 use self::card::build_card;
+pub(crate) use self::card::wrapping;
 use super::style::{FADE_DURATION, animate, is_dark, resolved};
 use super::views::Surface;
 use crate::tokens::{Color, prompt, space};
@@ -38,8 +39,8 @@ pub struct PromptSpec {
     pub title: String,
     /// Body text. May be empty.
     pub message: String,
-    /// Starting text of an input field. `None` for no field.
-    pub input: Option<String>,
+    /// Text fields, in order. Empty for none.
+    pub fields: Vec<PromptField>,
     /// The button that accepts.
     pub accept: String,
     /// The button that declines, if there is a choice.
@@ -48,8 +49,19 @@ pub struct PromptSpec {
     pub modal: bool,
 }
 
-/// Called once with whether the human accepted, and the field's text.
-pub type OnAnswer = Box<dyn FnOnce(bool, String)>;
+/// One text field on a prompt.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PromptField {
+    /// Grey text shown while the field is empty.
+    pub placeholder: String,
+    /// Text the field starts with.
+    pub initial: String,
+    /// Hides what is typed, for passwords.
+    pub secret: bool,
+}
+
+/// Called once with whether the human accepted, and each field's text in order.
+pub type OnAnswer = Box<dyn FnOnce(bool, Vec<String>)>;
 
 /// Height of a button and of the input field.
 const CONTROL_HEIGHT: f64 = 28.0;
@@ -77,8 +89,8 @@ pub(crate) struct PromptIvars {
     over: Retained<NSView>,
     card: RefCell<Option<Retained<Surface>>>,
     buttons: RefCell<Vec<Button>>,
-    field_box: RefCell<Option<Retained<NSView>>>,
-    field: RefCell<Option<Retained<NSTextField>>>,
+    field_boxes: RefCell<Vec<Retained<NSView>>>,
+    fields: RefCell<Vec<Retained<NSTextField>>>,
     pressed: Cell<Option<bool>>,
     on_answer: RefCell<Option<OnAnswer>>,
 }
@@ -128,7 +140,7 @@ define_class!(
             // SAFETY: reads this view's own superview on the main thread.
             let parent = unsafe { self.superview() };
             let local = self.convertPoint_fromView(point, parent.as_deref());
-            let in_field = self.ivars().field.borrow().as_ref().is_some_and(|field| {
+            let in_field = self.ivars().fields.borrow().iter().any(|field| {
                 let frame = field.convertRect_toView(field.bounds(), Some(self));
                 contains(frame, local)
             });
@@ -227,14 +239,10 @@ impl PromptView {
                 layer.setBackgroundColor(Some(&resolved(fill, dark, 1.0).CGColor()));
             }
         }
-        if let Some(layer) = self
-            .ivars()
-            .field_box
-            .borrow()
-            .as_ref()
-            .and_then(|b| b.layer())
-        {
-            layer.setBackgroundColor(Some(&resolved(Color::Wash, dark, 1.0).CGColor()));
+        for field_box in self.ivars().field_boxes.borrow().iter() {
+            if let Some(layer) = field_box.layer() {
+                layer.setBackgroundColor(Some(&resolved(Color::Wash, dark, 1.0).CGColor()));
+            }
         }
     }
 
@@ -244,11 +252,11 @@ impl PromptView {
         };
         let text = self
             .ivars()
-            .field
+            .fields
             .borrow()
-            .as_ref()
+            .iter()
             .map(|f| f.stringValue().to_string())
-            .unwrap_or_default();
+            .collect();
         let window = self.window();
         self.removeFromSuperview();
         // Give the page its keyboard back.
@@ -288,8 +296,8 @@ impl TabPrompt {
             over: over.retain(),
             card: RefCell::new(None),
             buttons: RefCell::new(Vec::new()),
-            field_box: RefCell::new(None),
-            field: RefCell::new(None),
+            field_boxes: RefCell::new(Vec::new()),
+            fields: RefCell::new(Vec::new()),
             pressed: Cell::new(None),
             on_answer: RefCell::new(Some(on_answer)),
         });
@@ -323,7 +331,7 @@ impl TabPrompt {
         if view.isHiddenOrHasHiddenAncestor() || !self.is_open() {
             return;
         }
-        match view.ivars().field.borrow().as_ref() {
+        match view.ivars().fields.borrow().first() {
             Some(field) => window.makeFirstResponder(Some(field)),
             None => window.makeFirstResponder(Some(view)),
         };

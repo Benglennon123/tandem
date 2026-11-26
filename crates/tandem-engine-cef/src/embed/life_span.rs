@@ -52,6 +52,7 @@ wrap_life_span_handler! {
             }
             match self.slot.arrived(&live) {
                 Arrival::Kept => {
+                    live.fill_parent();
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {

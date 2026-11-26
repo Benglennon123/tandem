@@ -1,17 +1,17 @@
 //! The card inside a prompt: agent line, title, message, field and buttons.
 
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, sel};
-use objc2_app_kit::{NSFocusRingType, NSLineBreakMode, NSTextField, NSView};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
+use objc2_app_kit::{NSFocusRingType, NSLineBreakMode, NSSecureTextField, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use super::super::style::{center_text, color, font, label, text_width};
 use super::super::views::{Fill, Surface};
-use super::{Button, CONTROL_HEIGHT, MAX_MESSAGE, MIN_BUTTON, PromptSpec, PromptView};
+use super::{Button, CONTROL_HEIGHT, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec, PromptView};
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
 /// A label that wraps onto as many lines as it needs, up to `max_height`.
-fn wrapping(
+pub(crate) fn wrapping(
     mtm: MainThreadMarker,
     s: &str,
     style: TypeStyle,
@@ -30,6 +30,25 @@ fn wrapping(
         .map_or(style.line, |c| c.cellSizeForBounds(bounds).height.ceil())
         .min(max_height);
     (field, height)
+}
+
+/// A plain or secure field for one prompt field.
+fn text_field(mtm: MainThreadMarker, spec: &PromptField) -> Retained<NSTextField> {
+    let initial = NSString::from_str(&spec.initial);
+    let field = if spec.secret {
+        // A secure field shows dots and keeps its text off the pasteboard.
+        // SAFETY: initWithFrame: is NSView's designated initializer.
+        let secure: Retained<NSSecureTextField> =
+            unsafe { msg_send![NSSecureTextField::alloc(mtm), initWithFrame: NSRect::ZERO] };
+        secure.setStringValue(&initial);
+        Retained::into_super(secure)
+    } else {
+        NSTextField::textFieldWithString(&initial, mtm)
+    };
+    if !spec.placeholder.is_empty() {
+        field.setPlaceholderString(Some(&NSString::from_str(&spec.placeholder)));
+    }
+    field
 }
 
 /// Builds the card and returns it with its height.
@@ -89,8 +108,9 @@ pub(super) fn build_card(
         y += h;
     }
 
-    if let Some(initial) = &spec.input {
-        y += space::S16;
+    let mut previous: Option<Retained<NSTextField>> = None;
+    for (i, spec_field) in spec.fields.iter().enumerate() {
+        y += if i == 0 { space::S16 } else { space::S8 };
         let field_box = NSView::initWithFrame(
             NSView::alloc(mtm),
             NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, CONTROL_HEIGHT)),
@@ -99,7 +119,7 @@ pub(super) fn build_card(
         if let Some(layer) = field_box.layer() {
             layer.setCornerRadius(radius::CONTROL);
         }
-        let field = NSTextField::textFieldWithString(&NSString::from_str(initial), mtm);
+        let field = text_field(mtm, spec_field);
         field.setBezeled(false);
         field.setBordered(false);
         field.setDrawsBackground(false);
@@ -118,8 +138,14 @@ pub(super) fn build_card(
         }
         field_box.addSubview(&field);
         card.addSubview(&field_box);
-        *view.ivars().field.borrow_mut() = Some(field);
-        *view.ivars().field_box.borrow_mut() = Some(field_box);
+        // Tab moves to the next field.
+        if let Some(previous) = &previous {
+            // SAFETY: both fields live in this card, which outlives the key loop.
+            unsafe { previous.setNextKeyView(Some(&field)) };
+        }
+        previous = Some(field.clone());
+        view.ivars().fields.borrow_mut().push(field);
+        view.ivars().field_boxes.borrow_mut().push(field_box);
         y += CONTROL_HEIGHT;
     }
 

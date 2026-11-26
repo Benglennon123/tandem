@@ -15,6 +15,7 @@ pub mod input;
 pub mod keys;
 pub mod layout;
 pub mod page;
+pub mod problem;
 pub mod saved;
 pub mod sidebar;
 pub mod space;

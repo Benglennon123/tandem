@@ -28,6 +28,7 @@ mod find;
 mod life_span;
 mod load;
 mod media;
+mod request;
 
 use self::client::*;
 use self::display::*;
@@ -35,6 +36,7 @@ use self::favicon_fetch::*;
 use self::life_span::*;
 use self::load::*;
 use self::media::*;
+use self::request::*;
 use crate::browser_slot::{Arrival, Slot};
 
 pub use self::download::cancel_download;
@@ -69,6 +71,19 @@ pub enum PageEvent {
         /// History has a page to go forward to.
         can_go_forward: bool,
     },
+    /// The main frame failed to load. A newer navigation taking over is not a failure.
+    LoadFailed {
+        /// The URL that failed.
+        url: String,
+        /// Chromium's net error code, such as -105 for a name that did not resolve.
+        /// Certificate errors run from -200 to -299.
+        code: i32,
+    },
+    /// The page's process crashed or was killed. The page is blank until reloaded.
+    Crashed,
+    /// A new document committed in the main frame. Chromium's own error page, which
+    /// follows a [`PageEvent::LoadFailed`], does not count.
+    LoadStarted,
     /// Find in page progress, after [`EmbeddedBrowser::find`].
     FindResult {
         /// The 1-based match that is selected now. 0 when nothing is selected.
@@ -246,6 +261,15 @@ impl LiveBrowser {
         }
     }
 
+    /// Accepts the broken certificate of `url`'s host until the app quits, then
+    /// loads `url` again.
+    pub fn trust_certificate_and_load(&self, url: &str) {
+        if crate::requests::TRUSTED.trust(url) {
+            tracing::warn!("certificate exception added for this session");
+        }
+        self.load(url);
+    }
+
     /// Reloads the page.
     pub fn reload(&self) {
         self.browser.reload();
@@ -271,6 +295,34 @@ impl LiveBrowser {
         if let Some(host) = self.browser.host() {
             host.was_hidden(i32::from(hidden));
         }
+    }
+
+    /// Makes the browser's view fill the app view it was made in, and follow it as
+    /// it resizes.
+    ///
+    /// Chromium sizes the view from the parent's bounds at the moment it was asked
+    /// for. The browser arrives later, after the chrome may have resized the parent,
+    /// so without this the page stays at that first size in one corner.
+    pub(super) fn fill_parent(&self) {
+        let Some(host) = self.browser.host() else {
+            return;
+        };
+        let handle = host.window_handle().cast::<NSView>();
+        // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
+        // the browser is. Retaining keeps it valid while we use it here.
+        let Some(view) = (unsafe { objc2::rc::Retained::retain(handle) }) else {
+            return;
+        };
+        // SAFETY: reads the browser view's superview on the main thread.
+        let Some(parent) = (unsafe { view.superview() }) else {
+            return;
+        };
+        view.setFrame(parent.bounds());
+        view.setAutoresizingMask(
+            objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable
+                | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        host.was_resized();
     }
 
     /// Gives the page keyboard focus.
