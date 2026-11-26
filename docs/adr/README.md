@@ -15,3 +15,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0007](0007-session-restore-drops-agent-tabs.md) | Session restore drops agent tabs | Proposed |
 | [0008](0008-page-prompts-pause-the-agent.md) | Page prompts are drawn by tandem and pause the agent | Proposed |
 | [0009](0009-pinned-tabs-are-the-bookmarks.md) | Pinned tabs are the bookmarks, history lives in SQLite | Proposed |
+| [0010](0010-windows-and-private-windows.md) | Windows and private windows | Proposed |

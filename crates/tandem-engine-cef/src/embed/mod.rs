@@ -112,6 +112,17 @@ impl EmbeddedBrowser {
     /// Call on the main thread while CEF runs. Returns `None` if CEF refuses.
     #[must_use]
     pub fn create(parent: &NSView, url: &str, events: PageEvents) -> Option<Self> {
+        Self::create_in(parent, url, events, None)
+    }
+
+    /// Like [`EmbeddedBrowser::create`], in a private context when one is given.
+    #[must_use]
+    pub fn create_in(
+        parent: &NSView,
+        url: &str,
+        events: PageEvents,
+        private: Option<&crate::private::PrivateContext>,
+    ) -> Option<Self> {
         let size = parent.bounds().size;
         let bounds = Rect {
             x: 0,
@@ -132,7 +143,7 @@ impl EmbeddedBrowser {
             Some(&CefString::from(url)),
             Some(&BrowserSettings::default()),
             None,
-            None,
+            private.map(crate::private::PrivateContext::raw).as_mut(),
         )?;
         tracing::info!(
             browser = browser.identifier(),

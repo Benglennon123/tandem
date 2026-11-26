@@ -59,8 +59,16 @@ define_class!(
     unsafe impl NSTextFieldDelegate for ChromeController {}
 
     unsafe impl NSWindowDelegate for ChromeController {
+        #[unsafe(method(windowDidBecomeKey:))]
+        fn window_did_become_key(&self, _notification: &NSNotification) {
+            self.with_state(|s| s.request(super::super::windows::WindowRequest::Focused));
+            self.flush_requests();
+        }
+
         #[unsafe(method(windowWillClose:))]
         fn window_will_close(&self, _notification: &NSNotification) {
+            self.with_state(|s| s.request(super::super::windows::WindowRequest::Closed));
+            self.flush_requests();
             let quit = self.with_state(|s| s.quit_on_close).unwrap_or(false);
             if quit {
                 let mtm = self.mtm();
@@ -109,6 +117,8 @@ impl ChromeController {
             find,
             downloads,
             fullscreen: None,
+            link: None,
+            requests: Vec::new(),
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -134,14 +144,20 @@ impl ChromeController {
             return;
         }
         self.with_state(|s| s.perform(command));
+        self.flush_requests();
     }
 }
 
 pub(super) fn handler(controller: &ChromeController) -> Handler {
     let weak = Weak::from(controller);
     Box::new(move |source, event| {
-        weak.load()
-            .and_then(|c| c.with_state(|s| s.handle(source, event)))
-            .unwrap_or(false)
+        let Some(controller) = weak.load() else {
+            return false;
+        };
+        let handled = controller
+            .with_state(|s| s.handle(source, event))
+            .unwrap_or(false);
+        controller.flush_requests();
+        handled
     })
 }

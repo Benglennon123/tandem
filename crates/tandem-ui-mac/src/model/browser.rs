@@ -226,6 +226,42 @@ impl Browser {
         Ok(())
     }
 
+    /// Takes a tab out of this window, to move it to another. Unlike [`Browser::close`],
+    /// the tab cannot be reopened here. The neighbour below becomes active, as on close.
+    pub fn detach(&mut self, tab: TabId) -> Result<Tab, UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &mut self.spaces[index];
+        let pos = space.ordered().position(|t| t == tab).unwrap_or(0);
+        space.remove(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        if space.active == Some(tab) {
+            let remaining: Vec<TabId> = space.ordered().collect();
+            space.active = remaining.get(pos).or(remaining.last()).copied();
+        }
+        let data = self.tabs.remove(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        tracing::debug!(%tab, "tab detached");
+        Ok(data)
+    }
+
+    /// Adds a tab moved in from another window to the active space and shows it.
+    /// Agent tabs join the agent group, others the end of the tab group.
+    pub fn attach(&mut self, tab: Tab) -> TabId {
+        let id = tab.id;
+        let section = if tab.agent.is_some() {
+            Section::Agents
+        } else {
+            Section::Tabs
+        };
+        let space = &mut self.spaces[self.active_space];
+        space.section_mut(section).push(id);
+        space.collapsed[section.index()] = false;
+        space.active = Some(id);
+        self.tabs.insert(id, tab);
+        tracing::debug!(%id, "tab attached");
+        id
+    }
+
     /// Number of closed tabs that can be reopened.
     #[must_use]
     pub fn closed_count(&self) -> usize {
@@ -696,5 +732,27 @@ mod tests {
         assert_eq!(b.tab(tab).and_then(|t| t.favicon.clone()), Some(icon));
         b.set_url(tab, "https://b.example/").ok();
         assert_eq!(b.tab(tab).and_then(|t| t.favicon.clone()), None);
+    }
+
+    #[test]
+    fn detach_and_attach_move_a_tab_between_windows() {
+        let (mut from, ids) = browser_with(3);
+        let _ = from.activate(ids[1]);
+        let agent = from.open_agent_tab("claude", "https://a.test/", "");
+        let mut to = Browser::new("Work");
+
+        let tab = from.detach(ids[1]).unwrap();
+        assert_eq!(from.active_tab().map(|t| t.id), Some(ids[2]));
+        assert!(from.tab(ids[1]).is_none());
+        assert_eq!(from.closed_count(), 0);
+        assert!(from.detach(ids[1]).is_err());
+
+        assert_eq!(to.attach(tab), ids[1]);
+        assert_eq!(to.active_tab().map(|t| t.id), Some(ids[1]));
+        assert_eq!(to.active_space().section(Section::Tabs), &[ids[1]]);
+
+        let moved = from.detach(agent).unwrap();
+        to.attach(moved);
+        assert_eq!(to.active_space().section(Section::Agents), &[agent]);
     }
 }

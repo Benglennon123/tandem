@@ -161,6 +161,16 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
 
+## Windows
+
+The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` owns them. See [ADR 0010](adr/0010-windows-and-private-windows.md).
+
+- Each window has its own spaces and tabs. A new normal window copies the space names of the last one, empty.
+- Drag a tab onto another window to move it there without a reload. Drop it on the desktop to give it its own window.
+- Agent tabs open in the most recently focused normal window.
+- Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
+- The session file saves the first window only, for now.
+
 ## Control states
 
 Each tab has one owner agent and one control state.
