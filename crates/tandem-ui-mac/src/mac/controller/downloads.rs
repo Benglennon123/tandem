@@ -82,6 +82,11 @@ impl DownloadShelf {
 impl State {
     /// A download moved on. Credits a new one to the agent driving `tab`, if any.
     pub(crate) fn download_changed(&mut self, tab: Option<TabId>, update: DownloadUpdate) {
+        if let Some(tab) = tab {
+            // A tab stays loaded while its download runs. See `model::unload`.
+            let running = update.status == DownloadStatus::InProgress;
+            self.idle.download(tab, update.id, running);
+        }
         let tab = tab.and_then(|t| self.browser.tab(t));
         let agent = agent_for(tab).map(str::to_owned);
         match self.downloads.model.apply(update, agent.as_deref()) {

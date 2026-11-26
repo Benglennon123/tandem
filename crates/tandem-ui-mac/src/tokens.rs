@@ -282,6 +282,39 @@ pub mod motion {
     pub const LAYOUT_MAX: f64 = 0.38;
     /// One full breath of the agent working dot.
     pub const BREATHE: f64 = 2.4;
+
+    /// A timing curve, as cubic Bezier control points `(x1, y1, x2, y2)`.
+    ///
+    /// Neither curve overshoots, so nothing bounces.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Ease {
+        /// Things that enter: quick to respond, slow to settle.
+        Out,
+        /// Things that leave: gather speed, then go.
+        In,
+    }
+
+    impl Ease {
+        /// The curve's control points.
+        #[must_use]
+        pub const fn points(self) -> (f32, f32, f32, f32) {
+            match self {
+                Self::Out => (0.2, 0.9, 0.3, 1.0),
+                Self::In => (0.3, 0.0, 0.8, 0.15),
+            }
+        }
+
+        /// The curve for a layout change: ease in when something that was shown
+        /// goes away, ease out otherwise.
+        #[must_use]
+        pub const fn for_change(was_shown: bool, shown: bool) -> Self {
+            if was_shown && !shown {
+                Self::In
+            } else {
+                Self::Out
+            }
+        }
+    }
 }
 
 /// Width of the outline on an agent's page sheet.
@@ -341,6 +374,25 @@ mod tests {
             assert!((0.12..=0.38).contains(&d));
         }
         assert!((motion::BREATHE - 2.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn curves_never_overshoot() {
+        for ease in [motion::Ease::Out, motion::Ease::In] {
+            let (x1, y1, x2, y2) = ease.points();
+            for v in [x1, y1, x2, y2] {
+                assert!((0.0..=1.0).contains(&v), "{ease:?} leaves the unit square");
+            }
+        }
+    }
+
+    #[test]
+    fn leaving_eases_in_and_entering_eases_out() {
+        use motion::Ease;
+        assert_eq!(Ease::for_change(true, false), Ease::In);
+        assert_eq!(Ease::for_change(false, true), Ease::Out);
+        assert_eq!(Ease::for_change(true, true), Ease::Out);
+        assert_eq!(Ease::for_change(false, false), Ease::Out);
     }
 
     #[test]

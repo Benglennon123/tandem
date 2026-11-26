@@ -42,6 +42,9 @@ thread_local! {
     static WINDOWS: RefCell<Option<Rc<BrowserWindows>>> = const { RefCell::new(None) };
     /// The window whose tabs the session file saves: the first one, restored on launch.
     static SAVED: RefCell<Option<Rc<BrowserChrome>>> = const { RefCell::new(None) };
+    /// The history writer every normal window shares, kept to flush it on quit.
+    static HISTORY: RefCell<Option<Arc<tandem_history::HistoryWriter>>> =
+        const { RefCell::new(None) };
 }
 
 /// Opens the browser window. Call on the main thread from CEF's ready hook.
@@ -100,12 +103,16 @@ pub(crate) fn open(
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
     windows.install_menu(&app);
     // History records normal windows only. A private window leaves no trace.
-    match tandem_history::HistoryStore::open(&profile) {
-        Ok(history) => {
-            let history = Arc::new(history);
+    // Writes run on the history writer's thread, so a commit never stalls input.
+    match tandem_history::HistoryStore::open(&profile)
+        .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
+    {
+        Ok(writer) => {
+            let writer = Arc::new(writer);
+            HISTORY.with(|h| *h.borrow_mut() = Some(Arc::clone(&writer)));
             windows.on_open(move |chrome| {
                 if !chrome.kind().is_private() {
-                    chrome.record_history_to(Arc::clone(&history));
+                    chrome.record_history_to(Arc::clone(&writer));
                 }
             });
         }
@@ -128,13 +135,46 @@ pub(crate) fn open(
     Ok(())
 }
 
-/// Writes any pending session change. Call after the run loop ends, before quitting.
+/// Writes any pending session change and queued history. Call after the run loop
+/// ends, before quitting.
 pub(crate) fn flush_session() {
     SAVED.with(|s| {
         if let Some(chrome) = s.borrow().as_ref() {
             chrome.flush_session();
         }
     });
+    HISTORY.with(|h| {
+        if let Some(writer) = h.borrow().as_ref() {
+            writer.flush();
+        }
+    });
+}
+
+/// How often to look for idle tabs to unload. Unloading is not urgent, so a
+/// minute late is fine.
+const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Checks every window for idle tabs once a minute, for as long as the app runs.
+/// The timer thread only posts the check to the main thread, which does the work.
+pub(crate) fn start_unloader() {
+    let spawned = std::thread::Builder::new()
+        .name("tandem-tab-unloader".to_owned())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(UNLOAD_CHECK);
+                let posted = post_to_ui(|| {
+                    if let Some(windows) = windows() {
+                        windows.each(|chrome| chrome.unload_idle_tabs());
+                    }
+                });
+                if !posted {
+                    return;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "idle tabs will not unload");
+    }
 }
 
 /// The windows, if the chrome is up.
@@ -340,11 +380,16 @@ impl ContentSource for CefContent {
 
     fn tab_shown(&mut self, tab: TabId) {
         self.with_page(tab, |page| {
+            page.set_hidden(false);
             // A dialog or permission prompt waiting on this tab takes focus first.
             if !crate::prompts::focus(page.id()) {
                 page.focus();
             }
         });
+    }
+
+    fn tab_hidden(&mut self, tab: TabId) {
+        self.with_page(tab, |page| page.set_hidden(true));
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {

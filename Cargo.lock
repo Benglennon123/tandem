@@ -2818,6 +2818,7 @@ dependencies = [
 name = "tandem-history"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "rusqlite",
  "tempfile",
  "thiserror",

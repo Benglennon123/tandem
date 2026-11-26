@@ -19,6 +19,7 @@ pub mod space;
 pub mod tab;
 pub mod tab_menu;
 pub mod takeover;
+pub mod unload;
 pub mod windows;
 pub mod zoom;
 
@@ -33,4 +34,5 @@ pub use keys::{Command, Shortcut};
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};
 pub use takeover::PageInput;
+pub use unload::{IdleTabs, UnloadPolicy};
 pub use windows::{WindowId, WindowKind, WindowList};

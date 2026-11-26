@@ -137,6 +137,8 @@ impl ChromeController {
             downloads,
             fullscreen: None,
             lights: lights::Lights::default(),
+            sidebar_shown: true,
+            idle: crate::model::IdleTabs::default(),
             link: None,
             requests: Vec::new(),
             deferred: Vec::new(),

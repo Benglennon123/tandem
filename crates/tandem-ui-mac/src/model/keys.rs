@@ -139,7 +139,7 @@ impl Command {
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
-            Self::CopyUrl => 22,
+            Self::CopyUrl => 25,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -182,7 +182,7 @@ impl Command {
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
-            22 => Self::CopyUrl,
+            25 => Self::CopyUrl,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,

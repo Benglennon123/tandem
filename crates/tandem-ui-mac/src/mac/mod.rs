@@ -20,6 +20,7 @@ mod menu;
 mod prompt;
 mod settings;
 mod style;
+mod timing;
 mod views;
 mod windows;
 mod zoom_badge;
@@ -214,9 +215,21 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.flush_session());
     }
 
-    /// Records every committed navigation in `store` and offers it in the command bar.
-    pub fn record_history_to(&self, store: std::sync::Arc<tandem_history::HistoryStore>) {
-        self.controller.with_state(|s| s.attach_history(store));
+    /// Records every committed navigation through `writer` and offers its store in the
+    /// command bar. Windows share one writer.
+    pub fn record_history_to(&self, writer: std::sync::Arc<tandem_history::HistoryWriter>) {
+        self.controller.with_state(|s| s.attach_history(writer));
+    }
+
+    /// Sets when idle human tabs give their page back. See [`crate::model::unload`].
+    pub fn set_unload_policy(&self, policy: crate::model::UnloadPolicy) {
+        self.controller.with_state(|s| s.set_unload_policy(policy));
+    }
+
+    /// Unloads tabs that have been off screen past the policy's time. Call now and
+    /// then, such as once a minute.
+    pub fn unload_idle_tabs(&self) {
+        self.controller.with_state(|s| s.unload_idle_tabs());
     }
 
     /// A copy of the current browser model.
