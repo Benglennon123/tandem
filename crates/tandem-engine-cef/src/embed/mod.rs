@@ -1,0 +1,213 @@
+//! Browsers embedded in a view the app owns. macOS only.
+//!
+//! [`crate::page`] gives each page its own CEF top level window. This module instead
+//! puts a Chromium browser inside an `NSView` the app supplies, such as a tab's content
+//! area in the native chrome. Everything here runs on the CEF UI thread, which on
+//! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
+//!
+//! The page reports titles, URLs, favicons, loading state, find results and new window requests through a [`PageEvents`]
+//! callback. It is called from inside CEF, so it should queue work with
+//! [`post_to_ui`] rather than touch the app's views directly.
+
+use std::sync::{
+    Arc, Mutex, PoisonError,
+    atomic::{AtomicBool, Ordering},
+};
+
+use cef::*;
+use objc2_app_kit::NSView;
+
+use crate::page;
+
+mod client;
+mod display;
+mod favicon_fetch;
+mod find;
+mod life_span;
+mod load;
+
+use self::client::*;
+use self::display::*;
+use self::favicon_fetch::*;
+use self::life_span::*;
+use self::load::*;
+
+/// What an embedded page tells the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageEvent {
+    /// The page title changed.
+    Title(String),
+    /// The main frame moved to a new URL.
+    Address(String),
+    /// The page's favicon, as PNG bytes.
+    Favicon(Vec<u8>),
+    /// The page asked for a new tab, such as a `target=_blank` link. Script popups
+    /// open in their own window instead. See [`crate::popup`].
+    OpenTab(String),
+    /// Loading started or stopped, or history changed.
+    Loading {
+        /// The page is loading.
+        loading: bool,
+        /// History has a page to go back to.
+        can_go_back: bool,
+        /// History has a page to go forward to.
+        can_go_forward: bool,
+    },
+    /// Find in page progress, after [`EmbeddedBrowser::find`].
+    FindResult {
+        /// The 1-based match that is selected now. 0 when nothing is selected.
+        active: u32,
+        /// How many matches the page has.
+        total: u32,
+    },
+}
+
+/// Receives [`PageEvent`]s. Called on the CEF UI thread.
+pub type PageEvents = Arc<dyn Fn(PageEvent) + Send + Sync>;
+
+/// Set once the app starts quitting. Embedded browsers then let CEF close normally.
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// Marks the app as quitting. Called before every browser is asked to close.
+pub(crate) fn set_quitting() {
+    QUITTING.store(true, Ordering::SeqCst);
+}
+
+/// True once the app has started quitting.
+pub(crate) fn is_quitting() -> bool {
+    QUITTING.load(Ordering::SeqCst)
+}
+
+/// One Chromium browser drawn inside an app view. Closes on drop.
+pub struct EmbeddedBrowser {
+    browser: Browser,
+}
+
+impl std::fmt::Debug for EmbeddedBrowser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbeddedBrowser")
+            .field("id", &self.browser.identifier())
+            .finish()
+    }
+}
+
+impl EmbeddedBrowser {
+    /// Creates a browser filling `parent` and starts loading `url`.
+    ///
+    /// Call on the main thread while CEF runs. Returns `None` if CEF refuses.
+    #[must_use]
+    pub fn create(parent: &NSView, url: &str, events: PageEvents) -> Option<Self> {
+        let size = parent.bounds().size;
+        let bounds = Rect {
+            x: 0,
+            y: 0,
+            width: to_px(size.width),
+            height: to_px(size.height),
+        };
+        let parent_ptr: *const NSView = parent;
+        let info = WindowInfo {
+            runtime_style: RuntimeStyle::ALLOY,
+            ..Default::default()
+        }
+        .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
+        let mut client = EmbedClient::new(events, Arc::default());
+        let browser = browser_host_create_browser_sync(
+            Some(&info),
+            Some(&mut client),
+            Some(&CefString::from(url)),
+            Some(&BrowserSettings::default()),
+            None,
+            None,
+        )?;
+        tracing::info!(
+            browser = browser.identifier(),
+            url,
+            "embedded browser created"
+        );
+        Some(Self { browser })
+    }
+
+    /// Loads a URL in the main frame.
+    pub fn load(&self, url: &str) {
+        if let Some(frame) = self.browser.main_frame() {
+            frame.load_url(Some(&CefString::from(url)));
+        }
+    }
+
+    /// Goes back in history, if it can.
+    pub fn back(&self) {
+        if self.browser.can_go_back() != 0 {
+            self.browser.go_back();
+        }
+    }
+
+    /// Goes forward in history, if it can.
+    pub fn forward(&self) {
+        if self.browser.can_go_forward() != 0 {
+            self.browser.go_forward();
+        }
+    }
+
+    /// Reloads the page.
+    pub fn reload(&self) {
+        self.browser.reload();
+    }
+
+    /// Stops loading the page.
+    pub fn stop(&self) {
+        self.browser.stop_load();
+    }
+
+    /// Gives the page keyboard focus.
+    pub fn focus(&self) {
+        if let Some(host) = self.browser.host() {
+            host.set_focus(1);
+        }
+    }
+}
+
+impl Drop for EmbeddedBrowser {
+    fn drop(&mut self) {
+        if let Some(host) = self.browser.host() {
+            // Force: the tab is already gone from the chrome, so skip unload prompts.
+            host.close_browser(1);
+        }
+    }
+}
+
+/// Runs `f` on the CEF UI thread soon, outside whatever is running now.
+/// Returns false if CEF is not running.
+pub fn post_to_ui(f: impl FnOnce() + Send + 'static) -> bool {
+    let job: Box<dyn FnOnce() + Send> = Box::new(f);
+    let mut task = UiTask::new(Arc::new(std::sync::Mutex::new(Some(job))));
+    post_task(ThreadId::UI, Some(&mut task)) != 0
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+
+wrap_task! {
+    struct UiTask {
+        job: Arc<std::sync::Mutex<Option<Job>>>,
+    }
+
+    impl Task {
+        fn execute(&self) {
+            let job = self
+                .job
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take();
+            if let Some(job) = job {
+                job();
+            }
+        }
+    }
+}
+
+/// Points to whole pixels. CEF takes view coordinates as integers.
+fn to_px(points: f64) -> i32 {
+    // Saturating float to int cast. View sizes are far below i32::MAX.
+    #[allow(clippy::cast_possible_truncation)]
+    let px = points.round() as i32;
+    px.max(1)
+}

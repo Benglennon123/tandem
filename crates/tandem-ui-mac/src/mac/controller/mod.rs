@@ -1,0 +1,301 @@
+//! The controller: owns the model and the views, and keeps them in step.
+//!
+//! Every change goes the same way. An event or command updates the model, then
+//! [`State::render`] makes the views match it. Rendering is idempotent: it
+//! creates missing views, removes stale ones, then sets every frame inside one
+//! Core Animation group. Animations fall out of that: a frame that changed
+//! slides, one that did not stays put.
+//!
+//! [`State`] is one type, but its methods live in one module per part of the
+//! chrome, so each part can grow without touching the others:
+//!
+//! - `class`: the Objective-C class, its delegates and the event handler glue.
+//! - `events`: routes view events to the part that owns them.
+//! - `ui`: the window and shared views, built once.
+//! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer, drag and swipe.
+//! - `toolbar`: toolbar buttons and the address bar.
+//! - `pill`: the control pill over an agent's page.
+//! - `command`: the command bar.
+//! - `updates`: what pages and the broker report back.
+//!
+//! A new chrome feature, such as a find bar or a downloads list, gets its own
+//! module here with its views, its build function and its `impl State` block.
+//! This file keeps only the state, commands and the render pass.
+
+mod class;
+mod command;
+mod events;
+mod find;
+mod pill;
+mod rows;
+mod sidebar;
+mod sidebar_input;
+mod toolbar;
+mod ui;
+mod updates;
+
+pub(crate) use self::class::ChromeController;
+use self::class::*;
+use self::command::*;
+use self::pill::*;
+use self::rows::*;
+use self::sidebar::*;
+use self::sidebar_input::*;
+use self::toolbar::*;
+use self::ui::*;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use objc2::rc::{Retained, Weak};
+use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
+};
+use objc2_app_kit::{
+    NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSControl, NSControlSize,
+    NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling, NSImageView,
+    NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate,
+    NSTextView, NSView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask,
+    NSWindowTitleVisibility,
+};
+use objc2_foundation::{NSData, NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
+use tandem_core::{Control, TabId};
+
+use super::content::ContentSource;
+use super::style::{
+    self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, animate,
+    breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol, symbol_view,
+    text_width,
+};
+use super::views::{
+    EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
+};
+use crate::model::command::MAX_ITEMS;
+use crate::model::layout::{
+    self, ADDRESS_RADIUS, BOTTOM_BAR_HEIGHT, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD,
+    COMMAND_ROW_HEIGHT, ChromeHit, ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit,
+    SidebarItem, ToolbarButton,
+};
+use crate::model::{
+    Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
+};
+use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
+
+/// Model plus views. Lives in the controller's `RefCell`.
+pub(crate) struct State {
+    mtm: MainThreadMarker,
+    browser: Browser,
+    sidebar: Sidebar,
+    command: CommandBar,
+    content: Box<dyn ContentSource>,
+    tab_views: HashMap<TabId, Retained<NSView>>,
+    hover: Option<SidebarHit>,
+    chrome_hover: Option<ChromeHit>,
+    drag: Option<Drag>,
+    swipe: Option<f64>,
+    shown_space: usize,
+    quit_on_close: bool,
+    find: find::FindBar,
+    ui: Ui,
+}
+
+impl State {
+    /// The window.
+    pub(crate) fn window(&self) -> Retained<NSWindow> {
+        self.ui.window.clone()
+    }
+
+    /// The browser model.
+    pub(crate) fn browser(&self) -> &Browser {
+        &self.browser
+    }
+
+    /// Quit the app when the window closes.
+    pub(crate) fn set_quit_on_close(&mut self, quit: bool) {
+        self.quit_on_close = quit;
+    }
+
+    pub(crate) fn perform(&mut self, command: Command) {
+        tracing::debug!(?command, "chrome command");
+        let active = self.browser.active_tab().map(|t| t.id);
+        let duration = match command {
+            Command::NewTab => {
+                self.command.open(CommandMode::NewTab, &self.browser);
+                0.0
+            }
+            Command::EditUrl => {
+                let mode = active.map_or(CommandMode::NewTab, CommandMode::EditUrl);
+                self.command.open(mode, &self.browser);
+                0.0
+            }
+            Command::CloseTab => {
+                if let Some(tab) = active {
+                    self.close_tab(tab);
+                }
+                ROWS_DURATION
+            }
+            Command::ReopenClosedTab => {
+                self.browser.reopen_closed();
+                SPACE_DURATION
+            }
+            Command::SelectTab(n) => {
+                self.browser.select_number(n);
+                0.0
+            }
+            Command::NextTab => {
+                self.browser.cycle_tab(true);
+                0.0
+            }
+            Command::PreviousTab => {
+                self.browser.cycle_tab(false);
+                0.0
+            }
+            Command::TogglePin => {
+                if let Some(tab) = active {
+                    let pinned = self
+                        .browser
+                        .active_space()
+                        .position(tab)
+                        .is_some_and(|(s, _)| s == Section::Pinned);
+                    let _ = self.browser.set_pinned(tab, !pinned);
+                }
+                ROWS_DURATION
+            }
+            Command::SelectSpace(n) => {
+                self.browser.switch_space(usize::from(n.max(1)) - 1);
+                SPACE_DURATION
+            }
+            Command::NextSpace => {
+                self.browser.cycle_space(true);
+                SPACE_DURATION
+            }
+            Command::PreviousSpace => {
+                self.browser.cycle_space(false);
+                SPACE_DURATION
+            }
+            Command::ToggleCompact => {
+                self.sidebar.toggle_compact();
+                COMPACT_DURATION
+            }
+            Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {
+                self.find_command(command);
+                return;
+            }
+            Command::Back | Command::Forward | Command::Reload | Command::Stop => {
+                if let Some(tab) = active {
+                    self.content.page_command(tab, command);
+                }
+                return;
+            }
+        };
+        self.render(duration);
+    }
+
+    fn close_tab(&mut self, tab: TabId) {
+        if self.browser.close(tab).is_ok() {
+            self.tab_views.remove(&tab);
+            self.content.tab_closed(tab);
+            if self.hover == Some(SidebarHit::Close(tab)) {
+                self.hover = None;
+            }
+        }
+    }
+
+    /// Makes the views match the model. Frame changes animate over `duration`.
+    pub(crate) fn render(&mut self, duration: f64) {
+        tracing::trace!(
+            space = self.browser.active_space_index(),
+            duration,
+            "render"
+        );
+        let reduce = style::reduce_motion();
+        let space_changed = self.shown_space != self.browser.active_space_index();
+        let duration = match (reduce, space_changed) {
+            (true, _) => 0.0,
+            (false, true) => duration.max(SPACE_DURATION),
+            (false, false) => duration,
+        };
+
+        let bounds = self.ui.root.bounds().size;
+        let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
+
+        // Create and remove views with no animation, so new rows appear in place.
+        self.sync_pages(&chrome);
+        self.mount_active_tab();
+        self.update_rows();
+        self.update_address();
+        self.update_fills();
+        self.update_toolbar();
+
+        let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
+        animate(duration, || self.apply_frames(&chrome, &top));
+        if reduce && space_changed {
+            // Reduce Motion: no slide. Fade the new space in instead.
+            if let Some(page) = self.active_page_view() {
+                page.setAlphaValue(0.0);
+                animate(FADE_DURATION, || page.setAlphaValue(1.0));
+            }
+        }
+        self.shown_space = self.browser.active_space_index();
+
+        for button in [
+            NSWindowButton::CloseButton,
+            NSWindowButton::MiniaturizeButton,
+            NSWindowButton::ZoomButton,
+        ] {
+            if let Some(b) = self.ui.window.standardWindowButton(button) {
+                b.setHidden(!chrome.traffic_lights);
+            }
+        }
+        self.sync_pill(&chrome);
+        self.sync_find(&chrome);
+        self.sync_command(&chrome);
+    }
+
+    fn mount_active_tab(&mut self) {
+        let active = self.browser.active_tab().cloned();
+        let want = active.as_ref().map(|t| t.id);
+        if self.ui.mounted.as_ref().map(|m| m.0) == want {
+            return;
+        }
+        if let Some((_, view)) = self.ui.mounted.take() {
+            view.removeFromSuperview();
+        }
+        self.ui.empty.setHidden(active.is_some());
+        let Some(tab) = active else { return };
+        let mtm = self.mtm;
+        let content = &mut self.content;
+        let view = self
+            .tab_views
+            .entry(tab.id)
+            .or_insert_with(|| content.view_for_tab(&tab, mtm))
+            .clone();
+        view.setFrame(self.ui.clip.bounds());
+        view.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        self.ui.clip.addSubview(&view);
+        self.ui.mounted = Some((tab.id, view));
+        self.content.tab_shown(tab.id);
+        tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
+    }
+
+    fn apply_frames(&self, chrome: &ChromeLayout, top: &SidebarChrome) {
+        let ui = &self.ui;
+        let root = ui.root.bounds();
+        ui.backdrop.setFrame(root);
+
+        // Page content.
+        // The page sheet sits flat on the paper. Only floating surfaces cast a shadow.
+        ui.card.setFrame(ns_rect(chrome.content));
+        ui.card.set_radius(chrome.content_radius);
+        let inner = Rect::new(0.0, 0.0, chrome.content.width, chrome.content.height);
+        ui.clip.setFrame(ns_rect(inner));
+        ui.clip.set_radius(chrome.content_radius);
+        self.apply_sidebar_frames(chrome);
+        self.apply_toolbar_frames(top);
+    }
+}
