@@ -141,6 +141,28 @@ pub enum Dialog {
     },
 }
 
+/// One text field on a prompt.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Field {
+    /// Grey text shown while the field is empty.
+    pub placeholder: String,
+    /// Text the field starts with.
+    pub initial: String,
+    /// Hides what is typed, for passwords.
+    pub secret: bool,
+}
+
+impl Field {
+    /// A plain field that starts with `initial`.
+    #[must_use]
+    pub fn text(initial: &str) -> Self {
+        Self {
+            initial: initial.to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
 /// What the human sees for a prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {
@@ -148,8 +170,8 @@ pub struct Copy {
     pub title: String,
     /// Body text. May be empty.
     pub message: String,
-    /// Starting text of the field, for `prompt()` only.
-    pub input: Option<String>,
+    /// Text fields, in order. `prompt()` has one, a login two, most prompts none.
+    pub fields: Vec<Field>,
     /// The button that accepts.
     pub accept: String,
     /// The button that declines, if there is a choice.
@@ -163,10 +185,10 @@ impl Dialog {
     #[must_use]
     pub fn copy(&self, host: &str) -> Copy {
         let says = format!("{host} says");
-        let ok_cancel = |message: &str, input| Copy {
+        let ok_cancel = |message: &str, fields| Copy {
             title: says.clone(),
             message: message.to_owned(),
-            input,
+            fields,
             accept: "OK".to_owned(),
             decline: Some("Cancel".to_owned()),
             reason: format!("{host} opened a dialog"),
@@ -174,13 +196,13 @@ impl Dialog {
         match self {
             Self::Alert { message } => Copy {
                 decline: None,
-                ..ok_cancel(message, None)
+                ..ok_cancel(message, Vec::new())
             },
-            Self::Confirm { message } => ok_cancel(message, None),
+            Self::Confirm { message } => ok_cancel(message, Vec::new()),
             Self::Prompt {
                 message,
                 default_text,
-            } => ok_cancel(message, Some(default_text.clone())),
+            } => ok_cancel(message, vec![Field::text(default_text)]),
             Self::BeforeUnload { is_reload } => {
                 let (title, accept) = if *is_reload {
                     ("Reload site?", "Reload")
@@ -190,7 +212,7 @@ impl Dialog {
                 Copy {
                     title: title.to_owned(),
                     message: "Changes you made may not be saved.".to_owned(),
-                    input: None,
+                    fields: Vec::new(),
                     accept: accept.to_owned(),
                     decline: Some("Cancel".to_owned()),
                     reason: format!("{host} asks before leaving the page"),
@@ -208,7 +230,7 @@ pub fn permission_copy(host: &str, permissions: &[SitePermission]) -> Copy {
         reason: title.clone(),
         title,
         message: String::new(),
-        input: None,
+        fields: Vec::new(),
         accept: "Allow".to_owned(),
         decline: Some("Don't allow".to_owned()),
     }
@@ -281,7 +303,7 @@ mod tests {
             default_text: "Ada".to_owned(),
         }
         .copy("a.example");
-        assert_eq!(prompt.input.as_deref(), Some("Ada"));
+        assert_eq!(prompt.fields, [Field::text("Ada")]);
         let leave = Dialog::BeforeUnload { is_reload: false }.copy("a.example");
         assert_eq!(leave.title, "Leave site?");
         assert_eq!(leave.accept, "Leave");

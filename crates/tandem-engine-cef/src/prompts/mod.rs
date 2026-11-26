@@ -31,8 +31,10 @@ use tandem_engine::{Attention, AttentionHook, PageOwner};
 use tandem_session::{SitePermissions, origin_of};
 
 mod handlers;
+mod requests;
 
 pub(crate) use handlers::{dialog_handler, permission_handler};
+pub(crate) use requests::{ask_login, ask_open_app};
 
 use crate::notify::NOTIFY_MESSAGE;
 use crate::site::{self, Dialog};
@@ -50,6 +52,18 @@ pub enum PromptKind {
     Dialog(Dialog),
     /// Site permissions. The page keeps running.
     Permission(Vec<SitePermission>),
+    /// An HTTP login. The page waits for it.
+    Login,
+    /// The page wants another app to open this URL, such as a `zoommtg:` link.
+    OpenApp(String),
+}
+
+impl PromptKind {
+    /// True when the page waits for the answer, so the prompt covers it.
+    #[must_use]
+    pub fn blocks_page(&self) -> bool {
+        matches!(self, Self::Dialog(_) | Self::Login)
+    }
 }
 
 /// A request the human must answer, attached to one tab.
@@ -165,16 +179,35 @@ enum Callback {
         denied: bool,
         save: Option<Save>,
     },
+    Login(AuthCallback),
+    OpenApp(String),
 }
 
 impl Callback {
-    /// Answers the page. `None` means the human never answered.
-    fn finish(self, answer: Option<(bool, &str)>) {
+    /// Answers the page. `None` means the human never answered. The strings are the
+    /// prompt's fields, in order.
+    fn finish(self, answer: Option<(bool, &[String])>) {
         let accepted = answer.is_some_and(|(ok, _)| ok);
+        let field = |i: usize| {
+            answer
+                .and_then(|(_, f)| f.get(i))
+                .map_or("", String::as_str)
+        };
         match self {
             Self::Dialog(callback) => {
-                let text = answer.map_or("", |(_, t)| t);
-                callback.cont(i32::from(accepted), Some(&CefString::from(text)));
+                callback.cont(i32::from(accepted), Some(&CefString::from(field(0))));
+            }
+            Self::Login(callback) if accepted => {
+                callback.cont(
+                    Some(&CefString::from(field(0))),
+                    Some(&CefString::from(field(1))),
+                );
+            }
+            Self::Login(callback) => callback.cancel(),
+            Self::OpenApp(url) => {
+                if accepted {
+                    requests::open_in_app(&url);
+                }
             }
             Self::Media {
                 callback,
@@ -233,9 +266,9 @@ impl std::fmt::Debug for Reply {
 }
 
 impl Reply {
-    /// Accepts or declines. `text` is the field's value for `prompt()`.
-    pub fn answer(self, accepted: bool, text: &str) {
-        complete(self.id, Some((accepted, text)));
+    /// Accepts or declines. `fields` holds what was typed in each field, in order.
+    pub fn answer(self, accepted: bool, fields: &[String]) {
+        complete(self.id, Some((accepted, fields)));
     }
 }
 
@@ -254,7 +287,7 @@ fn take(id: PromptId) -> Option<Callback> {
     entry.callback
 }
 
-fn complete(id: PromptId, answer: Option<(bool, &str)>) {
+fn complete(id: PromptId, answer: Option<(bool, &[String])>) {
     if let Some(callback) = take(id) {
         callback.finish(answer);
     }
