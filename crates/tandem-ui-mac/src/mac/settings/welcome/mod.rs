@@ -116,6 +116,11 @@ impl Welcome {
         self.window.makeKeyAndOrderFront(None);
     }
 
+    /// Closes the window without adding anything.
+    pub(super) fn close(&self) {
+        self.window.close();
+    }
+
     fn body(&self, step: WelcomeStep) -> Option<&NSView> {
         match step {
             WelcomeStep::Hello => None,

@@ -64,6 +64,14 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<N
     let app = submenu(mtm, &bar, "tandem");
     // No target: `showSettings:` travels the responder chain to the app delegate.
     app.addItem(&item(mtm, "Settings…", Some(sel!(showSettings:)), ",", cmd));
+    let none = NSEventModifierFlags::empty();
+    app.addItem(&item(
+        mtm,
+        "Welcome to tandem",
+        Some(sel!(showWelcome:)),
+        "",
+        none,
+    ));
     app.addItem(&NSMenuItem::separatorItem(mtm));
     app.addItem(&item(mtm, "Hide tandem", Some(sel!(hide:)), "h", cmd));
     app.addItem(&NSMenuItem::separatorItem(mtm));

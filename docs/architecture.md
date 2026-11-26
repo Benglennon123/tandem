@@ -187,7 +187,7 @@ The first launch opens a welcome window over the browser. `model::welcome` holds
 
 - Steps: a greeting, import, Essentials, search engine, default browser. Import, search and the default browser reuse the settings sections and share the settings window's `Prefs`, so a choice shows in Settings too.
 - Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window the human used last.
-- `settings.welcome.shown` is set when the window opens, so closing it early does not bring it back. Set it to `false` in `settings.json` to see the welcome again.
+- `settings.welcome.shown` is set when the window opens, so closing it early does not bring it back. The app menu's "Welcome to tandem" opens it again.
 - Titles use the display serif, the only place in the app it appears.
 
 ## Command bar
