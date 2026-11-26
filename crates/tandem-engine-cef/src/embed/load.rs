@@ -41,6 +41,24 @@ wrap_load_handler! {
             frame.source(Some(&mut visitor));
         }
 
+        fn on_load_start(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _transition_type: TransitionType,
+        ) {
+            let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
+                return;
+            };
+            // After a failed load Chromium commits its own error page. It is not a
+            // new page, so the app keeps showing why the load failed.
+            let url = CefString::from(&frame.url()).to_string();
+            if crate::requests::is_error_page(&url) {
+                return;
+            }
+            (self.events)(PageEvent::LoadStarted);
+        }
+
         fn on_load_error(
             &self,
             _browser: Option<&mut Browser>,

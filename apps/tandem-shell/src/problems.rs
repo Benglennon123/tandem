@@ -1,7 +1,7 @@
 //! Failed loads, broken certificates and crashed pages in the visible tabs.
 //!
 //! Each tab registers its view here when it is made. When its page reports a
-//! failure, a [`ProblemPage`] covers the view. The next load clears it. Everything
+//! failure, a [`ProblemPage`] covers the view. The next page to commit clears it. Everything
 //! runs on the main thread.
 
 use std::{cell::RefCell, collections::HashMap};
@@ -20,7 +20,6 @@ struct TabState {
     /// The page's last address, to reload after a crash.
     url: String,
     can_go_back: bool,
-    loading: bool,
     /// What the tab shows now, if anything.
     problem: Option<(PageProblem, ProblemPage)>,
 }
@@ -43,7 +42,6 @@ pub(crate) fn attach(tab: TabId, view: &NSView) {
                 browser: None,
                 url: String::new(),
                 can_go_back: false,
-                loading: false,
                 problem: None,
             },
         );
@@ -66,14 +64,17 @@ pub(crate) fn address_changed(tab: TabId, url: &str) {
     with_tab(tab, |t| t.url = url.to_owned());
 }
 
-/// Loading started or stopped. A new load clears whatever problem was shown.
-pub(crate) fn loading_changed(tab: TabId, loading: bool, can_go_back: bool) {
-    let cleared = with_tab(tab, |t| {
-        let started = loading && !t.loading;
-        t.loading = loading;
-        t.can_go_back = can_go_back;
-        if started { t.problem.take() } else { None }
-    });
+/// History changed, so Go back may now be offered or not.
+pub(crate) fn history_changed(tab: TabId, can_go_back: bool) {
+    with_tab(tab, |t| t.can_go_back = can_go_back);
+}
+
+/// A new page committed. It replaces whatever problem was shown.
+///
+/// Loading state is not enough: Chromium loads its own error page after a failure,
+/// which would clear the problem the moment it appeared.
+pub(crate) fn load_started(tab: TabId) {
+    let cleared = with_tab(tab, |t| t.problem.take()).flatten();
     drop(cleared);
 }
 
