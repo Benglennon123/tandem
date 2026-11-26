@@ -32,6 +32,7 @@ mod events;
 mod find;
 mod fullscreen;
 mod history;
+mod lights;
 mod multi;
 mod pill;
 mod rows;
@@ -77,8 +78,8 @@ use tandem_core::{Control, TabId};
 use super::content::ContentSource;
 use super::style::{
     self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, animate,
-    breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol, symbol_view,
-    text_width,
+    animate_then, breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol,
+    symbol_view, text_width,
 };
 use super::views::{
     EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
@@ -114,6 +115,8 @@ pub(crate) struct State {
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
+    /// The window's traffic lights, which slide with the sidebar.
+    lights: lights::Lights,
     /// Set when the window belongs to a multi-window coordinator.
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
@@ -286,15 +289,7 @@ impl State {
         self.shown_space = self.browser.active_space_index();
         self.save_session();
 
-        for button in [
-            NSWindowButton::CloseButton,
-            NSWindowButton::MiniaturizeButton,
-            NSWindowButton::ZoomButton,
-        ] {
-            if let Some(b) = self.ui.window.standardWindowButton(button) {
-                b.setHidden(!chrome.traffic_lights);
-            }
-        }
+        self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
         self.sync_find(&chrome);
         self.sync_command(&chrome);

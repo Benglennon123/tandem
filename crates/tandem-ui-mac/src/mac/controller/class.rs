@@ -126,6 +126,7 @@ impl ChromeController {
             find,
             downloads,
             fullscreen: None,
+            lights: lights::Lights::default(),
             link: None,
             requests: Vec::new(),
             ui,
