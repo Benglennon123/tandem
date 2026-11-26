@@ -83,6 +83,8 @@ pub struct Script {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Document {
     nodes: Vec<Node>,
+    /// `template` element to its detached contents fragment.
+    templates: Vec<(NodeId, NodeId)>,
 }
 
 impl Default for Document {
@@ -104,6 +106,7 @@ impl Document {
                 children: Vec::new(),
                 data: NodeData::Document,
             }],
+            templates: Vec::new(),
         }
     }
 
@@ -116,6 +119,31 @@ impl Document {
     /// Mutable lookup, for the parser.
     pub(crate) fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
         self.nodes.get_mut(id.0)
+    }
+
+    /// The contents fragment of a `template` element, if it has one.
+    #[must_use]
+    pub fn template_contents(&self, template: NodeId) -> Option<NodeId> {
+        self.templates
+            .iter()
+            .find(|(t, _)| *t == template)
+            .map(|&(_, f)| f)
+    }
+
+    /// The contents fragment of a `template` element, created empty if missing.
+    pub fn template_contents_or_create(&mut self, template: NodeId) -> NodeId {
+        if let Some(f) = self.template_contents(template) {
+            return f;
+        }
+        let f = self.create(NodeData::Fragment);
+        self.templates.push((template, f));
+        f
+    }
+
+    /// Records `fragment` as the contents of `template`. Used by the parser.
+    pub(crate) fn set_template_contents(&mut self, template: NodeId, fragment: NodeId) {
+        self.templates.retain(|(t, _)| *t != template);
+        self.templates.push((template, fragment));
     }
 
     /// Number of nodes in the arena, including the root and detached nodes.
@@ -275,6 +303,169 @@ impl Document {
         out.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
+    /// Whether `ancestor` is `id` or one of its ancestors.
+    #[must_use]
+    pub fn is_inclusive_ancestor(&self, ancestor: NodeId, id: NodeId) -> bool {
+        let mut next = Some(id);
+        while let Some(current) = next {
+            if current == ancestor {
+                return true;
+            }
+            next = self.get(current).and_then(|n| n.parent);
+        }
+        false
+    }
+
+    /// Sets an attribute on an element, replacing any old value. Does nothing for other
+    /// nodes or a missing ID.
+    pub fn set_attr(&mut self, id: NodeId, key: &str, value: &str) {
+        let Some(NodeData::Element { attrs, .. }) = self.get_mut(id).map(|n| &mut n.data) else {
+            return;
+        };
+        match attrs.iter_mut().find(|(k, _)| k == key) {
+            Some((_, v)) => value.clone_into(v),
+            None => attrs.push((key.to_owned(), value.to_owned())),
+        }
+    }
+
+    /// Removes an attribute from an element, if present.
+    pub fn remove_attr(&mut self, id: NodeId, key: &str) {
+        if let Some(NodeData::Element { attrs, .. }) = self.get_mut(id).map(|n| &mut n.data) {
+            attrs.retain(|(k, _)| k != key);
+        }
+    }
+
+    /// Replaces the data of a text or comment node. Does nothing for other nodes.
+    pub fn set_data(&mut self, id: NodeId, value: &str) {
+        if let Some(NodeData::Text(t) | NodeData::Comment(t)) =
+            self.get_mut(id).map(|n| &mut n.data)
+        {
+            value.clone_into(t);
+        }
+    }
+
+    /// Detaches every child of `id`. Does nothing for a missing ID.
+    pub fn clear_children(&mut self, id: NodeId) {
+        let Some(node) = self.get_mut(id) else { return };
+        let children = std::mem::take(&mut node.children);
+        for child in children {
+            if let Some(c) = self.get_mut(child) {
+                c.parent = None;
+            }
+        }
+    }
+
+    /// Copies the subtree at `id` in `other` into this document, detached, and returns the
+    /// new root's ID. Returns `None` if `id` is not in `other`.
+    pub fn import(&mut self, other: &Document, id: NodeId) -> Option<NodeId> {
+        let node = other.get(id)?;
+        let copy = self.create(node.data.clone());
+        for &child in &node.children {
+            if let Some(c) = self.import(other, child) {
+                self.append_child(copy, c);
+            }
+        }
+        Some(copy)
+    }
+
+    /// Copies the subtree at `id`, detached, and returns the copy's ID.
+    pub fn clone_node(&mut self, id: NodeId, deep: bool) -> Option<NodeId> {
+        let node = self.get(id)?.clone();
+        let copy = self.create(node.data);
+        if deep {
+            for child in node.children {
+                if let Some(c) = self.clone_node(child, true) {
+                    self.append_child(copy, c);
+                }
+            }
+        }
+        Some(copy)
+    }
+
+    /// The raw text of a subtree, as the DOM `textContent` returns it.
+    #[must_use]
+    pub fn raw_text(&self, id: NodeId) -> String {
+        let mut out = String::new();
+        for node in self.descendants(id) {
+            if let Some(NodeData::Text(t)) = self.get(node).map(|n| &n.data) {
+                out.push_str(t);
+            }
+        }
+        out
+    }
+
+    /// Serializes the children of `id` as HTML, like `innerHTML`.
+    #[must_use]
+    pub fn inner_html(&self, id: NodeId) -> String {
+        let mut out = String::new();
+        if let Some(node) = self.get(id) {
+            for &child in &node.children {
+                self.serialize(child, &mut out);
+            }
+        }
+        out
+    }
+
+    /// Serializes `id` and its subtree as HTML, like `outerHTML`.
+    #[must_use]
+    pub fn outer_html(&self, id: NodeId) -> String {
+        let mut out = String::new();
+        self.serialize(id, &mut out);
+        out
+    }
+
+    fn serialize(&self, id: NodeId, out: &mut String) {
+        let Some(node) = self.get(id) else { return };
+        match &node.data {
+            NodeData::Document | NodeData::Fragment => {
+                for &child in &node.children {
+                    self.serialize(child, out);
+                }
+            }
+            NodeData::Text(t) => {
+                let raw = node
+                    .parent
+                    .and_then(|p| self.get(p))
+                    .and_then(Node::tag)
+                    .is_some_and(|t| RAW_TEXT.contains(&t));
+                if raw {
+                    out.push_str(t);
+                } else {
+                    escape(t, false, out);
+                }
+            }
+            NodeData::Comment(t) => {
+                out.push_str("<!--");
+                out.push_str(t);
+                out.push_str("-->");
+            }
+            NodeData::Element { name, attrs } => {
+                out.push('<');
+                out.push_str(name);
+                for (k, v) in attrs {
+                    out.push(' ');
+                    out.push_str(k);
+                    out.push_str("=\"");
+                    escape(v, true, out);
+                    out.push('"');
+                }
+                out.push('>');
+                if VOID.contains(&name.as_str()) {
+                    return;
+                }
+                if let Some(contents) = self.template_contents(id) {
+                    self.serialize(contents, out);
+                }
+                for &child in &node.children {
+                    self.serialize(child, out);
+                }
+                out.push_str("</");
+                out.push_str(name);
+                out.push('>');
+            }
+        }
+    }
+
     fn collect_text(&self, id: NodeId, out: &mut String) {
         let Some(node) = self.get(id) else { return };
         if let NodeData::Text(t) = &node.data {
@@ -283,6 +474,37 @@ impl Document {
         }
         for &child in &node.children {
             self.collect_text(child, out);
+        }
+    }
+}
+
+/// Elements with no end tag.
+const VOID: &[&str] = &[
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
+
+/// Elements whose text is serialized without escaping.
+const RAW_TEXT: &[&str] = &[
+    "style",
+    "script",
+    "xmp",
+    "iframe",
+    "noembed",
+    "noframes",
+    "plaintext",
+];
+
+/// Escapes text or an attribute value for HTML serialization.
+fn escape(text: &str, attr: bool, out: &mut String) {
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '\u{a0}' => out.push_str("&nbsp;"),
+            '"' if attr => out.push_str("&quot;"),
+            '<' if !attr => out.push_str("&lt;"),
+            '>' if !attr => out.push_str("&gt;"),
+            c => out.push(c),
         }
     }
 }
@@ -324,6 +546,33 @@ mod tests {
         doc.detach(b);
         assert_eq!(doc.get(b).unwrap().parent, None);
         assert_eq!(tags(&doc, c), ["a"]);
+    }
+
+    #[test]
+    fn attributes_clone_and_serialize() {
+        let mut doc = Document::new();
+        let div = doc.append_element(Document::ROOT, "div", &[("id", "a")]);
+        doc.set_attr(div, "id", "b");
+        doc.set_attr(div, "title", "x\"y");
+        doc.append_text(div, "1 < 2 & 3");
+        doc.append_element(div, "br", &[]);
+        let script = doc.append_element(div, "script", &[]);
+        doc.append_text(script, "a < b");
+        assert_eq!(
+            doc.outer_html(div),
+            "<div id=\"b\" title=\"x&quot;y\">1 &lt; 2 &amp; 3<br><script>a < b</script></div>"
+        );
+        doc.remove_attr(div, "title");
+        let copy = doc.clone_node(div, true).unwrap();
+        assert_eq!(doc.get(copy).unwrap().parent, None);
+        assert_eq!(doc.inner_html(copy), doc.inner_html(div));
+        assert_eq!(doc.raw_text(div), "1 < 2 & 3a < b");
+        assert!(doc.is_inclusive_ancestor(Document::ROOT, script));
+        assert!(!doc.is_inclusive_ancestor(script, div));
+
+        doc.clear_children(div);
+        assert!(doc.get(div).unwrap().children.is_empty());
+        assert_eq!(doc.get(script).unwrap().parent, None);
     }
 
     #[test]

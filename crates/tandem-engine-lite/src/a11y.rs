@@ -70,6 +70,22 @@ fn name_for(doc: &Document, id: NodeId, role: &str) -> Option<String> {
     node.attr("placeholder").map(str::to_owned)
 }
 
+/// Whether an inline `style` sets `display: none` or `visibility: hidden`.
+///
+/// There is no CSS engine, so only inline styles count. Scripts often hide things this way.
+fn style_hides(style: Option<&str>) -> bool {
+    let Some(style) = style else { return false };
+    style.split(';').any(|decl| {
+        let Some((prop, value)) = decl.split_once(':') else {
+            return false;
+        };
+        let prop = prop.trim().to_ascii_lowercase();
+        let value = value.trim().to_ascii_lowercase();
+        let value = value.trim_end_matches("!important").trim();
+        (prop == "display" && value == "none") || (prop == "visibility" && value == "hidden")
+    })
+}
+
 fn walk_children(doc: &Document, id: NodeId, out: &mut Vec<AxNode>) {
     let Some(node) = doc.get(id) else { return };
     for &child in &node.children {
@@ -91,7 +107,11 @@ fn walk(doc: &Document, id: NodeId, out: &mut Vec<AxNode>) {
             }
         }
         NodeData::Element { name, .. } => {
-            if HIDDEN.contains(&name.as_str()) || node.attr("aria-hidden") == Some("true") {
+            if HIDDEN.contains(&name.as_str())
+                || node.attr("aria-hidden") == Some("true")
+                || node.attr("hidden").is_some()
+                || style_hides(node.attr("style"))
+            {
                 return;
             }
             match role_for(doc, id) {
@@ -129,6 +149,10 @@ mod tests {
         doc.append_text(a, "Help");
         doc.append_element(div, "input", &[("type", "text"), ("aria-label", "Email")]);
         doc.append_element(div, "div", &[("aria-hidden", "true")]);
+        let hidden = doc.append_element(div, "button", &[("hidden", "")]);
+        doc.append_text(hidden, "Hidden");
+        let styled = doc.append_element(div, "button", &[("style", "color: red; display:none")]);
+        doc.append_text(styled, "Styled");
 
         let tree = build(&doc);
         let roles: Vec<_> = tree.root.children.iter().map(|n| n.role.as_str()).collect();
