@@ -41,6 +41,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
+| `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandemd` | Headless daemon for development and CI: broker, light engine, MCP socket. Not shipped. |
@@ -230,6 +231,18 @@ Pages ask for the camera, microphone, screen, location, notifications or clipboa
 5. The human answers. Permission answers are saved for the origin. The tab goes back to the agent, unless the human took over in the meantime.
 
 Web notifications from allowed origins go to the macOS notification center.
+
+## Passkey flow
+
+Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md).
+
+1. A page in a chrome tab calls `navigator.credentials.create` or `get` with `publicKey`.
+2. A renderer shim sends the options to the browser process. The browser adds the frame's URL itself.
+3. The shell refuses if an agent controls the tab. The agent calls `request_human` instead.
+4. `tandem-passkeys` checks the origin and RP ID, then runs the request in the system passkey sheet.
+5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
+
+It is on only in builds signed with Apple's browser passkey entitlement. tandem cannot read or fill iCloud Keychain passwords. Apple offers no public API for that.
 
 ## Escalation flow
 

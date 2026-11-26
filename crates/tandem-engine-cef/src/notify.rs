@@ -75,12 +75,44 @@ wrap_render_process_handler! {
     struct NotifyRenderHandler;
 
     impl RenderProcessHandler {
-        fn on_context_created(
+        fn on_browser_created(
+            &self,
+            browser: Option<&mut Browser>,
+            extra_info: Option<&mut DictionaryValue>,
+        ) {
+            crate::passkeys::renderer::on_browser_created(browser.as_deref(), extra_info.as_deref());
+        }
+
+        fn on_browser_destroyed(&self, browser: Option<&mut Browser>) {
+            crate::passkeys::renderer::on_browser_destroyed(browser.as_deref());
+        }
+
+        fn on_context_released(
             &self,
             _browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             context: Option<&mut V8Context>,
         ) {
+            crate::passkeys::renderer::on_context_released(context.as_deref());
+        }
+
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(crate::passkeys::renderer::on_process_message(message.as_deref()))
+        }
+
+        fn on_context_created(
+            &self,
+            browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            context: Option<&mut V8Context>,
+        ) {
+            crate::passkeys::renderer::on_context_created(browser.as_deref(), context.as_deref());
             let Some(context) = context else {
                 return;
             };

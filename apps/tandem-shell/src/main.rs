@@ -29,6 +29,8 @@ mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page_tools;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod passkeys;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
@@ -92,6 +94,7 @@ fn run() -> anyhow::Result<()> {
         );
         // CEF calls this on its UI thread, which is the main thread on macOS.
         prompts::install();
+        passkeys::install();
         if let Err(error) = chrome::open(
             given.as_ref().map(url::Url::as_str),
             DEFAULT_URL,
