@@ -94,6 +94,10 @@ pub(crate) fn is_quitting() -> bool {
 }
 
 /// One Chromium browser drawn inside an app view. Closes on drop.
+///
+/// CEF finishes closing, and calls `on_before_close`, only when the view it added
+/// to the parent is freed. So the app must also let go of the parent view: take it
+/// out of its window and drop every reference to it.
 pub struct EmbeddedBrowser {
     browser: Browser,
 }
