@@ -7,6 +7,7 @@ wrap_client! {
         events: PageEvents,
         favicon: FaviconRequest,
         audible: PageAudio,
+        slot: Slot<LiveBrowser>,
     }
 
     impl Client {
@@ -19,7 +20,10 @@ wrap_client! {
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
-            Some(EmbedLifeSpanHandler::new(self.events.clone()))
+            Some(EmbedLifeSpanHandler::new(
+                self.events.clone(),
+                self.slot.clone(),
+            ))
         }
 
         fn download_handler(&self) -> Option<DownloadHandler> {

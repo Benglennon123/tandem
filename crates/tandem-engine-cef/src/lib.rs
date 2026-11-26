@@ -30,6 +30,7 @@ use tandem_core::{AxTree, EngineKind, SessionId};
 use tandem_engine::{EngineBackend, EngineError, Page, PageOwner};
 use url::Url;
 
+mod browser_slot;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 pub mod download;
