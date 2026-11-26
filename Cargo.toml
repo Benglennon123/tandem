@@ -21,6 +21,8 @@ tandem-engine-cef = { path = "crates/tandem-engine-cef" }
 tandem-session = { path = "crates/tandem-session" }
 tandem-mcp = { path = "crates/tandem-mcp" }
 tandem-ui-mac = { path = "crates/tandem-ui-mac" }
+tandem-settings = { path = "crates/tandem-settings" }
+tandem-import = { path = "crates/tandem-import" }
 
 # Errors and logging.
 anyhow = "1.0.105"
@@ -42,6 +44,10 @@ uuid = { version = "1.29.3", features = ["v4", "serde"] }
 # Session.
 cookie = "0.18.3"
 psl = "2.1.263"
+
+# Import from other browsers. rusqlite links the SQLite that ships with macOS.
+plist = "1.10.4"
+rusqlite = "0.42.0"
 
 # Testing.
 tempfile = "3.27.0"

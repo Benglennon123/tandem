@@ -1,0 +1,103 @@
+//! The application delegate: URLs from other apps and the Settings menu item.
+//!
+//! When tandem is the default browser, macOS sends links clicked elsewhere to
+//! `application:openURLs:`. HTML files opened from Finder arrive the same way as
+//! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
+//! chain, which ends here.
+
+use std::cell::RefCell;
+
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2_app_kit::{NSApplication, NSApplicationDelegate};
+use objc2_foundation::{NSArray, NSObject, NSURL};
+
+/// What the app does when macOS or the menu bar asks.
+pub struct AppHooks {
+    /// Open each URL in a new tab.
+    pub open_urls: Box<dyn Fn(Vec<String>)>,
+    /// Show the settings window.
+    pub show_settings: Box<dyn Fn()>,
+}
+
+/// Instance variables of [`AppDelegate`].
+struct AppDelegateIvars {
+    hooks: AppHooks,
+}
+
+define_class!(
+    // SAFETY: NSObject may be subclassed. Methods match the AppKit delegate and action
+    // signatures, and the class is main thread only.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "TandemAppDelegate"]
+    #[ivars = AppDelegateIvars]
+    struct AppDelegate;
+
+    impl AppDelegate {
+        #[unsafe(method(showSettings:))]
+        fn show_settings(&self, _sender: Option<&AnyObject>) {
+            (self.ivars().hooks.show_settings)();
+        }
+    }
+
+    unsafe impl NSObjectProtocol for AppDelegate {}
+
+    unsafe impl NSApplicationDelegate for AppDelegate {
+        #[unsafe(method(application:openURLs:))]
+        fn open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
+            let urls: Vec<String> = urls
+                .iter()
+                .filter_map(|url| url.absoluteString())
+                .map(|s| s.to_string())
+                .filter(|s| is_openable(s))
+                .collect();
+            tracing::info!(count = urls.len(), "opening urls from another app");
+            if !urls.is_empty() {
+                (self.ivars().hooks.open_urls)(urls);
+            }
+        }
+    }
+);
+
+thread_local! {
+    /// `NSApplication` holds its delegate weakly. This keeps ours alive.
+    static DELEGATE: RefCell<Option<Retained<AppDelegate>>> = const { RefCell::new(None) };
+}
+
+/// Schemes tandem opens when another app hands it a URL.
+fn is_openable(url: &str) -> bool {
+    ["http://", "https://", "file://"]
+        .iter()
+        .any(|scheme| url.starts_with(scheme))
+}
+
+/// Makes tandem's delegate the app's delegate. Call once, on the main thread, as early
+/// as possible: URLs that arrive before this are lost.
+pub fn install_app_delegate(mtm: MainThreadMarker, hooks: AppHooks) {
+    let app = NSApplication::sharedApplication(mtm);
+    if let Some(previous) = app.delegate() {
+        let previous: &AnyObject = previous.as_ref();
+        tracing::warn!(class = %previous.class().name().to_string_lossy(), "replacing an existing app delegate");
+    }
+    let delegate = AppDelegate::alloc(mtm).set_ivars(AppDelegateIvars { hooks });
+    // SAFETY: init is NSObject's designated initializer.
+    let delegate: Retained<AppDelegate> = unsafe { msg_send![super(delegate), init] };
+    app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    DELEGATE.with(|d| *d.borrow_mut() = Some(delegate));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_web_and_file_urls_open() {
+        assert!(is_openable("https://example.com/"));
+        assert!(is_openable("http://localhost:3000/"));
+        assert!(is_openable("file:///Users/me/page.html"));
+        assert!(!is_openable("javascript:alert(1)"));
+        assert!(!is_openable("x-apple.systempreferences:"));
+    }
+}

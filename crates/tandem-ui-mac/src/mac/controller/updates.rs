@@ -51,6 +51,16 @@ impl State {
         }
     }
 
+    /// Sets the command bar's search engine.
+    pub(crate) fn set_search_engine(&mut self, engine: tandem_settings::SearchEngine) {
+        self.command.set_search_engine(engine);
+    }
+
+    /// The search URL for `query` with the chosen engine.
+    pub(crate) fn search_url(&self, query: &str) -> String {
+        self.command.search_engine().search_url(query.trim())
+    }
+
     /// Replaces the command bar's input, as if typed.
     pub(crate) fn set_command_query(&mut self, query: &str) {
         if self.command.is_open() {

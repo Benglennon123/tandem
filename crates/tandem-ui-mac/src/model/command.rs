@@ -4,7 +4,8 @@ use tandem_core::TabId;
 
 use super::browser::Browser;
 use super::fuzzy::fuzzy_match;
-use super::input::{InputKind, interpret};
+use super::input::{InputKind, interpret_with};
+use tandem_settings::SearchEngine;
 
 /// Most results shown at once.
 pub const MAX_ITEMS: usize = 8;
@@ -63,6 +64,7 @@ pub struct CommandBar {
     query: String,
     items: Vec<CommandItem>,
     selected: usize,
+    search: SearchEngine,
 }
 
 impl CommandBar {
@@ -78,9 +80,24 @@ impl CommandBar {
         self.set_query(query, browser);
     }
 
-    /// Closes the bar and clears it.
+    /// Closes the bar and clears it. The search engine stays.
     pub fn close(&mut self) {
-        *self = Self::default();
+        let search = std::mem::take(&mut self.search);
+        *self = Self {
+            search,
+            ..Self::default()
+        };
+    }
+
+    /// Sets where typed text that is not a URL is searched.
+    pub fn set_search_engine(&mut self, engine: SearchEngine) {
+        self.search = engine;
+    }
+
+    /// Where typed text that is not a URL is searched.
+    #[must_use]
+    pub fn search_engine(&self) -> &SearchEngine {
+        &self.search
     }
 
     /// True while the bar is showing.
@@ -117,7 +134,7 @@ impl CommandBar {
     pub fn set_query(&mut self, query: impl Into<String>, browser: &Browser) {
         self.query = query.into();
         self.items = match self.mode {
-            Some(mode) => results(mode, &self.query, browser),
+            Some(mode) => results(mode, &self.query, browser, &self.search),
             None => Vec::new(),
         };
         self.selected = 0;
@@ -154,7 +171,12 @@ impl CommandBar {
     }
 }
 
-fn results(mode: CommandMode, query: &str, browser: &Browser) -> Vec<CommandItem> {
+fn results(
+    mode: CommandMode,
+    query: &str,
+    browser: &Browser,
+    search: &SearchEngine,
+) -> Vec<CommandItem> {
     let q = query.trim();
     let current = match mode {
         CommandMode::EditUrl(tab) => Some(tab),
@@ -173,7 +195,7 @@ fn results(mode: CommandMode, query: &str, browser: &Browser) -> Vec<CommandItem
             .collect();
     }
 
-    let typed = interpret(q);
+    let typed = interpret_with(q, search);
     let typed_item = match typed.kind {
         InputKind::Url => CommandItem {
             action: CommandAction::Open(typed.url.clone()),
@@ -189,7 +211,10 @@ fn results(mode: CommandMode, query: &str, browser: &Browser) -> Vec<CommandItem
         InputKind::Search => CommandItem {
             action: CommandAction::Open(typed.url.clone()),
             title: q.to_owned(),
-            subtitle: "Search the web".to_owned(),
+            subtitle: match search {
+                SearchEngine::Custom { .. } => "Search the web".to_owned(),
+                engine => format!("Search with {}", engine.name()),
+            },
             hint: "Search",
         },
     };
@@ -311,6 +336,28 @@ mod tests {
         bar.open(CommandMode::NewTab, &b);
         bar.set_query("gb", &b);
         assert_eq!(bar.items()[0].hint, "Search");
+    }
+
+    #[test]
+    fn search_uses_the_chosen_engine_and_survives_close() {
+        let (b, _, _) = sample();
+        let mut bar = CommandBar::default();
+        bar.set_search_engine(SearchEngine::DuckDuckGo);
+        bar.open(CommandMode::NewTab, &b);
+        bar.close();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("calm browser", &b);
+        let search = bar.items().iter().find(|i| i.hint == "Search");
+        assert_eq!(
+            search.map(|i| i.subtitle.as_str()),
+            Some("Search with DuckDuckGo")
+        );
+        assert_eq!(
+            bar.choose(),
+            Some(CommandOutcome::OpenNewTab(
+                "https://duckduckgo.com/?q=calm+browser".to_owned()
+            ))
+        );
     }
 
     #[test]

@@ -11,9 +11,12 @@
 // Each `unsafe` block says why it is sound.
 #![allow(unsafe_code)]
 
+mod app_delegate;
 mod content;
 mod controller;
+mod main_queue;
 mod menu;
+mod settings;
 mod style;
 mod views;
 mod zoom_badge;
@@ -26,8 +29,10 @@ use objc2_app_kit::{
 };
 use tandem_core::{Control, TabId};
 
+pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
+pub use self::settings::SettingsWindow;
 pub use self::zoom_badge::ZoomBadge;
 use crate::model::{Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar};
 use crate::store::SessionStore;
@@ -152,6 +157,19 @@ impl BrowserChrome {
     /// Types into the open command bar, replacing its input.
     pub fn set_command_query(&self, query: &str) {
         self.controller.with_state(|s| s.set_command_query(query));
+    }
+
+    /// Sets where the command bar sends text that is not a URL.
+    pub fn set_search_engine(&self, engine: tandem_settings::SearchEngine) {
+        self.controller.with_state(|s| s.set_search_engine(engine));
+    }
+
+    /// The URL that searches for `query` with the chosen engine.
+    #[must_use]
+    pub fn search_url(&self, query: &str) -> String {
+        self.controller
+            .with_state(|s| s.search_url(query))
+            .unwrap_or_else(|| crate::model::input::search_url(query))
     }
 
     /// Forces light or dark mode for the window. `None` follows the system.
