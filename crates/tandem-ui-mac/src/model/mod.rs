@@ -5,6 +5,7 @@
 
 pub mod browser;
 pub mod command;
+pub mod downloads;
 pub mod find;
 pub mod fuzzy;
 pub mod input;
@@ -18,6 +19,7 @@ pub mod takeover;
 
 pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab, TabAudio};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
+pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};
 pub use find::{FindCount, FindRequest, Finds, TabFind};
 pub use keys::{Command, Shortcut};
 pub use saved::SavedSession;

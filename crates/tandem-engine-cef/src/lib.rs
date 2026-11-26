@@ -10,7 +10,8 @@
 //! - [`CefPage::navigate`] loads a URL and waits until loading stops,
 //! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome,
 //! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window,
-//! - [`media`] watches whether a visible page plays sound.
+//! - [`media`] watches whether a visible page plays sound,
+//! - `embed::download` (macOS) saves downloads to `~/Downloads`, named by [`download`].
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -24,6 +25,7 @@ use tandem_core::{AxTree, EngineKind, SessionId};
 use tandem_engine::{EngineBackend, EngineError, Page};
 use url::Url;
 
+pub mod download;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
 pub mod favicon;
