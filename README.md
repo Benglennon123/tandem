@@ -37,6 +37,8 @@ Load a real page in the agent engine, run its JS through V8, return an accessibi
 
 ## Dev
 
+Setting up a new Mac: see [docs/setup.md](docs/setup.md).
+
 Needs stable Rust. [just](https://github.com/casey/just) is optional.
 
 ```sh
