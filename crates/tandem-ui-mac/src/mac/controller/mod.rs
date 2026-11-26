@@ -68,8 +68,8 @@ use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSControl, NSControlSize,
     NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling, NSImageView,
     NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate,
-    NSTextView, NSView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask,
-    NSWindowTitleVisibility,
+    NSTextView, NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindow, NSWindowButton,
+    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSData, NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_core::{Control, TabId};
@@ -257,7 +257,12 @@ impl State {
         };
 
         let bounds = self.ui.root.bounds().size;
-        let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
+        let chrome = layout::chrome_layout(
+            bounds.width,
+            bounds.height,
+            &self.sidebar,
+            self.window_fullscreen(),
+        );
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.

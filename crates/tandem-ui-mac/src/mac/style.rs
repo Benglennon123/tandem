@@ -25,7 +25,7 @@ use crate::model::layout::Rect;
 use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
 
 /// Collapsing or expanding the sidebar. A `layout` motion.
-pub(crate) const COMPACT_DURATION: f64 = 0.34;
+pub(crate) const COMPACT_DURATION: f64 = motion::LAYOUT_MIN;
 /// The sidebar peeking in or out. A `layout` motion.
 pub(crate) const PEEK_DURATION: f64 = motion::LAYOUT_MIN;
 /// Sliding between spaces. A `layout` motion.
