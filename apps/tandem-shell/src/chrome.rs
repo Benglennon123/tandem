@@ -33,7 +33,7 @@ use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
 
-use crate::{page_tools, passkeys};
+use crate::{page_tools, passkeys, problems};
 
 /// Name of the first space in a new profile.
 const FIRST_SPACE: &str = "Personal";
@@ -251,6 +251,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Address(url) => {
                     chrome.set_tab_url(tab, &url);
                     page_tools::address_changed(tab, &url);
+                    problems::address_changed(tab, &url);
                 }
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::FindResult { active, total } => {
@@ -267,18 +268,24 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Search(text) => {
                     chrome.open_tab(&chrome.search_url(&text));
                 }
+                PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
+                PageEvent::Crashed => problems::crashed(tab),
+                PageEvent::LoadStarted => problems::load_started(tab),
                 PageEvent::Loading {
                     loading,
                     can_go_back,
                     can_go_forward,
-                } => chrome.set_tab_nav(
-                    tab,
-                    NavState {
-                        loading,
-                        can_go_back,
-                        can_go_forward,
-                    },
-                ),
+                } => {
+                    problems::history_changed(tab, can_go_back);
+                    chrome.set_tab_nav(
+                        tab,
+                        NavState {
+                            loading,
+                            can_go_back,
+                            can_go_forward,
+                        },
+                    );
+                }
             });
         });
     })
@@ -398,9 +405,11 @@ impl ContentSource for CefContent {
         ) {
             Some(page) => {
                 page_tools::attach(tab.id, &view, mtm);
+                problems::attach(tab.id, &view);
                 let id = tab.id;
                 page.with_live(move |live| {
                     page_tools::set_tools(id, live.tools());
+                    problems::set_browser(id, live.clone());
                     passkeys::track(live.id(), id);
                 });
                 self.pages.borrow_mut().insert(tab.id, page);
@@ -418,6 +427,7 @@ impl ContentSource for CefContent {
     fn tab_closed(&mut self, tab: TabId) {
         lock(&self.shown).remove(&tab);
         page_tools::detach(tab);
+        problems::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);

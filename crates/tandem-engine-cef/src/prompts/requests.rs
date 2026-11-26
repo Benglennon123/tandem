@@ -1,0 +1,73 @@
+//! Prompts the request handler raises: HTTP logins and links to other apps.
+
+use cef::*;
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSString, NSURL};
+
+use super::{Callback, NewPrompt, PromptKind, installed, present};
+use crate::{requests, site};
+
+/// Asks the human to sign in for an HTTP login. Returns false if no host can ask,
+/// so CEF cancels the request rather than wait forever.
+pub(crate) fn ask_login(
+    browser: &Browser,
+    host: &str,
+    realm: &str,
+    is_proxy: bool,
+    callback: &AuthCallback,
+) -> bool {
+    let Some(installed) = installed() else {
+        return false;
+    };
+    present(
+        &installed,
+        NewPrompt {
+            copy: requests::login_copy(host, realm, is_proxy),
+            kind: PromptKind::Login,
+            browser: browser.clone(),
+            callback: Callback::Login(callback.clone()),
+            cef_prompt: None,
+            owner: None,
+        },
+    );
+    true
+}
+
+/// Opens `url` in its app, at once for a clicked mail or phone link, otherwise once
+/// the human says yes.
+pub(crate) fn ask_open_app(browser: &Browser, url: &str, scheme: &str, user_gesture: bool) {
+    if requests::opens_without_asking(scheme, user_gesture) {
+        open_in_app(url);
+        return;
+    }
+    let Some(installed) = installed() else {
+        tracing::info!(scheme, "app link dropped. no prompt host");
+        return;
+    };
+    let page = browser
+        .main_frame()
+        .map(|f| CefString::from(&f.url()).to_string())
+        .unwrap_or_default();
+    present(
+        &installed,
+        NewPrompt {
+            copy: requests::open_app_copy(&site::display_host(&page), scheme),
+            kind: PromptKind::OpenApp(url.to_owned()),
+            browser: browser.clone(),
+            callback: Callback::OpenApp(url.to_owned()),
+            cef_prompt: None,
+            owner: None,
+        },
+    );
+}
+
+/// Hands a URL to the app macOS has for its scheme.
+pub(super) fn open_in_app(url: &str) {
+    let Some(link) = NSURL::URLWithString(&NSString::from_str(url)) else {
+        tracing::warn!("app link is not a valid URL");
+        return;
+    };
+    if !NSWorkspace::sharedWorkspace().openURL(&link) {
+        tracing::info!("no app opens this link");
+    }
+}
