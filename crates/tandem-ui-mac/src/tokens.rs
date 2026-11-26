@@ -80,10 +80,12 @@ pub enum Color {
     /// Raised surfaces: command bar, menus, cards, the page sheet, and a page before
     /// it first paints.
     Sheet,
-    /// Hover and selected rows.
+    /// Hover rows and controls. Selected rows are sheet.
     Wash,
     /// Hairlines and dividers.
     Rule,
+    /// The recessed agent tray in the sidebar. A step below paper.
+    Tray,
     /// Primary text and icons.
     Ink,
     /// Secondary text.
@@ -103,17 +105,18 @@ impl Color {
     #[must_use]
     pub const fn pair(self) -> Pair {
         match self {
-            Self::Paper => pair(0xF4F1EA, 0x1C1B19),
-            Self::PrivatePaper => pair(0xE6E1D6, 0x151412),
-            Self::Sheet => pair(0xFBFAF6, 0x252421),
-            Self::Wash => pair(0xECE8DF, 0x2D2B28),
-            Self::Rule => pair(0xE2DDD2, 0x36342F),
-            Self::Ink => pair(0x22201C, 0xECE8DF),
-            Self::Ink2 => pair(0x6B665D, 0xA39E94),
-            Self::Ink3 => pair(0xA09A8E, 0x6F6A62),
+            Self::Paper => pair(0xF4F1EA, 0x1A1917),
+            Self::PrivatePaper => pair(0xE6E1D6, 0x121110),
+            Self::Sheet => pair(0xFBFAF6, 0x2B2A26),
+            Self::Wash => pair(0xECE8DF, 0x252420),
+            Self::Rule => pair(0xE2DDD2, 0x3A3833),
+            Self::Tray => pair(0xECE8DF, 0x131210),
+            Self::Ink => pair(0x22201C, 0xF2EEE6),
+            Self::Ink2 => pair(0x6B665D, 0xB4AFA5),
+            Self::Ink3 => pair(0xA09A8E, 0x7E786F),
             Self::Accent => AGENT_ACCENT.pair(),
-            Self::NeedsYou => pair(0xB7791F, 0xE3A857),
-            Self::Danger => pair(0xB4443A, 0xE58C82),
+            Self::NeedsYou => pair(0xB7791F, 0xF6B95A),
+            Self::Danger => pair(0xB4443A, 0xF59A90),
         }
     }
 }
@@ -147,11 +150,11 @@ impl Accent {
     #[must_use]
     pub const fn pair(self) -> Pair {
         match self {
-            Self::InkBlue => pair(0x3A5BB8, 0x8FA7EC),
-            Self::Graphite => pair(0x55524C, 0xB9B4AA),
-            Self::Moss => pair(0x4E7A4B, 0x93BF8C),
-            Self::Clay => pair(0xB05F3E, 0xE39A78),
-            Self::Plum => pair(0x7A4E8C, 0xC49AD6),
+            Self::InkBlue => pair(0x3A5BB8, 0xA4B9FF),
+            Self::Graphite => pair(0x55524C, 0xC8C3B9),
+            Self::Moss => pair(0x4E7A4B, 0xA3D69B),
+            Self::Clay => pair(0xB05F3E, 0xF4A783),
+            Self::Plum => pair(0x7A4E8C, 0xD6A9EC),
         }
     }
 }

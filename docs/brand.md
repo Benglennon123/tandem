@@ -53,7 +53,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | --- | --- | --- |
 | `paper` | `#F4F1EA` | Window and sidebar background |
 | `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards, the page sheet, a page before it paints |
-| `wash` | `#ECE8DF` | Hover and selected rows |
+| `wash` | `#ECE8DF` | Hover rows and controls |
 | `rule` | `#E2DDD2` | Hairlines and dividers |
 | `ink` | `#22201C` | Primary text and icons |
 | `ink-2` | `#6B665D` | Secondary text |
@@ -63,15 +63,23 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `paper` | `#1C1B19` | Window and sidebar background |
-| `sheet` | `#252421` | Raised surfaces, the page sheet, a page before it paints |
-| `wash` | `#2D2B28` | Hover and selected rows |
-| `rule` | `#36342F` | Hairlines and dividers |
-| `ink` | `#ECE8DF` | Primary text and icons |
-| `ink-2` | `#A39E94` | Secondary text |
-| `ink-3` | `#6F6A62` | Placeholders, disabled, hints |
+| `paper` | `#1A1917` | Window and sidebar background |
+| `sheet` | `#2B2A26` | Raised surfaces, the page sheet, a page before it paints |
+| `wash` | `#252420` | Hover rows and controls |
+| `rule` | `#3A3833` | Hairlines and dividers |
+| `ink` | `#F2EEE6` | Primary text and icons |
+| `ink-2` | `#B4AFA5` | Secondary text |
+| `ink-3` | `#7E786F` | Placeholders, disabled, hints |
 
 Dark mode is warm charcoal, never pure black. Light mode is warm paper, never pure white.
+
+In dark mode the steps run paper, wash, sheet from deep to light, with clear room between them, so hover stays below the active tab and the page lifts off the desk. The accent and status colors in dark mode are bright enough to catch the eye on charcoal.
+
+### Surfaces in the sidebar
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `tray` | `#ECE8DF` | `#131210` | The recessed panel that holds agent tabs. A step below paper in both themes |
 
 ### Agent accent
 
@@ -79,18 +87,18 @@ The accent marks agent activity and nothing else: the working dot, the agent tab
 
 | Accent | Light | Dark |
 | --- | --- | --- |
-| Ink blue (default) | `#3A5BB8` | `#8FA7EC` |
-| Graphite | `#55524C` | `#B9B4AA` |
-| Moss | `#4E7A4B` | `#93BF8C` |
-| Clay | `#B05F3E` | `#E39A78` |
-| Plum | `#7A4E8C` | `#C49AD6` |
+| Ink blue (default) | `#3A5BB8` | `#A4B9FF` |
+| Graphite | `#55524C` | `#C8C3B9` |
+| Moss | `#4E7A4B` | `#A3D69B` |
+| Clay | `#B05F3E` | `#F4A783` |
+| Plum | `#7A4E8C` | `#D6A9EC` |
 
 ### Status
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `needs-you` | `#B7791F` | `#E3A857` | An agent is waiting for you |
-| `danger` | `#B4443A` | `#E58C82` | Errors and destructive actions |
+| `needs-you` | `#B7791F` | `#F6B95A` | An agent is waiting for you |
+| `danger` | `#B4443A` | `#F59A90` | Errors and destructive actions |
 
 Status colors appear as a dot or a short label. Never as a filled background.
 
@@ -162,17 +170,32 @@ Tab handling is yours, so it stays in ink.
 
 | Token | Value | Use |
 | --- | --- | --- |
+| `row-height` | 36 pt | A tab row, a folder row and the "New tab" row |
+| `row-favicon` | 18 pt, radius 5 | The favicon, or its letter stand-in, in a row |
+| `hold` | 0.5 s | How long a dragged tab rests on a row before the hold takes |
 | `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
-| `clear-width` | 44 pt | The "Clear" button at the right of the Tabs header |
+| `clear-width` | 44 pt | The "Clear" button at the right end of the tabs hairline |
 | `essential-min` | 44 pt | Narrowest Essentials tile. Tiles are square and grow to fill their row |
 | `essential-icon` | 20 pt | The favicon in an Essentials tile |
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
 | `folder-indent` | 16 pt | How far tabs in a folder sit in from loose pinned tabs |
 
+- The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
+- Hover is `wash` at 60 percent, so it never looks like the active tab.
+- The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
+- Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
 - A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
-- "Clear" shows in `ink-2` in place of the tab count while the header is hovered, and turns `ink` under the pointer.
+- The space name sits above its tabs in `title` and `ink`. The space you are in is never a hint.
+- Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
+- "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
 - A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
+
+### Spaces
+
+- The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
+- "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
+- Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 
 ### Essentials
 
@@ -194,11 +217,15 @@ The core of tandem is showing who is in control. Every agent tab is in one of th
 
 | State | Sidebar row | Page | Pill |
 | --- | --- | --- | --- |
-| Agent working | Accent outline, agent name, breathing dot | Accent outline around the page sheet | "Take over" |
+| Agent working | Accent outline. The group header names the agent with a breathing dot | Accent outline around the page sheet | "Take over" |
 | Needs you | `needs-you` dot, "needs you" | `needs-you` outline | "Hand back" with the reason |
 | You have control | Plain row, "you" | No outline | "Hand back" |
 
 - Agent names and status lines use mono.
+- Agent tabs live in the tray: a `tray` panel under your tabs, with the 14 pt radius and 4 pt padding. Your tabs stay on paper above it, so the two zones read apart before you read a word.
+- The tray groups tabs by agent. Each group has a 24 pt header in `caption` mono: a status dot, the agent's name in `ink`, then its state in `ink-2`: "working", "needs you" in `needs-you`, or "you have it" in `ink-3`. The dot breathes in the accent while the agent works.
+- A new tab joins its agent's group. Rows in the tray hover on `paper` and are selected on `sheet`, like any row.
+- A row in the tray says "needs you" or "you" at its right only when that differs from the header.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
 

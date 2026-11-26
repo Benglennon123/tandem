@@ -27,7 +27,7 @@ block2.workspace = true
 objc2.workspace = true
 objc2-foundation = { workspace = true, features = [
     "NSArray", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSURL", "NSValue",
-    "NSBundle", "NSEnumerator", "NSError", "NSOperation", "NSRange", "block2",
+    "NSBundle", "NSEnumerator", "NSError", "NSOperation", "NSRange", "NSDate", "NSRunLoop", "NSTimer", "block2",
 ] }
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",

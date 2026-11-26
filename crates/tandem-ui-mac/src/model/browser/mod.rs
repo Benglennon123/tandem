@@ -121,6 +121,12 @@ impl Browser {
         self.tabs.get(&id)
     }
 
+    /// The name of the agent that owns a tab, if one does.
+    #[must_use]
+    pub fn agent_name(&self, id: TabId) -> Option<&str> {
+        self.tabs.get(&id)?.agent.as_ref().map(|a| a.name.as_str())
+    }
+
     fn tab_mut(&mut self, id: TabId) -> Result<&mut Tab, UiMacError> {
         self.tabs.get_mut(&id).ok_or(UiMacError::UnknownTab(id))
     }
@@ -307,7 +313,12 @@ impl Browser {
             control: Control::Agent,
         });
         let id = tab.id;
-        self.list_mut(self.active_space, Section::Agents).push(id);
+        // An agent's tabs sit together, so the tray shows one group per agent.
+        let list = self.spaces[self.active_space].section(Section::Agents);
+        let name = tab.agent.as_ref().map_or("", |a| a.name.as_str());
+        let at = crate::model::agents::insert_index(list, name, |t| self.agent_name(t));
+        self.list_mut(self.active_space, Section::Agents)
+            .insert(at, id);
         let space = &mut self.spaces[self.active_space];
         if space.active.is_none() {
             space.set_active(Some(id));

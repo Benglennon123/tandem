@@ -9,8 +9,7 @@ use tandem_core::TabId;
 
 use super::essentials::EssentialsGrid;
 use super::{
-    CLOSE_SIZE, GROUP_GAP, GROUP_HEIGHT, HEADER_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD,
-    SPACE_TOP, pinned,
+    CLOSE_SIZE, GROUP_GAP, HEADER_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SPACE_TOP, pinned,
 };
 use crate::model::browser::{FolderId, Section, Space};
 use crate::tokens::space;
@@ -33,6 +32,9 @@ pub enum SidebarItem {
     Folder(FolderId),
     /// The new tab row above the groups.
     NewTab,
+    /// The header over one agent's tabs in the agent tray, keyed by the
+    /// group's first tab. It names the agent and says how its work is going.
+    AgentGroup(TabId),
 }
 
 impl SidebarItem {
@@ -41,7 +43,7 @@ impl SidebarItem {
     pub fn tab(self) -> Option<TabId> {
         match self {
             Self::Tab(t) | Self::Essential(t) => Some(t),
-            Self::Header(_) | Self::Folder(_) | Self::NewTab => None,
+            Self::Header(_) | Self::Folder(_) | Self::NewTab | Self::AgentGroup(_) => None,
         }
     }
 
@@ -82,7 +84,7 @@ pub(super) struct Gap {
 }
 
 impl Gap {
-    fn plain(section: Section, index: usize, aim: f64, line: f64) -> Self {
+    pub(super) fn plain(section: Section, index: usize, aim: f64, line: f64) -> Self {
         Self {
             section,
             index,
@@ -121,6 +123,8 @@ pub struct SpaceLayout {
     pub clear: Option<(Section, Rect)>,
     /// The Essentials grid, when the window has any.
     pub grid: Option<EssentialsGrid>,
+    /// The agent tray, once an agent has a tab in this space.
+    pub tray: Option<Rect>,
     gaps: Vec<Gap>,
     /// The folder of each pinned tab, by index in the pinned list.
     pinned_folders: Vec<Option<FolderId>>,
@@ -128,10 +132,16 @@ pub struct SpaceLayout {
 }
 
 /// Lays out one space's page for a sidebar width: the window's Essentials, the
-/// space name, the new tab row, then each group's header and, unless folded,
-/// its tabs. An empty grid takes no room.
+/// space name, pinned tabs, a hairline, the new tab row and your tabs, then the
+/// agent tray, grouped by `agent_of`, the name of each tab's agent. An empty
+/// grid takes no room.
 #[must_use]
-pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayout {
+pub fn layout_space<'n>(
+    page: &Space,
+    essentials: &[TabId],
+    agent_of: impl Fn(TabId) -> Option<&'n str>,
+    width: f64,
+) -> SpaceLayout {
     let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
     let mut y = SPACE_TOP;
     let mut items = Vec::with_capacity(page.len() + essentials.len() + 8);
@@ -143,7 +153,7 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         }
         y = grid.area.max_y() + GROUP_GAP;
     }
-    let header = Rect::new(SIDEBAR_PAD + 6.0, y, inner - 6.0, HEADER_HEIGHT);
+    let header = Rect::new(SIDEBAR_PAD + space::S8, y, inner - space::S8, HEADER_HEIGHT);
     if grid.is_none() {
         // No tiles yet: the space name takes a drop that starts the grid.
         gaps.push(Gap::plain(
@@ -156,53 +166,62 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
     y += HEADER_HEIGHT + 4.0;
 
     let mut clear = None;
+    let mut tray = None;
+
+    // Pinned tabs sit right under the space name, with no header of their own.
+    let pinned_top = y;
+    y = pinned::lay_out(page, y, inner, &mut items, &mut gaps);
+    if y > pinned_top {
+        y += GROUP_GAP - ROW_GAP;
+    }
+
+    // One hairline parts pinned tabs from yours. It takes "Clear" on hover, and
+    // drops: its upper half pins a tab when nothing is pinned yet, its lower half
+    // starts your tabs.
+    let rule = Rect::new(SIDEBAR_PAD, y, inner, HEADER_HEIGHT);
+    items.push((SidebarItem::Header(Section::Tabs), rule));
+    if page.section(Section::Pinned).is_empty() {
+        gaps.push(Gap::plain(Section::Pinned, 0, rule.y, rule.center().1));
+    }
+    let tabs = page.section(Section::Tabs);
+    if !tabs.is_empty() {
+        let button = Rect::new(rule.max_x() - CLEAR_WIDTH, rule.y, CLEAR_WIDTH, rule.height);
+        clear = Some((Section::Tabs, button));
+    }
+    y += HEADER_HEIGHT;
+
     items.push((
         SidebarItem::NewTab,
         Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
     ));
-    y += ROW_HEIGHT + GROUP_GAP;
+    y += ROW_HEIGHT + ROW_GAP;
+    gaps.push(Gap::plain(
+        Section::Tabs,
+        0,
+        rule.max_y(),
+        y - ROW_GAP / 2.0,
+    ));
+    for (index, id) in tabs.iter().enumerate() {
+        let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
+        items.push((SidebarItem::Tab(*id), row));
+        if index > 0 {
+            let above = row.y - ROW_GAP / 2.0;
+            gaps.push(Gap::plain(Section::Tabs, index, above, above));
+        }
+        y += ROW_HEIGHT + ROW_GAP;
+    }
+    if !tabs.is_empty() {
+        let below = y - ROW_GAP / 2.0;
+        gaps.push(Gap::plain(Section::Tabs, tabs.len(), below, below));
+    }
+    y += GROUP_GAP - ROW_GAP;
 
-    for section in Section::ALL {
-        let tabs = page.section(section);
-        // The agent group appears once an agent opens a tab.
-        if section.holds_agents() && tabs.is_empty() {
-            continue;
-        }
-        let collapsed = page.is_collapsed(section);
-        let head = Rect::new(SIDEBAR_PAD, y, inner, GROUP_HEIGHT);
-        items.push((SidebarItem::Header(section), head));
-        if section.clearable() && !tabs.is_empty() {
-            let button = Rect::new(head.max_x() - CLEAR_WIDTH, head.y, CLEAR_WIDTH, head.height);
-            clear = Some((section, button));
-        }
-        // The header takes a drop too: into a folded or empty group, or on top.
-        gaps.push(Gap::plain(
-            section,
-            if collapsed { tabs.len() } else { 0 },
-            head.center().1,
-            head.max_y() + 1.0,
-        ));
-        y += GROUP_HEIGHT + 2.0;
-        if !collapsed && section == Section::Pinned {
-            y = pinned::lay_out(page, y, inner, &mut items, &mut gaps);
-        } else if !collapsed {
-            for (index, id) in tabs.iter().enumerate() {
-                let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
-                items.push((SidebarItem::Tab(*id), row));
-                let above = if index == 0 {
-                    row.y - 1.0
-                } else {
-                    row.y - ROW_GAP / 2.0
-                };
-                gaps.push(Gap::plain(section, index, above, above));
-                y += ROW_HEIGHT + ROW_GAP;
-            }
-            if !tabs.is_empty() {
-                let below = y - ROW_GAP / 2.0;
-                gaps.push(Gap::plain(section, tabs.len(), below, below));
-            }
-        }
-        y += GROUP_GAP;
+    // The agent tray appears once an agent opens a tab.
+    let agents = page.section(Section::Agents);
+    if !agents.is_empty() {
+        let rect = super::tray::lay_out(agents, &agent_of, y, inner, &mut items, &mut gaps);
+        y = rect.max_y() + GROUP_GAP;
+        tray = Some(rect);
     }
     SpaceLayout {
         header,
@@ -210,6 +229,7 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         height: y,
         clear,
         grid,
+        tray,
         gaps,
         pinned_folders: page.pinned().iter().map(|t| page.folder_of(*t)).collect(),
         inner,
@@ -366,62 +386,84 @@ mod tests {
     #[test]
     fn groups_stack_as_a_list() {
         let (b, ids) = space(2, 2);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let new_tab = l.rect_of(SidebarItem::NewTab).unwrap();
-        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
         let p0 = l.rect_of(SidebarItem::Tab(ids[0])).unwrap();
         let p1 = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
-        let working = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
+        let rule = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
         let w0 = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
-        let order = [new_tab, pinned, p0, p1, working, w0];
+        // Space name, pinned tabs, the hairline, new tab, then your tabs.
+        let order = [l.header, p0, p1, rule, new_tab, w0];
+        assert_eq!(l.rect_of(SidebarItem::Header(Section::Pinned)), None);
         assert!(order.windows(2).all(|w| w[0].max_y() <= w[1].y));
         assert!(
             (p0.width - w0.width).abs() < 1e-9,
             "every tab is a full row"
         );
         assert!((p1.y - (p0.y + ROW_HEIGHT + ROW_GAP)).abs() < 1e-9);
-        assert_eq!(l.rect_of(SidebarItem::Header(Section::Agents)), None);
+        assert_eq!(l.tray, None);
     }
 
     #[test]
-    fn agent_group_follows_the_tabs_once_an_agent_opens_one() {
+    fn agent_tray_follows_the_tabs_once_an_agent_opens_one() {
         let (mut b, ids) = space(0, 1);
         let agent = b.open_agent_tab("claude", "https://a.test/", "");
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
-        let head = l.rect_of(SidebarItem::Header(Section::Agents)).unwrap();
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
+        let tray = l.tray.unwrap();
+        let head = l.rect_of(SidebarItem::AgentGroup(agent)).unwrap();
         let row = l.rect_of(SidebarItem::Tab(agent)).unwrap();
-        assert!(l.rect_of(SidebarItem::Tab(ids[0])).unwrap().max_y() < head.y);
-        assert!(head.max_y() <= row.y);
+        assert!(l.rect_of(SidebarItem::Tab(ids[0])).unwrap().max_y() < tray.y);
+        assert!(tray.y < head.y && head.max_y() <= row.y && row.max_y() < tray.max_y());
+        assert!(
+            row.x > tray.x && row.max_x() < tray.max_x(),
+            "rows sit inside the tray"
+        );
+        assert_eq!(l.rect_of(SidebarItem::Header(Section::Agents)), None);
         let to_agents = l.drop_target(X, 0.0, true, None).map(|d| d.section);
         assert_eq!(to_agents, Some(Section::Agents));
         let human = target(&l, row.center().1, None).map(|t| t.0);
         assert_eq!(
             human,
             Some(Section::Tabs),
-            "your tabs stay out of the agent group"
+            "your tabs stay out of the agent tray"
         );
     }
 
     #[test]
-    fn folded_groups_take_drops_at_the_end() {
+    fn the_tray_groups_tabs_by_agent() {
+        let (mut b, _) = space(0, 1);
+        let c1 = b.open_agent_tab("claude", "https://a.test/", "");
+        let x1 = b.open_agent_tab("codex", "https://b.test/", "");
+        let c2 = b.open_agent_tab("claude", "https://c.test/", "");
+        assert_eq!(b.active_space().section(Section::Agents), [c1, c2, x1]);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
+        let claude = l.rect_of(SidebarItem::AgentGroup(c1)).unwrap();
+        let codex = l.rect_of(SidebarItem::AgentGroup(x1)).unwrap();
+        assert_eq!(l.rect_of(SidebarItem::AgentGroup(c2)), None);
+        let r2 = l.rect_of(SidebarItem::Tab(c2)).unwrap();
+        assert!(claude.max_y() <= r2.y && r2.max_y() <= codex.y);
+        let drop = l.drop_target(X, r2.max_y() + 1.0, true, Some((Section::Agents, 0)));
+        assert_eq!(drop.map(|d| d.index), Some(1));
+    }
+
+    #[test]
+    fn groups_never_fold_since_they_have_no_header() {
         let (mut b, ids) = space(1, 2);
         b.toggle_collapsed(Section::Tabs);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
-        assert_eq!(l.rect_of(SidebarItem::Tab(ids[1])), None);
-        let (_, y) = l
-            .rect_of(SidebarItem::Header(Section::Tabs))
-            .unwrap()
-            .center();
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
+        assert!(l.rect_of(SidebarItem::Tab(ids[2])).is_some());
+        // Just under the hairline, a pinned tab lands first in your tabs.
+        let rule = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
         assert_eq!(
-            target(&l, y, Some((Section::Pinned, 0))),
-            Some((Section::Tabs, 2))
+            target(&l, rule.max_y(), Some((Section::Pinned, 0))),
+            Some((Section::Tabs, 0))
         );
     }
 
     #[test]
     fn hit_finds_rows_close_buttons_and_clear() {
         let (b, ids) = space(0, 2);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let r = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
         assert_eq!(
             l.hit(r.x + 5.0, r.y + 5.0),
@@ -446,14 +488,14 @@ mod tests {
     #[test]
     fn empty_tab_group_has_no_clear() {
         let (b, _) = space(1, 0);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         assert_eq!(l.clear, None);
     }
 
     #[test]
     fn drop_lands_between_rows_and_skips_no_moves() {
         let (b, ids) = space(0, 3);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let row = |i: usize| l.rect_of(SidebarItem::Tab(ids[i])).unwrap();
         // Dragging the first tab just below the last one moves it to the end.
         let below_last = row(2).max_y() + 1.0;
@@ -473,15 +515,15 @@ mod tests {
             target(&l, row(1).max_y() + 1.0, Some((Section::Tabs, 1))),
             None
         );
-        // Up into the pinned group, which is empty.
-        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
+        // Up onto the hairline's top edge pins it, though nothing is pinned yet.
+        let rule = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
         let up = l
-            .drop_target(X, pinned.y, false, Some((Section::Tabs, 2)))
+            .drop_target(X, rule.y, false, Some((Section::Tabs, 2)))
             .unwrap();
         assert_eq!((up.section, up.index), (Section::Pinned, 0));
-        assert!(up.line.y >= pinned.max_y() - DROP_LINE);
+        assert!((up.line.center().1 - rule.center().1).abs() <= DROP_LINE);
         assert!((up.line.height - DROP_LINE).abs() < 1e-9);
-        assert!(up.line.x > pinned.x && up.line.max_x() < pinned.max_x());
+        assert!(up.line.x > rule.x && up.line.max_x() < rule.max_x());
         // Far below everything, a human tab lands at the end of its own group.
         assert_eq!(target(&l, 9_000.0, None), Some((Section::Tabs, 3)));
         assert!(l.drop_target(X, 9_000.0, true, None).is_none());
@@ -490,7 +532,7 @@ mod tests {
     #[test]
     fn essentials_sit_above_the_space_and_take_drops() {
         let (mut b, ids) = space(0, 3);
-        let empty = layout_space(b.active_space(), b.essentials(), 240.0);
+        let empty = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         assert!(empty.grid.is_none());
         let (_, name_y) = empty.header.center();
         let start = empty.drop_target(X, name_y, false, Some((Section::Tabs, 1)));
@@ -505,7 +547,7 @@ mod tests {
 
         b.add_essential(ids[0], 0).unwrap();
         b.add_essential(ids[1], 1).unwrap();
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let tile = l.rect_of(SidebarItem::Essential(ids[0])).unwrap();
         assert!((tile.y - SPACE_TOP).abs() < 1e-9);
         assert!(tile.max_y() < l.header.y, "the space name moves down");
@@ -550,7 +592,7 @@ mod tests {
     fn folders_indent_their_tabs_and_show_the_active_one_when_folded() {
         let (mut b, ids) = space(3, 0);
         let f = b.new_folder(&ids[1..], Some("Trip")).unwrap().unwrap();
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let loose = l.rect_of(SidebarItem::Tab(ids[0])).unwrap();
         let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
         let inside = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
@@ -563,7 +605,7 @@ mod tests {
 
         b.activate(ids[2]).unwrap();
         b.toggle_folder(f);
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         assert_eq!(l.rect_of(SidebarItem::Tab(ids[1])), None);
         assert!(
             l.rect_of(SidebarItem::Tab(ids[2])).is_some(),
@@ -575,7 +617,7 @@ mod tests {
     fn drops_join_or_leave_folders() {
         let (mut b, ids) = space(3, 1);
         let f = b.new_folder(&ids[1..3], None).unwrap().unwrap();
-        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), |t| b.agent_name(t), 240.0);
         let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
         let last = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
         let working = Some((Section::Tabs, 0));

@@ -45,6 +45,7 @@ mod find;
 mod folders;
 mod fullscreen;
 mod history;
+mod hold;
 mod lights;
 mod multi;
 mod pill;
@@ -54,11 +55,13 @@ mod rows;
 mod session;
 mod sidebar;
 mod sidebar_input;
+mod spaces;
 mod tab_drag;
 mod tab_menu;
 mod takeover;
 mod toast;
 mod toolbar;
+mod tray;
 mod ui;
 mod unload;
 mod updates;
@@ -128,6 +131,8 @@ pub(crate) struct State {
     hover: Option<SidebarHit>,
     chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
+    /// Holding a dragged tab over a row: folders a tab, opens a folder.
+    hold: hold::Holding,
     /// The tab row's context menu.
     menu: tab_menu::TabMenu,
     swipe: Option<f64>,
@@ -261,7 +266,7 @@ impl State {
                 0.0
             }
             // The controller shows a sheet for this before it reaches the state.
-            Command::ClearBrowsingData => return,
+            Command::ClearBrowsingData | Command::NewSpace | Command::RenameSpace => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
                     self.toggle_mute(tab);

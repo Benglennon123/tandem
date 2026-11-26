@@ -3,6 +3,7 @@
 //! The AppKit layer reads this model to decide what to draw and calls into it
 //! when the human does something. Everything here is unit tested.
 
+pub mod agents;
 pub mod browser;
 pub mod command;
 pub mod downloads;
