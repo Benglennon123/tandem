@@ -1,5 +1,6 @@
 //! Command bar rows that come from history: matching, scoring and wording.
 
+use std::collections::HashSet;
 use std::time::{Duration, SystemTime};
 
 use tandem_history::frecency::frecency;
@@ -61,6 +62,31 @@ pub(crate) fn history_item(entry: &HistoryEntry) -> CommandItem {
         },
         hint: "Open",
     }
+}
+
+/// Pages to suggest before anything is typed: the human's most used and most
+/// recent pages, best first. Leaves out `skip`, such as pages already open, and
+/// pages only agents have visited.
+pub(crate) fn prefill_items(
+    history: Option<&HistoryStore>,
+    skip: &HashSet<&str>,
+    limit: usize,
+) -> Vec<CommandItem> {
+    let Some(history) = history else {
+        return Vec::new();
+    };
+    let entries = history
+        .candidates("", SystemTime::now())
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "could not read history");
+            Vec::new()
+        });
+    entries
+        .iter()
+        .filter(|e| e.human_visits > 0 && !skip.contains(e.url.as_str()))
+        .take(limit)
+        .map(history_item)
+        .collect()
 }
 
 /// The history view: pages newest first, each with who visited it and when.
