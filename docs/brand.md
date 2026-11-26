@@ -141,6 +141,12 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | `breathe` | 2.4 s loop | The agent working dot |
 
 - Ease out for things that enter, ease in for things that leave. No bounce, no overshoot.
+- Motion starts on the input that caused it, in the same frame. No delay before it moves.
+
+| Token | Control points | Use |
+| --- | --- | --- |
+| `ease-out` | 0.2, 0.9, 0.3, 1.0 | Entering: the sidebar peeking or expanding, rows, fades in |
+| `ease-in` | 0.3, 0.0, 0.8, 0.15 | Leaving: the sidebar hiding or collapsing, the traffic lights with it |
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
 

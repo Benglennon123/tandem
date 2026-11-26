@@ -1,39 +1,46 @@
 //! The link between the chrome and the history store.
 //!
 //! [`HistoryLink`] records a visit each time a tab's page commits a new URL, and
-//! fills in the title when it arrives.
+//! fills in the title when it arrives. Writes go through a [`HistoryWriter`], so the
+//! main thread never waits on SQLite.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
 use tandem_core::{Control, TabId};
-use tandem_history::{HistoryStore, Visitor};
+use tandem_history::{HistoryStore, HistoryWriter, Visitor};
 
 use super::browser::{Browser, Tab};
 
 /// Records the visible tabs' navigations in history.
 #[derive(Debug)]
 pub struct HistoryLink {
-    store: Arc<HistoryStore>,
+    writer: Arc<HistoryWriter>,
     /// The last URL recorded for each tab, so one commit counts once.
     recorded: HashMap<TabId, String>,
 }
 
 impl HistoryLink {
-    /// Links a store.
+    /// Links a writer. Every window may share one.
     #[must_use]
-    pub fn new(store: Arc<HistoryStore>) -> Self {
+    pub fn new(writer: Arc<HistoryWriter>) -> Self {
         Self {
-            store,
+            writer,
             recorded: HashMap::new(),
         }
     }
 
-    /// The store.
+    /// The store, for reads.
     #[must_use]
     pub fn store(&self) -> &Arc<HistoryStore> {
-        &self.store
+        self.writer.store()
+    }
+
+    /// The writer, for writes that must stay in order with visits.
+    #[must_use]
+    pub fn writer(&self) -> &HistoryWriter {
+        &self.writer
     }
 
     /// Records a visit when a tab's page commits a new URL.
@@ -44,15 +51,9 @@ impl HistoryLink {
             return;
         }
         // The title still belongs to the previous page. The new one arrives later.
-        match self
-            .store
-            .record_visit(&t.url, "", &visitor(t), SystemTime::now())
-        {
-            Ok(()) => {
-                self.recorded.insert(tab, t.url.clone());
-            }
-            Err(error) => tracing::warn!(%error, %tab, "could not record a visit"),
-        }
+        self.writer
+            .record_visit(&t.url, "", &visitor(t), SystemTime::now());
+        self.recorded.insert(tab, t.url.clone());
     }
 
     /// Stores the title a tab's page reported against the visit recorded for it.
@@ -61,9 +62,7 @@ impl HistoryLink {
         if self.recorded.get(&tab) != Some(&t.url) {
             return;
         }
-        if let Err(error) = self.store.set_title(&t.url, &t.title) {
-            tracing::warn!(%error, %tab, "could not save a page title");
-        }
+        self.writer.set_title(&t.url, &t.title);
     }
 }
 
@@ -89,8 +88,17 @@ mod tests {
     use super::*;
     use crate::model::browser::AgentTab;
 
+    impl HistoryLink {
+        /// The store, once every queued write has landed.
+        fn flushed(&self) -> &Arc<HistoryStore> {
+            self.writer.flush();
+            self.store()
+        }
+    }
+
     fn link() -> anyhow::Result<HistoryLink> {
-        Ok(HistoryLink::new(Arc::new(HistoryStore::in_memory()?)))
+        let store = Arc::new(HistoryStore::in_memory()?);
+        Ok(HistoryLink::new(Arc::new(HistoryWriter::start(store)?)))
     }
 
     #[test]
@@ -103,7 +111,7 @@ mod tests {
         link.url_committed(&b, tab);
         b.set_title(tab, "A page")?;
         link.title_changed(&b, tab);
-        let e = link.store().get("https://a.test/")?;
+        let e = link.flushed().get("https://a.test/")?;
         assert_eq!(
             e.map(|e| (e.human_visits, e.title)),
             Some((1, "A page".into()))
@@ -120,7 +128,7 @@ mod tests {
         b.set_url(tab, "about:blank")?;
         b.set_title(tab, "Blank")?;
         link.title_changed(&b, tab);
-        let e = link.store().get("https://a.test/")?;
+        let e = link.flushed().get("https://a.test/")?;
         assert_eq!(e.map(|e| e.title), Some(String::new()));
         Ok(())
     }
@@ -133,7 +141,7 @@ mod tests {
         link.url_committed(&b, tab);
         b.set_url(tab, "data:text/html,hi")?;
         link.url_committed(&b, tab);
-        assert!(link.store().recent("", 10)?.is_empty());
+        assert!(link.flushed().recent("", 10)?.is_empty());
         Ok(())
     }
 
@@ -144,14 +152,18 @@ mod tests {
         let tab = b.open_agent_tab("Claude", "https://a.test/", "");
         link.url_committed(&b, tab);
         assert_eq!(
-            link.store().get("https://a.test/")?.map(|e| e.last_visitor),
+            link.flushed()
+                .get("https://a.test/")?
+                .map(|e| e.last_visitor),
             Some(Visitor::Agent("Claude".into()))
         );
         b.set_control(tab, Control::Human)?;
         b.set_url(tab, "https://b.test/")?;
         link.url_committed(&b, tab);
         assert_eq!(
-            link.store().get("https://b.test/")?.map(|e| e.last_visitor),
+            link.flushed()
+                .get("https://b.test/")?
+                .map(|e| e.last_visitor),
             Some(Visitor::Human)
         );
         Ok(())

@@ -22,6 +22,7 @@ use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRect, NSSize, NSString};
 use objc2_quartz_core::{CABasicAnimation, CAMediaTiming as _, CAMediaTimingFunction};
 
 use crate::model::layout::Rect;
+use crate::tokens::motion::Ease;
 use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
 
 /// Collapsing or expanding the sidebar. A `layout` motion.
@@ -241,17 +242,28 @@ pub(crate) fn reduce_motion() -> bool {
 /// Runs `f` inside a Core Animation group. Frame, alpha, radius and shadow
 /// changes made by `f` on layer-backed views animate on the render server, so
 /// the main thread does no per-frame work. A zero duration applies them at once.
+/// Eases out, for things that enter.
 pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
-    animate_with(duration, f, None);
+    animate_with(duration, Ease::Out, f, None);
 }
 
-/// Like [`animate`], then runs `done` once the changes finish animating.
-pub(crate) fn animate_then(duration: f64, f: impl FnOnce(), done: impl Fn() + 'static) {
+/// Like [`animate`], with the given curve.
+pub(crate) fn animate_eased(duration: f64, ease: Ease, f: impl FnOnce()) {
+    animate_with(duration, ease, f, None);
+}
+
+/// Like [`animate_eased`], then runs `done` once the changes finish animating.
+pub(crate) fn animate_then(duration: f64, ease: Ease, f: impl FnOnce(), done: impl Fn() + 'static) {
     let done = RcBlock::new(done);
-    animate_with(duration, f, Some(&done));
+    animate_with(duration, ease, f, Some(&done));
 }
 
-fn animate_with(duration: f64, f: impl FnOnce(), done: Option<&block2::DynBlock<dyn Fn()>>) {
+fn animate_with(
+    duration: f64,
+    ease: Ease,
+    f: impl FnOnce(),
+    done: Option<&block2::DynBlock<dyn Fn()>>,
+) {
     NSAnimationContext::beginGrouping();
     let ctx = NSAnimationContext::currentContext();
     ctx.setCompletionHandler(done);
@@ -259,8 +271,8 @@ fn animate_with(duration: f64, f: impl FnOnce(), done: Option<&block2::DynBlock<
     ctx.setDuration(if on { duration } else { 0.0 });
     ctx.setAllowsImplicitAnimation(on);
     if on {
-        // A soft ease out: quick to respond, slow to settle. No overshoot.
-        let curve = CAMediaTimingFunction::functionWithControlPoints(0.2, 0.9, 0.3, 1.0);
+        let (x1, y1, x2, y2) = ease.points();
+        let curve = CAMediaTimingFunction::functionWithControlPoints(x1, y1, x2, y2);
         ctx.setTimingFunction(Some(&curve));
     }
     f();

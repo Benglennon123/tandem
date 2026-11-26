@@ -7,7 +7,7 @@ use block2::RcBlock;
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSAlertSecondButtonReturn, NSModalResponse,
 };
-use tandem_history::HistoryStore;
+use tandem_history::HistoryWriter;
 
 use super::*;
 use crate::model::HistoryLink;
@@ -16,10 +16,10 @@ use crate::model::HistoryLink;
 const LAST_HOUR: Duration = Duration::from_secs(60 * 60);
 
 impl State {
-    /// Starts recording history in `store` and feeds it to the command bar.
-    pub(crate) fn attach_history(&mut self, store: Arc<HistoryStore>) {
-        self.command.set_history(Some(Arc::clone(&store)));
-        self.history = Some(HistoryLink::new(store));
+    /// Starts recording history through `writer` and feeds its store to the command bar.
+    pub(crate) fn attach_history(&mut self, writer: Arc<HistoryWriter>) {
+        self.command.set_history(Some(Arc::clone(writer.store())));
+        self.history = Some(HistoryLink::new(writer));
     }
 
     /// Records a visit after a tab's page commits a URL.
@@ -40,7 +40,7 @@ impl State {
     pub(crate) fn clear_history(&mut self, since: Option<SystemTime>) {
         self.browser.clear_typed();
         if let Some(history) = &self.history
-            && let Err(error) = history.store().clear(since)
+            && let Err(error) = history.writer().clear(since)
         {
             tracing::warn!(%error, "could not clear history");
         }
