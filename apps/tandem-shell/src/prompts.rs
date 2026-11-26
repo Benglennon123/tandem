@@ -13,7 +13,7 @@ use objc2::MainThreadMarker;
 use tandem_core::SitePermission;
 use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
 use tandem_session::SitePermissions;
-use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{PromptField, PromptSpec, TabPrompt};
 
 use crate::notifications;
 
@@ -67,18 +67,26 @@ impl PromptHost for Host {
             agent,
             title: copy.title,
             message: copy.message,
-            input: copy.input,
+            fields: copy
+                .fields
+                .into_iter()
+                .map(|f| PromptField {
+                    placeholder: f.placeholder,
+                    initial: f.initial,
+                    secret: f.secret,
+                })
+                .collect(),
             accept: copy.accept,
             decline: copy.decline,
-            modal: matches!(kind, PromptKind::Dialog(_)),
+            modal: kind.blocks_page(),
         };
-        let on_answer = Box::new(move |accepted: bool, text: String| {
+        let on_answer = Box::new(move |accepted: bool, fields: Vec<String>| {
             let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
             drop(closed);
             if accepted && asks_notifications {
                 notifications::request_authorization();
             }
-            reply.answer(accepted, &text);
+            reply.answer(accepted, &fields);
         });
         let shown = TabPrompt::show(mtm, &view, &spec, on_answer);
         OPEN.with(|open| open.borrow_mut().insert(id, (browser, shown)));

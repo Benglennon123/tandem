@@ -28,6 +28,7 @@ mod find;
 mod life_span;
 mod load;
 mod media;
+mod request;
 
 use self::client::*;
 use self::display::*;
@@ -35,6 +36,7 @@ use self::favicon_fetch::*;
 use self::life_span::*;
 use self::load::*;
 use self::media::*;
+use self::request::*;
 use crate::browser_slot::{Arrival, Slot};
 
 pub use self::download::cancel_download;
@@ -69,6 +71,16 @@ pub enum PageEvent {
         /// History has a page to go forward to.
         can_go_forward: bool,
     },
+    /// The main frame failed to load. A newer navigation taking over is not a failure.
+    LoadFailed {
+        /// The URL that failed.
+        url: String,
+        /// Chromium's net error code, such as -105 for a name that did not resolve.
+        /// Certificate errors run from -200 to -299.
+        code: i32,
+    },
+    /// The page's process crashed or was killed. The page is blank until reloaded.
+    Crashed,
     /// Find in page progress, after [`EmbeddedBrowser::find`].
     FindResult {
         /// The 1-based match that is selected now. 0 when nothing is selected.
@@ -244,6 +256,15 @@ impl LiveBrowser {
         if self.browser.can_go_forward() != 0 {
             self.browser.go_forward();
         }
+    }
+
+    /// Accepts the broken certificate of `url`'s host until the app quits, then
+    /// loads `url` again.
+    pub fn trust_certificate_and_load(&self, url: &str) {
+        if crate::requests::TRUSTED.trust(url) {
+            tracing::warn!("certificate exception added for this session");
+        }
+        self.load(url);
     }
 
     /// Reloads the page.

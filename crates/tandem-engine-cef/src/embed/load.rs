@@ -41,6 +41,28 @@ wrap_load_handler! {
             frame.source(Some(&mut visitor));
         }
 
+        fn on_load_error(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            error_code: Errorcode,
+            _error_text: Option<&CefString>,
+            failed_url: Option<&CefString>,
+        ) {
+            if frame.is_none_or(|f| f.is_main() == 0) {
+                return;
+            }
+            let code = sys::cef_errorcode_t::from(error_code);
+            // A newer navigation, a download or a 204 took over. Not a failure.
+            if code == sys::cef_errorcode_t::ERR_ABORTED {
+                return;
+            }
+            let url = failed_url.map(CefString::to_string).unwrap_or_default();
+            let code = code as i32;
+            tracing::info!(code, "page failed to load");
+            (self.events)(PageEvent::LoadFailed { url, code });
+        }
+
         fn on_loading_state_change(
             &self,
             _browser: Option<&mut Browser>,

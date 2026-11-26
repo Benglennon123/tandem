@@ -273,6 +273,17 @@ Pages ask for the camera, microphone, screen, location, notifications or clipboa
 
 Web notifications from allowed origins go to the macOS notification center.
 
+## Request flow
+
+A tab's request handler, in `tandem-engine-cef/src/embed/request.rs`, covers what an embedded browser drops when nothing handles it. The plain rules live in `tandem-engine-cef::requests`.
+
+- **HTTP login.** A site or proxy that asks for a username and password gets a `TabPrompt` with both fields. The password field hides what you type. Cancel fails the request.
+- **Links to other apps.** `mailto:`, `tel:`, `sms:` and FaceTime links you click open their app at once. Any other scheme, or any app link a page opens without a click, asks first: "example.com wants to open another app".
+- **Certificate errors.** The load is refused, and the tab shows why. Visit anyway trusts that host and port until tandem quits. Nothing is saved.
+- **Failed loads and crashes.** The page reports `PageEvent::LoadFailed` with Chromium's net error code, or `PageEvent::Crashed`. `tandem-ui-mac::model::problem` turns it into copy and choices: Try again, Go back, or Visit anyway for a certificate. The shell covers the tab with a `ProblemPage` on the sheet. The next load clears it.
+
+These apply to the human's tabs. Agent tabs in CEF do not have them yet.
+
 ## Passkey flow
 
 Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md).
