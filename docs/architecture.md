@@ -198,6 +198,18 @@ Agent input never counts as a takeover. CEF sends injected input straight to the
 
 The chrome reports with its own tab IDs. Agent tabs in the chrome must use the broker's `TabId` once broker tabs show in the chrome. Until then the broker answers `UnknownTab` and the change stays local.
 
+## Page prompt flow
+
+Pages ask for the camera, microphone, screen, location, notifications or clipboard, and open `alert`, `confirm`, `prompt` and "Leave site?" dialogs. See [ADR 0008](adr/0008-page-prompts-pause-the-agent.md).
+
+1. CEF calls tandem's dialog or permission handler. `tandem-engine-cef::prompts` turns the request into a `Prompt`.
+2. For permissions, saved answers in `<profile>/permissions.json` apply first. A saved allow does not apply to an agent's page.
+3. The shell draws a `TabPrompt` over that tab's page. A dialog gets a scrim and blocks the page. A permission request does not.
+4. If an agent drives the page, the prompt names it, and the broker moves the tab to `AwaitingHuman` with a short reason. Agent calls return `Paused`.
+5. The human answers. Permission answers are saved for the origin. The tab goes back to the agent, unless the human took over in the meantime.
+
+Web notifications from allowed origins go to the macOS notification center.
+
 ## Escalation flow
 
 1. The light engine returns `EngineError::Unsupported` for a click or type, or the agent calls the `escalate` tool.

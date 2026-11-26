@@ -284,6 +284,14 @@ pub mod motion {
 /// Width of the outline on an agent's page sheet.
 pub const SHEET_OUTLINE: f64 = 2.0;
 
+/// Prompts over a page: JavaScript dialogs and permission requests.
+pub mod prompt {
+    /// Width of the prompt card.
+    pub const WIDTH: f64 = 420.0;
+    /// Opacity of the `paper` scrim behind a dialog that blocks the page.
+    pub const SCRIM_OPACITY: f64 = 0.72;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -150,6 +150,22 @@ The core of tandem is showing who is in control. Every agent tab is in one of th
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
 
+## Prompts
+
+Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?") appear as a card over the tab that asked. They never take over the window, so other tabs and the chrome stay usable.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `prompt-width` | 420 pt | The prompt card |
+| `prompt-scrim` | `paper` at 72 percent | Behind a dialog that blocks the page. Flat, no blur |
+
+- The card is a `sheet` with the 14 pt radius and the one shadow, 24 pt padding.
+- A dialog blocks its page, so it gets the scrim. A permission request does not. The page keeps working.
+- The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
+- Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
+- When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
+- Fade in with `fast`. Nothing moves.
+
 ## Voice
 
 Calm, plain and a little warm. We talk like a good pair programmer.

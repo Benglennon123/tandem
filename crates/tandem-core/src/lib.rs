@@ -9,8 +9,10 @@ pub mod action;
 pub mod control;
 pub mod ids;
 pub mod paths;
+pub mod permission;
 
 pub use a11y::{AxNode, AxTree};
 pub use action::{Action, ActionRecord};
 pub use control::{Control, EngineKind};
 pub use ids::{ActionId, AgentId, SessionId, TabId};
+pub use permission::{Decision, SitePermission};

@@ -71,9 +71,11 @@ fn load_framework(helper: bool) -> Result<Framework, CefError> {
 pub fn run_helper() -> Result<i32, CefError> {
     let _framework = load_framework(true)?;
     let args = args::Args::new();
+    // Renderers install the web notification shim. See `notify`.
+    let mut app = crate::notify::helper_app();
     Ok(execute_process(
         Some(args.as_main_args()),
-        None::<&mut App>,
+        Some(&mut app),
         std::ptr::null_mut(),
     ))
 }

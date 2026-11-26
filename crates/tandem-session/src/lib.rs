@@ -16,10 +16,14 @@
 //! [`SessionStore::open`] persists jars under a profile directory, one JSON file per
 //! session. Writes run on a background thread. Session cookies are not saved.
 //!
+//! [`SitePermissions`] remembers which sites the human let use the camera, microphone,
+//! location and the like, in `<profile>/permissions.json`.
+//!
 //! Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie
 //! manager, and `localStorage` and `sessionStorage`.
 
 pub mod cookie;
+pub mod permissions;
 mod persist;
 
 use std::collections::HashMap;
@@ -30,6 +34,7 @@ use tandem_core::SessionId;
 use url::Url;
 
 pub use cookie::{Cookie, SameSite};
+pub use permissions::{SitePermissions, origin_of};
 
 use crate::cookie::{is_secure_scheme, now_ms, shadows_secure};
 use crate::persist::{Jars, Persister};

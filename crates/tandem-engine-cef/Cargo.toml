@@ -15,6 +15,7 @@ cef = ["dep:cef", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep
 [dependencies]
 tandem-core.workspace = true
 tandem-engine.workspace = true
+tandem-session.workspace = true
 async-trait.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
