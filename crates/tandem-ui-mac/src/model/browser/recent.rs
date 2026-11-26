@@ -5,6 +5,9 @@
 //! tab further back, Ctrl+Shift+Tab steps forward again. Nothing is reordered
 //! until Control comes up, so a quick Ctrl+Tab flips between the last two tabs
 //! and holding it walks back through the rest.
+//!
+//! Essentials join the order of whichever space shows them, so each space keeps
+//! its own memory of when it last used a tile.
 
 use tandem_core::TabId;
 
@@ -79,12 +82,14 @@ impl Browser {
     }
 
     /// The active space's tabs for a cycle: the shown tab, then the rest most
-    /// recently used first, then tabs never shown, in sidebar order.
+    /// recently used first, then tabs never shown, in sidebar order. Essentials
+    /// count as the space's own: each space remembers when it last showed one.
     fn recent_order(&self) -> Vec<TabId> {
+        let index = self.active_space;
         let space = self.active_space();
         let mut order: Vec<TabId> = space.active.into_iter().collect();
-        for tab in space.recent.iter().copied().chain(space.ordered()) {
-            if !order.contains(&tab) && space.position(tab).is_some() {
+        for tab in space.recent.iter().copied().chain(self.sidebar_order()) {
+            if !order.contains(&tab) && self.shows_in(index, tab) {
                 order.push(tab);
             }
         }

@@ -6,11 +6,14 @@
 //!
 //! Agent tabs are not saved. The agent that owned them is gone after a relaunch,
 //! so there is nothing to hand them back to. See ADR 0007.
+//!
+//! Essentials belong to the window, so they sit at the top level. Folders belong
+//! to a space's Pinned section. See ADR 0013.
 
 use serde::{Deserialize, Serialize};
 use tandem_core::TabId;
 
-use super::browser::{Browser, Section};
+use super::browser::{Browser, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
 
 /// Format version written to the file. Bump it when the shape changes, and
@@ -18,7 +21,9 @@ use super::sidebar::{Sidebar, SidebarMode};
 ///
 /// - 1: spaces, pinned tabs and tabs, sidebar, typed URLs.
 /// - 2: pinned tabs remember the page they were pinned on, `pinned_url`.
-pub const VERSION: u32 = 2;
+/// - 3: the window's Essentials, folders in the Pinned section, and an Essential
+///   as a space's active tab.
+pub const VERSION: u32 = 3;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -38,6 +43,20 @@ pub struct SavedTab {
     /// Missing in version 1 files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned_url: Option<String>,
+    /// Pinned tabs only: index of its folder in the space's `folders`.
+    /// Missing before version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<usize>,
+}
+
+/// One folder in a space's Pinned section. Its tabs name it by index.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedFolder {
+    /// Display name.
+    pub name: String,
+    /// The folder is folded.
+    #[serde(default)]
+    pub collapsed: bool,
 }
 
 /// Which sections of a space are folded away.
@@ -68,9 +87,16 @@ pub struct SavedSpace {
     /// Index of the active tab, counting pinned tabs first, then tabs.
     #[serde(default)]
     pub active: Option<usize>,
+    /// Index of the active tab in the window's Essentials, when the space shows
+    /// one. Wins over `active`. Missing before version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_essential: Option<usize>,
     /// Folded sections.
     #[serde(default)]
     pub collapsed: SavedCollapsed,
+    /// Folders in the Pinned section, in sidebar order. Missing before version 3.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<SavedFolder>,
 }
 
 /// Sidebar state worth keeping: compact or expanded, and width. Not the peek.
@@ -100,6 +126,9 @@ pub struct SavedSession {
     pub version: u32,
     /// Spaces in order.
     pub spaces: Vec<SavedSpace>,
+    /// The window's Essentials in grid order. Missing before version 3.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub essentials: Vec<SavedTab>,
     /// Index of the active space.
     #[serde(default)]
     pub active_space: usize,
@@ -115,12 +144,20 @@ impl SavedSession {
     /// Brings a session read from an older file up to [`VERSION`].
     ///
     /// Version 1 has no pinned pages, so each pinned tab is taken to be on its
-    /// pinned page: the saved URL becomes the pinned URL.
+    /// pinned page: the saved URL becomes the pinned URL. Version 2 has no
+    /// Essentials or folders; its fields read as empty, so the step to 3 only
+    /// drops folder indexes that point nowhere.
     #[must_use]
     pub fn migrate(mut self) -> Self {
         if self.version < 2 {
             for tab in self.spaces.iter_mut().flat_map(|s| s.pinned.iter_mut()) {
                 tab.pinned_url.get_or_insert_with(|| tab.url.clone());
+            }
+        }
+        for space in &mut self.spaces {
+            let folders = space.folders.len();
+            for tab in &mut space.pinned {
+                tab.folder = tab.folder.filter(|f| *f < folders);
             }
         }
         if self.version != VERSION {
@@ -133,39 +170,57 @@ impl SavedSession {
     /// Copies the parts of a browser and sidebar that survive a relaunch.
     #[must_use]
     pub fn capture(browser: &Browser, sidebar: &Sidebar) -> Self {
-        let saved_tabs = |ids: &[TabId]| -> Vec<SavedTab> {
+        let saved_tabs = |ids: &[TabId], space: Option<&Space>| -> Vec<SavedTab> {
             ids.iter()
                 .filter_map(|id| browser.tab(*id))
                 .map(|t| SavedTab {
                     url: t.url.clone(),
                     title: t.title.clone(),
                     pinned_url: t.pinned_url.clone(),
+                    folder: space.and_then(|s| {
+                        let f = s.folder_of(t.id)?;
+                        s.folders().iter().position(|x| x.id() == f)
+                    }),
                 })
                 .collect()
         };
+        let essentials = browser.essentials();
         let spaces = browser
             .spaces()
             .iter()
             .map(|space| {
                 let kept: Vec<TabId> = space.pinned().iter().chain(space.tabs()).copied().collect();
+                let find = |list: &[TabId]| {
+                    space
+                        .active()
+                        .and_then(|a| list.iter().position(|t| *t == a))
+                };
                 SavedSpace {
                     name: space.name().to_owned(),
-                    pinned: saved_tabs(space.pinned()),
-                    tabs: saved_tabs(space.tabs()),
-                    active: space
-                        .active()
-                        .and_then(|a| kept.iter().position(|t| *t == a)),
+                    pinned: saved_tabs(space.pinned(), Some(space)),
+                    tabs: saved_tabs(space.tabs(), None),
+                    active: find(&kept),
+                    active_essential: find(essentials),
                     collapsed: SavedCollapsed {
                         pinned: space.is_collapsed(Section::Pinned),
                         tabs: space.is_collapsed(Section::Tabs),
                         agents: space.is_collapsed(Section::Agents),
                     },
+                    folders: space
+                        .folders()
+                        .iter()
+                        .map(|f| SavedFolder {
+                            name: f.name().to_owned(),
+                            collapsed: f.is_collapsed(),
+                        })
+                        .collect(),
                 }
             })
             .collect();
         Self {
             version: VERSION,
             spaces,
+            essentials: saved_tabs(essentials, None),
             active_space: browser.active_space_index(),
             sidebar: SavedSidebar {
                 compact: sidebar.is_compact(),
@@ -186,6 +241,15 @@ impl SavedSession {
         let mut browser = Browser::new(first);
         for space in spaces {
             browser.add_space(space.name.clone());
+        }
+        let mut essentials = Vec::with_capacity(self.essentials.len());
+        for tab in &self.essentials {
+            if let Some(id) = browser.add_essential_page(tab.url.clone(), tab.title.clone()) {
+                if let Some(pinned) = &tab.pinned_url {
+                    let _ = browser.set_pinned_url(id, pinned.clone());
+                }
+                essentials.push(id);
+            }
         }
 
         for (index, saved) in self.spaces.iter().enumerate() {
@@ -214,10 +278,19 @@ impl SavedSession {
                     }
                 }
             }
-            if let Some(id) = saved.active.and_then(|i| ids.get(i)) {
+            restore_folders(
+                &mut browser,
+                saved,
+                &ids[..saved.pinned.len().min(ids.len())],
+            );
+            browser.switch_space(index);
+            let active = saved
+                .active_essential
+                .and_then(|i| essentials.get(i))
+                .or_else(|| saved.active.and_then(|i| ids.get(i)));
+            if let Some(id) = active {
                 let _ = browser.activate(*id);
             }
-            browser.switch_space(index);
             let collapsed = [
                 (Section::Pinned, saved.collapsed.pinned),
                 (Section::Tabs, saved.collapsed.tabs),
@@ -244,13 +317,33 @@ impl SavedSession {
         (browser, sidebar)
     }
 
-    /// Total number of saved tabs across every space.
+    /// Total number of saved tabs across every space and the Essentials.
     #[must_use]
     pub fn tab_count(&self) -> usize {
-        self.spaces
+        self.essentials.len()
+            + self
+                .spaces
+                .iter()
+                .map(|s| s.pinned.len() + s.tabs.len())
+                .sum::<usize>()
+    }
+}
+
+/// Makes a space's saved folders again from its restored pinned tabs, in order.
+fn restore_folders(browser: &mut Browser, saved: &SavedSpace, pinned: &[TabId]) {
+    for (index, folder) in saved.folders.iter().enumerate() {
+        let tabs: Vec<TabId> = saved
+            .pinned
             .iter()
-            .map(|s| s.pinned.len() + s.tabs.len())
-            .sum()
+            .zip(pinned)
+            .filter(|(t, _)| t.folder == Some(index))
+            .map(|(_, id)| *id)
+            .collect();
+        if let Ok(Some(id)) = browser.new_folder(&tabs, Some(&folder.name))
+            && folder.collapsed
+        {
+            browser.toggle_folder(id);
+        }
     }
 }
 
@@ -368,10 +461,14 @@ mod tests {
                     url: "https://x.test/".into(),
                     title: String::new(),
                     pinned_url: None,
+                    folder: None,
                 }],
                 active: Some(9),
+                active_essential: None,
                 collapsed: SavedCollapsed::default(),
+                folders: vec![],
             }],
+            essentials: vec![],
             active_space: 4,
             sidebar: SavedSidebar::default(),
             typed: vec![],
@@ -429,6 +526,96 @@ mod tests {
         let (b, _) = saved.restore();
         let mail = b.tab(b.spaces()[0].pinned()[0]).unwrap();
         assert!(!mail.left_pinned_page());
+    }
+
+    #[test]
+    fn essentials_and_folders_survive_a_round_trip() {
+        let mut b = Browser::new("Personal");
+        let mail = b.open_tab("https://mail.test/", "Mail");
+        let a = b.open_tab("https://a.test/", "A");
+        let c = b.open_tab("https://c.test/", "C");
+        let loose = b.open_tab("https://loose.test/", "Loose");
+        b.set_pinned(loose, true).unwrap();
+        b.add_essential(mail, 0).unwrap();
+        b.set_url(mail, "https://mail.test/thread").unwrap();
+        let f = b.new_folder(&[a, c], Some("Trip")).unwrap().unwrap();
+        b.toggle_folder(f);
+        let work = b.add_space("Work");
+        b.switch_space(1);
+        b.activate(mail).unwrap();
+        b.switch_space(0);
+        b.activate(c).unwrap();
+
+        let saved = SavedSession::capture(&b, &Sidebar::default());
+        assert_eq!(saved.tab_count(), 4);
+        let json = serde_json::to_string(&saved).unwrap();
+        let loaded: SavedSession = serde_json::from_str(&json).unwrap();
+        assert_eq!(loaded, saved);
+        let (after, _) = loaded.restore();
+
+        let e = after.essentials();
+        assert_eq!(urls(&after, e), ["https://mail.test/thread"]);
+        let t = after.tab(e[0]).unwrap();
+        assert_eq!(t.pinned_url.as_deref(), Some("https://mail.test/"));
+        let home = &after.spaces()[0];
+        assert_eq!(
+            urls(&after, home.pinned()),
+            ["https://loose.test/", "https://a.test/", "https://c.test/"]
+        );
+        assert_eq!(home.folders().len(), 1);
+        let folder = &home.folders()[0];
+        assert_eq!(folder.name(), "Trip");
+        assert!(folder.is_collapsed());
+        assert_eq!(
+            urls(&after, folder.tabs()),
+            ["https://a.test/", "https://c.test/"]
+        );
+        assert_eq!(after.active_tab().map(|t| t.title.as_str()), Some("C"));
+        let work_after = after.space(after.spaces()[1].id()).unwrap();
+        assert_eq!(work_after.active(), Some(e[0]));
+        assert_eq!(after.space(work).map(Space::name), Some("Work"));
+        assert_eq!(SavedSession::capture(&after, &Sidebar::default()), saved);
+    }
+
+    #[test]
+    fn version_two_files_migrate_to_three() {
+        let json = r#"{"version":2,"spaces":[{"name":"Home",
+            "pinned":[{"url":"https://mail.test/x","title":"Mail","pinned_url":"https://mail.test/"}],
+            "tabs":[{"url":"https://x.test/"}],"active":1}],
+            "active_space":0,"sidebar":{"compact":false,"width":260.0},"typed":["https://t.test/"]}"#;
+        let saved: SavedSession = serde_json::from_str(json).unwrap();
+        assert!(saved.essentials.is_empty());
+        assert!(saved.spaces[0].folders.is_empty());
+        let saved = saved.migrate();
+        assert_eq!(saved.version, 3);
+        let (b, sidebar) = saved.restore();
+        assert!(b.essentials().is_empty());
+        assert!(b.active_space().folders().is_empty());
+        let mail = b.tab(b.active_space().pinned()[0]).unwrap();
+        assert!(mail.left_pinned_page());
+        assert_eq!(
+            b.active_tab().map(|t| t.url.as_str()),
+            Some("https://x.test/")
+        );
+        assert!((sidebar.width() - 260.0).abs() < f64::EPSILON);
+        let out = serde_json::to_string(&SavedSession::capture(&b, &sidebar)).unwrap();
+        assert!(out.contains(r#""version":3"#));
+        assert!(
+            !out.contains("essentials"),
+            "empty fields stay out of the file"
+        );
+    }
+
+    #[test]
+    fn stray_folder_indexes_are_dropped() {
+        let json = r#"{"version":3,"spaces":[{"name":"Home",
+            "pinned":[{"url":"https://a.test/","folder":4}]}]}"#;
+        let saved = serde_json::from_str::<SavedSession>(json)
+            .unwrap()
+            .migrate();
+        assert_eq!(saved.spaces[0].pinned[0].folder, None);
+        let (b, _) = saved.restore();
+        assert!(b.active_space().folders().is_empty());
     }
 
     #[test]

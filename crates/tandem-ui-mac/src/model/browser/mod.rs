@@ -2,20 +2,25 @@
 //!
 //! A [`Browser`] holds spaces. Each [`Space`] sorts its tabs into groups, the
 //! [`Section`]s: pinned, tabs and agents, each in its own order and each
-//! collapsible. A space has one active tab. Closed tabs go on a stack so they
-//! can be reopened in place.
+//! collapsible. Above them sit the window's Essentials, the same tiles in every
+//! space. A space has one active tab, which may be an Essential. Closed tabs go
+//! on a stack so they can be reopened in place.
 //!
 //! The methods live in one file per job:
 //!
 //! - this file: spaces, opening and showing tabs.
 //! - `arrange`: pinning, moving and duplicating tabs, and switching spaces.
 //! - `closing`: closing, bulk closing, reopening and moving between windows.
+//! - `essentials`: the window's grid of tiles.
+//! - `folders`: named groups inside a space's Pinned section.
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
 //! - `recent`: most recently used order for Ctrl+Tab.
 //! - `page`: what pages report back: URL, title, favicon, sound.
 
 mod arrange;
 mod closing;
+mod essentials;
+mod folders;
 mod page;
 mod pinned;
 mod recent;
@@ -27,6 +32,8 @@ use tandem_core::{Control, TabId};
 use crate::UiMacError;
 
 pub use self::closing::CloseOutcome;
+pub use self::essentials::MAX_ESSENTIALS;
+pub use super::folder::{Folder, FolderId, PinnedEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
 
@@ -36,9 +43,12 @@ pub struct Browser {
     tabs: HashMap<TabId, Tab>,
     spaces: Vec<Space>,
     active_space: usize,
+    /// The window's Essentials, in grid order. Shown in every space.
+    essentials: Vec<TabId>,
     closed: Vec<closing::ClosedBatch>,
     typed: Vec<String>,
     next_space: u64,
+    next_folder: u64,
     cycle: Option<recent::Cycle>,
 }
 
@@ -56,9 +66,11 @@ impl Browser {
             tabs: HashMap::new(),
             spaces: vec![Space::new(SpaceId(0), first_space.into())],
             active_space: 0,
+            essentials: Vec::new(),
             closed: Vec::new(),
             typed: Vec::new(),
             next_space: 1,
+            next_folder: 1,
             cycle: None,
         }
     }
@@ -124,16 +136,56 @@ impl Browser {
         self.active_space().active.and_then(|id| self.tabs.get(&id))
     }
 
-    /// Index of the space holding a tab.
+    /// Index of the space holding a tab. Essentials show in every space, so
+    /// they answer the active one.
     #[must_use]
     pub fn space_index_of(&self, tab: TabId) -> Option<usize> {
+        if self.essentials.contains(&tab) {
+            return Some(self.active_space);
+        }
         self.spaces.iter().position(|s| s.position(tab).is_some())
     }
 
-    /// Section and index of a tab in whichever space holds it.
+    /// Section and index of a tab: in the Essentials, or in whichever space holds it.
     #[must_use]
     pub fn position(&self, tab: TabId) -> Option<(Section, usize)> {
+        if let Some(i) = self.essentials.iter().position(|t| *t == tab) {
+            return Some((Section::Essentials, i));
+        }
         self.spaces.iter().find_map(|s| s.position(tab))
+    }
+
+    /// The list a section keeps its tabs in: the window's Essentials, or a
+    /// section of the space at `space`.
+    fn list_mut(&mut self, space: usize, section: Section) -> &mut Vec<TabId> {
+        let Self {
+            spaces, essentials, ..
+        } = self;
+        spaces[space].section_mut(section).unwrap_or(essentials)
+    }
+
+    /// The tabs of the active space in sidebar order, Essentials first. Cmd+1..9
+    /// and Cmd+Opt+Down and Up walk this.
+    #[must_use]
+    pub fn sidebar_order(&self) -> Vec<TabId> {
+        self.essentials
+            .iter()
+            .copied()
+            .chain(self.active_space().ordered())
+            .collect()
+    }
+
+    /// Every tab in the window: Essentials, then each space in sidebar order.
+    pub fn every_tab_ordered(&self) -> impl Iterator<Item = TabId> + '_ {
+        self.essentials
+            .iter()
+            .copied()
+            .chain(self.spaces.iter().flat_map(Space::ordered))
+    }
+
+    /// True when `tab` shows in the space at `index`: one of its tabs, or an Essential.
+    fn shows_in(&self, index: usize, tab: TabId) -> bool {
+        self.essentials.contains(&tab) || self.spaces[index].position(tab).is_some()
     }
 
     /// True when the tab sits in the pinned group.
@@ -162,15 +214,15 @@ impl Browser {
     pub fn open_tab(&mut self, url: impl Into<String>, title: impl Into<String>) -> TabId {
         let tab = Tab::new(url, title);
         let id = tab.id;
-        let space = &mut self.spaces[self.active_space];
-        space.section_mut(Section::Tabs).push(id);
-        space.set_active(Some(id));
+        self.list_mut(self.active_space, Section::Tabs).push(id);
+        self.spaces[self.active_space].set_active(Some(id));
         self.tabs.insert(id, tab);
         tracing::debug!(%id, "tab opened");
         id
     }
 
-    /// Adds a tab to a section of any space. Activates it only if asked.
+    /// Adds a tab to a section of any space. Activates it only if asked. A tab
+    /// for full Essentials lands in the space's tabs instead.
     pub fn add_tab(
         &mut self,
         space: SpaceId,
@@ -182,8 +234,13 @@ impl Browser {
         let index = self.space_index(space)?;
         let tab = Tab::new(url, title);
         let id = tab.id;
+        let section = if section.is_window_wide() && self.essentials.len() >= MAX_ESSENTIALS {
+            Section::Tabs
+        } else {
+            section
+        };
+        self.list_mut(index, section).push(id);
         let s = &mut self.spaces[index];
-        s.section_mut(section).push(id);
         if activate || s.active.is_none() {
             s.set_active(Some(id));
         }
@@ -202,9 +259,10 @@ impl Browser {
         Ok(())
     }
 
-    /// Activates the tab at a 1-based position, as Cmd+1..9 do. 9 means the last tab.
+    /// Activates the tab at a 1-based position in [`Browser::sidebar_order`], as
+    /// Cmd+1..9 do: Essentials first, then the space's tabs. 9 means the last tab.
     pub fn select_number(&mut self, number: u8) -> Option<TabId> {
-        let ordered: Vec<TabId> = self.active_space().ordered().collect();
+        let ordered = self.sidebar_order();
         let id = match number {
             0 => return None,
             9 => *ordered.last()?,
@@ -216,7 +274,7 @@ impl Browser {
 
     /// Activates the next or previous tab in sidebar order, wrapping around.
     pub fn cycle_tab(&mut self, forward: bool) -> Option<TabId> {
-        let ordered: Vec<TabId> = self.active_space().ordered().collect();
+        let ordered = self.sidebar_order();
         if ordered.is_empty() {
             return None;
         }
@@ -249,8 +307,8 @@ impl Browser {
             control: Control::Agent,
         });
         let id = tab.id;
+        self.list_mut(self.active_space, Section::Agents).push(id);
         let space = &mut self.spaces[self.active_space];
-        space.section_mut(Section::Agents).push(id);
         if space.active.is_none() {
             space.set_active(Some(id));
         }
