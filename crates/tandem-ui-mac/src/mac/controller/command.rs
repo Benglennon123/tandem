@@ -61,6 +61,11 @@ impl State {
             return true;
         } else if selector == sel!(cancelOperation:) {
             self.command.close();
+        } else if selector == sel!(deleteToBeginningOfLine:)
+            && self.command.mode() == Some(CommandMode::History)
+        {
+            // Cmd+Delete removes the highlighted page from history.
+            self.command.remove_selected(&self.browser);
         } else {
             return false;
         }
@@ -159,6 +164,8 @@ impl State {
 
         if opening {
             cv.shown = true;
+            cv.field
+                .setPlaceholderString(Some(&NSString::from_str(self.command.placeholder())));
             cv.field
                 .setStringValue(&NSString::from_str(self.command.query()));
             cv.scrim.setHidden(false);

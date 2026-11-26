@@ -6,6 +6,7 @@ impl State {
     /// Sets a tab's title, as the page reports it.
     pub(crate) fn set_tab_title(&mut self, tab: TabId, title: &str) {
         if self.browser.set_title(tab, title).is_ok() {
+            self.history_title_changed(tab);
             self.render(0.0);
         }
     }
@@ -13,6 +14,7 @@ impl State {
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
         if self.browser.set_url(tab, url).is_ok() {
+            self.history_url_committed(tab);
             self.render(0.0);
         }
     }

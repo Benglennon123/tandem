@@ -455,6 +455,11 @@ impl Browser {
     pub fn typed_urls(&self) -> &[String] {
         &self.typed
     }
+
+    /// Forgets every typed URL, as clearing browsing data does.
+    pub fn clear_typed(&mut self) {
+        self.typed.clear();
+    }
 }
 
 #[cfg(test)]

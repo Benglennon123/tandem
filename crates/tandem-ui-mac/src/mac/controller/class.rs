@@ -105,6 +105,7 @@ impl ChromeController {
             shown_space,
             quit_on_close: false,
             session: None,
+            history: None,
             find,
             downloads,
             fullscreen: None,
@@ -128,6 +129,10 @@ impl ChromeController {
 
     /// Applies a command, as a menu item or shortcut would.
     pub(crate) fn perform(&self, command: Command) {
+        if command == Command::ClearBrowsingData {
+            self.confirm_clear_history();
+            return;
+        }
         self.with_state(|s| s.perform(command));
     }
 }
