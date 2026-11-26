@@ -176,6 +176,8 @@ pub enum Face {
     Ui,
     /// JetBrains Mono, else SF Mono. The agent's voice.
     Mono,
+    /// Newsreader, else Georgia. Only for onboarding and empty states.
+    Display,
 }
 
 /// One step of the type scale.

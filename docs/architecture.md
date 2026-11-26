@@ -37,9 +37,9 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
-| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records and idle tab unloading. |
+| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
-| `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`. |
+| `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`, then merged into `tandem-history`. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
@@ -178,6 +178,17 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
+- Before an import reads another browser's data, the human picks that browser's folder in an open panel. Recent macOS blocks reading another app's data otherwise, and the pick grants access to everything inside, with no Full Disk Access. Firefox and Zen do the same. Full Disk Access stays as the fallback if macOS still blocks it.
+- Imports from other browsers merge into history once, as the human's visits. Their bookmarks are command bar results only, with no visits. The `imports` table remembers what was merged, even after a clear. See [ADR 0015](adr/0015-imports-land-in-history.md).
+
+## First-run welcome
+
+The first launch opens a welcome window over the browser. `model::welcome` holds its steps, its copy and the Essentials it suggests. The window lives in `mac/settings/welcome/`.
+
+- Steps: a greeting, import, Essentials, search engine, default browser. Import, search and the default browser reuse the settings sections and share the settings window's `Prefs`, so a choice shows in Settings too.
+- Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window the human used last.
+- `settings.welcome.shown` is set when the window opens, so closing it early does not bring it back. The app menu's "Welcome to tandem" opens it again.
+- Titles use the display serif, the only place in the app it appears.
 
 ## Command bar
 

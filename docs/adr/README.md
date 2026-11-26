@@ -20,3 +20,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0012](0012-pinned-tabs-keep-their-page-and-unload-on-close.md) | Pinned tabs keep their page and unload on close | Proposed |
 | [0013](0013-essentials-and-folders.md) | Essentials and folders | Proposed |
 | [0014](0014-browsers-arrive-after-their-tab.md) | Browsers arrive after their tab | Proposed |
+| [0015](0015-imports-land-in-history.md) | Imports land in history | Proposed |

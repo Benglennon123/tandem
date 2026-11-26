@@ -120,6 +120,7 @@ pub(crate) fn open(
         }
         Err(error) => tracing::error!(%error, "history will not be recorded"),
     }
+    crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
     let chrome = windows
@@ -209,6 +210,22 @@ pub(crate) fn open_urls(urls: &[String]) {
         chrome.open_tab(url);
     }
     chrome.show();
+}
+
+/// The Essentials of the normal window the human used last.
+pub(crate) fn essential_urls() -> Vec<String> {
+    windows()
+        .and_then(|w| w.most_recent_normal())
+        .map(|chrome| chrome.essential_urls())
+        .unwrap_or_default()
+}
+
+/// Adds Essentials to the normal window the human used last.
+pub(crate) fn add_essentials(pages: &[(String, String)]) {
+    if let Some(chrome) = windows().and_then(|w| w.most_recent_normal()) {
+        let added = chrome.add_essential_pages(pages);
+        tracing::info!(added, "essentials added");
+    }
 }
 
 /// Runs `f` on every open window, and on every window that opens later.

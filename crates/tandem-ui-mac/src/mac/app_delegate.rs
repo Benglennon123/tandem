@@ -19,6 +19,8 @@ pub struct AppHooks {
     pub open_urls: Box<dyn Fn(Vec<String>)>,
     /// Show the settings window.
     pub show_settings: Box<dyn Fn()>,
+    /// Show the first-run welcome again.
+    pub show_welcome: Box<dyn Fn()>,
 }
 
 /// Instance variables of [`AppDelegate`].
@@ -39,6 +41,11 @@ define_class!(
         #[unsafe(method(showSettings:))]
         fn show_settings(&self, _sender: Option<&AnyObject>) {
             (self.ivars().hooks.show_settings)();
+        }
+
+        #[unsafe(method(showWelcome:))]
+        fn show_welcome(&self, _sender: Option<&AnyObject>) {
+            (self.ivars().hooks.show_welcome)();
         }
     }
 

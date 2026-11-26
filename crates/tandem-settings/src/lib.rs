@@ -39,6 +39,8 @@ pub struct Settings {
     pub import: ImportSettings,
     /// How tabs behave in the background.
     pub tabs: TabSettings,
+    /// The first-run welcome.
+    pub welcome: WelcomeSettings,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             search: SearchSettings::default(),
             import: ImportSettings::default(),
             tabs: TabSettings::default(),
+            welcome: WelcomeSettings::default(),
         }
     }
 }
@@ -98,6 +101,14 @@ impl TabSettings {
         (self.unload_idle && self.unload_after_minutes > 0)
             .then(|| std::time::Duration::from_secs(u64::from(self.unload_after_minutes) * 60))
     }
+}
+
+/// The first-run welcome. It shows once, on the first launch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WelcomeSettings {
+    /// Set once the welcome was shown, whether or not it was finished.
+    pub shown: bool,
 }
 
 /// The import section. Each browser is imported once.
