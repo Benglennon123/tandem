@@ -289,7 +289,12 @@ impl EventView {
             kind,
             x: p.x,
             y: p.y,
-            clicks: event.clickCount(),
+            // AppKit rejects clickCount on tracking events such as mouseExited.
+            clicks: if matches!(kind, Pointer::Down) {
+                event.clickCount()
+            } else {
+                0
+            },
         })
     }
 }
