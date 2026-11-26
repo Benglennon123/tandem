@@ -5,6 +5,7 @@
 
 pub mod browser;
 pub mod command;
+pub mod find;
 pub mod fuzzy;
 pub mod input;
 pub mod keys;
@@ -13,5 +14,6 @@ pub mod sidebar;
 
 pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
+pub use find::{FindCount, FindRequest, Finds, TabFind};
 pub use keys::{Command, Shortcut};
 pub use sidebar::{Sidebar, SidebarMode};

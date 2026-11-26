@@ -38,6 +38,14 @@ pub enum Command {
     Reload,
     /// Stop loading the page.
     Stop,
+    /// Open the find bar on the active tab.
+    Find,
+    /// Go to the next match in the page.
+    FindNext,
+    /// Go to the previous match in the page.
+    FindPrevious,
+    /// Close the find bar.
+    CloseFind,
 }
 
 impl Command {
@@ -67,6 +75,10 @@ impl Command {
             Self::Forward => 12,
             Self::Reload => 13,
             Self::Stop => 14,
+            Self::Find => 15,
+            Self::FindNext => 16,
+            Self::FindPrevious => 17,
+            Self::CloseFind => 18,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -90,6 +102,10 @@ impl Command {
             12 => Self::Forward,
             13 => Self::Reload,
             14 => Self::Stop,
+            15 => Self::Find,
+            16 => Self::FindNext,
+            17 => Self::FindPrevious,
+            18 => Self::CloseFind,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -111,6 +127,13 @@ pub struct Modifiers {
 }
 
 impl Modifiers {
+    /// No modifiers.
+    pub const NONE: Self = Self {
+        command: false,
+        shift: false,
+        control: false,
+        option: false,
+    };
     /// Command alone.
     pub const CMD: Self = Self {
         command: true,
@@ -146,6 +169,8 @@ impl Modifiers {
 pub enum MenuGroup {
     /// File menu: tab lifecycle.
     File,
+    /// Edit menu: find in page.
+    Edit,
     /// View menu: sidebar and command bar.
     View,
     /// Tab menu: moving between tabs.
@@ -156,6 +181,9 @@ pub enum MenuGroup {
 
 /// The Tab key, as AppKit spells it in key equivalents.
 pub const TAB_KEY: &str = "\t";
+
+/// The Escape key, as AppKit spells it in key equivalents.
+pub const ESCAPE_KEY: &str = "\u{1b}";
 
 /// One shortcut and the menu item that carries it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -205,6 +233,10 @@ pub fn shortcuts() -> Vec<Shortcut> {
             "Reopen Closed Tab",
             G::File,
         ),
+        shortcut(C::Find, "f", M::CMD, "Find\u{2026}", G::Edit),
+        shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
+        shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
+        shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
         shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
@@ -307,6 +339,16 @@ mod tests {
         assert_eq!(lookup("r", Modifiers::CMD), Some(Command::Reload));
         assert_eq!(lookup("[", Modifiers::CMD), Some(Command::Back));
         assert_eq!(lookup("]", Modifiers::CMD), Some(Command::Forward));
+        assert_eq!(lookup("f", Modifiers::CMD), Some(Command::Find));
+        assert_eq!(lookup("g", Modifiers::CMD), Some(Command::FindNext));
+        assert_eq!(
+            lookup("G", Modifiers::CMD_SHIFT),
+            Some(Command::FindPrevious)
+        );
+        assert_eq!(
+            lookup(ESCAPE_KEY, Modifiers::NONE),
+            Some(Command::CloseFind)
+        );
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 }
