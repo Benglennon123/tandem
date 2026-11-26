@@ -9,7 +9,7 @@ use tandem_history::HistoryStore;
 
 use super::browser::Browser;
 use super::fuzzy::fuzzy_match;
-use super::history_rows::{history_item, history_items, match_history};
+use super::history_rows::{history_item, history_items, match_history, prefill_items};
 use super::input::{InputKind, interpret_with};
 use tandem_settings::SearchEngine;
 
@@ -18,6 +18,10 @@ pub const MAX_ITEMS: usize = 8;
 
 /// Most pages the history view lists. The list scrolls with the selection.
 pub const HISTORY_LIMIT: usize = 200;
+
+/// Rows kept for history pages when the bar opens empty, so many open tabs do
+/// not crowd them out.
+const PREFILL_HISTORY_SLOTS: usize = 3;
 
 /// Why the command bar is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,15 +271,7 @@ fn results(
     };
 
     if q.is_empty() {
-        // Nothing typed yet: offer the tabs of this space.
-        let space = browser.active_space();
-        return space
-            .ordered()
-            .filter(|id| Some(*id) != current)
-            .filter_map(|id| browser.tab(id))
-            .take(MAX_ITEMS)
-            .map(|t| switch_item(t.id, t.display_title(), t.url.clone()))
-            .collect();
+        return prefill(browser, current, history);
     }
 
     let typed = interpret_with(q, search);
@@ -370,6 +366,35 @@ fn results(
         out.push(typed_item);
     }
     out.truncate(MAX_ITEMS);
+    out
+}
+
+/// Nothing typed yet: the tabs of this space, then pages from history that are
+/// not open anywhere.
+fn prefill(
+    browser: &Browser,
+    current: Option<TabId>,
+    history: Option<&HistoryStore>,
+) -> Vec<CommandItem> {
+    let tabs: Vec<CommandItem> = browser
+        .active_space()
+        .ordered()
+        .filter(|id| Some(*id) != current)
+        .filter_map(|id| browser.tab(id))
+        .map(|t| switch_item(t.id, t.display_title(), t.url.clone()))
+        .collect();
+    let open: HashSet<&str> = browser
+        .spaces()
+        .iter()
+        .flat_map(|space| space.ordered())
+        .filter_map(|id| browser.tab(id))
+        .map(|t| t.url.as_str())
+        .collect();
+    let pages = prefill_items(history, &open, MAX_ITEMS);
+    let tab_rows = MAX_ITEMS - pages.len().min(PREFILL_HISTORY_SLOTS);
+    let mut out: Vec<CommandItem> = tabs.into_iter().take(tab_rows).collect();
+    let room = MAX_ITEMS - out.len();
+    out.extend(pages.into_iter().take(room));
     out
 }
 
@@ -717,6 +742,74 @@ mod tests {
         bar.close();
         bar.open(CommandMode::History, &b);
         assert_eq!(bar.items().len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_bar_prefills_tabs_then_history() -> anyhow::Result<()> {
+        let (b, gh, docs) = sample();
+        let history = with_history(&[
+            ("https://rare.test/", "Rare", 1, Visitor::Human),
+            ("https://often.test/", "Often", 9, Visitor::Human),
+            // Open already, so it shows as a tab, not again as a page.
+            ("https://github.com/", "GitHub", 5, Visitor::Human),
+            // Only an agent went here. Not the human's page to suggest.
+            (
+                "https://crawled.test/",
+                "Crawled",
+                9,
+                Visitor::Agent("Claude".into()),
+            ),
+        ])?;
+        let mut bar = CommandBar::default();
+        bar.set_history(Some(history));
+        bar.open(CommandMode::NewTab, &b);
+        let actions: Vec<_> = bar.items().iter().map(|i| i.action.clone()).collect();
+        assert_eq!(
+            actions,
+            vec![
+                CommandAction::SwitchTab(gh),
+                CommandAction::SwitchTab(docs),
+                CommandAction::Open("https://often.test/".into()),
+                CommandAction::Open("https://rare.test/".into()),
+            ]
+        );
+        assert_eq!(
+            bar.choose(),
+            Some(CommandOutcome::SwitchTab(gh)),
+            "the first tab stays highlighted"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn many_tabs_leave_room_for_history_prefills() -> anyhow::Result<()> {
+        let mut b = Browser::default();
+        for n in 0..12 {
+            b.open_tab(format!("https://tab{n}.test/"), "");
+        }
+        let history = with_history(&[
+            ("https://a.test/", "A", 3, Visitor::Human),
+            ("https://b.test/", "B", 2, Visitor::Human),
+            ("https://c.test/", "C", 1, Visitor::Human),
+            ("https://d.test/", "D", 1, Visitor::Human),
+        ])?;
+        let mut bar = CommandBar::default();
+        bar.set_history(Some(history));
+        bar.open(CommandMode::NewTab, &b);
+        assert_eq!(bar.all_items().len(), MAX_ITEMS);
+        assert_eq!(opens(&bar).len(), PREFILL_HISTORY_SLOTS);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_bar_without_tabs_shows_history_alone() -> anyhow::Result<()> {
+        let b = Browser::default();
+        let history = with_history(&[("https://a.test/", "A", 1, Visitor::Human)])?;
+        let mut bar = CommandBar::default();
+        bar.set_history(Some(history));
+        bar.open(CommandMode::NewTab, &b);
+        assert_eq!(opens(&bar), vec!["https://a.test/".to_owned()]);
         Ok(())
     }
 

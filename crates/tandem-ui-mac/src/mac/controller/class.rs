@@ -76,9 +76,18 @@ define_class!(
             }
         }
 
+        #[unsafe(method(windowDidEnterFullScreen:))]
+        fn window_did_enter_full_screen(&self, _notification: &NSNotification) {
+            // Fullscreen hides the traffic lights. Lay the toolbar out without them.
+            self.with_state(|s| s.render(0.0));
+        }
+
         #[unsafe(method(windowDidExitFullScreen:))]
         fn window_did_exit_full_screen(&self, _notification: &NSNotification) {
-            self.with_state(State::window_left_fullscreen);
+            self.with_state(|s| {
+                s.window_left_fullscreen();
+                s.render(0.0);
+            });
         }
     }
 );
@@ -117,6 +126,7 @@ impl ChromeController {
             find,
             downloads,
             fullscreen: None,
+            lights: lights::Lights::default(),
             link: None,
             requests: Vec::new(),
             ui,

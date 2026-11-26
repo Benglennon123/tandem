@@ -49,10 +49,9 @@ pub const DOT_GAP: f64 = space::S4;
 pub const CONTENT_INSET: f64 = space::S8;
 /// Corner radius of the page sheet when inset.
 pub const CONTENT_RADIUS: f64 = radius::SHEET;
-/// Inset of the peeking sidebar from the window edges.
-pub const PEEK_INSET: f64 = space::S8;
-/// Corner radius of the peeking sidebar.
-pub const PEEK_RADIUS: f64 = radius::SHEET;
+/// How far past the window's left edge the hidden sidebar waits, so its shadow
+/// is off screen too.
+pub const PEEK_HIDE_GAP: f64 = space::S24;
 /// Widest command bar.
 pub const COMMAND_WIDTH: f64 = 640.0;
 /// Height of the command bar's input line.
@@ -138,8 +137,11 @@ pub struct ChromeLayout {
 }
 
 /// Lays out the window for a size and sidebar state.
+///
+/// The traffic lights live in the sidebar. They show while the sidebar does,
+/// except in native fullscreen, where macOS hides them.
 #[must_use]
-pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout {
+pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: bool) -> ChromeLayout {
     let w = sidebar.width();
     if !sidebar.is_compact() {
         return ChromeLayout {
@@ -154,24 +156,24 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout
             ),
             content_radius: CONTENT_RADIUS,
             content_inset: true,
-            traffic_lights: true,
+            traffic_lights: !fullscreen,
         };
     }
-    let peek_height = (height - 2.0 * PEEK_INSET).max(0.0);
+    // The peek covers the window's full height, flush with its left edge, so it
+    // reads as the sidebar sliding back rather than a panel inside the window.
     let x = if sidebar.is_peeking() {
-        PEEK_INSET
+        0.0
     } else {
-        // Far enough left that the shadow is gone too.
-        -w - 3.0 * PEEK_INSET
+        -w - PEEK_HIDE_GAP
     };
     ChromeLayout {
-        sidebar: Rect::new(x, PEEK_INSET, w, peek_height),
-        sidebar_radius: PEEK_RADIUS,
+        sidebar: Rect::new(x, 0.0, w, height),
+        sidebar_radius: 0.0,
         sidebar_floats: true,
         content: Rect::new(0.0, 0.0, width, height),
         content_radius: 0.0,
         content_inset: false,
-        traffic_lights: sidebar.is_peeking(),
+        traffic_lights: sidebar.is_peeking() && !fullscreen,
     }
 }
 
@@ -491,7 +493,7 @@ mod tests {
 
     #[test]
     fn expanded_puts_content_beside_the_sidebar() {
-        let l = chrome_layout(1200.0, 800.0, &Sidebar::default());
+        let l = chrome_layout(1200.0, 800.0, &Sidebar::default(), false);
         assert_eq!(l.sidebar, Rect::new(0.0, 0.0, 240.0, 800.0));
         assert_eq!(l.content, Rect::new(240.0, 8.0, 952.0, 784.0));
         assert!(l.content_inset && l.traffic_lights && !l.sidebar_floats);
@@ -501,15 +503,27 @@ mod tests {
     fn compact_goes_edge_to_edge_and_hides_the_sidebar() {
         let mut s = Sidebar::default();
         s.toggle_compact();
-        let l = chrome_layout(1200.0, 800.0, &s);
+        let l = chrome_layout(1200.0, 800.0, &s, false);
         assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
         assert!(l.sidebar.max_x() < 0.0);
+        // The traffic lights live in the sidebar, so they go with it.
         assert!(!l.traffic_lights);
         s.set_peeking(true);
-        let l = chrome_layout(1200.0, 800.0, &s);
-        assert_eq!(l.sidebar.x, PEEK_INSET);
+        let l = chrome_layout(1200.0, 800.0, &s, false);
+        // Flush with the window: full height, no gap around it.
+        assert_eq!(l.sidebar, Rect::new(0.0, 0.0, 240.0, 800.0));
+        assert_eq!(l.sidebar_radius, 0.0);
         assert!(l.sidebar_floats && l.traffic_lights);
         assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
+    }
+
+    #[test]
+    fn fullscreen_hides_the_traffic_lights() {
+        let mut s = Sidebar::default();
+        assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
+        s.toggle_compact();
+        s.set_peeking(true);
+        assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
     }
 
     #[test]

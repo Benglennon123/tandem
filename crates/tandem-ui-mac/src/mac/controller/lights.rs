@@ -1,0 +1,101 @@
+//! The window's traffic lights. They live in the sidebar, so they slide in and
+//! out with it, over the same distance and time, instead of popping.
+//!
+//! The lights only leave their place while a slide runs. Once a slide out ends
+//! they are hidden and put back, so AppKit's own layout never finds them moved
+//! and no invisible button waits where a click could land.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use objc2_app_kit::{NSAnimatablePropertyContainer, NSButton};
+
+use super::*;
+
+/// The three traffic lights, left to right.
+const BUTTONS: [NSWindowButton; 3] = [
+    NSWindowButton::CloseButton,
+    NSWindowButton::MiniaturizeButton,
+    NSWindowButton::ZoomButton,
+];
+
+/// Whether the traffic lights show, and where they rest.
+#[derive(Debug, Default)]
+pub(super) struct Lights {
+    /// What the last render asked for. `None` before the first render.
+    shown: Option<bool>,
+    /// Resting origins, taken when they last slid out.
+    home: Vec<NSPoint>,
+    /// Bumped on every change, so a slide out that ends late leaves lights that
+    /// came back alone.
+    generation: Rc<Cell<u64>>,
+}
+
+impl State {
+    /// Shows or hides the traffic lights to match `chrome`, sliding them with the
+    /// sidebar over `duration`.
+    pub(super) fn sync_lights(&mut self, chrome: &ChromeLayout, duration: f64) {
+        let want = chrome.traffic_lights;
+        if self.lights.shown == Some(want) {
+            return;
+        }
+        let first = self.lights.shown.is_none();
+        self.lights.shown = Some(want);
+        let generation = self.lights.generation.get().wrapping_add(1);
+        self.lights.generation.set(generation);
+
+        let buttons: Vec<Retained<NSButton>> = BUTTONS
+            .iter()
+            .filter_map(|b| self.ui.window.standardWindowButton(*b))
+            .collect();
+        if first || duration <= 0.0 || self.window_fullscreen() {
+            for b in &buttons {
+                b.setHidden(!want);
+            }
+            return;
+        }
+
+        // The sidebar slides this far left to hide. The lights go with it.
+        let away = -(chrome.sidebar.width + layout::PEEK_HIDE_GAP);
+        if want {
+            if self.lights.home.len() != buttons.len() {
+                self.lights.home = buttons.iter().map(|b| b.frame().origin).collect();
+            }
+            for (b, home) in buttons.iter().zip(&self.lights.home) {
+                b.setFrameOrigin(NSPoint::new(home.x + away, home.y));
+                b.setHidden(false);
+            }
+            let homes = self.lights.home.clone();
+            animate(duration, || {
+                for (b, home) in buttons.iter().zip(&homes) {
+                    b.animator().setFrameOrigin(*home);
+                }
+            });
+        } else {
+            // A frame reads as where it is heading, so this is home even mid slide in.
+            self.lights.home = buttons.iter().map(|b| b.frame().origin).collect();
+            let homes = self.lights.home.clone();
+            let done_homes = homes.clone();
+            let current = Rc::clone(&self.lights.generation);
+            let done_buttons = buttons.clone();
+            animate_then(
+                duration,
+                || {
+                    for (b, home) in buttons.iter().zip(&homes) {
+                        b.animator()
+                            .setFrameOrigin(NSPoint::new(home.x + away, home.y));
+                    }
+                },
+                move || {
+                    if current.get() != generation {
+                        return;
+                    }
+                    for (b, home) in done_buttons.iter().zip(&done_homes) {
+                        b.setHidden(true);
+                        b.setFrameOrigin(*home);
+                    }
+                },
+            );
+        }
+    }
+}

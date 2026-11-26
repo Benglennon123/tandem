@@ -25,7 +25,7 @@ use crate::model::layout::Rect;
 use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
 
 /// Collapsing or expanding the sidebar. A `layout` motion.
-pub(crate) const COMPACT_DURATION: f64 = 0.34;
+pub(crate) const COMPACT_DURATION: f64 = motion::LAYOUT_MIN;
 /// The sidebar peeking in or out. A `layout` motion.
 pub(crate) const PEEK_DURATION: f64 = motion::LAYOUT_MIN;
 /// Sliding between spaces. A `layout` motion.
@@ -242,8 +242,19 @@ pub(crate) fn reduce_motion() -> bool {
 /// changes made by `f` on layer-backed views animate on the render server, so
 /// the main thread does no per-frame work. A zero duration applies them at once.
 pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
+    animate_with(duration, f, None);
+}
+
+/// Like [`animate`], then runs `done` once the changes finish animating.
+pub(crate) fn animate_then(duration: f64, f: impl FnOnce(), done: impl Fn() + 'static) {
+    let done = RcBlock::new(done);
+    animate_with(duration, f, Some(&done));
+}
+
+fn animate_with(duration: f64, f: impl FnOnce(), done: Option<&block2::DynBlock<dyn Fn()>>) {
     NSAnimationContext::beginGrouping();
     let ctx = NSAnimationContext::currentContext();
+    ctx.setCompletionHandler(done);
     let on = duration > 0.0;
     ctx.setDuration(if on { duration } else { 0.0 });
     ctx.setAllowsImplicitAnimation(on);

@@ -79,7 +79,7 @@ just chrome --dark            # force dark mode (or --light)
 | Cmd+1..9, Ctrl+Tab | Go to tab, next tab |
 | Cmd+D | Pin or unpin tab |
 | Ctrl+1..9, two-finger swipe on the sidebar | Switch space |
-| Cmd+S | Compact mode. Move the pointer to the left edge to peek the sidebar. |
+| Cmd+B | Show or hide the sidebar (Cmd+S also works). Move the pointer to the left edge to peek the sidebar. |
 | Cmd+[, Cmd+], Cmd+R | Back, forward, reload |
 
 See [ADR 0004](docs/adr/0004-native-appkit-chrome-through-objc2.md).
