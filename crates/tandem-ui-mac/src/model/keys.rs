@@ -28,6 +28,8 @@ pub enum Command {
     DuplicateTab,
     /// Pin or unpin the active tab.
     TogglePin,
+    /// Add the active tab to the window's Essentials, or take it out.
+    ToggleEssential,
     /// Show the space at a 1-based position.
     SelectSpace(u8),
     /// Show the next space.
@@ -140,6 +142,7 @@ impl Command {
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
             Self::CopyUrl => 25,
+            Self::ToggleEssential => 26,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -183,6 +186,7 @@ impl Command {
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             25 => Self::CopyUrl,
+            26 => Self::ToggleEssential,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,

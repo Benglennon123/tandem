@@ -134,6 +134,22 @@ impl Browser {
         Ok(())
     }
 
+    /// Takes a pinned tab out of its folder, to just below the folder, loose.
+    /// Returns false for a tab in no folder.
+    pub fn leave_folder(&mut self, tab: TabId) -> Result<bool, UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let space = &self.spaces[index];
+        let Some(folder) = space.folder_of(tab).and_then(|f| space.folder(f)) else {
+            return Ok(false);
+        };
+        let last = folder.tabs.last().copied().unwrap_or(tab);
+        let end = space.pinned().iter().position(|t| *t == last).unwrap_or(0);
+        self.move_to_folder(tab, None, end)?;
+        Ok(true)
+    }
+
     /// Moves a folder and its tabs so they start at `index` of the pinned list,
     /// counted without the folder's own tabs.
     pub fn move_folder(&mut self, folder: FolderId, index: usize) {
@@ -236,6 +252,19 @@ mod tests {
         b.set_pinned(ids[0], false).unwrap();
         b.move_to_folder(ids[1], None, 0).unwrap();
         assert!(b.active_space().folders().is_empty());
+    }
+
+    #[test]
+    fn leaving_a_folder_lands_just_below_it() {
+        let (mut b, ids) = browser_with(4);
+        for t in &ids {
+            b.set_pinned(*t, true).unwrap();
+        }
+        let f = b.new_folder(&ids[..3], None).unwrap().unwrap();
+        assert_eq!(b.leave_folder(ids[0]), Ok(true));
+        assert_eq!(b.active_space().pinned(), &[ids[1], ids[2], ids[0], ids[3]]);
+        assert_eq!(b.active_space().folder(f).unwrap().tabs(), &ids[1..3]);
+        assert_eq!(b.leave_folder(ids[0]), Ok(false));
     }
 
     #[test]

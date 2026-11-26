@@ -123,7 +123,9 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 marker: None,
             }
         }
-        SidebarItem::Tab(_) => {
+        SidebarItem::Folder(_) => build_folder_row(mtm, rect),
+        // Tiles are built by `essentials`; a tile asked for here gets a row.
+        SidebarItem::Tab(_) | SidebarItem::Essential(_) => {
             let root = Surface::new(mtm, unselected, radius::ROW);
             root.setFrame(ns_rect(rect));
             let size = ROW_BADGE;
@@ -239,5 +241,51 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 marker: None,
             }
         }
+    }
+}
+
+/// A folder header: the group header's chevron and count, with the folder's
+/// name in ink, since the folder is yours.
+fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
+    let (w, h) = (rect.width, rect.height);
+    let root = Surface::new(
+        mtm,
+        Fill::Row {
+            selected: false,
+            hovered: false,
+        },
+        radius::ROW,
+    );
+    root.setFrame(ns_rect(rect));
+    let box_ = space::S16;
+    let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink3);
+    chevron.setFrame(ns_rect(Rect::new(space::S8, (h - box_) / 2.0, box_, box_)));
+    root.addSubview(&chevron);
+    let name_x = space::S8 + ROW_BADGE + space::S8;
+    let name = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
+    place_label(&name, name_x, w - name_x - space::S48, h);
+    name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+    root.addSubview(&name);
+    let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
+    count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+    place_label(&count, w - space::S8 - space::S32, space::S32, h);
+    count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+    root.addSubview(&count);
+    RowViews {
+        root,
+        badge: None,
+        letter: None,
+        favicon: None,
+        title: Some(name),
+        close: None,
+        spinner: None,
+        emphasis: std::cell::Cell::new(false),
+        chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
+        count: Some(count),
+        clear: None,
+        status: None,
+        pulse: None,
+        speaker: None,
+        marker: None,
     }
 }

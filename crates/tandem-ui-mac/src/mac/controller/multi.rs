@@ -166,6 +166,7 @@ impl ChromeController {
             self.perform(command);
         }
         self.feed_command();
+        self.show_rename_prompt();
     }
 
     fn send_requests(&self) {
