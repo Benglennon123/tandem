@@ -14,6 +14,7 @@ pub mod history_rows;
 pub mod input;
 pub mod keys;
 pub mod layout;
+pub mod page;
 pub mod saved;
 pub mod sidebar;
 pub mod space;
