@@ -33,7 +33,7 @@ pub struct PasskeyKey {
 }
 
 impl PasskeyKey {
-    /// CEF's ID for the browser that asked, as [`crate::embed::EmbeddedBrowser::id`]
+    /// CEF's ID for the browser that asked, as [`crate::embed::LiveBrowser::id`]
     /// reports it.
     #[must_use]
     pub fn browser(&self) -> i32 {

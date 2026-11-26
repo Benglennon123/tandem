@@ -3,7 +3,7 @@
 //! [`crate::page`] gives each page its own CEF top level window. This module instead
 //! puts a Chromium browser inside an `NSView` the app supplies, such as a tab's content
 //! area in the native chrome. Everything here runs on the CEF UI thread, which on
-//! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
+//! macOS is the main thread. Browsers are made asynchronously: see [`EmbeddedBrowser`].
 //!
 //! The page reports titles, URLs, favicons, loading state, find results, new window
 //! requests, HTML fullscreen, downloads and whether it plays sound through a
@@ -35,6 +35,7 @@ use self::favicon_fetch::*;
 use self::life_span::*;
 use self::load::*;
 use self::media::*;
+use crate::browser_slot::{Arrival, Slot};
 
 pub use self::download::cancel_download;
 
@@ -94,20 +95,25 @@ pub(crate) fn is_quitting() -> bool {
 }
 
 /// One Chromium browser drawn inside an app view. Closes on drop.
+///
+/// Creation is asynchronous: the browser arrives a little after
+/// [`EmbeddedBrowser::create_in`] returns, so showing a tab never waits for
+/// Chromium. Work sent with [`EmbeddedBrowser::with_live`] before then waits and
+/// runs on arrival, in order.
 pub struct EmbeddedBrowser {
-    browser: Browser,
+    slot: Slot<LiveBrowser>,
 }
 
 impl std::fmt::Debug for EmbeddedBrowser {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EmbeddedBrowser")
-            .field("id", &self.browser.identifier())
+            .field("id", &self.slot.live().map(|b| b.id()))
             .finish()
     }
 }
 
 impl EmbeddedBrowser {
-    /// Creates a browser filling `parent` and starts loading `url`.
+    /// Starts a browser filling `parent` that loads `url`. Returns at once.
     ///
     /// `background` is the opaque `0xAARRGGBB` color the page shows until it paints,
     /// and behind a document that sets no color of its own. The app picks it from its
@@ -140,7 +146,8 @@ impl EmbeddedBrowser {
             ..Default::default()
         }
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
-        let mut client = EmbedClient::new(events, Arc::default(), Arc::default());
+        let slot = Slot::default();
+        let mut client = EmbedClient::new(events, Arc::default(), Arc::default(), slot.clone());
         // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
         let mut extra = crate::passkeys::extra_info();
         // Popups this page opens inherit these settings, background included.
@@ -148,20 +155,64 @@ impl EmbeddedBrowser {
             background_color: background,
             ..Default::default()
         };
-        let browser = browser_host_create_browser_sync(
+        // Chromium makes the browser later on this thread and hands it to
+        // `on_after_created`, which fills the slot.
+        let started = browser_host_create_browser(
             Some(&info),
             Some(&mut client),
             Some(&CefString::from(url)),
             Some(&settings),
             extra.as_mut(),
             private.map(crate::private::PrivateContext::raw).as_mut(),
-        )?;
-        tracing::info!(
-            browser = browser.identifier(),
-            url,
-            "embedded browser created"
         );
-        Some(Self { browser })
+        if started == 0 {
+            slot.fail();
+            return None;
+        }
+        tracing::debug!(url, "embedded browser requested");
+        Some(Self { slot })
+    }
+
+    /// Runs `f` on the browser now if it has arrived, or as soon as it does.
+    /// Dropped if the page is dropped first.
+    pub fn with_live(&self, f: impl FnOnce(&LiveBrowser) + Send + 'static) {
+        self.slot.run(f);
+    }
+
+    /// The browser, if it has arrived.
+    #[must_use]
+    pub fn live(&self) -> Option<LiveBrowser> {
+        self.slot.live()
+    }
+}
+
+impl Drop for EmbeddedBrowser {
+    fn drop(&mut self) {
+        // A browser still being made is closed when it arrives.
+        if let Some(live) = self.slot.abandon() {
+            live.close();
+        }
+    }
+}
+
+/// A browser that has arrived. A cheap handle: cloning it does not make a page,
+/// and dropping it does not close one. [`EmbeddedBrowser`] owns the page.
+#[derive(Clone)]
+pub struct LiveBrowser {
+    browser: Browser,
+}
+
+impl std::fmt::Debug for LiveBrowser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveBrowser")
+            .field("id", &self.browser.identifier())
+            .finish()
+    }
+}
+
+impl LiveBrowser {
+    pub(super) fn new(browser: Browser) -> Self {
+        Self { browser }
     }
 
     /// CEF's ID for this browser, as [`crate::prompts::Prompt::browser`] reports it.
@@ -224,12 +275,11 @@ impl EmbeddedBrowser {
             host.set_focus(1);
         }
     }
-}
 
-impl Drop for EmbeddedBrowser {
-    fn drop(&mut self) {
+    /// Closes the browser without unload prompts. The tab is already gone from the
+    /// chrome.
+    pub(super) fn close(&self) {
         if let Some(host) = self.browser.host() {
-            // Force: the tab is already gone from the chrome, so skip unload prompts.
             host.close_browser(1);
         }
     }
