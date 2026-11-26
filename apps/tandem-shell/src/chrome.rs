@@ -253,12 +253,13 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
                 PageEvent::Crashed => problems::crashed(tab),
+                PageEvent::LoadStarted => problems::load_started(tab),
                 PageEvent::Loading {
                     loading,
                     can_go_back,
                     can_go_forward,
                 } => {
-                    problems::loading_changed(tab, loading, can_go_back);
+                    problems::history_changed(tab, can_go_back);
                     chrome.set_tab_nav(
                         tab,
                         NavState {

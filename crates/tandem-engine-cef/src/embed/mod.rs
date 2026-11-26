@@ -81,6 +81,9 @@ pub enum PageEvent {
     },
     /// The page's process crashed or was killed. The page is blank until reloaded.
     Crashed,
+    /// A new document committed in the main frame. Chromium's own error page, which
+    /// follows a [`PageEvent::LoadFailed`], does not count.
+    LoadStarted,
     /// Find in page progress, after [`EmbeddedBrowser::find`].
     FindResult {
         /// The 1-based match that is selected now. 0 when nothing is selected.
