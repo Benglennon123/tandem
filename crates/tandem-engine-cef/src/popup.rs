@@ -33,7 +33,9 @@ thread_local! {
 /// Decides what to do with a page's request for a new window.
 ///
 /// Returns what CEF's `on_before_popup` should return: 0 lets CEF create a popup with
-/// the `window_info` and `client` set here, 1 cancels it.
+/// the `window_info` and `client` set here, 1 cancels it. CEF fills the popup's
+/// `BrowserSettings` from its opener, so the popup keeps the opener's background
+/// color and never flashes white before it paints.
 pub(crate) fn on_before_popup(
     events: &PageEvents,
     target_url: Option<&CefString>,

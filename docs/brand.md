@@ -52,7 +52,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | Token | Value | Use |
 | --- | --- | --- |
 | `paper` | `#F4F1EA` | Window and sidebar background |
-| `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards |
+| `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards, the page sheet, a page before it paints |
 | `wash` | `#ECE8DF` | Hover and selected rows |
 | `rule` | `#E2DDD2` | Hairlines and dividers |
 | `ink` | `#22201C` | Primary text and icons |
@@ -64,7 +64,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | Token | Value | Use |
 | --- | --- | --- |
 | `paper` | `#1C1B19` | Window and sidebar background |
-| `sheet` | `#252421` | Raised surfaces |
+| `sheet` | `#252421` | Raised surfaces, the page sheet, a page before it paints |
 | `wash` | `#2D2B28` | Hover and selected rows |
 | `rule` | `#36342F` | Hairlines and dividers |
 | `ink` | `#ECE8DF` | Primary text and icons |
@@ -133,7 +133,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - **Radius:** 6 for controls and pills, 10 for rows and cards, 14 for the page sheet and floating panels.
 - **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
 - **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
-- **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk.
+- **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk. The sheet is `sheet`, in normal and private windows alike. A new page shows `sheet` until it first paints, never Chromium's white, and follows the appearance it was created in.
 - **Agent outline:** 2 pt around the page sheet, 1 pt on sidebar rows and the control pill.
 - **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
 

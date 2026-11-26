@@ -13,10 +13,10 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{
-    NSAnimationContext, NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor,
-    NSFont, NSFontManager, NSFontTraitMask, NSFontWeightMedium, NSFontWeightRegular, NSImage,
-    NSImageSymbolConfiguration, NSImageView, NSLineBreakMode, NSTextAlignment, NSTextField, NSView,
-    NSWorkspace,
+    NSAnimationContext, NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua,
+    NSAppearanceNameDarkAqua, NSColor, NSFont, NSFontManager, NSFontTraitMask, NSFontWeightMedium,
+    NSFontWeightRegular, NSImage, NSImageSymbolConfiguration, NSImageView, NSLineBreakMode,
+    NSTextAlignment, NSTextField, NSView, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRect, NSSize, NSString};
 use objc2_quartz_core::{
@@ -55,6 +55,13 @@ pub(crate) fn is_dark(appearance: &NSAppearance) -> bool {
     appearance
         .bestMatchFromAppearancesWithNames(&names)
         .is_some_and(|name| name.isEqualToString(dark))
+}
+
+/// The color a page in `view` shows before it paints, as `0xAARRGGBB` for CEF.
+///
+/// Follows the view's appearance, so a browser created in dark mode starts dark.
+pub fn page_background(view: &NSView) -> u32 {
+    crate::model::page::background_argb(is_dark(&view.effectiveAppearance()))
 }
 
 /// A fixed sRGB color with an alpha.
