@@ -158,11 +158,29 @@ Tab handling is yours, so it stays in ink.
 | --- | --- | --- |
 | `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
 | `clear-width` | 44 pt | The "Clear" button at the right of the Tabs header |
+| `essential-min` | 44 pt | Narrowest Essentials tile. Tiles are square and grow to fill their row |
+| `essential-icon` | 20 pt | The favicon in an Essentials tile |
+| `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
+| `folder-indent` | 16 pt | How far tabs in a folder sit in from loose pinned tabs |
 
 - A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
 - "Clear" shows in `ink-2` in place of the tab count while the header is hovered, and turns `ink` under the pointer.
 - A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
+
+### Essentials
+
+- Essentials are a grid of square favicon tiles above the space name, the same in every space. Up to 12, in rows of as many as fit, 8 pt apart, with the 10 pt row radius. Four fit the default sidebar width. An empty grid takes no room.
+- The grid holds still while spaces slide. Only the pages under it move.
+- A tile at rest sits on `tile-rest`. Hover fills it with `wash` and shows the page title as a tooltip. The active tile gets `wash` and a 1 pt `ink` outline. Tiles are yours, so never the accent.
+- A tile that left its pinned page shows the return arrow in `ink-3` in its top right corner.
+- Menu copy: "Add to Essentials", "Remove from Essentials". Over the grid, the drop line stands upright between tiles.
+
+### Folders
+
+- A folder header is a row in the Pinned section: the group header's chevron and count in `ink-3`, the folder's name in `body` and `ink`. Its tabs sit `folder-indent` in.
+- A folded folder still shows its active tab under the header.
+- Menu copy: "New folder with tab", "Remove from folder", "Rename folder…", and "Delete folder" with "Keep its tabs pinned" or "Close its tabs". A new folder is called "New folder" until you name it.
 
 ## Agents in the interface
 
