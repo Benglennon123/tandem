@@ -23,6 +23,8 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-session`: cookies and storage, shared by engines.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools. Thin layer over the broker.
+- `crates/tandem-settings`: the settings file. New settings sections go here.
+- `crates/tandem-import`: reads other browsers' bookmarks and history.
 - `docs/adr/`: one record per significant decision.
 
 ## Crate boundaries

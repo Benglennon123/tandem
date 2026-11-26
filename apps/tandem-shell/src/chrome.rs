@@ -16,7 +16,6 @@ use tandem_engine_cef::embed::{
     EmbeddedBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
-use tandem_ui_mac::model::input::search_url;
 use tandem_ui_mac::model::{
     Browser, Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Sidebar,
     Tab,
@@ -76,6 +75,7 @@ pub(crate) fn open(
         tracing::info!(window = window.windowNumber(), "browser window open");
     }
     CHROME.with(|c| *c.borrow_mut() = Some(chrome));
+    crate::settings::install(mtm);
     Ok(())
 }
 
@@ -85,7 +85,7 @@ pub(crate) fn flush_session() {
 }
 
 /// Runs `f` on the chrome, if it is still open.
-fn with_chrome(f: impl FnOnce(&BrowserChrome)) {
+pub(crate) fn with_chrome(f: impl FnOnce(&BrowserChrome)) {
     CHROME.with(|c| {
         if let Some(chrome) = c.borrow().as_ref() {
             f(chrome);
@@ -116,7 +116,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.download_changed(Some(tab), update_of(report))
                 }
                 PageEvent::Search(text) => {
-                    chrome.open_tab(&search_url(&text));
+                    chrome.open_tab(&chrome.search_url(&text));
                 }
                 PageEvent::Loading {
                     loading,
