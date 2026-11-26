@@ -37,6 +37,10 @@ TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
 
 `--show-fps-counter` draws Chromium's frame rate meter over the page, which shows the refresh rate and dropped frames while you scroll.
 
+To run a test build next to the human's tandem, give it its own `TANDEM_PROFILE`, `TANDEM_SOCKET` and `TANDEM_CEF_CACHE`. Without its own CEF cache, Chromium hands the launch to the running tandem and exits.
+
+`--remote-debugging-port=<port> --remote-allow-origins=* --enable-gpu-benchmarking` lets a script scroll a page with `chrome.gpuBenchmarking.smoothScrollBy` over DevTools and time its frames, with no simulated input. It needs the window on an awake display: with the display asleep the page is hidden and gets no frames.
+
 ### Release builds
 
 `just bundle-shell` builds the `dev` profile, so the chrome's Rust code runs unoptimized. `just bundle-shell --release` builds an optimized bundle. Chromium itself is the prebuilt CEF framework in both, so scrolling inside the page does not depend on the profile. Use a release bundle when timing the chrome.
