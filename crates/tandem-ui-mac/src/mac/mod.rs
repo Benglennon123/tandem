@@ -106,6 +106,19 @@ impl BrowserChrome {
             .with_state(|s| s.set_find_count(tab, FindCount { active, total }));
     }
 
+    /// Sets whether a tab's page plays sound, as the page reports it.
+    pub fn set_tab_audio(&self, tab: TabId, playing: bool) {
+        self.controller
+            .with_state(|s| s.set_tab_audio(tab, playing));
+    }
+
+    /// A tab's page entered or left HTML fullscreen, such as a video player's
+    /// fullscreen button. The page then covers the window, in native fullscreen.
+    pub fn set_tab_fullscreen(&self, tab: TabId, fullscreen: bool) {
+        self.controller
+            .with_state(|s| s.set_tab_fullscreen(tab, fullscreen));
+    }
+
     /// Opens a tab for an agent in the active space's agent group. The human's view stays put.
     pub fn open_agent_tab(&self, agent: &str, url: &str) -> Option<TabId> {
         self.controller.with_state(|s| s.open_agent_tab(agent, url))

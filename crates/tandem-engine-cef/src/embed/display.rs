@@ -1,4 +1,4 @@
-//! Display handler: titles, addresses and favicon changes.
+//! Display handler: titles, addresses, favicon changes, fullscreen and audio messages.
 
 use super::*;
 
@@ -6,9 +6,27 @@ wrap_display_handler! {
     pub(super) struct EmbedDisplayHandler {
         events: PageEvents,
         favicon: FaviconRequest,
+        audible: PageAudio,
     }
 
     impl DisplayHandler {
+        fn on_fullscreen_mode_change(&self, _browser: Option<&mut Browser>, fullscreen: i32) {
+            (self.events)(PageEvent::Fullscreen(fullscreen != 0));
+        }
+
+        fn on_console_message(
+            &self,
+            _browser: Option<&mut Browser>,
+            _level: LogSeverity,
+            message: Option<&CefString>,
+            _source: Option<&CefString>,
+            _line: i32,
+        ) -> i32 {
+            let message = message.map(CefString::to_string).unwrap_or_default();
+            // 1 keeps the watcher's own messages out of the page's console.
+            i32::from(audio_message(&self.audible, &self.events, &message))
+        }
+
         fn on_favicon_urlchange(
             &self,
             browser: Option<&mut Browser>,
@@ -38,8 +56,9 @@ wrap_display_handler! {
         ) {
             let main = frame.is_some_and(|f| f.is_main() != 0);
             if let (true, Some(url)) = (main, url) {
-                // A new page: forget the last page's icon URLs.
+                // A new page: forget the last page's icon URLs and sound.
                 self.favicon.lock().unwrap_or_else(PoisonError::into_inner).clear();
+                page_changed(&self.audible, &self.events);
                 (self.events)(PageEvent::Address(url.to_string()));
             }
         }

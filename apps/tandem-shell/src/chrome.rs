@@ -65,6 +65,8 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::FindResult { active, total } => {
                     chrome.set_find_count(tab, active, total);
                 }
+                PageEvent::Fullscreen(on) => chrome.set_tab_fullscreen(tab, on),
+                PageEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
@@ -150,6 +152,18 @@ impl ContentSource for CefContent {
     fn stop_finding(&mut self, tab: TabId) {
         if let Some(page) = self.pages.get(&tab) {
             page.stop_finding();
+        }
+    }
+
+    fn set_muted(&mut self, tab: TabId, muted: bool) {
+        if let Some(page) = self.pages.get(&tab) {
+            page.set_audio_muted(muted);
+        }
+    }
+
+    fn exit_fullscreen(&mut self, tab: TabId) {
+        if let Some(page) = self.pages.get(&tab) {
+            page.exit_fullscreen();
         }
     }
 

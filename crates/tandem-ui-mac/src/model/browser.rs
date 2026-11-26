@@ -19,7 +19,7 @@ const TYPED_LIMIT: usize = 256;
 
 pub use super::space::{Section, Space, SpaceId};
 use super::tab::host_of;
-pub use super::tab::{AgentTab, NavState, Tab};
+pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
 
 /// A closed tab and where it was, for reopening.
 #[derive(Debug, Clone)]
@@ -414,6 +414,20 @@ impl Browser {
         Ok(())
     }
 
+    /// Sets whether a tab plays sound, as the page reports it.
+    pub fn set_audio_playing(&mut self, tab: TabId, playing: bool) -> Result<(), UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.audio.playing = playing;
+        Ok(())
+    }
+
+    /// Mutes or unmutes a tab. Returns the new muted state.
+    pub fn toggle_muted(&mut self, tab: TabId) -> Result<bool, UiMacError> {
+        let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        t.audio.muted = !t.audio.muted;
+        Ok(t.audio.muted)
+    }
+
     /// Sets a tab's title, as reported by the page.
     pub fn set_title(&mut self, tab: TabId, title: impl Into<String>) -> Result<(), UiMacError> {
         let t = self.tabs.get_mut(&tab).ok_or(UiMacError::UnknownTab(tab))?;
@@ -627,6 +641,23 @@ mod tests {
         let ghost = TabId::new();
         assert_eq!(b.close(ghost), Err(UiMacError::UnknownTab(ghost)));
         assert_eq!(b.activate(ghost), Err(UiMacError::UnknownTab(ghost)));
+    }
+
+    #[test]
+    fn audio_shows_while_playing_or_muted() {
+        let mut b = Browser::new("Personal");
+        let tab = b.open_tab("https://a.example/", "A");
+        let audio = |b: &Browser| b.tab(tab).map(|t| t.audio).unwrap_or_default();
+        assert!(!audio(&b).shown());
+        b.set_audio_playing(tab, true).ok();
+        assert!(audio(&b).shown());
+        assert_eq!(b.toggle_muted(tab), Ok(true));
+        b.set_audio_playing(tab, false).ok();
+        assert!(audio(&b).shown(), "a muted tab keeps its speaker");
+        assert_eq!(b.toggle_muted(tab), Ok(false));
+        assert!(!audio(&b).shown());
+        let ghost = TabId::new();
+        assert_eq!(b.toggle_muted(ghost), Err(UiMacError::UnknownTab(ghost)));
     }
 
     #[test]

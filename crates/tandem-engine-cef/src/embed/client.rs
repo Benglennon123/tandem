@@ -6,6 +6,7 @@ wrap_client! {
     pub(super) struct EmbedClient {
         events: PageEvents,
         favicon: FaviconRequest,
+        audible: PageAudio,
     }
 
     impl Client {
@@ -13,6 +14,7 @@ wrap_client! {
             Some(EmbedDisplayHandler::new(
                 self.events.clone(),
                 self.favicon.clone(),
+                self.audible.clone(),
             ))
         }
 

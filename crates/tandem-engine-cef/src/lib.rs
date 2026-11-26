@@ -9,7 +9,8 @@
 //! - [`CefEngine::open_page`] opens a top level window with one browser view,
 //! - [`CefPage::navigate`] loads a URL and waits until loading stops,
 //! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome,
-//! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window.
+//! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window,
+//! - [`media`] watches whether a visible page plays sound.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -28,6 +29,7 @@ pub mod embed;
 pub mod favicon;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
+pub mod media;
 #[cfg(feature = "cef")]
 mod page;
 #[cfg(all(feature = "cef", target_os = "macos"))]

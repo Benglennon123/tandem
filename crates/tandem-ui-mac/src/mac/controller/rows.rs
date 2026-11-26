@@ -29,6 +29,8 @@ pub(super) struct RowViews {
     /// Tab rows only: who drives an agent's tab, and a dot that pulses while it does.
     pub(super) status: Option<Retained<NSTextField>>,
     pub(super) pulse: Option<Retained<Surface>>,
+    /// Tab rows only: the speaker that shows sound and mutes on click.
+    pub(super) speaker: Option<super::audio::Speaker>,
     /// Group headers only: the fold chevron and the tab count.
     pub(super) chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
     pub(super) count: Option<Retained<NSTextField>>,
@@ -99,6 +101,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 count: Some(count),
                 status: None,
                 pulse: None,
+                speaker: None,
             }
         }
         SidebarItem::Tab(_) => {
@@ -163,6 +166,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             pulse_dot.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             pulse_dot.setHidden(true);
             root.addSubview(&pulse_dot);
+            let speaker = super::audio::Speaker::new(mtm, &root);
             RowViews {
                 root,
                 badge: Some(badge),
@@ -176,6 +180,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 count: None,
                 status: Some(status),
                 pulse: Some(pulse_dot),
+                speaker: Some(speaker),
             }
         }
         SidebarItem::NewTab => {
@@ -207,6 +212,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 count: None,
                 status: None,
                 pulse: None,
+                speaker: None,
             }
         }
     }
