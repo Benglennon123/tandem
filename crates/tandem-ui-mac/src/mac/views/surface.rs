@@ -100,9 +100,9 @@ impl Fill {
             | Self::Tool { hovered: false } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
             Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
-            Self::Sheet | Self::Page | Self::Address { hovered: false } => {
-                Some((Color::Sheet, 1.0))
-            }
+            Self::Sheet | Self::Address { hovered: false } => Some((Color::Sheet, 1.0)),
+            // The same token CEF fills a page with before it paints.
+            Self::Page => Some((crate::model::page::BACKGROUND, 1.0)),
             Self::Row { selected: true, .. }
             | Self::Result { selected: true }
             | Self::Tool { hovered: true }

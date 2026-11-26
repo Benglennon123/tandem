@@ -109,10 +109,13 @@ impl std::fmt::Debug for EmbeddedBrowser {
 impl EmbeddedBrowser {
     /// Creates a browser filling `parent` and starts loading `url`.
     ///
-    /// Call on the main thread while CEF runs. Returns `None` if CEF refuses.
+    /// `background` is the opaque `0xAARRGGBB` color the page shows until it paints,
+    /// and behind a document that sets no color of its own. The app picks it from its
+    /// brand tokens. Call on the main thread while CEF runs. Returns `None` if CEF
+    /// refuses.
     #[must_use]
-    pub fn create(parent: &NSView, url: &str, events: PageEvents) -> Option<Self> {
-        Self::create_in(parent, url, events, None)
+    pub fn create(parent: &NSView, url: &str, background: u32, events: PageEvents) -> Option<Self> {
+        Self::create_in(parent, url, background, events, None)
     }
 
     /// Like [`EmbeddedBrowser::create`], in a private context when one is given.
@@ -120,6 +123,7 @@ impl EmbeddedBrowser {
     pub fn create_in(
         parent: &NSView,
         url: &str,
+        background: u32,
         events: PageEvents,
         private: Option<&crate::private::PrivateContext>,
     ) -> Option<Self> {
@@ -139,11 +143,16 @@ impl EmbeddedBrowser {
         let mut client = EmbedClient::new(events, Arc::default(), Arc::default());
         // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
         let mut extra = crate::passkeys::extra_info();
+        // Popups this page opens inherit these settings, background included.
+        let settings = BrowserSettings {
+            background_color: background,
+            ..Default::default()
+        };
         let browser = browser_host_create_browser_sync(
             Some(&info),
             Some(&mut client),
             Some(&CefString::from(url)),
-            Some(&BrowserSettings::default()),
+            Some(&settings),
             extra.as_mut(),
             private.map(crate::private::PrivateContext::raw).as_mut(),
         )?;

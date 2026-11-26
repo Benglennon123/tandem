@@ -91,8 +91,8 @@ Audit of November 2026, after reports that scrolling stuttered next to Zen on th
 - No switch turns off background throttling. With `was_hidden` Chromium now throttles hidden tabs.
 - Renderer processes use Chromium's default limit. Unchanged.
 - Security settings are unchanged.
+- A new page shows `sheet` until it paints, not Chromium's white. Each browser sets `background_color` from the appearance at creation, and popups inherit it from their opener. The page sheet view behind it uses the same token, so resizes and tab switches match. A page that sets no background of its own also draws on `sheet`. A tab keeps its creation color if the appearance changes later.
 
 ## Not yet
 
 - Browsers are created with `create_browser_sync`, so the first show of a tab, or of an unloaded one, blocks for the creation. An async create would need the page map to accept a browser that arrives later.
-- The background color of a new page is Chromium's white until the page paints. A paper background would remove the flash, and needs a token for it.

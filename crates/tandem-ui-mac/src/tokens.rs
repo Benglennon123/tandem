@@ -29,6 +29,12 @@ impl Rgb {
         }
     }
 
+    /// The color as opaque `0xAARRGGBB`, the form CEF takes for a browser background.
+    #[must_use]
+    pub const fn argb(self) -> u32 {
+        0xFF00_0000 | (self.r as u32) << 16 | (self.g as u32) << 8 | self.b as u32
+    }
+
     /// The channels as fractions from 0 to 1, for AppKit and Core Graphics.
     #[must_use]
     pub fn unit(self) -> (f64, f64, f64) {
@@ -71,7 +77,8 @@ pub enum Color {
     Paper,
     /// Window and sidebar background of a private window. A shade deeper than paper.
     PrivatePaper,
-    /// Raised surfaces: command bar, menus, cards, the page sheet.
+    /// Raised surfaces: command bar, menus, cards, the page sheet, and a page before
+    /// it first paints.
     Sheet,
     /// Hover and selected rows.
     Wash,
@@ -331,6 +338,12 @@ pub mod prompt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn argb_is_opaque_rgb() {
+        assert_eq!(Rgb::hex(0xFBFAF6).argb(), 0xFFFB_FAF6);
+        assert_eq!(Rgb::hex(0x252421).argb(), 0xFF25_2421);
+    }
 
     #[test]
     fn hex_splits_channels() {
