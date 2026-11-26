@@ -13,7 +13,8 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::{Control, TabId};
 use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
-use tandem_ui_mac::model::{Browser, Command, FindRequest, NavState, Tab};
+use tandem_ui_mac::model::{Browser, Command, FindRequest, NavState, Sidebar, Tab};
+use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
 
@@ -22,17 +23,41 @@ thread_local! {
     static CHROME: RefCell<Option<BrowserChrome>> = const { RefCell::new(None) };
 }
 
-/// Opens the browser window on `url`. Call on the main thread from CEF's ready hook.
+/// Opens the browser window. Call on the main thread from CEF's ready hook.
+///
+/// Restores the last session from the profile. Opens `url` in a new tab when given,
+/// and `first_url` when there is no saved session. Only the active tab loads now;
+/// the chrome asks for a page view the first time each other tab is shown.
 /// `reporter` tells the broker when the human takes over or hands back an agent's tab.
-pub(crate) fn open(url: &str, reporter: ControlReporter) -> anyhow::Result<()> {
+pub(crate) fn open(
+    url: Option<&str>,
+    first_url: &str,
+    reporter: ControlReporter,
+) -> anyhow::Result<()> {
     let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
-    let mut browser = Browser::new("Personal");
-    browser.open_tab(url, "");
+    let profile = tandem_core::paths::default_profile_dir();
+    let (mut browser, sidebar) = match store::load(&profile) {
+        Some(saved) => saved.restore(),
+        None => {
+            let mut browser = Browser::new("Personal");
+            if url.is_none() {
+                browser.open_tab(first_url, "");
+            }
+            (browser, Sidebar::default())
+        }
+    };
+    if let Some(url) = url {
+        browser.open_tab(url, "");
+    }
 
     let chrome = BrowserChrome::new(mtm, browser, Box::new(CefContent::new(reporter)));
+    match SessionStore::start(&profile) {
+        Ok(store) => chrome.save_session_to(store, sidebar),
+        Err(error) => tracing::error!(%error, "the session will not be saved"),
+    }
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.show();
@@ -43,6 +68,11 @@ pub(crate) fn open(url: &str, reporter: ControlReporter) -> anyhow::Result<()> {
     }
     CHROME.with(|c| *c.borrow_mut() = Some(chrome));
     Ok(())
+}
+
+/// Writes any pending session change. Call after the run loop ends, before quitting.
+pub(crate) fn flush_session() {
+    with_chrome(BrowserChrome::flush_session);
 }
 
 /// Runs `f` on the chrome, if it is still open.
