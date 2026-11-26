@@ -1,10 +1,13 @@
 //! Life span handler: popups, creation and closing.
+//!
+//! `on_after_created` hands a new browser to its page's [`Slot`].
 
 use super::*;
 
 wrap_life_span_handler! {
     pub(super) struct EmbedLifeSpanHandler {
         events: PageEvents,
+        slot: Slot<LiveBrowser>,
     }
 
     impl LifeSpanHandler {
@@ -37,8 +40,25 @@ wrap_life_span_handler! {
         }
 
         fn on_after_created(&self, browser: Option<&mut Browser>) {
-            if let Some(browser) = browser {
-                page::register_browser(browser.clone());
+            let Some(browser) = browser else { return };
+            page::register_browser(browser.clone());
+            let live = LiveBrowser::new(browser.clone());
+            if QUITTING.load(Ordering::SeqCst) {
+                // The app began quitting while this browser was being made, so the
+                // close sent to every browser missed it.
+                self.slot.fail();
+                live.close();
+                return;
+            }
+            match self.slot.arrived(&live) {
+                Arrival::Kept => {
+                    tracing::info!(browser = live.id(), "embedded browser created");
+                }
+                Arrival::Close => {
+                    tracing::info!(browser = live.id(), "embedded browser closed on arrival");
+                    live.close();
+                }
+                Arrival::Ignored => {}
             }
         }
 

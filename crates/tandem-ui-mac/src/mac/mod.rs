@@ -38,6 +38,7 @@ pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
 pub use self::prompt::{OnAnswer, PromptSpec, TabPrompt};
 pub use self::settings::SettingsWindow;
+pub use self::style::page_background;
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
 use crate::model::{
