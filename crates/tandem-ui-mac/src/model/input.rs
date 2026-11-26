@@ -1,9 +1,7 @@
 //! Turns what the human typed in the command bar into a URL.
 
+use tandem_settings::SearchEngine;
 use url::Url;
-
-/// Search engine used for input that is not a URL.
-pub const SEARCH_URL: &str = "https://www.google.com/search";
 
 /// Schemes accepted as typed, without adding `https://`.
 const SCHEMES: &[&str] = &[
@@ -57,16 +55,23 @@ fn looks_like_host(input: &str) -> bool {
     }
 }
 
-/// The search URL for a query, without checking whether the query looks like a URL.
+/// The search URL for a query with the default engine, without checking whether the
+/// query looks like a URL.
 #[must_use]
 pub fn search_url(query: &str) -> String {
-    Url::parse_with_params(SEARCH_URL, &[("q", query.trim())])
-        .map_or_else(|_| SEARCH_URL.to_owned(), String::from)
+    SearchEngine::default().search_url(query.trim())
 }
 
-/// Decides whether input is a URL or a search, and builds the URL to load.
+/// Decides whether input is a URL or a search, and builds the URL to load. Searches go
+/// to the default engine.
 #[must_use]
 pub fn interpret(input: &str) -> Interpreted {
+    interpret_with(input, &SearchEngine::default())
+}
+
+/// Like [`interpret`], sending searches to `engine`.
+#[must_use]
+pub fn interpret_with(input: &str, engine: &SearchEngine) -> Interpreted {
     let input = input.trim();
     if let Ok(url) = Url::parse(input)
         && SCHEMES.contains(&url.scheme())
@@ -88,7 +93,7 @@ pub fn interpret(input: &str) -> Interpreted {
     }
     Interpreted {
         kind: InputKind::Search,
-        url: search_url(input),
+        url: engine.search_url(input),
     }
 }
 
@@ -132,5 +137,24 @@ mod tests {
         assert_eq!(interpret("hello").kind, InputKind::Search);
         assert_eq!(interpret("v1.2").kind, InputKind::Search);
         assert_eq!(interpret("e.g. this").kind, InputKind::Search);
+    }
+
+    #[test]
+    fn searches_go_to_the_chosen_engine() {
+        let i = interpret_with("tandem browser", &SearchEngine::DuckDuckGo);
+        assert_eq!(i.kind, InputKind::Search);
+        assert_eq!(i.url, "https://duckduckgo.com/?q=tandem+browser");
+        let custom = SearchEngine::Custom {
+            template: "https://search.test/?s=%s".to_owned(),
+        };
+        assert_eq!(
+            interpret_with("a b", &custom).url,
+            "https://search.test/?s=a+b"
+        );
+        // URLs are never searched.
+        assert_eq!(
+            interpret_with("example.com", &SearchEngine::Kagi).kind,
+            InputKind::Url
+        );
     }
 }

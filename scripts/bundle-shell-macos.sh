@@ -47,8 +47,32 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 # Writes an Info.plist. $1: plist path, $2: executable name, $3: bundle id, $4: 1 for helpers.
 write_plist() {
   local ui_element=""
+  local browser=""
   if [[ "$4" == 1 ]]; then
     ui_element="  <key>LSUIElement</key><string>1</string>"
+  else
+    # The main app is a web browser: it opens http and https links and HTML files, so
+    # macOS lists it as a default browser choice.
+    browser="$(cat <<'BROWSER'
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Web site URL</string>
+      <key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
+    </dict>
+  </array>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>HTML document</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Default</string>
+      <key>LSItemContentTypes</key>
+      <array><string>public.html</string><string>public.xhtml</string></array>
+    </dict>
+  </array>
+BROWSER
+)"
   fi
   cat > "$1" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -69,6 +93,7 @@ write_plist() {
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 $ui_element
+$browser
 </dict>
 </plist>
 PLIST
