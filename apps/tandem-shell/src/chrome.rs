@@ -10,10 +10,12 @@ use anyhow::Context as _;
 use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tandem_core::TabId;
+use tandem_core::{Control, TabId};
 use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
 use tandem_ui_mac::model::{Browser, Command, FindRequest, NavState, Tab};
+
+use crate::control::ControlReporter;
 
 thread_local! {
     /// The one browser window. Set once CEF is ready, cleared on quit.
@@ -21,7 +23,8 @@ thread_local! {
 }
 
 /// Opens the browser window on `url`. Call on the main thread from CEF's ready hook.
-pub(crate) fn open(url: &str) -> anyhow::Result<()> {
+/// `reporter` tells the broker when the human takes over or hands back an agent's tab.
+pub(crate) fn open(url: &str, reporter: ControlReporter) -> anyhow::Result<()> {
     let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -29,7 +32,7 @@ pub(crate) fn open(url: &str) -> anyhow::Result<()> {
     let mut browser = Browser::new("Personal");
     browser.open_tab(url, "");
 
-    let chrome = BrowserChrome::new(mtm, browser, Box::new(CefContent::default()));
+    let chrome = BrowserChrome::new(mtm, browser, Box::new(CefContent::new(reporter)));
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.show();
@@ -83,9 +86,18 @@ fn events_for(tab: TabId) -> PageEvents {
 }
 
 /// Gives every tab a Chromium browser.
-#[derive(Default)]
 struct CefContent {
     pages: HashMap<TabId, EmbeddedBrowser>,
+    reporter: ControlReporter,
+}
+
+impl CefContent {
+    fn new(reporter: ControlReporter) -> Self {
+        Self {
+            pages: HashMap::new(),
+            reporter,
+        }
+    }
 }
 
 /// URL for a tab, with a blank page for tabs that have none yet.
@@ -152,5 +164,9 @@ impl ContentSource for CefContent {
             Command::Stop => page.stop(),
             _ => {}
         }
+    }
+
+    fn control_changed(&mut self, tab: TabId, control: &Control) {
+        self.reporter.report(tab, control);
     }
 }

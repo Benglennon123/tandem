@@ -26,7 +26,7 @@ use objc2_app_kit::{
 use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
-use self::controller::ChromeController;
+use self::controller::{ChromeController, InputMonitor};
 use crate::model::{Browser, Command, FindCount, NavState};
 
 /// The browser window and everything drawn around page content.
@@ -34,6 +34,8 @@ use crate::model::{Browser, Command, FindCount, NavState};
 /// Keep it alive while the window is open: menu items and views point at it weakly.
 pub struct BrowserChrome {
     controller: Retained<ChromeController>,
+    /// Turns the human's clicks and typing on an agent's page into a takeover.
+    _takeover: Option<InputMonitor>,
 }
 
 impl BrowserChrome {
@@ -41,8 +43,11 @@ impl BrowserChrome {
     /// `NSApplication` exists. The window is not shown until [`BrowserChrome::show`].
     #[must_use]
     pub fn new(mtm: MainThreadMarker, browser: Browser, content: Box<dyn ContentSource>) -> Self {
+        let controller = ChromeController::new(mtm, browser, content);
+        let takeover = controller.watch_human_input();
         Self {
-            controller: ChromeController::new(mtm, browser, content),
+            controller,
+            _takeover: takeover,
         }
     }
 
