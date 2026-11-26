@@ -1,7 +1,7 @@
 //! Page tools for embedded browsers: zoom, print, save as PDF and DevTools.
 //! macOS only, on the CEF UI thread.
 //!
-//! Get a [`PageTools`] from [`crate::embed::EmbeddedBrowser::tools`]. It is a
+//! Get a [`PageTools`] from [`crate::embed::LiveBrowser::tools`]. It is a
 //! cheap handle to the same browser, so the app can keep one per tab.
 
 use std::cell::RefCell;

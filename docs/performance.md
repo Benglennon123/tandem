@@ -70,6 +70,20 @@ Audit of November 2026.
 - Every animation eased out, including things that leave. The sidebar hiding, collapsing and the traffic lights sliding out now ease in. The curves are tokens in `brand.md`.
 - Nothing waits before it moves. Peek starts on the pointer event. The command bar is on screen in the frame of the key press and fades in over 120 ms.
 
+### Tab creation
+
+- Browsers were created with `create_browser_sync`, so the first show of a tab, or of one unloaded after 30 minutes idle, waited for Chromium to make the browser inside the render.
+- Now `EmbeddedBrowser::create_in` calls `browser_host_create_browser` and returns at once. The browser arrives in `on_after_created`, a few milliseconds later, outside the frame. Commands sent before then queue on the page and run on arrival, in order. See [ADR 0014](adr/0014-browsers-arrive-after-their-tab.md).
+- Measured on a release bundle, `tab switch` for a tab shown for the first time, opened by a `target=_blank` link over DevTools, six tabs each:
+
+| | Median | Range |
+| --- | --- | --- |
+| Before, sync create | 18.2 ms | 14.8 to 21.3 ms |
+| After, async create | 6.1 ms | 4.2 to 8.0 ms |
+
+- The first tab of a new window went from 29.8 ms to 5.8 ms.
+- Before, four of the six switches and the first window were slow frames, over 16.7 ms. After, none were.
+
 ### Idle tabs
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
@@ -94,5 +108,4 @@ Audit of November 2026, after reports that scrolling stuttered next to Zen on th
 
 ## Not yet
 
-- Browsers are created with `create_browser_sync`, so the first show of a tab, or of an unloaded one, blocks for the creation. An async create would need the page map to accept a browser that arrives later.
 - The background color of a new page is Chromium's white until the page paints. A paper background would remove the flash, and needs a token for it.

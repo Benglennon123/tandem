@@ -1,14 +1,14 @@
 //! Find in page for embedded browsers.
 //!
-//! [`EmbeddedBrowser::find`] starts or steps a search with CEF's
+//! [`LiveBrowser::find`] starts or steps a search with CEF's
 //! `BrowserHost::find`. [`FindReporter`] turns CEF's find results into
 //! [`PageEvent::FindResult`], which the chrome shows as a match count.
 
 use cef::*;
 
-use super::{EmbeddedBrowser, PageEvent, PageEvents};
+use super::{LiveBrowser, PageEvent, PageEvents};
 
-impl EmbeddedBrowser {
+impl LiveBrowser {
     /// Searches the page for `query`, case insensitive, and highlights the matches.
     ///
     /// With `find_next` false this starts a new search and selects the first match.

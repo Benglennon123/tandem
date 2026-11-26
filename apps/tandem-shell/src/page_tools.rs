@@ -1,6 +1,7 @@
 //! Zoom, print and DevTools for the visible tabs.
 //!
-//! Each tab's page registers here when its view is made. Zoom is remembered
+//! Each tab registers here when its view is made, and hands over its page's tools
+//! once the browser arrives. Zoom is remembered
 //! per host in `<profile>/zoom.tsv` and applied again whenever a tab moves to
 //! another host. Everything runs on the main thread.
 
@@ -18,7 +19,8 @@ use tandem_ui_mac::model::zoom::{self, ZoomPrefs};
 const ZOOM_FILE: &str = "zoom.tsv";
 
 struct TabTools {
-    tools: PageTools,
+    /// None until the tab's browser arrives.
+    tools: Option<PageTools>,
     badge: ZoomBadge,
     /// The zoom key of the page last shown, so a same-host navigation keeps quiet.
     key: Option<String>,
@@ -52,18 +54,27 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
     })
 }
 
-/// Registers a tab's page and lays the zoom indicator over its view.
-pub(crate) fn attach(tab: TabId, tools: PageTools, view: &NSView, mtm: MainThreadMarker) {
+/// Registers a tab and lays the zoom indicator over its view.
+pub(crate) fn attach(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
     let badge = ZoomBadge::new(mtm, view);
     with_state(|s| {
         s.tabs.insert(
             tab,
             TabTools {
-                tools,
+                tools: None,
                 badge,
                 key: None,
             },
         );
+    });
+}
+
+/// The tab's browser arrived. Its tools work from now on.
+pub(crate) fn set_tools(tab: TabId, tools: PageTools) {
+    with_state(|s| {
+        if let Some(t) = s.tabs.get_mut(&tab) {
+            t.tools = Some(tools);
+        }
     });
 }
 
@@ -81,12 +92,13 @@ pub(crate) fn address_changed(tab: TabId, url: &str) {
         let Some(t) = s.tabs.get_mut(&tab) else {
             return;
         };
+        let Some(tools) = &t.tools else { return };
         let key = zoom::key_for(url);
         let new_host = key != t.key;
-        t.key = key;
-        if t.tools.zoom_percent() != want {
-            t.tools.set_zoom_percent(want);
+        if tools.zoom_percent() != want {
+            tools.set_zoom_percent(want);
         }
+        t.key = key;
         if new_host {
             t.badge.show(want);
         }
@@ -99,25 +111,26 @@ pub(crate) fn command(tab: TabId, command: Command) {
         let Some(t) = s.tabs.get(&tab) else {
             return;
         };
+        let Some(tools) = &t.tools else { return };
         let zoom_to = |current: u32| match command {
             Command::ZoomIn => Some(zoom::zoom_in(current)),
             Command::ZoomOut => Some(zoom::zoom_out(current)),
             Command::ZoomReset => Some(zoom::DEFAULT),
             _ => None,
         };
-        if let Some(percent) = zoom_to(t.tools.zoom_percent()) {
-            t.tools.set_zoom_percent(percent);
+        if let Some(percent) = zoom_to(tools.zoom_percent()) {
+            tools.set_zoom_percent(percent);
             t.badge.show(percent);
-            if s.prefs.set_for(&t.tools.url(), percent) {
+            if s.prefs.set_for(&tools.url(), percent) {
                 save(&s.prefs, &s.path);
             }
             return;
         }
         match command {
-            Command::Print => t.tools.print(),
-            Command::SavePdf => t.tools.save_pdf(),
-            Command::DevTools => t.tools.show_dev_tools(),
-            Command::DevConsole => t.tools.show_console(),
+            Command::Print => tools.print(),
+            Command::SavePdf => tools.save_pdf(),
+            Command::DevTools => tools.show_dev_tools(),
+            Command::DevConsole => tools.show_console(),
             _ => {}
         }
     });
