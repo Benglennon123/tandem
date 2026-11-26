@@ -30,6 +30,7 @@ mod find;
 mod fullscreen;
 mod pill;
 mod rows;
+mod session;
 mod sidebar;
 mod sidebar_input;
 mod takeover;
@@ -101,6 +102,7 @@ pub(crate) struct State {
     swipe: Option<f64>,
     shown_space: usize,
     quit_on_close: bool,
+    session: Option<crate::store::SessionStore>,
     find: find::FindBar,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
@@ -252,6 +254,7 @@ impl State {
             }
         }
         self.shown_space = self.browser.active_space_index();
+        self.save_session();
 
         for button in [
             NSWindowButton::CloseButton,

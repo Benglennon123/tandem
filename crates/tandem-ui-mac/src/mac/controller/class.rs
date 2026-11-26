@@ -103,6 +103,7 @@ impl ChromeController {
             swipe: None,
             shown_space,
             quit_on_close: false,
+            session: None,
             find,
             fullscreen: None,
             ui,

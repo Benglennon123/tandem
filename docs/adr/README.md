@@ -12,3 +12,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0004](0004-native-appkit-chrome-through-objc2.md) | Native AppKit chrome through objc2 | Accepted |
 | [0005](0005-one-app-hosts-the-mcp-server.md) | One app hosts the MCP server | Proposed |
 | [0006](0006-script-popups-in-native-windows.md) | Script popups in native windows | Proposed |
+| [0007](0007-session-restore-drops-agent-tabs.md) | Session restore drops agent tabs | Proposed |
