@@ -147,20 +147,25 @@ Observers that need layout, such as `IntersectionObserver`, accept calls but nev
 
 The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it.
 
-- `model::saved::SavedSession` is the file's shape: spaces, pinned tabs and tabs with URL and title, each pinned tab's pinned page, order, the active tab and space, folded sections, compact mode, sidebar width and typed URLs. It has a `version` field, now 2. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page. A bump adds a step there and a test.
+- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which pinned tab sits in which, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It has a `version` field, now 3. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, and version 2 files, which have no Essentials or folders. A bump adds a step there and a test.
 - `store::SessionStore` writes it on a background thread. A change is written after 500 ms without changes, or at most 3 s after it was made. The shell flushes it once the run loop ends.
 - On launch only the active tab loads. Other tabs load the first time they are shown.
 - Agent tabs are not saved. See [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md).
 
 ## Tabs in the sidebar
 
-`tandem-ui-mac::model::browser` holds a window's spaces and tabs as plain data, one file per job: `arrange`, `closing`, `pinned`, `recent` and `page`. Section rules live on `Section`: which one holds agent tabs, which keeps its tabs on close, which can be cleared. A new section answers the same questions.
+`tandem-ui-mac::model::browser` holds a window's spaces and tabs as plain data, one file per job: `arrange`, `closing`, `essentials`, `folders`, `pinned`, `recent` and `page`. Section rules live on `Section`: which one holds agent tabs, which keeps its tabs on close, which can be cleared, which belongs to the window rather than a space. A new section answers the same questions.
 
-- Ctrl+Tab and Ctrl+Shift+Tab walk the space's tabs in most recently used order. Each space keeps its own order. A cycle steps through a snapshot and only reorders when Control comes up, which the app-local event monitor reports. Cmd+Opt+Down and Up go in sidebar order.
-- Dragging a row shows an ink insertion line and moves the tab on release. `SpaceLayout::drop_target` picks the nearest gap a tab may land in: agent tabs only in the agent group, yours only outside it. Dropping between Pinned and Tabs pins or unpins. Dropping on a space dot moves the tab to that space. Dropping outside the window moves it to another window.
+- Essentials are the window's grid of tiles above every space, up to 12. They keep their page and unload on close like pinned tabs. Showing one makes it the space's active tab without leaving the grid or the space. Agent tabs never join. See [ADR 0013](adr/0013-essentials-and-folders.md).
+- Folders are named, collapsible groups in a space's Pinned section, one level deep. The pinned list stays the one order of pinned tabs. A folder names some of them, and `model::folder::tidy` keeps its tabs together after every change. A folder goes away with its last tab. A folded folder still shows its active tab.
+- Ctrl+Tab and Ctrl+Shift+Tab walk the space's tabs in most recently used order. Each space keeps its own order, and an Essential shown in a space joins that space's order. A cycle steps through a snapshot and only reorders when Control comes up, which the app-local event monitor reports.
+- Cmd+1..9 and Cmd+Opt+Down and Up go in sidebar order, `Browser::sidebar_order`: Essentials first, left to right, then pinned, tabs and agents. Cmd+9 is the last of them.
+- Dragging a row shows an ink insertion line and moves the tab on release. `SpaceLayout::drop_target` picks the nearest gap a tab may land in: agent tabs only in the agent group, yours only outside it. Dropping between Pinned and Tabs pins or unpins. Dropping on a folder header or between its tabs puts the tab in the folder. Over the Essentials grid it picks the slot under the pointer and the line stands upright. With no Essentials yet, the space name takes the drop. Dropping on a space dot moves the tab to that space. Dropping outside the window moves it to another window.
+- A tile drags both ways: within the grid it reorders, among the rows it leaves the grid. A folder header drags its folder between top level entries, `SpaceLayout::folder_drop_target`. A press on a folder header that never moves folds it.
+- The Essentials tiles live in one view above the space pages, so they hold still while spaces slide. Each space's layout reserves the same room for them.
 - "Clear" on the Tabs header closes every unpinned tab of yours in the space. Agent tabs stay. Bulk closes, from Clear or the tab menu, go on the closed stack as one batch, so one "Reopen closed tab" brings them all back.
 - Pinned tabs remember their pinned page. Closing one unloads it in place. See [ADR 0012](adr/0012-pinned-tabs-keep-their-page-and-unload-on-close.md).
-- The tab menu, from a right click or Control click, comes from `model::tab_menu`. A middle click closes a row. Cmd+Shift+D duplicates.
+- The tab menu, from a right click or Control click, comes from `model::tab_menu`, and so does the folder menu. A middle click closes a row. Cmd+Shift+D duplicates. Renaming a folder asks with a native sheet.
 - Closing your tab shows the next of your tabs, never an agent's unless nothing else is left.
 
 ## History
