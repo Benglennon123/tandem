@@ -182,9 +182,20 @@ impl State {
                     && match self.hover {
                         Some(SidebarHit::Item(i)) => i == *item,
                         Some(SidebarHit::Close(t)) => *item == SidebarItem::Tab(t),
+                        Some(SidebarHit::Clear(s)) => *item == SidebarItem::Header(s),
                         None => false,
                     };
                 row.root.set_fill(Fill::Row { selected, hovered });
+                if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
+                    // "Clear" takes the count's place while the header is hovered.
+                    let show = hovered && !space.section(*section).is_empty();
+                    clear.setHidden(!show);
+                    if let Some(count) = &row.count {
+                        count.setHidden(show);
+                    }
+                    let on = self.hover == Some(SidebarHit::Clear(*section));
+                    clear.setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
+                }
                 let control = item
                     .tab()
                     .and_then(|t| self.browser.tab(t))
@@ -240,12 +251,15 @@ impl State {
                 if let (Some(speaker), Some(tab)) =
                     (&row.speaker, item.tab().and_then(|t| self.browser.tab(t)))
                 {
-                    speaker.update(
-                        &row.root,
-                        tab.audio,
-                        tab.agent.is_some(),
-                        row.title.as_deref(),
-                    );
+                    speaker.update(&row.root, tab.audio, tab.agent.is_some(), None);
+                    if let Some(marker) = &row.marker {
+                        marker.update(
+                            &row.root,
+                            tab.left_pinned_page(),
+                            tab.audio.shown(),
+                            row.title.as_deref(),
+                        );
+                    }
                 }
                 if let Some(title) = &row.title
                     && row.emphasis.replace(selected) != selected

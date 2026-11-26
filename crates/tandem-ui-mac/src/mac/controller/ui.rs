@@ -14,6 +14,8 @@ pub(super) struct Ui {
     pub(super) sidebar_bg: Retained<Surface>,
     pub(super) sidebar: Retained<EventView>,
     pub(super) pages_clip: Retained<Surface>,
+    /// The ink line that shows where a dragged tab will land.
+    pub(super) drop_line: Retained<Surface>,
     pub(super) pages: HashMap<SpaceId, PageViews>,
     pub(super) tools: Vec<(ToolbarButton, ToolViews)>,
     pub(super) address: AddressViews,
@@ -134,6 +136,10 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let pages_clip = Surface::new(mtm, Fill::Clear, 0.0);
     pages_clip.set_clips(true);
     sidebar.addSubview(&pages_clip);
+    // Above the pages, hidden until a drag. Ink, because the drag is yours.
+    let drop_line = Surface::new(mtm, Fill::Status(Color::Ink), layout::DROP_LINE / 2.0);
+    drop_line.setHidden(true);
+    sidebar.addSubview(&drop_line);
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
     let brand = build_brand(mtm, &sidebar);
@@ -155,6 +161,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         sidebar_bg,
         sidebar,
         pages_clip,
+        drop_line,
         pages: HashMap::new(),
         tools,
         address,

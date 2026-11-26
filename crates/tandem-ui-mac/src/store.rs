@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 
 use crate::UiMacError;
-use crate::model::saved::{SavedSession, VERSION};
+use crate::model::saved::{OLDEST_VERSION, SavedSession, VERSION};
 
 /// File name of the session inside the profile directory.
 pub const FILE_NAME: &str = "session.json";
@@ -186,8 +186,9 @@ struct Header {
 /// Loads the session saved in `profile`.
 ///
 /// Returns `None` when there is no session yet. A file that cannot be read,
-/// does not parse or has another version is moved aside to `session.json.bad`
+/// does not parse or has an unknown version is moved aside to `session.json.bad`
 /// with a warning, so the browser still starts and the old file is not lost.
+/// Older versions are migrated with [`SavedSession::migrate`].
 #[must_use]
 pub fn load(profile: &Path) -> Option<SavedSession> {
     let path = profile.join(FILE_NAME);
@@ -202,8 +203,10 @@ pub fn load(profile: &Path) -> Option<SavedSession> {
     let parsed = serde_json::from_slice::<Header>(&bytes)
         .map_err(|e| e.to_string())
         .and_then(|h| {
-            if h.version == VERSION {
-                serde_json::from_slice::<SavedSession>(&bytes).map_err(|e| e.to_string())
+            if (OLDEST_VERSION..=VERSION).contains(&h.version) {
+                serde_json::from_slice::<SavedSession>(&bytes)
+                    .map(SavedSession::migrate)
+                    .map_err(|e| e.to_string())
             } else {
                 Err(format!("unknown version {}", h.version))
             }
@@ -288,6 +291,22 @@ mod tests {
         store.update(s);
         store.flush();
         assert!(!store.path().exists());
+    }
+
+    #[test]
+    fn version_one_files_load_and_migrate() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        let v1 =
+            r#"{"version":1,"spaces":[{"name":"Home","pinned":[{"url":"https://mail.test/"}]}]}"#;
+        fs::write(&path, v1).unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.version, VERSION);
+        assert_eq!(
+            loaded.spaces[0].pinned[0].pinned_url.as_deref(),
+            Some("https://mail.test/")
+        );
+        assert!(path.exists(), "a migrated file is kept");
     }
 
     #[test]

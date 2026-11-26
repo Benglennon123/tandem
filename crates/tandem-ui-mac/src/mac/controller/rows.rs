@@ -31,9 +31,13 @@ pub(super) struct RowViews {
     pub(super) pulse: Option<Retained<Surface>>,
     /// Tab rows only: the speaker that shows sound and mutes on click.
     pub(super) speaker: Option<super::audio::Speaker>,
+    /// Tab rows only: the way back on a pinned tab that left its pinned page.
+    pub(super) marker: Option<super::pinned_marker::Marker>,
     /// Group headers only: the fold chevron and the tab count.
     pub(super) chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
     pub(super) count: Option<Retained<NSTextField>>,
+    /// Clearable group headers only: "Clear", shown on hover in place of the count.
+    pub(super) clear: Option<Retained<NSTextField>>,
 }
 
 /// The PNG bytes a favicon view shows now, so it is only decoded again on change.
@@ -88,6 +92,19 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             place_label(&count, w - space::S8 - space::S32, space::S32, h);
             count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
             root.addSubview(&count);
+            let clear = section.clearable().then(|| {
+                let clear = label(mtm, "Clear", text::CAPTION, Face::Ui, Color::Ink2);
+                clear.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+                let width = layout::CLEAR_WIDTH - space::S8;
+                place_label(&clear, w - space::S8 - width, width, h);
+                clear.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+                clear.setToolTip(Some(&NSString::from_str(
+                    "Close these tabs. Reopen closed tab brings them back.",
+                )));
+                clear.setHidden(true);
+                root.addSubview(&clear);
+                clear
+            });
             RowViews {
                 root,
                 badge: None,
@@ -99,9 +116,11 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 emphasis: std::cell::Cell::new(false),
                 chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
                 count: Some(count),
+                clear,
                 status: None,
                 pulse: None,
                 speaker: None,
+                marker: None,
             }
         }
         SidebarItem::Tab(_) => {
@@ -167,6 +186,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             pulse_dot.setHidden(true);
             root.addSubview(&pulse_dot);
             let speaker = super::audio::Speaker::new(mtm, &root);
+            let marker = super::pinned_marker::Marker::new(mtm, &root);
             RowViews {
                 root,
                 badge: Some(badge),
@@ -178,9 +198,11 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 emphasis: std::cell::Cell::new(false),
                 chevron: None,
                 count: None,
+                clear: None,
                 status: Some(status),
                 pulse: Some(pulse_dot),
                 speaker: Some(speaker),
+                marker: Some(marker),
             }
         }
         SidebarItem::NewTab => {
@@ -210,9 +232,11 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 emphasis: std::cell::Cell::new(false),
                 chevron: None,
                 count: None,
+                clear: None,
                 status: None,
                 pulse: None,
                 speaker: None,
+                marker: None,
             }
         }
     }

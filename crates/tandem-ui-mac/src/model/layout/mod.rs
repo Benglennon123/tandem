@@ -5,9 +5,12 @@
 //! Hit testing and drag targets use the same rectangles, so what is drawn and
 //! what is clickable never drift apart.
 
-use tandem_core::TabId;
+mod page;
 
-use super::browser::{Section, Space};
+pub use self::page::{
+    CLEAR_WIDTH, DROP_LINE, DropTarget, SidebarHit, SidebarItem, SpaceLayout, layout_space,
+};
+
 use super::sidebar::Sidebar;
 use crate::tokens::{radius, space};
 
@@ -276,143 +279,6 @@ impl SidebarChrome {
     }
 }
 
-/// Something drawn in a space's sidebar page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SidebarItem {
-    /// The header of a group. Clicking it folds the group.
-    Header(Section),
-    /// A tab row.
-    Tab(TabId),
-    /// The new tab row above the groups.
-    NewTab,
-}
-
-impl SidebarItem {
-    /// The tab this item shows, if any.
-    #[must_use]
-    pub fn tab(self) -> Option<TabId> {
-        match self {
-            Self::Tab(t) => Some(t),
-            Self::Header(_) | Self::NewTab => None,
-        }
-    }
-}
-
-/// What a point in the sidebar lands on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SidebarHit {
-    /// A header or row.
-    Item(SidebarItem),
-    /// The close button of a tab row.
-    Close(TabId),
-}
-
-/// A place a dragged tab can land: a section, an index in it, and the
-/// vertical centre of the target on screen.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Slot {
-    section: Section,
-    index: usize,
-    y: f64,
-}
-
-/// Geometry of one space's page in the sidebar.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SpaceLayout {
-    /// Where the space name goes.
-    pub header: Rect,
-    /// Headers and rows, in drawing order.
-    pub items: Vec<(SidebarItem, Rect)>,
-    /// Bottom of the last item.
-    pub height: f64,
-    slots: Vec<Slot>,
-}
-
-/// Lays out one space's page for a sidebar width: the space name, the new
-/// tab row, then each group's header and, unless folded, its tabs.
-#[must_use]
-pub fn layout_space(space: &Space, width: f64) -> SpaceLayout {
-    let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
-    let mut y = SPACE_TOP;
-    let header = Rect::new(SIDEBAR_PAD + 6.0, y, inner - 6.0, HEADER_HEIGHT);
-    y += HEADER_HEIGHT + 4.0;
-
-    let mut items = Vec::with_capacity(space.len() + 4);
-    let mut slots = Vec::with_capacity(space.len() + 3);
-    items.push((
-        SidebarItem::NewTab,
-        Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
-    ));
-    y += ROW_HEIGHT + GROUP_GAP;
-
-    for section in Section::ALL {
-        let tabs = space.section(section);
-        // The agent group appears once an agent opens a tab.
-        if section == Section::Agents && tabs.is_empty() {
-            continue;
-        }
-        let collapsed = space.is_collapsed(section);
-        let head = Rect::new(SIDEBAR_PAD, y, inner, GROUP_HEIGHT);
-        items.push((SidebarItem::Header(section), head));
-        slots.push(Slot {
-            section,
-            index: if collapsed { tabs.len() } else { 0 },
-            y: head.center().1,
-        });
-        y += GROUP_HEIGHT + 2.0;
-        if !collapsed {
-            for (index, id) in tabs.iter().enumerate() {
-                let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
-                items.push((SidebarItem::Tab(*id), row));
-                slots.push(Slot {
-                    section,
-                    index,
-                    y: row.center().1,
-                });
-                y += ROW_HEIGHT + ROW_GAP;
-            }
-        }
-        y += GROUP_GAP;
-    }
-    SpaceLayout {
-        header,
-        items,
-        height: y,
-        slots,
-    }
-}
-
-impl SpaceLayout {
-    /// Frame of an item.
-    #[must_use]
-    pub fn rect_of(&self, item: SidebarItem) -> Option<Rect> {
-        self.items.iter().find(|(i, _)| *i == item).map(|(_, r)| *r)
-    }
-
-    /// What lies under a point.
-    #[must_use]
-    pub fn hit(&self, x: f64, y: f64) -> Option<SidebarHit> {
-        let (item, rect) = self.items.iter().find(|(_, r)| r.contains(x, y))?;
-        match item {
-            SidebarItem::Tab(id) if x >= rect.max_x() - CLOSE_SIZE => Some(SidebarHit::Close(*id)),
-            other => Some(SidebarHit::Item(*other)),
-        }
-    }
-
-    /// Where a dragged tab would land: the section and index of the slot
-    /// nearest the pointer. Group headers are slots too, so a tab can be
-    /// dropped into an empty or folded group. Agent tabs land only in the
-    /// agent group, and the human's tabs only outside it.
-    #[must_use]
-    pub fn drop_target(&self, y: f64, agent: bool) -> Option<(Section, usize)> {
-        self.slots
-            .iter()
-            .filter(|s| (s.section == Section::Agents) == agent)
-            .min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
-            .map(|s| (s.section, s.index))
-    }
-}
-
 /// Click targets of the space dots, at the right of the sidebar's bottom bar.
 #[must_use]
 pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
@@ -477,19 +343,6 @@ pub fn command_bar_frame(content: Rect, rows: usize) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Browser;
-
-    fn space(pinned: usize, tabs: usize) -> (Browser, Vec<TabId>) {
-        // Pinned tabs come first in `ids`, then working tabs.
-        let mut b = Browser::default();
-        let ids: Vec<TabId> = (0..pinned + tabs)
-            .map(|i| b.open_tab(format!("https://t{i}.test/"), ""))
-            .collect();
-        for id in &ids[..pinned] {
-            b.set_pinned(*id, true).unwrap();
-        }
-        (b, ids)
-    }
 
     #[test]
     fn expanded_puts_content_beside_the_sidebar() {
@@ -524,87 +377,6 @@ mod tests {
         s.toggle_compact();
         s.set_peeking(true);
         assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
-    }
-
-    #[test]
-    fn groups_stack_as_a_list() {
-        let (b, ids) = space(2, 2);
-        let l = layout_space(b.active_space(), 240.0);
-        let new_tab = l.rect_of(SidebarItem::NewTab).unwrap();
-        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
-        let p0 = l.rect_of(SidebarItem::Tab(ids[0])).unwrap();
-        let p1 = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
-        let working = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
-        let w0 = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
-        let order = [new_tab, pinned, p0, p1, working, w0];
-        assert!(order.windows(2).all(|w| w[0].max_y() <= w[1].y));
-        assert!(
-            (p0.width - w0.width).abs() < 1e-9,
-            "every tab is a full row"
-        );
-        assert!((p1.y - (p0.y + ROW_HEIGHT + ROW_GAP)).abs() < 1e-9);
-        assert_eq!(l.rect_of(SidebarItem::Header(Section::Agents)), None);
-    }
-
-    #[test]
-    fn agent_group_follows_the_tabs_once_an_agent_opens_one() {
-        let (mut b, ids) = space(0, 1);
-        let agent = b.open_agent_tab("claude", "https://a.test/", "");
-        let l = layout_space(b.active_space(), 240.0);
-        let head = l.rect_of(SidebarItem::Header(Section::Agents)).unwrap();
-        let row = l.rect_of(SidebarItem::Tab(agent)).unwrap();
-        assert!(l.rect_of(SidebarItem::Tab(ids[0])).unwrap().max_y() < head.y);
-        assert!(head.max_y() <= row.y);
-        assert_eq!(l.drop_target(0.0, true), Some((Section::Agents, 0)));
-        assert_eq!(
-            l.drop_target(row.center().1, false).map(|t| t.0),
-            Some(Section::Tabs)
-        );
-    }
-
-    #[test]
-    fn folded_groups_hide_their_rows() {
-        let (mut b, ids) = space(0, 2);
-        b.toggle_collapsed(Section::Tabs);
-        let l = layout_space(b.active_space(), 240.0);
-        assert_eq!(l.rect_of(SidebarItem::Tab(ids[0])), None);
-        assert!(l.rect_of(SidebarItem::Header(Section::Tabs)).is_some());
-        let (_, y) = l
-            .rect_of(SidebarItem::Header(Section::Tabs))
-            .unwrap()
-            .center();
-        assert_eq!(l.drop_target(y, false), Some((Section::Tabs, 2)));
-    }
-
-    #[test]
-    fn hit_finds_rows_and_close_buttons() {
-        let (b, ids) = space(0, 2);
-        let l = layout_space(b.active_space(), 240.0);
-        let r = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
-        assert_eq!(
-            l.hit(r.x + 5.0, r.y + 5.0),
-            Some(SidebarHit::Item(SidebarItem::Tab(ids[1])))
-        );
-        assert_eq!(
-            l.hit(r.max_x() - 5.0, r.y + 5.0),
-            Some(SidebarHit::Close(ids[1]))
-        );
-        assert_eq!(l.hit(r.x + 5.0, 2.0), None);
-    }
-
-    #[test]
-    fn drop_target_picks_the_nearest_slot_in_any_group() {
-        let (b, ids) = space(0, 3);
-        let l = layout_space(b.active_space(), 240.0);
-        let last = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
-        assert_eq!(
-            l.drop_target(last.center().1 + 4.0, false),
-            Some((Section::Tabs, 2))
-        );
-        let pinned = l.rect_of(SidebarItem::Header(Section::Pinned)).unwrap();
-        assert_eq!(l.drop_target(pinned.y, false), Some((Section::Pinned, 0)));
-        assert_eq!(l.drop_target(9_000.0, false), Some((Section::Tabs, 2)));
-        assert_eq!(l.drop_target(9_000.0, true), None);
     }
 
     #[test]
