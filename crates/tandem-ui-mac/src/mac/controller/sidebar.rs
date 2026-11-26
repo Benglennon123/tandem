@@ -237,6 +237,16 @@ impl State {
                             .is_some_and(|t| self.hover == Some(SidebarHit::Close(t)));
                     close.set_fill(Fill::Tool { hovered: on_close });
                 }
+                if let (Some(speaker), Some(tab)) =
+                    (&row.speaker, item.tab().and_then(|t| self.browser.tab(t)))
+                {
+                    speaker.update(
+                        &row.root,
+                        tab.audio,
+                        tab.agent.is_some(),
+                        row.title.as_deref(),
+                    );
+                }
                 if let Some(title) = &row.title
                     && row.emphasis.replace(selected) != selected
                 {

@@ -67,6 +67,11 @@ define_class!(
                 NSApplication::sharedApplication(mtm).terminate(None);
             }
         }
+
+        #[unsafe(method(windowDidExitFullScreen:))]
+        fn window_did_exit_full_screen(&self, _notification: &NSNotification) {
+            self.with_state(State::window_left_fullscreen);
+        }
     }
 );
 
@@ -99,6 +104,7 @@ impl ChromeController {
             shown_space,
             quit_on_close: false,
             find,
+            fullscreen: None,
             ui,
         });
         this.with_state(|s| s.render(0.0));
