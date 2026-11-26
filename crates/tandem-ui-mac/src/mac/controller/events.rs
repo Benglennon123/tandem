@@ -1,0 +1,71 @@
+//! Routes events from the chrome's event views to the part that handles them.
+
+use super::*;
+
+impl State {
+    /// Routes an event from one of the chrome's event views.
+    pub(super) fn handle(&mut self, source: Source, event: ViewEvent) -> bool {
+        match (source, event) {
+            (Source::Root, ViewEvent::Resized) => {
+                self.render(0.0);
+                true
+            }
+            (Source::Root, ViewEvent::Pointer { kind, x, .. }) => {
+                let changed = match kind {
+                    Pointer::Moved => self.sidebar.pointer_moved(x),
+                    Pointer::Exited => self.sidebar.pointer_left_window(x),
+                    _ => return false,
+                };
+                if changed {
+                    self.render(PEEK_DURATION);
+                }
+                true
+            }
+            (Source::Sidebar, ViewEvent::Pointer { kind, x, y }) => {
+                self.sidebar_pointer(kind, x, y)
+            }
+            (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
+                self.sidebar_swipe(dx, dy, phase)
+            }
+            (Source::Results, ViewEvent::Pointer { kind, y, .. }) => {
+                let row = ((y - COMMAND_LIST_PAD) / COMMAND_ROW_HEIGHT).floor();
+                if row >= 0.0 {
+                    // Bounded by the check above and the result count below.
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    self.command.select(row as usize);
+                }
+                if kind == Pointer::Down
+                    && let Some(outcome) = self.command.choose()
+                {
+                    self.apply_outcome(outcome);
+                    self.render(ROWS_DURATION);
+                } else {
+                    self.render(0.0);
+                }
+                true
+            }
+            (
+                Source::Pill,
+                ViewEvent::Pointer {
+                    kind: Pointer::Down,
+                    ..
+                },
+            ) => {
+                self.pill_click();
+                true
+            }
+            (
+                Source::Scrim,
+                ViewEvent::Pointer {
+                    kind: Pointer::Down,
+                    ..
+                },
+            ) => {
+                self.command.close();
+                self.render(0.0);
+                true
+            }
+            _ => false,
+        }
+    }
+}

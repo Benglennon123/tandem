@@ -1,0 +1,323 @@
+//! The sidebar pages: creating rows, their text, their fills and their frames.
+
+use super::*;
+
+/// Views for one space's page in the sidebar.
+pub(super) struct PageViews {
+    pub(super) view: Retained<Surface>,
+    pub(super) header: Retained<NSTextField>,
+    pub(super) rows: HashMap<SidebarItem, RowViews>,
+}
+
+impl State {
+    pub(super) fn active_page_view(&self) -> Option<Retained<Surface>> {
+        let id = self.browser.active_space().id();
+        self.ui.pages.get(&id).map(|p| p.view.clone())
+    }
+
+    pub(super) fn active_row(&self, item: SidebarItem) -> Option<&RowViews> {
+        let id = self.browser.active_space().id();
+        self.ui.pages.get(&id)?.rows.get(&item)
+    }
+
+    pub(super) fn sync_pages(&mut self, chrome: &ChromeLayout) {
+        let mtm = self.mtm;
+        let width = chrome.sidebar.width;
+        let spaces = self.browser.spaces();
+
+        // Pages.
+        self.ui.pages.retain(|id, page| {
+            let keep = spaces.iter().any(|s| s.id() == *id);
+            if !keep {
+                page.view.removeFromSuperview();
+            }
+            keep
+        });
+        for space in spaces {
+            let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
+                let view = Surface::new(mtm, Fill::Clear, 0.0);
+                let header = label(mtm, space.name(), text::CAPTION, Face::Ui, Color::Ink3);
+                view.addSubview(&header);
+                self.ui.pages_clip.addSubview(&view);
+                PageViews {
+                    view,
+                    header,
+                    rows: HashMap::new(),
+                }
+            });
+            set_text(&page.header, space.name());
+
+            let layout = layout::layout_space(space, width);
+            page.rows.retain(|item, row| {
+                let keep = layout.items.iter().any(|(i, _)| i == item);
+                if !keep {
+                    row.root.removeFromSuperview();
+                }
+                keep
+            });
+            for (item, rect) in &layout.items {
+                if !page.rows.contains_key(item) {
+                    let row = build_row(mtm, *item, *rect);
+                    row.root.setFrame(ns_rect(*rect));
+                    page.view.addSubview(&row.root);
+                    page.rows.insert(*item, row);
+                }
+            }
+        }
+
+        // Space dots.
+        let count = spaces.len();
+        while self.ui.dots.len() > count {
+            if let Some(dot) = self.ui.dots.pop() {
+                dot.removeFromSuperview();
+            }
+        }
+        while self.ui.dots.len() < count {
+            let dot = Surface::new(mtm, Fill::Dot { active: false }, 3.5);
+            self.ui.sidebar.addSubview(&dot);
+            self.ui.dots.push(dot);
+        }
+    }
+
+    /// Titles, favicons, status and spinners of every row.
+    pub(super) fn update_rows(&mut self) {
+        for space in self.browser.spaces() {
+            let Some(page) = self.ui.pages.get(&space.id()) else {
+                continue;
+            };
+            for (item, row) in &page.rows {
+                if let SidebarItem::Header(section) = item {
+                    if let Some(count) = &row.count {
+                        let n = space.section(*section).len();
+                        set_text(count, &if n == 0 { String::new() } else { n.to_string() });
+                    }
+                    if let Some((chevron, shown)) = &row.chevron {
+                        let name = if space.is_collapsed(*section) {
+                            "chevron.right"
+                        } else {
+                            "chevron.down"
+                        };
+                        if shown.replace(name) != name {
+                            chevron.setImage(symbol(name, ICON_TINY, Weight::Medium).as_deref());
+                        }
+                    }
+                    continue;
+                }
+                let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) else {
+                    continue;
+                };
+                let title = tab.display_title();
+                if let Some(t) = &row.title {
+                    set_text(t, &title);
+                }
+                let icon = row
+                    .favicon
+                    .as_ref()
+                    .is_some_and(|(view, shown)| show_favicon(view, shown, tab.favicon.as_ref()));
+                if let Some(letter) = &row.letter {
+                    letter.setHidden(icon);
+                    set_text(letter, &tab.badge().to_string());
+                    // Agent tabs wear an inverted badge, so they read apart at a glance.
+                    let agent = tab.agent.is_some();
+                    let ink = if agent { Color::Paper } else { Color::Ink };
+                    letter.setTextColor(Some(&color(ink)));
+                    if let Some(badge) = &row.badge {
+                        let fill = match (icon, agent) {
+                            (true, _) => Fill::Clear,
+                            (false, true) => Fill::AgentBadge,
+                            (false, false) => Fill::Badge,
+                        };
+                        badge.set_fill(fill);
+                    }
+                }
+                if let Some(status) = &row.status {
+                    let text = match &tab.agent {
+                        None => String::new(),
+                        Some(a) => match a.control {
+                            Control::Agent => a.name.clone(),
+                            Control::AwaitingHuman { .. } => "needs you".to_owned(),
+                            Control::Human => "you".to_owned(),
+                        },
+                    };
+                    set_text(status, &text);
+                    // The agent's name speaks in the accent. "needs you" is a status label.
+                    let tint = match tab.agent.as_ref().map(|a| &a.control) {
+                        Some(Control::Agent) => Color::Accent,
+                        Some(Control::AwaitingHuman { .. }) => Color::NeedsYou,
+                        _ => Color::Ink3,
+                    };
+                    status.setTextColor(Some(&color(tint)));
+                }
+                if let Some(spinner) = &row.spinner {
+                    let loading = tab.nav.loading;
+                    if spinner.isHidden() == loading {
+                        spinner.setHidden(!loading);
+                        // SAFETY: both accept a nil sender.
+                        unsafe {
+                            if loading {
+                                spinner.startAnimation(None);
+                            } else {
+                                spinner.stopAnimation(None);
+                            }
+                        }
+                        if let Some(badge) = &row.badge {
+                            badge.setHidden(loading);
+                        }
+                    }
+                }
+                row.root.setToolTip(Some(&NSString::from_str(&title)));
+            }
+        }
+    }
+
+    pub(super) fn update_fills(&self) {
+        for space in self.browser.spaces() {
+            let Some(page) = self.ui.pages.get(&space.id()) else {
+                continue;
+            };
+            let is_active_space = space.id() == self.browser.active_space().id();
+            for (item, row) in &page.rows {
+                let selected = item.tab().is_some_and(|t| space.active() == Some(t));
+                let hovered = is_active_space
+                    && match self.hover {
+                        Some(SidebarHit::Item(i)) => i == *item,
+                        Some(SidebarHit::Close(t)) => *item == SidebarItem::Tab(t),
+                        None => false,
+                    };
+                row.root.set_fill(Fill::Row { selected, hovered });
+                let control = item
+                    .tab()
+                    .and_then(|t| self.browser.tab(t))
+                    .and_then(|t| t.agent.as_ref())
+                    .map(|a| &a.control);
+                let driving = matches!(control, Some(Control::Agent));
+                let needs = matches!(control, Some(Control::AwaitingHuman { .. }));
+                // An agent at work outlines its row in the accent. A row waiting on
+                // you shows only its needs-you dot and label.
+                row.root.set_outline(driving.then_some(Outline {
+                    color: Color::Accent,
+                    width: HAIRLINE,
+                }));
+                // On an agent row the status gives way to the close button on hover.
+                let show_status = control.is_some() && !hovered;
+                if let Some(status) = &row.status {
+                    status.setHidden(!show_status);
+                }
+                if let (Some(dot), Some(status)) = (&row.pulse, &row.status) {
+                    let on = show_status && (driving || needs);
+                    dot.setHidden(!on);
+                    if on {
+                        dot.set_fill(Fill::Status(if driving {
+                            Color::Accent
+                        } else {
+                            Color::NeedsYou
+                        }));
+                        let text_w = text_width(status).min(STATUS_WIDTH);
+                        let bounds = row.root.bounds();
+                        let x = bounds.size.width - space::S8 - text_w - space::S4 - STATUS_DOT;
+                        dot.setFrame(ns_rect(Rect::new(
+                            x,
+                            ((bounds.size.height - STATUS_DOT) / 2.0).round(),
+                            STATUS_DOT,
+                            STATUS_DOT,
+                        )));
+                    }
+                    breathe(dot, on && driving);
+                }
+                if let Some(close) = &row.close {
+                    let close_hidden = if control.is_some() {
+                        !hovered
+                    } else {
+                        !hovered && !selected
+                    };
+                    close.setHidden(close_hidden);
+                    let on_close = is_active_space
+                        && item
+                            .tab()
+                            .is_some_and(|t| self.hover == Some(SidebarHit::Close(t)));
+                    close.set_fill(Fill::Tool { hovered: on_close });
+                }
+                if let Some(title) = &row.title
+                    && row.emphasis.replace(selected) != selected
+                {
+                    let weight = if selected {
+                        Weight::Medium
+                    } else {
+                        Weight::Regular
+                    };
+                    let style = TypeStyle {
+                        weight,
+                        ..text::BODY
+                    };
+                    title.setFont(Some(&font(self.mtm, style, Face::Ui)));
+                }
+            }
+        }
+        let active = self.browser.active_space_index();
+        for (i, dot) in self.ui.dots.iter().enumerate() {
+            dot.set_fill(Fill::Dot {
+                active: i == active,
+            });
+        }
+    }
+
+    /// Frames of the sidebar, its pages, the brand and the space dots.
+    pub(super) fn apply_sidebar_frames(&self, chrome: &ChromeLayout) {
+        let ui = &self.ui;
+        // Sidebar.
+        let sb = chrome.sidebar;
+        ui.sidebar_host.setFrame(ns_rect(sb));
+        ui.sidebar_host.set_radius(chrome.sidebar_radius);
+        ui.sidebar_host.set_shadow(chrome.sidebar_floats);
+        let local = Rect::new(0.0, 0.0, sb.width, sb.height);
+        ui.sidebar_bg.setFrame(ns_rect(local));
+        ui.sidebar_bg.set_radius(chrome.sidebar_radius);
+        ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
+        ui.sidebar.setFrame(ns_rect(local));
+        ui.pages_clip.setFrame(ns_rect(Rect::new(
+            0.0,
+            0.0,
+            sb.width,
+            (sb.height - BOTTOM_BAR_HEIGHT).max(0.0),
+        )));
+
+        let active = self.browser.active_space_index();
+        let offset = self.swipe_offset();
+        let dragged = self.drag.filter(|d| d.active).map(|d| d.item);
+        for (index, space) in self.browser.spaces().iter().enumerate() {
+            let Some(page) = ui.pages.get(&space.id()) else {
+                continue;
+            };
+            page.view.setFrame(ns_rect(layout::page_frame(
+                index, active, sb.width, sb.height, offset,
+            )));
+            let layout = layout::layout_space(space, sb.width);
+            page.header.setFrame(ns_rect(layout.header));
+            for (item, rect) in &layout.items {
+                if Some(*item) == dragged {
+                    continue;
+                }
+                if let Some(row) = page.rows.get(item) {
+                    row.root.setFrame(ns_rect(*rect));
+                }
+            }
+        }
+
+        ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
+        // The wordmark gives way to the space dots in a narrow sidebar.
+        let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
+        let brand_room = dots.first().map_or(sb.width, |d| d.x) - layout::brand_frame(sb.height).x;
+        ui.brand
+            .setAlphaValue(if brand_room >= 84.0 { 1.0 } else { 0.0 });
+        for (dot, target) in ui.dots.iter().zip(dots) {
+            let (cx, cy) = target.center();
+            let size = 7.0;
+            dot.setFrame(ns_rect(Rect::new(
+                cx - size / 2.0,
+                cy - size / 2.0,
+                size,
+                size,
+            )));
+        }
+    }
+}
