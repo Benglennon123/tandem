@@ -1,9 +1,10 @@
 //! The import section: a one-time import of bookmarks and history from Safari and
 //! Chrome.
 //!
-//! Each import runs on its own thread, so a large history never stalls the window.
-//! Safari's data needs Full Disk Access. When macOS blocks it, the section says how
-//! to allow it and offers a button to the right pane of System Settings.
+//! Each import first asks the human to pick the browser's folder, which is how
+//! recent macOS lets one app read another's data. See `import_access`. The import
+//! then runs on its own thread, so a large history never stalls the window. If
+//! macOS still blocks it, the section offers Full Disk Access as a last resort.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -15,6 +16,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
 use tandem_import::{ImportError, Imported, Source};
 use tandem_settings::{ImportRecord, Settings};
 
+use super::import_access::{self, Access};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text, plural};
 use crate::mac::main_queue;
 use crate::mac::style::{color, set_text};
@@ -24,8 +26,8 @@ use crate::tokens::{Color, space, text};
 const FULL_DISK_ACCESS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
-/// How to allow access, shown after macOS blocked an import.
-const FULL_DISK_ACCESS_HELP: &str = "macOS keeps other browsers' data private until you allow access. \
+/// The last resort, shown when macOS blocked an import even after a folder was picked.
+const FULL_DISK_ACCESS_HELP: &str = "macOS still blocked access. \
     Open Full Disk Access in System Settings and turn on tandem. \
     Then quit and reopen tandem, and import again.";
 
@@ -40,8 +42,10 @@ enum State {
     Running,
     /// Finished. Each browser imports once.
     Done(ImportRecord),
-    /// macOS blocked access. Safari needs Full Disk Access.
+    /// macOS blocked access even after the folder was picked.
     Blocked,
+    /// The human picked a folder that does not hold the browser's data.
+    WrongFolder,
     /// The browser had nothing to import.
     Empty,
     /// Something went wrong.
@@ -64,9 +68,10 @@ impl State {
     fn line(&self, source: Source) -> (String, Color) {
         let s = match self {
             Self::Ready => match source {
-                Source::Safari => "Needs Full Disk Access first.".to_owned(),
+                Source::Safari => "Bookmarks and history.".to_owned(),
                 Source::Chrome => "Bookmarks and history from every profile.".to_owned(),
             },
+            Self::WrongFolder => format!("That wasn't the {} folder.", source.name()),
             Self::Missing => "Not found on this Mac.".to_owned(),
             Self::Running => "Importing".to_owned(),
             Self::Done(r) => format!(
@@ -84,14 +89,14 @@ impl State {
     fn can_start(&self) -> bool {
         matches!(
             self,
-            Self::Ready | Self::Blocked | Self::Failed | Self::Empty
+            Self::Ready | Self::Blocked | Self::WrongFolder | Self::Failed | Self::Empty
         )
     }
 
     fn button_title(&self) -> &'static str {
         match self {
             Self::Done(_) => "Imported",
-            Self::Failed | Self::Blocked => "Try again",
+            Self::Failed | Self::Blocked | Self::WrongFolder => "Try again",
             _ => "Import",
         }
     }
@@ -158,7 +163,8 @@ impl ImportSection {
                 view: Flipped::new(cx.mtm),
                 intro: cx.paragraph(
                     "Bring your bookmarks and history over from another browser on this Mac. \
-                     Each browser imports once. Cookies and passwords stay where they are.",
+                     macOS asks you to choose the browser's folder, so tandem reads only what \
+                     you allow. Cookies and passwords stay where they are.",
                     text::BODY,
                     Color::Ink2,
                 ),
@@ -197,6 +203,14 @@ impl ImportSection {
             .is_some_and(|r| r.state.borrow().can_start())
         {
             return;
+        }
+        match import_access::ask(self.cx.mtm, source, &self.cx.home) {
+            Access::Granted => {}
+            Access::Cancelled => return,
+            Access::WrongFolder => {
+                self.set_state(source, State::WrongFolder);
+                return;
+            }
         }
         self.set_state(source, State::Running);
         let home = self.cx.home.clone();
@@ -350,5 +364,10 @@ mod tests {
         assert!(State::Blocked.can_start());
         assert_eq!(State::Blocked.button_title(), "Try again");
         assert!(!State::Running.can_start());
+        assert!(State::WrongFolder.can_start());
+        assert_eq!(
+            State::WrongFolder.line(Source::Chrome).0,
+            "That wasn't the Chrome folder."
+        );
     }
 }
