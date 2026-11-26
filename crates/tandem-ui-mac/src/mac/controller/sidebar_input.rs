@@ -13,7 +13,7 @@ impl State {
         (size.width, size.height)
     }
 
-    pub(super) fn sidebar_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
+    pub(super) fn sidebar_pointer(&mut self, kind: Pointer, x: f64, y: f64, clicks: isize) -> bool {
         let (width, height) = self.sidebar_size();
         if y < SPACE_TOP {
             let hit = self.sidebar_chrome().hit(x, y);
@@ -83,6 +83,11 @@ impl State {
                         }
                         None => false,
                     };
+                }
+                if clicks >= 2 && layout.header.contains(x, y) {
+                    // The name sheet needs the state free, so it runs after this event.
+                    self.deferred.push(Command::RenameSpace);
+                    return true;
                 }
                 if let Some(tab) = self.speaker_hit(&layout, x, y) {
                     self.toggle_mute(tab);

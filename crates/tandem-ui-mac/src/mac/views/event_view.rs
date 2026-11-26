@@ -75,6 +75,9 @@ pub(crate) enum ViewEvent {
         x: f64,
         /// Vertical position, from the top.
         y: f64,
+        /// The click count for a button press, so double-click actions can use
+        /// the system's own timing and distance thresholds.
+        clicks: isize,
     },
     /// A scroll or two-finger swipe.
     Scroll {
@@ -286,6 +289,7 @@ impl EventView {
             kind,
             x: p.x,
             y: p.y,
+            clicks: event.clickCount(),
         })
     }
 }

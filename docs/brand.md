@@ -195,7 +195,7 @@ Tab handling is yours, so it stays in ink.
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
-- "Rename space" in the command bar renames the space you are in.
+- Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 
 ### Essentials
 
