@@ -48,13 +48,40 @@ pub enum Command {
     CloseFind,
     /// Mute or unmute the active tab.
     ToggleMute,
+    /// Make the page larger. Remembered for the page's host.
+    ZoomIn,
+    /// Make the page smaller. Remembered for the page's host.
+    ZoomOut,
+    /// Put the page back to 100 percent.
+    ZoomReset,
+    /// Print the page with the system print dialog.
+    Print,
+    /// Save the page as a PDF file.
+    SavePdf,
+    /// Open DevTools for the active tab.
+    DevTools,
+    /// Open DevTools on the console.
+    DevConsole,
 }
 
 impl Command {
     /// True for commands the page handles rather than the chrome.
     #[must_use]
     pub fn is_page_command(self) -> bool {
-        matches!(self, Self::Back | Self::Forward | Self::Reload | Self::Stop)
+        matches!(
+            self,
+            Self::Back
+                | Self::Forward
+                | Self::Reload
+                | Self::Stop
+                | Self::ZoomIn
+                | Self::ZoomOut
+                | Self::ZoomReset
+                | Self::Print
+                | Self::SavePdf
+                | Self::DevTools
+                | Self::DevConsole
+        )
     }
 }
 
@@ -82,6 +109,13 @@ impl Command {
             Self::FindPrevious => 17,
             Self::CloseFind => 18,
             Self::ToggleMute => 19,
+            Self::ZoomIn => 40,
+            Self::ZoomOut => 41,
+            Self::ZoomReset => 42,
+            Self::Print => 43,
+            Self::SavePdf => 44,
+            Self::DevTools => 45,
+            Self::DevConsole => 46,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -110,6 +144,13 @@ impl Command {
             17 => Self::FindPrevious,
             18 => Self::CloseFind,
             19 => Self::ToggleMute,
+            40 => Self::ZoomIn,
+            41 => Self::ZoomOut,
+            42 => Self::ZoomReset,
+            43 => Self::Print,
+            44 => Self::SavePdf,
+            45 => Self::DevTools,
+            46 => Self::DevConsole,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -159,6 +200,13 @@ impl Modifiers {
         control: true,
         option: false,
     };
+    /// Option and Command.
+    pub const CMD_OPTION: Self = Self {
+        command: true,
+        shift: false,
+        control: false,
+        option: true,
+    };
     /// Control and Shift.
     pub const CTRL_SHIFT: Self = Self {
         command: false,
@@ -181,6 +229,8 @@ pub enum MenuGroup {
     Tab,
     /// Spaces menu.
     Spaces,
+    /// The Developer submenu of the View menu.
+    Developer,
 }
 
 /// The Tab key, as AppKit spells it in key equivalents.
@@ -246,6 +296,31 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),
         shortcut(C::Forward, "]", M::CMD, "Forward", G::View),
+        shortcut(C::ZoomIn, "=", M::CMD, "Zoom in", G::View),
+        shortcut(C::ZoomOut, "-", M::CMD, "Zoom out", G::View),
+        shortcut(C::ZoomReset, "0", M::CMD, "Actual size", G::View),
+        shortcut(C::Print, "p", M::CMD, "Print\u{2026}", G::File),
+        shortcut(
+            C::SavePdf,
+            "p",
+            M::CMD_SHIFT,
+            "Save as PDF\u{2026}",
+            G::File,
+        ),
+        shortcut(
+            C::DevTools,
+            "i",
+            M::CMD_OPTION,
+            "Developer tools",
+            G::Developer,
+        ),
+        shortcut(
+            C::DevConsole,
+            "j",
+            M::CMD_OPTION,
+            "JavaScript console",
+            G::Developer,
+        ),
         shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),
         shortcut(
             C::PreviousTab,
@@ -297,11 +372,27 @@ pub fn shortcuts() -> Vec<Shortcut> {
     all
 }
 
+/// Extra key equivalents for commands that already have a menu item.
+///
+/// The menu keeps these as hidden items, so the key works without a second
+/// visible entry. ⌘+ zooms in as well as ⌘=, as in every Mac browser.
+#[must_use]
+pub fn alternate_shortcuts() -> Vec<Shortcut> {
+    vec![shortcut(
+        Command::ZoomIn,
+        "+",
+        Modifiers::CMD,
+        "Zoom in",
+        MenuGroup::View,
+    )]
+}
+
 /// Finds the command bound to a key and modifiers.
 #[must_use]
 pub fn lookup(key: &str, modifiers: Modifiers) -> Option<Command> {
     shortcuts()
         .into_iter()
+        .chain(alternate_shortcuts())
         .find(|s| s.modifiers == modifiers && s.key.eq_ignore_ascii_case(key))
         .map(|s| s.command)
 }
@@ -314,14 +405,17 @@ mod tests {
 
     #[test]
     fn no_two_shortcuts_share_a_key() {
-        let all = shortcuts();
+        let all: Vec<_> = shortcuts()
+            .into_iter()
+            .chain(alternate_shortcuts())
+            .collect();
         let unique: HashSet<_> = all.iter().map(|s| (s.key.clone(), s.modifiers)).collect();
         assert_eq!(unique.len(), all.len());
     }
 
     #[test]
     fn tags_round_trip() {
-        for s in shortcuts() {
+        for s in shortcuts().into_iter().chain(alternate_shortcuts()) {
             assert_eq!(Command::from_tag(s.command.tag()), Some(s.command));
         }
         assert_eq!(Command::from_tag(0), None);
@@ -355,5 +449,31 @@ mod tests {
             Some(Command::CloseFind)
         );
         assert_eq!(lookup("x", Modifiers::CMD), None);
+    }
+
+    #[test]
+    fn page_tool_bindings() {
+        assert_eq!(lookup("=", Modifiers::CMD), Some(Command::ZoomIn));
+        assert_eq!(lookup("+", Modifiers::CMD), Some(Command::ZoomIn));
+        assert_eq!(lookup("-", Modifiers::CMD), Some(Command::ZoomOut));
+        assert_eq!(lookup("0", Modifiers::CMD), Some(Command::ZoomReset));
+        assert_eq!(lookup("p", Modifiers::CMD), Some(Command::Print));
+        assert_eq!(lookup("p", Modifiers::CMD_SHIFT), Some(Command::SavePdf));
+        assert_eq!(lookup("i", Modifiers::CMD_OPTION), Some(Command::DevTools));
+        assert_eq!(
+            lookup("j", Modifiers::CMD_OPTION),
+            Some(Command::DevConsole)
+        );
+        for c in [Command::ZoomIn, Command::Print, Command::DevConsole] {
+            assert!(c.is_page_command());
+        }
+    }
+
+    #[test]
+    fn alternates_point_at_visible_commands() {
+        let visible: HashSet<_> = shortcuts().into_iter().map(|s| s.command).collect();
+        for alt in alternate_shortcuts() {
+            assert!(visible.contains(&alt.command));
+        }
     }
 }

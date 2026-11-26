@@ -37,7 +37,7 @@ pub trait ContentSource {
     /// The tab's view was just mounted in the content area. Give it focus here.
     fn tab_shown(&mut self, _tab: TabId) {}
 
-    /// A command for the page itself: back, forward or reload.
+    /// A command for the page itself: history, reload, zoom, print or DevTools.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}
 

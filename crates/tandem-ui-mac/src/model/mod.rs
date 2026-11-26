@@ -16,6 +16,7 @@ pub mod sidebar;
 pub mod space;
 pub mod tab;
 pub mod takeover;
+pub mod zoom;
 
 pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab, TabAudio};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};

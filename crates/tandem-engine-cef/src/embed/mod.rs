@@ -50,6 +50,8 @@ pub enum PageEvent {
     /// The page asked for a new tab, such as a `target=_blank` link. Script popups
     /// open in their own window instead. See [`crate::popup`].
     OpenTab(String),
+    /// The human asked to search the web for this text, from the context menu.
+    Search(String),
     /// A download from this page started, moved on or ended.
     Download(crate::download::DownloadReport),
     /// The page entered or left HTML fullscreen, as a video's fullscreen button does.
@@ -169,6 +171,12 @@ impl EmbeddedBrowser {
     /// Stops loading the page.
     pub fn stop(&self) {
         self.browser.stop_load();
+    }
+
+    /// Zoom, print and DevTools for this page. See [`crate::tools`].
+    #[must_use]
+    pub fn tools(&self) -> crate::tools::PageTools {
+        crate::tools::PageTools::new(self.browser.clone())
     }
 
     /// Gives the page keyboard focus.

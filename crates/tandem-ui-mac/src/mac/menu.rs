@@ -8,7 +8,7 @@ use objc2_app_kit::{NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::NSString;
 
 use super::controller::ChromeController;
-use crate::model::keys::{MenuGroup, Modifiers, shortcuts};
+use crate::model::keys::{MenuGroup, Modifiers, Shortcut, alternate_shortcuts, shortcuts};
 
 fn item(
     mtm: MainThreadMarker,
@@ -82,6 +82,8 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     // Find in page follows, from the shortcut list.
     edit.addItem(&NSMenuItem::separatorItem(mtm));
     let view = submenu(mtm, &bar, "View");
+    // Filled below, then hung at the bottom of View.
+    let developer = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Developer"));
     let tab = submenu(mtm, &bar, "Tab");
     let spaces = submenu(mtm, &bar, "Spaces");
     let window = submenu(mtm, &bar, "Window");
@@ -101,26 +103,43 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     ));
 
     let target: &AnyObject = controller;
+    let menu_for = |s: &Shortcut| match s.group {
+        MenuGroup::File => &file,
+        MenuGroup::Edit => &edit,
+        MenuGroup::View => &view,
+        MenuGroup::Tab => &tab,
+        MenuGroup::Spaces => &spaces,
+        MenuGroup::Developer => &developer,
+    };
     for s in shortcuts() {
-        let menu = match s.group {
-            MenuGroup::File => &file,
-            MenuGroup::Edit => &edit,
-            MenuGroup::View => &view,
-            MenuGroup::Tab => &tab,
-            MenuGroup::Spaces => &spaces,
-        };
-        let entry = item(
-            mtm,
-            &s.title,
-            Some(sel!(performChromeCommand:)),
-            &s.key,
-            flags(s.modifiers),
-        );
-        entry.setTag(s.command.tag());
-        // SAFETY: the controller implements performChromeCommand: and lives as
-        // long as the chrome, which owns the menu's lifetime in practice.
-        unsafe { entry.setTarget(Some(target)) };
-        menu.addItem(&entry);
+        menu_for(&s).addItem(&command_item(mtm, &s, target));
     }
+    // Alternate keys, such as ⌘+ for zoom in, work while their item stays hidden.
+    for s in alternate_shortcuts() {
+        let entry = command_item(mtm, &s, target);
+        entry.setHidden(true);
+        entry.setAllowsKeyEquivalentWhenHidden(true);
+        menu_for(&s).addItem(&entry);
+    }
+    view.addItem(&NSMenuItem::separatorItem(mtm));
+    let holder = item(mtm, "Developer", None, "", NSEventModifierFlags::empty());
+    holder.setSubmenu(Some(&developer));
+    view.addItem(&holder);
     bar
+}
+
+/// A menu item that runs a chrome command on `target`.
+fn command_item(mtm: MainThreadMarker, s: &Shortcut, target: &AnyObject) -> Retained<NSMenuItem> {
+    let entry = item(
+        mtm,
+        &s.title,
+        Some(sel!(performChromeCommand:)),
+        &s.key,
+        flags(s.modifiers),
+    );
+    entry.setTag(s.command.tag());
+    // SAFETY: the controller implements performChromeCommand: and lives as
+    // long as the chrome, which owns the menu's lifetime in practice.
+    unsafe { entry.setTarget(Some(target)) };
+    entry
 }
