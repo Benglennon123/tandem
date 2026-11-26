@@ -36,9 +36,23 @@ file-size:
 # What CI runs.
 ci: fmt-check file-size lint test
 
-# Run the headless daemon.
+# Run the headless daemon on this checkout's own socket. See scripts/dev-env.sh.
 run *ARGS:
-    cargo run -p tandemd -- {{ARGS}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/dev-env.sh
+    exec cargo run -p tandemd -- {{ARGS}}
+
+# Talk MCP to this checkout's tandem, the one `just run` or `just shell` started.
+mcp:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/dev-env.sh
+    exec cargo run -q -p tandem-mcp-stdio -- --no-launch
+
+# Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
+clean-stale *ARGS:
+    scripts/clean-stale.sh {{ARGS}}
 
 # Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space, --dark or --light.
 chrome *ARGS:
@@ -58,6 +72,19 @@ connect CLIENT:
     @test -x target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp || scripts/bundle-shell-macos.sh
     target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp setup {{CLIENT}}
 
-# Build the shell bundle and open a window on a URL (default https://example.com).
-shell URL="https://example.com": bundle-shell
-    target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell {{URL}}
+# TANDEM_DEV_SHARED=1 uses your everyday profile instead of this checkout's own.
+# Build the shell bundle and open it on a URL, beside any other tandem.
+shell URL="https://example.com":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/dev-env.sh
+    scripts/bundle-shell-macos.sh
+    # Through Launch Services, so the window comes to the front and outlives this shell.
+    envs=()
+    for var in TANDEM_PROFILE TANDEM_CEF_CACHE TANDEM_SOCKET RUST_LOG; do
+      if [[ -n "${!var:-}" ]]; then envs+=(--env "$var=${!var}"); fi
+    done
+    log="${TANDEM_DEV_DIR:-$PWD/target}/shell.log"
+    open -n ${envs[@]+"${envs[@]}"} --stdout "$log" --stderr "$log" \
+      target/bundle/tandem-shell.app --args "{{URL}}"
+    echo "opened ${TANDEM_APP_NAME:-tandem-shell}. Log: $log" >&2

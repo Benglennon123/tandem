@@ -25,7 +25,9 @@ out_dir="${1:-target/bundle}"
 
 name="tandem-shell"
 helper_bin="tandem-shell-helper"
-bundle_id="com.tandem.shell"
+# Dev builds set both, so each worktree shows under its own name. See dev-env.sh.
+bundle_id="${TANDEM_BUNDLE_ID:-com.tandem.shell}"
+display_name="${TANDEM_APP_NAME:-$name}"
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
@@ -41,11 +43,18 @@ if [[ -z "$framework" ]]; then
   exit 1
 fi
 
+# Copies as APFS clones where the disk allows, so every worktree's bundle shares
+# the CEF framework's blocks instead of holding its own copy.
+clone() {
+  cp -c "$@" 2>/dev/null || cp "$@"
+}
+
 app="$out_dir/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 
-# Writes an Info.plist. $1: plist path, $2: executable name, $3: bundle id, $4: 1 for helpers.
+# Writes an Info.plist. $1: plist path, $2: executable name, $3: bundle id, $4: 1 for helpers,
+# $5: the name people see, if not the executable's.
 write_plist() {
   local ui_element=""
   local browser=""
@@ -92,11 +101,11 @@ BROWSER
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>$2</string>
+  <key>CFBundleDisplayName</key><string>${5:-$2}</string>
   <key>CFBundleExecutable</key><string>$2</string>
   <key>CFBundleIdentifier</key><string>$3</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>$2</string>
+  <key>CFBundleName</key><string>${5:-$2}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.0.0</string>
   <key>CFBundleVersion</key><string>0.0.0</string>
@@ -113,8 +122,8 @@ $usage
 PLIST
 }
 
-cp "$bin_dir/$name" "$app/Contents/MacOS/$name"
-write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0
+clone "$bin_dir/$name" "$app/Contents/MacOS/$name"
+write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0 "$display_name"
 # The icon source is an Icon Composer file. actool turns it into Assets.car, which holds
 # the light and dark icons for macOS 26 and later, and AppIcon.icns for older systems.
 # Paths are absolute: actool can run in a shared daemon that resolves relative paths
@@ -131,16 +140,16 @@ else
 fi
 
 # Agents run this. It finds the app it sits in and starts it when needed.
-cp "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
+clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
-cp -R "$framework" "$app/Contents/Frameworks/"
+clone -R "$framework" "$app/Contents/Frameworks/"
 
 # CEF looks for these exact names next to the framework.
 for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
   helper="$name Helper$suffix"
   helper_app="$app/Contents/Frameworks/$helper.app"
   mkdir -p "$helper_app/Contents/MacOS"
-  cp "$bin_dir/$helper_bin" "$helper_app/Contents/MacOS/$helper"
+  clone "$bin_dir/$helper_bin" "$helper_app/Contents/MacOS/$helper"
   id_suffix="$(echo "$suffix" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
   write_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}" 1
 done
