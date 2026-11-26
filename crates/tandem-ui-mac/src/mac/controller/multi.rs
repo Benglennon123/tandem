@@ -83,9 +83,9 @@ impl State {
         self.requests.push(request);
     }
 
-    /// A dragged tab was let go. Outside this window, it moves to another one.
-    pub(super) fn drag_released(&mut self, tab: Option<TabId>) {
-        let Some(tab) = tab else { return };
+    /// A dragged tab was let go. Outside this window, it moves to another one,
+    /// and this returns true.
+    pub(super) fn drag_released(&mut self, tab: TabId) -> bool {
         let at = NSEvent::mouseLocation();
         let frame = self.ui.window.frame();
         let inside = at.x >= frame.origin.x
@@ -99,6 +99,7 @@ impl State {
                 at: (at.x, at.y),
             });
         }
+        !inside
     }
 
     /// True if this window holds `tab`.

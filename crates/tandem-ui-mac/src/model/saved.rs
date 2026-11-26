@@ -13,8 +13,15 @@ use tandem_core::TabId;
 use super::browser::{Browser, Section};
 use super::sidebar::{Sidebar, SidebarMode};
 
-/// Format version written to the file. Bump it when the shape changes.
-pub const VERSION: u32 = 1;
+/// Format version written to the file. Bump it when the shape changes, and
+/// teach [`SavedSession::migrate`] the step from the version before.
+///
+/// - 1: spaces, pinned tabs and tabs, sidebar, typed URLs.
+/// - 2: pinned tabs remember the page they were pinned on, `pinned_url`.
+pub const VERSION: u32 = 2;
+
+/// Oldest version [`SavedSession::migrate`] still reads.
+pub const OLDEST_VERSION: u32 = 1;
 
 /// Name of the first space when a saved session has none.
 const FALLBACK_SPACE: &str = "Personal";
@@ -27,6 +34,10 @@ pub struct SavedTab {
     /// The tab's title, shown in the sidebar until the page loads.
     #[serde(default)]
     pub title: String,
+    /// Pinned tabs only: the page it was pinned on.
+    /// Missing in version 1 files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_url: Option<String>,
 }
 
 /// Which sections of a space are folded away.
@@ -101,6 +112,24 @@ pub struct SavedSession {
 }
 
 impl SavedSession {
+    /// Brings a session read from an older file up to [`VERSION`].
+    ///
+    /// Version 1 has no pinned pages, so each pinned tab is taken to be on its
+    /// pinned page: the saved URL becomes the pinned URL.
+    #[must_use]
+    pub fn migrate(mut self) -> Self {
+        if self.version < 2 {
+            for tab in self.spaces.iter_mut().flat_map(|s| s.pinned.iter_mut()) {
+                tab.pinned_url.get_or_insert_with(|| tab.url.clone());
+            }
+        }
+        if self.version != VERSION {
+            tracing::info!(from = self.version, to = VERSION, "session migrated");
+        }
+        self.version = VERSION;
+        self
+    }
+
     /// Copies the parts of a browser and sidebar that survive a relaunch.
     #[must_use]
     pub fn capture(browser: &Browser, sidebar: &Sidebar) -> Self {
@@ -110,6 +139,7 @@ impl SavedSession {
                 .map(|t| SavedTab {
                     url: t.url.clone(),
                     title: t.title.clone(),
+                    pinned_url: t.pinned_url.clone(),
                 })
                 .collect()
         };
@@ -177,6 +207,9 @@ impl SavedSession {
                         tab.title.clone(),
                         false,
                     ) {
+                        if let Some(pinned) = &tab.pinned_url {
+                            let _ = browser.set_pinned_url(id, pinned.clone());
+                        }
                         ids.push(id);
                     }
                 }
@@ -334,6 +367,7 @@ mod tests {
                 tabs: vec![SavedTab {
                     url: "https://x.test/".into(),
                     title: String::new(),
+                    pinned_url: None,
                 }],
                 active: Some(9),
                 collapsed: SavedCollapsed::default(),
@@ -358,6 +392,43 @@ mod tests {
         let (b, _) = none.restore();
         assert_eq!(b.active_space().name(), FALLBACK_SPACE);
         assert!(b.active_tab().is_none());
+    }
+
+    #[test]
+    fn pinned_pages_survive_a_round_trip() {
+        let mut b = Browser::new("Personal");
+        let mail = b.open_tab("https://mail.test/inbox", "Inbox");
+        b.set_pinned(mail, true).unwrap();
+        b.set_url(mail, "https://mail.test/settings").unwrap();
+        let saved = SavedSession::capture(&b, &Sidebar::default());
+        let json = serde_json::to_string(&saved).unwrap();
+        assert!(json.contains(r#""pinned_url":"https://mail.test/inbox""#));
+        let (after, _) = serde_json::from_str::<SavedSession>(&json)
+            .unwrap()
+            .restore();
+        let t = after.tab(after.spaces()[0].pinned()[0]).unwrap();
+        assert_eq!(t.url, "https://mail.test/settings");
+        assert_eq!(t.pinned_url.as_deref(), Some("https://mail.test/inbox"));
+        assert!(t.left_pinned_page());
+    }
+
+    #[test]
+    fn version_one_pinned_tabs_pin_their_saved_page() {
+        let json = r#"{"version":1,"spaces":[{"name":"Home",
+            "pinned":[{"url":"https://mail.test/","title":"Mail"}],
+            "tabs":[{"url":"https://x.test/"}]}]}"#;
+        let saved: SavedSession = serde_json::from_str(json).unwrap();
+        assert_eq!(saved.spaces[0].pinned[0].pinned_url, None);
+        let saved = saved.migrate();
+        assert_eq!(saved.version, VERSION);
+        assert_eq!(
+            saved.spaces[0].pinned[0].pinned_url.as_deref(),
+            Some("https://mail.test/")
+        );
+        assert_eq!(saved.spaces[0].tabs[0].pinned_url, None);
+        let (b, _) = saved.restore();
+        let mail = b.tab(b.spaces()[0].pinned()[0]).unwrap();
+        assert!(!mail.left_pinned_page());
     }
 
     #[test]

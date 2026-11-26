@@ -12,7 +12,11 @@
 //! - `class`: the Objective-C class, its delegates and the event handler glue.
 //! - `events`: routes view events to the part that owns them.
 //! - `ui`: the window and shared views, built once.
-//! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer, drag and swipe.
+//! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer and swipe.
+//! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space.
+//! - `tab_menu`: the tab row's context menu and the tab actions it runs.
+//! - `pinned_marker`: the way back on a pinned tab that left its pinned page.
+//! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
 //! - `toolbar`: toolbar buttons and the address bar.
 //! - `pill`: the control pill over an agent's page.
 //! - `command`: the command bar.
@@ -35,10 +39,14 @@ mod history;
 mod lights;
 mod multi;
 mod pill;
+mod pinned_marker;
+mod recent;
 mod rows;
 mod session;
 mod sidebar;
 mod sidebar_input;
+mod tab_drag;
+mod tab_menu;
 mod takeover;
 mod toolbar;
 mod ui;
@@ -51,7 +59,7 @@ pub(crate) use self::multi::WindowLink;
 use self::pill::*;
 use self::rows::*;
 use self::sidebar::*;
-use self::sidebar_input::*;
+use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
 use self::ui::*;
@@ -106,6 +114,8 @@ pub(crate) struct State {
     hover: Option<SidebarHit>,
     chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
+    /// The tab row's context menu.
+    menu: tab_menu::TabMenu,
     swipe: Option<f64>,
     shown_space: usize,
     quit_on_close: bool,
@@ -175,6 +185,16 @@ impl State {
                 self.browser.cycle_tab(false);
                 0.0
             }
+            Command::RecentTab | Command::RecentTabForward => {
+                self.browser.cycle_recent(command == Command::RecentTab);
+                0.0
+            }
+            Command::DuplicateTab => {
+                if let Some(tab) = active {
+                    self.tab_action(tab, crate::model::tab_menu::TabAction::Duplicate);
+                }
+                ROWS_DURATION
+            }
             Command::TogglePin => {
                 if let Some(tab) = active {
                     let pinned = self
@@ -234,13 +254,21 @@ impl State {
         self.render(duration);
     }
 
+    /// Closes a tab as the human does. A pinned tab stays and only drops its page.
     fn close_tab(&mut self, tab: TabId) {
-        if self.browser.close(tab).is_ok() {
-            self.tab_views.remove(&tab);
-            self.content.tab_closed(tab);
-            if self.hover == Some(SidebarHit::Close(tab)) {
-                self.hover = None;
-            }
+        if let Ok(outcome) = self.browser.close_tab(tab) {
+            tracing::debug!(%tab, ?outcome, "tab closed by you");
+            self.drop_page(tab);
+        }
+    }
+
+    /// Lets go of a tab's page view and tells the content source, after the tab
+    /// closed or unloaded. Showing it again asks for a new view.
+    fn drop_page(&mut self, tab: TabId) {
+        self.tab_views.remove(&tab);
+        self.content.tab_closed(tab);
+        if self.hover == Some(SidebarHit::Close(tab)) {
+            self.hover = None;
         }
     }
 

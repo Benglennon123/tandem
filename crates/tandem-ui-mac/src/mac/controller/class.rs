@@ -24,6 +24,15 @@ define_class!(
             }
         }
 
+        #[unsafe(method(performTabAction:))]
+        fn perform_tab_action(&self, sender: Option<&NSMenuItem>) {
+            let action = sender.and_then(|s| crate::model::tab_menu::TabAction::from_tag(s.tag()));
+            if let Some(action) = action {
+                self.with_state(|s| s.menu_action(action));
+                self.flush_requests();
+            }
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
@@ -118,6 +127,7 @@ impl ChromeController {
             hover: None,
             chrome_hover: None,
             drag: None,
+            menu: tab_menu::TabMenu::default(),
             swipe: None,
             shown_space,
             quit_on_close: false,
@@ -168,6 +178,7 @@ pub(super) fn handler(controller: &ChromeController) -> Handler {
             .with_state(|s| s.handle(source, event))
             .unwrap_or(false);
         controller.flush_requests();
+        controller.show_tab_menu();
         handled
     })
 }

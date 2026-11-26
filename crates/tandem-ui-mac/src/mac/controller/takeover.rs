@@ -1,4 +1,5 @@
 //! Watches the human's clicks and typing on an agent's page, so the human can take over.
+//! The same monitor reports modifier changes, which end a Ctrl+Tab cycle.
 //!
 //! An app-local event monitor sees every mouse-down and key-down the window receives,
 //! before AppKit dispatches it. Those are real human events. When an agent acts in a
@@ -38,7 +39,10 @@ impl ChromeController {
             // SAFETY: AppKit passes a valid event that outlives this call.
             let ev = unsafe { event.as_ref() };
             if let Some(controller) = controller.load() {
-                controller.with_state(|s| s.page_event(ev));
+                controller.with_state(|s| {
+                    s.modifiers_changed(ev);
+                    s.page_event(ev);
+                });
             }
             // Pass every event on unchanged.
             event.as_ptr()
@@ -46,7 +50,9 @@ impl ChromeController {
         let mask = NSEventMask::LeftMouseDown
             | NSEventMask::RightMouseDown
             | NSEventMask::OtherMouseDown
-            | NSEventMask::KeyDown;
+            | NSEventMask::KeyDown
+            // Control coming up ends a Ctrl+Tab cycle. See `recent`.
+            | NSEventMask::FlagsChanged;
         // SAFETY: the handler returns the event it was given, which is a valid pointer.
         let monitor =
             unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &handler) };
@@ -78,12 +84,15 @@ impl State {
                         .contains(NSEventModifierFlags::Command),
                 }
             }
-            _ => {
+            NSEventType::LeftMouseDown
+            | NSEventType::RightMouseDown
+            | NSEventType::OtherMouseDown => {
                 if !self.page_under_pointer(event, &page) {
                     return;
                 }
                 PageInput::MouseDown
             }
+            _ => return,
         };
         if let Some(control) = self.browser.human_input(tab, input) {
             self.content.control_changed(tab, &control);

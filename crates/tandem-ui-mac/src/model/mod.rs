@@ -17,11 +17,14 @@ pub mod saved;
 pub mod sidebar;
 pub mod space;
 pub mod tab;
+pub mod tab_menu;
 pub mod takeover;
 pub mod windows;
 pub mod zoom;
 
-pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab, TabAudio};
+pub use browser::{
+    AgentTab, Browser, CloseOutcome, NavState, Section, Space, SpaceId, Tab, TabAudio,
+};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};
 pub use find::{FindCount, FindRequest, Finds, TabFind};

@@ -1,22 +1,11 @@
-//! Pointer, drag and swipe input on the sidebar.
+//! Pointer and swipe input on the sidebar. Dragging a tab lives in `tab_drag`.
 
 use super::*;
 
-/// Pointer travel before a press on a tab becomes a drag, in points.
-pub(super) const DRAG_SLOP: f64 = 4.0;
 /// Fraction of the sidebar width a swipe must travel to switch spaces.
 pub(super) const SWIPE_FRACTION: f64 = 0.22;
 /// How much a swipe past the first or last space moves, as a fraction of the finger travel.
 pub(super) const RUBBER_BAND: f64 = 0.25;
-
-/// A press on a tab that may become a drag.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Drag {
-    pub(super) item: SidebarItem,
-    pub(super) start: (f64, f64),
-    pub(super) grab: (f64, f64),
-    pub(super) active: bool,
-}
 
 impl State {
     pub(super) fn sidebar_size(&self) -> (f64, f64) {
@@ -87,7 +76,19 @@ impl State {
                     self.render(0.0);
                     return true;
                 }
+                if let Some(tab) = self.marker_hit(&layout, x, y) {
+                    self.back_to_pinned(tab);
+                    self.render(0.0);
+                    return true;
+                }
                 match layout.hit(x, y) {
+                    Some(SidebarHit::Clear(_)) => {
+                        let tabs = self.browser.clearable_tabs();
+                        tracing::info!(count = tabs.len(), "tabs cleared");
+                        self.close_many(&tabs);
+                        self.render(ROWS_DURATION);
+                        true
+                    }
                     Some(SidebarHit::Close(tab)) => {
                         self.close_tab(tab);
                         self.render(ROWS_DURATION);
@@ -106,12 +107,7 @@ impl State {
                     Some(SidebarHit::Item(item)) => {
                         if let (Some(tab), Some(rect)) = (item.tab(), layout.rect_of(item)) {
                             let _ = self.browser.activate(tab);
-                            self.drag = Some(Drag {
-                                item,
-                                start: (x, y),
-                                grab: (x - rect.x, y - rect.y),
-                                active: false,
-                            });
+                            self.drag = Some(Drag::new(item, rect, x, y));
                             self.render(0.0);
                         }
                         true
@@ -119,52 +115,26 @@ impl State {
                     None => false,
                 }
             }
-            Pointer::Dragged => {
-                let Some(mut drag) = self.drag else {
-                    return false;
-                };
-                let (dx, dy) = (x - drag.start.0, y - drag.start.1);
-                if !drag.active && dx.hypot(dy) >= DRAG_SLOP {
-                    drag.active = true;
-                    // Lift the dragged row above its neighbours.
-                    if let Some(row) = self.active_row(drag.item) {
-                        let page = self.active_page_view();
-                        row.root.removeFromSuperview();
-                        if let Some(page) = page {
-                            page.addSubview(&row.root);
-                        }
-                    }
-                }
-                self.drag = Some(drag);
-                if !drag.active {
-                    return true;
-                }
-                if let (Some(rect), Some(tab)) = (layout.rect_of(drag.item), drag.item.tab()) {
-                    let frame = Rect::new(rect.x, y - drag.grab.1, rect.width, rect.height);
-                    if let Some(row) = self.active_row(drag.item) {
-                        row.root.setFrame(ns_rect(frame));
-                    }
-                    // Aim with the row's centre, not the pointer, so a drag feels the same
-                    // wherever the row was grabbed.
-                    let current = self.browser.active_space().position(tab);
-                    let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
-                    let target = layout.drop_target(frame.center().1, agent);
-                    if let Some((section, index)) = target
-                        && target != current
-                    {
-                        let _ = self.browser.move_to(tab, section, index);
-                        self.render(ROWS_DURATION);
-                    }
-                }
-                true
-            }
+            Pointer::Dragged => self.drag_moved(&layout, x, y),
             Pointer::Up => {
-                if let Some(drag) = self.drag.take().filter(|d| d.active) {
-                    self.drag_released(drag.item.tab());
-                    self.render(ROWS_DURATION);
-                }
+                self.drag_ended();
                 true
             }
+            Pointer::Secondary => match layout.hit(x, y) {
+                Some(SidebarHit::Item(SidebarItem::Tab(tab)) | SidebarHit::Close(tab)) => {
+                    self.request_tab_menu(tab, x, y);
+                    true
+                }
+                _ => false,
+            },
+            Pointer::Middle => match layout.hit(x, y) {
+                Some(SidebarHit::Item(SidebarItem::Tab(tab)) | SidebarHit::Close(tab)) => {
+                    self.close_tab(tab);
+                    self.render(ROWS_DURATION);
+                    true
+                }
+                _ => false,
+            },
         }
     }
 

@@ -1,4 +1,8 @@
 //! Spaces and the sections they sort tabs into.
+//!
+//! Section rules live on [`Section`], not in the code that moves tabs, so a new
+//! section, such as an Essentials grid, only has to answer the same questions:
+//! does it hold agent tabs, does it keep its tabs when they close, can it be cleared.
 
 use tandem_core::TabId;
 
@@ -17,9 +21,38 @@ pub enum Section {
     Agents,
 }
 
+/// Number of sections. Sizes the per-section arrays in [`Space`].
+pub(super) const SECTIONS: usize = 3;
+
 impl Section {
     /// Every section, in sidebar order.
-    pub const ALL: [Self; 3] = [Self::Pinned, Self::Tabs, Self::Agents];
+    pub const ALL: [Self; SECTIONS] = [Self::Pinned, Self::Tabs, Self::Agents];
+
+    /// True for the one section agent tabs live in. Agent tabs never leave it,
+    /// and the human's tabs never enter it.
+    #[must_use]
+    pub fn holds_agents(self) -> bool {
+        self == Self::Agents
+    }
+
+    /// True when a tab in this section may land here, given whether an agent owns it.
+    #[must_use]
+    pub fn accepts(self, agent: bool) -> bool {
+        self.holds_agents() == agent
+    }
+
+    /// True when closing a tab here unloads it instead of removing it. These tabs
+    /// are the bookmarks, see ADR 0009, and remember the page they were pinned on.
+    #[must_use]
+    pub fn keeps_tabs(self) -> bool {
+        self == Self::Pinned
+    }
+
+    /// True when the section's header offers "Clear", closing every tab in it.
+    #[must_use]
+    pub fn clearable(self) -> bool {
+        self == Self::Tabs
+    }
 
     /// Name shown in the group header.
     #[must_use]
@@ -45,9 +78,11 @@ impl Section {
 pub struct Space {
     pub(super) id: SpaceId,
     pub(super) name: String,
-    pub(super) groups: [Vec<TabId>; 3],
-    pub(super) collapsed: [bool; 3],
+    pub(super) groups: [Vec<TabId>; SECTIONS],
+    pub(super) collapsed: [bool; SECTIONS],
     pub(super) active: Option<TabId>,
+    /// Tabs most recently shown first, for Ctrl+Tab.
+    pub(super) recent: Vec<TabId>,
 }
 
 impl Space {
@@ -56,8 +91,9 @@ impl Space {
             id,
             name,
             groups: Default::default(),
-            collapsed: [false; 3],
+            collapsed: [false; SECTIONS],
             active: None,
+            recent: Vec::new(),
         }
     }
 
@@ -105,6 +141,26 @@ impl Space {
     #[must_use]
     pub fn active(&self) -> Option<TabId> {
         self.active
+    }
+
+    /// Tabs most recently shown first. Tabs never shown are missing.
+    #[must_use]
+    pub fn recent(&self) -> &[TabId] {
+        &self.recent
+    }
+
+    /// Shows a tab and makes it the most recently used. `None` shows nothing.
+    pub(super) fn set_active(&mut self, tab: Option<TabId>) {
+        self.active = tab;
+        if let Some(tab) = tab {
+            self.recent.retain(|t| *t != tab);
+            self.recent.insert(0, tab);
+        }
+    }
+
+    /// Drops a tab from the recent list, when it leaves the space.
+    pub(super) fn forget(&mut self, tab: TabId) {
+        self.recent.retain(|t| *t != tab);
     }
 
     /// All tabs in sidebar order: pinned, tabs, then agents.
