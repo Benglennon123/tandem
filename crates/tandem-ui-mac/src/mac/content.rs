@@ -16,7 +16,7 @@ use tandem_core::{Control, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
-use crate::model::{Command, Tab};
+use crate::model::{Command, FindRequest, Tab};
 use crate::tokens::{Color, Face, radius, text};
 
 /// Supplies the view that shows each tab's page.
@@ -40,6 +40,18 @@ pub trait ContentSource {
     /// A command for the page itself: back, forward or reload.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}
+
+    /// Search the tab's page. Report the match count back with
+    /// [`super::BrowserChrome::set_find_count`].
+    fn find(&mut self, _tab: TabId, _request: &FindRequest) {}
+
+    /// The find bar closed or its query was cleared. Clear the page's highlights.
+    fn stop_finding(&mut self, _tab: TabId) {}
+
+    /// Give the tab's page keyboard focus again, such as after the find bar closes.
+    fn focus_page(&mut self, tab: TabId) {
+        self.tab_shown(tab);
+    }
 
     /// The human took over an agent's tab, or handed it back, from the control pill.
     /// The app reports this to the broker.
