@@ -57,6 +57,7 @@ mod popup_rules;
 pub mod private;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
+pub mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;
 pub mod scroll_timing;
