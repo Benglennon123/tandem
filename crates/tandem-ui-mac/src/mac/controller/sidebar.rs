@@ -6,6 +6,10 @@ use super::*;
 pub(super) struct PageViews {
     pub(super) view: Retained<Surface>,
     pub(super) header: Retained<NSTextField>,
+    /// The recessed panel behind the agent tabs.
+    pub(super) tray: Retained<Surface>,
+    /// Carries the active row to the sidebar's edge, so it joins the page.
+    pub(super) bridge: Retained<Surface>,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
 }
 
@@ -36,18 +40,33 @@ impl State {
         for space in spaces {
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
-                let header = label(mtm, space.name(), text::CAPTION, Face::Ui, Color::Ink3);
+                // Behind every row, so rows draw over them.
+                let tray = Surface::new(mtm, Fill::Tray, radius::SHEET);
+                tray.setHidden(true);
+                view.addSubview(&tray);
+                let bridge = Surface::new(mtm, Fill::Sheet, 0.0);
+                bridge.setHidden(true);
+                view.addSubview(&bridge);
+                // The space you are in reads as a title, not a hint.
+                let header = label(mtm, space.name(), text::TITLE, Face::Ui, Color::Ink);
                 view.addSubview(&header);
                 self.ui.pages_clip.addSubview(&view);
                 PageViews {
                     view,
                     header,
+                    tray,
+                    bridge,
                     rows: HashMap::new(),
                 }
             });
             set_text(&page.header, space.name());
 
-            let layout = layout::layout_space(space, self.browser.essentials(), width);
+            let layout = layout::layout_space(
+                space,
+                self.browser.essentials(),
+                |t| self.browser.agent_name(t),
+                width,
+            );
             page.rows.retain(|item, row| {
                 let keep = layout.items.iter().any(|(i, _)| i == item);
                 if !keep {
@@ -88,6 +107,10 @@ impl State {
                 continue;
             };
             for (item, row) in &page.rows {
+                if let SidebarItem::AgentGroup(first) = item {
+                    self.update_agent_header(space, *first, row);
+                    continue;
+                }
                 let group = match item {
                     SidebarItem::Header(section) => {
                         Some((space.section(*section).len(), space.is_collapsed(*section)))
@@ -191,6 +214,9 @@ impl State {
             };
             let is_active_space = space.id() == self.browser.active_space().id();
             for (item, row) in &page.rows {
+                if matches!(item, SidebarItem::AgentGroup(_)) {
+                    continue;
+                }
                 let selected = item.tab().is_some_and(|t| space.active() == Some(t));
                 let hovered = is_active_space
                     && match self.hover {
@@ -199,37 +225,60 @@ impl State {
                         Some(SidebarHit::Clear(s)) => *item == SidebarItem::Header(s),
                         None => false,
                     };
-                row.root.set_fill(Fill::Row { selected, hovered });
-                if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
-                    // "Clear" takes the count's place while the header is hovered.
-                    let show = hovered && !space.section(*section).is_empty();
-                    clear.setHidden(!show);
-                    if let Some(count) = &row.count {
-                        count.setHidden(show);
-                    }
-                    let on = self.hover == Some(SidebarHit::Clear(*section));
-                    clear.setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
-                }
                 let control = item
                     .tab()
                     .and_then(|t| self.browser.tab(t))
                     .and_then(|t| t.agent.as_ref())
                     .map(|a| &a.control);
+                // Agent tabs sit in the tray, which takes its own row fills.
+                // A dragged tab held over this row: letting go makes a folder.
+                let held = self.is_held(*item);
+                let hovered = hovered || held;
+                row.root.set_fill(match (item, control) {
+                    // The hairline never fills. Its "Clear" answers the pointer.
+                    (SidebarItem::Header(_), _) => Fill::Clear,
+                    (_, Some(_)) => Fill::TrayRow { selected, hovered },
+                    _ => Fill::Row { selected, hovered },
+                });
+                if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
+                    // "Clear" shows at the hairline's end while it is hovered, and
+                    // the line stops short of it.
+                    let show = hovered && !space.section(*section).is_empty();
+                    clear.setHidden(!show);
+                    if let Some(line) = &row.rule {
+                        let mut frame = line.frame();
+                        let room = if show { layout::CLEAR_WIDTH } else { 0.0 };
+                        frame.size.width =
+                            (row.root.bounds().size.width - 2.0 * space::S8 - room).max(0.0);
+                        line.setFrame(frame);
+                    }
+                    let on = self.hover == Some(SidebarHit::Clear(*section));
+                    clear.setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
+                }
                 let driving = matches!(control, Some(Control::Agent));
                 let needs = matches!(control, Some(Control::AwaitingHuman { .. }));
                 // An agent at work outlines its row in the accent. A row waiting on
                 // you shows only its needs-you dot and label.
-                row.root.set_outline(driving.then_some(Outline {
-                    color: Color::Accent,
-                    width: HAIRLINE,
-                }));
-                // On an agent row the status gives way to the close button on hover.
-                let show_status = control.is_some() && !hovered;
+                row.root.set_outline(if held {
+                    Some(Outline {
+                        color: Color::Ink,
+                        width: HAIRLINE,
+                    })
+                } else {
+                    driving.then_some(Outline {
+                        color: Color::Accent,
+                        width: HAIRLINE,
+                    })
+                });
+                // The group header names the agent, so a row speaks only when
+                // it differs: waiting on you, or in your hands. The status gives
+                // way to the close button on hover.
+                let show_status = control.is_some() && !driving && !hovered;
                 if let Some(status) = &row.status {
                     status.setHidden(!show_status);
                 }
                 if let (Some(dot), Some(status)) = (&row.pulse, &row.status) {
-                    let on = show_status && (driving || needs);
+                    let on = show_status && needs;
                     dot.setHidden(!on);
                     if on {
                         dot.set_fill(Fill::Status(if driving {
@@ -274,6 +323,11 @@ impl State {
                             row.title.as_deref(),
                         );
                     }
+                }
+                // Your other tabs step back to ink-2, so the one you are on reads first.
+                if let (Some(title), Some(_)) = (&row.title, item.tab()) {
+                    let ink = if selected { Color::Ink } else { Color::Ink2 };
+                    title.setTextColor(Some(&color(ink)));
                 }
                 if let Some(title) = &row.title
                     && row.emphasis.replace(selected) != selected
@@ -334,8 +388,14 @@ impl State {
             page.view.setFrame(ns_rect(layout::page_frame(
                 index, active, sb.width, sb.height, offset,
             )));
-            let layout = layout::layout_space(space, self.browser.essentials(), sb.width);
+            let layout = layout::layout_space(
+                space,
+                self.browser.essentials(),
+                |t| self.browser.agent_name(t),
+                sb.width,
+            );
             page.header.setFrame(ns_rect(layout.header));
+            self.apply_tray_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
             }
@@ -350,6 +410,8 @@ impl State {
         }
 
         ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
+        ui.new_space
+            .setFrame(ns_rect(layout::new_space_button(sb.width, sb.height)));
         // The wordmark gives way to the space dots in a narrow sidebar.
         let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
         let brand_room = dots.first().map_or(sb.width, |d| d.x) - layout::brand_frame(sb.height).x;

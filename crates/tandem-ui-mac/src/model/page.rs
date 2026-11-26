@@ -28,7 +28,7 @@ mod tests {
     #[test]
     fn background_follows_appearance() {
         assert_eq!(background_argb(false), 0xFFFB_FAF6);
-        assert_eq!(background_argb(true), 0xFF25_2421);
+        assert_eq!(background_argb(true), 0xFF2B_2A26);
     }
 
     #[test]

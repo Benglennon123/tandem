@@ -25,6 +25,8 @@ pub(super) struct Ui {
     pub(super) tools: Vec<(ToolbarButton, ToolViews)>,
     pub(super) address: AddressViews,
     pub(super) brand: Retained<Surface>,
+    /// The "+" at the right of the bottom bar that makes a new space.
+    pub(super) new_space: Retained<Surface>,
     pub(super) pill: PillViews,
     pub(super) dots: Vec<Retained<Surface>>,
     pub(super) command: CommandViews,
@@ -33,6 +35,18 @@ pub(super) struct Ui {
 
 pub(super) fn fill_mask() -> NSAutoresizingMaskOptions {
     NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable
+}
+
+/// The "+" that makes a new space, after the space dots. Yours, so in ink.
+fn build_new_space(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
+    let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
+    let size = layout::DOT_TARGET;
+    let icon = symbol_view(mtm, "plus", ICON_TINY + 2.0, Weight::Medium, Color::Ink2);
+    icon.setFrame(ns_rect(Rect::new(0.0, 0.0, size, size)));
+    button.addSubview(&icon);
+    button.setToolTip(Some(&NSString::from_str("New space")));
+    parent.addSubview(&button);
+    button
 }
 
 /// The tandem brand: two overlapping circles, one solid and one open, then the wordmark.
@@ -160,6 +174,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
     let brand = build_brand(mtm, &sidebar);
+    let new_space = build_new_space(mtm, &sidebar);
 
     let pill = build_pill(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
@@ -186,6 +201,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         tools,
         address,
         brand,
+        new_space,
         pill,
         dots: Vec::new(),
         command,
