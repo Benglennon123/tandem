@@ -69,6 +69,8 @@ const fn pair(light: u32, dark: u32) -> Pair {
 pub enum Color {
     /// Window and sidebar background.
     Paper,
+    /// Window and sidebar background of a private window. A shade deeper than paper.
+    PrivatePaper,
     /// Raised surfaces: command bar, menus, cards, the page sheet.
     Sheet,
     /// Hover and selected rows.
@@ -95,6 +97,7 @@ impl Color {
     pub const fn pair(self) -> Pair {
         match self {
             Self::Paper => pair(0xF4F1EA, 0x1C1B19),
+            Self::PrivatePaper => pair(0xE6E1D6, 0x151412),
             Self::Sheet => pair(0xFBFAF6, 0x252421),
             Self::Wash => pair(0xECE8DF, 0x2D2B28),
             Self::Rule => pair(0xE2DDD2, 0x36342F),
@@ -312,7 +315,7 @@ mod tests {
 
     #[test]
     fn paper_is_never_pure_white_or_black() {
-        for color in [Color::Paper, Color::Sheet, Color::Ink] {
+        for color in [Color::Paper, Color::PrivatePaper, Color::Sheet, Color::Ink] {
             for rgb in [color.pair().light, color.pair().dark] {
                 assert_ne!(rgb, Rgb::hex(0xFFFFFF));
                 assert_ne!(rgb, Rgb::hex(0x000000));

@@ -11,7 +11,7 @@ use objc2::MainThreadMarker;
 use tandem_settings::SettingsStore;
 use tandem_ui_mac::mac::{AppHooks, SettingsWindow, install_app_delegate};
 
-use crate::chrome::with_chrome;
+use crate::chrome::with_every_window;
 
 thread_local! {
     /// The settings window. Built once, shown on demand.
@@ -25,14 +25,14 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let store = SettingsStore::open(&profile);
     tracing::info!(path = %store.path().display(), "settings");
     let engine = store.get().search.engine.clone();
-    with_chrome(|chrome| chrome.set_search_engine(engine));
+    with_every_window(move |chrome| chrome.set_search_engine(engine.clone()));
 
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     let window = SettingsWindow::new(mtm, store, home, profile, |settings| {
         let engine = settings.search.engine.clone();
-        with_chrome(|chrome| chrome.set_search_engine(engine));
+        with_every_window(move |chrome| chrome.set_search_engine(engine.clone()));
     });
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
@@ -40,12 +40,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         mtm,
         AppHooks {
             open_urls: Box::new(|urls| {
-                with_chrome(|chrome| {
-                    for url in &urls {
-                        chrome.open_tab(url);
-                    }
-                    chrome.show();
-                });
+                crate::chrome::open_urls(&urls);
             }),
             show_settings: Box::new(|| {
                 SETTINGS.with(|s| {

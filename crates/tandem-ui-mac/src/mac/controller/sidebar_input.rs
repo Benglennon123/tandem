@@ -159,7 +159,8 @@ impl State {
                 true
             }
             Pointer::Up => {
-                if self.drag.take().is_some_and(|d| d.active) {
+                if let Some(drag) = self.drag.take().filter(|d| d.active) {
+                    self.drag_released(drag.item.tab());
                     self.render(ROWS_DURATION);
                 }
                 true
