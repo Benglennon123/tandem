@@ -1,0 +1,211 @@
+//! Actions in the command bar: chrome commands found by name.
+//!
+//! Typing "pin" offers "Pin tab". Choosing it runs the same [`Command`] the
+//! menu item runs. Actions rank below a strong tab or history match.
+
+use super::super::browser::{Browser, Section};
+use super::super::fuzzy::fuzzy_match;
+use super::super::keys::{Command, DELETE_KEY, ESCAPE_KEY, Modifiers, TAB_KEY, shortcuts};
+use super::{CommandAction, CommandItem};
+
+/// Points an action gives up next to a tab or page with the same match.
+const ACTION_PENALTY: i64 = 12;
+
+/// Shortest input that offers actions. One letter matches too much.
+const MIN_QUERY: usize = 2;
+
+/// Shortest input that lets an action lead over a web search, when the input
+/// starts its name.
+const MIN_LEAD: usize = 3;
+
+/// When an action makes sense.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Needs {
+    Nothing,
+    /// An active tab.
+    Tab,
+    /// An active tab that is not pinned.
+    Unpinned,
+    /// An active pinned tab.
+    Pinned,
+}
+
+/// The actions the bar offers, with the words that find them.
+const ACTIONS: &[(Command, &str, Needs)] = &[
+    (
+        Command::ToggleCompact,
+        "Toggle compact mode",
+        Needs::Nothing,
+    ),
+    (Command::TogglePin, "Pin tab", Needs::Unpinned),
+    (Command::TogglePin, "Unpin tab", Needs::Pinned),
+    (Command::CloseTab, "Close tab", Needs::Tab),
+    (
+        Command::ReopenClosedTab,
+        "Reopen closed tab",
+        Needs::Nothing,
+    ),
+    (Command::CopyUrl, "Copy URL", Needs::Tab),
+    (Command::NewWindow, "New window", Needs::Nothing),
+    (
+        Command::NewPrivateWindow,
+        "New private window",
+        Needs::Nothing,
+    ),
+    (Command::ShowHistory, "Show history", Needs::Nothing),
+    (
+        Command::ClearBrowsingData,
+        "Clear browsing data",
+        Needs::Nothing,
+    ),
+    (Command::NextSpace, "Next space", Needs::Nothing),
+    (Command::PreviousSpace, "Previous space", Needs::Nothing),
+    (Command::NextTab, "Next tab", Needs::Nothing),
+    (Command::PreviousTab, "Previous tab", Needs::Nothing),
+    (Command::ToggleMute, "Mute or unmute tab", Needs::Tab),
+    (Command::Find, "Find in page", Needs::Tab),
+    (Command::Reload, "Reload page", Needs::Tab),
+    (Command::ZoomIn, "Zoom in", Needs::Tab),
+    (Command::ZoomOut, "Zoom out", Needs::Tab),
+    (Command::ZoomReset, "Actual size", Needs::Tab),
+    (Command::Print, "Print page", Needs::Tab),
+    (Command::SavePdf, "Save as PDF", Needs::Tab),
+    (Command::DevTools, "Developer tools", Needs::Tab),
+];
+
+/// One matched action.
+pub(super) struct ActionMatch {
+    /// Score, already lowered to rank below tabs and pages.
+    pub(super) score: i64,
+    /// The input starts the action's name, so it may lead over a search.
+    pub(super) leads: bool,
+    pub(super) item: CommandItem,
+}
+
+/// Actions whose names match `q`, in catalog order.
+pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
+    let q = q.trim();
+    let len = q.chars().count();
+    if len < MIN_QUERY {
+        return Vec::new();
+    }
+    let lower = q.to_lowercase();
+    let pinned = browser.active_tab().map(|t| {
+        browser
+            .active_space()
+            .position(t.id)
+            .is_some_and(|(s, _)| s == Section::Pinned)
+    });
+    ACTIONS
+        .iter()
+        .filter(|(_, _, needs)| match needs {
+            Needs::Nothing => true,
+            Needs::Tab => pinned.is_some(),
+            Needs::Unpinned => pinned == Some(false),
+            Needs::Pinned => pinned == Some(true),
+        })
+        .filter_map(|&(command, title, _)| {
+            let m = fuzzy_match(q, title)?;
+            let words = words_start(&lower, &title.to_lowercase());
+            if !m.is_contiguous() && !words {
+                return None;
+            }
+            Some(ActionMatch {
+                score: m.score - ACTION_PENALTY,
+                leads: len >= MIN_LEAD && title.to_lowercase().starts_with(&lower),
+                item: CommandItem {
+                    action: CommandAction::Run(command),
+                    title: title.to_owned(),
+                    subtitle: shortcut_label(command).unwrap_or_default(),
+                    hint: "Run",
+                },
+            })
+        })
+        .collect()
+}
+
+/// True if each word of `q` starts a word of `title`, in order.
+fn words_start(q: &str, title: &str) -> bool {
+    let mut words = title.split_whitespace();
+    q.split_whitespace()
+        .all(|w| words.by_ref().any(|t| t.starts_with(w)))
+}
+
+/// The shortcut for `command` as the menu shows it, such as "⇧⌘C".
+#[must_use]
+pub fn shortcut_label(command: Command) -> Option<String> {
+    let s = shortcuts().into_iter().find(|s| s.command == command)?;
+    let Modifiers {
+        command: cmd,
+        shift,
+        control,
+        option,
+    } = s.modifiers;
+    let mut out = String::new();
+    for (held, glyph) in [(control, '⌃'), (option, '⌥'), (shift, '⇧'), (cmd, '⌘')] {
+        if held {
+            out.push(glyph);
+        }
+    }
+    match s.key.as_str() {
+        TAB_KEY => out.push('⇥'),
+        ESCAPE_KEY => out.push('⎋'),
+        DELETE_KEY => out.push('⌫'),
+        key => out.push_str(&key.to_uppercase()),
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn titles(q: &str, b: &Browser) -> Vec<String> {
+        match_actions(q, b)
+            .into_iter()
+            .map(|m| m.item.title)
+            .collect()
+    }
+
+    #[test]
+    fn finds_actions_by_name_and_word_starts() {
+        let mut b = Browser::default();
+        b.open_tab("https://a.test/", "A");
+        assert_eq!(titles("compact", &b), ["Toggle compact mode"]);
+        assert!(titles("cl ta", &b).contains(&"Close tab".to_owned()));
+        assert!(titles("new priv", &b).contains(&"New private window".to_owned()));
+        assert!(titles("x", &b).is_empty(), "one letter offers nothing");
+        assert!(titles("zzqx", &b).is_empty());
+    }
+
+    #[test]
+    fn tab_actions_need_a_tab_and_pin_follows_state() {
+        let empty = Browser::default();
+        assert_eq!(titles("close tab", &empty), ["Reopen closed tab"]);
+        let mut b = Browser::default();
+        let tab = b.open_tab("https://a.test/", "A");
+        assert_eq!(titles("pin tab", &b), ["Pin tab"]);
+        assert!(b.set_pinned(tab, true).is_ok());
+        assert_eq!(titles("unpin", &b), ["Unpin tab"]);
+        assert!(titles("pin tab", &b).is_empty());
+    }
+
+    #[test]
+    fn only_a_prefix_of_three_letters_may_lead() {
+        let b = Browser::default();
+        let lead = |q: &str| match_actions(q, &b).iter().any(|m| m.leads);
+        assert!(lead("new w"));
+        assert!(!lead("ne"));
+        assert!(!lead("window"));
+    }
+
+    #[test]
+    fn shortcuts_read_like_the_menu() {
+        assert_eq!(shortcut_label(Command::CopyUrl).as_deref(), Some("⇧⌘C"));
+        assert_eq!(shortcut_label(Command::NextTab).as_deref(), Some("⌃⇥"));
+        assert_eq!(
+            shortcut_label(Command::ToggleCompact).as_deref(),
+            Some("⌘B")
+        );
+    }
+}

@@ -21,18 +21,20 @@ url.workspace = true
 # AppKit bindings exist only on macOS. Other platforms build the model alone.
 [target.'cfg(target_os = "macos")'.dependencies]
 tandem-import.workspace = true
+# Live search suggestions, fetched on a worker thread.
+reqwest = { workspace = true, features = ["blocking"] }
 block2.workspace = true
 objc2.workspace = true
 objc2-foundation = { workspace = true, features = [
     "NSArray", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSURL", "NSValue",
-    "NSBundle", "NSEnumerator", "NSError", "NSOperation", "block2",
+    "NSBundle", "NSEnumerator", "NSError", "NSOperation", "NSRange", "block2",
 ] }
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
     "NSAccessibility", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
     "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSImage", "NSImageView",
-    "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem",
+    "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",
     "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication", "NSText", "NSTextField",
     "NSTextFieldCell", "NSTextView", "NSToolbar", "NSTrackingArea", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace",
