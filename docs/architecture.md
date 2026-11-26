@@ -178,6 +178,7 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
+- Before an import reads another browser's data, the human picks that browser's folder in an open panel. Recent macOS blocks reading another app's data otherwise, and the pick grants access to everything inside, with no Full Disk Access. Firefox and Zen do the same. Full Disk Access stays as the fallback if macOS still blocks it.
 - Imports from other browsers merge into history once, as the human's visits. Their bookmarks are command bar results only, with no visits. The `imports` table remembers what was merged, even after a clear. See [ADR 0015](adr/0015-imports-land-in-history.md).
 
 ## First-run welcome

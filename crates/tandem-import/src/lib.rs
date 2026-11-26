@@ -78,6 +78,17 @@ impl Source {
         }
     }
 
+    /// True when `chosen`, a folder the human picked, gives access to this browser's
+    /// data: its data folder or a folder that holds it.
+    ///
+    /// On recent macOS, reading another app's data without the human picking its
+    /// folder can be blocked. Picking the folder grants access to all inside it.
+    #[must_use]
+    pub fn is_covered_by(self, home: &Path, chosen: &Path) -> bool {
+        let data = self.data_dir(home);
+        chosen.starts_with(home) && data.starts_with(chosen)
+    }
+
     /// True when the browser seems to be installed and used on this Mac.
     ///
     /// Safari's folder is protected, but its existence can be seen without access.
@@ -353,6 +364,19 @@ mod tests {
         let result = read(Source::Chrome, home.path(), &home.path().join("s"));
         assert!(matches!(result, Err(ImportError::NotFound(Source::Chrome))));
         assert!(!Source::Safari.is_present(home.path()));
+    }
+
+    #[test]
+    fn the_data_folder_or_a_parent_covers_a_browser() {
+        let home = Path::new("/Users/me");
+        let chrome = home.join("Library/Application Support/Google/Chrome");
+        assert!(Source::Chrome.is_covered_by(home, &chrome));
+        assert!(Source::Chrome.is_covered_by(home, &home.join("Library/Application Support")));
+        assert!(Source::Safari.is_covered_by(home, &home.join("Library/Safari")));
+        assert!(!Source::Chrome.is_covered_by(home, &chrome.join("Default")));
+        assert!(!Source::Chrome.is_covered_by(home, &home.join("Library/Safari")));
+        assert!(!Source::Safari.is_covered_by(home, &home.join("Documents")));
+        assert!(!Source::Safari.is_covered_by(home, Path::new("/")));
     }
 
     #[test]

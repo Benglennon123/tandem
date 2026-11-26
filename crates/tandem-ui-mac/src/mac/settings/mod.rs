@@ -10,6 +10,7 @@
 
 mod default_browser;
 mod import;
+mod import_access;
 mod search;
 mod welcome;
 
