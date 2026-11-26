@@ -54,6 +54,9 @@ pub(crate) struct PageShared {
     error: Mutex<Option<String>>,
     /// Flips to true when the browser closes.
     closed: watch::Sender<bool>,
+    /// The agent driving this page, named on its prompts.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    owner: Arc<Mutex<Option<tandem_engine::PageOwner>>>,
 }
 
 impl PageShared {
@@ -65,6 +68,7 @@ impl PageShared {
             started: AtomicBool::new(false),
             error: Mutex::new(None),
             closed: watch::channel(false).0,
+            owner: Arc::default(),
         })
     }
 
@@ -131,6 +135,11 @@ impl PageHandle {
             }),
             Err(_) => Err(EngineError::Closed),
         }
+    }
+
+    /// Sets the agent driving this page.
+    pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
+        *lock(&self.shared.owner) = Some(owner);
     }
 
     /// Resolves once the browser has closed.
@@ -351,6 +360,27 @@ wrap_client! {
 
         fn load_handler(&self) -> Option<LoadHandler> {
             Some(PageLoadHandler::new(self.shared.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
+            Some(crate::prompts::dialog_handler(self.shared.owner.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn permission_handler(&self) -> Option<PermissionHandler> {
+            Some(crate::prompts::permission_handler(self.shared.owner.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
         }
     }
 }

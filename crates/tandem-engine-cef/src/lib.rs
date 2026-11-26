@@ -13,7 +13,9 @@
 //! - [`media`] watches whether a visible page plays sound,
 //! - `embed::download` (macOS) saves downloads to `~/Downloads`, named by [`download`],
 //! - `tools` (macOS) zooms, prints and opens DevTools, and `context_menu` shows the
-//!   right click menu as a native `NSMenu`.
+//!   right click menu as a native `NSMenu`,
+//! - `prompts` (macOS) turns JavaScript dialogs and permission requests into prompts the
+//!   app draws over the tab, and `notify` carries web notifications out of the page.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -24,7 +26,7 @@
 
 use async_trait::async_trait;
 use tandem_core::{AxTree, EngineKind, SessionId};
-use tandem_engine::{EngineBackend, EngineError, Page};
+use tandem_engine::{EngineBackend, EngineError, Page, PageOwner};
 use url::Url;
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -39,12 +41,17 @@ mod mac;
 pub mod media;
 pub mod menu_items;
 #[cfg(feature = "cef")]
+mod notify;
+#[cfg(feature = "cef")]
 mod page;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+pub mod prompts;
 #[cfg(feature = "cef")]
 pub mod runtime;
+pub mod site;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
 
@@ -174,6 +181,13 @@ impl Page for CefPage {
 
     async fn type_text(&mut self, _node_ref: u64, _text: &str) -> Result<(), EngineError> {
         Err(unsupported("type_text"))
+    }
+
+    fn set_owner(&mut self, owner: PageOwner) {
+        #[cfg(feature = "cef")]
+        self.handle.set_owner(owner);
+        #[cfg(not(feature = "cef"))]
+        let _ = owner;
     }
 }
 

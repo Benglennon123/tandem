@@ -78,10 +78,18 @@ pub async fn serve_unix(path: &Path, broker: Arc<Broker>) -> Result<(), McpServe
         let (stream, _) = listener.accept().await.map_err(socket_err)?;
         let server = TandemServer::new(Arc::clone(&broker));
         let agent = server.agent();
+        let names = Arc::clone(&broker);
         tokio::spawn(async move {
             tracing::info!(%agent, "agent connected");
             match server.serve(stream).await {
                 Ok(running) => {
+                    // Prompts from this agent's pages name it, as its client introduced itself.
+                    if let Some(peer) = running.peer_info() {
+                        let client = &peer.client_info;
+                        let name = client.title.clone().unwrap_or_else(|| client.name.clone());
+                        tracing::info!(%agent, %name, "agent named");
+                        names.set_agent_name(agent, name);
+                    }
                     if let Err(e) = running.waiting().await {
                         tracing::warn!(%agent, error = %e, "session task failed");
                     }
