@@ -152,7 +152,11 @@ impl State {
             self.content.tab_closed(tab);
         }
         self.tab_views.clear();
-        self.ui.mounted = None;
+        // The closed window outlives this call, so take the page out of it. A page
+        // only reports closed once its view is gone. See `EmbeddedBrowser`.
+        if let Some((_, mounted)) = self.ui.mounted.take() {
+            mounted.removeFromSuperview();
+        }
         // Releases anything the source holds for the window, such as a private context.
         self.content = Box::new(super::super::PlaceholderContent::new());
     }
