@@ -5,7 +5,9 @@ use std::rc::{Rc, Weak};
 
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSPopUpButton, NSTextField, NSView};
+use objc2_app_kit::{
+    NSButton, NSControlStateValueOff, NSControlStateValueOn, NSPopUpButton, NSTextField, NSView,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use tandem_settings::{SearchEngine, SettingsError, validate_template};
 
@@ -29,6 +31,8 @@ pub(super) struct SearchSection {
     hint: Retained<NSTextField>,
     field: Retained<NSTextField>,
     note: Retained<NSTextField>,
+    /// Live suggestions from the engine, on or off.
+    suggest: Retained<NSButton>,
     /// True while the custom URL field shows.
     custom: Cell<bool>,
 }
@@ -55,6 +59,17 @@ impl SearchSection {
             cell.setSendsActionOnEndEditing(true);
         }
 
+        // SAFETY: no target or action yet. `on_action` sets both.
+        let suggest = unsafe {
+            NSButton::checkboxWithTitle_target_action(
+                &NSString::from_str("Show search suggestions as you type"),
+                None,
+                None,
+                mtm,
+            )
+        };
+        suggest.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
+
         let this = Rc::new(Self {
             cx: Rc::clone(cx),
             view: Flipped::new(mtm),
@@ -66,6 +81,7 @@ impl SearchSection {
             ),
             field,
             note: cx.label(CUSTOM_HINT, text::SMALL, Color::Ink2),
+            suggest,
             custom: Cell::new(false),
         });
 
@@ -84,6 +100,7 @@ impl SearchSection {
             &*this.hint,
             &*this.field,
             &*this.note,
+            &*this.suggest,
         ] {
             this.view.addSubview(view);
         }
@@ -91,6 +108,7 @@ impl SearchSection {
         let weak = Rc::downgrade(&this);
         cx.on_action(&this.menu, with(&weak, Self::menu_changed));
         cx.on_action(&this.field, with(&weak, Self::template_entered));
+        cx.on_action(&this.suggest, with(&weak, Self::suggest_toggled));
         this.refresh();
         this
     }
@@ -119,6 +137,11 @@ impl SearchSection {
         }
         self.layout();
         self.cx.relayout();
+    }
+
+    fn suggest_toggled(&self) {
+        let on = self.suggest.state() == NSControlStateValueOn;
+        self.cx.prefs.update(|s| s.search.suggestions = on);
     }
 
     fn template_entered(&self) {
@@ -165,6 +188,12 @@ impl SearchSection {
             ));
             y += text::SMALL.line;
         }
+        y += space::S16;
+        self.suggest.setFrame(NSRect::new(
+            NSPoint::new(0.0, y),
+            NSSize::new(BODY_WIDTH, CONTROL_HEIGHT),
+        ));
+        y += CONTROL_HEIGHT;
         self.view.set_height(y);
     }
 }
@@ -201,6 +230,12 @@ impl Section for SearchSection {
         }
         self.custom
             .set(matches!(engine, SearchEngine::Custom { .. }));
+        let on = self.cx.prefs.get().search.suggestions;
+        self.suggest.setState(if on {
+            NSControlStateValueOn
+        } else {
+            NSControlStateValueOff
+        });
         self.layout();
     }
 }

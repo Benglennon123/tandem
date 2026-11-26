@@ -173,6 +173,20 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
 
+## Command bar
+
+The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::CommandBar` holds its state as plain data. `mac::controller::command` draws it.
+
+- Typing never waits. The bar ranks at once from what it holds: open tabs, typed URLs, actions, and the history rows of the last lookup, matched again against the new input.
+- History is read on a worker thread. The bar asks with `take_history_lookup`, and `history_arrived` takes the answer. An answer for an old input is dropped.
+- Rows keep their order by kind: the lead, then matches, then the typed search, then suggestions. Rows that arrive later fill in below. A row the human picked with the arrow keys stays picked.
+- Live search suggestions come from the engine's OpenSearch suggest URL, `SearchEngine::suggest_url`. Google, DuckDuckGo and Bing have one. Kagi and custom engines do not. The fetch waits 90 ms for typing to settle, gives up after 1.5 s, and drops a stale answer. There are none in private windows, for input that looks like an address, or when "Show search suggestions" is off in settings.
+- Inline completion: when the best match is a page whose host starts with the input, the rest of the host is filled in and selected. Return opens that host, or switches to the tab it came from. A delete key removes the completion. Only pages the human visited complete.
+- Actions: typing a command name, such as "pin tab" or "new private window", offers it with its shortcut. Choosing it runs the same `Command` as the menu item. Actions rank below a strong tab or page match, and lead over a search only when the input starts the name.
+- ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
+
+`mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
+
 ## Windows
 
 The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` owns them. See [ADR 0010](adr/0010-windows-and-private-windows.md).

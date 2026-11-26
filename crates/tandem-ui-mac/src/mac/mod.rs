@@ -14,6 +14,7 @@
 mod app_delegate;
 mod content;
 mod controller;
+mod latest;
 mod main_queue;
 mod menu;
 mod prompt;
@@ -163,11 +164,18 @@ impl BrowserChrome {
     /// Types into the open command bar, replacing its input.
     pub fn set_command_query(&self, query: &str) {
         self.controller.with_state(|s| s.set_command_query(query));
+        self.controller.flush_requests();
     }
 
     /// Sets where the command bar sends text that is not a URL.
     pub fn set_search_engine(&self, engine: tandem_settings::SearchEngine) {
         self.controller.with_state(|s| s.set_search_engine(engine));
+    }
+
+    /// Turns live search suggestions in the command bar on or off.
+    pub fn set_search_suggestions(&self, enabled: bool) {
+        self.controller
+            .with_state(|s| s.set_search_suggestions(enabled));
     }
 
     /// The URL that searches for `query` with the chosen engine.
