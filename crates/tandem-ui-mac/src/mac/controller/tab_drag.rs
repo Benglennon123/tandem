@@ -101,6 +101,7 @@ impl State {
         };
         self.drag = Some(drag);
         self.show_drop(&drag);
+        self.aim_hold(layout, x, y, &drag);
         true
     }
 
@@ -125,6 +126,13 @@ impl State {
         let Some(drag) = self.drag.take() else {
             return;
         };
+        let held = self.end_hold();
+        if let (true, Some(held), Some(tab)) = (drag.active, held, drag.item.tab()) {
+            self.ui.drop_line.setHidden(true);
+            self.fold_held(held, tab);
+            self.render(ROWS_DURATION);
+            return;
+        }
         if !drag.active {
             if let SidebarItem::Folder(folder) = drag.item {
                 self.browser.toggle_folder(folder);

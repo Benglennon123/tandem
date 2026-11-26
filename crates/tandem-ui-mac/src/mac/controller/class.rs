@@ -127,6 +127,7 @@ impl ChromeController {
             hover: None,
             chrome_hover: None,
             drag: None,
+            hold: hold::Holding::new(&this),
             menu: tab_menu::TabMenu::default(),
             swipe: None,
             shown_space,
@@ -165,6 +166,10 @@ impl ChromeController {
     pub(crate) fn perform(&self, command: Command) {
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();
+            return;
+        }
+        if matches!(command, Command::NewSpace | Command::RenameSpace) {
+            self.prompt_space_name(command);
             return;
         }
         self.with_state(|s| s.perform(command));

@@ -3,9 +3,9 @@
 use super::*;
 
 /// Size of the favicon, or its stand-in, in a tab row.
-pub(super) const ROW_BADGE: f64 = space::S16;
+pub(super) const ROW_BADGE: f64 = 18.0;
 /// Corner radius of the stand-in favicon. Smaller than any token, to suit its size.
-pub(super) const BADGE_RADIUS: f64 = 4.5;
+pub(super) const BADGE_RADIUS: f64 = 5.0;
 /// Point size of the smallest glyphs: fold chevrons and close crosses.
 pub(super) const ICON_TINY: f64 = 9.0;
 /// Size of a status dot: the working dot and the needs-you dot.
@@ -36,8 +36,10 @@ pub(super) struct RowViews {
     /// Group headers only: the fold chevron and the tab count.
     pub(super) chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
     pub(super) count: Option<Retained<NSTextField>>,
-    /// Clearable group headers only: "Clear", shown on hover in place of the count.
+    /// The tabs hairline only: "Clear", shown on hover at the line's end.
     pub(super) clear: Option<Retained<NSTextField>>,
+    /// The tabs hairline only: the line itself.
+    pub(super) rule: Option<Retained<Surface>>,
 }
 
 /// The PNG bytes a favicon view shows now, so it is only decoded again on change.
@@ -75,23 +77,19 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
     };
     match item {
         SidebarItem::Header(section) => {
-            let root = Surface::new(mtm, unselected, radius::ROW);
+            // The hairline between pinned tabs and yours. "Clear" shows at its
+            // right end on hover, and the line gives way to it.
+            let root = Surface::new(mtm, Fill::Clear, radius::ROW);
             root.setFrame(ns_rect(rect));
-            let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink3);
-            let box_ = space::S16;
-            chevron.setFrame(ns_rect(Rect::new(space::S8, (h - box_) / 2.0, box_, box_)));
-            root.addSubview(&chevron);
-            // Group headers: caption, sentence case, ink-3. Never all caps.
-            let name = label(mtm, section.name(), text::CAPTION, Face::Ui, Color::Ink3);
-            let name_x = space::S8 + box_ + space::S8;
-            place_label(&name, name_x, w - name_x - space::S48, h);
-            name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
-            root.addSubview(&name);
-            let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
-            count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
-            place_label(&count, w - space::S8 - space::S32, space::S32, h);
-            count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
-            root.addSubview(&count);
+            let line = Surface::new(mtm, Fill::Separator, 0.0);
+            line.setFrame(ns_rect(Rect::new(
+                space::S8,
+                (h / 2.0).round(),
+                w - 2.0 * space::S8,
+                HAIRLINE,
+            )));
+            line.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+            root.addSubview(&line);
             let clear = section.clearable().then(|| {
                 let clear = label(mtm, "Clear", text::CAPTION, Face::Ui, Color::Ink2);
                 clear.setAlignment(objc2_app_kit::NSTextAlignment::Right);
@@ -114,16 +112,18 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 close: None,
                 spinner: None,
                 emphasis: std::cell::Cell::new(false),
-                chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
-                count: Some(count),
+                chevron: None,
+                count: None,
                 clear,
                 status: None,
                 pulse: None,
                 speaker: None,
                 marker: None,
+                rule: Some(line),
             }
         }
         SidebarItem::Folder(_) => build_folder_row(mtm, rect),
+        SidebarItem::AgentGroup(_) => super::tray::build_agent_header(mtm, rect),
         // Tiles are built by `essentials`; a tile asked for here gets a row.
         SidebarItem::Tab(_) | SidebarItem::Essential(_) => {
             let root = Surface::new(mtm, unselected, radius::ROW);
@@ -205,6 +205,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 pulse: Some(pulse_dot),
                 speaker: Some(speaker),
                 marker: Some(marker),
+                rule: None,
             }
         }
         SidebarItem::NewTab => {
@@ -239,6 +240,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
                 pulse: None,
                 speaker: None,
                 marker: None,
+                rule: None,
             }
         }
     }
@@ -287,5 +289,6 @@ fn build_folder_row(mtm: MainThreadMarker, rect: Rect) -> RowViews {
         pulse: None,
         speaker: None,
         marker: None,
+        rule: None,
     }
 }

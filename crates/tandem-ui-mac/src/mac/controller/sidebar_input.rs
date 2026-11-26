@@ -39,10 +39,13 @@ impl State {
         let layout = layout::layout_space(
             self.browser.active_space(),
             self.browser.essentials(),
+            |t| self.browser.agent_name(t),
             width,
         );
         match kind {
             Pointer::Moved => {
+                let on_plus = layout::new_space_button(width, height).contains(x, y);
+                self.ui.new_space.set_fill(Fill::Tool { hovered: on_plus });
                 let hit = if y < height - BOTTOM_BAR_HEIGHT {
                     layout.hit(x, y)
                 } else {
@@ -55,6 +58,7 @@ impl State {
                 true
             }
             Pointer::Exited => {
+                self.ui.new_space.set_fill(Fill::Tool { hovered: false });
                 if self.hover.take().is_some() {
                     self.update_fills();
                 }
@@ -65,6 +69,11 @@ impl State {
             }
             Pointer::Down => {
                 if y >= height - BOTTOM_BAR_HEIGHT {
+                    if layout::new_space_button(width, height).contains(x, y) {
+                        // The name sheet needs the state free, so it runs after this event.
+                        self.deferred.push(Command::NewSpace);
+                        return true;
+                    }
                     let dots = layout::space_dots(width, height, self.browser.spaces().len());
                     return match dots.iter().position(|r| r.contains(x, y)) {
                         Some(i) => {
@@ -106,11 +115,8 @@ impl State {
                         self.render(0.0);
                         true
                     }
-                    Some(SidebarHit::Item(SidebarItem::Header(section))) => {
-                        self.browser.toggle_collapsed(section);
-                        self.render(ROWS_DURATION);
-                        true
-                    }
+                    // The hairline does nothing on click. Only its "Clear" acts.
+                    Some(SidebarHit::Item(SidebarItem::Header(_))) => true,
                     Some(SidebarHit::Item(item @ SidebarItem::Folder(_))) => {
                         // Folds on release, unless the press becomes a drag.
                         if let Some(rect) = layout.rect_of(item) {

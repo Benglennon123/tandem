@@ -7,18 +7,22 @@
 
 mod corners;
 mod essentials;
+mod hold;
 mod page;
 mod pinned;
+mod tray;
 
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, ESSENTIAL_MIN, EssentialsGrid, TILE_MARKER,
     columns as essential_columns, tile_marker,
 };
+pub use self::hold::{HOLD_SECS, Hold, HoldTarget};
 pub use self::page::{
     CLEAR_WIDTH, DROP_LINE, DropTarget, SidebarHit, SidebarItem, SpaceLayout, layout_space,
 };
 pub use self::pinned::FOLDER_INDENT;
+pub use self::tray::{AGENT_HEADER_HEIGHT, TRAY_PAD};
 
 use super::sidebar::Sidebar;
 use crate::tokens::{radius, space};
@@ -46,7 +50,7 @@ pub const GROUP_HEIGHT: f64 = 26.0;
 /// Gap after each group.
 pub const GROUP_GAP: f64 = space::S8;
 /// Height of a tab row.
-pub const ROW_HEIGHT: f64 = 32.0;
+pub const ROW_HEIGHT: f64 = 36.0;
 /// Gap between tab rows.
 pub const ROW_GAP: f64 = space::S4;
 /// Width of the close target at the right end of a tab row.
@@ -294,7 +298,8 @@ pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
     #[allow(clippy::cast_precision_loss)]
     let n = count as f64;
     let total = n * DOT_TARGET + (n - 1.0).max(0.0) * DOT_GAP;
-    let x0 = width - SIDEBAR_PAD - total;
+    // The new space button takes the far right, one gap past the last dot.
+    let x0 = new_space_button(width, height).x - DOT_GAP - total;
     let y = height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0;
     (0..count)
         .map(|i| {
@@ -303,6 +308,17 @@ pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
             Rect::new(x0 + i * (DOT_TARGET + DOT_GAP), y, DOT_TARGET, DOT_TARGET)
         })
         .collect()
+}
+
+/// Frame of the "New space" button at the right end of the sidebar's bottom bar.
+#[must_use]
+pub fn new_space_button(width: f64, height: f64) -> Rect {
+    Rect::new(
+        width - SIDEBAR_PAD - DOT_TARGET,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
+        DOT_TARGET,
+        DOT_TARGET,
+    )
 }
 
 /// Frame of the brand mark and wordmark at the left of the sidebar's bottom bar.
@@ -392,7 +408,13 @@ mod tests {
     fn dots_sit_right_of_the_brand() {
         let dots = space_dots(240.0, 800.0, 3);
         assert_eq!(dots.len(), 3);
-        assert!((240.0 - dots[2].max_x() - SIDEBAR_PAD).abs() < 1e-9);
+        let plus = new_space_button(240.0, 800.0);
+        assert!((240.0 - plus.max_x() - SIDEBAR_PAD).abs() < 1e-9);
+        assert!((plus.x - dots[2].max_x() - DOT_GAP).abs() < 1e-9);
+        assert!(
+            (plus.y - dots[0].y).abs() < 1e-9,
+            "the button sits in the dots' row"
+        );
         assert!(dots[0].max_y() <= 800.0 && dots[0].y >= 800.0 - BOTTOM_BAR_HEIGHT);
         let brand = brand_frame(800.0);
         assert!(brand.y >= 800.0 - BOTTOM_BAR_HEIGHT);

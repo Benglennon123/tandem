@@ -159,6 +159,29 @@ impl Browser {
         true
     }
 
+    /// Adds a space at the end and shows it. A blank name becomes "Space N".
+    pub fn new_space(&mut self, name: &str) -> SpaceId {
+        let name = match name.trim() {
+            "" => format!("Space {}", self.spaces.len() + 1),
+            n => n.to_owned(),
+        };
+        let id = self.add_space(name);
+        self.active_space = self.spaces.len() - 1;
+        id
+    }
+
+    /// Renames a space. A blank or unchanged name changes nothing and returns false.
+    pub fn rename_space(&mut self, id: SpaceId, name: &str) -> bool {
+        let name = name.trim();
+        match self.spaces.iter_mut().find(|s| s.id == id) {
+            Some(space) if !name.is_empty() && space.name != name => {
+                space.name = name.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Switches to the next or previous space without wrapping.
     pub fn cycle_space(&mut self, forward: bool) -> bool {
         let next = if forward {
@@ -236,5 +259,19 @@ mod tests {
         let agent_copy = b.duplicate(agent).unwrap();
         assert!(b.tab(agent_copy).unwrap().agent.is_none());
         assert_eq!(b.position(agent_copy), Some((Section::Tabs, 0)));
+    }
+
+    #[test]
+    fn new_spaces_show_and_take_a_name() {
+        let mut b = Browser::default();
+        let work = b.new_space("  Work ");
+        assert_eq!(b.active_space().name(), "Work");
+        assert_eq!(b.active_space().id(), work);
+        b.new_space("   ");
+        assert_eq!(b.active_space().name(), "Space 3");
+        assert!(b.rename_space(work, "Side"));
+        assert!(!b.rename_space(work, "Side"), "same name changes nothing");
+        assert!(!b.rename_space(work, " "));
+        assert_eq!(b.space(work).unwrap().name(), "Side");
     }
 }
