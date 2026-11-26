@@ -8,7 +8,8 @@
 //! - [`runtime`] owns process startup, the CEF message loop and shutdown,
 //! - [`CefEngine::open_page`] opens a top level window with one browser view,
 //! - [`CefPage::navigate`] loads a URL and waits until loading stops,
-//! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome.
+//! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome,
+//! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -29,6 +30,9 @@ pub mod favicon;
 mod mac;
 #[cfg(feature = "cef")]
 mod page;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod popup;
+mod popup_rules;
 #[cfg(feature = "cef")]
 pub mod runtime;
 

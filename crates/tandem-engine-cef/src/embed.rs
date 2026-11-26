@@ -28,7 +28,8 @@ pub enum PageEvent {
     Address(String),
     /// The page's favicon, as PNG bytes.
     Favicon(Vec<u8>),
-    /// The page asked for a new window or tab, such as a `target=_blank` link.
+    /// The page asked for a new tab, such as a `target=_blank` link. Script popups
+    /// open in their own window instead. See [`crate::popup`].
     OpenTab(String),
     /// Loading started or stopped, or history changed.
     Loading {
@@ -53,6 +54,11 @@ static QUITTING: AtomicBool = AtomicBool::new(false);
 /// Marks the app as quitting. Called before every browser is asked to close.
 pub(crate) fn set_quitting() {
     QUITTING.store(true, Ordering::SeqCst);
+}
+
+/// True once the app has started quitting.
+pub(crate) fn is_quitting() -> bool {
+    QUITTING.load(Ordering::SeqCst)
 }
 
 /// One Chromium browser drawn inside an app view. Closes on drop.
@@ -435,20 +441,25 @@ wrap_life_span_handler! {
             _popup_id: i32,
             target_url: Option<&CefString>,
             _target_frame_name: Option<&CefString>,
-            _target_disposition: WindowOpenDisposition,
-            _user_gesture: i32,
-            _popup_features: Option<&PopupFeatures>,
-            _window_info: Option<&mut WindowInfo>,
-            _client: Option<&mut Option<Client>>,
+            target_disposition: WindowOpenDisposition,
+            user_gesture: i32,
+            popup_features: Option<&PopupFeatures>,
+            window_info: Option<&mut WindowInfo>,
+            client: Option<&mut Option<Client>>,
             _settings: Option<&mut BrowserSettings>,
             _extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
-            // No separate popup windows. Open the target as a tab in the chrome.
-            if let Some(url) = target_url.map(CefString::to_string).filter(|u| !u.is_empty()) {
-                (self.events)(PageEvent::OpenTab(url));
-            }
-            1
+            // Scripted popups get a window and keep their opener. Links open as tabs.
+            crate::popup::on_before_popup(
+                &self.events,
+                target_url,
+                target_disposition,
+                user_gesture,
+                popup_features,
+                window_info,
+                client,
+            )
         }
 
         fn on_after_created(&self, browser: Option<&mut Browser>) {
