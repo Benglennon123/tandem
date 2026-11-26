@@ -4,20 +4,23 @@
 //! navigation with its URL, title, time, and whether the human or an agent made it.
 //! [`frecency`] ranks pages for the command bar.
 //!
-//! There are no bookmarks here. Pinned tabs fill that role, and session restore
-//! saves them. See ADR 0009.
+//! There is no bookmarks feature here. Pinned tabs fill that role, and session
+//! restore saves them. See ADR 0009. Bookmarks imported from other browsers are kept
+//! only as search results for the command bar. See [`Import`] and ADR 0015.
 //!
 //! The store is synchronous. [`HistoryWriter`] runs its writes on a thread of its own,
 //! so a UI thread never waits on the disk.
 
 mod error;
 pub mod frecency;
+mod imported;
 mod store;
 mod writer;
 
 use std::time::SystemTime;
 
 pub use error::HistoryError;
+pub use imported::{Import, ImportedBookmark, ImportedPage, from_unix_secs};
 pub use store::HistoryStore;
 pub use writer::HistoryWriter;
 

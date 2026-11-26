@@ -39,7 +39,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records and idle tab unloading. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
-| `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`. |
+| `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`, then merged into `tandem-history`. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
@@ -178,6 +178,7 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
+- Imports from other browsers merge into history once, as the human's visits. Their bookmarks are command bar results only, with no visits. The `imports` table remembers what was merged, even after a clear. See [ADR 0015](adr/0015-imports-land-in-history.md).
 
 ## Command bar
 

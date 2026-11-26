@@ -25,6 +25,8 @@ mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod imports;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page_tools;

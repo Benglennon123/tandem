@@ -14,12 +14,15 @@ use crate::{HistoryEntry, HistoryError, Visitor};
 const FILE: &str = "history.sqlite";
 
 /// Schema version, kept in `PRAGMA user_version`.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
+
+/// How long a write waits for another connection, such as an import, to finish.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Pages the command bar considers before fuzzy matching, picked by visit count.
 const TOP_CANDIDATES: usize = 300;
 
-const SCHEMA: &str = "
+pub(crate) const SCHEMA: &str = "
 CREATE TABLE places (
     id INTEGER PRIMARY KEY,
     url TEXT NOT NULL UNIQUE,
@@ -38,6 +41,19 @@ CREATE TABLE visits (
 );
 CREATE INDEX visits_place ON visits (place);
 CREATE INDEX visits_visited ON visits (visited);
+";
+
+/// Version 2: bookmarks brought in from other browsers, and which imports are merged.
+const SCHEMA_V2: &str = "
+CREATE TABLE bookmarks (
+    url TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    folder TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE imports (
+    source TEXT PRIMARY KEY,
+    imported_at INTEGER NOT NULL
+);
 ";
 
 const ENTRY_COLUMNS: &str = "url, title, human_visits, agent_visits, last_visit, last_agent";
@@ -74,9 +90,15 @@ impl HistoryStore {
 
     fn init(conn: Connection) -> Result<Self, HistoryError> {
         conn.pragma_update(None, "foreign_keys", true)?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version < VERSION {
+        if version < 1 {
             conn.execute_batch(SCHEMA)?;
+        }
+        if version < 2 {
+            conn.execute_batch(SCHEMA_V2)?;
+        }
+        if version < VERSION {
             conn.pragma_update(None, "user_version", VERSION)?;
         }
         Ok(Self {
@@ -190,18 +212,21 @@ impl HistoryStore {
             stmt.query_map([], entry)?.collect::<Result<_, _>>()?
         };
         if !query.trim().is_empty() {
-            let seen: HashSet<String> = out.iter().map(|e| e.url.clone()).collect();
+            let mut seen: HashSet<String> = out.iter().map(|e| e.url.clone()).collect();
             let extra = self.recent(query, TOP_CANDIDATES / 3)?;
-            out.extend(extra.into_iter().filter(|e| !seen.contains(&e.url)));
+            out.extend(extra.into_iter().filter(|e| seen.insert(e.url.clone())));
+            let marks = self.bookmarks(query, TOP_CANDIDATES / 3)?;
+            out.extend(marks.into_iter().filter(|e| seen.insert(e.url.clone())));
         }
         out.sort_by(|a, b| frecency(b, now).total_cmp(&frecency(a, now)));
         Ok(out)
     }
 
-    /// Removes a page and all its visits.
+    /// Removes a page, all its visits, and an imported bookmark for it.
     pub fn remove(&self, url: &str) -> Result<(), HistoryError> {
-        self.conn()
-            .execute("DELETE FROM places WHERE url = ?1", [url])?;
+        let conn = self.conn();
+        conn.execute("DELETE FROM places WHERE url = ?1", [url])?;
+        conn.execute("DELETE FROM bookmarks WHERE url = ?1", [url])?;
         tracing::debug!("history entry removed");
         Ok(())
     }
@@ -264,21 +289,21 @@ fn entry(row: &Row<'_>) -> rusqlite::Result<HistoryEntry> {
     })
 }
 
-fn millis(t: SystemTime) -> i64 {
+pub(crate) fn millis(t: SystemTime) -> i64 {
     t.duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-fn from_millis(ms: i64) -> SystemTime {
+pub(crate) fn from_millis(ms: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(u64::try_from(ms).unwrap_or(0))
 }
 
-fn limit_sql(limit: usize) -> i64 {
+pub(crate) fn limit_sql(limit: usize) -> i64 {
     i64::try_from(limit).unwrap_or(i64::MAX)
 }
 
 /// Escapes `%`, `_` and the escape character itself for a `LIKE ... ESCAPE '\'`.
-fn escape_like(s: &str) -> String {
+pub(crate) fn escape_like(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         if matches!(c, '%' | '_' | '\\') {
