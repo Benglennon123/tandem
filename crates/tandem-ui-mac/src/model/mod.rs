@@ -13,9 +13,11 @@ pub mod layout;
 pub mod sidebar;
 pub mod space;
 pub mod tab;
+pub mod takeover;
 
 pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab};
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use find::{FindCount, FindRequest, Finds, TabFind};
 pub use keys::{Command, Shortcut};
 pub use sidebar::{Sidebar, SidebarMode};
+pub use takeover::PageInput;

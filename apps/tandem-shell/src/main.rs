@@ -10,8 +10,9 @@
 //! while the browser is open, through the socket or the `tandem-mcp` bridge that ships
 //! in the same app bundle. Only one shell runs per socket. A second launch exits.
 //!
-//! Later the shell will show every agent tab in the chrome and report human input on
-//! agent tabs to the broker as takeover events.
+//! When the human clicks or types in an agent's tab, or uses the control pill, the
+//! shell reports it to the broker as a takeover or hand back (see `control`). Showing
+//! every broker tab in the chrome comes later.
 
 use tracing_subscriber::EnvFilter;
 
@@ -19,6 +20,8 @@ use tracing_subscriber::EnvFilter;
 mod agents;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod chrome;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod control;
 
 /// Loaded when no URL is given on the command line.
 #[cfg(feature = "cef")]
@@ -66,9 +69,11 @@ fn run() -> anyhow::Result<()> {
     let mcp_socket = socket.clone();
     #[cfg(target_os = "macos")]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
-        agents::start(engine, mcp_socket);
+        let reporter = control::ControlReporter::default();
+        let attach = reporter.clone();
+        agents::start(engine, mcp_socket, move |broker| attach.attach(broker));
         // CEF calls this on its UI thread, which is the main thread on macOS.
-        if let Err(error) = chrome::open(url.as_str()) {
+        if let Err(error) = chrome::open(url.as_str(), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
@@ -76,7 +81,7 @@ fn run() -> anyhow::Result<()> {
 
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
-        agents::start(engine.clone(), mcp_socket);
+        agents::start(engine.clone(), mcp_socket, |_| {});
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
         let spawned = std::thread::Builder::new()
