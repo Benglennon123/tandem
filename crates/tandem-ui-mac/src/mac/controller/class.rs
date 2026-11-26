@@ -1,0 +1,133 @@
+//! The Objective-C class AppKit talks to: delegates, menu actions and event routing.
+
+use super::*;
+
+/// Instance variables of [`ChromeController`].
+pub(crate) struct ControllerIvars {
+    state: RefCell<Option<State>>,
+}
+
+define_class!(
+    // SAFETY: NSObject may be subclassed. Delegate methods match the AppKit
+    // protocol signatures, and the RefCell ivar is only touched on the main thread.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "TandemChromeController"]
+    #[ivars = ControllerIvars]
+    pub(crate) struct ChromeController;
+
+    impl ChromeController {
+        #[unsafe(method(performChromeCommand:))]
+        fn perform_command(&self, sender: Option<&NSMenuItem>) {
+            if let Some(command) = sender.and_then(|s| Command::from_tag(s.tag())) {
+                self.perform(command);
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            match Command::from_tag(item.tag()) {
+                Some(
+                    command @ (Command::Find
+                    | Command::FindNext
+                    | Command::FindPrevious
+                    | Command::CloseFind),
+                ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                _ => true,
+            }
+        }
+    }
+
+    unsafe impl NSObjectProtocol for ChromeController {}
+
+    unsafe impl NSControlTextEditingDelegate for ChromeController {
+        #[unsafe(method(controlTextDidChange:))]
+        fn text_did_change(&self, _notification: &NSNotification) {
+            self.with_state(|s| {
+                let query = s.ui.command.field.stringValue().to_string();
+                s.command.set_query(query, &s.browser);
+                s.render(0.0);
+            });
+        }
+
+        #[unsafe(method(control:textView:doCommandBySelector:))]
+        fn do_command(&self, _control: &NSControl, _view: &NSTextView, selector: Sel) -> bool {
+            self.with_state(|s| s.command_key(selector)).unwrap_or(false)
+        }
+    }
+
+    unsafe impl NSTextFieldDelegate for ChromeController {}
+
+    unsafe impl NSWindowDelegate for ChromeController {
+        #[unsafe(method(windowWillClose:))]
+        fn window_will_close(&self, _notification: &NSNotification) {
+            let quit = self.with_state(|s| s.quit_on_close).unwrap_or(false);
+            if quit {
+                let mtm = self.mtm();
+                NSApplication::sharedApplication(mtm).terminate(None);
+            }
+        }
+    }
+);
+
+impl ChromeController {
+    /// Builds the window, views and controller for a browser model.
+    pub(crate) fn new(
+        mtm: MainThreadMarker,
+        browser: Browser,
+        content: Box<dyn ContentSource>,
+    ) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(ControllerIvars {
+            state: RefCell::new(None),
+        });
+        // SAFETY: init is NSObject's designated initializer.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        let ui = build_ui(mtm, &this);
+        let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let shown_space = browser.active_space_index();
+        *this.ivars().state.borrow_mut() = Some(State {
+            mtm,
+            browser,
+            sidebar: Sidebar::default(),
+            command: CommandBar::default(),
+            content,
+            tab_views: HashMap::new(),
+            hover: None,
+            chrome_hover: None,
+            drag: None,
+            swipe: None,
+            shown_space,
+            quit_on_close: false,
+            find,
+            ui,
+        });
+        this.with_state(|s| s.render(0.0));
+        this
+    }
+
+    /// Runs `f` on the state. Returns `None` if the state is busy, which only
+    /// happens if a content source calls back into the chrome while rendering.
+    pub(crate) fn with_state<R>(&self, f: impl FnOnce(&mut State) -> R) -> Option<R> {
+        match self.ivars().state.try_borrow_mut() {
+            Ok(mut guard) => guard.as_mut().map(f),
+            Err(_) => {
+                tracing::warn!("chrome update ignored: called back while rendering");
+                None
+            }
+        }
+    }
+
+    /// Applies a command, as a menu item or shortcut would.
+    pub(crate) fn perform(&self, command: Command) {
+        self.with_state(|s| s.perform(command));
+    }
+}
+
+pub(super) fn handler(controller: &ChromeController) -> Handler {
+    let weak = Weak::from(controller);
+    Box::new(move |source, event| {
+        weak.load()
+            .and_then(|c| c.with_state(|s| s.handle(source, event)))
+            .unwrap_or(false)
+    })
+}

@@ -29,8 +29,12 @@ test:
 check-v8:
     cargo clippy -p tandem-engine-lite --features v8 --all-targets -- -D warnings
 
+# Fail on any Rust file over the size limit. See AGENTS.md.
+file-size:
+    scripts/check-file-size.sh
+
 # What CI runs.
-ci: fmt-check lint test
+ci: fmt-check file-size lint test
 
 # Run the headless daemon.
 run *ARGS:
