@@ -9,8 +9,9 @@
 //! in-memory request context, under a private `tandem-session` session. Both end when
 //! the last private window closes. See ADR 0010.
 
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
-use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use std::{cell::RefCell, sync::Arc, sync::Mutex};
 
 use anyhow::Context as _;
 use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
@@ -19,7 +20,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::{Control, SessionId, TabId};
 use tandem_engine_cef::download::{DownloadReport, DownloadState};
 use tandem_engine_cef::embed::{
-    EmbeddedBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
+    EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
 use tandem_engine_cef::private::PrivateContext;
 use tandem_session::SessionStore as Cookies;
@@ -97,6 +98,7 @@ pub(crate) fn open(
             reporter: reporter.clone(),
             kind,
             private,
+            shown: Arc::default(),
         })
     });
 
@@ -281,7 +283,9 @@ fn update_of(report: DownloadReport) -> DownloadUpdate {
     }
 }
 
-/// One Chromium browser per tab, across every window.
+/// One Chromium browser per tab, across every window. A tab's entry exists from
+/// the moment its view is made. The browser itself arrives a moment later, and
+/// work sent through `with_page` before then waits for it.
 type Pages = Rc<RefCell<HashMap<TabId, EmbeddedBrowser>>>;
 
 /// The private browsing session every open private window shares.
@@ -324,15 +328,25 @@ struct CefContent {
     reporter: ControlReporter,
     kind: WindowKind,
     private: Option<Rc<PrivateSession>>,
+    /// Tabs this window shows now. Work queued for a browser still being made
+    /// checks it, so a tab hidden before its browser arrived never takes focus.
+    shown: Arc<Mutex<HashSet<TabId>>>,
 }
 
 impl CefContent {
-    /// Runs `f` on a tab's browser, if it has one.
-    fn with_page(&self, tab: TabId, f: impl FnOnce(&EmbeddedBrowser)) {
+    /// Runs `f` on a tab's browser, if it has one. If the browser is still being
+    /// made, `f` runs when it arrives.
+    fn with_page(&self, tab: TabId, f: impl FnOnce(&LiveBrowser) + Send + 'static) {
         if let Some(page) = self.pages.borrow().get(&tab) {
-            f(page);
+            page.with_live(f);
         }
     }
+}
+
+/// Locks a set that only the main thread touches, so poisoning cannot matter.
+fn lock<T>(set: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    set.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// URL for a tab, with a blank page for tabs that have none yet.
@@ -358,8 +372,12 @@ impl ContentSource for CefContent {
         let context = self.private.as_ref().map(|p| &p.context);
         match EmbeddedBrowser::create_in(&view, url_of(tab), events_for(tab.id), context) {
             Some(page) => {
-                page_tools::attach(tab.id, page.tools(), &view, mtm);
-                passkeys::track(page.id(), tab.id);
+                page_tools::attach(tab.id, &view, mtm);
+                let id = tab.id;
+                page.with_live(move |live| {
+                    page_tools::set_tools(id, live.tools());
+                    passkeys::track(live.id(), id);
+                });
                 self.pages.borrow_mut().insert(tab.id, page);
             }
             None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
@@ -368,10 +386,12 @@ impl ContentSource for CefContent {
     }
 
     fn navigate(&mut self, tab: &Tab) {
-        self.with_page(tab.id, |page| page.load(url_of(tab)));
+        let url = url_of(tab).to_owned();
+        self.with_page(tab.id, move |page| page.load(&url));
     }
 
     fn tab_closed(&mut self, tab: TabId) {
+        lock(&self.shown).remove(&tab);
         page_tools::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
@@ -379,7 +399,13 @@ impl ContentSource for CefContent {
     }
 
     fn tab_shown(&mut self, tab: TabId) {
-        self.with_page(tab, |page| {
+        lock(&self.shown).insert(tab);
+        let shown = Arc::clone(&self.shown);
+        self.with_page(tab, move |page| {
+            if !lock(&shown).contains(&tab) {
+                // Hidden again before the browser arrived. Leave focus alone.
+                return;
+            }
             page.set_hidden(false);
             // A dialog or permission prompt waiting on this tab takes focus first.
             if !crate::prompts::focus(page.id()) {
@@ -389,25 +415,29 @@ impl ContentSource for CefContent {
     }
 
     fn tab_hidden(&mut self, tab: TabId) {
+        lock(&self.shown).remove(&tab);
         self.with_page(tab, |page| page.set_hidden(true));
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {
-        self.with_page(tab, |page| {
-            page.find(&request.query, request.forward, request.find_next);
-        });
+        let FindRequest {
+            query,
+            forward,
+            find_next,
+        } = request.clone();
+        self.with_page(tab, move |page| page.find(&query, forward, find_next));
     }
 
     fn stop_finding(&mut self, tab: TabId) {
-        self.with_page(tab, EmbeddedBrowser::stop_finding);
+        self.with_page(tab, LiveBrowser::stop_finding);
     }
 
     fn set_muted(&mut self, tab: TabId, muted: bool) {
-        self.with_page(tab, |page| page.set_audio_muted(muted));
+        self.with_page(tab, move |page| page.set_audio_muted(muted));
     }
 
     fn exit_fullscreen(&mut self, tab: TabId) {
-        self.with_page(tab, EmbeddedBrowser::exit_fullscreen);
+        self.with_page(tab, LiveBrowser::exit_fullscreen);
     }
 
     fn page_command(&mut self, tab: TabId, command: Command) {
@@ -415,11 +445,12 @@ impl ContentSource for CefContent {
             return;
         }
         match command {
-            Command::Back => self.with_page(tab, EmbeddedBrowser::back),
-            Command::Forward => self.with_page(tab, EmbeddedBrowser::forward),
-            Command::Reload => self.with_page(tab, EmbeddedBrowser::reload),
-            Command::Stop => self.with_page(tab, EmbeddedBrowser::stop),
-            other => page_tools::command(tab, other),
+            Command::Back => self.with_page(tab, LiveBrowser::back),
+            Command::Forward => self.with_page(tab, LiveBrowser::forward),
+            Command::Reload => self.with_page(tab, LiveBrowser::reload),
+            Command::Stop => self.with_page(tab, LiveBrowser::stop),
+            // Zoom and the other tools wait for the browser like everything else.
+            other => self.with_page(tab, move |_| page_tools::command(tab, other)),
         }
     }
 
