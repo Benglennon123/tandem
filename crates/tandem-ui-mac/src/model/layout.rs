@@ -51,9 +51,6 @@ pub const CONTENT_INSET: f64 = space::S8;
 pub const CONTENT_RADIUS: f64 = radius::SHEET;
 /// Inset of the peeking sidebar from the window edges.
 pub const PEEK_INSET: f64 = space::S8;
-/// Top of the page sheet in compact mode: a slim bar of paper that keeps the
-/// traffic lights clear of the page.
-pub const COMPACT_BAR: f64 = TRAFFIC_LIGHT_ZONE;
 /// Corner radius of the peeking sidebar.
 pub const PEEK_RADIUS: f64 = radius::SHEET;
 /// Widest command bar.
@@ -142,9 +139,8 @@ pub struct ChromeLayout {
 
 /// Lays out the window for a size and sidebar state.
 ///
-/// The traffic lights always show, except in native fullscreen where macOS
-/// hides them. In compact mode the page sheet starts below a slim bar so the
-/// lights never sit on the page. Fullscreen drops the bar.
+/// The traffic lights live in the sidebar. They show while the sidebar does,
+/// except in native fullscreen, where macOS hides them.
 #[must_use]
 pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: bool) -> ChromeLayout {
     let w = sidebar.width();
@@ -175,19 +171,10 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: boo
         sidebar: Rect::new(x, PEEK_INSET, w, peek_height),
         sidebar_radius: PEEK_RADIUS,
         sidebar_floats: true,
-        content: if fullscreen {
-            Rect::new(0.0, 0.0, width, height)
-        } else {
-            Rect::new(
-                CONTENT_INSET,
-                COMPACT_BAR,
-                (width - 2.0 * CONTENT_INSET).max(0.0),
-                (height - COMPACT_BAR - CONTENT_INSET).max(0.0),
-            )
-        },
-        content_radius: if fullscreen { 0.0 } else { CONTENT_RADIUS },
-        content_inset: !fullscreen,
-        traffic_lights: !fullscreen,
+        content: Rect::new(0.0, 0.0, width, height),
+        content_radius: 0.0,
+        content_inset: false,
+        traffic_lights: sidebar.is_peeking() && !fullscreen,
     }
 }
 
@@ -514,34 +501,28 @@ mod tests {
     }
 
     #[test]
-    fn compact_hides_the_sidebar_and_keeps_the_traffic_lights() {
+    fn compact_goes_edge_to_edge_and_hides_the_sidebar() {
         let mut s = Sidebar::default();
         s.toggle_compact();
         let l = chrome_layout(1200.0, 800.0, &s, false);
-        // The sheet starts below the bar the traffic lights live in.
-        assert_eq!(
-            l.content,
-            Rect::new(8.0, COMPACT_BAR, 1184.0, 800.0 - COMPACT_BAR - 8.0)
-        );
+        assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
         assert!(l.sidebar.max_x() < 0.0);
-        assert!(l.traffic_lights && l.content_inset);
+        // The traffic lights live in the sidebar, so they go with it.
+        assert!(!l.traffic_lights);
         s.set_peeking(true);
         let l = chrome_layout(1200.0, 800.0, &s, false);
         assert_eq!(l.sidebar.x, PEEK_INSET);
         assert!(l.sidebar_floats && l.traffic_lights);
-        // Peeking floats over the page. The page does not move.
-        assert_eq!(l.content.y, COMPACT_BAR);
+        assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
     }
 
     #[test]
-    fn fullscreen_drops_the_traffic_lights_and_the_compact_bar() {
+    fn fullscreen_hides_the_traffic_lights() {
         let mut s = Sidebar::default();
-        let l = chrome_layout(1200.0, 800.0, &s, true);
-        assert!(!l.traffic_lights);
+        assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
         s.toggle_compact();
-        let l = chrome_layout(1200.0, 800.0, &s, true);
-        assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
-        assert!(!l.traffic_lights && !l.content_inset);
+        s.set_peeking(true);
+        assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
     }
 
     #[test]
