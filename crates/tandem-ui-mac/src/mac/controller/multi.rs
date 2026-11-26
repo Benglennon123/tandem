@@ -118,6 +118,7 @@ impl State {
     pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
         let data = self.browser.detach(tab).ok()?;
         let view = self.tab_views.remove(&tab);
+        self.idle.forget(tab);
         if self.ui.mounted.as_ref().is_some_and(|(id, _)| *id == tab)
             && let Some((_, mounted)) = self.ui.mounted.take()
         {

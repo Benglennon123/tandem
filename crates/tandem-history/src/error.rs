@@ -9,4 +9,7 @@ pub enum HistoryError {
     /// The profile directory could not be created.
     #[error("places directory: {0}")]
     Io(#[from] std::io::Error),
+    /// The background writer thread is gone.
+    #[error("the history writer stopped")]
+    WriterStopped,
 }

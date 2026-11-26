@@ -10,12 +10,21 @@ use std::path::PathBuf;
 use objc2::MainThreadMarker;
 use tandem_settings::{SearchSettings, SettingsStore};
 use tandem_ui_mac::mac::{AppHooks, SettingsWindow, install_app_delegate};
+use tandem_ui_mac::model::UnloadPolicy;
 
 use crate::chrome::with_every_window;
 
 thread_local! {
     /// The settings window. Built once, shown on demand.
     static SETTINGS: RefCell<Option<SettingsWindow>> = const { RefCell::new(None) };
+}
+
+/// Sets when idle tabs unload, in every window open now and later.
+fn apply_unload(tabs: tandem_settings::TabSettings) {
+    let policy = UnloadPolicy {
+        after: tabs.unload_after(),
+    };
+    with_every_window(move |chrome| chrome.set_unload_policy(policy));
 }
 
 /// Loads settings, applies them, and installs the settings window and app delegate.
@@ -25,12 +34,15 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let store = SettingsStore::open(&profile);
     tracing::info!(path = %store.path().display(), "settings");
     apply_search(&store.get().search);
+    apply_unload(store.get().tabs);
+    crate::chrome::start_unloader();
 
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     let window = SettingsWindow::new(mtm, store, home, profile, |settings| {
         apply_search(&settings.search);
+        apply_unload(settings.tabs);
     });
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
