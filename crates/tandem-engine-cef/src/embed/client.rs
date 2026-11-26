@@ -30,6 +30,10 @@ wrap_client! {
             Some(find::handler(self.events.clone()))
         }
 
+        fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
+            Some(crate::context_menu::handler(self.events.clone()))
+        }
+
         fn load_handler(&self) -> Option<LoadHandler> {
             Some(EmbedLoadHandler::new(
                 self.events.clone(),

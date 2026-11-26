@@ -16,6 +16,7 @@ use tandem_engine_cef::embed::{
     EmbeddedBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
+use tandem_ui_mac::model::input::search_url;
 use tandem_ui_mac::model::{
     Browser, Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Sidebar,
     Tab,
@@ -23,6 +24,8 @@ use tandem_ui_mac::model::{
 use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
+
+use crate::page_tools;
 
 thread_local! {
     /// The one browser window. Set once CEF is ready, cleared on quit.
@@ -96,7 +99,10 @@ fn events_for(tab: TabId) -> PageEvents {
         post_to_ui(move || {
             with_chrome(|chrome| match event {
                 PageEvent::Title(title) => chrome.set_tab_title(tab, &title),
-                PageEvent::Address(url) => chrome.set_tab_url(tab, &url),
+                PageEvent::Address(url) => {
+                    chrome.set_tab_url(tab, &url);
+                    page_tools::address_changed(tab, &url);
+                }
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::FindResult { active, total } => {
                     chrome.set_find_count(tab, active, total);
@@ -108,6 +114,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::Download(report) => {
                     chrome.download_changed(Some(tab), update_of(report))
+                }
+                PageEvent::Search(text) => {
+                    chrome.open_tab(&search_url(&text));
                 }
                 PageEvent::Loading {
                     loading,
@@ -175,6 +184,7 @@ impl ContentSource for CefContent {
         view.setAutoresizesSubviews(true);
         match EmbeddedBrowser::create(&view, url_of(tab), events_for(tab.id)) {
             Some(page) => {
+                page_tools::attach(tab.id, page.tools(), &view, mtm);
                 self.pages.insert(tab.id, page);
             }
             None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
@@ -189,6 +199,7 @@ impl ContentSource for CefContent {
     }
 
     fn tab_closed(&mut self, tab: TabId) {
+        page_tools::detach(tab);
         self.pages.remove(&tab);
     }
 
@@ -231,7 +242,7 @@ impl ContentSource for CefContent {
             Command::Forward => page.forward(),
             Command::Reload => page.reload(),
             Command::Stop => page.stop(),
-            _ => {}
+            other => page_tools::command(tab, other),
         }
     }
 
