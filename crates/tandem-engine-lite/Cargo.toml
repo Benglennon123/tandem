@@ -23,9 +23,13 @@ html5ever.workspace = true
 url.workspace = true
 v8 = { workspace = true, optional = true }
 data-url.workspace = true
+reqwest.workspace = true
+encoding_rs.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
+flate2.workspace = true
 
 [lints]
 workspace = true

@@ -12,16 +12,19 @@
 //!   -> a11y (DOM to accessibility tree)
 //! ```
 //!
-//! Status: parsing, the DOM and the accessibility tree are real. `about:blank` and
-//! `data:text/html` URLs load without the network. Fetching is a stub, so other URLs return
-//! `Unsupported`. V8 sits behind the `v8` feature and cannot see the DOM yet.
+//! Status: fetch, parsing, the DOM and the accessibility tree are real. V8 sits behind
+//! the `v8` feature and runs page scripts against the DOM. Without it, scripts are
+//! skipped. Pages that need more than this return `Unsupported`, so the broker can
+//! escalate to CEF.
 
 pub mod a11y;
 pub mod dom;
 pub mod engine;
+pub mod error;
 #[cfg(feature = "v8")]
 pub mod js;
 pub mod net;
 pub mod parse;
 
 pub use engine::{LiteEngine, LitePage};
+pub use error::LiteError;

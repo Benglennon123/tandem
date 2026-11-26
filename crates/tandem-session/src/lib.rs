@@ -80,6 +80,9 @@ pub enum SessionError {
     /// A cookie file is not valid JSON for this format.
     #[error("bad cookie file: {0}")]
     Json(serde_json::Error),
+    /// A script tried to set an `HttpOnly` cookie, or to overwrite one.
+    #[error("scripts cannot set or overwrite HttpOnly cookies")]
+    HttpOnlyFromScript,
     /// A cookie file has a format version this build does not know.
     #[error("unknown cookie file version {0}")]
     UnknownVersion(u32),
@@ -224,6 +227,50 @@ impl SessionStore {
         Ok(header_value(&self.cookies_for(session, url)?))
     }
 
+    /// Returns the value `document.cookie` reads for a page at `url`.
+    ///
+    /// Like [`SessionStore::cookie_header`], but `HttpOnly` cookies are left out. Empty
+    /// when no cookie applies.
+    ///
+    /// # Errors
+    /// Returns [`SessionError::NoHost`] if the URL has no host.
+    pub fn script_cookie(&self, session: SessionId, url: &Url) -> Result<String, SessionError> {
+        let cookies: Vec<Cookie> = self
+            .cookies_for(session, url)?
+            .into_iter()
+            .filter(|c| !c.http_only)
+            .collect();
+        Ok(header_value(&cookies).unwrap_or_default())
+    }
+
+    /// Stores a cookie written by a script with `document.cookie = value` on a page at `url`.
+    ///
+    /// Same rules as [`SessionStore::set_cookie_header`], plus the script rules: the
+    /// cookie may not be `HttpOnly`, and may not replace an `HttpOnly` cookie.
+    ///
+    /// # Errors
+    /// Returns the [`SessionError`] for the rule the cookie broke. The jar is unchanged.
+    pub fn set_script_cookie(
+        &self,
+        session: SessionId,
+        url: &Url,
+        value: &str,
+    ) -> Result<(), SessionError> {
+        let now = now_ms();
+        let cookie = Cookie::from_set_cookie(url, value, now)?;
+        if cookie.http_only {
+            return Err(SessionError::HttpOnlyFromScript);
+        }
+        let protected = self
+            .lock()
+            .get(&session)
+            .is_some_and(|jar| jar.iter().any(|c| c.http_only && c.same_identity(&cookie)));
+        if protected {
+            return Err(SessionError::HttpOnlyFromScript);
+        }
+        self.set_cookie_header_at(session, url, value, now)
+    }
+
     /// Returns every unexpired cookie in `session`, in creation order.
     #[must_use]
     pub fn cookies(&self, session: SessionId) -> Vec<Cookie> {
@@ -285,6 +332,30 @@ fn header_value(cookies: &[Cookie]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_cookies_skip_and_protect_http_only() {
+        let store = SessionStore::new();
+        let session = SessionId::new();
+        let url = Url::parse("https://a.example.com/").unwrap();
+        store
+            .set_cookie_header(session, &url, "sid=1; HttpOnly")
+            .unwrap();
+        store
+            .set_script_cookie(session, &url, "theme=dark")
+            .unwrap();
+        assert_eq!(store.script_cookie(session, &url).unwrap(), "theme=dark");
+        assert!(matches!(
+            store.set_script_cookie(session, &url, "sid=2"),
+            Err(SessionError::HttpOnlyFromScript)
+        ));
+        assert!(matches!(
+            store.set_script_cookie(session, &url, "x=1; HttpOnly"),
+            Err(SessionError::HttpOnlyFromScript)
+        ));
+        let header = store.cookie_header(session, &url).unwrap().unwrap();
+        assert_eq!(header, "sid=1; theme=dark");
+    }
 
     const NOW: i64 = 1_800_000_000_000;
 
