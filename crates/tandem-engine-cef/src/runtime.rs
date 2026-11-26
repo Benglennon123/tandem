@@ -150,6 +150,19 @@ pub fn request_quit() {
     page::request_close_all();
 }
 
+/// Adds the switches from [`crate::switches::ENV`], if any.
+fn append_env_switches(command_line: &mut CommandLine) {
+    for switch in crate::switches::from_env() {
+        tracing::info!(name = %switch.name, value = ?switch.value, "extra chromium switch");
+        let name = CefString::from(switch.name.as_str());
+        match &switch.value {
+            Some(value) => command_line
+                .append_switch_with_value(Some(&name), Some(&CefString::from(value.as_str()))),
+            None => command_line.append_switch(Some(&name)),
+        }
+    }
+}
+
 wrap_app! {
     struct TandemApp {
         on_ready: Arc<Mutex<Option<OnReady>>>,
@@ -158,18 +171,21 @@ wrap_app! {
     impl App {
         fn on_before_command_line_processing(
             &self,
-            _process_type: Option<&CefString>,
+            process_type: Option<&CefString>,
             command_line: Option<&mut CommandLine>,
         ) {
+            let Some(command_line) = command_line else {
+                return;
+            };
             // Chromium keeps its cookie encryption key in the login keychain. An unsigned
             // dev build changes on every rebuild, so macOS asks for the keychain password
             // each launch. Use Chromium's mock keychain until the app is signed.
             #[cfg(target_os = "macos")]
-            if let Some(command_line) = command_line {
-                command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
+            command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
+            // Only the browser process reads the environment. Helpers inherit.
+            if process_type.is_none_or(|t| t.to_string().is_empty()) {
+                append_env_switches(command_line);
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = command_line;
         }
 
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {

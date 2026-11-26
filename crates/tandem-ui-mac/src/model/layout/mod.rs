@@ -5,10 +5,12 @@
 //! Hit testing and drag targets use the same rectangles, so what is drawn and
 //! what is clickable never drift apart.
 
+mod corners;
 mod essentials;
 mod page;
 mod pinned;
 
+pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, ESSENTIAL_MIN, EssentialsGrid, TILE_MARKER,
     columns as essential_columns, tile_marker,

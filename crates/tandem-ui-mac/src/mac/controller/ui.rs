@@ -9,6 +9,8 @@ pub(super) struct Ui {
     pub(super) backdrop: Retained<Surface>,
     pub(super) card: Retained<Surface>,
     pub(super) clip: Retained<Surface>,
+    /// Rounds the page's corners from above, in the backdrop's color.
+    pub(super) corners: Retained<Surface>,
     pub(super) empty: Retained<NSTextField>,
     pub(super) sidebar_host: Retained<Surface>,
     pub(super) sidebar_bg: Retained<Surface>,
@@ -101,7 +103,9 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
 
     let card = Surface::new(mtm, Fill::Page, layout::CONTENT_RADIUS);
     root.addSubview(&card);
-    let clip = Surface::new(mtm, Fill::Page, layout::CONTENT_RADIUS);
+    // A plain rectangle clip. Rounding it would make Core Animation draw the page
+    // off screen every frame. `corners` rounds it instead. See `layout::corners`.
+    let clip = Surface::new(mtm, Fill::Page, 0.0);
     clip.set_clips(true);
     clip.setAutoresizingMask(fill_mask());
     card.addSubview(&clip);
@@ -127,6 +131,13 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         NSSize::new(800.0, 620.0),
     ));
     clip.addSubview(&empty);
+    let corners = Surface::new(mtm, Fill::Clear, 0.0);
+    corners.set_passive(true);
+    corners.set_outline(Some(Outline {
+        color: Color::Paper,
+        width: layout::CORNER_BAND,
+    }));
+    card.addSubview(&corners);
 
     let sidebar_host = Surface::new(mtm, Fill::Clear, 0.0);
     root.addSubview(&sidebar_host);
@@ -162,6 +173,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         backdrop,
         card,
         clip,
+        corners,
         empty,
         sidebar_host,
         sidebar_bg,

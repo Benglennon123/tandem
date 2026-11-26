@@ -11,10 +11,10 @@ use objc2_foundation::NSString;
 use tandem_core::TabId;
 
 use super::super::style::{color, label, place_label, set_text};
-use super::super::views::Fill;
+use super::super::views::{Fill, Outline};
 use super::super::windows::{Hook, WindowRequest};
 use super::{ChromeController, ROWS_DURATION, State};
-use crate::model::{Command, Tab, WindowKind};
+use crate::model::{Command, Tab, WindowKind, layout};
 use crate::tokens::{Color, Face, space, text};
 
 /// Ties a window's controller to the coordinator.
@@ -52,6 +52,10 @@ impl State {
             .setBackgroundColor(Some(&color(Color::PrivatePaper)));
         self.ui.backdrop.set_fill(Fill::PrivatePaper);
         self.ui.sidebar_bg.set_fill(Fill::PrivatePaper);
+        self.ui.corners.set_outline(Some(Outline {
+            color: Color::PrivatePaper,
+            width: layout::CORNER_BAND,
+        }));
         set_text(&self.ui.empty, PRIVATE_EMPTY);
 
         // The wordmark is the brand's last subview. The tag sits a step to its right.
