@@ -50,11 +50,22 @@ impl Default for Settings {
 }
 
 /// The search section.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SearchSettings {
     /// The engine the command bar uses for text that is not a URL.
     pub engine: SearchEngine,
+    /// Show the engine's live suggestions in the command bar as you type.
+    pub suggestions: bool,
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        Self {
+            engine: SearchEngine::default(),
+            suggestions: true,
+        }
+    }
 }
 
 /// The import section. Each browser is imported once.

@@ -4,13 +4,12 @@
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, Message as _};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSTextField, NSView};
-use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRect, NSSize, NSString};
-use objc2_quartz_core::{CAKeyframeAnimation, CAMediaTiming as _};
+use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-use super::style::{center_text, label, place_label, set_text, text_width};
+use super::style::{center_text, flash, label, place_label, set_text, text_width};
 use super::views::{Fill, Surface};
 use crate::model::zoom;
-use crate::tokens::{Color, Face, motion, radius, space, text};
+use crate::tokens::{Color, Face, radius, space, text};
 
 /// How long the indicator stays fully visible, between its fades.
 const HOLD: f64 = 1.2;
@@ -52,41 +51,15 @@ impl ZoomBadge {
 
     /// Shows `percent` for a moment, then fades out. At 100 percent it hides at once.
     pub fn show(&self, percent: u32) {
-        let Some(layer) = self.pill.layer() else {
-            return;
-        };
-        let key = NSString::from_str(SHOW_KEY);
-        layer.removeAnimationForKey(&key);
         if percent == zoom::DEFAULT {
+            if let Some(layer) = self.pill.layer() {
+                layer.removeAnimationForKey(&NSString::from_str(SHOW_KEY));
+            }
             return;
         }
         set_text(&self.text, &zoom::label(percent));
         self.place();
-
-        // Fade in, hold, fade out, all on the render server. The model value
-        // stays at zero, so the badge is gone once the animation ends. Fades are
-        // already the Reduce Motion form, so nothing moves.
-        let fade = motion::FAST;
-        let total = fade * 2.0 + HOLD;
-        let anim = CAKeyframeAnimation::animationWithKeyPath(Some(&NSString::from_str("opacity")));
-        let values: Vec<Retained<NSNumber>> = [0.0, 1.0, 1.0, 0.0]
-            .into_iter()
-            .map(NSNumber::new_f64)
-            .collect();
-        let times: Vec<Retained<NSNumber>> = [0.0, fade / total, 1.0 - fade / total, 1.0]
-            .into_iter()
-            .map(NSNumber::new_f64)
-            .collect();
-        // SAFETY: NSNumbers are valid values for an opacity animation. The
-        // cast only forgets the element type, which setValues: does not name.
-        unsafe {
-            let values: Retained<NSArray> =
-                Retained::cast_unchecked(NSArray::from_retained_slice(&values));
-            anim.setValues(Some(&values));
-        }
-        anim.setKeyTimes(Some(&NSArray::from_retained_slice(&times)));
-        anim.setDuration(total);
-        layer.addAnimation_forKey(&anim, Some(&key));
+        flash(&self.pill, SHOW_KEY, HOLD);
     }
 
     /// Sizes the pill to its text and pins it to the parent's top right.

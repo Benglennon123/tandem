@@ -52,16 +52,15 @@ define_class!(
     unsafe impl NSControlTextEditingDelegate for ChromeController {
         #[unsafe(method(controlTextDidChange:))]
         fn text_did_change(&self, _notification: &NSNotification) {
-            self.with_state(|s| {
-                let query = s.ui.command.field.stringValue().to_string();
-                s.command.set_query(query, &s.browser);
-                s.render(0.0);
-            });
+            self.with_state(State::command_text_changed);
+            self.flush_requests();
         }
 
         #[unsafe(method(control:textView:doCommandBySelector:))]
         fn do_command(&self, _control: &NSControl, _view: &NSTextView, selector: Sel) -> bool {
-            self.with_state(|s| s.command_key(selector)).unwrap_or(false)
+            let handled = self.with_state(|s| s.command_key(selector)).unwrap_or(false);
+            self.flush_requests();
+            handled
         }
     }
 
@@ -116,6 +115,7 @@ impl ChromeController {
         let ui = build_ui(mtm, &this);
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let toast = toast::Toast::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -139,6 +139,8 @@ impl ChromeController {
             lights: lights::Lights::default(),
             link: None,
             requests: Vec::new(),
+            deferred: Vec::new(),
+            toast,
             ui,
         });
         this.with_state(|s| s.render(0.0));
