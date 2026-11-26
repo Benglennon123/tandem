@@ -126,4 +126,21 @@ for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
   write_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}" 1
 done
 
+# Signing for passkeys, opt in. Needs an identity, and a provisioning profile with the
+# Web Browser Public Key Credential capability Apple granted the team. See ADR 0011.
+# Without these the bundle stays unsigned and passkeys stay off.
+if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
+  : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to sign with the passkey entitlement}"
+  : "${TANDEM_PROVISIONING_PROFILE:?set TANDEM_PROVISIONING_PROFILE to the profile path}"
+  cp "$TANDEM_PROVISIONING_PROFILE" "$app/Contents/embedded.provisionprofile"
+  for helper_app in "$app/Contents/Frameworks/"*Helper*.app; do
+    codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$helper_app"
+  done
+  codesign --force --sign "$TANDEM_SIGN_IDENTITY" \
+    "$app/Contents/Frameworks/Chromium Embedded Framework.framework"
+  codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$app/Contents/MacOS/tandem-mcp"
+  codesign --force --sign "$TANDEM_SIGN_IDENTITY" \
+    --entitlements apps/tandem-shell/passkeys.entitlements "$app"
+fi
+
 echo "$app"
