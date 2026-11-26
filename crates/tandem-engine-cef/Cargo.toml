@@ -31,7 +31,7 @@ objc2-app-kit = { workspace = true, optional = true, features = [
     "NSPasteboard", "NSSavePanel", "NSPanel", "NSApplication",
 ] }
 objc2-foundation = { workspace = true, optional = true, features = [
-    "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObject", "NSString", "NSURL",
+    "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObject", "NSProcessInfo", "NSString", "NSURL",
 ] }
 
 [dev-dependencies]

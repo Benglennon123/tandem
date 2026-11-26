@@ -8,7 +8,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{NSAppearanceCustomization, NSResponder, NSView};
 use objc2_core_foundation::CGSize;
 use objc2_core_graphics::CGPath;
-use objc2_foundation::{NSObject, NSRect, NSSize};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
 
 use crate::mac::style::{is_dark, resolved, srgb};
@@ -136,6 +136,7 @@ pub(crate) struct SurfaceIvars {
     radius: Cell<f64>,
     shadow: Cell<bool>,
     outline: Cell<Option<Outline>>,
+    passive: Cell<bool>,
 }
 
 define_class!(
@@ -151,6 +152,15 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+
+        #[unsafe(method(hitTest:))]
+        fn hit_test(&self, point: NSPoint) -> *mut NSView {
+            if self.ivars().passive.get() {
+                return std::ptr::null_mut();
+            }
+            // SAFETY: calls NSView's own hitTest: with the same argument.
+            unsafe { msg_send![super(self), hitTest: point] }
         }
 
         #[unsafe(method(wantsUpdateLayer))]
@@ -189,6 +199,7 @@ impl Surface {
             radius: Cell::new(radius),
             shadow: Cell::new(false),
             outline: Cell::new(None),
+            passive: Cell::new(false),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
@@ -224,6 +235,12 @@ impl Surface {
         if self.ivars().outline.replace(outline) != outline {
             self.setNeedsDisplay(true);
         }
+    }
+
+    /// Lets every click and scroll fall through to the views below, as for a
+    /// surface that only paints over them.
+    pub(crate) fn set_passive(&self, passive: bool) {
+        self.ivars().passive.set(passive);
     }
 
     /// Clips subviews to the rounded bounds.
