@@ -33,6 +33,7 @@ impl State {
     pub(crate) fn link_window(&mut self, kind: WindowKind, hook: Hook) {
         self.link = Some(WindowLink { kind, hook });
         self.ui.window.setTitle(&NSString::from_str(kind.title()));
+        self.command.set_private(kind.is_private());
         if kind.is_private() {
             self.style_private();
         }
@@ -83,9 +84,9 @@ impl State {
         self.requests.push(request);
     }
 
-    /// A dragged tab was let go. Outside this window, it moves to another one.
-    pub(super) fn drag_released(&mut self, tab: Option<TabId>) {
-        let Some(tab) = tab else { return };
+    /// A dragged tab was let go. Outside this window, it moves to another one,
+    /// and this returns true.
+    pub(super) fn drag_released(&mut self, tab: TabId) -> bool {
         let at = NSEvent::mouseLocation();
         let frame = self.ui.window.frame();
         let inside = at.x >= frame.origin.x
@@ -99,6 +100,7 @@ impl State {
                 at: (at.x, at.y),
             });
         }
+        !inside
     }
 
     /// True if this window holds `tab`.
@@ -116,6 +118,7 @@ impl State {
     pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
         let data = self.browser.detach(tab).ok()?;
         let view = self.tab_views.remove(&tab);
+        self.idle.forget(tab);
         if self.ui.mounted.as_ref().is_some_and(|(id, _)| *id == tab)
             && let Some((_, mounted)) = self.ui.mounted.take()
         {
@@ -152,9 +155,21 @@ impl State {
 }
 
 impl ChromeController {
-    /// Hands queued requests to the coordinator. Call only when the state is not
+    /// Does the work queued while the state was borrowed: hands requests to the
+    /// coordinator, runs commands chosen in the command bar, and starts the
+    /// command bar's background lookups. Call only when the state is not
     /// borrowed, since the coordinator calls straight back into this window.
     pub(crate) fn flush_requests(&self) {
+        self.send_requests();
+        let commands = self.with_state(|s| std::mem::take(&mut s.deferred));
+        for command in commands.unwrap_or_default() {
+            self.perform(command);
+        }
+        self.feed_command();
+        self.show_rename_prompt();
+    }
+
+    fn send_requests(&self) {
         let Some((hook, requests)) = self.with_state(|s| {
             (
                 s.link.as_ref().map(|l| l.hook.clone()),

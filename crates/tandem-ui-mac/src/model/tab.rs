@@ -58,6 +58,8 @@ pub struct Tab {
     pub favicon: Option<Arc<[u8]>>,
     /// Sound playing in the tab, and whether it is muted.
     pub audio: TabAudio,
+    /// Pinned tabs only: the page it was pinned on. "Back to pinned page" returns here.
+    pub pinned_url: Option<String>,
 }
 
 impl Tab {
@@ -72,7 +74,17 @@ impl Tab {
             agent: None,
             favicon: None,
             audio: TabAudio::default(),
+            pinned_url: None,
         }
+    }
+
+    /// True for a pinned tab that has navigated away from the page it was pinned on.
+    /// A changed fragment or trailing slash still counts as the same page.
+    #[must_use]
+    pub fn left_pinned_page(&self) -> bool {
+        self.pinned_url
+            .as_deref()
+            .is_some_and(|pinned| !same_page(pinned, &self.url))
     }
 
     /// True when the tab has no real page yet: no URL or `about:blank`.
@@ -135,4 +147,37 @@ pub(super) fn host_of(url: &str) -> Option<String> {
     url::Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
+}
+
+/// True when two URLs name the same page, ignoring the fragment and a trailing slash.
+pub(super) fn same_page(a: &str, b: &str) -> bool {
+    fn key(url: &str) -> &str {
+        let url = url.split('#').next().unwrap_or(url);
+        url.strip_suffix('/').unwrap_or(url)
+    }
+    key(a) == key(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_page_ignores_fragment_and_trailing_slash() {
+        assert!(same_page("https://a.test/", "https://a.test"));
+        assert!(same_page("https://a.test/x#top", "https://a.test/x"));
+        assert!(!same_page("https://a.test/x", "https://a.test/y"));
+    }
+
+    #[test]
+    fn only_pinned_tabs_leave_their_page() {
+        let mut t = Tab::new("https://mail.test/inbox", "Inbox");
+        assert!(!t.left_pinned_page());
+        t.pinned_url = Some("https://mail.test/inbox".into());
+        assert!(!t.left_pinned_page());
+        t.url = "https://mail.test/inbox#msg".into();
+        assert!(!t.left_pinned_page());
+        t.url = "https://mail.test/settings".into();
+        assert!(t.left_pinned_page());
+    }
 }

@@ -1,0 +1,405 @@
+//! The context menus of a tab row, an Essentials tile and a folder header:
+//! which entries they show and what they do.
+//!
+//! The AppKit layer turns [`tab_menu`] and [`folder_menu`] into an `NSMenu`.
+//! Each entry carries its [`TabAction`] as an integer tag, as menu bar items
+//! carry a command.
+
+use tandem_core::TabId;
+
+use super::browser::{Browser, FolderId, Section};
+
+/// Something the tab menu can do to its tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TabAction {
+    /// Open a copy of the page below the tab.
+    Duplicate,
+    /// Move the tab to the space at this index.
+    MoveToSpace(usize),
+    /// Pin the tab.
+    Pin,
+    /// Unpin the tab.
+    Unpin,
+    /// Load the page the tab was pinned on.
+    BackToPinned,
+    /// Make the current page the pinned one.
+    ReplacePinned,
+    /// Close the unpinned tabs below this one.
+    CloseBelow,
+    /// Close every other unpinned tab in the space.
+    CloseOthers,
+    /// Close the tab. A pinned tab unloads.
+    Close,
+    /// Unpin and close a pinned tab, so it leaves the sidebar.
+    Remove,
+    /// Add the tab to the window's Essentials.
+    AddEssential,
+    /// Take the tab out of the Essentials, to the top of the space's tabs.
+    RemoveEssential,
+    /// Make a folder in the Pinned section holding this tab.
+    NewFolder,
+    /// Take a pinned tab out of its folder.
+    LeaveFolder,
+    /// Folder menu: rename the folder.
+    RenameFolder,
+    /// Folder menu: delete the folder, its tabs stay pinned.
+    DeleteFolderKeepTabs,
+    /// Folder menu: delete the folder and close its tabs.
+    DeleteFolderCloseTabs,
+}
+
+/// Lowest tag of a "Move to space" entry. The space index is added to it.
+const SPACE_TAG: isize = 100;
+
+impl TabAction {
+    /// Encodes the action as a menu item tag. Never zero, AppKit's default tag.
+    #[must_use]
+    pub fn tag(self) -> isize {
+        match self {
+            Self::Duplicate => 1,
+            Self::Pin => 2,
+            Self::Unpin => 3,
+            Self::BackToPinned => 4,
+            Self::ReplacePinned => 5,
+            Self::CloseBelow => 6,
+            Self::CloseOthers => 7,
+            Self::Close => 8,
+            Self::Remove => 9,
+            Self::AddEssential => 10,
+            Self::RemoveEssential => 11,
+            Self::NewFolder => 12,
+            Self::LeaveFolder => 13,
+            Self::RenameFolder => 20,
+            Self::DeleteFolderKeepTabs => 21,
+            Self::DeleteFolderCloseTabs => 22,
+            Self::MoveToSpace(i) => {
+                SPACE_TAG + isize::try_from(i).unwrap_or(isize::MAX - SPACE_TAG)
+            }
+        }
+    }
+
+    /// Decodes a menu item tag.
+    #[must_use]
+    pub fn from_tag(tag: isize) -> Option<Self> {
+        Some(match tag {
+            1 => Self::Duplicate,
+            2 => Self::Pin,
+            3 => Self::Unpin,
+            4 => Self::BackToPinned,
+            5 => Self::ReplacePinned,
+            6 => Self::CloseBelow,
+            7 => Self::CloseOthers,
+            8 => Self::Close,
+            9 => Self::Remove,
+            10 => Self::AddEssential,
+            11 => Self::RemoveEssential,
+            12 => Self::NewFolder,
+            13 => Self::LeaveFolder,
+            20 => Self::RenameFolder,
+            21 => Self::DeleteFolderKeepTabs,
+            22 => Self::DeleteFolderCloseTabs,
+            t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
+            _ => return None,
+        })
+    }
+}
+
+/// One line of the tab menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuEntry {
+    /// A clickable entry.
+    Item {
+        /// Title, sentence case.
+        title: String,
+        /// What it does.
+        action: TabAction,
+        /// False greys it out.
+        enabled: bool,
+    },
+    /// An entry that opens a submenu.
+    Submenu {
+        /// Title, sentence case.
+        title: String,
+        /// The submenu's entries.
+        entries: Vec<MenuEntry>,
+    },
+    /// A divider.
+    Separator,
+}
+
+fn item(title: &str, action: TabAction, enabled: bool) -> MenuEntry {
+    MenuEntry::Item {
+        title: title.to_owned(),
+        action,
+        enabled,
+    }
+}
+
+/// The menu for one tab row, or nothing for a tab this browser does not hold.
+///
+/// Pin entries are left out of agent tabs, which live in their own group, and
+/// bulk closes are left out of them too: those close your tabs, not the agent's.
+/// Agent tabs never become Essentials or join folders.
+#[must_use]
+pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
+    let (Some(t), Some(space_index)) = (browser.tab(tab), browser.space_index_of(tab)) else {
+        return Vec::new();
+    };
+    let Some((section, _)) = browser.position(tab) else {
+        return Vec::new();
+    };
+    let mut menu = vec![item("Duplicate tab", TabAction::Duplicate, true)];
+    if section.is_window_wide() {
+        let away = t.left_pinned_page();
+        menu.extend([
+            MenuEntry::Separator,
+            item("Remove from Essentials", TabAction::RemoveEssential, true),
+            item("Back to pinned page", TabAction::BackToPinned, away),
+            item(
+                "Replace pinned page with current",
+                TabAction::ReplacePinned,
+                away,
+            ),
+            MenuEntry::Separator,
+            item("Unload tab", TabAction::Close, true),
+        ]);
+        return menu;
+    }
+    let agent = section.holds_agents();
+
+    if browser.spaces().len() > 1 {
+        let entries = browser
+            .spaces()
+            .iter()
+            .enumerate()
+            .map(|(i, s)| item(s.name(), TabAction::MoveToSpace(i), i != space_index))
+            .collect();
+        menu.push(MenuEntry::Submenu {
+            title: "Move to space".to_owned(),
+            entries,
+        });
+    }
+
+    if !agent {
+        menu.push(MenuEntry::Separator);
+        if section == Section::Pinned {
+            menu.push(item("Unpin tab", TabAction::Unpin, true));
+            let away = t.left_pinned_page();
+            menu.push(item("Back to pinned page", TabAction::BackToPinned, away));
+            menu.push(item(
+                "Replace pinned page with current",
+                TabAction::ReplacePinned,
+                away,
+            ));
+        } else {
+            menu.push(item("Pin tab", TabAction::Pin, true));
+        }
+        let room = browser.can_add_essential(tab);
+        menu.push(item("Add to Essentials", TabAction::AddEssential, room));
+        menu.push(item("New folder with tab", TabAction::NewFolder, true));
+        let space = &browser.spaces()[space_index];
+        if space.folder_of(tab).is_some() {
+            menu.push(item("Remove from folder", TabAction::LeaveFolder, true));
+        }
+    }
+
+    menu.push(MenuEntry::Separator);
+    if !agent {
+        let below = !browser.tabs_below(tab).is_empty();
+        let others = !browser.other_tabs(tab).is_empty();
+        menu.push(item("Close tabs below", TabAction::CloseBelow, below));
+        menu.push(item("Close other tabs", TabAction::CloseOthers, others));
+    }
+    if section.keeps_tabs() {
+        menu.push(item("Unload tab", TabAction::Close, true));
+        menu.push(item("Remove pinned tab", TabAction::Remove, true));
+    } else {
+        menu.push(item("Close tab", TabAction::Close, true));
+    }
+    menu
+}
+
+/// The menu for a folder header, or nothing for a folder this browser does not hold.
+#[must_use]
+pub fn folder_menu(browser: &Browser, folder: FolderId) -> Vec<MenuEntry> {
+    if !browser.spaces().iter().any(|s| s.folder(folder).is_some()) {
+        return Vec::new();
+    }
+    vec![
+        item("Rename folder…", TabAction::RenameFolder, true),
+        MenuEntry::Separator,
+        MenuEntry::Submenu {
+            title: "Delete folder".to_owned(),
+            entries: vec![
+                item(
+                    "Keep its tabs pinned",
+                    TabAction::DeleteFolderKeepTabs,
+                    true,
+                ),
+                item("Close its tabs", TabAction::DeleteFolderCloseTabs, true),
+            ],
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn titles(menu: &[MenuEntry]) -> Vec<&str> {
+        menu.iter()
+            .filter_map(|e| match e {
+                MenuEntry::Item { title, .. } | MenuEntry::Submenu { title, .. } => {
+                    Some(title.as_str())
+                }
+                MenuEntry::Separator => None,
+            })
+            .collect()
+    }
+
+    fn enabled(menu: &[MenuEntry], action: TabAction) -> Option<bool> {
+        menu.iter().find_map(|e| match e {
+            MenuEntry::Item {
+                action: a, enabled, ..
+            } if *a == action => Some(*enabled),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn tags_round_trip() {
+        let all = [
+            TabAction::Duplicate,
+            TabAction::MoveToSpace(0),
+            TabAction::MoveToSpace(7),
+            TabAction::Pin,
+            TabAction::Unpin,
+            TabAction::BackToPinned,
+            TabAction::ReplacePinned,
+            TabAction::CloseBelow,
+            TabAction::CloseOthers,
+            TabAction::Close,
+            TabAction::Remove,
+            TabAction::AddEssential,
+            TabAction::RemoveEssential,
+            TabAction::NewFolder,
+            TabAction::LeaveFolder,
+            TabAction::RenameFolder,
+            TabAction::DeleteFolderKeepTabs,
+            TabAction::DeleteFolderCloseTabs,
+        ];
+        for action in all {
+            assert_ne!(action.tag(), 0);
+            assert_eq!(TabAction::from_tag(action.tag()), Some(action));
+        }
+        assert_eq!(TabAction::from_tag(0), None);
+        assert_eq!(TabAction::from_tag(-3), None);
+    }
+
+    #[test]
+    fn plain_tab_menu() {
+        let mut b = Browser::new("Home");
+        let a = b.open_tab("https://a.test/", "A");
+        let menu = tab_menu(&b, a);
+        assert_eq!(
+            titles(&menu),
+            [
+                "Duplicate tab",
+                "Pin tab",
+                "Add to Essentials",
+                "New folder with tab",
+                "Close tabs below",
+                "Close other tabs",
+                "Close tab"
+            ]
+        );
+        assert_eq!(enabled(&menu, TabAction::CloseBelow), Some(false));
+        b.open_tab("https://b.test/", "B");
+        assert_eq!(enabled(&tab_menu(&b, a), TabAction::CloseBelow), Some(true));
+    }
+
+    #[test]
+    fn pinned_tab_offers_its_pinned_page() {
+        let mut b = Browser::new("Home");
+        let mail = b.open_tab("https://mail.test/", "Mail");
+        b.set_pinned(mail, true).unwrap();
+        let menu = tab_menu(&b, mail);
+        assert!(titles(&menu).contains(&"Unpin tab"));
+        assert!(titles(&menu).contains(&"Unload tab"));
+        assert_eq!(enabled(&menu, TabAction::BackToPinned), Some(false));
+        b.set_url(mail, "https://mail.test/other").unwrap();
+        let menu = tab_menu(&b, mail);
+        assert_eq!(enabled(&menu, TabAction::BackToPinned), Some(true));
+        assert_eq!(enabled(&menu, TabAction::ReplacePinned), Some(true));
+    }
+
+    #[test]
+    fn agent_tabs_have_no_pin_or_bulk_close() {
+        let mut b = Browser::new("Home");
+        b.add_space("Work");
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        let menu = tab_menu(&b, agent);
+        assert_eq!(
+            titles(&menu),
+            ["Duplicate tab", "Move to space", "Close tab"]
+        );
+        let Some(MenuEntry::Submenu { entries, .. }) = menu.get(1) else {
+            panic!("move to space submenu");
+        };
+        assert_eq!(enabled(entries, TabAction::MoveToSpace(0)), Some(false));
+        assert_eq!(enabled(entries, TabAction::MoveToSpace(1)), Some(true));
+    }
+
+    #[test]
+    fn unknown_tab_has_no_menu() {
+        assert!(tab_menu(&Browser::default(), TabId::new()).is_empty());
+    }
+
+    #[test]
+    fn essential_tile_menu_offers_its_way_out_and_its_page() {
+        let mut b = Browser::new("Home");
+        b.add_space("Work");
+        let mail = b.open_tab("https://mail.test/", "Mail");
+        b.add_essential(mail, 0).unwrap();
+        let menu = tab_menu(&b, mail);
+        assert_eq!(
+            titles(&menu),
+            [
+                "Duplicate tab",
+                "Remove from Essentials",
+                "Back to pinned page",
+                "Replace pinned page with current",
+                "Unload tab"
+            ]
+        );
+        assert_eq!(enabled(&menu, TabAction::BackToPinned), Some(false));
+    }
+
+    #[test]
+    fn full_grid_greys_out_add_and_folders_offer_a_way_out() {
+        let mut b = Browser::new("Home");
+        for i in 0..crate::model::MAX_ESSENTIALS {
+            let t = b.open_tab(format!("https://e{i}.test/"), "");
+            b.add_essential(t, usize::MAX).unwrap();
+        }
+        let a = b.open_tab("https://a.test/", "A");
+        assert_eq!(
+            enabled(&tab_menu(&b, a), TabAction::AddEssential),
+            Some(false)
+        );
+        let f = b.new_folder(&[a], None).unwrap().unwrap();
+        let menu = tab_menu(&b, a);
+        assert_eq!(enabled(&menu, TabAction::LeaveFolder), Some(true));
+        let folder = folder_menu(&b, f);
+        assert_eq!(titles(&folder), ["Rename folder…", "Delete folder"]);
+        let Some(MenuEntry::Submenu { entries, .. }) = folder.get(2) else {
+            panic!("delete submenu");
+        };
+        assert_eq!(
+            enabled(entries, TabAction::DeleteFolderCloseTabs),
+            Some(true)
+        );
+        b.delete_folder(f, false);
+        assert!(folder_menu(&b, f).is_empty());
+    }
+}

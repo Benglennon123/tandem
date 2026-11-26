@@ -1,0 +1,150 @@
+//! The Essentials grid: square favicon tiles above every space.
+//!
+//! The model is `model::browser::essentials` and the geometry is
+//! `model::layout::essentials`. Tiles live in one view above the pages, so they
+//! hold still while spaces slide: every space shows the same tiles. A tile is
+//! yours, so it stays in ink: the active one gets an ink outline, and a tile
+//! that left its pinned page shows the return arrow in its corner.
+
+use super::*;
+use crate::model::layout::{ESSENTIAL_ICON, SpaceLayout, tile_marker};
+
+/// Views for one tile.
+pub(super) struct TileViews {
+    pub(super) root: Retained<Surface>,
+    badge: Retained<Surface>,
+    letter: Retained<NSTextField>,
+    favicon: (Retained<NSImageView>, ShownFavicon),
+    marker: Retained<NSImageView>,
+}
+
+fn build_tile(mtm: MainThreadMarker) -> TileViews {
+    let root = Surface::new(
+        mtm,
+        Fill::Tile {
+            selected: false,
+            hovered: false,
+        },
+        radius::ROW,
+    );
+    let badge = Surface::new(mtm, Fill::Badge, BADGE_RADIUS);
+    let letter = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink);
+    center_text(&letter);
+    place_label(&letter, 0.0, ESSENTIAL_ICON, ESSENTIAL_ICON);
+    badge.addSubview(&letter);
+    let favicon = NSImageView::initWithFrame(
+        NSImageView::alloc(mtm),
+        ns_rect(Rect::new(0.0, 0.0, ESSENTIAL_ICON, ESSENTIAL_ICON)),
+    );
+    favicon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+    favicon.setHidden(true);
+    badge.addSubview(&favicon);
+    root.addSubview(&badge);
+    let marker = symbol_view(
+        mtm,
+        "arrow.uturn.backward",
+        ICON_TINY,
+        Weight::Medium,
+        Color::Ink3,
+    );
+    marker.setToolTip(Some(&NSString::from_str("Back to pinned page")));
+    marker.setHidden(true);
+    root.addSubview(&marker);
+    TileViews {
+        root,
+        badge,
+        letter,
+        favicon: (favicon, RefCell::new(None)),
+        marker,
+    }
+}
+
+impl State {
+    /// Creates tiles for new Essentials and drops tiles for ones that left.
+    pub(super) fn sync_tiles(&mut self) {
+        let essentials = self.browser.essentials();
+        self.ui.tiles.retain(|id, tile| {
+            let keep = essentials.contains(id);
+            if !keep {
+                tile.root.removeFromSuperview();
+            }
+            keep
+        });
+        for id in essentials {
+            if !self.ui.tiles.contains_key(id) {
+                let tile = build_tile(self.mtm);
+                self.ui.essentials.addSubview(&tile.root);
+                self.ui.tiles.insert(*id, tile);
+            }
+        }
+    }
+
+    /// Favicons, stand-in letters and tooltips of every tile.
+    pub(super) fn update_tile_content(&self) {
+        for (id, tile) in &self.ui.tiles {
+            let Some(tab) = self.browser.tab(*id) else {
+                continue;
+            };
+            let (view, shown) = &tile.favicon;
+            let icon = show_favicon(view, shown, tab.favicon.as_ref());
+            tile.letter.setHidden(icon);
+            set_text(&tile.letter, &tab.badge().to_string());
+            tile.badge
+                .set_fill(if icon { Fill::Clear } else { Fill::Badge });
+            // Hover shows the title, as the brand asks of a tile with no text.
+            tile.root
+                .setToolTip(Some(&NSString::from_str(&tab.display_title())));
+        }
+    }
+
+    /// Selection, hover and the return marker of every tile.
+    pub(super) fn update_tile_fills(&self) {
+        let active = self.browser.active_space().active();
+        for (id, tile) in &self.ui.tiles {
+            let selected = active == Some(*id);
+            let hovered = self.hover == Some(SidebarHit::Item(SidebarItem::Essential(*id)));
+            tile.root.set_fill(Fill::Tile { selected, hovered });
+            // The active tile wears an ink outline. It is yours, so never the accent.
+            tile.root.set_outline(selected.then_some(Outline {
+                color: Color::Ink,
+                width: HAIRLINE,
+            }));
+            let away = self.browser.tab(*id).is_some_and(|t| t.left_pinned_page());
+            tile.marker.setHidden(!away);
+        }
+    }
+
+    /// Frames of the tiles and their insides. `dragged` keeps the tile under the
+    /// pointer where the drag put it.
+    pub(super) fn apply_tile_frames(&self, layout: &SpaceLayout, dragged: Option<SidebarItem>) {
+        for (id, tile) in &self.ui.tiles {
+            let item = SidebarItem::Essential(*id);
+            let Some(rect) = layout.rect_of(item) else {
+                continue;
+            };
+            if Some(item) != dragged {
+                tile.root.setFrame(ns_rect(rect));
+            }
+            let inset = ((rect.width - ESSENTIAL_ICON) / 2.0).round();
+            tile.badge.setFrame(ns_rect(Rect::new(
+                inset,
+                inset,
+                ESSENTIAL_ICON,
+                ESSENTIAL_ICON,
+            )));
+            let local = Rect::new(0.0, 0.0, rect.width, rect.height);
+            tile.marker.setFrame(ns_rect(tile_marker(local)));
+        }
+    }
+
+    /// The tile whose return marker lies under a sidebar point, if one shows there.
+    pub(super) fn tile_marker_hit(&self, layout: &SpaceLayout, x: f64, y: f64) -> Option<TabId> {
+        let (item, rect) = layout
+            .items
+            .iter()
+            .find(|(i, r)| i.is_tile() && r.contains(x, y))?;
+        let id = item.tab()?;
+        let away = self.browser.tab(id)?.left_pinned_page();
+        (away && tile_marker(*rect).contains(x, y)).then_some(id)
+    }
+}

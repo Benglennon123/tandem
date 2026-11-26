@@ -37,6 +37,17 @@ pub trait ContentSource {
     /// The tab's view was just mounted in the content area. Give it focus here.
     fn tab_shown(&mut self, _tab: TabId) {}
 
+    /// The tab's view left the content area: another tab is shown. Its page can
+    /// throttle until [`ContentSource::tab_shown`].
+    fn tab_hidden(&mut self, _tab: TabId) {}
+
+    /// The tab sat off screen too long. Drop its page but keep what is needed to
+    /// load it again: the chrome asks [`ContentSource::view_for_tab`] when it is next
+    /// shown.
+    fn tab_unloaded(&mut self, tab: TabId) {
+        self.tab_closed(tab);
+    }
+
     /// A command for the page itself: history, reload, zoom, print or DevTools.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}

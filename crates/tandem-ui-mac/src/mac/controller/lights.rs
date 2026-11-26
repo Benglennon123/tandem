@@ -78,8 +78,10 @@ impl State {
             let done_homes = homes.clone();
             let current = Rc::clone(&self.lights.generation);
             let done_buttons = buttons.clone();
+            // Leaving, so it eases in, as the sidebar does.
             animate_then(
                 duration,
+                Ease::In,
                 || {
                     for (b, home) in buttons.iter().zip(&homes) {
                         b.animator()

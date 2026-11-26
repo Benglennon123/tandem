@@ -17,3 +17,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0009](0009-pinned-tabs-are-the-bookmarks.md) | Pinned tabs are the bookmarks, history lives in SQLite | Proposed |
 | [0010](0010-windows-and-private-windows.md) | Windows and private windows | Proposed |
 | [0011](0011-passwords-and-passkeys-through-the-system-manager.md) | Passwords and passkeys through the system manager | Proposed |
+| [0012](0012-pinned-tabs-keep-their-page-and-unload-on-close.md) | Pinned tabs keep their page and unload on close | Proposed |
+| [0013](0013-essentials-and-folders.md) | Essentials and folders | Proposed |

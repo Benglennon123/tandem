@@ -37,7 +37,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
-| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine and import records so far. |
+| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records and idle tab unloading. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari and Chrome into `<profile>/import/`. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
@@ -147,20 +147,59 @@ Observers that need layout, such as `IntersectionObserver`, accept calls but nev
 
 The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it.
 
-- `model::saved::SavedSession` is the file's shape: spaces, pinned tabs and tabs with URL and title, order, the active tab and space, folded sections, compact mode, sidebar width and typed URLs. It has a `version` field.
+- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which pinned tab sits in which, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It has a `version` field, now 3. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, and version 2 files, which have no Essentials or folders. A bump adds a step there and a test.
 - `store::SessionStore` writes it on a background thread. A change is written after 500 ms without changes, or at most 3 s after it was made. The shell flushes it once the run loop ends.
 - On launch only the active tab loads. Other tabs load the first time they are shown.
 - Agent tabs are not saved. See [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md).
+
+## Tabs in the sidebar
+
+`tandem-ui-mac::model::browser` holds a window's spaces and tabs as plain data, one file per job: `arrange`, `closing`, `essentials`, `folders`, `pinned`, `recent` and `page`. Section rules live on `Section`: which one holds agent tabs, which keeps its tabs on close, which can be cleared, which belongs to the window rather than a space. A new section answers the same questions.
+
+- Essentials are the window's grid of tiles above every space, up to 12. They keep their page and unload on close like pinned tabs. Showing one makes it the space's active tab without leaving the grid or the space. Agent tabs never join. See [ADR 0013](adr/0013-essentials-and-folders.md).
+- Folders are named, collapsible groups in a space's Pinned section, one level deep. The pinned list stays the one order of pinned tabs. A folder names some of them, and `model::folder::tidy` keeps its tabs together after every change. A folder goes away with its last tab. A folded folder still shows its active tab.
+- Ctrl+Tab and Ctrl+Shift+Tab walk the space's tabs in most recently used order. Each space keeps its own order, and an Essential shown in a space joins that space's order. A cycle steps through a snapshot and only reorders when Control comes up, which the app-local event monitor reports.
+- Cmd+1..9 and Cmd+Opt+Down and Up go in sidebar order, `Browser::sidebar_order`: Essentials first, left to right, then pinned, tabs and agents. Cmd+9 is the last of them.
+- Dragging a row shows an ink insertion line and moves the tab on release. `SpaceLayout::drop_target` picks the nearest gap a tab may land in: agent tabs only in the agent group, yours only outside it. Dropping between Pinned and Tabs pins or unpins. Dropping on a folder header or between its tabs puts the tab in the folder. Over the Essentials grid it picks the slot under the pointer and the line stands upright. With no Essentials yet, the space name takes the drop. Dropping on a space dot moves the tab to that space. Dropping outside the window moves it to another window.
+- A tile drags both ways: within the grid it reorders, among the rows it leaves the grid. A folder header drags its folder between top level entries, `SpaceLayout::folder_drop_target`. A press on a folder header that never moves folds it.
+- The Essentials tiles live in one view above the space pages, so they hold still while spaces slide. Each space's layout reserves the same room for them.
+- "Clear" on the Tabs header closes every unpinned tab of yours in the space. Agent tabs stay. Bulk closes, from Clear or the tab menu, go on the closed stack as one batch, so one "Reopen closed tab" brings them all back.
+- Pinned tabs remember their pinned page. Closing one unloads it in place. See [ADR 0012](adr/0012-pinned-tabs-keep-their-page-and-unload-on-close.md).
+- The tab menu, from a right click or Control click, comes from `model::tab_menu`, and so does the folder menu. A middle click closes a row. Cmd+Shift+D duplicates. Renaming a folder asks with a native sheet.
+- Closing your tab shows the next of your tabs, never an agent's unless nothing else is left.
 
 ## History
 
 `tandem-history` keeps every committed top-level navigation of a visible tab in `<profile>/history.sqlite`. See [ADR 0009](adr/0009-pinned-tabs-are-the-bookmarks.md).
 
 - `model::history::HistoryLink` records a visit when a tab's page reports a new URL, and the title when it arrives. Only `http`, `https` and `file` pages are kept.
+- Writes go through `HistoryWriter`, one thread every window shares, so the main thread never waits on SQLite. Clearing waits for queued writes first.
 - Each page row holds the URL, title, human and agent visit counts, and the last visit and visitor. Each visit row holds its time and visitor.
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
+
+## Command bar
+
+The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::CommandBar` holds its state as plain data. `mac::controller::command` draws it.
+
+- Typing never waits. The bar ranks at once from what it holds: open tabs, typed URLs, actions, and the history rows of the last lookup, matched again against the new input.
+- History is read on a worker thread. The bar asks with `take_history_lookup`, and `history_arrived` takes the answer. An answer for an old input is dropped.
+- Rows keep their order by kind: the lead, then matches, then the typed search, then suggestions. Rows that arrive later fill in below. A row the human picked with the arrow keys stays picked.
+- Live search suggestions come from the engine's OpenSearch suggest URL, `SearchEngine::suggest_url`. Google, DuckDuckGo and Bing have one. Kagi and custom engines do not. The fetch waits 90 ms for typing to settle, gives up after 1.5 s, and drops a stale answer. There are none in private windows, for input that looks like an address, or when "Show search suggestions" is off in settings.
+- Inline completion: when the best match is a page whose host starts with the input, the rest of the host is filled in and selected. Return opens that host, or switches to the tab it came from. A delete key removes the completion. Only pages the human visited complete.
+- Actions: typing a command name, such as "pin tab" or "new private window", offers it with its shortcut. Choosing it runs the same `Command` as the menu item. Actions rank below a strong tab or page match, and lead over a search only when the input starts the name.
+- ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
+
+`mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
+
+## Idle tabs
+
+A human tab off screen for 30 minutes gives its Chromium browser back. Its row keeps the title, favicon and URL, and selecting it loads the URL again. See [performance](performance.md).
+
+- `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
+- The shell checks every window once a minute.
+- `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
 
 ## Windows
 

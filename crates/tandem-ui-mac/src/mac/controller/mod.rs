@@ -12,13 +12,23 @@
 //! - `class`: the Objective-C class, its delegates and the event handler glue.
 //! - `events`: routes view events to the part that owns them.
 //! - `ui`: the window and shared views, built once.
-//! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer, drag and swipe.
+//! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer and swipe.
+//! - `essentials`: the grid of Essentials tiles above every space.
+//! - `folders`: folder rows in the Pinned section, and the rename prompt.
+//! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
+//!   and dragging a tile or a folder.
+//! - `tab_menu`: the tab row's context menu and the tab actions it runs.
+//! - `pinned_marker`: the way back on a pinned tab that left its pinned page.
+//! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
 //! - `toolbar`: toolbar buttons and the address bar.
 //! - `pill`: the control pill over an agent's page.
-//! - `command`: the command bar.
+//! - `command`: the command bar. `command_feed`: its history rows, suggestions
+//!   and inline completion, which arrive from other threads.
+//! - `toast`: brief confirmations, such as a copied link.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
+//! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -27,21 +37,30 @@
 mod audio;
 mod class;
 mod command;
+mod command_feed;
 mod downloads;
+mod essentials;
 mod events;
 mod find;
+mod folders;
 mod fullscreen;
 mod history;
 mod lights;
 mod multi;
 mod pill;
+mod pinned_marker;
+mod recent;
 mod rows;
 mod session;
 mod sidebar;
 mod sidebar_input;
+mod tab_drag;
+mod tab_menu;
 mod takeover;
+mod toast;
 mod toolbar;
 mod ui;
+mod unload;
 mod updates;
 
 pub(crate) use self::class::ChromeController;
@@ -51,7 +70,7 @@ pub(crate) use self::multi::WindowLink;
 use self::pill::*;
 use self::rows::*;
 use self::sidebar::*;
-use self::sidebar_input::*;
+use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
 use self::ui::*;
@@ -59,6 +78,7 @@ use self::ui::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
@@ -78,9 +98,10 @@ use tandem_core::{Control, TabId};
 use super::content::ContentSource;
 use super::style::{
     self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, animate,
-    animate_then, breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol,
-    symbol_view, text_width,
+    animate_eased, animate_then, breathe, center_text, color, font, label, ns_rect, place_label,
+    set_text, symbol, symbol_view, text_width,
 };
+use super::timing::Timed;
 use super::views::{
     EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
 };
@@ -93,6 +114,7 @@ use crate::model::layout::{
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
+use crate::tokens::motion::Ease;
 use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
 
 /// Model plus views. Lives in the controller's `RefCell`.
@@ -106,6 +128,8 @@ pub(crate) struct State {
     hover: Option<SidebarHit>,
     chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
+    /// The tab row's context menu.
+    menu: tab_menu::TabMenu,
     swipe: Option<f64>,
     shown_space: usize,
     quit_on_close: bool,
@@ -117,10 +141,17 @@ pub(crate) struct State {
     fullscreen: Option<fullscreen::Fullscreen>,
     /// The window's traffic lights, which slide with the sidebar.
     lights: lights::Lights,
+    /// Whether the sidebar showed after the last render, to pick the curve.
+    sidebar_shown: bool,
+    /// When loaded tabs left the screen, for idle unloading.
+    idle: crate::model::IdleTabs,
     /// Set when the window belongs to a multi-window coordinator.
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
     requests: Vec<super::windows::WindowRequest>,
+    /// Commands chosen in the command bar, run once the state is free.
+    deferred: Vec<Command>,
+    toast: toast::Toast,
     ui: Ui,
 }
 
@@ -142,6 +173,12 @@ impl State {
 
     pub(crate) fn perform(&mut self, command: Command) {
         tracing::debug!(?command, "chrome command");
+        // From the key press to the bar on screen.
+        let _timed = matches!(
+            command,
+            Command::NewTab | Command::EditUrl | Command::ShowHistory
+        )
+        .then(|| Timed::start("command bar open"));
         let active = self.browser.active_tab().map(|t| t.id);
         let duration = match command {
             Command::NewTab => {
@@ -175,8 +212,25 @@ impl State {
                 self.browser.cycle_tab(false);
                 0.0
             }
-            Command::TogglePin => {
+            Command::RecentTab | Command::RecentTabForward => {
+                self.browser.cycle_recent(command == Command::RecentTab);
+                0.0
+            }
+            Command::DuplicateTab => {
                 if let Some(tab) = active {
+                    self.tab_action(tab, crate::model::tab_menu::TabAction::Duplicate);
+                }
+                ROWS_DURATION
+            }
+            Command::ToggleEssential => {
+                if let Some(tab) = active {
+                    let _ = self.browser.toggle_essential(tab);
+                }
+                ROWS_DURATION
+            }
+            Command::TogglePin => {
+                // An Essential stays in the grid. "Remove from Essentials" takes it out.
+                if let Some(tab) = active.filter(|t| !self.browser.is_essential(*t)) {
                     let pinned = self
                         .browser
                         .active_space()
@@ -222,6 +276,10 @@ impl State {
                 self.request_window(command);
                 return;
             }
+            Command::CopyUrl => {
+                self.copy_url();
+                return;
+            }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());
@@ -234,13 +292,22 @@ impl State {
         self.render(duration);
     }
 
+    /// Closes a tab as the human does. A pinned tab stays and only drops its page.
     fn close_tab(&mut self, tab: TabId) {
-        if self.browser.close(tab).is_ok() {
-            self.tab_views.remove(&tab);
-            self.content.tab_closed(tab);
-            if self.hover == Some(SidebarHit::Close(tab)) {
-                self.hover = None;
-            }
+        if let Ok(outcome) = self.browser.close_tab(tab) {
+            tracing::debug!(%tab, ?outcome, "tab closed by you");
+            self.drop_page(tab);
+        }
+    }
+
+    /// Lets go of a tab's page view and tells the content source, after the tab
+    /// closed or unloaded. Showing it again asks for a new view.
+    fn drop_page(&mut self, tab: TabId) {
+        self.tab_views.remove(&tab);
+        self.idle.forget(tab);
+        self.content.tab_closed(tab);
+        if self.hover == Some(SidebarHit::Close(tab)) {
+            self.hover = None;
         }
     }
 
@@ -251,6 +318,9 @@ impl State {
             duration,
             "render"
         );
+        let active = self.browser.active_tab().map(|t| t.id);
+        let switching = self.ui.mounted.as_ref().map(|m| m.0) != active;
+        let _timed = Timed::start(if switching { "tab switch" } else { "render" });
         let reduce = style::reduce_motion();
         let space_changed = self.shown_space != self.browser.active_space_index();
         let duration = match (reduce, space_changed) {
@@ -269,6 +339,7 @@ impl State {
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
+        let sidebar_timed = Timed::start("sidebar sync");
         self.sync_pages(&chrome);
         self.mount_active_tab();
         self.update_rows();
@@ -276,9 +347,14 @@ impl State {
         self.update_fills();
         self.update_toolbar();
         self.sync_shelf();
+        drop(sidebar_timed);
 
+        // Ease in when the sidebar goes away, ease out when it comes or stays.
+        let visible = self.sidebar.is_visible();
+        let ease = Ease::for_change(self.sidebar_shown, visible);
+        self.sidebar_shown = visible;
         let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
-        animate(duration, || self.apply_frames(&chrome, &top));
+        animate_eased(duration, ease, || self.apply_frames(&chrome, &top));
         if reduce && space_changed {
             // Reduce Motion: no slide. Fade the new space in instead.
             if let Some(page) = self.active_page_view() {
@@ -301,8 +377,13 @@ impl State {
         if self.ui.mounted.as_ref().map(|m| m.0) == want {
             return;
         }
-        if let Some((_, view)) = self.ui.mounted.take() {
+        if let Some((old, view)) = self.ui.mounted.take() {
             view.removeFromSuperview();
+            // Tell the old page it is off screen, so Chromium throttles it.
+            self.content.tab_hidden(old);
+            if self.tab_views.contains_key(&old) {
+                self.idle.hidden(old, Instant::now());
+            }
         }
         self.ui.empty.setHidden(active.is_some());
         let Some(tab) = active else { return };
@@ -320,6 +401,7 @@ impl State {
         );
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
+        self.idle.shown(tab.id);
         self.content.tab_shown(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }

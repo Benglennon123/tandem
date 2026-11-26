@@ -25,6 +25,8 @@ pub(super) struct CommandViews {
     pub(super) results: Retained<EventView>,
     pub(super) rows: Vec<ResultViews>,
     pub(super) shown: bool,
+    /// The inline completion the field shows after the typed text, selected.
+    pub(super) completion: String,
 }
 
 impl State {
@@ -44,6 +46,8 @@ impl State {
                     self.content.navigate(t);
                 }
             }
+            // Runs once the state is free, the same way the menu item does.
+            CommandOutcome::Run(command) => self.deferred.push(command),
         }
     }
 
@@ -67,6 +71,11 @@ impl State {
             // Cmd+Delete removes the highlighted page from history.
             self.command.remove_selected(&self.browser);
         } else {
+            if is_delete(selector) {
+                // The text view deletes next. That edit must not complete inline,
+                // so a delete removes a completion instead of bringing it back.
+                self.command.note_deletion();
+            }
             return false;
         }
         self.render(0.0);
@@ -164,6 +173,7 @@ impl State {
 
         if opening {
             cv.shown = true;
+            cv.completion.clear();
             cv.field
                 .setPlaceholderString(Some(&NSString::from_str(self.command.placeholder())));
             cv.field
@@ -178,7 +188,22 @@ impl State {
             // SAFETY: selectText: accepts a nil sender.
             unsafe { cv.field.selectText(None) };
         }
+        self.sync_autofill();
     }
+}
+
+/// True for the text view commands that delete text.
+fn is_delete(selector: Sel) -> bool {
+    [
+        sel!(deleteBackward:),
+        sel!(deleteForward:),
+        sel!(deleteWordBackward:),
+        sel!(deleteWordForward:),
+        sel!(deleteToBeginningOfLine:),
+        sel!(deleteToEndOfLine:),
+        sel!(deleteBackwardByDecomposingPreviousCharacter:),
+    ]
+    .contains(&selector)
 }
 
 pub(super) fn build_command(
@@ -275,5 +300,6 @@ pub(super) fn build_command(
         results,
         rows,
         shown: false,
+        completion: String::new(),
     }
 }

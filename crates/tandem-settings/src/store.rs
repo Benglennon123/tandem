@@ -193,6 +193,8 @@ mod tests {
         let store = SettingsStore::open(d.path());
         assert_eq!(store.get().search.engine, SearchEngine::Bing);
         assert_eq!(store.get().version, VERSION);
+        // Older files have no suggestions field. Suggestions start on.
+        assert!(store.get().search.suggestions);
     }
 
     #[test]

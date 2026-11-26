@@ -8,7 +8,8 @@ use objc2::{
     AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
 };
 use objc2_app_kit::{
-    NSEvent, NSEventPhase, NSResponder, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSEvent, NSEventModifierFlags, NSEventPhase, NSResponder, NSTrackingArea,
+    NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 
@@ -42,6 +43,10 @@ pub(crate) enum Pointer {
     Moved,
     /// Left the view.
     Exited,
+    /// Right button pressed, or the left with Control held: asks for a context menu.
+    Secondary,
+    /// Middle button released over the view.
+    Middle,
 }
 
 /// Phase of a trackpad scroll.
@@ -130,10 +135,33 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
+            // Control click is the Mac's right click.
+            if event.modifierFlags().contains(NSEventModifierFlags::Control)
+                && self.pointer(event, Pointer::Secondary)
+            {
+                return;
+            }
             if !self.pointer(event, Pointer::Down)
                 && let Some(window) = self.window()
             {
                 window.performWindowDragWithEvent(event);
+            }
+        }
+
+        #[unsafe(method(rightMouseDown:))]
+        fn right_mouse_down(&self, event: &NSEvent) {
+            if !self.pointer(event, Pointer::Secondary) {
+                // SAFETY: passes the event on to NSView's own rightMouseDown:.
+                let () = unsafe { msg_send![super(self), rightMouseDown: event] };
+            }
+        }
+
+        #[unsafe(method(otherMouseUp:))]
+        fn other_mouse_up(&self, event: &NSEvent) {
+            // Button 2 is the middle button. Others, such as back and forward, pass on.
+            if event.buttonNumber() != 2 || !self.pointer(event, Pointer::Middle) {
+                // SAFETY: passes the event on to NSView's own otherMouseUp:.
+                let () = unsafe { msg_send![super(self), otherMouseUp: event] };
             }
         }
 

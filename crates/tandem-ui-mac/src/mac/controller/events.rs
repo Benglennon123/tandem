@@ -30,7 +30,9 @@ impl State {
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
                 self.sidebar_swipe(dx, dy, phase)
             }
-            (Source::Results, ViewEvent::Pointer { kind, y, .. }) => {
+            (Source::Results, ViewEvent::Pointer { kind, y, .. })
+                if !matches!(kind, Pointer::Secondary | Pointer::Middle) =>
+            {
                 let row = ((y - COMMAND_LIST_PAD) / COMMAND_ROW_HEIGHT).floor();
                 if row >= 0.0 {
                     // Bounded by the check above and the result count below.

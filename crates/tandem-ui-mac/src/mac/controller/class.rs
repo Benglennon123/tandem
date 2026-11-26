@@ -24,6 +24,15 @@ define_class!(
             }
         }
 
+        #[unsafe(method(performTabAction:))]
+        fn perform_tab_action(&self, sender: Option<&NSMenuItem>) {
+            let action = sender.and_then(|s| crate::model::tab_menu::TabAction::from_tag(s.tag()));
+            if let Some(action) = action {
+                self.with_state(|s| s.menu_action(action));
+                self.flush_requests();
+            }
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
@@ -43,16 +52,15 @@ define_class!(
     unsafe impl NSControlTextEditingDelegate for ChromeController {
         #[unsafe(method(controlTextDidChange:))]
         fn text_did_change(&self, _notification: &NSNotification) {
-            self.with_state(|s| {
-                let query = s.ui.command.field.stringValue().to_string();
-                s.command.set_query(query, &s.browser);
-                s.render(0.0);
-            });
+            self.with_state(State::command_text_changed);
+            self.flush_requests();
         }
 
         #[unsafe(method(control:textView:doCommandBySelector:))]
         fn do_command(&self, _control: &NSControl, _view: &NSTextView, selector: Sel) -> bool {
-            self.with_state(|s| s.command_key(selector)).unwrap_or(false)
+            let handled = self.with_state(|s| s.command_key(selector)).unwrap_or(false);
+            self.flush_requests();
+            handled
         }
     }
 
@@ -107,6 +115,7 @@ impl ChromeController {
         let ui = build_ui(mtm, &this);
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let toast = toast::Toast::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -118,6 +127,7 @@ impl ChromeController {
             hover: None,
             chrome_hover: None,
             drag: None,
+            menu: tab_menu::TabMenu::default(),
             swipe: None,
             shown_space,
             quit_on_close: false,
@@ -127,8 +137,12 @@ impl ChromeController {
             downloads,
             fullscreen: None,
             lights: lights::Lights::default(),
+            sidebar_shown: true,
+            idle: crate::model::IdleTabs::default(),
             link: None,
             requests: Vec::new(),
+            deferred: Vec::new(),
+            toast,
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -168,6 +182,7 @@ pub(super) fn handler(controller: &ChromeController) -> Handler {
             .with_state(|s| s.handle(source, event))
             .unwrap_or(false);
         controller.flush_requests();
+        controller.show_tab_menu();
         handled
     })
 }

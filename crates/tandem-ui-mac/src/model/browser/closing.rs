@@ -1,0 +1,359 @@
+//! Closing tabs, alone or in bulk, reopening them, and moving them between windows.
+//!
+//! Closed tabs go on a stack in batches. One close is a batch of one. "Clear",
+//! "Close other tabs" and "Close tabs below" close a batch of many, so one
+//! "Reopen closed tab" brings them all back where they were.
+
+use tandem_core::TabId;
+
+use super::super::folder::Folder;
+use super::{Browser, FolderId, MAX_ESSENTIALS, Section, SpaceId, Tab};
+use crate::UiMacError;
+
+/// Most close batches kept for reopening.
+const CLOSED_LIMIT: usize = 64;
+
+/// A closed tab and where it was, for reopening.
+#[derive(Debug, Clone)]
+pub(super) struct ClosedTab {
+    tab: Tab,
+    space: SpaceId,
+    section: Section,
+    index: usize,
+    /// The folder it sat in, so reopening puts it back, making the folder again
+    /// if it went away.
+    folder: Option<(FolderId, String)>,
+}
+
+/// Tabs closed together, in the order they were closed.
+pub(super) type ClosedBatch = Vec<ClosedTab>;
+
+/// What closing a tab did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseOutcome {
+    /// The tab is gone. Reopen closed tab brings it back.
+    Removed,
+    /// The tab was pinned, so it stays in the sidebar, back on its pinned page,
+    /// with its page dropped until it is shown again.
+    Unloaded,
+}
+
+impl Browser {
+    /// The tab to show once `tab` stops showing in the space at `index`: the one
+    /// below it in sidebar order, Essentials first, or the one above when it was
+    /// last. A human tab hands over to another human tab when there is one, so an
+    /// agent's tab never comes forward just because yours went away.
+    pub(super) fn successor(&self, index: usize, tab: TabId) -> Option<TabId> {
+        let is_agent = |t: TabId| self.tabs.get(&t).is_some_and(|t| t.agent.is_some());
+        let kind = is_agent(tab);
+        let ordered: Vec<TabId> = self
+            .essentials
+            .iter()
+            .copied()
+            .chain(self.spaces.get(index)?.ordered())
+            .collect();
+        let pos = ordered.iter().position(|t| *t == tab)?;
+        let same = |t: &&TabId| is_agent(**t) == kind;
+        let below = ordered[pos + 1..].iter().find(same);
+        let above = ordered[..pos].iter().rev().find(same);
+        let any = ordered.iter().find(|t| **t != tab);
+        below.or(above).or(any).copied()
+    }
+
+    /// Closes a tab as the human does: a pinned tab unloads and stays, any other
+    /// tab is removed. See [`CloseOutcome`].
+    pub fn close_tab(&mut self, tab: TabId) -> Result<CloseOutcome, UiMacError> {
+        let (section, _) = self.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        if section.keeps_tabs() {
+            self.unload(tab)?;
+            Ok(CloseOutcome::Unloaded)
+        } else {
+            self.close(tab)?;
+            Ok(CloseOutcome::Removed)
+        }
+    }
+
+    /// Removes a tab from the sidebar, whatever its section. The tab below it becomes
+    /// active, or the one above if it was last.
+    pub fn close(&mut self, tab: TabId) -> Result<(), UiMacError> {
+        let closed = self.take_out(tab)?;
+        self.push_closed(vec![closed]);
+        tracing::debug!(%tab, "tab closed");
+        Ok(())
+    }
+
+    /// Removes several tabs as one batch, skipping unknown ones. Returns the tabs closed.
+    pub fn close_many(&mut self, tabs: &[TabId]) -> Vec<TabId> {
+        let batch: ClosedBatch = tabs.iter().filter_map(|t| self.take_out(*t).ok()).collect();
+        let ids = batch.iter().map(|c| c.tab.id).collect();
+        tracing::debug!(count = batch.len(), "tabs closed together");
+        self.push_closed(batch);
+        ids
+    }
+
+    fn push_closed(&mut self, batch: ClosedBatch) {
+        if batch.is_empty() {
+            return;
+        }
+        self.closed.push(batch);
+        if self.closed.len() > CLOSED_LIMIT {
+            self.closed.remove(0);
+        }
+    }
+
+    /// The tabs "Clear" closes: every tab in the clearable sections of the active space.
+    #[must_use]
+    pub fn clearable_tabs(&self) -> Vec<TabId> {
+        let space = self.active_space();
+        Section::ALL
+            .into_iter()
+            .filter(|s| s.clearable())
+            .flat_map(|s| space.section(s).iter().copied())
+            .collect()
+    }
+
+    /// The tabs "Close tabs below" closes: clearable tabs after `tab` in sidebar order.
+    /// Pinned and agent tabs are never among them.
+    #[must_use]
+    pub fn tabs_below(&self, tab: TabId) -> Vec<TabId> {
+        let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
+            return Vec::new();
+        };
+        let after: Vec<TabId> = space.ordered().skip_while(|t| *t != tab).skip(1).collect();
+        after
+            .into_iter()
+            .filter(|t| space.position(*t).is_some_and(|(s, _)| s.clearable()))
+            .collect()
+    }
+
+    /// The tabs "Close other tabs" closes: every clearable tab in `tab`'s space but it.
+    #[must_use]
+    pub fn other_tabs(&self, tab: TabId) -> Vec<TabId> {
+        let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
+            return Vec::new();
+        };
+        Section::ALL
+            .into_iter()
+            .filter(|s| s.clearable())
+            .flat_map(|s| space.section(s).iter().copied())
+            .filter(|t| *t != tab)
+            .collect()
+    }
+
+    /// Takes a tab out of its space or the Essentials, fixes the active tab, and
+    /// returns what reopening needs.
+    fn take_out(&mut self, tab: TabId) -> Result<ClosedTab, UiMacError> {
+        let index = self
+            .space_index_of(tab)
+            .ok_or(UiMacError::UnknownTab(tab))?;
+        let folder = self.spaces[index]
+            .folder_of(tab)
+            .and_then(|f| self.spaces[index].folder(f))
+            .map(|f| (f.id, f.name.clone()));
+        let (section, slot) = if let Some(slot) = self.essentials.iter().position(|t| *t == tab) {
+            self.release(tab, None);
+            self.essentials.remove(slot);
+            (Section::Essentials, slot)
+        } else {
+            self.leave_space(index, tab)?
+        };
+        let data = self.tabs.remove(&tab).ok_or(UiMacError::UnknownTab(tab))?;
+        Ok(ClosedTab {
+            tab: data,
+            space: self.spaces[index].id,
+            section,
+            index: slot,
+            folder,
+        })
+    }
+
+    /// Removes a tab from the space at `index`. If it was showing, the next tab
+    /// shows, see [`Browser::successor`].
+    pub(super) fn leave_space(
+        &mut self,
+        index: usize,
+        tab: TabId,
+    ) -> Result<(Section, usize), UiMacError> {
+        let next = self.successor(index, tab);
+        let space = &mut self.spaces[index];
+        let at = space.remove(tab).ok_or(UiMacError::UnknownTab(tab))?;
+        space.forget(tab);
+        if space.active == Some(tab) {
+            space.set_active(next);
+        }
+        Ok(at)
+    }
+
+    /// Lets go of an Essential in every space but `keep`: a space showing it shows
+    /// its next tab, and it leaves the recent lists. Call before it leaves the grid.
+    pub(super) fn release(&mut self, tab: TabId, keep: Option<usize>) {
+        for index in 0..self.spaces.len() {
+            if Some(index) == keep {
+                continue;
+            }
+            if self.spaces[index].active == Some(tab) {
+                let next = self.successor(index, tab);
+                self.spaces[index].set_active(next);
+            }
+            self.spaces[index].forget(tab);
+        }
+    }
+
+    /// Takes a tab out of this window, to move it to another. Unlike [`Browser::close`],
+    /// the tab cannot be reopened here. The neighbour below becomes active, as on close.
+    pub fn detach(&mut self, tab: TabId) -> Result<Tab, UiMacError> {
+        let closed = self.take_out(tab)?;
+        tracing::debug!(%tab, "tab detached");
+        Ok(closed.tab)
+    }
+
+    /// Adds a tab moved in from another window to the active space and shows it.
+    /// Agent tabs join the agent group, others the end of the tab group.
+    pub fn attach(&mut self, tab: Tab) -> TabId {
+        let id = tab.id;
+        let section = if tab.agent.is_some() {
+            Section::Agents
+        } else {
+            Section::Tabs
+        };
+        self.list_mut(self.active_space, section).push(id);
+        let space = &mut self.spaces[self.active_space];
+        space.set_collapsed(section, false);
+        space.set_active(Some(id));
+        self.tabs.insert(id, tab);
+        self.placed(id, section);
+        tracing::debug!(%id, "tab attached");
+        id
+    }
+
+    /// Number of closes that can be undone. A bulk close counts once.
+    #[must_use]
+    pub fn closed_count(&self) -> usize {
+        self.closed.len()
+    }
+
+    /// Reopens the most recent close where its tabs were, and shows the first tab
+    /// it closed. Returns that tab.
+    pub fn reopen_closed(&mut self) -> Option<TabId> {
+        let batch = self.closed.pop()?;
+        let mut shown = None;
+        // Put tabs back in reverse order, so every saved index is valid again.
+        for closed in batch.into_iter().rev() {
+            let index = self.space_index(closed.space).unwrap_or(self.active_space);
+            let id = closed.tab.id;
+            let full = self.essentials.len() >= MAX_ESSENTIALS;
+            let section = match closed.section {
+                Section::Essentials if full => Section::Tabs,
+                s => s,
+            };
+            let list = self.list_mut(index, section);
+            let at = closed.index.min(list.len());
+            list.insert(at, id);
+            self.tabs.insert(id, closed.tab);
+            self.placed(id, section);
+            if let (Section::Pinned, Some((folder, name))) = (section, closed.folder) {
+                let space = &mut self.spaces[index];
+                match space.folder_mut(folder) {
+                    Some(f) => f.tabs.push(id),
+                    None => space.folders.push(Folder::new(folder, name, vec![id])),
+                }
+                space.tidy_folders();
+            }
+            shown = Some((index, id));
+        }
+        let (index, id) = shown?;
+        self.spaces[index].set_active(Some(id));
+        self.active_space = index;
+        Some(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn browser_with(n: usize) -> (Browser, Vec<TabId>) {
+        let mut b = Browser::default();
+        let ids = (0..n)
+            .map(|i| b.open_tab(format!("https://site{i}.test/"), format!("Site {i}")))
+            .collect();
+        (b, ids)
+    }
+
+    #[test]
+    fn clear_closes_only_unpinned_human_tabs_and_reopens_as_one() {
+        let (mut b, ids) = browser_with(3);
+        b.set_pinned(ids[0], true).unwrap();
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        let clear = b.clearable_tabs();
+        assert_eq!(clear, vec![ids[1], ids[2]]);
+        assert_eq!(b.close_many(&clear), clear);
+        assert_eq!(b.active_space().pinned(), &[ids[0]]);
+        assert!(b.active_space().tabs().is_empty());
+        assert_eq!(b.active_space().section(Section::Agents), &[agent]);
+        assert_eq!(b.active_tab().map(|t| t.id), Some(ids[0]));
+        assert_eq!(b.closed_count(), 1);
+
+        assert_eq!(b.reopen_closed(), Some(ids[1]));
+        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2]]);
+        assert_eq!(b.closed_count(), 0);
+    }
+
+    #[test]
+    fn close_below_and_others_skip_pinned_and_agent_tabs() {
+        let (mut b, ids) = browser_with(4);
+        b.set_pinned(ids[0], true).unwrap();
+        b.open_agent_tab("claude", "https://a.test/", "");
+        assert_eq!(b.tabs_below(ids[1]), vec![ids[2], ids[3]]);
+        assert_eq!(b.tabs_below(ids[0]), vec![ids[1], ids[2], ids[3]]);
+        assert!(b.tabs_below(ids[3]).is_empty());
+        assert_eq!(b.other_tabs(ids[2]), vec![ids[1], ids[3]]);
+        assert_eq!(b.other_tabs(ids[0]), vec![ids[1], ids[2], ids[3]]);
+        assert!(b.tabs_below(TabId::new()).is_empty());
+    }
+
+    #[test]
+    fn closing_a_pinned_tab_unloads_it_in_place() {
+        let (mut b, ids) = browser_with(2);
+        b.set_pinned(ids[0], true).unwrap();
+        b.activate(ids[0]).unwrap();
+        b.set_url(ids[0], "https://elsewhere.test/").unwrap();
+        assert_eq!(b.close_tab(ids[0]), Ok(CloseOutcome::Unloaded));
+        assert_eq!(b.active_space().pinned(), &[ids[0]]);
+        assert_eq!(b.active_tab().map(|t| t.id), Some(ids[1]));
+        let t = b.tab(ids[0]).unwrap();
+        assert_eq!(t.url, "https://site0.test/");
+        assert!(!t.left_pinned_page());
+        assert_eq!(b.closed_count(), 0);
+
+        assert_eq!(b.close_tab(ids[1]), Ok(CloseOutcome::Removed));
+        assert_eq!(b.closed_count(), 1);
+    }
+
+    #[test]
+    fn reopened_pinned_tab_keeps_its_pinned_page() {
+        let (mut b, ids) = browser_with(1);
+        b.set_pinned(ids[0], true).unwrap();
+        b.set_url(ids[0], "https://elsewhere.test/").unwrap();
+        b.close(ids[0]).unwrap();
+        b.reopen_closed();
+        let t = b.tab(ids[0]).unwrap();
+        assert_eq!(t.pinned_url.as_deref(), Some("https://site0.test/"));
+        assert!(t.left_pinned_page());
+    }
+
+    #[test]
+    fn your_closed_tab_hands_over_to_your_tabs_not_an_agents() {
+        let (mut b, ids) = browser_with(2);
+        let agent = b.open_agent_tab("claude", "https://a.test/", "");
+        b.activate(ids[1]).unwrap();
+        b.close(ids[1]).unwrap();
+        assert_eq!(b.active_tab().map(|t| t.id), Some(ids[0]));
+        b.close(ids[0]).unwrap();
+        assert_eq!(
+            b.active_tab().map(|t| t.id),
+            Some(agent),
+            "nothing else left"
+        );
+    }
+}
