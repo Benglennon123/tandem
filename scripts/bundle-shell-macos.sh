@@ -48,6 +48,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 write_plist() {
   local ui_element=""
   local browser=""
+  local usage=""
   if [[ "$4" == 1 ]]; then
     ui_element="  <key>LSUIElement</key><string>1</string>"
   else
@@ -73,6 +74,13 @@ write_plist() {
   </array>
 BROWSER
 )"
+    # macOS shows these when a site you allowed first uses the device. Without them
+    # the system refuses access outright.
+    usage="  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>A site you allow can use your microphone.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>A site you allow can capture audio while you share your screen.</string>
+  <key>NSLocationUsageDescription</key><string>A site you allow can know your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>A site you allow can know your location.</string>"
   fi
   cat > "$1" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -94,6 +102,7 @@ BROWSER
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 $ui_element
 $browser
+$usage
 </dict>
 </plist>
 PLIST

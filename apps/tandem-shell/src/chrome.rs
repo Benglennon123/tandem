@@ -205,7 +205,10 @@ impl ContentSource for CefContent {
 
     fn tab_shown(&mut self, tab: TabId) {
         if let Some(page) = self.pages.get(&tab) {
-            page.focus();
+            // A dialog or permission prompt waiting on this tab takes focus first.
+            if !crate::prompts::focus(page.id()) {
+                page.focus();
+            }
         }
     }
 

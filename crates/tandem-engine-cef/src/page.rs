@@ -54,6 +54,9 @@ pub(crate) struct PageShared {
     error: Mutex<Option<String>>,
     /// Flips to true when the browser closes.
     closed: watch::Sender<bool>,
+    /// The agent driving this page, named on its prompts.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    owner: Arc<Mutex<Option<tandem_engine::PageOwner>>>,
 }
 
 impl PageShared {
@@ -65,6 +68,7 @@ impl PageShared {
             started: AtomicBool::new(false),
             error: Mutex::new(None),
             closed: watch::channel(false).0,
+            owner: Arc::default(),
         })
     }
 
@@ -133,6 +137,11 @@ impl PageHandle {
         }
     }
 
+    /// Sets the agent driving this page.
+    pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
+        *lock(&self.shared.owner) = Some(owner);
+    }
+
     /// Resolves once the browser has closed.
     pub(crate) async fn closed(&self) {
         let mut rx = self.shared.closed.subscribe();
@@ -195,7 +204,7 @@ wrap_task! {
     impl Task {
         fn execute(&self) {
             let mut client = PageClient::new(self.shared.clone());
-            let mut view_delegate = PageBrowserViewDelegate::new();
+            let mut view_delegate = crate::page_window::PageBrowserViewDelegate::new();
             let browser_view = browser_view_create(
                 Some(&mut client),
                 Some(&CefString::from("about:blank")),
@@ -210,7 +219,7 @@ wrap_task! {
                 lock(&self.shared.created).take();
                 return;
             }
-            let mut window_delegate = PageWindowDelegate::new(RefCell::new(browser_view));
+            let mut window_delegate = crate::page_window::PageWindowDelegate::new(RefCell::new(browser_view));
             window_create_top_level(Some(&mut window_delegate));
         }
     }
@@ -270,71 +279,6 @@ wrap_task! {
     }
 }
 
-wrap_window_delegate! {
-    struct PageWindowDelegate {
-        browser_view: RefCell<Option<BrowserView>>,
-    }
-
-    impl ViewDelegate {
-        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size {
-                width: 1280,
-                height: 800,
-            }
-        }
-    }
-
-    impl PanelDelegate {}
-
-    impl WindowDelegate {
-        fn on_window_created(&self, window: Option<&mut Window>) {
-            let browser_view = self.browser_view.borrow();
-            let (Some(window), Some(browser_view)) = (window, browser_view.as_ref()) else {
-                return;
-            };
-            let mut view = View::from(browser_view);
-            window.add_child_view(Some(&mut view));
-            window.set_title(Some(&CefString::from("tandem")));
-            window.show();
-            // Launched from a terminal, macOS leaves new windows behind the caller.
-            window.activate();
-        }
-
-        fn on_window_destroyed(&self, _window: Option<&mut Window>) {
-            *self.browser_view.borrow_mut() = None;
-        }
-
-        fn can_close(&self, _window: Option<&mut Window>) -> i32 {
-            // Let the page run its unload handlers first.
-            let browser = self.browser_view.borrow().as_ref().and_then(BrowserView::browser);
-            match browser.and_then(|b| b.host()) {
-                Some(host) => host.try_close_browser(),
-                None => 1,
-            }
-        }
-    }
-}
-
-wrap_browser_view_delegate! {
-    struct PageBrowserViewDelegate {}
-
-    impl ViewDelegate {}
-
-    impl BrowserViewDelegate {
-        fn on_popup_browser_view_created(
-            &self,
-            _browser_view: Option<&mut BrowserView>,
-            popup_browser_view: Option<&mut BrowserView>,
-            _is_devtools: i32,
-        ) -> i32 {
-            // Give popups their own window, like a normal browser.
-            let mut delegate = PageWindowDelegate::new(RefCell::new(popup_browser_view.cloned()));
-            window_create_top_level(Some(&mut delegate));
-            1
-        }
-    }
-}
-
 wrap_client! {
     struct PageClient {
         shared: Arc<PageShared>,
@@ -351,6 +295,27 @@ wrap_client! {
 
         fn load_handler(&self) -> Option<LoadHandler> {
             Some(PageLoadHandler::new(self.shared.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
+            Some(crate::prompts::dialog_handler(self.shared.owner.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn permission_handler(&self) -> Option<PermissionHandler> {
+            Some(crate::prompts::permission_handler(self.shared.owner.clone()))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
         }
     }
 }

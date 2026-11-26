@@ -9,6 +9,8 @@
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do. The broker
 //!   treats that as a signal to escalate, not as a failure.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use tandem_core::{AxTree, EngineKind, SessionId};
 use url::Url;
@@ -48,6 +50,38 @@ impl EngineError {
     }
 }
 
+/// A page's report that it needs the human, or no longer does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Attention {
+    /// The page shows a dialog or permission prompt only the human may answer.
+    Needed {
+        /// One short line saying why, for the agent and the chrome.
+        reason: String,
+    },
+    /// The human answered, or the prompt went away.
+    Resolved,
+}
+
+/// Receives [`Attention`] reports. Engines may call it from any thread.
+pub type AttentionHook = Arc<dyn Fn(Attention) + Send + Sync>;
+
+/// The agent driving a page. The broker hands it to the page when the tab opens.
+#[derive(Clone)]
+pub struct PageOwner {
+    /// The agent's name, shown to the human on prompts from this page.
+    pub agent: String,
+    /// Pauses the agent while the human answers a prompt.
+    pub attention: AttentionHook,
+}
+
+impl std::fmt::Debug for PageOwner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PageOwner")
+            .field("agent", &self.agent)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A factory for pages. One instance per engine, shared by the broker.
 #[async_trait]
 pub trait EngineBackend: Send + Sync {
@@ -75,4 +109,9 @@ pub trait Page: Send + Sync {
 
     /// Types text into the node with this accessibility reference.
     async fn type_text(&mut self, node_ref: u64, text: &str) -> Result<(), EngineError>;
+
+    /// Tells the page which agent drives it. Engines that can show dialogs or
+    /// permission prompts name the agent on them and report [`Attention`] while the
+    /// human answers. Others ignore it.
+    fn set_owner(&mut self, _owner: PageOwner) {}
 }

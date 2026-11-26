@@ -142,6 +142,12 @@ impl EmbeddedBrowser {
         Some(Self { browser })
     }
 
+    /// CEF's ID for this browser, as [`crate::prompts::Prompt::browser`] reports it.
+    #[must_use]
+    pub fn id(&self) -> i32 {
+        self.browser.identifier()
+    }
+
     /// Loads a URL in the main frame.
     pub fn load(&self, url: &str) {
         if let Some(frame) = self.browser.main_frame() {

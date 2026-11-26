@@ -25,7 +25,11 @@ mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod notifications;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod page_tools;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 
@@ -79,6 +83,7 @@ fn run() -> anyhow::Result<()> {
         let attach = reporter.clone();
         agents::start(engine, mcp_socket, move |broker| attach.attach(broker));
         // CEF calls this on its UI thread, which is the main thread on macOS.
+        prompts::install();
         if let Err(error) =
             chrome::open(given.as_ref().map(url::Url::as_str), DEFAULT_URL, reporter)
         {
