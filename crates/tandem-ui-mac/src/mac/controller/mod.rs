@@ -417,7 +417,9 @@ impl State {
         ui.card.set_radius(chrome.content_radius);
         let inner = Rect::new(0.0, 0.0, chrome.content.width, chrome.content.height);
         ui.clip.setFrame(ns_rect(inner));
-        ui.clip.set_radius(chrome.content_radius);
+        let ring = layout::corner_ring(inner.width, inner.height, chrome.content_radius);
+        ui.corners.setFrame(ns_rect(ring.frame));
+        ui.corners.set_radius(ring.radius);
         self.apply_sidebar_frames(chrome);
         self.apply_toolbar_frames(top);
     }
