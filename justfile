@@ -53,7 +53,9 @@ bundle-shell *ARGS:
     scripts/bundle-shell-macos.sh {{ARGS}}
 
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
-connect CLIENT: bundle-shell
+# Builds the bundle only if it is missing, so it never replaces a running app.
+connect CLIENT:
+    @test -x target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp || scripts/bundle-shell-macos.sh
     target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp setup {{CLIENT}}
 
 # Build the shell bundle and open a window on a URL (default https://example.com).

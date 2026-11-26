@@ -39,7 +39,11 @@ Load a real page in the agent engine, run its JS through V8, return an accessibi
 
 Setting up a new Mac: see [docs/setup.md](docs/setup.md).
 
-Needs stable Rust. [just](https://github.com/casey/just) is optional.
+Needs stable Rust and [just](https://github.com/casey/just). The `just` recipes for the workspace are plain `cargo` commands you can run by hand. The shell recipes are not: the justfile sets `CEF_PATH`, and `scripts/bundle-shell-macos.sh` stops with `set CEF_PATH` without it. To run the script directly, set it yourself:
+
+```sh
+CEF_PATH="$HOME/.local/share/cef" scripts/bundle-shell-macos.sh
+```
 
 ```sh
 just ci          # fmt check, clippy, tests
@@ -91,4 +95,4 @@ just shell https://news.ycombinator.com
 just check-cef                # clippy with CEF linked
 ```
 
-The first build downloads the CEF binary distribution (about 150 MB compressed) to `CEF_PATH`, which defaults to `~/.local/share/cef`. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Links that open a new window open a new tab instead. Dev builds use Chromium's mock keychain, so macOS does not ask for the keychain password on each rebuild. Close the window or press Cmd+Q to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
+The first build downloads the CEF binary distribution (about 135 MB) to `CEF_PATH`, which defaults to `~/.local/share/cef`, and unpacks it there. The archive stays next to the unpacked copy, so CEF takes about 500 MB on disk. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Links that open a new window open a new tab instead. Dev builds use Chromium's mock keychain, so macOS does not ask for the keychain password on each rebuild. Close the window or press Cmd+Q to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
