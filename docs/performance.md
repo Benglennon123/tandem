@@ -16,6 +16,31 @@ Run the app with `RUST_LOG=info,tandem::perf=debug`. Each of these logs `elapsed
 
 Anything over one 60 Hz frame (16.7 ms) logs at `info` as `slow frame`, so it shows without the debug filter.
 
+### Scrolling
+
+Every scroll event passes through the browser process's main thread on its way to Chromium. `sendEvent:` times each one:
+
+- `lag_us`: from the moment macOS stamped the event to the moment the app began to dispatch it. High lag means the main thread was busy.
+- `dispatch_us`: how long dispatching took, Chromium's handler included.
+
+One `what=scroll` line per gesture logs at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow scroll event`.
+
+### Chromium switches
+
+`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default.
+
+```sh
+TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
+  RUST_LOG=info,tandem::perf=debug \
+  target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell
+```
+
+`--show-fps-counter` draws Chromium's frame rate meter over the page, which shows the refresh rate and dropped frames while you scroll.
+
+### Release builds
+
+`just bundle-shell` builds the `dev` profile, so the chrome's Rust code runs unoptimized. `just bundle-shell --release` builds an optimized bundle. Chromium itself is the prebuilt CEF framework in both, so scrolling inside the page does not depend on the profile. Use a release bundle when timing the chrome.
+
 ## Findings
 
 Audit of November 2026.
@@ -44,6 +69,17 @@ Audit of November 2026.
 ### Idle tabs
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
+
+### Scrolling
+
+Audit of November 2026, after reports that scrolling stuttered next to Zen on the same Mac.
+
+- Visible tabs render windowed. Each page is a native child `NSView` with Chromium's own compositor layers, not off-screen rendering, so `windowless_frame_rate` and a software paint path do not apply.
+- No tandem code runs per scroll frame. The app's `sendEvent:` only checks for Cmd+W. The input monitor for takeover and Ctrl+Tab skips scroll and pointer moves. The pointer tracking for peek does nothing outside compact mode, and nothing while the pointer is still. There are no timers besides the idle tab check once a minute. The `scroll` timing above now measures this directly.
+- The cause: the page sat inside a layer that clipped its sublayers to a 14 pt rounded corner (`masksToBounds` with a `cornerRadius`). Core Animation cannot clip sublayers to a rounded shape in place. It draws the whole subtree to an off-screen buffer and masks it, every frame, for the full page at Retina size. It also keeps the window server from showing Chromium's surface directly. While scrolling, every frame is new, so this cost lands on every frame and shows up as dropped frames, worst at 120 Hz.
+- The fix: the page is clipped to a plain rectangle, which the GPU does for free, and a ring in the backdrop's color rounds its corners from above. The ring is a layer border, so it has no backing store and covers only the corners. It lets every click and scroll through. See `model::layout::corners`.
+- Not yet measured on screen. The off-screen pass happens in the window server, so tandem's own timing cannot see it. Compare with `--show-fps-counter` on the same page before and after, and record the numbers here.
+- Chromium's own scrolling is untouched. Threaded scrolling, GPU compositing and smooth scrolling keep their defaults. The only switch tandem sets is `use-mock-keychain`. Smooth wheel scrolling follows the macOS setting, as in Chrome. Trackpad momentum comes from macOS.
 
 ### CEF
 

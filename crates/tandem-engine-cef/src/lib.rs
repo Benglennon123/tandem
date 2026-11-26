@@ -58,7 +58,11 @@ pub mod private;
 pub mod prompts;
 #[cfg(feature = "cef")]
 pub mod runtime;
+pub mod scroll_timing;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod scroll_watch;
 pub mod site;
+pub mod switches;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
 
