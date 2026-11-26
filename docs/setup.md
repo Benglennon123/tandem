@@ -10,7 +10,7 @@ How to get tandem building and running on another machine. tandem is Mac only.
 - Rust through rustup. The repo pins the stable channel in `rust-toolchain.toml`, so rustup picks it up on its own.
 - `just`, `cmake` and `ninja`. CEF needs the last two to build its wrapper.
 - `python3`. The bundle script uses it. macOS ships one with the command line tools.
-- About 2 GB of disk for CEF and around 10 GB for the build.
+- Disk space: about 500 MB for CEF, about 5 GB for a debug build with `just ci`, and more if you also build release.
 
 ```sh
 xcode-select --install
@@ -19,7 +19,9 @@ brew install just cmake ninja
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Open a new terminal after installing rustup so `cargo` is on your path.
+Open a new terminal after installing rustup so `cargo` is on your path, or run `. "$HOME/.cargo/env"` in the current one.
+
+`just` is required for the shell. The justfile sets `CEF_PATH`, which the bundle script needs.
 
 ## Get the code
 
@@ -42,9 +44,13 @@ just ci
 just shell
 ```
 
-The first run downloads CEF (around 500 MB) to `~/.local/share/cef` and builds it. That takes a while. Later runs are incremental. Set `CEF_PATH` to put CEF elsewhere.
+The first run downloads CEF (about 135 MB) to `~/.local/share/cef` and builds its wrapper. The archive stays next to the unpacked copy, so CEF takes about 500 MB on disk. That takes a while. Later runs are incremental. Set `CEF_PATH` to put CEF elsewhere.
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on `https://example.com`. Pass a URL to start somewhere else: `just shell https://github.com`.
+
+`just shell` runs in the foreground and holds the terminal until the app quits. Press Cmd+Q or close the window to quit.
+
+On first launch macOS asks whether `tandem-shell` and `tandem-shell Helper (Alerts)` may send notifications. Allow both if you want site notifications. You can change this later in System Settings, Notifications.
 
 To keep a copy outside the repo, build a release bundle and move it:
 
@@ -61,7 +67,9 @@ The bundle is unsigned. If macOS blocks it on first open, right click the app an
 just connect claude-code      # or claude-desktop, cursor, codex, print
 ```
 
-This points the agent tool at `tandem-mcp` inside `target/bundle`. If you copied the app to `/Applications`, run the copy's own setup instead:
+This points the agent tool at `tandem-mcp` inside `target/bundle`. It builds the bundle only if it is missing, so it never replaces an app that is running. Run `just bundle-shell` yourself to pick up new changes.
+
+The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, copy the app to `/Applications` and run the copy's own setup instead:
 
 ```sh
 /Applications/tandem-shell.app/Contents/MacOS/tandem-mcp setup claude-code
@@ -75,10 +83,13 @@ This points the agent tool at `tandem-mcp` inside `target/bundle`. If you copied
 
 ## Passkeys
 
-Passkeys need a signed bundle with an entitlement Apple grants per team. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off.
+Passkeys need a signed bundle with an entitlement Apple grants per team. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
 
 ```sh
-TANDEM_PASSKEYS_ENTITLED=1 TANDEM_SIGN_IDENTITY="Developer ID Application: ..." just bundle-shell
+TANDEM_PASSKEYS_ENTITLED=1 \
+  TANDEM_SIGN_IDENTITY="Developer ID Application: ..." \
+  TANDEM_PROVISIONING_PROFILE=path/to/profile.provisionprofile \
+  just bundle-shell
 ```
 
 ## Where your data lives
@@ -92,3 +103,4 @@ TANDEM_PASSKEYS_ENTITLED=1 TANDEM_SIGN_IDENTITY="Developer ID Application: ..." 
 - `no CEF framework under ...`: the CEF download did not finish. Delete `~/.local/share/cef` and run `just shell` again.
 - `cmake` or `ninja` not found: `brew install cmake ninja`.
 - Build fails after pulling: `cargo clean -p tandem-shell` and rebuild.
+- Agent cannot find `tandem-mcp` after `cargo clean`: run `just bundle-shell`, or point the agent at the `/Applications` copy.
