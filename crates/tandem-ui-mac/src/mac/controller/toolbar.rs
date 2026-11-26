@@ -19,6 +19,14 @@ pub(super) struct AddressViews {
 }
 
 impl State {
+    /// True while the window is in native fullscreen, where macOS hides the traffic lights.
+    pub(super) fn window_fullscreen(&self) -> bool {
+        self.ui
+            .window
+            .styleMask()
+            .contains(NSWindowStyleMask::FullScreen)
+    }
+
     /// Right edge and vertical centre of the traffic lights in sidebar coordinates.
     pub(super) fn traffic_lights(&self, chrome: &ChromeLayout) -> Option<(f64, f64)> {
         if !chrome.traffic_lights {
@@ -45,7 +53,12 @@ impl State {
     /// The toolbar and address bar geometry for the current window.
     pub(super) fn sidebar_chrome(&self) -> SidebarChrome {
         let bounds = self.ui.root.bounds().size;
-        let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
+        let chrome = layout::chrome_layout(
+            bounds.width,
+            bounds.height,
+            &self.sidebar,
+            self.window_fullscreen(),
+        );
         layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome))
     }
 

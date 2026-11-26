@@ -319,7 +319,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
         shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
         shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
-        shortcut(C::ToggleCompact, "s", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),
@@ -411,16 +411,26 @@ pub fn shortcuts() -> Vec<Shortcut> {
 /// Extra key equivalents for commands that already have a menu item.
 ///
 /// The menu keeps these as hidden items, so the key works without a second
-/// visible entry. ⌘+ zooms in as well as ⌘=, as in every Mac browser.
+/// visible entry. ⌘+ zooms in as well as ⌘=, as in every Mac browser. ⌘S still
+/// toggles the sidebar, as it did before ⌘B.
 #[must_use]
 pub fn alternate_shortcuts() -> Vec<Shortcut> {
-    vec![shortcut(
-        Command::ZoomIn,
-        "+",
-        Modifiers::CMD,
-        "Zoom in",
-        MenuGroup::View,
-    )]
+    vec![
+        shortcut(
+            Command::ZoomIn,
+            "+",
+            Modifiers::CMD,
+            "Zoom in",
+            MenuGroup::View,
+        ),
+        shortcut(
+            Command::ToggleCompact,
+            "s",
+            Modifiers::CMD,
+            "Toggle Sidebar",
+            MenuGroup::View,
+        ),
+    ]
 }
 
 /// Finds the command bound to a key and modifiers.
@@ -467,6 +477,7 @@ mod tests {
             lookup("T", Modifiers::CMD_SHIFT),
             Some(Command::ReopenClosedTab)
         );
+        assert_eq!(lookup("b", Modifiers::CMD), Some(Command::ToggleCompact));
         assert_eq!(lookup("s", Modifiers::CMD), Some(Command::ToggleCompact));
         assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::NextTab));
         assert_eq!(lookup("3", Modifiers::CMD), Some(Command::SelectTab(3)));
