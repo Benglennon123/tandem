@@ -30,6 +30,9 @@ define_class!(
     impl TandemApplication {
         #[unsafe(method(sendEvent:))]
         fn send_event(&self, event: &NSEvent) {
+            if crate::popup::handle_close_key(event) {
+                return;
+            }
             let was_sending = self.ivars().handling_send_event.get();
             self.ivars().handling_send_event.set(Bool::YES);
             // SAFETY: forwards to NSApplication's own sendEvent: with the same argument.
