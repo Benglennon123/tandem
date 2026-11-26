@@ -12,6 +12,7 @@ tandem-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tandem-settings.workspace = true
+tandem-history.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
@@ -27,7 +28,7 @@ objc2-foundation = { workspace = true, features = [
 ] }
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
-    "NSAccessibility", "NSActionCell", "NSAnimation", "NSAnimationContext", "NSAppearance",
+    "NSAccessibility", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
     "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem",

@@ -62,6 +62,10 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
+    /// Open the command bar on browsing history.
+    ShowHistory,
+    /// Ask how much history to clear, then clear it.
+    ClearBrowsingData,
 }
 
 impl Command {
@@ -116,6 +120,8 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
+            Self::ShowHistory => 20,
+            Self::ClearBrowsingData => 21,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -151,6 +157,8 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
+            20 => Self::ShowHistory,
+            21 => Self::ClearBrowsingData,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -231,6 +239,8 @@ pub enum MenuGroup {
     Spaces,
     /// The Developer submenu of the View menu.
     Developer,
+    /// History menu.
+    History,
 }
 
 /// The Tab key, as AppKit spells it in key equivalents.
@@ -238,6 +248,8 @@ pub const TAB_KEY: &str = "\t";
 
 /// The Escape key, as AppKit spells it in key equivalents.
 pub const ESCAPE_KEY: &str = "\u{1b}";
+/// The Delete key, as AppKit spells it in key equivalents.
+pub const DELETE_KEY: &str = "\u{8}";
 
 /// One shortcut and the menu item that carries it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -331,6 +343,14 @@ pub fn shortcuts() -> Vec<Shortcut> {
         ),
         shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
         shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
+        shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
+        shortcut(
+            C::ClearBrowsingData,
+            DELETE_KEY,
+            M::CMD_SHIFT,
+            "Clear Browsing Data…",
+            G::History,
+        ),
     ];
     for n in 1..=9u8 {
         let title = if n == 9 {
@@ -447,6 +467,11 @@ mod tests {
         assert_eq!(
             lookup(ESCAPE_KEY, Modifiers::NONE),
             Some(Command::CloseFind)
+        );
+        assert_eq!(lookup("y", Modifiers::CMD), Some(Command::ShowHistory));
+        assert_eq!(
+            lookup(DELETE_KEY, Modifiers::CMD_SHIFT),
+            Some(Command::ClearBrowsingData)
         );
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
