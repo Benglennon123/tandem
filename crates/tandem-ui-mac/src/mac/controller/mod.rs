@@ -30,6 +30,7 @@ mod downloads;
 mod events;
 mod find;
 mod fullscreen;
+mod history;
 mod pill;
 mod rows;
 mod session;
@@ -105,6 +106,7 @@ pub(crate) struct State {
     shown_space: usize,
     quit_on_close: bool,
     session: Option<crate::store::SessionStore>,
+    history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
@@ -190,6 +192,12 @@ impl State {
                 self.sidebar.toggle_compact();
                 COMPACT_DURATION
             }
+            Command::ShowHistory => {
+                self.command.open(CommandMode::History, &self.browser);
+                0.0
+            }
+            // The controller shows a sheet for this before it reaches the state.
+            Command::ClearBrowsingData => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
                     self.toggle_mute(tab);

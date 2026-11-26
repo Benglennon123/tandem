@@ -202,6 +202,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.flush_session());
     }
 
+    /// Records every committed navigation in `store` and offers it in the command bar.
+    pub fn record_history_to(&self, store: std::sync::Arc<tandem_history::HistoryStore>) {
+        self.controller.with_state(|s| s.attach_history(store));
+    }
+
     /// A copy of the current browser model.
     #[must_use]
     pub fn browser(&self) -> Option<Browser> {

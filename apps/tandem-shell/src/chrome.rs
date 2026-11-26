@@ -66,6 +66,10 @@ pub(crate) fn open(
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
+    match tandem_history::HistoryStore::open(&profile) {
+        Ok(history) => chrome.record_history_to(Arc::new(history)),
+        Err(error) => tracing::error!(%error, "history will not be recorded"),
+    }
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.show();

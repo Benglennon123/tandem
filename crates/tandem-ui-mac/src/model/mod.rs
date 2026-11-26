@@ -8,6 +8,8 @@ pub mod command;
 pub mod downloads;
 pub mod find;
 pub mod fuzzy;
+pub mod history;
+pub mod history_rows;
 pub mod input;
 pub mod keys;
 pub mod layout;
@@ -22,6 +24,7 @@ pub use browser::{AgentTab, Browser, NavState, Section, Space, SpaceId, Tab, Tab
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};
 pub use find::{FindCount, FindRequest, Finds, TabFind};
+pub use history::HistoryLink;
 pub use keys::{Command, Shortcut};
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};

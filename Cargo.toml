@@ -23,6 +23,7 @@ tandem-mcp = { path = "crates/tandem-mcp" }
 tandem-ui-mac = { path = "crates/tandem-ui-mac" }
 tandem-settings = { path = "crates/tandem-settings" }
 tandem-import = { path = "crates/tandem-import" }
+tandem-history = { path = "crates/tandem-history" }
 
 # Errors and logging.
 anyhow = "1.0.105"
