@@ -221,6 +221,24 @@ wrap_client! {
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
             Some(PopupLifeSpanHandler::new(self.events.clone(), self.requested))
         }
+        // Popups such as OAuth sign-in can open dialogs and ask for permissions too.
+        fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
+            Some(crate::prompts::dialog_handler(std::sync::Arc::default()))
+        }
+
+        fn permission_handler(&self) -> Option<PermissionHandler> {
+            Some(crate::prompts::permission_handler(std::sync::Arc::default()))
+        }
+
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
+        }
     }
 }
 
