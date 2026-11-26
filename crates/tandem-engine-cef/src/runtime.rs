@@ -124,13 +124,20 @@ pub fn run_browser(
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
         ..Default::default()
     };
-    if initialize(
-        Some(args.as_main_args()),
-        Some(&settings),
-        Some(&mut app),
-        std::ptr::null_mut(),
-    ) != 1
-    {
+    // On macOS `on_context_initialized` runs inside `initialize`, before the message
+    // loop exists, so the first window and its pages are built here. Nothing drains
+    // autorelease pools yet, and AppKit's autoreleased copies of `subviews` would
+    // keep every page view alive for good. CEF reports a page closed only when its
+    // view is freed, so those pages would never close.
+    let initialized = autoreleasepool(|| {
+        initialize(
+            Some(args.as_main_args()),
+            Some(&settings),
+            Some(&mut app),
+            std::ptr::null_mut(),
+        )
+    });
+    if initialized != 1 {
         return Err(CefError::Initialize);
     }
     page::set_running(true);
@@ -211,4 +218,16 @@ wrap_browser_process_handler! {
             }
         }
     }
+}
+
+/// Runs `f` inside an autorelease pool, drained when it returns.
+#[cfg(target_os = "macos")]
+fn autoreleasepool<R>(f: impl FnOnce() -> R) -> R {
+    objc2::rc::autoreleasepool(|_| f())
+}
+
+/// Runs `f`. Only macOS has autorelease pools.
+#[cfg(not(target_os = "macos"))]
+fn autoreleasepool<R>(f: impl FnOnce() -> R) -> R {
+    f()
 }
