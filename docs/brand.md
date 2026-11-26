@@ -144,6 +144,20 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
 
+## Tabs in the sidebar
+
+Tab handling is yours, so it stays in ink.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
+| `clear-width` | 44 pt | The "Clear" button at the right of the Tabs header |
+
+- A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.
+- "Clear" shows in `ink-2` in place of the tab count while the header is hovered, and turns `ink` under the pointer.
+- A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
+- The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
+
 ## Agents in the interface
 
 The core of tandem is showing who is in control. Every agent tab is in one of three states.

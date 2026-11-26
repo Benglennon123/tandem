@@ -75,9 +75,12 @@ just chrome --dark            # force dark mode (or --light)
 | --- | --- |
 | Cmd+T | Command bar: new tab, or switch to a matching tab |
 | Cmd+L | Command bar on the current URL |
-| Cmd+W, Cmd+Shift+T | Close tab, reopen closed tab |
-| Cmd+1..9, Ctrl+Tab | Go to tab, next tab |
-| Cmd+D | Pin or unpin tab |
+| Cmd+W, Cmd+Shift+T | Close tab, reopen closed tab. Closing a pinned tab unloads it. |
+| Cmd+1..9 | Go to tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Last used tab. Hold Control and press Tab again to go further back. |
+| Cmd+Opt+Down, Cmd+Opt+Up | Next or previous tab in sidebar order |
+| Cmd+D, Cmd+Shift+D | Pin or unpin tab, duplicate tab |
+| Right click, middle click a tab | Tab menu, close tab |
 | Ctrl+1..9, two-finger swipe on the sidebar | Switch space |
 | Cmd+B | Show or hide the sidebar (Cmd+S also works). Move the pointer to the left edge to peek the sidebar. |
 | Cmd+[, Cmd+], Cmd+R | Back, forward, reload |
