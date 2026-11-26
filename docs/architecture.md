@@ -129,6 +129,15 @@ The load returns `Unsupported`, so the broker can escalate, when the page:
 
 Observers that need layout, such as `IntersectionObserver`, accept calls but never fire.
 
+## Browser session
+
+The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it.
+
+- `model::saved::SavedSession` is the file's shape: spaces, pinned tabs and tabs with URL and title, order, the active tab and space, folded sections, compact mode, sidebar width and typed URLs. It has a `version` field.
+- `store::SessionStore` writes it on a background thread. A change is written after 500 ms without changes, or at most 3 s after it was made. The shell flushes it once the run loop ends.
+- On launch only the active tab loads. Other tabs load the first time they are shown.
+- Agent tabs are not saved. See [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md).
+
 ## Control states
 
 Each tab has one owner agent and one control state.

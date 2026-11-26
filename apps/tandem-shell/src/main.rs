@@ -2,7 +2,9 @@
 //!
 //! With the `cef` feature it starts Chromium and loads the URL given as the first
 //! argument (default <https://example.com>). On macOS that opens the native chrome
-//! (`tandem-ui-mac`) with a Chromium browser in each tab. Elsewhere it opens one plain
+//! (`tandem-ui-mac`) with a Chromium browser in each tab. The chrome restores the
+//! last session from the profile, and opens the URL in a new tab only when one is
+//! given. Elsewhere it opens one plain
 //! CEF window. The app quits when the window closes. On macOS run it from the app
 //! bundle built by `just shell`.
 //!
@@ -48,11 +50,11 @@ fn run() -> anyhow::Result<()> {
 
     // CEF passes its own `--switches` to the browser process. The URL is the first
     // argument that is not one of them.
-    let arg = std::env::args()
-        .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .unwrap_or_else(|| DEFAULT_URL.to_owned());
-    let url = url::Url::parse(&arg).with_context(|| format!("invalid url: {arg}"))?;
+    let arg = std::env::args().skip(1).find(|a| !a.starts_with('-'));
+    let given = arg
+        .as_deref()
+        .map(|a| url::Url::parse(a).with_context(|| format!("invalid url: {a}")))
+        .transpose()?;
 
     let socket = agents::socket_path();
     // Off macOS, CEF runs its subprocesses from this same executable with `--type=`.
@@ -73,12 +75,22 @@ fn run() -> anyhow::Result<()> {
         let attach = reporter.clone();
         agents::start(engine, mcp_socket, move |broker| attach.attach(broker));
         // CEF calls this on its UI thread, which is the main thread on macOS.
-        if let Err(error) = chrome::open(url.as_str(), reporter) {
+        if let Err(error) =
+            chrome::open(given.as_ref().map(url::Url::as_str), DEFAULT_URL, reporter)
+        {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
     });
 
+    #[cfg(target_os = "macos")]
+    chrome::flush_session();
+
+    #[cfg(not(target_os = "macos"))]
+    let url = match given {
+        Some(url) => url,
+        None => url::Url::parse(DEFAULT_URL).context("invalid default url")?,
+    };
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
         agents::start(engine.clone(), mcp_socket, |_| {});

@@ -27,7 +27,8 @@ use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
-use crate::model::{Browser, Command, FindCount, NavState};
+use crate::model::{Browser, Command, FindCount, NavState, Sidebar};
+use crate::store::SessionStore;
 
 /// The browser window and everything drawn around page content.
 ///
@@ -158,6 +159,18 @@ impl BrowserChrome {
             let appearance = name.and_then(NSAppearance::appearanceNamed);
             window.setAppearance(appearance.as_deref());
         }
+    }
+
+    /// Saves the session to `store` from now on, debounced, after every change.
+    /// Applies `sidebar`, as restored from the saved session.
+    pub fn save_session_to(&self, store: SessionStore, sidebar: Sidebar) {
+        self.controller
+            .with_state(|s| s.attach_session(store, sidebar));
+    }
+
+    /// Writes any pending session change now. Call before the app quits.
+    pub fn flush_session(&self) {
+        self.controller.with_state(|s| s.flush_session());
     }
 
     /// A copy of the current browser model.
