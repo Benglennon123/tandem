@@ -21,10 +21,10 @@ impl State {
                 }
                 true
             }
-            (Source::Sidebar, ViewEvent::Pointer { kind, x, y }) => {
-                self.sidebar_pointer(kind, x, y)
+            (Source::Sidebar, ViewEvent::Pointer { kind, x, y, clicks }) => {
+                self.sidebar_pointer(kind, x, y, clicks)
             }
-            (Source::Downloads, ViewEvent::Pointer { kind, x, y }) => {
+            (Source::Downloads, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.shelf_pointer(kind, x, y)
             }
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {

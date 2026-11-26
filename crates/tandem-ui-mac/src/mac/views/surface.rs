@@ -32,6 +32,15 @@ pub(crate) enum Fill {
         /// The pointer is over it.
         hovered: bool,
     },
+    /// An agent's tab row in the tray. Selected, it joins the page like any row.
+    TrayRow {
+        /// The row's tab is active.
+        selected: bool,
+        /// The pointer is over it.
+        hovered: bool,
+    },
+    /// The recessed panel that holds agent tabs.
+    Tray,
     /// A tile in the Essentials grid. Tinted at rest, so it reads as a tile.
     Tile {
         /// The tile's tab is active.
@@ -96,15 +105,25 @@ impl Fill {
                 selected: false,
                 hovered: false,
             }
+            | Self::TrayRow {
+                selected: false,
+                hovered: false,
+            }
             | Self::Result { selected: false }
             | Self::Tool { hovered: false } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
             Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
-            Self::Sheet | Self::Address { hovered: false } => Some((Color::Sheet, 1.0)),
+            // A selected row is cut from the page: the same sheet, joined to it.
+            Self::Sheet
+            | Self::Address { hovered: false }
+            | Self::Row { selected: true, .. }
+            | Self::TrayRow { selected: true, .. } => Some((Color::Sheet, 1.0)),
+            Self::Tray => Some((Color::Tray, 1.0)),
+            // Paper reads against the tray in both themes.
+            Self::TrayRow { hovered: true, .. } => Some((Color::Paper, 1.0)),
             // The same token CEF fills a page with before it paints.
             Self::Page => Some((crate::model::page::BACKGROUND, 1.0)),
-            Self::Row { selected: true, .. }
-            | Self::Result { selected: true }
+            Self::Result { selected: true }
             | Self::Tool { hovered: true }
             | Self::Address { hovered: true }
             | Self::Tile { selected: true, .. }

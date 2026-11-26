@@ -36,6 +36,10 @@ pub enum Command {
     NextSpace,
     /// Show the previous space.
     PreviousSpace,
+    /// Ask for a name, then add a space and show it.
+    NewSpace,
+    /// Ask for a new name for the space showing.
+    RenameSpace,
     /// Switch between the full sidebar and compact mode.
     ToggleCompact,
     /// Go back in the active tab's history.
@@ -143,6 +147,8 @@ impl Command {
             Self::NewPrivateWindow => 51,
             Self::CopyUrl => 25,
             Self::ToggleEssential => 26,
+            Self::NewSpace => 27,
+            Self::RenameSpace => 28,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -187,6 +193,8 @@ impl Command {
             51 => Self::NewPrivateWindow,
             25 => Self::CopyUrl,
             26 => Self::ToggleEssential,
+            27 => Self::NewSpace,
+            28 => Self::RenameSpace,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -416,6 +424,13 @@ pub fn shortcuts() -> Vec<Shortcut> {
             group: G::Tab,
         });
     }
+    all.push(shortcut(
+        C::NewSpace,
+        "n",
+        M::CTRL_SHIFT,
+        "New Space…",
+        G::Spaces,
+    ));
     all.push(shortcut(
         C::NextSpace,
         "]",
