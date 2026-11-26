@@ -381,7 +381,11 @@ impl SettingsWindow {
 
     /// Shows the first-run welcome and records that it was shown, so it does not
     /// come back on the next launch even if it is closed early.
+    /// Opening it again, from the menu, starts over in a fresh window.
     pub fn show_welcome(&self, hooks: WelcomeHooks) {
+        if let Some(old) = self.inner.welcome.borrow_mut().take() {
+            old.close();
+        }
         let cx = &self.inner.cx;
         cx.prefs.update(|s| s.welcome.shown = true);
         let welcome = welcome::Welcome::new(
