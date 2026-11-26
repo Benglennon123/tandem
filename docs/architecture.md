@@ -68,6 +68,10 @@ We ship one app. See [ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md).
 
 `tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` points an agent tool at the bundled `tandem-mcp`. `just connect <client>` builds the bundle and runs it.
 
+## Popups
+
+A page's `window.open` with window features opens a real CEF popup in a small native window above the opener. It keeps `window.opener`, so OAuth and payment popups can report back, and `window.close()` works. Links that ask for a new tab open as tabs. See [ADR 0006](adr/0006-script-popups-in-native-windows.md).
+
 ## Session state
 
 `tandem-session` holds one cookie jar per `SessionId`. Both engines share it, so a login in one is visible in the other.
