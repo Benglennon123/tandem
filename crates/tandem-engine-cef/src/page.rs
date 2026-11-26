@@ -189,7 +189,22 @@ pub(crate) fn close_all_browsers() {
             host.close_browser(0);
         }
     }
+    // A page can hold the quit forever: a leave prompt in a tab the human cannot
+    // see, or a view that never reports closed. Quit anyway after a short wait.
+    if !QUIT_DEADLINE.swap(true, Ordering::SeqCst) {
+        post_delayed_task(
+            ThreadId::UI,
+            Some(&mut QuitDeadlineTask::new()),
+            QUIT_GRACE_MS,
+        );
+    }
 }
+
+/// How long quitting waits for pages to report closed before it ends the loop anyway.
+const QUIT_GRACE_MS: i64 = 1500;
+
+/// Set once the quit deadline is scheduled, so a second quit does not add another.
+static QUIT_DEADLINE: AtomicBool = AtomicBool::new(false);
 
 /// Posts [`close_all_browsers`] to the UI thread. Safe from any thread.
 pub(crate) fn request_close_all() {
@@ -264,6 +279,20 @@ wrap_task! {
             let browser = BROWSERS.with(|b| b.borrow().get(&self.id).cloned());
             if let Some(host) = browser.and_then(|b| b.host()) {
                 host.close_browser(0);
+            }
+        }
+    }
+}
+
+wrap_task! {
+    struct QuitDeadlineTask;
+
+    impl Task {
+        fn execute(&self) {
+            if RUNNING.load(Ordering::SeqCst) {
+                let left = BROWSERS.with(|b| b.borrow().len());
+                tracing::warn!(left, "pages did not close in time. quitting anyway");
+                quit_message_loop();
             }
         }
     }
