@@ -32,9 +32,9 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | --- | --- |
 | `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
-| `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8, network, accessibility tree. No layout or paint. |
+| `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8 with DOM bindings, HTTP(S) fetch, accessibility tree. No layout or paint. |
 | `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. No accessibility tree or input yet. |
-| `tandem-session` | Cookie jar per session, with RFC 6265 rules and persistence to the profile. Storage later. |
+| `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
@@ -81,7 +81,53 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 - `cookie_header` returns the `Cookie` header for a URL. It matches domain and path, sends `Secure` cookies only over https, skips expired ones, and orders by path length, then creation time.
 - `SessionStore::open(profile)` loads saved jars and writes changes on a background thread. Each session is one versioned JSON file at `<profile>/cookies/<session-id>.json`. Session cookies are dropped on load. The default profile is `tandem_core::paths::default_profile_dir`.
 
+- `script_cookie` and `set_script_cookie` back `document.cookie`. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
+
 Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
+
+## Light engine
+
+One load in `tandem-engine-lite` runs these steps. The page changes only if every step succeeds.
+
+1. Fetch. `about:blank` and `data:` URLs load without the network. http and https go through `net::Fetcher`.
+2. Parse. html5ever writes into the lean DOM. Template contents stay on the document.
+3. Scripts. With the `v8` feature, the parser's classic scripts are fetched in order, then run on V8.
+4. The document is kept for `accessibility_tree`.
+
+### Network
+
+- reqwest does transport, TLS through rustls with the platform verifier, and gzip, deflate, Brotli and zstd.
+- Redirects are followed by hand, up to 20. Each hop reads cookies with `cookie_header` and stores each `Set-Cookie` with `set_cookie_header`. A fragment carries over a redirect that has none.
+- `Referer` follows `strict-origin-when-cross-origin`.
+- HTML charset: BOM, then the `Content-Type` charset, then a `<meta>` prescan of the first 1024 bytes, then UTF-8 if valid, else windows-1252.
+- HTML and XHTML parse as HTML. Plain text shows in a `pre`. HTTP error pages load like any page.
+- Bodies over 32 MB, redirect loops and connection failures return `Navigation`.
+
+### Scripts
+
+V8 isolates cannot move between threads, so each load runs its scripts on a thread of its own. The thread asks the async side to fetch scripts that page code inserts.
+
+- Natives in `js.rs` work on node IDs. `prelude.js` builds `window`, `document`, nodes, elements, events, selectors, timers, `URL`, `history.pushState` and in-memory storage on top.
+- After the parser's scripts, the thread fires `DOMContentLoaded` and `load`, runs inserted scripts, then runs timers on a virtual clock. Timers due after 10 virtual seconds are dropped.
+- Scripts set by `innerHTML` never run, as in a browser. `nomodule` scripts and data blocks are skipped.
+- An uncaught error that is not a `TypeError` or `ReferenceError` is logged, and the page carries on.
+- All script work for one load has a 20 second budget.
+- `localStorage` and `sessionStorage` last only for one load.
+- Without the `v8` feature, scripts are skipped and the parsed page is kept.
+
+### Escalation from a load
+
+The load returns `Unsupported`, so the broker can escalate, when the page:
+
+- is not HTML or text, such as a PDF, or redirects to a scheme other than http or https.
+- has a module script.
+- calls `fetch`, `XMLHttpRequest.send`, `WebSocket` or a worker.
+- reads layout or computed style, uses canvas, shadow DOM or custom elements.
+- navigates from script, opens a window or a dialog, or calls `document.write`.
+- throws an uncaught `TypeError` or `ReferenceError`, which usually means an API we lack.
+- runs past the time budget.
+
+Observers that need layout, such as `IntersectionObserver`, accept calls but never fire.
 
 ## Control states
 
@@ -142,6 +188,6 @@ Page state that is not in cookies or storage, such as in-memory JS state, does n
 
 Load a real page in the light engine, run its JS through V8, return an accessibility tree over MCP.
 
-Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, and a V8 eval path behind the `v8` feature. An agent can load a `data:text/html` URL over MCP and read its accessibility tree.
+Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, network fetch with redirects, cookies, compression and charsets, and DOM bindings for V8. An agent can load an http or https page over MCP and read its accessibility tree. Pages that need more return `Unsupported`.
 
-Left: network fetch, and DOM bindings for V8.
+Next: turn on the `v8` feature in the apps, keep the isolate alive after load so `click` and `type_text` can run page handlers, `fetch` from script, module scripts, and persistent `localStorage`.

@@ -24,6 +24,24 @@ pub fn parse_document(html: &str) -> Document {
     html5ever::parse_document(Sink::default(), ParseOpts::default()).one(html)
 }
 
+/// Parses an HTML fragment as if it were the `innerHTML` of a `context` element.
+///
+/// The parsed nodes are the children of [`Document::ROOT`] in the result. A `context`
+/// name that is not a known HTML element is parsed as a `div`'s contents would be.
+#[must_use]
+pub fn parse_fragment(html: &str, context: &str) -> Document {
+    let context = QualName::new(None, ns!(html), html5ever::LocalName::from(context));
+    let mut doc =
+        html5ever::parse_fragment(Sink::default(), ParseOpts::default(), context, vec![], true)
+            .one(html);
+    // html5ever puts the nodes under an `html` element on the root. Lift them up.
+    if let Some(&html) = doc.get(Document::ROOT).and_then(|r| r.children.first()) {
+        doc.detach(html);
+        doc.move_children(html, Document::ROOT);
+    }
+    doc
+}
+
 /// Returned by `elem_name` for a handle that is not an element. html5ever only asks
 /// about elements, so this is a fallback rather than a code path.
 static NOT_AN_ELEMENT: LazyLock<QualName> =
@@ -92,7 +110,11 @@ impl TreeSink for Sink {
     type ElemName<'a> = Ref<'a, QualName>;
 
     fn finish(self) -> Document {
-        self.doc.into_inner()
+        let mut doc = self.doc.into_inner();
+        for (template, contents) in self.templates.into_inner() {
+            doc.set_template_contents(template, contents);
+        }
+        doc
     }
 
     fn parse_error(&self, msg: Cow<'static, str>) {
@@ -238,6 +260,15 @@ mod tests {
         let mut out = Vec::new();
         outline(&a11y::build(&parse_document(html)).root, 0, &mut out);
         out
+    }
+
+    #[test]
+    fn fragment_parses_in_context() {
+        let doc = parse_fragment("<b>x</b> y", "div");
+        assert_eq!(doc.inner_html(Document::ROOT), "<b>x</b> y");
+        // Table rows only parse in a table context.
+        let doc = parse_fragment("<tr><td>1</td></tr>", "tbody");
+        assert_eq!(doc.inner_html(Document::ROOT), "<tr><td>1</td></tr>");
     }
 
     #[test]
