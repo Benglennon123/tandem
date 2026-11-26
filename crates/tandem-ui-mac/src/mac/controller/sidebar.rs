@@ -47,7 +47,7 @@ impl State {
             });
             set_text(&page.header, space.name());
 
-            let layout = layout::layout_space(space, width);
+            let layout = layout::layout_space(space, self.browser.essentials(), width);
             page.rows.retain(|item, row| {
                 let keep = layout.items.iter().any(|(i, _)| i == item);
                 if !keep {
@@ -56,7 +56,8 @@ impl State {
                 keep
             });
             for (item, rect) in &layout.items {
-                if !page.rows.contains_key(item) {
+                // Tiles live in one view above the pages, see `essentials`.
+                if !item.is_tile() && !page.rows.contains_key(item) {
                     let row = build_row(mtm, *item, *rect);
                     row.root.setFrame(ns_rect(*rect));
                     page.view.addSubview(&row.root);
@@ -77,6 +78,7 @@ impl State {
             self.ui.sidebar.addSubview(&dot);
             self.ui.dots.push(dot);
         }
+        self.sync_tiles();
     }
 
     /// Titles, favicons, status and spinners of every row.
@@ -86,13 +88,24 @@ impl State {
                 continue;
             };
             for (item, row) in &page.rows {
-                if let SidebarItem::Header(section) = item {
+                let group = match item {
+                    SidebarItem::Header(section) => {
+                        Some((space.section(*section).len(), space.is_collapsed(*section)))
+                    }
+                    SidebarItem::Folder(f) => space.folder(*f).map(|f| {
+                        if let Some(title) = &row.title {
+                            set_text(title, f.name());
+                        }
+                        (f.tabs().len(), f.is_collapsed())
+                    }),
+                    _ => None,
+                };
+                if let Some((n, collapsed)) = group {
                     if let Some(count) = &row.count {
-                        let n = space.section(*section).len();
                         set_text(count, &if n == 0 { String::new() } else { n.to_string() });
                     }
                     if let Some((chevron, shown)) = &row.chevron {
-                        let name = if space.is_collapsed(*section) {
+                        let name = if collapsed {
                             "chevron.right"
                         } else {
                             "chevron.down"
@@ -168,6 +181,7 @@ impl State {
                 row.root.setToolTip(Some(&NSString::from_str(&title)));
             }
         }
+        self.update_tile_content();
     }
 
     pub(super) fn update_fills(&self) {
@@ -182,9 +196,20 @@ impl State {
                     && match self.hover {
                         Some(SidebarHit::Item(i)) => i == *item,
                         Some(SidebarHit::Close(t)) => *item == SidebarItem::Tab(t),
+                        Some(SidebarHit::Clear(s)) => *item == SidebarItem::Header(s),
                         None => false,
                     };
                 row.root.set_fill(Fill::Row { selected, hovered });
+                if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
+                    // "Clear" takes the count's place while the header is hovered.
+                    let show = hovered && !space.section(*section).is_empty();
+                    clear.setHidden(!show);
+                    if let Some(count) = &row.count {
+                        count.setHidden(show);
+                    }
+                    let on = self.hover == Some(SidebarHit::Clear(*section));
+                    clear.setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
+                }
                 let control = item
                     .tab()
                     .and_then(|t| self.browser.tab(t))
@@ -240,12 +265,15 @@ impl State {
                 if let (Some(speaker), Some(tab)) =
                     (&row.speaker, item.tab().and_then(|t| self.browser.tab(t)))
                 {
-                    speaker.update(
-                        &row.root,
-                        tab.audio,
-                        tab.agent.is_some(),
-                        row.title.as_deref(),
-                    );
+                    speaker.update(&row.root, tab.audio, tab.agent.is_some(), None);
+                    if let Some(marker) = &row.marker {
+                        marker.update(
+                            &row.root,
+                            tab.left_pinned_page(),
+                            tab.audio.shown(),
+                            row.title.as_deref(),
+                        );
+                    }
                 }
                 if let Some(title) = &row.title
                     && row.emphasis.replace(selected) != selected
@@ -269,6 +297,7 @@ impl State {
                 active: i == active,
             });
         }
+        self.update_tile_fills();
     }
 
     /// Frames of the sidebar, its pages, the brand and the space dots.
@@ -286,12 +315,14 @@ impl State {
         ui.sidebar.setFrame(ns_rect(local));
         // The downloads shelf takes its room from the bottom of the tab list.
         let shelf = self.apply_shelf_frames(sb.width, sb.height);
-        ui.pages_clip.setFrame(ns_rect(Rect::new(
+        let pages = Rect::new(
             0.0,
             0.0,
             sb.width,
             (sb.height - BOTTOM_BAR_HEIGHT - shelf).max(0.0),
-        )));
+        );
+        ui.pages_clip.setFrame(ns_rect(pages));
+        ui.essentials.setFrame(ns_rect(pages));
 
         let active = self.browser.active_space_index();
         let offset = self.swipe_offset();
@@ -303,10 +334,13 @@ impl State {
             page.view.setFrame(ns_rect(layout::page_frame(
                 index, active, sb.width, sb.height, offset,
             )));
-            let layout = layout::layout_space(space, sb.width);
+            let layout = layout::layout_space(space, self.browser.essentials(), sb.width);
             page.header.setFrame(ns_rect(layout.header));
+            if index == active {
+                self.apply_tile_frames(&layout, dragged);
+            }
             for (item, rect) in &layout.items {
-                if Some(*item) == dragged {
+                if Some(*item) == dragged || item.is_tile() {
                     continue;
                 }
                 if let Some(row) = page.rows.get(item) {

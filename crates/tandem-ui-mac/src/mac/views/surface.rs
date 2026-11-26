@@ -32,6 +32,13 @@ pub(crate) enum Fill {
         /// The pointer is over it.
         hovered: bool,
     },
+    /// A tile in the Essentials grid. Tinted at rest, so it reads as a tile.
+    Tile {
+        /// The tile's tab is active.
+        selected: bool,
+        /// The pointer is over it.
+        hovered: bool,
+    },
     /// The square behind a stand-in favicon.
     Badge,
     /// A space dot.
@@ -73,6 +80,9 @@ pub(crate) enum Fill {
 /// so hover reads lighter than selection.
 const HOVER_WASH: f64 = 0.6;
 
+/// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
+const TILE_REST: f64 = 0.5;
+
 /// Width of the ring in the brand mark.
 const MARK_RING: f64 = 1.5;
 
@@ -96,7 +106,10 @@ impl Fill {
             Self::Row { selected: true, .. }
             | Self::Result { selected: true }
             | Self::Tool { hovered: true }
-            | Self::Address { hovered: true } => Some((Color::Wash, 1.0)),
+            | Self::Address { hovered: true }
+            | Self::Tile { selected: true, .. }
+            | Self::Tile { hovered: true, .. } => Some((Color::Wash, 1.0)),
+            Self::Tile { .. } => Some((Color::Wash, TILE_REST)),
             Self::Row { hovered: true, .. } => Some((Color::Wash, HOVER_WASH)),
             Self::Badge | Self::Separator => Some((Color::Rule, 1.0)),
             Self::Dot { active: true } | Self::AgentBadge | Self::Mark { solid: true } => {

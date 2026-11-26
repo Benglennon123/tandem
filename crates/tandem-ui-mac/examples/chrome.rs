@@ -127,13 +127,13 @@ fn main() -> anyhow::Result<()> {
         for (space, section, url, title) in [
             (
                 personal,
-                Section::Pinned,
+                Section::Essentials,
                 "https://mail.example.com/",
                 "Mail",
             ),
             (
                 personal,
-                Section::Pinned,
+                Section::Essentials,
                 "https://calendar.example.com/",
                 "Calendar",
             ),
@@ -203,6 +203,9 @@ fn main() -> anyhow::Result<()> {
         ] {
             b.add_tab(space, section, url, title, false)?;
         }
+        // Music and Notes share a folder in the Pinned section.
+        let later: Vec<_> = b.active_space().pinned().to_vec();
+        b.new_folder(&later, Some("Later"))?;
         // Two agent tabs: one an agent is driving, one where it asked for help.
         b.open_agent_tab("claude", "https://www.amazon.com/", "Amazon.com");
         let blocked = b.open_agent_tab("claude", "https://accounts.example.com/login", "Sign in");

@@ -56,6 +56,20 @@ impl SearchEngine {
         }
     }
 
+    /// The URL that returns live search suggestions for `query`, as OpenSearch
+    /// suggestion JSON: `[query, [suggestion, ...]]`. `None` when the engine has
+    /// no public endpoint for it, as with Kagi or a custom template.
+    #[must_use]
+    pub fn suggest_url(&self, query: &str) -> Option<String> {
+        let template = match self {
+            Self::Google => "https://suggestqueries.google.com/complete/search?client=firefox&q=%s",
+            Self::DuckDuckGo => "https://duckduckgo.com/ac/?type=list&q=%s",
+            Self::Bing => "https://api.bing.com/osjson.aspx?query=%s",
+            Self::Kagi | Self::Custom { .. } => return None,
+        };
+        Some(fill(template, query))
+    }
+
     /// The URL that searches for `query`. A custom template that is not valid falls
     /// back to Google, so typing a search always goes somewhere.
     #[must_use]
@@ -113,6 +127,24 @@ mod tests {
             SearchEngine::Bing.search_url("x"),
             "https://www.bing.com/search?q=x"
         );
+    }
+
+    #[test]
+    fn suggest_urls_encode_the_query() {
+        assert_eq!(
+            SearchEngine::Google.suggest_url("a b").as_deref(),
+            Some("https://suggestqueries.google.com/complete/search?client=firefox&q=a+b")
+        );
+        assert_eq!(
+            SearchEngine::DuckDuckGo.suggest_url("a&b").as_deref(),
+            Some("https://duckduckgo.com/ac/?type=list&q=a%26b")
+        );
+        assert!(SearchEngine::Bing.suggest_url("x").is_some());
+        assert_eq!(SearchEngine::Kagi.suggest_url("x"), None);
+        let custom = SearchEngine::Custom {
+            template: "https://x.test/?q=%s".to_owned(),
+        };
+        assert_eq!(custom.suggest_url("x"), None);
     }
 
     #[test]

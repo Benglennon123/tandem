@@ -4,9 +4,9 @@ use std::collections::HashSet;
 use std::time::{Duration, SystemTime};
 
 use tandem_history::frecency::frecency;
-use tandem_history::{HistoryEntry, HistoryStore, Visitor};
+use tandem_history::{HistoryEntry, Visitor};
 
-use super::command::{CommandAction, CommandItem, HISTORY_LIMIT};
+use super::command::{CommandAction, CommandItem};
 use super::fuzzy::fuzzy_match;
 
 /// Points a history suggestion gives up next to an open tab with the same match.
@@ -68,19 +68,10 @@ pub(crate) fn history_item(entry: &HistoryEntry) -> CommandItem {
 /// recent pages, best first. Leaves out `skip`, such as pages already open, and
 /// pages only agents have visited.
 pub(crate) fn prefill_items(
-    history: Option<&HistoryStore>,
+    entries: &[HistoryEntry],
     skip: &HashSet<&str>,
     limit: usize,
 ) -> Vec<CommandItem> {
-    let Some(history) = history else {
-        return Vec::new();
-    };
-    let entries = history
-        .candidates("", SystemTime::now())
-        .unwrap_or_else(|error| {
-            tracing::warn!(%error, "could not read history");
-            Vec::new()
-        });
     entries
         .iter()
         .filter(|e| e.human_visits > 0 && !skip.contains(e.url.as_str()))
@@ -90,14 +81,7 @@ pub(crate) fn prefill_items(
 }
 
 /// The history view: pages newest first, each with who visited it and when.
-pub(crate) fn history_items(q: &str, history: Option<&HistoryStore>) -> Vec<CommandItem> {
-    let Some(history) = history else {
-        return Vec::new();
-    };
-    let entries = history.recent(q, HISTORY_LIMIT).unwrap_or_else(|error| {
-        tracing::warn!(%error, "could not read history");
-        Vec::new()
-    });
+pub(crate) fn history_items(entries: &[&HistoryEntry]) -> Vec<CommandItem> {
     let now = SystemTime::now();
     entries
         .iter()

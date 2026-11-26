@@ -19,9 +19,12 @@ use objc2_app_kit::{
     NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSNumber, NSPoint, NSRect, NSSize, NSString};
-use objc2_quartz_core::{CABasicAnimation, CAMediaTiming as _, CAMediaTimingFunction};
+use objc2_quartz_core::{
+    CABasicAnimation, CAKeyframeAnimation, CAMediaTiming as _, CAMediaTimingFunction,
+};
 
 use crate::model::layout::Rect;
+use crate::tokens::motion::Ease;
 use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
 
 /// Collapsing or expanding the sidebar. A `layout` motion.
@@ -241,17 +244,28 @@ pub(crate) fn reduce_motion() -> bool {
 /// Runs `f` inside a Core Animation group. Frame, alpha, radius and shadow
 /// changes made by `f` on layer-backed views animate on the render server, so
 /// the main thread does no per-frame work. A zero duration applies them at once.
+/// Eases out, for things that enter.
 pub(crate) fn animate(duration: f64, f: impl FnOnce()) {
-    animate_with(duration, f, None);
+    animate_with(duration, Ease::Out, f, None);
 }
 
-/// Like [`animate`], then runs `done` once the changes finish animating.
-pub(crate) fn animate_then(duration: f64, f: impl FnOnce(), done: impl Fn() + 'static) {
+/// Like [`animate`], with the given curve.
+pub(crate) fn animate_eased(duration: f64, ease: Ease, f: impl FnOnce()) {
+    animate_with(duration, ease, f, None);
+}
+
+/// Like [`animate_eased`], then runs `done` once the changes finish animating.
+pub(crate) fn animate_then(duration: f64, ease: Ease, f: impl FnOnce(), done: impl Fn() + 'static) {
     let done = RcBlock::new(done);
-    animate_with(duration, f, Some(&done));
+    animate_with(duration, ease, f, Some(&done));
 }
 
-fn animate_with(duration: f64, f: impl FnOnce(), done: Option<&block2::DynBlock<dyn Fn()>>) {
+fn animate_with(
+    duration: f64,
+    ease: Ease,
+    f: impl FnOnce(),
+    done: Option<&block2::DynBlock<dyn Fn()>>,
+) {
     NSAnimationContext::beginGrouping();
     let ctx = NSAnimationContext::currentContext();
     ctx.setCompletionHandler(done);
@@ -259,8 +273,8 @@ fn animate_with(duration: f64, f: impl FnOnce(), done: Option<&block2::DynBlock<
     ctx.setDuration(if on { duration } else { 0.0 });
     ctx.setAllowsImplicitAnimation(on);
     if on {
-        // A soft ease out: quick to respond, slow to settle. No overshoot.
-        let curve = CAMediaTimingFunction::functionWithControlPoints(0.2, 0.9, 0.3, 1.0);
+        let (x1, y1, x2, y2) = ease.points();
+        let curve = CAMediaTimingFunction::functionWithControlPoints(x1, y1, x2, y2);
         ctx.setTimingFunction(Some(&curve));
     }
     f();
@@ -301,5 +315,39 @@ pub(crate) fn breathe(view: &NSView, on: bool) {
     // A sine-like ease in and out, so the breath has no hard edges.
     let curve = CAMediaTimingFunction::functionWithControlPoints(0.37, 0.0, 0.63, 1.0);
     anim.setTimingFunction(Some(&curve));
+    layer.addAnimation_forKey(&anim, Some(&key));
+}
+
+/// Fades `view` in, holds it for `hold` seconds, then fades it out, all on the
+/// render server. The view's own alpha stays at zero, so it is gone once the
+/// animation ends. Fades are already the Reduce Motion form: nothing moves.
+/// Showing it again restarts the animation under the same `key`.
+pub(crate) fn flash(view: &NSView, key: &str, hold: f64) {
+    let Some(layer) = view.layer() else {
+        return;
+    };
+    view.setAlphaValue(0.0);
+    let key = NSString::from_str(key);
+    layer.removeAnimationForKey(&key);
+    let fade = motion::FAST;
+    let total = fade * 2.0 + hold;
+    let anim = CAKeyframeAnimation::animationWithKeyPath(Some(&NSString::from_str("opacity")));
+    let values: Vec<Retained<NSNumber>> = [0.0, 1.0, 1.0, 0.0]
+        .into_iter()
+        .map(NSNumber::new_f64)
+        .collect();
+    let times: Vec<Retained<NSNumber>> = [0.0, fade / total, 1.0 - fade / total, 1.0]
+        .into_iter()
+        .map(NSNumber::new_f64)
+        .collect();
+    // SAFETY: NSNumbers are valid values for an opacity animation. The cast
+    // only forgets the element type, which setValues: does not name.
+    unsafe {
+        let values: Retained<NSArray> =
+            Retained::cast_unchecked(NSArray::from_retained_slice(&values));
+        anim.setValues(Some(&values));
+    }
+    anim.setKeyTimes(Some(&NSArray::from_retained_slice(&times)));
+    anim.setDuration(total);
     layer.addAnimation_forKey(&anim, Some(&key));
 }

@@ -1,0 +1,114 @@
+//! Geometry of a space's Pinned section: loose tabs, folders and their tabs.
+//!
+//! A folder's header is a row. Its tabs sit under it, indented. A folded
+//! folder still shows its active tab, so you never lose the page you are on.
+
+use tandem_core::TabId;
+
+use super::page::Gap;
+use super::{ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SidebarItem};
+use crate::model::browser::{PinnedEntry, Section, Space};
+use crate::tokens::space;
+
+/// How far tabs in a folder sit in from loose ones, `folder-indent` in the brand guide.
+pub const FOLDER_INDENT: f64 = space::S16;
+
+/// How far the aim of a gap next to a folder's end moves into the row beside
+/// it, so "last in the folder" and "just after the folder" both stay reachable.
+const NUDGE: f64 = ROW_HEIGHT / 4.0;
+
+/// Lays out the unfolded Pinned section from `y` down. Pushes its rows and drop
+/// gaps, and returns the `y` below it.
+pub(super) fn lay_out(
+    page: &Space,
+    mut y: f64,
+    inner: f64,
+    items: &mut Vec<(SidebarItem, Rect)>,
+    gaps: &mut Vec<Gap>,
+) -> f64 {
+    let mut p = 0;
+    let mut after_folder = false;
+    let gap = |index, folder, aim, line, indent, top| Gap {
+        section: Section::Pinned,
+        index,
+        folder,
+        aim,
+        line,
+        indent,
+        top,
+    };
+    for entry in page.pinned_entries() {
+        let nudge = if after_folder { NUDGE } else { 0.0 };
+        let above = if p == 0 { y - 1.0 } else { y - ROW_GAP / 2.0 };
+        gaps.push(gap(p, None, above + nudge, above, 0.0, true));
+        after_folder = false;
+        let folder = match entry {
+            PinnedEntry::Tab(id) => {
+                let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
+                items.push((SidebarItem::Tab(id), row));
+                y += ROW_HEIGHT + ROW_GAP;
+                p += 1;
+                continue;
+            }
+            PinnedEntry::Folder(f) => f,
+        };
+        let Some(f) = page.folder(folder) else {
+            continue;
+        };
+        let (n, folded) = (f.tabs().len(), f.is_collapsed());
+        let head = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
+        items.push((SidebarItem::Folder(folder), head));
+        // The header takes a drop into the folder: on top, or at the end when folded.
+        let into = if folded { p + n } else { p };
+        let line = head.max_y() + ROW_GAP / 2.0;
+        gaps.push(gap(
+            into,
+            Some(folder),
+            head.center().1,
+            line,
+            FOLDER_INDENT,
+            false,
+        ));
+        y += ROW_HEIGHT + ROW_GAP;
+        let shown: Vec<(usize, TabId)> = f
+            .tabs()
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, t)| !folded || page.active() == Some(*t))
+            .collect();
+        for (i, id) in shown {
+            let row = Rect::new(
+                SIDEBAR_PAD + FOLDER_INDENT,
+                y,
+                inner - FOLDER_INDENT,
+                ROW_HEIGHT,
+            );
+            items.push((SidebarItem::Tab(id), row));
+            if !folded && i > 0 {
+                let above = row.y - ROW_GAP / 2.0;
+                gaps.push(gap(p + i, Some(folder), above, above, FOLDER_INDENT, false));
+            }
+            y += ROW_HEIGHT + ROW_GAP;
+        }
+        if !folded {
+            let below = y - ROW_GAP / 2.0;
+            gaps.push(gap(
+                p + n,
+                Some(folder),
+                below - NUDGE,
+                below,
+                FOLDER_INDENT,
+                false,
+            ));
+            after_folder = true;
+        }
+        p += n;
+    }
+    if p > 0 {
+        let below = y - ROW_GAP / 2.0;
+        let nudge = if after_folder { NUDGE } else { 0.0 };
+        gaps.push(gap(p, None, below + nudge, below, 0.0, true));
+    }
+    y
+}

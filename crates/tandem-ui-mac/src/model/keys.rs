@@ -16,12 +16,20 @@ pub enum Command {
     ReopenClosedTab,
     /// Show the tab at a 1-based position. 9 is the last tab.
     SelectTab(u8),
-    /// Show the next tab.
+    /// Show the next tab in sidebar order.
     NextTab,
-    /// Show the previous tab.
+    /// Show the previous tab in sidebar order.
     PreviousTab,
+    /// Show the tab used before this one. Held Control walks further back.
+    RecentTab,
+    /// Step forward again through recently used tabs.
+    RecentTabForward,
+    /// Open a copy of the active tab below it.
+    DuplicateTab,
     /// Pin or unpin the active tab.
     TogglePin,
+    /// Add the active tab to the window's Essentials, or take it out.
+    ToggleEssential,
     /// Show the space at a 1-based position.
     SelectSpace(u8),
     /// Show the next space.
@@ -70,6 +78,8 @@ pub enum Command {
     NewWindow,
     /// Open a private window: no agents, nothing kept on disk.
     NewPrivateWindow,
+    /// Copy the active tab's URL.
+    CopyUrl,
 }
 
 impl Command {
@@ -117,6 +127,9 @@ impl Command {
             Self::FindPrevious => 17,
             Self::CloseFind => 18,
             Self::ToggleMute => 19,
+            Self::RecentTab => 22,
+            Self::RecentTabForward => 23,
+            Self::DuplicateTab => 24,
             Self::ZoomIn => 40,
             Self::ZoomOut => 41,
             Self::ZoomReset => 42,
@@ -128,6 +141,8 @@ impl Command {
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
+            Self::CopyUrl => 25,
+            Self::ToggleEssential => 26,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -156,6 +171,9 @@ impl Command {
             17 => Self::FindPrevious,
             18 => Self::CloseFind,
             19 => Self::ToggleMute,
+            22 => Self::RecentTab,
+            23 => Self::RecentTabForward,
+            24 => Self::DuplicateTab,
             40 => Self::ZoomIn,
             41 => Self::ZoomOut,
             42 => Self::ZoomReset,
@@ -167,6 +185,8 @@ impl Command {
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
+            25 => Self::CopyUrl,
+            26 => Self::ToggleEssential,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -258,6 +278,10 @@ pub const TAB_KEY: &str = "\t";
 pub const ESCAPE_KEY: &str = "\u{1b}";
 /// The Delete key, as AppKit spells it in key equivalents.
 pub const DELETE_KEY: &str = "\u{8}";
+/// The up arrow, as AppKit spells it in key equivalents.
+pub const UP_KEY: &str = "\u{f700}";
+/// The down arrow, as AppKit spells it in key equivalents.
+pub const DOWN_KEY: &str = "\u{f701}";
 
 /// One shortcut and the menu item that carries it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -319,6 +343,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
         shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
         shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
+        shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
@@ -349,15 +374,24 @@ pub fn shortcuts() -> Vec<Shortcut> {
             "JavaScript console",
             G::Developer,
         ),
-        shortcut(C::NextTab, TAB_KEY, M::CTRL, "Next Tab", G::Tab),
+        shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last Used Tab", G::Tab),
         shortcut(
-            C::PreviousTab,
+            C::RecentTabForward,
             TAB_KEY,
             M::CTRL_SHIFT,
+            "Next Used Tab",
+            G::Tab,
+        ),
+        shortcut(C::NextTab, DOWN_KEY, M::CMD_OPTION, "Next Tab", G::Tab),
+        shortcut(
+            C::PreviousTab,
+            UP_KEY,
+            M::CMD_OPTION,
             "Previous Tab",
             G::Tab,
         ),
         shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
+        shortcut(C::DuplicateTab, "d", M::CMD_SHIFT, "Duplicate Tab", G::Tab),
         shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
         shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
         shortcut(
@@ -479,7 +513,23 @@ mod tests {
         );
         assert_eq!(lookup("b", Modifiers::CMD), Some(Command::ToggleCompact));
         assert_eq!(lookup("s", Modifiers::CMD), Some(Command::ToggleCompact));
-        assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::NextTab));
+        assert_eq!(lookup(TAB_KEY, Modifiers::CTRL), Some(Command::RecentTab));
+        assert_eq!(
+            lookup(TAB_KEY, Modifiers::CTRL_SHIFT),
+            Some(Command::RecentTabForward)
+        );
+        assert_eq!(
+            lookup(DOWN_KEY, Modifiers::CMD_OPTION),
+            Some(Command::NextTab)
+        );
+        assert_eq!(
+            lookup(UP_KEY, Modifiers::CMD_OPTION),
+            Some(Command::PreviousTab)
+        );
+        assert_eq!(
+            lookup("D", Modifiers::CMD_SHIFT),
+            Some(Command::DuplicateTab)
+        );
         assert_eq!(lookup("3", Modifiers::CMD), Some(Command::SelectTab(3)));
         assert_eq!(lookup("3", Modifiers::CTRL), Some(Command::SelectSpace(3)));
         assert_eq!(lookup("r", Modifiers::CMD), Some(Command::Reload));
@@ -505,6 +555,7 @@ mod tests {
             lookup("N", Modifiers::CMD_SHIFT),
             Some(Command::NewPrivateWindow)
         );
+        assert_eq!(lookup("C", Modifiers::CMD_SHIFT), Some(Command::CopyUrl));
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 

@@ -198,6 +198,17 @@ impl EmbeddedBrowser {
         crate::tools::PageTools::new(self.browser.clone())
     }
 
+    /// Tells Chromium the page left the screen, or came back.
+    ///
+    /// A hidden page stops painting and Chromium throttles its timers and
+    /// animations, so a background tab costs little. Say so rather than rely on
+    /// Chromium noticing that the view left the window.
+    pub fn set_hidden(&self, hidden: bool) {
+        if let Some(host) = self.browser.host() {
+            host.was_hidden(i32::from(hidden));
+        }
+    }
+
     /// Gives the page keyboard focus.
     pub fn focus(&self) {
         if let Some(host) = self.browser.host() {

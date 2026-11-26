@@ -7,7 +7,7 @@ impl State {
     pub(crate) fn set_tab_title(&mut self, tab: TabId, title: &str) {
         if self.browser.set_title(tab, title).is_ok() {
             self.history_title_changed(tab);
-            self.render(0.0);
+            self.refresh();
         }
     }
 
@@ -26,7 +26,7 @@ impl State {
             .tab(tab)
             .is_some_and(|t| t.favicon.as_deref() == Some(png.as_slice()));
         if !same && self.browser.set_favicon(tab, Some(png.into())).is_ok() {
-            self.render(0.0);
+            self.refresh();
         }
     }
 
@@ -35,8 +35,20 @@ impl State {
         if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
             && self.browser.set_nav(tab, nav).is_ok()
         {
-            self.render(0.0);
+            self.refresh();
         }
+    }
+
+    /// The cheap update for a title, favicon or loading change: row text and icons,
+    /// the address and the toolbar. No frame moves, so it skips layout, view
+    /// creation and the animation group that [`State::render`] runs. Pages report
+    /// these many times a second while loading.
+    fn refresh(&mut self) {
+        let _timed = super::Timed::start("refresh");
+        self.update_rows();
+        self.update_address();
+        self.update_toolbar();
+        self.save_session();
     }
 
     /// Opens a tab in the active space and shows it.
@@ -53,6 +65,11 @@ impl State {
         }
     }
 
+    /// Turns the command bar's live search suggestions on or off.
+    pub(crate) fn set_search_suggestions(&mut self, enabled: bool) {
+        self.command.set_suggestions_enabled(enabled);
+    }
+
     /// Sets the command bar's search engine.
     pub(crate) fn set_search_engine(&mut self, engine: tandem_settings::SearchEngine) {
         self.command.set_search_engine(engine);
@@ -66,6 +83,7 @@ impl State {
     /// Replaces the command bar's input, as if typed.
     pub(crate) fn set_command_query(&mut self, query: &str) {
         if self.command.is_open() {
+            self.ui.command.completion.clear();
             self.ui
                 .command
                 .field
