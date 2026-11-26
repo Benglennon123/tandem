@@ -51,6 +51,9 @@ pub const CONTENT_INSET: f64 = space::S8;
 pub const CONTENT_RADIUS: f64 = radius::SHEET;
 /// Inset of the peeking sidebar from the window edges.
 pub const PEEK_INSET: f64 = space::S8;
+/// Top of the page sheet in compact mode: a slim bar of paper that keeps the
+/// traffic lights clear of the page.
+pub const COMPACT_BAR: f64 = TRAFFIC_LIGHT_ZONE;
 /// Corner radius of the peeking sidebar.
 pub const PEEK_RADIUS: f64 = radius::SHEET;
 /// Widest command bar.
@@ -138,8 +141,12 @@ pub struct ChromeLayout {
 }
 
 /// Lays out the window for a size and sidebar state.
+///
+/// The traffic lights always show, except in native fullscreen where macOS
+/// hides them. In compact mode the page sheet starts below a slim bar so the
+/// lights never sit on the page. Fullscreen drops the bar.
 #[must_use]
-pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout {
+pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: bool) -> ChromeLayout {
     let w = sidebar.width();
     if !sidebar.is_compact() {
         return ChromeLayout {
@@ -154,7 +161,7 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout
             ),
             content_radius: CONTENT_RADIUS,
             content_inset: true,
-            traffic_lights: true,
+            traffic_lights: !fullscreen,
         };
     }
     let peek_height = (height - 2.0 * PEEK_INSET).max(0.0);
@@ -168,10 +175,19 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar) -> ChromeLayout
         sidebar: Rect::new(x, PEEK_INSET, w, peek_height),
         sidebar_radius: PEEK_RADIUS,
         sidebar_floats: true,
-        content: Rect::new(0.0, 0.0, width, height),
-        content_radius: 0.0,
-        content_inset: false,
-        traffic_lights: sidebar.is_peeking(),
+        content: if fullscreen {
+            Rect::new(0.0, 0.0, width, height)
+        } else {
+            Rect::new(
+                CONTENT_INSET,
+                COMPACT_BAR,
+                (width - 2.0 * CONTENT_INSET).max(0.0),
+                (height - COMPACT_BAR - CONTENT_INSET).max(0.0),
+            )
+        },
+        content_radius: if fullscreen { 0.0 } else { CONTENT_RADIUS },
+        content_inset: !fullscreen,
+        traffic_lights: !fullscreen,
     }
 }
 
@@ -491,25 +507,41 @@ mod tests {
 
     #[test]
     fn expanded_puts_content_beside_the_sidebar() {
-        let l = chrome_layout(1200.0, 800.0, &Sidebar::default());
+        let l = chrome_layout(1200.0, 800.0, &Sidebar::default(), false);
         assert_eq!(l.sidebar, Rect::new(0.0, 0.0, 240.0, 800.0));
         assert_eq!(l.content, Rect::new(240.0, 8.0, 952.0, 784.0));
         assert!(l.content_inset && l.traffic_lights && !l.sidebar_floats);
     }
 
     #[test]
-    fn compact_goes_edge_to_edge_and_hides_the_sidebar() {
+    fn compact_hides_the_sidebar_and_keeps_the_traffic_lights() {
         let mut s = Sidebar::default();
         s.toggle_compact();
-        let l = chrome_layout(1200.0, 800.0, &s);
-        assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
+        let l = chrome_layout(1200.0, 800.0, &s, false);
+        // The sheet starts below the bar the traffic lights live in.
+        assert_eq!(
+            l.content,
+            Rect::new(8.0, COMPACT_BAR, 1184.0, 800.0 - COMPACT_BAR - 8.0)
+        );
         assert!(l.sidebar.max_x() < 0.0);
-        assert!(!l.traffic_lights);
+        assert!(l.traffic_lights && l.content_inset);
         s.set_peeking(true);
-        let l = chrome_layout(1200.0, 800.0, &s);
+        let l = chrome_layout(1200.0, 800.0, &s, false);
         assert_eq!(l.sidebar.x, PEEK_INSET);
         assert!(l.sidebar_floats && l.traffic_lights);
+        // Peeking floats over the page. The page does not move.
+        assert_eq!(l.content.y, COMPACT_BAR);
+    }
+
+    #[test]
+    fn fullscreen_drops_the_traffic_lights_and_the_compact_bar() {
+        let mut s = Sidebar::default();
+        let l = chrome_layout(1200.0, 800.0, &s, true);
+        assert!(!l.traffic_lights);
+        s.toggle_compact();
+        let l = chrome_layout(1200.0, 800.0, &s, true);
         assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
+        assert!(!l.traffic_lights && !l.content_inset);
     }
 
     #[test]

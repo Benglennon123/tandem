@@ -76,6 +76,12 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     window.setTitle(&NSString::from_str("tandem"));
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
+    // An empty compact toolbar insets the traffic lights from the window corner,
+    // so they sit inside the peeking sidebar and keep their place on resize.
+    let toolbar = NSToolbar::new(mtm);
+    window.setToolbar(Some(&toolbar));
+    window.setToolbarStyle(NSWindowToolbarStyle::UnifiedCompact);
+    window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
     window.setMinSize(NSSize::new(640.0, 420.0));
     window.setBackgroundColor(Some(&color(Color::Paper)));
     window.setDelegate(Some(ProtocolObject::from_ref(controller)));

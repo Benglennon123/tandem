@@ -33,7 +33,7 @@ objc2-app-kit = { workspace = true, features = [
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem",
     "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication", "NSText", "NSTextField",
-    "NSTextFieldCell", "NSTextView", "NSTrackingArea", "NSView", "NSVisualEffectView",
+    "NSTextFieldCell", "NSTextView", "NSToolbar", "NSTrackingArea", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace",
 ] }
 objc2-quartz-core = { workspace = true, features = [
