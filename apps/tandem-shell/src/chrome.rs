@@ -120,6 +120,7 @@ pub(crate) fn open(
         }
         Err(error) => tracing::error!(%error, "history will not be recorded"),
     }
+    crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
     let chrome = windows

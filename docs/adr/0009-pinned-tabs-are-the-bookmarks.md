@@ -34,5 +34,5 @@ Harder:
 
 - There are no folders of saved links outside spaces. Someone with hundreds of bookmarks has to use spaces or history search.
 - A pinned tab drifts from the page it was pinned on. [ADR 0012](0012-pinned-tabs-keep-their-page-and-unload-on-close.md) has it remember that page, and closing it unloads it instead of removing it.
-- Bookmarks that `tandem-import` brings in from Safari and Chrome have no home yet. A later change can offer them in the command bar, or as pinned tabs.
+- Bookmarks that `tandem-import` brings in from Safari and Chrome are command bar results only. See [ADR 0015](0015-imports-land-in-history.md).
 - Light engine tabs that agents drive through the broker are not recorded yet. Only visible tabs are. Recording them needs a hook in the broker.

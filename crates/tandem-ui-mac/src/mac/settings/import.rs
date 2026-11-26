@@ -97,6 +97,17 @@ impl State {
     }
 }
 
+/// Merges stored imports into history, so the command bar finds them at once.
+/// A failure is logged. The next launch tries again.
+fn merge_into_history(profile: &std::path::Path) {
+    let merged = tandem_history::HistoryStore::open(profile)
+        .map_err(ImportError::from)
+        .and_then(|store| tandem_import::merge_saved(profile, &store));
+    if let Err(error) = merged {
+        tracing::warn!(%error, "import not merged into history yet");
+    }
+}
+
 struct Row {
     source: Source,
     name: Retained<NSTextField>,
@@ -197,7 +208,11 @@ impl ImportSection {
                 let now = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |d| d.as_secs());
-                (now, tandem_import::import(source, &home, &profile, now))
+                let result = tandem_import::import(source, &home, &profile, now);
+                if result.is_ok() {
+                    merge_into_history(&profile);
+                }
+                (now, result)
             },
             move |(now, result)| {
                 if let Some(this) = weak.upgrade() {

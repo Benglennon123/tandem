@@ -2,7 +2,8 @@
 //!
 //! This crate reads other browsers' files and writes what it found into the tandem
 //! profile, one versioned JSON file per browser at `<profile>/import/<browser>.json`.
-//! Features that show bookmarks and history read those files. It holds no UI.
+//! [`merge_saved`] then merges those files into tandem's history, where the command
+//! bar finds them. It holds no UI.
 //!
 //! - Safari keeps its data in `~/Library/Safari`, which macOS protects. Reading it
 //!   needs Full Disk Access. Without it, [`ImportError::NeedsFullDiskAccess`] is
@@ -18,6 +19,7 @@
 //! app's secrets is not something tandem does quietly.
 
 mod chrome;
+mod merge;
 mod safari;
 mod sqlite;
 
@@ -26,6 +28,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+pub use merge::merge_saved;
 
 /// Format version of the files in `<profile>/import/`.
 pub const VERSION: u32 = 1;
@@ -169,6 +173,9 @@ pub enum ImportError {
         /// The cause.
         source: rusqlite::Error,
     },
+    /// tandem's history could not be written.
+    #[error("writing history: {0}")]
+    Store(#[from] tandem_history::HistoryError),
     /// The import file could not be encoded.
     #[error("encoding the import: {0}")]
     Encode(#[from] serde_json::Error),
