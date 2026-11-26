@@ -21,11 +21,11 @@ pub(crate) fn open_copy(
         source: e,
     })?;
     let copy = scratch.join(name);
-    fs::copy(db, &copy).map_err(|e| source.io_error(db, e))?;
+    copy_bytes(source, db, &copy)?;
     for suffix in ["-wal", "-shm", "-journal"] {
         let side = sidecar(db, suffix);
         if side.exists() {
-            fs::copy(&side, sidecar(&copy, suffix)).map_err(|e| source.io_error(&side, e))?;
+            copy_bytes(source, &side, &sidecar(&copy, suffix))?;
         }
     }
     Connection::open_with_flags(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|e| {
@@ -34,6 +34,20 @@ pub(crate) fn open_copy(
             source: e,
         }
     })
+}
+
+/// Copies only the bytes of `from`. `fs::copy` also copies extended attributes and
+/// ACLs on macOS, which can fail on another app's files even when reading works.
+/// A read error is the browser's, a write error is ours.
+fn copy_bytes(source: Source, from: &Path, to: &Path) -> Result<(), ImportError> {
+    let mut reader = fs::File::open(from).map_err(|e| source.io_error(from, e))?;
+    let io = |e| ImportError::Io {
+        path: to.to_owned(),
+        source: e,
+    };
+    let mut writer = fs::File::create(to).map_err(io)?;
+    std::io::copy(&mut reader, &mut writer).map_err(|e| source.io_error(from, e))?;
+    Ok(())
 }
 
 fn sidecar(db: &Path, suffix: &str) -> PathBuf {

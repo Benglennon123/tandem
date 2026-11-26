@@ -24,8 +24,8 @@ use crate::tokens::{Color, space, text};
 const FULL_DISK_ACCESS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
-/// How to allow Safari, shown after macOS blocked an import.
-const FULL_DISK_ACCESS_HELP: &str = "macOS keeps Safari's data private until you allow access. \
+/// How to allow access, shown after macOS blocked an import.
+const FULL_DISK_ACCESS_HELP: &str = "macOS keeps other browsers' data private until you allow access. \
     Open Full Disk Access in System Settings and turn on tandem. \
     Then quit and reopen tandem, and import again.";
 
