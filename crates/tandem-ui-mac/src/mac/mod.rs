@@ -39,7 +39,7 @@ pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
-pub use self::settings::SettingsWindow;
+pub use self::settings::{EssentialPages, SettingsWindow, WelcomeHooks};
 pub use self::style::page_background;
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
@@ -233,6 +233,29 @@ impl BrowserChrome {
     /// then, such as once a minute.
     pub fn unload_idle_tabs(&self) {
         self.controller.with_state(|s| s.unload_idle_tabs());
+    }
+
+    /// Adds pages, as URL and title, to the end of the Essentials without showing
+    /// them. Stops when the grid is full. Returns how many were added.
+    pub fn add_essential_pages(&self, pages: &[(String, String)]) -> usize {
+        self.controller
+            .with_state(|s| s.add_essential_pages(pages))
+            .unwrap_or(0)
+    }
+
+    /// The URLs of this window's Essentials, in order.
+    #[must_use]
+    pub fn essential_urls(&self) -> Vec<String> {
+        self.controller
+            .with_state(|s| {
+                let browser = s.browser();
+                browser
+                    .essentials()
+                    .iter()
+                    .filter_map(|id| browser.tab(*id).map(|t| t.url.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// A copy of the current browser model.

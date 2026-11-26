@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use tandem_settings::{SearchSettings, SettingsStore};
-use tandem_ui_mac::mac::{AppHooks, SettingsWindow, install_app_delegate};
+use tandem_ui_mac::mac::{AppHooks, SettingsWindow, WelcomeHooks, install_app_delegate};
 use tandem_ui_mac::model::UnloadPolicy;
 
 use crate::chrome::with_every_window;
@@ -44,6 +44,9 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_search(&settings.search);
         apply_unload(settings.tabs);
     });
+    if !window.welcome_shown() {
+        window.show_welcome(welcome_hooks());
+    }
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
     install_app_delegate(
@@ -59,8 +62,23 @@ pub(crate) fn install(mtm: MainThreadMarker) {
                     }
                 });
             }),
+            show_welcome: Box::new(|| {
+                SETTINGS.with(|s| {
+                    if let Some(window) = s.borrow().as_ref() {
+                        window.show_welcome(welcome_hooks());
+                    }
+                });
+            }),
         },
     );
+}
+
+/// What the welcome needs from the app: the Essentials of the window in use.
+fn welcome_hooks() -> WelcomeHooks {
+    WelcomeHooks {
+        essentials: Box::new(crate::chrome::essential_urls),
+        add_essentials: Box::new(|pages| crate::chrome::add_essentials(&pages)),
+    }
 }
 
 /// Sends the search settings to every window's command bar.

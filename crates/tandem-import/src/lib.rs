@@ -2,7 +2,8 @@
 //!
 //! This crate reads other browsers' files and writes what it found into the tandem
 //! profile, one versioned JSON file per browser at `<profile>/import/<browser>.json`.
-//! Features that show bookmarks and history read those files. It holds no UI.
+//! [`merge_saved`] then merges those files into tandem's history, where the command
+//! bar finds them. It holds no UI.
 //!
 //! - Safari keeps its data in `~/Library/Safari`, which macOS protects. Reading it
 //!   needs Full Disk Access. Without it, [`ImportError::NeedsFullDiskAccess`] is
@@ -18,6 +19,7 @@
 //! app's secrets is not something tandem does quietly.
 
 mod chrome;
+mod merge;
 mod safari;
 mod sqlite;
 
@@ -26,6 +28,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+pub use merge::merge_saved;
 
 /// Format version of the files in `<profile>/import/`.
 pub const VERSION: u32 = 1;
@@ -72,6 +76,17 @@ impl Source {
             Self::Safari => home.join("Library/Safari"),
             Self::Chrome => home.join("Library/Application Support/Google/Chrome"),
         }
+    }
+
+    /// True when `chosen`, a folder the human picked, gives access to this browser's
+    /// data: its data folder or a folder that holds it.
+    ///
+    /// On recent macOS, reading another app's data without the human picking its
+    /// folder can be blocked. Picking the folder grants access to all inside it.
+    #[must_use]
+    pub fn is_covered_by(self, home: &Path, chosen: &Path) -> bool {
+        let data = self.data_dir(home);
+        chosen.starts_with(home) && data.starts_with(chosen)
     }
 
     /// True when the browser seems to be installed and used on this Mac.
@@ -169,6 +184,9 @@ pub enum ImportError {
         /// The cause.
         source: rusqlite::Error,
     },
+    /// tandem's history could not be written.
+    #[error("writing history: {0}")]
+    Store(#[from] tandem_history::HistoryError),
     /// The import file could not be encoded.
     #[error("encoding the import: {0}")]
     Encode(#[from] serde_json::Error),
@@ -178,6 +196,12 @@ impl Source {
     /// Maps an I/O error on one of this browser's files.
     fn io_error(self, path: &Path, source: std::io::Error) -> ImportError {
         if source.kind() == std::io::ErrorKind::PermissionDenied {
+            tracing::warn!(
+                browser = self.key(),
+                path = %path.display(),
+                error = %source,
+                "macOS blocked reading another browser's data"
+            );
             ImportError::NeedsFullDiskAccess(self)
         } else {
             ImportError::Io {
@@ -340,6 +364,19 @@ mod tests {
         let result = read(Source::Chrome, home.path(), &home.path().join("s"));
         assert!(matches!(result, Err(ImportError::NotFound(Source::Chrome))));
         assert!(!Source::Safari.is_present(home.path()));
+    }
+
+    #[test]
+    fn the_data_folder_or_a_parent_covers_a_browser() {
+        let home = Path::new("/Users/me");
+        let chrome = home.join("Library/Application Support/Google/Chrome");
+        assert!(Source::Chrome.is_covered_by(home, &chrome));
+        assert!(Source::Chrome.is_covered_by(home, &home.join("Library/Application Support")));
+        assert!(Source::Safari.is_covered_by(home, &home.join("Library/Safari")));
+        assert!(!Source::Chrome.is_covered_by(home, &chrome.join("Default")));
+        assert!(!Source::Chrome.is_covered_by(home, &home.join("Library/Safari")));
+        assert!(!Source::Safari.is_covered_by(home, &home.join("Documents")));
+        assert!(!Source::Safari.is_covered_by(home, Path::new("/")));
     }
 
     #[test]
