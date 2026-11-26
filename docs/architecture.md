@@ -33,7 +33,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
 | `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8 with DOM bindings, HTTP(S) fetch, accessibility tree. No layout or paint. |
-| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. No accessibility tree or input yet. |
+| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |

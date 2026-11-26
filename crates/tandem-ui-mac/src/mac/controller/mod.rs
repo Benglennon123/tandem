@@ -22,10 +22,12 @@
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod audio;
 mod class;
 mod command;
 mod events;
 mod find;
+mod fullscreen;
 mod pill;
 mod rows;
 mod sidebar;
@@ -100,6 +102,8 @@ pub(crate) struct State {
     shown_space: usize,
     quit_on_close: bool,
     find: find::FindBar,
+    /// The tab whose page is in HTML fullscreen.
+    fullscreen: Option<fullscreen::Fullscreen>,
     ui: Ui,
 }
 
@@ -181,6 +185,12 @@ impl State {
                 self.sidebar.toggle_compact();
                 COMPACT_DURATION
             }
+            Command::ToggleMute => {
+                if let Some(tab) = active {
+                    self.toggle_mute(tab);
+                }
+                0.0
+            }
             Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {
                 self.find_command(command);
                 return;
@@ -223,6 +233,7 @@ impl State {
         let bounds = self.ui.root.bounds().size;
         let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
 
+        self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
         self.sync_pages(&chrome);
         self.mount_active_tab();

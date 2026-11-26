@@ -24,6 +24,23 @@ pub struct AgentTab {
     pub control: Control,
 }
 
+/// Whether a tab makes sound, as the page reports it, and whether the human muted it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TabAudio {
+    /// The page is playing sound, muted or not.
+    pub playing: bool,
+    /// The human muted the tab.
+    pub muted: bool,
+}
+
+impl TabAudio {
+    /// True when the row should show its speaker: sound is playing, or the tab is muted.
+    #[must_use]
+    pub fn shown(self) -> bool {
+        self.playing || self.muted
+    }
+}
+
 /// One tab as the chrome knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tab {
@@ -39,6 +56,8 @@ pub struct Tab {
     pub agent: Option<AgentTab>,
     /// The site's icon as PNG bytes, once the page reports one.
     pub favicon: Option<Arc<[u8]>>,
+    /// Sound playing in the tab, and whether it is muted.
+    pub audio: TabAudio,
 }
 
 impl Tab {
@@ -52,6 +71,7 @@ impl Tab {
             nav: NavState::default(),
             agent: None,
             favicon: None,
+            audio: TabAudio::default(),
         }
     }
 

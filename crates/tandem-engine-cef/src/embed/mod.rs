@@ -5,7 +5,8 @@
 //! area in the native chrome. Everything here runs on the CEF UI thread, which on
 //! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
 //!
-//! The page reports titles, URLs, favicons, loading state, find results and new window requests through a [`PageEvents`]
+//! The page reports titles, URLs, favicons, loading state, find results, new window
+//! requests, HTML fullscreen and whether it plays sound through a [`PageEvents`]
 //! callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
@@ -25,12 +26,14 @@ mod favicon_fetch;
 mod find;
 mod life_span;
 mod load;
+mod media;
 
 use self::client::*;
 use self::display::*;
 use self::favicon_fetch::*;
 use self::life_span::*;
 use self::load::*;
+use self::media::*;
 
 /// What an embedded page tells the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +47,11 @@ pub enum PageEvent {
     /// The page asked for a new tab, such as a `target=_blank` link. Script popups
     /// open in their own window instead. See [`crate::popup`].
     OpenTab(String),
+    /// The page entered or left HTML fullscreen, as a video's fullscreen button does.
+    /// The app should make the browser's view fill the screen, or put it back.
+    Fullscreen(bool),
+    /// The page started or stopped playing sound. Still true while muted.
+    Audio(bool),
     /// Loading started or stopped, or history changed.
     Loading {
         /// The page is loading.
@@ -110,7 +118,7 @@ impl EmbeddedBrowser {
             ..Default::default()
         }
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
-        let mut client = EmbedClient::new(events, Arc::default());
+        let mut client = EmbedClient::new(events, Arc::default(), Arc::default());
         let browser = browser_host_create_browser_sync(
             Some(&info),
             Some(&mut client),

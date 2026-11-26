@@ -46,6 +46,8 @@ pub enum Command {
     FindPrevious,
     /// Close the find bar.
     CloseFind,
+    /// Mute or unmute the active tab.
+    ToggleMute,
 }
 
 impl Command {
@@ -79,6 +81,7 @@ impl Command {
             Self::FindNext => 16,
             Self::FindPrevious => 17,
             Self::CloseFind => 18,
+            Self::ToggleMute => 19,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -106,6 +109,7 @@ impl Command {
             16 => Self::FindNext,
             17 => Self::FindPrevious,
             18 => Self::CloseFind,
+            19 => Self::ToggleMute,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -251,6 +255,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
             G::Tab,
         ),
         shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
+        shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
     ];
     for n in 1..=9u8 {
         let title = if n == 9 {

@@ -15,6 +15,9 @@ wrap_load_handler! {
             frame: Option<&mut Frame>,
             _http_status_code: i32,
         ) {
+            if let Some(frame) = frame.as_deref() {
+                watch_media(frame);
+            }
             let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
                 return;
             };
