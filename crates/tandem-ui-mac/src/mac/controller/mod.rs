@@ -30,6 +30,7 @@ mod pill;
 mod rows;
 mod sidebar;
 mod sidebar_input;
+mod takeover;
 mod toolbar;
 mod ui;
 mod updates;
@@ -41,6 +42,7 @@ use self::pill::*;
 use self::rows::*;
 use self::sidebar::*;
 use self::sidebar_input::*;
+pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
 use self::ui::*;
 

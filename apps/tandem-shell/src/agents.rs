@@ -47,13 +47,18 @@ fn sessions() -> Arc<SessionStore> {
 
 /// Starts the broker and the MCP server on a background thread. Does not block.
 ///
-/// Call once from CEF's ready hook. If the server cannot start, the browser keeps
-/// running and the error is logged.
-pub(crate) fn start(cef: CefEngine, socket: PathBuf) {
+/// Call once from CEF's ready hook. `on_broker` gets the broker as soon as it exists,
+/// so the chrome can report takeover and hand back. If the server cannot start, the
+/// browser keeps running and the error is logged.
+pub(crate) fn start(
+    cef: CefEngine,
+    socket: PathBuf,
+    on_broker: impl FnOnce(Arc<Broker>) + Send + 'static,
+) {
     let spawned = std::thread::Builder::new()
         .name("tandem-mcp".to_owned())
         .spawn(move || {
-            if let Err(error) = serve(cef, &socket) {
+            if let Err(error) = serve(cef, &socket, on_broker) {
                 tracing::error!(
                     error = %format!("{error:#}"),
                     "agents cannot connect. the mcp server stopped"
@@ -65,7 +70,7 @@ pub(crate) fn start(cef: CefEngine, socket: PathBuf) {
     }
 }
 
-fn serve(cef: CefEngine, socket: &Path) -> anyhow::Result<()> {
+fn serve(cef: CefEngine, socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<()> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .thread_name("tandem-mcp-worker")
         .enable_all()
@@ -78,6 +83,7 @@ fn serve(cef: CefEngine, socket: &Path) -> anyhow::Result<()> {
                 .with_backend(Arc::new(LiteEngine::new(sessions)))
                 .with_backend(Arc::new(cef)),
         );
+        on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix(socket, broker)
             .await
             .context("mcp server")
