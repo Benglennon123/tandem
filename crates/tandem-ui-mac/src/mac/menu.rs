@@ -7,7 +7,6 @@ use objc2::{MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::NSString;
 
-use super::controller::ChromeController;
 use crate::model::keys::{MenuGroup, Modifiers, Shortcut, alternate_shortcuts, shortcuts};
 
 fn item(
@@ -56,8 +55,9 @@ fn flags(m: Modifiers) -> NSEventModifierFlags {
     f
 }
 
-/// Builds the app's main menu, with chrome commands targeting `controller`.
-pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) -> Retained<NSMenu> {
+/// Builds the app's main menu, with chrome commands targeting `target`: one window's
+/// controller, or the multi-window coordinator. Both answer `performChromeCommand:`.
+pub(crate) fn main_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu> {
     let cmd = NSEventModifierFlags::Command;
     let bar = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(""));
 
@@ -105,8 +105,14 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
         "f",
         cmd | NSEventModifierFlags::Control,
     ));
+    window.addItem(&item(
+        mtm,
+        "Close Window",
+        Some(sel!(performClose:)),
+        "w",
+        cmd | NSEventModifierFlags::Shift,
+    ));
 
-    let target: &AnyObject = controller;
     let menu_for = |s: &Shortcut| match s.group {
         MenuGroup::File => &file,
         MenuGroup::Edit => &edit,
@@ -143,8 +149,8 @@ fn command_item(mtm: MainThreadMarker, s: &Shortcut, target: &AnyObject) -> Reta
         flags(s.modifiers),
     );
     entry.setTag(s.command.tag());
-    // SAFETY: the controller implements performChromeCommand: and lives as
-    // long as the chrome, which owns the menu's lifetime in practice.
+    // SAFETY: the target implements performChromeCommand: and lives as long as
+    // the chrome or the coordinator, which own the menu's lifetime in practice.
     unsafe { entry.setTarget(Some(target)) };
     entry
 }

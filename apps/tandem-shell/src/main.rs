@@ -81,12 +81,23 @@ fn run() -> anyhow::Result<()> {
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
-        agents::start(engine, mcp_socket, move |broker| attach.attach(broker));
+        let sessions = agents::sessions();
+        agents::start(
+            engine,
+            mcp_socket,
+            std::sync::Arc::clone(&sessions),
+            move |broker| {
+                attach.attach(broker);
+            },
+        );
         // CEF calls this on its UI thread, which is the main thread on macOS.
         prompts::install();
-        if let Err(error) =
-            chrome::open(given.as_ref().map(url::Url::as_str), DEFAULT_URL, reporter)
-        {
+        if let Err(error) = chrome::open(
+            given.as_ref().map(url::Url::as_str),
+            DEFAULT_URL,
+            reporter,
+            sessions,
+        ) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
@@ -102,7 +113,7 @@ fn run() -> anyhow::Result<()> {
     };
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
-        agents::start(engine.clone(), mcp_socket, |_| {});
+        agents::start(engine.clone(), mcp_socket, agents::sessions(), |_| {});
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
         let spawned = std::thread::Builder::new()

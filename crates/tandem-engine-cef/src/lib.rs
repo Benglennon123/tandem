@@ -16,6 +16,7 @@
 //!   right click menu as a native `NSMenu`,
 //! - `prompts` (macOS) turns JavaScript dialogs and permission requests into prompts the
 //!   app draws over the tab, and `notify` carries web notifications out of the page.
+//! - [`private::PrivateContext`] is the in-memory request context private windows share.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -49,6 +50,8 @@ mod page_window;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
+#[cfg(feature = "cef")]
+pub mod private;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
 #[cfg(feature = "cef")]

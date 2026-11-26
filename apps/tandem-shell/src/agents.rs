@@ -34,7 +34,10 @@ pub(crate) fn ensure_single_instance(socket: &Path) -> anyhow::Result<()> {
 }
 
 /// Opens the shared session store from the profile, or an in-memory one if that fails.
-fn sessions() -> Arc<SessionStore> {
+///
+/// The chrome and the broker share it. Private windows take their sessions from it
+/// too, and those never reach the broker.
+pub(crate) fn sessions() -> Arc<SessionStore> {
     let profile = tandem_core::paths::default_profile_dir();
     match SessionStore::open(&profile) {
         Ok(store) => Arc::new(store),
@@ -53,12 +56,13 @@ fn sessions() -> Arc<SessionStore> {
 pub(crate) fn start(
     cef: CefEngine,
     socket: PathBuf,
+    sessions: Arc<SessionStore>,
     on_broker: impl FnOnce(Arc<Broker>) + Send + 'static,
 ) {
     let spawned = std::thread::Builder::new()
         .name("tandem-mcp".to_owned())
         .spawn(move || {
-            if let Err(error) = serve(cef, &socket, on_broker) {
+            if let Err(error) = serve(cef, &socket, sessions, on_broker) {
                 tracing::error!(
                     error = %format!("{error:#}"),
                     "agents cannot connect. the mcp server stopped"
@@ -70,14 +74,18 @@ pub(crate) fn start(
     }
 }
 
-fn serve(cef: CefEngine, socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<()> {
+fn serve(
+    cef: CefEngine,
+    socket: &Path,
+    sessions: Arc<SessionStore>,
+    on_broker: impl FnOnce(Arc<Broker>),
+) -> anyhow::Result<()> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .thread_name("tandem-mcp-worker")
         .enable_all()
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let sessions = sessions();
         let broker = Arc::new(
             Broker::new(Arc::clone(&sessions))
                 .with_backend(Arc::new(LiteEngine::new(sessions)))
