@@ -89,6 +89,7 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     let developer = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Developer"));
     let tab = submenu(mtm, &bar, "Tab");
     let spaces = submenu(mtm, &bar, "Spaces");
+    let history = submenu(mtm, &bar, "History");
     let window = submenu(mtm, &bar, "Window");
     window.addItem(&item(
         mtm,
@@ -113,6 +114,7 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
         MenuGroup::Tab => &tab,
         MenuGroup::Spaces => &spaces,
         MenuGroup::Developer => &developer,
+        MenuGroup::History => &history,
     };
     for s in shortcuts() {
         menu_for(&s).addItem(&command_item(mtm, &s, target));
