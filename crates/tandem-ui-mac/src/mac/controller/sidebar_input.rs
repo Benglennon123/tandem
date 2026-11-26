@@ -82,6 +82,11 @@ impl State {
                         None => false,
                     };
                 }
+                if let Some(tab) = self.speaker_hit(&layout, x, y) {
+                    self.toggle_mute(tab);
+                    self.render(0.0);
+                    return true;
+                }
                 match layout.hit(x, y) {
                     Some(SidebarHit::Close(tab)) => {
                         self.close_tab(tab);

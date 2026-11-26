@@ -57,6 +57,13 @@ pub trait ContentSource {
     /// the control pill, or handed it back from the pill. The app reports this to the
     /// broker.
     fn control_changed(&mut self, _tab: TabId, _control: &Control) {}
+
+    /// The human muted or unmuted the tab.
+    fn set_muted(&mut self, _tab: TabId, _muted: bool) {}
+
+    /// The chrome needs the tab's page to leave HTML fullscreen: you switched tabs
+    /// or left the window's fullscreen.
+    fn exit_fullscreen(&mut self, _tab: TabId) {}
 }
 
 struct Placeholder {
