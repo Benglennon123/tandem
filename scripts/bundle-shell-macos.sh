@@ -117,11 +117,15 @@ cp "$bin_dir/$name" "$app/Contents/MacOS/$name"
 write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0
 # The icon source is an Icon Composer file. actool turns it into Assets.car, which holds
 # the light and dark icons for macOS 26 and later, and AppIcon.icns for older systems.
+# Paths are absolute: actool can run in a shared daemon that resolves relative paths
+# against another checkout's directory.
 if xcrun --find actool >/dev/null 2>&1; then
-  xcrun actool apps/tandem-shell/AppIcon.icon --compile "$app/Contents/Resources" \
+  abs_app="$(cd "$app" && pwd)"
+  abs_out="$(cd "$out_dir" && pwd)"
+  xcrun actool "$PWD/apps/tandem-shell/AppIcon.icon" --compile "$abs_app/Contents/Resources" \
     --platform macosx --minimum-deployment-target 11.0 --app-icon AppIcon \
-    --output-partial-info-plist "$out_dir/icon-partial.plist" >/dev/null
-  rm -f "$out_dir/icon-partial.plist"
+    --output-partial-info-plist "$abs_out/icon-partial.plist" >/dev/null
+  rm -f "$abs_out/icon-partial.plist"
 else
   echo "actool not found, so the app has no icon. Install Xcode to add it." >&2
 fi

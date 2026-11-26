@@ -24,7 +24,7 @@ use tandem_engine_cef::embed::{
 };
 use tandem_engine_cef::private::PrivateContext;
 use tandem_session::SessionStore as Cookies;
-use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource};
+use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource, page_background};
 use tandem_ui_mac::model::{
     Browser, Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Sidebar,
     Tab, WindowKind,
@@ -370,7 +370,15 @@ impl ContentSource for CefContent {
             return view;
         }
         let context = self.private.as_ref().map(|p| &p.context);
-        match EmbeddedBrowser::create_in(&view, url_of(tab), events_for(tab.id), context) {
+        // The page starts on the sheet behind it, in the current appearance.
+        let background = page_background(&view);
+        match EmbeddedBrowser::create_in(
+            &view,
+            url_of(tab),
+            background,
+            events_for(tab.id),
+            context,
+        ) {
             Some(page) => {
                 page_tools::attach(tab.id, &view, mtm);
                 let id = tab.id;
