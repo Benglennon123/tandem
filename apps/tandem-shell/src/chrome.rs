@@ -32,7 +32,7 @@ use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
 
-use crate::page_tools;
+use crate::{page_tools, passkeys};
 
 /// Name of the first space in a new profile.
 const FIRST_SPACE: &str = "Personal";
@@ -176,6 +176,11 @@ pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     windows.on_open(f);
 }
 
+/// Runs `f` on the window that holds `tab`, if it is open.
+pub(crate) fn with_tab<R>(tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
+    windows()?.with_tab(tab, f)
+}
+
 /// Sends a page's events to the window that holds its tab, outside the CEF callback
 /// that raised them.
 fn events_for(tab: TabId) -> PageEvents {
@@ -314,6 +319,7 @@ impl ContentSource for CefContent {
         match EmbeddedBrowser::create_in(&view, url_of(tab), events_for(tab.id), context) {
             Some(page) => {
                 page_tools::attach(tab.id, page.tools(), &view, mtm);
+                passkeys::track(page.id(), tab.id);
                 self.pages.borrow_mut().insert(tab.id, page);
             }
             None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
@@ -327,6 +333,7 @@ impl ContentSource for CefContent {
 
     fn tab_closed(&mut self, tab: TabId) {
         page_tools::detach(tab);
+        passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);
     }

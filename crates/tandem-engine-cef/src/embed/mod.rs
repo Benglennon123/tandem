@@ -137,12 +137,14 @@ impl EmbeddedBrowser {
         }
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
         let mut client = EmbedClient::new(events, Arc::default(), Arc::default());
+        // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
+        let mut extra = crate::passkeys::extra_info();
         let browser = browser_host_create_browser_sync(
             Some(&info),
             Some(&mut client),
             Some(&CefString::from(url)),
             Some(&BrowserSettings::default()),
-            None,
+            extra.as_mut(),
             private.map(crate::private::PrivateContext::raw).as_mut(),
         )?;
         tracing::info!(
