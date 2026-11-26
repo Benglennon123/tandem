@@ -22,6 +22,10 @@ wrap_client! {
             Some(EmbedLifeSpanHandler::new(self.events.clone()))
         }
 
+        fn download_handler(&self) -> Option<DownloadHandler> {
+            Some(download::EmbedDownloadHandler::new(self.events.clone()))
+        }
+
         fn find_handler(&self) -> Option<FindHandler> {
             Some(find::handler(self.events.clone()))
         }

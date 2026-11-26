@@ -24,6 +24,9 @@ impl State {
             (Source::Sidebar, ViewEvent::Pointer { kind, x, y }) => {
                 self.sidebar_pointer(kind, x, y)
             }
+            (Source::Downloads, ViewEvent::Pointer { kind, x, y }) => {
+                self.shelf_pointer(kind, x, y)
+            }
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
                 self.sidebar_swipe(dx, dy, phase)
             }

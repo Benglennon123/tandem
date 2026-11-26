@@ -11,9 +11,15 @@ use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::{Control, TabId};
-use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
+use tandem_engine_cef::download::{DownloadReport, DownloadState};
+use tandem_engine_cef::embed::{
+    EmbeddedBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
+};
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
-use tandem_ui_mac::model::{Browser, Command, FindRequest, NavState, Sidebar, Tab};
+use tandem_ui_mac::model::{
+    Browser, Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Sidebar,
+    Tab,
+};
 use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
@@ -100,6 +106,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
+                PageEvent::Download(report) => {
+                    chrome.download_changed(Some(tab), update_of(report))
+                }
                 PageEvent::Loading {
                     loading,
                     can_go_back,
@@ -115,6 +124,22 @@ fn events_for(tab: TabId) -> PageEvents {
             });
         });
     })
+}
+
+/// The chrome's view of an engine download report.
+fn update_of(report: DownloadReport) -> DownloadUpdate {
+    DownloadUpdate {
+        id: DownloadId(report.id),
+        path: report.path,
+        received: report.received,
+        total: report.total,
+        status: match report.state {
+            DownloadState::InProgress => DownloadStatus::InProgress,
+            DownloadState::Complete => DownloadStatus::Done,
+            DownloadState::Cancelled => DownloadStatus::Cancelled,
+            DownloadState::Failed => DownloadStatus::Failed,
+        },
+    }
 }
 
 /// Gives every tab a Chromium browser.
@@ -212,5 +237,9 @@ impl ContentSource for CefContent {
 
     fn control_changed(&mut self, tab: TabId, control: &Control) {
         self.reporter.report(tab, control);
+    }
+
+    fn cancel_download(&mut self, id: DownloadId) {
+        cancel_download(id.0);
     }
 }

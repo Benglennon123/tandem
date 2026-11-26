@@ -284,11 +284,13 @@ impl State {
         ui.sidebar_bg.set_radius(chrome.sidebar_radius);
         ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
         ui.sidebar.setFrame(ns_rect(local));
+        // The downloads shelf takes its room from the bottom of the tab list.
+        let shelf = self.apply_shelf_frames(sb.width, sb.height);
         ui.pages_clip.setFrame(ns_rect(Rect::new(
             0.0,
             0.0,
             sb.width,
-            (sb.height - BOTTOM_BAR_HEIGHT).max(0.0),
+            (sb.height - BOTTOM_BAR_HEIGHT - shelf).max(0.0),
         )));
 
         let active = self.browser.active_space_index();

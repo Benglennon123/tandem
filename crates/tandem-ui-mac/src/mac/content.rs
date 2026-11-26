@@ -16,7 +16,7 @@ use tandem_core::{Control, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
-use crate::model::{Command, FindRequest, Tab};
+use crate::model::{Command, DownloadId, FindRequest, Tab};
 use crate::tokens::{Color, Face, radius, text};
 
 /// Supplies the view that shows each tab's page.
@@ -64,6 +64,9 @@ pub trait ContentSource {
     /// The chrome needs the tab's page to leave HTML fullscreen: you switched tabs
     /// or left the window's fullscreen.
     fn exit_fullscreen(&mut self, _tab: TabId) {}
+
+    /// The human cancelled a download from the downloads shelf. The app tells the engine.
+    fn cancel_download(&mut self, _id: DownloadId) {}
 }
 
 struct Placeholder {

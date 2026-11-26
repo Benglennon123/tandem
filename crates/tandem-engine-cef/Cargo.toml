@@ -25,7 +25,9 @@ tokio = { workspace = true, optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true, optional = true }
 objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSWindow", "NSScreen", "NSGraphics"] }
-objc2-foundation = { workspace = true, optional = true, features = ["NSGeometry", "NSString"] }
+objc2-foundation = { workspace = true, optional = true, features = [
+    "NSDictionary", "NSError", "NSGeometry", "NSObject", "NSString", "NSURL",
+] }
 
 [dev-dependencies]
 tokio.workspace = true
