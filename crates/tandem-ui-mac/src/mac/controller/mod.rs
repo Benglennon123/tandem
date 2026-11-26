@@ -17,6 +17,7 @@
 //! - `pill`: the control pill over an agent's page.
 //! - `command`: the command bar.
 //! - `updates`: what pages and the broker report back.
+//! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -25,6 +26,7 @@
 mod audio;
 mod class;
 mod command;
+mod downloads;
 mod events;
 mod find;
 mod fullscreen;
@@ -104,6 +106,7 @@ pub(crate) struct State {
     quit_on_close: bool,
     session: Option<crate::store::SessionStore>,
     find: find::FindBar,
+    downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
     ui: Ui,
@@ -243,6 +246,7 @@ impl State {
         self.update_address();
         self.update_fills();
         self.update_toolbar();
+        self.sync_shelf();
 
         let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
         animate(duration, || self.apply_frames(&chrome, &top));
