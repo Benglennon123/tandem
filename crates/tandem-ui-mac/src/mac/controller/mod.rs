@@ -19,6 +19,7 @@
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
+//! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -42,6 +43,7 @@ mod sidebar_input;
 mod takeover;
 mod toolbar;
 mod ui;
+mod unload;
 mod updates;
 
 pub(crate) use self::class::ChromeController;
@@ -59,6 +61,7 @@ use self::ui::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
@@ -78,9 +81,10 @@ use tandem_core::{Control, TabId};
 use super::content::ContentSource;
 use super::style::{
     self, COMPACT_DURATION, FADE_DURATION, PEEK_DURATION, ROWS_DURATION, SPACE_DURATION, animate,
-    animate_then, breathe, center_text, color, font, label, ns_rect, place_label, set_text, symbol,
-    symbol_view, text_width,
+    animate_eased, animate_then, breathe, center_text, color, font, label, ns_rect, place_label,
+    set_text, symbol, symbol_view, text_width,
 };
+use super::timing::Timed;
 use super::views::{
     EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
 };
@@ -93,6 +97,7 @@ use crate::model::layout::{
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
+use crate::tokens::motion::Ease;
 use crate::tokens::{Color, Face, HAIRLINE, SHEET_OUTLINE, TypeStyle, Weight, radius, space, text};
 
 /// Model plus views. Lives in the controller's `RefCell`.
@@ -117,6 +122,10 @@ pub(crate) struct State {
     fullscreen: Option<fullscreen::Fullscreen>,
     /// The window's traffic lights, which slide with the sidebar.
     lights: lights::Lights,
+    /// Whether the sidebar showed after the last render, to pick the curve.
+    sidebar_shown: bool,
+    /// When loaded tabs left the screen, for idle unloading.
+    idle: crate::model::IdleTabs,
     /// Set when the window belongs to a multi-window coordinator.
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
@@ -142,6 +151,12 @@ impl State {
 
     pub(crate) fn perform(&mut self, command: Command) {
         tracing::debug!(?command, "chrome command");
+        // From the key press to the bar on screen.
+        let _timed = matches!(
+            command,
+            Command::NewTab | Command::EditUrl | Command::ShowHistory
+        )
+        .then(|| Timed::start("command bar open"));
         let active = self.browser.active_tab().map(|t| t.id);
         let duration = match command {
             Command::NewTab => {
@@ -237,6 +252,7 @@ impl State {
     fn close_tab(&mut self, tab: TabId) {
         if self.browser.close(tab).is_ok() {
             self.tab_views.remove(&tab);
+            self.idle.forget(tab);
             self.content.tab_closed(tab);
             if self.hover == Some(SidebarHit::Close(tab)) {
                 self.hover = None;
@@ -251,6 +267,9 @@ impl State {
             duration,
             "render"
         );
+        let active = self.browser.active_tab().map(|t| t.id);
+        let switching = self.ui.mounted.as_ref().map(|m| m.0) != active;
+        let _timed = Timed::start(if switching { "tab switch" } else { "render" });
         let reduce = style::reduce_motion();
         let space_changed = self.shown_space != self.browser.active_space_index();
         let duration = match (reduce, space_changed) {
@@ -269,6 +288,7 @@ impl State {
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
+        let sidebar_timed = Timed::start("sidebar sync");
         self.sync_pages(&chrome);
         self.mount_active_tab();
         self.update_rows();
@@ -276,9 +296,14 @@ impl State {
         self.update_fills();
         self.update_toolbar();
         self.sync_shelf();
+        drop(sidebar_timed);
 
+        // Ease in when the sidebar goes away, ease out when it comes or stays.
+        let visible = self.sidebar.is_visible();
+        let ease = Ease::for_change(self.sidebar_shown, visible);
+        self.sidebar_shown = visible;
         let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
-        animate(duration, || self.apply_frames(&chrome, &top));
+        animate_eased(duration, ease, || self.apply_frames(&chrome, &top));
         if reduce && space_changed {
             // Reduce Motion: no slide. Fade the new space in instead.
             if let Some(page) = self.active_page_view() {
@@ -301,8 +326,13 @@ impl State {
         if self.ui.mounted.as_ref().map(|m| m.0) == want {
             return;
         }
-        if let Some((_, view)) = self.ui.mounted.take() {
+        if let Some((old, view)) = self.ui.mounted.take() {
             view.removeFromSuperview();
+            // Tell the old page it is off screen, so Chromium throttles it.
+            self.content.tab_hidden(old);
+            if self.tab_views.contains_key(&old) {
+                self.idle.hidden(old, Instant::now());
+            }
         }
         self.ui.empty.setHidden(active.is_some());
         let Some(tab) = active else { return };
@@ -320,6 +350,7 @@ impl State {
         );
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
+        self.idle.shown(tab.id);
         self.content.tab_shown(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
