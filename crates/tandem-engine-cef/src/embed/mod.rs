@@ -273,6 +273,34 @@ impl LiveBrowser {
         }
     }
 
+    /// Makes the browser's view fill the app view it was made in, and follow it as
+    /// it resizes.
+    ///
+    /// Chromium sizes the view from the parent's bounds at the moment it was asked
+    /// for. The browser arrives later, after the chrome may have resized the parent,
+    /// so without this the page stays at that first size in one corner.
+    pub(super) fn fill_parent(&self) {
+        let Some(host) = self.browser.host() else {
+            return;
+        };
+        let handle = host.window_handle().cast::<NSView>();
+        // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
+        // the browser is. Retaining keeps it valid while we use it here.
+        let Some(view) = (unsafe { objc2::rc::Retained::retain(handle) }) else {
+            return;
+        };
+        // SAFETY: reads the browser view's superview on the main thread.
+        let Some(parent) = (unsafe { view.superview() }) else {
+            return;
+        };
+        view.setFrame(parent.bounds());
+        view.setAutoresizingMask(
+            objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable
+                | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        host.was_resized();
+    }
+
     /// Gives the page keyboard focus.
     pub fn focus(&self) {
         if let Some(host) = self.browser.host() {
