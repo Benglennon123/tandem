@@ -185,6 +185,12 @@ impl Source {
     /// Maps an I/O error on one of this browser's files.
     fn io_error(self, path: &Path, source: std::io::Error) -> ImportError {
         if source.kind() == std::io::ErrorKind::PermissionDenied {
+            tracing::warn!(
+                browser = self.key(),
+                path = %path.display(),
+                error = %source,
+                "macOS blocked reading another browser's data"
+            );
             ImportError::NeedsFullDiskAccess(self)
         } else {
             ImportError::Io {
