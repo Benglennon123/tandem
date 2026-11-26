@@ -135,9 +135,23 @@ fn host_key(url: &str) -> Option<String> {
 pub static TRUSTED: std::sync::LazyLock<TrustedHosts> =
     std::sync::LazyLock::new(TrustedHosts::default);
 
+/// True for the URL Chromium gives its own error page, which it commits after a
+/// failed load.
+#[must_use]
+pub fn is_error_page(url: &str) -> bool {
+    url.starts_with("chrome-error:")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chromium_error_page_is_recognized() {
+        assert!(is_error_page("chrome-error://chromewebdata/"));
+        assert!(!is_error_page("https://example.com/"));
+        assert!(!is_error_page("about:blank"));
+    }
 
     #[test]
     fn web_urls_stay_in_the_browser() {
