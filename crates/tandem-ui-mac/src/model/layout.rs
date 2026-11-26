@@ -49,10 +49,9 @@ pub const DOT_GAP: f64 = space::S4;
 pub const CONTENT_INSET: f64 = space::S8;
 /// Corner radius of the page sheet when inset.
 pub const CONTENT_RADIUS: f64 = radius::SHEET;
-/// Inset of the peeking sidebar from the window edges.
-pub const PEEK_INSET: f64 = space::S8;
-/// Corner radius of the peeking sidebar.
-pub const PEEK_RADIUS: f64 = radius::SHEET;
+/// How far past the window's left edge the hidden sidebar waits, so its shadow
+/// is off screen too.
+pub const PEEK_HIDE_GAP: f64 = space::S24;
 /// Widest command bar.
 pub const COMMAND_WIDTH: f64 = 640.0;
 /// Height of the command bar's input line.
@@ -160,16 +159,16 @@ pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: boo
             traffic_lights: !fullscreen,
         };
     }
-    let peek_height = (height - 2.0 * PEEK_INSET).max(0.0);
+    // The peek covers the window's full height, flush with its left edge, so it
+    // reads as the sidebar sliding back rather than a panel inside the window.
     let x = if sidebar.is_peeking() {
-        PEEK_INSET
+        0.0
     } else {
-        // Far enough left that the shadow is gone too.
-        -w - 3.0 * PEEK_INSET
+        -w - PEEK_HIDE_GAP
     };
     ChromeLayout {
-        sidebar: Rect::new(x, PEEK_INSET, w, peek_height),
-        sidebar_radius: PEEK_RADIUS,
+        sidebar: Rect::new(x, 0.0, w, height),
+        sidebar_radius: 0.0,
         sidebar_floats: true,
         content: Rect::new(0.0, 0.0, width, height),
         content_radius: 0.0,
@@ -511,7 +510,9 @@ mod tests {
         assert!(!l.traffic_lights);
         s.set_peeking(true);
         let l = chrome_layout(1200.0, 800.0, &s, false);
-        assert_eq!(l.sidebar.x, PEEK_INSET);
+        // Flush with the window: full height, no gap around it.
+        assert_eq!(l.sidebar, Rect::new(0.0, 0.0, 240.0, 800.0));
+        assert_eq!(l.sidebar_radius, 0.0);
         assert!(l.sidebar_floats && l.traffic_lights);
         assert_eq!(l.content, Rect::new(0.0, 0.0, 1200.0, 800.0));
     }
