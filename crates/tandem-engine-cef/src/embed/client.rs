@@ -40,5 +40,23 @@ wrap_client! {
                 self.favicon.clone(),
             ))
         }
+        // Tabs in the chrome are the human's, so they have no owning agent.
+        fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
+            Some(crate::prompts::dialog_handler(Arc::default()))
+        }
+
+        fn permission_handler(&self) -> Option<PermissionHandler> {
+            Some(crate::prompts::permission_handler(Arc::default()))
+        }
+
+        fn on_process_message_received(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _source_process: ProcessId,
+            message: Option<&mut ProcessMessage>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(crate::prompts::on_process_message(frame.as_deref(), message.as_deref()))
+        }
     }
 }

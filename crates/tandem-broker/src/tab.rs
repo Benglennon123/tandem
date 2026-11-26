@@ -15,6 +15,10 @@ pub(crate) struct TabEntry {
     pub(crate) control: Control,
     /// Last URL the tab loaded or was asked to load. Escalation reloads it.
     pub(crate) url: Option<Url>,
+    /// Prompts on the page waiting for the human, such as a JavaScript dialog.
+    pub(crate) page_holds: u32,
+    /// The page, not the agent or the human, moved the tab to `AwaitingHuman`.
+    pub(crate) paused_by_page: bool,
 }
 
 impl TabEntry {
@@ -25,6 +29,8 @@ impl TabEntry {
             engine,
             control: Control::Agent,
             url: None,
+            page_holds: 0,
+            paused_by_page: false,
         }
     }
 
