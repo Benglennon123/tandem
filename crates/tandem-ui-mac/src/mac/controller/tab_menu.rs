@@ -1,4 +1,5 @@
-//! The tab row's context menu, and the tab actions it shares with shortcuts.
+//! The context menus of tab rows, Essentials tiles and folder headers, and the
+//! tab actions they share with shortcuts.
 //!
 //! A right click or Control click on a row asks for the menu. The state only
 //! notes the request: the menu runs its own event loop, so it pops up from
@@ -13,12 +14,22 @@ use objc2_foundation::{NSPoint, NSString};
 use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
-use crate::model::tab_menu::{MenuEntry, TabAction, tab_menu};
+use crate::model::FolderId;
+use crate::model::tab_menu::{MenuEntry, TabAction, folder_menu, tab_menu};
+
+/// What a context menu belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MenuTarget {
+    /// A tab row or an Essentials tile.
+    Tab(TabId),
+    /// A folder header.
+    Folder(FolderId),
+}
 
 /// A context menu asked for, waiting for the state to be free.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct MenuRequest {
-    tab: TabId,
+    target: MenuTarget,
     x: f64,
     y: f64,
 }
@@ -26,15 +37,22 @@ pub(super) struct MenuRequest {
 impl State {
     /// Asks for the context menu of `tab` at a point in the sidebar.
     pub(super) fn request_tab_menu(&mut self, tab: TabId, x: f64, y: f64) {
-        self.menu.request = Some(MenuRequest { tab, x, y });
+        self.request_menu(MenuTarget::Tab(tab), x, y);
     }
 
-    /// Runs a tab action picked from the context menu.
+    /// Asks for the context menu of a row or folder at a point in the sidebar.
+    pub(super) fn request_menu(&mut self, target: MenuTarget, x: f64, y: f64) {
+        self.menu.request = Some(MenuRequest { target, x, y });
+    }
+
+    /// Runs an action picked from a context menu.
     pub(super) fn menu_action(&mut self, action: TabAction) {
-        if let Some(tab) = self.menu.tab.take() {
-            self.tab_action(tab, action);
-            self.render(ROWS_DURATION);
+        match self.menu.target.take() {
+            Some(MenuTarget::Tab(tab)) => self.tab_action(tab, action),
+            Some(MenuTarget::Folder(folder)) => self.folder_action(folder, action),
+            None => return,
         }
+        self.render(ROWS_DURATION);
     }
 
     /// Does one tab action. The caller renders.
@@ -70,6 +88,41 @@ impl State {
                     self.drop_page(tab);
                 }
             }
+            TabAction::AddEssential => {
+                let _ = self.browser.add_essential(tab, usize::MAX);
+            }
+            TabAction::RemoveEssential => {
+                let _ = self.browser.remove_essential(tab);
+            }
+            TabAction::NewFolder => {
+                if let Ok(Some(folder)) = self.browser.new_folder(&[tab], None) {
+                    // Name it straight away, as Zen does. Cancel keeps "New folder".
+                    self.menu.rename = Some(folder);
+                }
+            }
+            TabAction::LeaveFolder => {
+                let _ = self.browser.leave_folder(tab);
+            }
+            TabAction::RenameFolder
+            | TabAction::DeleteFolderKeepTabs
+            | TabAction::DeleteFolderCloseTabs => {}
+        }
+    }
+
+    /// Does one folder action from the folder menu. The caller renders.
+    fn folder_action(&mut self, folder: FolderId, action: TabAction) {
+        tracing::info!(?folder, ?action, "folder action");
+        match action {
+            TabAction::RenameFolder => self.menu.rename = Some(folder),
+            TabAction::DeleteFolderKeepTabs => {
+                self.browser.delete_folder(folder, false);
+            }
+            TabAction::DeleteFolderCloseTabs => {
+                for tab in self.browser.delete_folder(folder, true) {
+                    self.drop_page(tab);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -97,8 +150,10 @@ impl State {
 pub(super) struct TabMenu {
     /// A menu asked for and not yet shown.
     request: Option<MenuRequest>,
-    /// The tab the open menu belongs to.
-    tab: Option<TabId>,
+    /// What the open menu belongs to.
+    target: Option<MenuTarget>,
+    /// A folder to ask a new name for, once the state is free. See `folders`.
+    pub(super) rename: Option<FolderId>,
 }
 
 impl ChromeController {
@@ -109,11 +164,14 @@ impl ChromeController {
         let Some((menu, at, view)) = self
             .with_state(|s| {
                 let request = s.menu.request.take()?;
-                let entries = tab_menu(&s.browser, request.tab);
+                let entries = match request.target {
+                    MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
+                    MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
+                };
                 if entries.is_empty() {
                     return None;
                 }
-                s.menu.tab = Some(request.tab);
+                s.menu.target = Some(request.target);
                 let menu = build_menu(s.mtm, &entries, self);
                 Some((
                     menu,
@@ -126,8 +184,8 @@ impl ChromeController {
             return;
         };
         menu.popUpMenuPositioningItem_atLocation_inView(None, at, Some(&view));
-        // Dismissed without a pick: forget the tab.
-        self.with_state(|s| s.menu.tab = None);
+        // Dismissed without a pick: forget the target.
+        self.with_state(|s| s.menu.target = None);
         self.flush_requests();
     }
 }

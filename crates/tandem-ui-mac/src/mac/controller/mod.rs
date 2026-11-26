@@ -13,7 +13,10 @@
 //! - `events`: routes view events to the part that owns them.
 //! - `ui`: the window and shared views, built once.
 //! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer and swipe.
-//! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space.
+//! - `essentials`: the grid of Essentials tiles above every space.
+//! - `folders`: folder rows in the Pinned section, and the rename prompt.
+//! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
+//!   and dragging a tile or a folder.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
 //! - `pinned_marker`: the way back on a pinned tab that left its pinned page.
 //! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
@@ -36,8 +39,10 @@ mod class;
 mod command;
 mod command_feed;
 mod downloads;
+mod essentials;
 mod events;
 mod find;
+mod folders;
 mod fullscreen;
 mod history;
 mod lights;
@@ -217,8 +222,15 @@ impl State {
                 }
                 ROWS_DURATION
             }
-            Command::TogglePin => {
+            Command::ToggleEssential => {
                 if let Some(tab) = active {
+                    let _ = self.browser.toggle_essential(tab);
+                }
+                ROWS_DURATION
+            }
+            Command::TogglePin => {
+                // An Essential stays in the grid. "Remove from Essentials" takes it out.
+                if let Some(tab) = active.filter(|t| !self.browser.is_essential(*t)) {
                     let pinned = self
                         .browser
                         .active_space()

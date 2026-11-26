@@ -36,7 +36,11 @@ impl State {
         if self.chrome_hover.take().is_some() {
             self.update_toolbar();
         }
-        let layout = layout::layout_space(self.browser.active_space(), width);
+        let layout = layout::layout_space(
+            self.browser.active_space(),
+            self.browser.essentials(),
+            width,
+        );
         match kind {
             Pointer::Moved => {
                 let hit = if y < height - BOTTOM_BAR_HEIGHT {
@@ -76,7 +80,10 @@ impl State {
                     self.render(0.0);
                     return true;
                 }
-                if let Some(tab) = self.marker_hit(&layout, x, y) {
+                if let Some(tab) = self
+                    .marker_hit(&layout, x, y)
+                    .or_else(|| self.tile_marker_hit(&layout, x, y))
+                {
                     self.back_to_pinned(tab);
                     self.render(0.0);
                     return true;
@@ -104,6 +111,13 @@ impl State {
                         self.render(ROWS_DURATION);
                         true
                     }
+                    Some(SidebarHit::Item(item @ SidebarItem::Folder(_))) => {
+                        // Folds on release, unless the press becomes a drag.
+                        if let Some(rect) = layout.rect_of(item) {
+                            self.drag = Some(Drag::new(item, rect, x, y));
+                        }
+                        true
+                    }
                     Some(SidebarHit::Item(item)) => {
                         if let (Some(tab), Some(rect)) = (item.tab(), layout.rect_of(item)) {
                             let _ = self.browser.activate(tab);
@@ -121,14 +135,24 @@ impl State {
                 true
             }
             Pointer::Secondary => match layout.hit(x, y) {
-                Some(SidebarHit::Item(SidebarItem::Tab(tab)) | SidebarHit::Close(tab)) => {
+                Some(
+                    SidebarHit::Item(SidebarItem::Tab(tab) | SidebarItem::Essential(tab))
+                    | SidebarHit::Close(tab),
+                ) => {
                     self.request_tab_menu(tab, x, y);
+                    true
+                }
+                Some(SidebarHit::Item(SidebarItem::Folder(folder))) => {
+                    self.request_menu(tab_menu::MenuTarget::Folder(folder), x, y);
                     true
                 }
                 _ => false,
             },
             Pointer::Middle => match layout.hit(x, y) {
-                Some(SidebarHit::Item(SidebarItem::Tab(tab)) | SidebarHit::Close(tab)) => {
+                Some(
+                    SidebarHit::Item(SidebarItem::Tab(tab) | SidebarItem::Essential(tab))
+                    | SidebarHit::Close(tab),
+                ) => {
                     self.close_tab(tab);
                     self.render(ROWS_DURATION);
                     true

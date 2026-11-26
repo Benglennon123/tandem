@@ -24,10 +24,14 @@ enum Needs {
     Nothing,
     /// An active tab.
     Tab,
-    /// An active tab that is not pinned.
+    /// An active tab that is not pinned and not an Essential.
     Unpinned,
     /// An active pinned tab.
     Pinned,
+    /// An active tab of yours that is not an Essential, with room in the grid.
+    CanBeEssential,
+    /// An active Essential.
+    Essential,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -39,6 +43,16 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::TogglePin, "Pin tab", Needs::Unpinned),
     (Command::TogglePin, "Unpin tab", Needs::Pinned),
+    (
+        Command::ToggleEssential,
+        "Add to Essentials",
+        Needs::CanBeEssential,
+    ),
+    (
+        Command::ToggleEssential,
+        "Remove from Essentials",
+        Needs::Essential,
+    ),
     (Command::CloseTab, "Close tab", Needs::Tab),
     (
         Command::ReopenClosedTab,
@@ -90,19 +104,17 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
         return Vec::new();
     }
     let lower = q.to_lowercase();
-    let pinned = browser.active_tab().map(|t| {
-        browser
-            .active_space()
-            .position(t.id)
-            .is_some_and(|(s, _)| s == Section::Pinned)
-    });
+    let active = browser.active_tab().map(|t| t.id);
+    let section = active.and_then(|t| browser.position(t)).map(|(s, _)| s);
     ACTIONS
         .iter()
         .filter(|(_, _, needs)| match needs {
             Needs::Nothing => true,
-            Needs::Tab => pinned.is_some(),
-            Needs::Unpinned => pinned == Some(false),
-            Needs::Pinned => pinned == Some(true),
+            Needs::Tab => active.is_some(),
+            Needs::Unpinned => matches!(section, Some(Section::Tabs | Section::Agents)),
+            Needs::Pinned => section == Some(Section::Pinned),
+            Needs::CanBeEssential => active.is_some_and(|t| browser.can_add_essential(t)),
+            Needs::Essential => section == Some(Section::Essentials),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -188,6 +200,22 @@ mod tests {
         assert!(b.set_pinned(tab, true).is_ok());
         assert_eq!(titles("unpin", &b), ["Unpin tab"]);
         assert!(titles("pin tab", &b).is_empty());
+    }
+
+    #[test]
+    fn essentials_actions_follow_the_active_tab() {
+        let mut b = Browser::default();
+        let tab = b.open_tab("https://a.test/", "A");
+        assert_eq!(titles("essentials", &b), ["Add to Essentials"]);
+        assert!(b.add_essential(tab, 0).is_ok());
+        assert_eq!(titles("essentials", &b), ["Remove from Essentials"]);
+        assert!(
+            titles("pin tab", &b).is_empty(),
+            "an Essential is not pinned"
+        );
+        let agent = b.open_agent_tab("claude", "https://x.test/", "");
+        assert!(b.activate(agent).is_ok());
+        assert!(titles("add to ess", &b).is_empty());
     }
 
     #[test]

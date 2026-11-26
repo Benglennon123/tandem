@@ -135,7 +135,7 @@ impl State {
         let tab = layout
             .items
             .iter()
-            .find(|(_, r)| r.contains(x, y))
+            .find(|(i, r)| !i.is_tile() && r.contains(x, y))
             .and_then(|(item, rect)| Some((item.tab()?, *rect)))?;
         let (id, rect) = tab;
         let t = self.browser.tab(id)?;

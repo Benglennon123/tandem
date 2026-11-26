@@ -5,6 +5,12 @@
 //! still while you aim. Over a space dot, the line gives way to that dot, and
 //! letting go moves the tab to that space. Outside the window, the tab moves to
 //! another window, see `multi`.
+//!
+//! Over the Essentials grid an upright line shows the slot a row joins. A tile
+//! follows the pointer both ways: within the grid it reorders, dropped among the
+//! rows it leaves the grid. A folder header drags its whole folder between the
+//! Pinned section's top level entries. A press on a folder that never becomes a
+//! drag folds it.
 
 use super::*;
 
@@ -47,49 +53,94 @@ impl State {
         let (dx, dy) = (x - drag.start.0, y - drag.start.1);
         if !drag.active && dx.hypot(dy) >= DRAG_SLOP {
             drag.active = true;
-            // Lift the dragged row above its neighbours.
-            if let Some(row) = self.active_row(drag.item) {
-                let page = self.active_page_view();
-                row.root.removeFromSuperview();
-                if let Some(page) = page {
-                    page.addSubview(&row.root);
-                }
+            // Lift the dragged row or tile above its neighbours.
+            if let Some((view, parent)) = self.lifted_view(drag.item) {
+                view.removeFromSuperview();
+                parent.addSubview(&view);
             }
         }
         if !drag.active {
             self.drag = Some(drag);
             return true;
         }
-        let (Some(rect), Some(tab)) = (layout.rect_of(drag.item), drag.item.tab()) else {
+        let Some(rect) = layout.rect_of(drag.item) else {
             self.drag = Some(drag);
             return true;
         };
-        let frame = Rect::new(rect.x, y - drag.grab.1, rect.width, rect.height);
-        if let Some(row) = self.active_row(drag.item) {
-            row.root.setFrame(ns_rect(frame));
+        let tile = drag.item.is_tile();
+        let left = if tile { x - drag.grab.0 } else { rect.x };
+        let frame = Rect::new(left, y - drag.grab.1, rect.width, rect.height);
+        if let Some((view, _)) = self.lifted_view(drag.item) {
+            view.setFrame(ns_rect(frame));
         }
-        drag.space = self.space_dot_at(x, y);
-        drag.target = if drag.space.is_some() {
-            None
-        } else {
-            // Aim with the row's centre, not the pointer, so a drag feels the same
-            // wherever the row was grabbed.
-            let from = self.browser.active_space().position(tab);
-            let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
-            layout.drop_target(frame.center().1, agent, from)
+        let (cx, cy) = frame.center();
+        drag.space = None;
+        drag.target = match drag.item {
+            SidebarItem::Folder(folder) => {
+                let space = self.browser.active_space();
+                let members = space.folder(folder).map(|f| f.tabs().to_vec());
+                members.and_then(|m| {
+                    let start = space.pinned().iter().position(|t| m.first() == Some(t))?;
+                    layout.folder_drop_target(cy, start, m.len())
+                })
+            }
+            item => {
+                drag.space = self.space_dot_at(x, y);
+                match item.tab().filter(|_| drag.space.is_none()) {
+                    // Aim with the row's centre, not the pointer, so a drag feels the
+                    // same wherever the row was grabbed. Across the grid a row aims
+                    // with the pointer, a tile with its centre.
+                    Some(tab) => {
+                        let from = self.browser.position(tab);
+                        let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
+                        layout.drop_target(if tile { cx } else { x }, cy, agent, from)
+                    }
+                    None => None,
+                }
+            }
         };
         self.drag = Some(drag);
         self.show_drop(&drag);
         true
     }
 
-    /// The button came up. Applies the drop, if the pointer moved far enough to drag.
+    /// The view a drag moves, and the view it sits in: a row in the active page,
+    /// or a tile in the Essentials view.
+    fn lifted_view(&self, item: SidebarItem) -> Option<(Retained<Surface>, Retained<Surface>)> {
+        match item {
+            SidebarItem::Essential(tab) => {
+                let tile = self.ui.tiles.get(&tab)?;
+                Some((tile.root.clone(), self.ui.essentials.clone()))
+            }
+            _ => Some((
+                self.active_row(item)?.root.clone(),
+                self.active_page_view()?,
+            )),
+        }
+    }
+
+    /// The button came up. Applies the drop, if the pointer moved far enough to
+    /// drag. A press on a folder header that never moved folds the folder.
     pub(super) fn drag_ended(&mut self) {
-        let Some(drag) = self.drag.take().filter(|d| d.active) else {
+        let Some(drag) = self.drag.take() else {
             return;
         };
+        if !drag.active {
+            if let SidebarItem::Folder(folder) = drag.item {
+                self.browser.toggle_folder(folder);
+                self.render(ROWS_DURATION);
+            }
+            return;
+        }
         self.ui.drop_line.setHidden(true);
-        let Some(tab) = drag.item.tab() else { return };
+        if let (SidebarItem::Folder(folder), Some(target)) = (drag.item, drag.target) {
+            self.browser.move_folder(folder, target.index);
+            tracing::info!(?folder, index = target.index, "folder moved");
+        }
+        let Some(tab) = drag.item.tab() else {
+            self.render(ROWS_DURATION);
+            return;
+        };
         if self.drag_released(tab) {
             // Left the window: the coordinator moves it to another one.
         } else if let Some(space) = drag.space.and_then(|i| self.browser.spaces().get(i)) {
@@ -98,7 +149,14 @@ impl State {
                 tracing::info!(%tab, space = %space_name(&self.browser, id), "tab dropped on a space");
             }
         } else if let Some(target) = drag.target {
-            let _ = self.browser.move_to(tab, target.section, target.index);
+            let moved = match target.section {
+                Section::Essentials => self.browser.add_essential(tab, target.index).map(|_| ()),
+                Section::Pinned => self
+                    .browser
+                    .move_to_folder(tab, target.folder, target.index),
+                section => self.browser.move_to(tab, section, target.index),
+            };
+            tracing::debug!(%tab, ?target.section, index = target.index, ok = moved.is_ok(), "tab dropped");
         }
         self.render(ROWS_DURATION);
     }

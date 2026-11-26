@@ -96,7 +96,10 @@ impl Marker {
 impl State {
     /// The pinned tab whose marker lies under a sidebar point, if one shows there.
     pub(super) fn marker_hit(&self, layout: &SpaceLayout, x: f64, y: f64) -> Option<TabId> {
-        let (item, rect) = layout.items.iter().find(|(_, r)| r.contains(x, y))?;
+        let (item, rect) = layout
+            .items
+            .iter()
+            .find(|(i, r)| !i.is_tile() && r.contains(x, y))?;
         let id = item.tab()?;
         let t = self.browser.tab(id)?;
         if !t.left_pinned_page() {

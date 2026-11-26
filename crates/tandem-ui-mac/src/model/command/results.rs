@@ -184,28 +184,26 @@ fn scored(
     let browser = input.browser;
     let mut scored = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    for space in browser.spaces() {
-        for id in space.ordered() {
-            let Some(tab) = browser.tab(id) else { continue };
-            seen.insert(tab.url.clone());
-            if Some(id) == current {
-                continue;
-            }
-            let title = tab.display_title();
-            let by_title = fuzzy_match(q, &title);
-            let by_url = fuzzy_match(q, &tab.host());
-            let best = match (by_title, by_url) {
-                (Some(a), Some(b)) => Some(if a.score >= b.score { a } else { b }),
-                (a, b) => a.or(b),
-            };
-            if let Some(m) = best {
-                scored.push(Scored {
-                    score: m.score,
-                    strong: m.is_contiguous() && q.chars().count() >= 2,
-                    completes: true,
-                    item: switch_item(id, title, tab.url.clone()),
-                });
-            }
+    for id in browser.every_tab_ordered() {
+        let Some(tab) = browser.tab(id) else { continue };
+        seen.insert(tab.url.clone());
+        if Some(id) == current {
+            continue;
+        }
+        let title = tab.display_title();
+        let by_title = fuzzy_match(q, &title);
+        let by_url = fuzzy_match(q, &tab.host());
+        let best = match (by_title, by_url) {
+            (Some(a), Some(b)) => Some(if a.score >= b.score { a } else { b }),
+            (a, b) => a.or(b),
+        };
+        if let Some(m) = best {
+            scored.push(Scored {
+                score: m.score,
+                strong: m.is_contiguous() && q.chars().count() >= 2,
+                completes: true,
+                item: switch_item(id, title, tab.url.clone()),
+            });
         }
     }
     seen.insert(typed_url.to_owned());
@@ -272,16 +270,14 @@ fn item_url(item: &CommandItem) -> Option<&str> {
 /// not open anywhere.
 fn prefill(browser: &Browser, current: Option<TabId>, found: &Found) -> Vec<CommandItem> {
     let tabs: Vec<CommandItem> = browser
-        .active_space()
-        .ordered()
+        .sidebar_order()
+        .into_iter()
         .filter(|id| Some(*id) != current)
         .filter_map(|id| browser.tab(id))
         .map(|t| switch_item(t.id, t.display_title(), t.url.clone()))
         .collect();
     let open: HashSet<&str> = browser
-        .spaces()
-        .iter()
-        .flat_map(|space| space.ordered())
+        .every_tab_ordered()
         .filter_map(|id| browser.tab(id))
         .map(|t| t.url.as_str())
         .collect();
