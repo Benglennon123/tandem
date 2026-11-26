@@ -37,6 +37,12 @@ The mark is two overlapping circles. The solid one is you. The open one is your 
 - Keep clear space around the mark of at least half its height.
 - Do not rotate, stretch, outline or add effects to it.
 
+### App icon
+
+The app icon is the mark on a flat tile, with no gradient or accent. In light mode it is `ink` on `paper`. In dark mode it is `sheet` on dark `paper`, so the circles turn light and bright. The mark takes the system's glass highlight and a neutral shadow, so it looks lit in the Dock like other macOS 26 icons. This is the one place glass is allowed. The solid circle sits left, the open one right. Where the ring crosses the solid circle it leaves a gap, so both shapes read.
+
+The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it in Icon Composer, or edit `icon.json` and `Assets/mark.svg` by hand. `just bundle-shell` compiles it with `actool`, which needs Xcode.
+
 ## Color
 
 The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
