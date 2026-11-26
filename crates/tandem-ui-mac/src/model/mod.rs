@@ -22,6 +22,7 @@ pub mod tab;
 pub mod tab_menu;
 pub mod takeover;
 pub mod unload;
+pub mod welcome;
 pub mod windows;
 pub mod zoom;
 

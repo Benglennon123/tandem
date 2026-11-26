@@ -298,10 +298,18 @@ impl Section for ImportSection {
     }
 
     fn refresh(&self) {
+        let settings = self.cx.prefs.get();
         for row in &self.rows {
             let mut state = row.state.borrow_mut();
-            if *state == State::Missing && row.source.is_present(&self.cx.home) {
-                *state = State::Ready;
+            if *state == State::Running {
+                continue;
+            }
+            // Another window, such as the welcome, may have imported since.
+            let present = row.source.is_present(&self.cx.home);
+            match State::initial(row.source, &settings, present) {
+                done @ State::Done(_) => *state = done,
+                State::Ready if *state == State::Missing => *state = State::Ready,
+                _ => {}
             }
         }
         self.render();

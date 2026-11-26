@@ -60,6 +60,19 @@ fn build_tile(mtm: MainThreadMarker) -> TileViews {
 }
 
 impl State {
+    /// Adds pages to the end of the Essentials without showing them, as the welcome
+    /// does. Stops when the grid is full. Returns how many were added.
+    pub(crate) fn add_essential_pages(&mut self, pages: &[(String, String)]) -> usize {
+        let added = pages
+            .iter()
+            .map_while(|(url, title)| self.browser.add_essential_page(url.clone(), title.clone()))
+            .count();
+        if added > 0 {
+            self.render(ROWS_DURATION);
+        }
+        added
+    }
+
     /// Creates tiles for new Essentials and drops tiles for ones that left.
     pub(super) fn sync_tiles(&mut self) {
         let essentials = self.browser.essentials();
