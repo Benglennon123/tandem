@@ -167,9 +167,15 @@ The human hands back through the shell. The agent can also call `hand_back`, but
 ## Takeover flow
 
 1. The human clicks or types in an agent's visible tab.
-2. The shell reports it to the broker with `human_takeover`.
-3. The broker sets the tab to `Human`. Agent calls return `Paused`.
-4. The human hands back when done.
+2. The chrome sees it through an app-local `NSEvent` monitor. A mouse-down counts if the topmost view under the pointer is inside the tab's page. A key-down counts if the page has keyboard focus and Command is not held. Scrolling does not count.
+3. The chrome sets the tab to `Human` in its model, so the sidebar and pill update, and tells the shell through `ContentSource::control_changed`.
+4. The shell reports it to the broker with `human_takeover`.
+5. The broker sets the tab to `Human`. Agent calls return `Paused`, and the agent's own `hand_back` is refused.
+6. The human hands back from the pill. The shell calls the broker's `hand_back`.
+
+Agent input never counts as a takeover. CEF sends injected input straight to the renderer, so it never passes through `NSApplication` and the monitor never sees it.
+
+The chrome reports with its own tab IDs. Agent tabs in the chrome must use the broker's `TabId` once broker tabs show in the chrome. Until then the broker answers `UnknownTab` and the change stays local.
 
 ## Escalation flow
 

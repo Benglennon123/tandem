@@ -53,8 +53,9 @@ pub trait ContentSource {
         self.tab_shown(tab);
     }
 
-    /// The human took over an agent's tab, or handed it back, from the control pill.
-    /// The app reports this to the broker.
+    /// The human took over an agent's tab, by clicking or typing in its page or from
+    /// the control pill, or handed it back from the pill. The app reports this to the
+    /// broker.
     fn control_changed(&mut self, _tab: TabId, _control: &Control) {}
 }
 
