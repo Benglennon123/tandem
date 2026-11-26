@@ -78,7 +78,7 @@ define_class!(
 
         #[unsafe(method(windowDidEnterFullScreen:))]
         fn window_did_enter_full_screen(&self, _notification: &NSNotification) {
-            // Fullscreen hides the traffic lights, so the compact bar goes too.
+            // Fullscreen hides the traffic lights. Lay the toolbar out without them.
             self.with_state(|s| s.render(0.0));
         }
 
