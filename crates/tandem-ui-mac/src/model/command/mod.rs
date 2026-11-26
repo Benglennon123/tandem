@@ -1,27 +1,36 @@
 //! The floating command bar: what is typed, what it matches, and what Return does.
+//!
+//! The bar is plain data. Slow inputs reach it from outside: history rows from a
+//! lookup the chrome runs off the main thread, and live search suggestions from
+//! the search engine. Each answer names the query it was for, and an answer for an
+//! old query is dropped, so typing never waits and never sees stale rows.
 
-use std::collections::HashSet;
+mod actions;
+mod autofill;
+mod lookup;
+mod results;
+mod suggest;
+
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use tandem_core::TabId;
 use tandem_history::HistoryStore;
 
 use super::browser::Browser;
-use super::fuzzy::fuzzy_match;
-use super::history_rows::{history_item, history_items, match_history, prefill_items};
 use super::input::{InputKind, interpret_with};
+use super::keys::Command;
 use tandem_settings::SearchEngine;
+
+pub use self::actions::shortcut_label;
+pub use self::autofill::host_completion;
+pub use self::lookup::{HistoryAnswer, HistoryQuery, LookupKind};
+pub use self::suggest::parse_suggestions;
 
 /// Most results shown at once.
 pub const MAX_ITEMS: usize = 8;
 
 /// Most pages the history view lists. The list scrolls with the selection.
 pub const HISTORY_LIMIT: usize = 200;
-
-/// Rows kept for history pages when the bar opens empty, so many open tabs do
-/// not crowd them out.
-const PREFILL_HISTORY_SLOTS: usize = 3;
 
 /// Why the command bar is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +50,8 @@ pub enum CommandAction {
     SwitchTab(TabId),
     /// Load a URL.
     Open(String),
+    /// Run a chrome command, as its menu item would.
+    Run(Command),
 }
 
 /// One row in the results list.
@@ -70,6 +81,8 @@ pub enum CommandOutcome {
         /// URL to load.
         url: String,
     },
+    /// Run this chrome command.
+    Run(Command),
 }
 
 /// Command bar state.
@@ -83,12 +96,34 @@ pub struct CommandBar {
     /// Index of the first shown result, when there are more than [`MAX_ITEMS`].
     scroll: usize,
     history: Option<Arc<HistoryStore>>,
+    /// History rows last looked up. Kept across closes, so the bar opens full.
+    found: lookup::Found,
+    /// Set when the chrome looks history up off the main thread.
+    deferred: bool,
+    /// A lookup the chrome has yet to run.
+    pending: Option<HistoryQuery>,
+    suggestions: suggest::Suggestions,
+    /// True once the human moved the highlight. New rows then keep it on its row.
+    picked: bool,
+    /// The last edit added text, so the input may be completed inline.
+    may_autofill: bool,
+    /// Set by a delete key. The next edit is then not completed inline.
+    deleting: bool,
+    /// The rest of the host after the typed text, shown selected in the input.
+    autofill: Option<String>,
+    /// The last input suggestions were asked for.
+    suggest_asked: String,
 }
 
 impl CommandBar {
     /// Opens the bar. Cmd+L starts with the tab's URL as the query.
     pub fn open(&mut self, mode: CommandMode, browser: &Browser) {
         self.mode = Some(mode);
+        self.picked = false;
+        self.query.clear();
+        // History may have changed since the bar last showed. Look it up again,
+        // and show the rows from last time until the new ones arrive.
+        self.found.mark_stale();
         let query = match mode {
             CommandMode::NewTab | CommandMode::History => String::new(),
             CommandMode::EditUrl(tab) => {
@@ -98,19 +133,26 @@ impl CommandBar {
         self.set_query(query, browser);
     }
 
-    /// Closes the bar and clears it. The search engine and history store stay.
+    /// Closes the bar and clears it. Settings, the history store and the last
+    /// history rows stay.
     pub fn close(&mut self) {
-        let search = std::mem::take(&mut self.search);
-        let history = self.history.take();
-        *self = Self {
-            search,
-            history,
+        let keep = Self {
+            search: std::mem::take(&mut self.search),
+            history: self.history.take(),
+            found: std::mem::take(&mut self.found),
+            deferred: self.deferred,
+            suggestions: self.suggestions.closed(),
             ..Self::default()
         };
+        *self = keep;
     }
 
     /// Sets where typed text that is not a URL is searched.
     pub fn set_search_engine(&mut self, engine: SearchEngine) {
+        if engine != self.search {
+            self.suggestions.clear();
+            self.suggest_asked.clear();
+        }
         self.search = engine;
     }
 
@@ -123,6 +165,29 @@ impl CommandBar {
     /// Feeds browsing history into the results. `None` leaves only typed URLs.
     pub fn set_history(&mut self, history: Option<Arc<HistoryStore>>) {
         self.history = history;
+    }
+
+    /// With `true`, the bar never reads history itself. It asks through
+    /// [`CommandBar::take_history_query`] and waits for
+    /// [`CommandBar::history_arrived`], so the chrome can look it up off the main
+    /// thread.
+    pub fn set_deferred_history(&mut self, deferred: bool) {
+        self.deferred = deferred;
+    }
+
+    /// Forgets the history rows held for the next open, as after clearing history.
+    pub fn forget_history(&mut self) {
+        self.found = lookup::Found::default();
+    }
+
+    /// Turns live search suggestions on or off.
+    pub fn set_suggestions_enabled(&mut self, enabled: bool) {
+        self.suggestions.set_enabled(enabled);
+    }
+
+    /// Marks the bar as part of a private window: no suggestions leave it.
+    pub fn set_private(&mut self, private: bool) {
+        self.suggestions.set_private(private);
     }
 
     /// Grey text in the empty input.
@@ -146,10 +211,17 @@ impl CommandBar {
         self.mode
     }
 
-    /// Current input text.
+    /// Current input text, as typed. An inline completion is not part of it.
     #[must_use]
     pub fn query(&self) -> &str {
         &self.query
+    }
+
+    /// The inline completion: the rest of a host that starts with what was typed.
+    /// The input shows it after the query, selected, so typing replaces it.
+    #[must_use]
+    pub fn autofill(&self) -> Option<&str> {
+        self.autofill.as_deref()
     }
 
     /// Results shown now, best first. At most [`MAX_ITEMS`].
@@ -171,21 +243,24 @@ impl CommandBar {
         self.selected - self.scroll
     }
 
+    /// A delete key is about to change the input. The edit that follows removes
+    /// text, so it is never completed inline.
+    pub fn note_deletion(&mut self) {
+        self.deleting = true;
+    }
+
     /// Replaces the input and recomputes results. Selection returns to the top.
     pub fn set_query(&mut self, query: impl Into<String>, browser: &Browser) {
-        self.query = query.into();
-        self.items = match self.mode {
-            Some(mode) => results(
-                mode,
-                &self.query,
-                browser,
-                &self.search,
-                self.history.as_deref(),
-            ),
-            None => Vec::new(),
-        };
+        let query = query.into();
+        self.may_autofill =
+            !std::mem::take(&mut self.deleting) && query != self.query && !query.trim().is_empty();
+        self.query = query;
         self.selected = 0;
         self.scroll = 0;
+        self.picked = false;
+        self.ask_history();
+        self.suggestions.retain_for(self.query.trim());
+        self.refresh(browser);
     }
 
     /// Moves the highlight up or down, stopping at the ends.
@@ -195,6 +270,7 @@ impl CommandBar {
         }
         let last = self.items.len() - 1;
         self.selected = self.selected.saturating_add_signed(delta).min(last);
+        self.picked = true;
         self.scroll_to_selection();
     }
 
@@ -203,6 +279,7 @@ impl CommandBar {
     pub fn select(&mut self, index: usize) {
         if index < self.items().len() {
             self.selected = self.scroll + index;
+            self.picked = true;
         }
     }
 
@@ -228,6 +305,7 @@ impl CommandBar {
             tracing::warn!(%error, "could not remove a history entry");
             return false;
         }
+        self.found.remove(url);
         let (selected, scroll) = (self.selected, self.scroll);
         let query = std::mem::take(&mut self.query);
         self.set_query(query, browser);
@@ -246,6 +324,7 @@ impl CommandBar {
         self.close();
         Some(match (item.action, mode) {
             (CommandAction::SwitchTab(tab), _) => CommandOutcome::SwitchTab(tab),
+            (CommandAction::Run(command), _) => CommandOutcome::Run(command),
             (CommandAction::Open(url), CommandMode::NewTab | CommandMode::History) => {
                 CommandOutcome::OpenNewTab(url)
             }
@@ -254,161 +333,121 @@ impl CommandBar {
             }
         })
     }
-}
 
-fn results(
-    mode: CommandMode,
-    query: &str,
-    browser: &Browser,
-    search: &SearchEngine,
-    history: Option<&HistoryStore>,
-) -> Vec<CommandItem> {
-    let q = query.trim();
-    let current = match mode {
-        CommandMode::EditUrl(tab) => Some(tab),
-        CommandMode::NewTab => None,
-        CommandMode::History => return history_items(q, history),
-    };
-
-    if q.is_empty() {
-        return prefill(browser, current, history);
+    /// The history lookup the current query needs, with the store to run it on,
+    /// if the chrome has not run it yet. Only used with
+    /// [`CommandBar::set_deferred_history`].
+    pub fn take_history_lookup(&mut self) -> Option<(Arc<HistoryStore>, HistoryQuery)> {
+        let query = self.pending.take()?;
+        Some((Arc::clone(self.history.as_ref()?), query))
     }
 
-    let typed = interpret_with(q, search);
-    let typed_item = match typed.kind {
-        InputKind::Url => CommandItem {
-            action: CommandAction::Open(typed.url.clone()),
-            title: q.to_owned(),
-            // No need to repeat the URL when it is exactly what was typed.
-            subtitle: if typed.url == q {
-                String::new()
-            } else {
-                typed.url.clone()
-            },
-            hint: "Open",
-        },
-        InputKind::Search => CommandItem {
-            action: CommandAction::Open(typed.url.clone()),
-            title: q.to_owned(),
-            subtitle: match search {
-                SearchEngine::Custom { .. } => "Search the web".to_owned(),
-                engine => format!("Search with {}", engine.name()),
-            },
-            hint: "Search",
-        },
-    };
+    /// History rows arrived. Dropped unless they answer the current query. Rows
+    /// already shown keep their order where they can, and the highlight stays on
+    /// the row the human picked.
+    pub fn history_arrived(&mut self, answer: HistoryAnswer, browser: &Browser) {
+        let Some(mode) = self.mode else { return };
+        if answer.query != HistoryQuery::for_input(mode, &self.query) {
+            tracing::trace!("stale history rows dropped");
+            return;
+        }
+        self.found.store(answer);
+        self.refresh(browser);
+    }
 
-    // Score open tabs on title and URL, and typed URLs not already open.
-    let mut scored: Vec<(i64, bool, CommandItem)> = Vec::new();
-    let mut open_urls = Vec::new();
-    for space in browser.spaces() {
-        for id in space.ordered() {
-            let Some(tab) = browser.tab(id) else { continue };
-            open_urls.push(tab.url.as_str());
-            if Some(id) == current {
-                continue;
-            }
-            let title = tab.display_title();
-            let by_title = fuzzy_match(q, &title);
-            let by_url = fuzzy_match(q, &tab.host());
-            let best = match (by_title, by_url) {
-                (Some(a), Some(b)) => Some(if a.score >= b.score { a } else { b }),
-                (a, b) => a.or(b),
-            };
-            if let Some(m) = best {
-                let strong = m.is_contiguous() && q.chars().count() >= 2;
-                scored.push((m.score, strong, switch_item(id, title, tab.url.clone())));
-            }
+    /// The text to fetch suggestions for now, if any. `None` while suggestions
+    /// are off, in a private window, in the history view or for an address.
+    #[must_use]
+    pub fn suggestion_query(&self) -> Option<String> {
+        let mode = self.mode?;
+        if mode == CommandMode::History || self.search.suggest_url("").is_none() {
+            return None;
+        }
+        let q = self.query.trim();
+        if q.is_empty() || interpret_with(q, &self.search).kind == InputKind::Url {
+            return None;
+        }
+        self.suggestions.allowed().then(|| q.to_owned())
+    }
+
+    /// The suggestions to fetch now: the query and the engine's suggest URL for
+    /// it. Each query is asked for once.
+    pub fn take_suggestion_request(&mut self) -> Option<(String, String)> {
+        let q = self.suggestion_query()?;
+        if q == self.suggest_asked {
+            return None;
+        }
+        let url = self.search.suggest_url(&q)?;
+        self.suggest_asked.clone_from(&q);
+        Some((q, url))
+    }
+
+    /// Suggestions arrived for `query`. Dropped unless it is still the input.
+    pub fn suggestions_arrived(&mut self, query: &str, list: Vec<String>, browser: &Browser) {
+        if self.mode.is_none() || query != self.query.trim() || !self.suggestions.allowed() {
+            tracing::trace!(query, "stale suggestions dropped");
+            return;
+        }
+        self.suggestions.store(query, list);
+        self.refresh(browser);
+    }
+
+    /// Asks for history for the current query: from the store now, or from the
+    /// chrome later.
+    fn ask_history(&mut self) {
+        let Some(mode) = self.mode else { return };
+        let query = HistoryQuery::for_input(mode, &self.query);
+        if self.found.answers(&query) {
+            return;
+        }
+        if self.deferred {
+            self.pending = Some(query);
+        } else if let Some(history) = &self.history {
+            let answer = query.run(history);
+            self.found.store(answer);
         }
     }
-    let mut seen: HashSet<String> = open_urls.iter().map(|u| (*u).to_owned()).collect();
-    seen.insert(typed.url.clone());
-    if let Some(history) = history {
-        let now = SystemTime::now();
-        let candidates = history.candidates(q, now).unwrap_or_else(|error| {
-            tracing::warn!(%error, "could not read history");
-            Vec::new()
+
+    /// Recomputes the rows from what the bar knows now. The highlight follows
+    /// the row the human picked, or stays at the top.
+    fn refresh(&mut self, browser: &Browser) {
+        let picked = self
+            .picked
+            .then(|| self.items.get(self.selected).map(|i| i.action.clone()))
+            .flatten();
+        let Some(mode) = self.mode else {
+            self.items.clear();
+            self.autofill = None;
+            return;
+        };
+        let out = results::results(&results::Inputs {
+            mode,
+            query: &self.query,
+            browser,
+            search: &self.search,
+            found: &self.found,
+            suggestions: self.suggestions.list(),
+            may_autofill: self.may_autofill,
         });
-        for entry in candidates {
-            if seen.contains(&entry.url) {
-                continue;
+        self.items = out.items;
+        self.autofill = out.autofill;
+        let at = picked.and_then(|a| self.items.iter().position(|i| i.action == a));
+        match at {
+            Some(i) => self.selected = i,
+            None => {
+                self.selected = self.selected.min(self.items.len().saturating_sub(1));
             }
-            if let Some((score, strong)) = match_history(q, &entry, now) {
-                seen.insert(entry.url.clone());
-                scored.push((score, strong, history_item(&entry)));
-            }
         }
-    }
-    for url in browser.typed_urls() {
-        if seen.contains(url) {
-            continue;
-        }
-        if let Some(m) = fuzzy_match(q, url) {
-            let item = CommandItem {
-                action: CommandAction::Open(url.clone()),
-                title: url.clone(),
-                subtitle: String::new(),
-                hint: "Open",
-            };
-            scored.push((m.score - 4, false, item));
-        }
-    }
-    scored.sort_by_key(|s| std::cmp::Reverse(s.0));
-
-    // The typed input leads unless it is plain text and a tab matches it tightly.
-    let lead_with_match = typed.kind == InputKind::Search && scored.first().is_some_and(|s| s.1);
-    let mut out = Vec::with_capacity(MAX_ITEMS);
-    if !lead_with_match {
-        out.push(typed_item.clone());
-    }
-    out.extend(scored.into_iter().map(|s| s.2).take(MAX_ITEMS - 1));
-    if lead_with_match {
-        out.push(typed_item);
-    }
-    out.truncate(MAX_ITEMS);
-    out
-}
-
-/// Nothing typed yet: the tabs of this space, then pages from history that are
-/// not open anywhere.
-fn prefill(
-    browser: &Browser,
-    current: Option<TabId>,
-    history: Option<&HistoryStore>,
-) -> Vec<CommandItem> {
-    let tabs: Vec<CommandItem> = browser
-        .active_space()
-        .ordered()
-        .filter(|id| Some(*id) != current)
-        .filter_map(|id| browser.tab(id))
-        .map(|t| switch_item(t.id, t.display_title(), t.url.clone()))
-        .collect();
-    let open: HashSet<&str> = browser
-        .spaces()
-        .iter()
-        .flat_map(|space| space.ordered())
-        .filter_map(|id| browser.tab(id))
-        .map(|t| t.url.as_str())
-        .collect();
-    let pages = prefill_items(history, &open, MAX_ITEMS);
-    let tab_rows = MAX_ITEMS - pages.len().min(PREFILL_HISTORY_SLOTS);
-    let mut out: Vec<CommandItem> = tabs.into_iter().take(tab_rows).collect();
-    let room = MAX_ITEMS - out.len();
-    out.extend(pages.into_iter().take(room));
-    out
-}
-
-fn switch_item(id: TabId, title: String, url: String) -> CommandItem {
-    CommandItem {
-        action: CommandAction::SwitchTab(id),
-        title,
-        subtitle: url,
-        hint: "Switch to tab",
+        self.scroll = self.scroll.min(self.selected);
+        self.scroll_to_selection();
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::SystemTime;
+
+    use super::results::PREFILL_HISTORY_SLOTS;
     use super::*;
     use tandem_history::Visitor;
 

@@ -15,7 +15,9 @@
 //! - `sidebar`, `rows`, `sidebar_input`: sidebar pages, rows, and pointer, drag and swipe.
 //! - `toolbar`: toolbar buttons and the address bar.
 //! - `pill`: the control pill over an agent's page.
-//! - `command`: the command bar.
+//! - `command`: the command bar. `command_feed`: its history rows, suggestions
+//!   and inline completion, which arrive from other threads.
+//! - `toast`: brief confirmations, such as a copied link.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
@@ -27,6 +29,7 @@
 mod audio;
 mod class;
 mod command;
+mod command_feed;
 mod downloads;
 mod events;
 mod find;
@@ -40,6 +43,7 @@ mod session;
 mod sidebar;
 mod sidebar_input;
 mod takeover;
+mod toast;
 mod toolbar;
 mod ui;
 mod updates;
@@ -121,6 +125,9 @@ pub(crate) struct State {
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
     requests: Vec<super::windows::WindowRequest>,
+    /// Commands chosen in the command bar, run once the state is free.
+    deferred: Vec<Command>,
+    toast: toast::Toast,
     ui: Ui,
 }
 
@@ -220,6 +227,10 @@ impl State {
             }
             Command::NewWindow | Command::NewPrivateWindow => {
                 self.request_window(command);
+                return;
+            }
+            Command::CopyUrl => {
+                self.copy_url();
                 return;
             }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.

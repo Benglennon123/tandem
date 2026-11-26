@@ -70,6 +70,8 @@ pub enum Command {
     NewWindow,
     /// Open a private window: no agents, nothing kept on disk.
     NewPrivateWindow,
+    /// Copy the active tab's URL.
+    CopyUrl,
 }
 
 impl Command {
@@ -128,6 +130,7 @@ impl Command {
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
+            Self::CopyUrl => 22,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -167,6 +170,7 @@ impl Command {
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
+            22 => Self::CopyUrl,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -319,6 +323,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
         shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
         shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
+        shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
@@ -505,6 +510,7 @@ mod tests {
             lookup("N", Modifiers::CMD_SHIFT),
             Some(Command::NewPrivateWindow)
         );
+        assert_eq!(lookup("C", Modifiers::CMD_SHIFT), Some(Command::CopyUrl));
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 

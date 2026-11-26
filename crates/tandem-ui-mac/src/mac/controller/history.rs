@@ -19,6 +19,8 @@ impl State {
     /// Starts recording history in `store` and feeds it to the command bar.
     pub(crate) fn attach_history(&mut self, store: Arc<HistoryStore>) {
         self.command.set_history(Some(Arc::clone(&store)));
+        // Read history on a worker thread, so typing never waits on SQLite.
+        self.command.set_deferred_history(true);
         self.history = Some(HistoryLink::new(store));
     }
 
@@ -44,6 +46,7 @@ impl State {
         {
             tracing::warn!(%error, "could not clear history");
         }
+        self.command.forget_history();
         if self.command.is_open() {
             let query = self.command.query().to_owned();
             self.command.set_query(query, &self.browser);

@@ -53,6 +53,11 @@ impl State {
         }
     }
 
+    /// Turns the command bar's live search suggestions on or off.
+    pub(crate) fn set_search_suggestions(&mut self, enabled: bool) {
+        self.command.set_suggestions_enabled(enabled);
+    }
+
     /// Sets the command bar's search engine.
     pub(crate) fn set_search_engine(&mut self, engine: tandem_settings::SearchEngine) {
         self.command.set_search_engine(engine);
@@ -66,6 +71,7 @@ impl State {
     /// Replaces the command bar's input, as if typed.
     pub(crate) fn set_command_query(&mut self, query: &str) {
         if self.command.is_open() {
+            self.ui.command.completion.clear();
             self.ui
                 .command
                 .field

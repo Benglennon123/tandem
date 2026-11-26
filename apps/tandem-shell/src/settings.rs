@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
-use tandem_settings::SettingsStore;
+use tandem_settings::{SearchSettings, SettingsStore};
 use tandem_ui_mac::mac::{AppHooks, SettingsWindow, install_app_delegate};
 
 use crate::chrome::with_every_window;
@@ -24,15 +24,13 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let profile = tandem_core::paths::default_profile_dir();
     let store = SettingsStore::open(&profile);
     tracing::info!(path = %store.path().display(), "settings");
-    let engine = store.get().search.engine.clone();
-    with_every_window(move |chrome| chrome.set_search_engine(engine.clone()));
+    apply_search(&store.get().search);
 
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     let window = SettingsWindow::new(mtm, store, home, profile, |settings| {
-        let engine = settings.search.engine.clone();
-        with_every_window(move |chrome| chrome.set_search_engine(engine.clone()));
+        apply_search(&settings.search);
     });
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
@@ -51,4 +49,14 @@ pub(crate) fn install(mtm: MainThreadMarker) {
             }),
         },
     );
+}
+
+/// Sends the search settings to every window's command bar.
+fn apply_search(search: &SearchSettings) {
+    let engine = search.engine.clone();
+    let suggestions = search.suggestions;
+    with_every_window(move |chrome| {
+        chrome.set_search_engine(engine.clone());
+        chrome.set_search_suggestions(suggestions);
+    });
 }
