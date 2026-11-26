@@ -112,6 +112,10 @@ pub(crate) fn is_quitting() -> bool {
 /// [`EmbeddedBrowser::create_in`] returns, so showing a tab never waits for
 /// Chromium. Work sent with [`EmbeddedBrowser::with_live`] before then waits and
 /// runs on arrival, in order.
+///
+/// CEF finishes closing, and calls `on_before_close`, only when the view it added
+/// to the parent is freed. So the app must also let go of the parent view: take it
+/// out of its window and drop every reference to it.
 pub struct EmbeddedBrowser {
     slot: Slot<LiveBrowser>,
 }
