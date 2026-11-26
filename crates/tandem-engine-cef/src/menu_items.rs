@@ -1,0 +1,263 @@
+//! What the page's context menu offers, as plain data.
+//!
+//! The `cef` build reads a right click into a [`MenuContext`], lays it out with
+//! [`menu_items`] and shows the result as a native `NSMenu`. Keeping the layout
+//! here means it is tested without Chromium.
+
+/// Something the context menu can do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuAction {
+    /// Open the link under the pointer in a new tab.
+    OpenLinkInNewTab,
+    /// Copy the link's URL.
+    CopyLink,
+    /// Save the image under the pointer to a file.
+    SaveImage,
+    /// Copy the image under the pointer.
+    CopyImage,
+    /// Search the web for the selected text.
+    SearchSelection,
+    /// Cut the selection from an editable field.
+    Cut,
+    /// Copy the selection.
+    Copy,
+    /// Paste into an editable field.
+    Paste,
+    /// Go back in history.
+    Back,
+    /// Go forward in history.
+    Forward,
+    /// Reload the page.
+    Reload,
+    /// Open DevTools on the element under the pointer.
+    InspectElement,
+}
+
+/// One row of the context menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuEntry {
+    /// A command.
+    Item {
+        /// What it does.
+        action: MenuAction,
+        /// Its title, in sentence case.
+        title: String,
+        /// False to show it greyed out.
+        enabled: bool,
+    },
+    /// A divider between groups.
+    Separator,
+}
+
+/// What was under the pointer at the right click.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MenuContext {
+    /// The link's URL, if the click was on a link.
+    pub link: Option<String>,
+    /// The image's URL, if the click was on an image.
+    pub image: Option<String>,
+    /// The selected text, if any.
+    pub selection: Option<String>,
+    /// The click was in an editable field.
+    pub editable: bool,
+    /// The field allows cut.
+    pub can_cut: bool,
+    /// The selection allows copy.
+    pub can_copy: bool,
+    /// The clipboard has something to paste here.
+    pub can_paste: bool,
+    /// History has a page to go back to.
+    pub can_go_back: bool,
+    /// History has a page to go forward to.
+    pub can_go_forward: bool,
+}
+
+/// Longest selection quoted in the search item before it is cut short.
+const QUOTE_CHARS: usize = 24;
+
+/// The search item's title, quoting the selection and shortening it if long.
+#[must_use]
+pub fn search_title(selection: &str) -> String {
+    let flat = selection.split_whitespace().collect::<Vec<_>>().join(" ");
+    let quoted = if flat.chars().count() > QUOTE_CHARS {
+        let cut: String = flat.chars().take(QUOTE_CHARS).collect();
+        // End on a whole word when there is one to end on.
+        let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
+        format!("{}\u{2026}", cut.trim_end())
+    } else {
+        flat
+    };
+    format!("Search for \u{201C}{quoted}\u{201D}")
+}
+
+fn item(action: MenuAction, title: &str, enabled: bool) -> MenuEntry {
+    MenuEntry::Item {
+        action,
+        title: title.to_owned(),
+        enabled,
+    }
+}
+
+/// Lays out the menu for a right click. Groups are separated, and the menu
+/// always ends with Inspect element.
+#[must_use]
+pub fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
+    use MenuAction as A;
+    let mut groups: Vec<Vec<MenuEntry>> = Vec::new();
+    if ctx.link.is_some() {
+        groups.push(vec![
+            item(A::OpenLinkInNewTab, "Open link in new tab", true),
+            item(A::CopyLink, "Copy link", true),
+        ]);
+    }
+    if ctx.image.is_some() {
+        groups.push(vec![
+            item(A::SaveImage, "Save image as\u{2026}", true),
+            item(A::CopyImage, "Copy image", true),
+        ]);
+    }
+    let selection = ctx
+        .selection
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(text) = selection {
+        groups.push(vec![MenuEntry::Item {
+            action: A::SearchSelection,
+            title: search_title(text),
+            enabled: true,
+        }]);
+    }
+    if ctx.editable {
+        groups.push(vec![
+            item(A::Cut, "Cut", ctx.can_cut),
+            item(A::Copy, "Copy", ctx.can_copy),
+            item(A::Paste, "Paste", ctx.can_paste),
+        ]);
+    } else if selection.is_some() {
+        groups.push(vec![item(A::Copy, "Copy", true)]);
+    }
+    // A click on the page itself, with nothing more specific under it.
+    if groups.is_empty() {
+        groups.push(vec![
+            item(A::Back, "Back", ctx.can_go_back),
+            item(A::Forward, "Forward", ctx.can_go_forward),
+            item(A::Reload, "Reload", true),
+        ]);
+    }
+    groups.push(vec![item(A::InspectElement, "Inspect element", true)]);
+
+    let mut entries = Vec::new();
+    for (i, group) in groups.into_iter().enumerate() {
+        if i > 0 {
+            entries.push(MenuEntry::Separator);
+        }
+        entries.extend(group);
+    }
+    entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn actions(entries: &[MenuEntry]) -> Vec<Option<MenuAction>> {
+        entries
+            .iter()
+            .map(|e| match e {
+                MenuEntry::Item { action, .. } => Some(*action),
+                MenuEntry::Separator => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn plain_page_gets_history_and_reload() {
+        let ctx = MenuContext {
+            can_go_back: true,
+            ..MenuContext::default()
+        };
+        let entries = menu_items(&ctx);
+        assert_eq!(
+            actions(&entries),
+            vec![
+                Some(MenuAction::Back),
+                Some(MenuAction::Forward),
+                Some(MenuAction::Reload),
+                None,
+                Some(MenuAction::InspectElement),
+            ]
+        );
+        assert!(matches!(entries[1], MenuEntry::Item { enabled: false, .. }));
+    }
+
+    #[test]
+    fn linked_image_offers_both() {
+        let ctx = MenuContext {
+            link: Some("https://a.com".into()),
+            image: Some("https://a.com/i.png".into()),
+            ..MenuContext::default()
+        };
+        assert_eq!(
+            actions(&menu_items(&ctx)),
+            vec![
+                Some(MenuAction::OpenLinkInNewTab),
+                Some(MenuAction::CopyLink),
+                None,
+                Some(MenuAction::SaveImage),
+                Some(MenuAction::CopyImage),
+                None,
+                Some(MenuAction::InspectElement),
+            ]
+        );
+    }
+
+    #[test]
+    fn selection_offers_search_and_copy() {
+        let ctx = MenuContext {
+            selection: Some("  rust objc2  ".into()),
+            ..MenuContext::default()
+        };
+        let entries = menu_items(&ctx);
+        assert_eq!(
+            entries[0],
+            MenuEntry::Item {
+                action: MenuAction::SearchSelection,
+                title: "Search for \u{201C}rust objc2\u{201D}".into(),
+                enabled: true,
+            }
+        );
+        assert_eq!(actions(&entries)[2], Some(MenuAction::Copy));
+    }
+
+    #[test]
+    fn editable_field_follows_edit_flags() {
+        let ctx = MenuContext {
+            editable: true,
+            can_paste: true,
+            ..MenuContext::default()
+        };
+        let entries = menu_items(&ctx);
+        let enabled: Vec<bool> = entries
+            .iter()
+            .filter_map(|e| match e {
+                MenuEntry::Item {
+                    action: MenuAction::Cut | MenuAction::Copy | MenuAction::Paste,
+                    enabled,
+                    ..
+                } => Some(*enabled),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(enabled, vec![false, false, true]);
+    }
+
+    #[test]
+    fn long_selection_is_shortened() {
+        let title = search_title("the quick brown fox jumps over\nthe lazy dog");
+        assert_eq!(
+            title,
+            "Search for \u{201C}the quick brown fox\u{2026}\u{201D}"
+        );
+    }
+}

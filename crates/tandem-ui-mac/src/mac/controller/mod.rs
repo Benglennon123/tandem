@@ -200,7 +200,9 @@ impl State {
                 self.find_command(command);
                 return;
             }
-            Command::Back | Command::Forward | Command::Reload | Command::Stop => {
+            // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
+            page => {
+                debug_assert!(page.is_page_command());
                 if let Some(tab) = active {
                     self.content.page_command(tab, command);
                 }

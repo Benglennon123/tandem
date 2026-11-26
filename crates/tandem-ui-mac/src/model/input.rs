@@ -57,6 +57,13 @@ fn looks_like_host(input: &str) -> bool {
     }
 }
 
+/// The search URL for a query, without checking whether the query looks like a URL.
+#[must_use]
+pub fn search_url(query: &str) -> String {
+    Url::parse_with_params(SEARCH_URL, &[("q", query.trim())])
+        .map_or_else(|_| SEARCH_URL.to_owned(), String::from)
+}
+
 /// Decides whether input is a URL or a search, and builds the URL to load.
 #[must_use]
 pub fn interpret(input: &str) -> Interpreted {
@@ -79,11 +86,9 @@ pub fn interpret(input: &str) -> Interpreted {
             };
         }
     }
-    let url = Url::parse_with_params(SEARCH_URL, &[("q", input)])
-        .map_or_else(|_| SEARCH_URL.to_owned(), String::from);
     Interpreted {
         kind: InputKind::Search,
-        url,
+        url: search_url(input),
     }
 }
 

@@ -16,6 +16,7 @@ mod controller;
 mod menu;
 mod style;
 mod views;
+mod zoom_badge;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -27,6 +28,7 @@ use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
+pub use self::zoom_badge::ZoomBadge;
 use crate::model::{Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar};
 use crate::store::SessionStore;
 
