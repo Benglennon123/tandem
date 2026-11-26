@@ -27,7 +27,7 @@ use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
-use crate::model::{Browser, Command, FindCount, NavState, Sidebar};
+use crate::model::{Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar};
 use crate::store::SessionStore;
 
 /// The browser window and everything drawn around page content.
@@ -118,6 +118,13 @@ impl BrowserChrome {
     pub fn set_tab_fullscreen(&self, tab: TabId, fullscreen: bool) {
         self.controller
             .with_state(|s| s.set_tab_fullscreen(tab, fullscreen));
+    }
+
+    /// Shows a download's progress in the downloads shelf. `tab` is the tab that
+    /// started it. A download an agent starts in its own tab is credited to it.
+    pub fn download_changed(&self, tab: Option<TabId>, update: DownloadUpdate) {
+        self.controller
+            .with_state(|s| s.download_changed(tab, update));
     }
 
     /// Opens a tab for an agent in the active space's agent group. The human's view stays put.

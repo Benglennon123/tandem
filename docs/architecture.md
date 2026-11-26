@@ -85,6 +85,16 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 
 Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
 
+## Downloads
+
+Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles them.
+
+1. Every download goes to `~/Downloads` with no dialog. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
+2. Progress reaches the chrome as `PageEvent::Download`. The shell turns it into a `DownloadUpdate` for the chrome model in `tandem-ui-mac::model::downloads`.
+3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
+4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
+5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
+
 ## Light engine
 
 One load in `tandem-engine-lite` runs these steps. The page changes only if every step succeeds.

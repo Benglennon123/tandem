@@ -25,6 +25,8 @@ pub(crate) enum Source {
     Scrim,
     /// The control pill over an agent's page.
     Pill,
+    /// The downloads shelf at the bottom of the sidebar.
+    Downloads,
 }
 
 /// Kind of pointer event.

@@ -6,8 +6,8 @@
 //! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
 //!
 //! The page reports titles, URLs, favicons, loading state, find results, new window
-//! requests, HTML fullscreen and whether it plays sound through a [`PageEvents`]
-//! callback. It is called from inside CEF, so it should queue work with
+//! requests, HTML fullscreen, downloads and whether it plays sound through a
+//! [`PageEvents`] callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
 use std::sync::{
@@ -22,6 +22,7 @@ use crate::page;
 
 mod client;
 mod display;
+mod download;
 mod favicon_fetch;
 mod find;
 mod life_span;
@@ -35,6 +36,8 @@ use self::life_span::*;
 use self::load::*;
 use self::media::*;
 
+pub use self::download::cancel_download;
+
 /// What an embedded page tells the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageEvent {
@@ -47,6 +50,8 @@ pub enum PageEvent {
     /// The page asked for a new tab, such as a `target=_blank` link. Script popups
     /// open in their own window instead. See [`crate::popup`].
     OpenTab(String),
+    /// A download from this page started, moved on or ended.
+    Download(crate::download::DownloadReport),
     /// The page entered or left HTML fullscreen, as a video's fullscreen button does.
     /// The app should make the browser's view fill the screen, or put it back.
     Fullscreen(bool),

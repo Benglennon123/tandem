@@ -89,6 +89,7 @@ impl ChromeController {
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         let ui = build_ui(mtm, &this);
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -105,6 +106,7 @@ impl ChromeController {
             quit_on_close: false,
             session: None,
             find,
+            downloads,
             fullscreen: None,
             ui,
         });
