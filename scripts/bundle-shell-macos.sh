@@ -4,6 +4,7 @@
 # Layout, as CEF requires on macOS:
 #   tandem-shell.app/Contents/MacOS/tandem-shell        the browser, broker and MCP server
 #   tandem-shell.app/Contents/MacOS/tandem-mcp          the command agents run (stdio bridge)
+#   tandem-shell.app/Contents/Resources/Assets.car      the app icon, light and dark
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #
@@ -49,9 +50,12 @@ write_plist() {
   local ui_element=""
   local browser=""
   local usage=""
+  local icon=""
   if [[ "$4" == 1 ]]; then
     ui_element="  <key>LSUIElement</key><string>1</string>"
   else
+    icon="  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>"
     # The main app is a web browser: it opens http and https links and HTML files, so
     # macOS lists it as a default browser choice.
     browser="$(cat <<'BROWSER'
@@ -101,6 +105,7 @@ BROWSER
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 $ui_element
+$icon
 $browser
 $usage
 </dict>
@@ -110,6 +115,16 @@ PLIST
 
 cp "$bin_dir/$name" "$app/Contents/MacOS/$name"
 write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0
+# The icon source is an Icon Composer file. actool turns it into Assets.car, which holds
+# the light and dark icons for macOS 26 and later, and AppIcon.icns for older systems.
+if xcrun --find actool >/dev/null 2>&1; then
+  xcrun actool apps/tandem-shell/AppIcon.icon --compile "$app/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 11.0 --app-icon AppIcon \
+    --output-partial-info-plist "$out_dir/icon-partial.plist" >/dev/null
+  rm -f "$out_dir/icon-partial.plist"
+else
+  echo "actool not found, so the app has no icon. Install Xcode to add it." >&2
+fi
 
 # Agents run this. It finds the app it sits in and starts it when needed.
 cp "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
