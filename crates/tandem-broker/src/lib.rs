@@ -20,13 +20,14 @@
 
 mod error;
 mod log;
+mod page_prompts;
 mod tab;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tandem_core::{Action, AgentId, AxTree, Control, EngineKind, SessionId, TabId};
-use tandem_engine::{Attention, AttentionHook, EngineBackend, EngineError, Page, PageOwner};
+use tandem_engine::{EngineBackend, EngineError, Page};
 use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -98,83 +99,6 @@ impl Broker {
 
     fn state(&self) -> MutexGuard<'_, State> {
         lock_state(&self.state)
-    }
-
-    /// Names an agent, as its MCP client introduced itself. Shown on page prompts.
-    pub fn set_agent_name(&self, agent: AgentId, name: impl Into<String>) {
-        let name = name.into();
-        if name.trim().is_empty() {
-            return;
-        }
-        self.names
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(agent, name);
-    }
-
-    /// The agent's name, or a plain stand-in if it never gave one.
-    #[must_use]
-    pub fn agent_name(&self, agent: AgentId) -> String {
-        self.names
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&agent)
-            .cloned()
-            .unwrap_or_else(|| "An agent".to_owned())
-    }
-
-    /// The owner handed to a tab's page: the agent's name, and a hook that pauses the
-    /// agent while the page waits on the human.
-    fn page_owner(&self, agent: AgentId, tab: TabId) -> PageOwner {
-        let state = Arc::downgrade(&self.state);
-        let attention: AttentionHook = Arc::new(move |attention| {
-            if let Some(state) = state.upgrade() {
-                page_attention(&state, tab, attention);
-            }
-        });
-        PageOwner {
-            agent: self.agent_name(agent),
-            attention,
-        }
-    }
-
-    /// The page shows a prompt only the human may answer. If the agent has control,
-    /// the tab moves to `AwaitingHuman` with `reason` until [`Broker::page_resolved`].
-    ///
-    /// Engines report this through the tab's [`PageOwner`]. It is public for tests and
-    /// for shells that see prompts themselves.
-    ///
-    /// # Errors
-    /// [`BrokerError::UnknownTab`].
-    pub fn page_needs_human(
-        &self,
-        tab: TabId,
-        reason: impl Into<String>,
-    ) -> Result<(), BrokerError> {
-        if !self.state().tabs.contains_key(&tab) {
-            return Err(BrokerError::UnknownTab(tab));
-        }
-        page_attention(
-            &self.state,
-            tab,
-            Attention::Needed {
-                reason: reason.into(),
-            },
-        );
-        Ok(())
-    }
-
-    /// The human answered a page prompt. Once none are left, a tab the page paused goes
-    /// back to the agent. A tab the human took over, or handed back, is left alone.
-    ///
-    /// # Errors
-    /// [`BrokerError::UnknownTab`].
-    pub fn page_resolved(&self, tab: TabId) -> Result<(), BrokerError> {
-        if !self.state().tabs.contains_key(&tab) {
-            return Err(BrokerError::UnknownTab(tab));
-        }
-        page_attention(&self.state, tab, Attention::Resolved);
-        Ok(())
     }
 
     /// Opens a tab owned by `agent` in the given engine.
@@ -527,40 +451,9 @@ impl Broker {
     }
 }
 
-fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
+pub(crate) fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
     // State updates are single assignments, so a poisoned lock still holds valid data.
     state.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Applies a page's [`Attention`] report to its tab. See [`Broker::page_needs_human`].
-fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attention) {
-    let mut state = lock_state(state);
-    let Some(entry) = state.tabs.get_mut(&tab) else {
-        return;
-    };
-    match attention {
-        Attention::Needed { reason } => {
-            entry.page_holds += 1;
-            if entry.control == Control::Agent {
-                entry.control = Control::AwaitingHuman {
-                    reason: reason.clone(),
-                };
-                entry.paused_by_page = true;
-                tracing::info!(%tab, owner = %entry.owner, %reason, "page needs the human");
-            }
-        }
-        Attention::Resolved => {
-            entry.page_holds = entry.page_holds.saturating_sub(1);
-            if entry.page_holds > 0 || !entry.paused_by_page {
-                return;
-            }
-            entry.paused_by_page = false;
-            if matches!(entry.control, Control::AwaitingHuman { .. }) {
-                entry.control = Control::Agent;
-                tracing::info!(%tab, owner = %entry.owner, "page prompt answered, back to agent");
-            }
-        }
-    }
 }
 
 #[cfg(test)]

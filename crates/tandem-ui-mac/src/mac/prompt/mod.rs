@@ -16,16 +16,18 @@ use std::cell::{Cell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSAutoresizingMaskOptions, NSEvent, NSFocusRingType,
-    NSLineBreakMode, NSResponder, NSTextField, NSView,
+    NSAppearanceCustomization, NSAutoresizingMaskOptions, NSEvent, NSResponder, NSTextField, NSView,
 };
-use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 
-use super::style::{FADE_DURATION, animate, color, font, is_dark, label, resolved, text_width};
-use super::views::{Fill, Surface};
-use crate::tokens::{Color, Face, TypeStyle, Weight, prompt, radius, space, text};
+mod card;
+
+use self::card::build_card;
+use super::style::{FADE_DURATION, animate, is_dark, resolved};
+use super::views::Surface;
+use crate::tokens::{Color, prompt, space};
 
 /// What a prompt says and offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,157 +388,4 @@ fn place(view: &PromptView, card: &Surface, over: &NSView, modal: bool, card_siz
             Some(over)
         },
     );
-}
-
-/// A label that wraps onto as many lines as it needs, up to `max_height`.
-fn wrapping(
-    mtm: MainThreadMarker,
-    s: &str,
-    style: TypeStyle,
-    tint: Color,
-    width: f64,
-    max_height: f64,
-) -> (Retained<NSTextField>, f64) {
-    let field = NSTextField::wrappingLabelWithString(&NSString::from_str(s), mtm);
-    field.setFont(Some(&font(mtm, style, Face::Ui)));
-    field.setTextColor(Some(&color(tint)));
-    field.setSelectable(false);
-    field.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
-    let bounds = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, max_height));
-    let height = field
-        .cell()
-        .map_or(style.line, |c| c.cellSizeForBounds(bounds).height.ceil())
-        .min(max_height);
-    (field, height)
-}
-
-/// Builds the card and returns it with its height.
-fn build_card(
-    mtm: MainThreadMarker,
-    view: &PromptView,
-    spec: &PromptSpec,
-    width: f64,
-) -> (Retained<Surface>, f64) {
-    let card = Surface::new(mtm, Fill::Sheet, radius::SHEET);
-    card.set_shadow(true);
-    view.addSubview(&card);
-
-    let pad = space::S24;
-    let inner = width - 2.0 * pad;
-    let mut y = pad;
-
-    if let Some(agent) = &spec.agent {
-        // The agent speaks in mono and in the accent.
-        let line = label(
-            mtm,
-            &format!("{agent} is asking"),
-            text::CAPTION,
-            Face::Mono,
-            Color::Accent,
-        );
-        let h = line.intrinsicContentSize().height.ceil();
-        line.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
-        card.addSubview(&line);
-        y += h + space::S8;
-    }
-
-    let (title, h) = wrapping(
-        mtm,
-        &spec.title,
-        text::TITLE,
-        Color::Ink,
-        inner,
-        MAX_MESSAGE,
-    );
-    title.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
-    card.addSubview(&title);
-    y += h;
-
-    if !spec.message.is_empty() {
-        y += space::S8;
-        let (message, h) = wrapping(
-            mtm,
-            &spec.message,
-            text::BODY,
-            Color::Ink2,
-            inner,
-            MAX_MESSAGE,
-        );
-        message.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
-        card.addSubview(&message);
-        y += h;
-    }
-
-    if let Some(initial) = &spec.input {
-        y += space::S16;
-        let field_box = NSView::initWithFrame(
-            NSView::alloc(mtm),
-            NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, CONTROL_HEIGHT)),
-        );
-        field_box.setWantsLayer(true);
-        if let Some(layer) = field_box.layer() {
-            layer.setCornerRadius(radius::CONTROL);
-        }
-        let field = NSTextField::textFieldWithString(&NSString::from_str(initial), mtm);
-        field.setBezeled(false);
-        field.setBordered(false);
-        field.setDrawsBackground(false);
-        field.setFocusRingType(NSFocusRingType::None);
-        field.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
-        field.setTextColor(Some(&color(Color::Ink)));
-        let fh = field.intrinsicContentSize().height.ceil();
-        field.setFrame(NSRect::new(
-            NSPoint::new(space::S8, ((CONTROL_HEIGHT - fh) / 2.0).round()),
-            NSSize::new(inner - 2.0 * space::S8, fh),
-        ));
-        // SAFETY: `submit:` is defined on PromptView and takes one object argument.
-        unsafe {
-            field.setTarget(Some(view));
-            field.setAction(Some(sel!(submit:)));
-        }
-        field_box.addSubview(&field);
-        card.addSubview(&field_box);
-        *view.ivars().field.borrow_mut() = Some(field);
-        *view.ivars().field_box.borrow_mut() = Some(field_box);
-        y += CONTROL_HEIGHT;
-    }
-
-    y += space::S24;
-    let button_style = TypeStyle {
-        weight: Weight::Medium,
-        ..text::BODY
-    };
-    let mut right = width - pad;
-    let choices = std::iter::once((spec.accept.as_str(), true))
-        .chain(spec.decline.as_deref().map(|d| (d, false)));
-    for (title, accept) in choices {
-        // Your answer is your action, so the buttons are ink, never the accent.
-        let tint = if accept { Color::Sheet } else { Color::Ink };
-        let name = label(mtm, title, button_style, Face::Ui, tint);
-        let w = (text_width(&name) + 2.0 * space::S16).max(MIN_BUTTON);
-        right -= w;
-        let button = NSView::initWithFrame(
-            NSView::alloc(mtm),
-            NSRect::new(NSPoint::new(right, y), NSSize::new(w, CONTROL_HEIGHT)),
-        );
-        button.setWantsLayer(true);
-        if let Some(layer) = button.layer() {
-            layer.setCornerRadius(radius::CONTROL);
-        }
-        let lh = name.intrinsicContentSize().height.ceil();
-        name.setFrame(NSRect::new(
-            NSPoint::new(0.0, ((CONTROL_HEIGHT - lh) / 2.0).round()),
-            NSSize::new(w, lh),
-        ));
-        super::style::center_text(&name);
-        button.addSubview(&name);
-        card.addSubview(&button);
-        view.ivars().buttons.borrow_mut().push(Button {
-            view: button,
-            accept,
-        });
-        right -= space::S8;
-    }
-    y += CONTROL_HEIGHT + pad;
-    (card, y)
 }

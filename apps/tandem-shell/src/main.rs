@@ -25,13 +25,13 @@ mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
-mod page_tools;
-#[cfg(all(feature = "cef", target_os = "macos"))]
-mod settings;
-#[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod page_tools;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod prompts;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod settings;
 
 /// Loaded when no URL is given on the command line.
 #[cfg(feature = "cef")]

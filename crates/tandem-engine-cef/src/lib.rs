@@ -44,6 +44,8 @@ pub mod menu_items;
 mod notify;
 #[cfg(feature = "cef")]
 mod page;
+#[cfg(feature = "cef")]
+mod page_window;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
