@@ -79,6 +79,8 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     ] {
         edit.addItem(&item(mtm, title, Some(action), key, mods));
     }
+    // Find in page follows, from the shortcut list.
+    edit.addItem(&NSMenuItem::separatorItem(mtm));
     let view = submenu(mtm, &bar, "View");
     let tab = submenu(mtm, &bar, "Tab");
     let spaces = submenu(mtm, &bar, "Spaces");
@@ -102,6 +104,7 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     for s in shortcuts() {
         let menu = match s.group {
             MenuGroup::File => &file,
+            MenuGroup::Edit => &edit,
             MenuGroup::View => &view,
             MenuGroup::Tab => &tab,
             MenuGroup::Spaces => &spaces,

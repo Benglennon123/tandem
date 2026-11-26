@@ -13,7 +13,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tandem_core::TabId;
 use tandem_engine_cef::embed::{EmbeddedBrowser, PageEvent, PageEvents, post_to_ui};
 use tandem_ui_mac::mac::{BrowserChrome, ContentSource};
-use tandem_ui_mac::model::{Browser, Command, NavState, Tab};
+use tandem_ui_mac::model::{Browser, Command, FindRequest, NavState, Tab};
 
 thread_local! {
     /// The one browser window. Set once CEF is ready, cleared on quit.
@@ -59,6 +59,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Title(title) => chrome.set_tab_title(tab, &title),
                 PageEvent::Address(url) => chrome.set_tab_url(tab, &url),
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
+                PageEvent::FindResult { active, total } => {
+                    chrome.set_find_count(tab, active, total);
+                }
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
@@ -123,6 +126,18 @@ impl ContentSource for CefContent {
     fn tab_shown(&mut self, tab: TabId) {
         if let Some(page) = self.pages.get(&tab) {
             page.focus();
+        }
+    }
+
+    fn find(&mut self, tab: TabId, request: &FindRequest) {
+        if let Some(page) = self.pages.get(&tab) {
+            page.find(&request.query, request.forward, request.find_next);
+        }
+    }
+
+    fn stop_finding(&mut self, tab: TabId) {
+        if let Some(page) = self.pages.get(&tab) {
+            page.stop_finding();
         }
     }
 

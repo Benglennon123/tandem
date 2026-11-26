@@ -5,7 +5,7 @@
 //! area in the native chrome. Everything here runs on the CEF UI thread, which on
 //! macOS is the main thread, so [`EmbeddedBrowser`] is not `Send`.
 //!
-//! The page reports titles, URLs, favicons, loading state and new window requests through a [`PageEvents`]
+//! The page reports titles, URLs, favicons, loading state, find results and new window requests through a [`PageEvents`]
 //! callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
@@ -18,6 +18,8 @@ use cef::*;
 use objc2_app_kit::NSView;
 
 use crate::page;
+
+mod find;
 
 /// What an embedded page tells the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +41,13 @@ pub enum PageEvent {
         can_go_back: bool,
         /// History has a page to go forward to.
         can_go_forward: bool,
+    },
+    /// Find in page progress, after [`EmbeddedBrowser::find`].
+    FindResult {
+        /// The 1-based match that is selected now. 0 when nothing is selected.
+        active: u32,
+        /// How many matches the page has.
+        total: u32,
     },
 }
 
@@ -211,6 +220,10 @@ wrap_client! {
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
             Some(EmbedLifeSpanHandler::new(self.events.clone()))
+        }
+
+        fn find_handler(&self) -> Option<FindHandler> {
+            Some(find::handler(self.events.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {

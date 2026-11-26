@@ -6,6 +6,8 @@
 //! Core Animation group. Animations fall out of that: a frame that changed
 //! slides, one that did not stays put.
 
+mod find;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -211,6 +213,7 @@ pub(crate) struct State {
     swipe: Option<f64>,
     shown_space: usize,
     quit_on_close: bool,
+    find: find::FindBar,
     ui: Ui,
 }
 
@@ -233,6 +236,19 @@ define_class!(
         fn perform_command(&self, sender: Option<&NSMenuItem>) {
             if let Some(command) = sender.and_then(|s| Command::from_tag(s.tag())) {
                 self.perform(command);
+            }
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            match Command::from_tag(item.tag()) {
+                Some(
+                    command @ (Command::Find
+                    | Command::FindNext
+                    | Command::FindPrevious
+                    | Command::CloseFind),
+                ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                _ => true,
             }
         }
     }
@@ -282,6 +298,7 @@ impl ChromeController {
         // SAFETY: init is NSObject's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         let ui = build_ui(mtm, &this);
+        let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -296,6 +313,7 @@ impl ChromeController {
             swipe: None,
             shown_space,
             quit_on_close: false,
+            find,
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -457,6 +475,10 @@ impl State {
             Command::ToggleCompact => {
                 self.sidebar.toggle_compact();
                 COMPACT_DURATION
+            }
+            Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {
+                self.find_command(command);
+                return;
             }
             Command::Back | Command::Forward | Command::Reload | Command::Stop => {
                 if let Some(tab) = active {
@@ -916,6 +938,7 @@ impl State {
             }
         }
         self.sync_pill(&chrome);
+        self.sync_find(&chrome);
         self.sync_command(&chrome);
     }
 

@@ -27,7 +27,7 @@ use tandem_core::{Control, TabId};
 
 pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::ChromeController;
-use crate::model::{Browser, Command, NavState};
+use crate::model::{Browser, Command, FindCount, NavState};
 
 /// The browser window and everything drawn around page content.
 ///
@@ -93,6 +93,12 @@ impl BrowserChrome {
     /// Sets a tab's loading and history state, as its page reports it.
     pub fn set_tab_nav(&self, tab: TabId, nav: NavState) {
         self.controller.with_state(|s| s.set_tab_nav(tab, nav));
+    }
+
+    /// Shows the match count the tab's page reported for its find in page search.
+    pub fn set_find_count(&self, tab: TabId, active: u32, total: u32) {
+        self.controller
+            .with_state(|s| s.set_find_count(tab, FindCount { active, total }));
     }
 
     /// Opens a tab for an agent in the active space's agent group. The human's view stays put.
