@@ -18,6 +18,9 @@
 //!
 //! [`SitePermissions`] remembers which sites the human let use the camera, microphone,
 //! location and the like, in `<profile>/permissions.json`.
+//! [`SessionStore::open_private`] makes a private session for private windows. Its
+//! cookies stay in memory, are never written to the profile, and are dropped when
+//! [`SessionStore::close_private`] ends it.
 //!
 //! Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie
 //! manager, and `localStorage` and `sessionStorage`.
@@ -25,8 +28,9 @@
 pub mod cookie;
 pub mod permissions;
 mod persist;
+mod private;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -101,6 +105,8 @@ pub enum SessionError {
 pub struct SessionStore {
     jars: Jars,
     persister: Option<Persister>,
+    /// Sessions that live in memory only. See [`SessionStore::open_private`].
+    private: Mutex<HashSet<SessionId>>,
 }
 
 impl SessionStore {
@@ -131,6 +137,7 @@ impl SessionStore {
         Ok(Self {
             jars,
             persister: Some(persister),
+            private: Mutex::default(),
         })
     }
 
@@ -311,6 +318,9 @@ impl SessionStore {
 
     /// Queues a background write if this store is persistent.
     fn mark_dirty(&self, session: SessionId) {
+        if self.is_private(session) {
+            return;
+        }
         if let Some(p) = &self.persister {
             p.mark_dirty(session);
         }

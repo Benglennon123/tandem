@@ -20,13 +20,14 @@ mod prompt;
 mod settings;
 mod style;
 mod views;
+mod windows;
 mod zoom_badge;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSWindow,
+    NSApplication, NSView, NSWindow,
 };
 use tandem_core::{Control, TabId};
 
@@ -35,8 +36,11 @@ pub use self::content::{ContentSource, PlaceholderContent};
 use self::controller::{ChromeController, InputMonitor};
 pub use self::prompt::{OnAnswer, PromptSpec, TabPrompt};
 pub use self::settings::SettingsWindow;
+pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
-use crate::model::{Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar};
+use crate::model::{
+    Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar, Tab, WindowKind,
+};
 use crate::store::SessionStore;
 
 /// The browser window and everything drawn around page content.
@@ -211,5 +215,57 @@ impl BrowserChrome {
     #[must_use]
     pub fn browser(&self) -> Option<Browser> {
         self.controller.with_state(|s| s.browser().clone())
+    }
+
+    /// Normal or private. A window outside [`BrowserWindows`] is normal.
+    #[must_use]
+    pub fn kind(&self) -> WindowKind {
+        self.controller.with_state(|s| s.kind()).unwrap_or_default()
+    }
+
+    /// True if this window holds `tab`.
+    #[must_use]
+    pub fn has_tab(&self, tab: TabId) -> bool {
+        self.controller
+            .with_state(|s| s.has_tab(tab))
+            .unwrap_or(false)
+    }
+
+    /// Number of tabs in the window, across spaces.
+    #[must_use]
+    pub fn tab_count(&self) -> usize {
+        self.controller.with_state(|s| s.tab_count()).unwrap_or(0)
+    }
+
+    /// The names of the window's spaces, in order.
+    #[must_use]
+    pub fn space_names(&self) -> Option<Vec<String>> {
+        self.controller.with_state(|s| {
+            s.browser()
+                .spaces()
+                .iter()
+                .map(|space| space.name().to_owned())
+                .collect()
+        })
+    }
+
+    /// Joins the window to a coordinator and styles it for its kind.
+    pub(crate) fn link(&self, kind: WindowKind, hook: windows::Hook) {
+        self.controller.with_state(|s| s.link_window(kind, hook));
+    }
+
+    /// Takes a tab and its page view out of this window.
+    pub(crate) fn detach_tab(&self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
+        self.controller.with_state(|s| s.detach_tab(tab)).flatten()
+    }
+
+    /// Adds a tab moved in from another window and shows it.
+    pub(crate) fn adopt_tab(&self, tab: Tab, view: Option<Retained<NSView>>) {
+        self.controller.with_state(|s| s.adopt_tab(tab, view));
+    }
+
+    /// Drops every page after the window closed.
+    pub(crate) fn shut_down(&self) {
+        self.controller.with_state(|s| s.shut_down());
     }
 }

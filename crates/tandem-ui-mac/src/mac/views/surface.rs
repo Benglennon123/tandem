@@ -21,6 +21,8 @@ pub(crate) enum Fill {
     Clear,
     /// The window and sidebar background.
     Paper,
+    /// The window and sidebar background of a private window.
+    PrivatePaper,
     /// A raised surface: the command bar and the control pill.
     Sheet,
     /// A tab row.
@@ -87,6 +89,7 @@ impl Fill {
             | Self::Result { selected: false }
             | Self::Tool { hovered: false } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
+            Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
             Self::Sheet | Self::Page | Self::Address { hovered: false } => {
                 Some((Color::Sheet, 1.0))
             }

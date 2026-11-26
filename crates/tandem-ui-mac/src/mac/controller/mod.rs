@@ -18,6 +18,7 @@
 //! - `command`: the command bar.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
+//! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -31,6 +32,7 @@ mod events;
 mod find;
 mod fullscreen;
 mod history;
+mod multi;
 mod pill;
 mod rows;
 mod session;
@@ -44,6 +46,7 @@ mod updates;
 pub(crate) use self::class::ChromeController;
 use self::class::*;
 use self::command::*;
+pub(crate) use self::multi::WindowLink;
 use self::pill::*;
 use self::rows::*;
 use self::sidebar::*;
@@ -111,6 +114,10 @@ pub(crate) struct State {
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
+    /// Set when the window belongs to a multi-window coordinator.
+    link: Option<WindowLink>,
+    /// Requests for the coordinator, handed over once the state is free.
+    requests: Vec<super::windows::WindowRequest>,
     ui: Ui,
 }
 
@@ -206,6 +213,10 @@ impl State {
             }
             Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {
                 self.find_command(command);
+                return;
+            }
+            Command::NewWindow | Command::NewPrivateWindow => {
+                self.request_window(command);
                 return;
             }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.

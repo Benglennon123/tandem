@@ -66,6 +66,10 @@ pub enum Command {
     ShowHistory,
     /// Ask how much history to clear, then clear it.
     ClearBrowsingData,
+    /// Open a new window with its own sidebar and tabs.
+    NewWindow,
+    /// Open a private window: no agents, nothing kept on disk.
+    NewPrivateWindow,
 }
 
 impl Command {
@@ -122,6 +126,8 @@ impl Command {
             Self::DevConsole => 46,
             Self::ShowHistory => 20,
             Self::ClearBrowsingData => 21,
+            Self::NewWindow => 50,
+            Self::NewPrivateWindow => 51,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -159,6 +165,8 @@ impl Command {
             46 => Self::DevConsole,
             20 => Self::ShowHistory,
             21 => Self::ClearBrowsingData,
+            50 => Self::NewWindow,
+            51 => Self::NewPrivateWindow,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -290,6 +298,14 @@ pub fn shortcuts() -> Vec<Shortcut> {
     use Modifiers as M;
     let mut all = vec![
         shortcut(C::NewTab, "t", M::CMD, "New Tab", G::File),
+        shortcut(C::NewWindow, "n", M::CMD, "New Window", G::File),
+        shortcut(
+            C::NewPrivateWindow,
+            "n",
+            M::CMD_SHIFT,
+            "New Private Window",
+            G::File,
+        ),
         shortcut(C::EditUrl, "l", M::CMD, "Open Location", G::File),
         shortcut(C::CloseTab, "w", M::CMD, "Close Tab", G::File),
         shortcut(
@@ -472,6 +488,11 @@ mod tests {
         assert_eq!(
             lookup(DELETE_KEY, Modifiers::CMD_SHIFT),
             Some(Command::ClearBrowsingData)
+        );
+        assert_eq!(lookup("n", Modifiers::CMD), Some(Command::NewWindow));
+        assert_eq!(
+            lookup("N", Modifiers::CMD_SHIFT),
+            Some(Command::NewPrivateWindow)
         );
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }

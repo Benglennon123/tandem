@@ -88,6 +88,14 @@ The accent marks agent activity and nothing else: the working dot, the agent tab
 
 Status colors appear as a dot or a short label. Never as a filled background.
 
+### Private windows
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `private-paper` | `#E6E1D6` | `#151412` | Window and sidebar background of a private window |
+
+A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` beside the wordmark. Never use the accent: agents never see private windows.
+
 ## Type
 
 | Role | Typeface | Fallback |
