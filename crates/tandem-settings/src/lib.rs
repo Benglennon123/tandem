@@ -37,6 +37,8 @@ pub struct Settings {
     pub search: SearchSettings,
     /// What was imported from other browsers, and when.
     pub import: ImportSettings,
+    /// How tabs behave in the background.
+    pub tabs: TabSettings,
 }
 
 impl Default for Settings {
@@ -45,6 +47,7 @@ impl Default for Settings {
             version: VERSION,
             search: SearchSettings::default(),
             import: ImportSettings::default(),
+            tabs: TabSettings::default(),
         }
     }
 }
@@ -55,6 +58,35 @@ impl Default for Settings {
 pub struct SearchSettings {
     /// The engine the command bar uses for text that is not a URL.
     pub engine: SearchEngine,
+}
+
+/// The tabs section.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabSettings {
+    /// Human tabs off screen for a while give their page back, and load it again
+    /// when selected. Agent tabs, tabs playing sound and the active tab never do.
+    pub unload_idle: bool,
+    /// Minutes off screen before a tab unloads.
+    pub unload_after_minutes: u32,
+}
+
+impl Default for TabSettings {
+    fn default() -> Self {
+        Self {
+            unload_idle: true,
+            unload_after_minutes: 30,
+        }
+    }
+}
+
+impl TabSettings {
+    /// Time off screen before a tab unloads, or `None` when unloading is off.
+    #[must_use]
+    pub fn unload_after(&self) -> Option<std::time::Duration> {
+        (self.unload_idle && self.unload_after_minutes > 0)
+            .then(|| std::time::Duration::from_secs(u64::from(self.unload_after_minutes) * 60))
+    }
 }
 
 /// The import section. Each browser is imported once.
@@ -102,4 +134,40 @@ pub enum SettingsError {
     /// A custom search URL is not an http or https URL.
     #[error("the search URL must start with https:// or http://")]
     BadSearchUrl,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn tabs_unload_after_thirty_minutes_by_default() {
+        let tabs = TabSettings::default();
+        assert_eq!(tabs.unload_after(), Some(Duration::from_secs(30 * 60)));
+    }
+
+    #[test]
+    fn the_off_switch_and_zero_keep_tabs_loaded() {
+        let off = TabSettings {
+            unload_idle: false,
+            ..TabSettings::default()
+        };
+        assert_eq!(off.unload_after(), None);
+        let zero = TabSettings {
+            unload_after_minutes: 0,
+            ..TabSettings::default()
+        };
+        assert_eq!(zero.unload_after(), None);
+    }
+
+    #[test]
+    fn an_older_file_gets_the_tabs_defaults() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"version":1}"#)?;
+        assert_eq!(s.tabs, TabSettings::default());
+        let s: Settings = serde_json::from_str(r#"{"tabs":{"unload_after_minutes":5}}"#)?;
+        assert_eq!(s.tabs.unload_after(), Some(Duration::from_secs(5 * 60)));
+        Ok(())
+    }
 }
