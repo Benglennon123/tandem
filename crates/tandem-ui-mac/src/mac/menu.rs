@@ -62,6 +62,9 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, controller: &ChromeController) ->
     let bar = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(""));
 
     let app = submenu(mtm, &bar, "tandem");
+    // No target: `showSettings:` travels the responder chain to the app delegate.
+    app.addItem(&item(mtm, "Settings…", Some(sel!(showSettings:)), ",", cmd));
+    app.addItem(&NSMenuItem::separatorItem(mtm));
     app.addItem(&item(mtm, "Hide tandem", Some(sel!(hide:)), "h", cmd));
     app.addItem(&NSMenuItem::separatorItem(mtm));
     app.addItem(&item(mtm, "Quit tandem", Some(sel!(terminate:)), "q", cmd));
