@@ -7,7 +7,7 @@ use crate::media::{self, Audible};
 /// Which frames of the page showing now play sound.
 pub(super) type PageAudio = Arc<Mutex<Audible>>;
 
-impl EmbeddedBrowser {
+impl LiveBrowser {
     /// Mutes or unmutes every sound the page plays.
     pub fn set_audio_muted(&self, muted: bool) {
         if let Some(host) = self.browser.host() {
