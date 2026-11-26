@@ -113,6 +113,9 @@ fn dynamic(token: Color) -> Retained<NSColor> {
 /// when none is installed.
 const UI_FAMILIES: [&str; 3] = ["Google Sans Flex", "Google Sans", "Google Sans Text"];
 
+/// The display serif, then the serif every Mac ships with.
+const DISPLAY_FAMILIES: [&str; 2] = ["Newsreader", "Georgia"];
+
 /// The agent's typeface, in order of preference. SF Mono stands in when none is
 /// installed. The Nerd Font builds share JetBrains Mono's metrics.
 const MONO_FAMILIES: [&str; 3] = [
@@ -156,6 +159,7 @@ pub(crate) fn font_with(
     let families: &[&str] = match face {
         Face::Ui => &UI_FAMILIES,
         Face::Mono => &MONO_FAMILIES,
+        Face::Display => &DISPLAY_FAMILIES,
     };
     let manager = NSFontManager::sharedFontManager(mtm);
     families
@@ -169,7 +173,9 @@ pub(crate) fn font_with(
             )
         })
         .unwrap_or_else(|| match face {
-            Face::Ui => NSFont::systemFontOfSize_weight(size, system_weight(weight)),
+            Face::Ui | Face::Display => {
+                NSFont::systemFontOfSize_weight(size, system_weight(weight))
+            }
             Face::Mono => NSFont::monospacedSystemFontOfSize_weight(size, system_weight(weight)),
         })
 }

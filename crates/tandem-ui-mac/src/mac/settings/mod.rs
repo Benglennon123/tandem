@@ -11,10 +11,13 @@
 mod default_browser;
 mod import;
 mod search;
+mod welcome;
 
 use std::cell::RefCell;
+
 use std::path::PathBuf;
 use std::rc::Rc;
+pub use welcome::{EssentialPages, WelcomeHooks};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
@@ -75,8 +78,8 @@ impl Prefs {
 pub(super) struct Cx {
     /// Proof we are on the main thread.
     pub(super) mtm: MainThreadMarker,
-    /// The settings.
-    pub(super) prefs: Prefs,
+    /// The settings, shared by the settings window and the welcome.
+    pub(super) prefs: Rc<Prefs>,
     /// The human's home folder, where other browsers keep their data.
     pub(super) home: PathBuf,
     /// tandem's profile folder.
@@ -88,6 +91,23 @@ pub(super) struct Cx {
 }
 
 impl Cx {
+    /// A context for one window. `prefs` may be shared with another window.
+    fn new(mtm: MainThreadMarker, prefs: Rc<Prefs>, home: PathBuf, profile: PathBuf) -> Rc<Self> {
+        Rc::new(Self {
+            mtm,
+            prefs,
+            home,
+            profile,
+            actions: RefCell::new(Vec::new()),
+            relayout: RefCell::new(None),
+        })
+    }
+
+    /// Sets what [`Cx::relayout`] runs.
+    fn set_relayout(&self, f: impl Fn() + 'static) {
+        *self.relayout.borrow_mut() = Some(Box::new(f));
+    }
+
     /// Re-stacks the sections after one changed height.
     pub(super) fn relayout(&self) {
         if let Some(f) = self.relayout.borrow().as_ref() {
@@ -245,6 +265,8 @@ impl Flipped {
 struct Inner {
     cx: Rc<Cx>,
     window: Retained<NSWindow>,
+    /// The welcome, once shown. Kept so its controls keep their targets.
+    welcome: RefCell<Option<Rc<welcome::Welcome>>>,
     root: Retained<Flipped>,
     sections: Vec<(Retained<NSTextField>, Rc<dyn Section>)>,
 }
@@ -291,17 +313,11 @@ impl SettingsWindow {
         profile: PathBuf,
         on_change: impl Fn(&Settings) + 'static,
     ) -> Self {
-        let cx = Rc::new(Cx {
-            mtm,
-            prefs: Prefs {
-                store: RefCell::new(store),
-                on_change: Box::new(on_change),
-            },
-            home,
-            profile,
-            actions: RefCell::new(Vec::new()),
-            relayout: RefCell::new(None),
+        let prefs = Rc::new(Prefs {
+            store: RefCell::new(store),
+            on_change: Box::new(on_change),
         });
+        let cx = Cx::new(mtm, prefs, home, profile);
 
         // Add new sections here, in the order they should appear.
         let sections: Vec<Rc<dyn Section>> = vec![
@@ -310,7 +326,7 @@ impl SettingsWindow {
             import::ImportSection::new(&cx),
         ];
 
-        let window = build_window(mtm);
+        let window = build_window(mtm, "Settings");
         let root = Flipped::new(mtm);
         let sections = sections
             .into_iter()
@@ -326,15 +342,16 @@ impl SettingsWindow {
         let inner = Rc::new(Inner {
             cx: Rc::clone(&cx),
             window,
+            welcome: RefCell::new(None),
             root,
             sections,
         });
         let weak = Rc::downgrade(&inner);
-        *cx.relayout.borrow_mut() = Some(Box::new(move || {
+        cx.set_relayout(move || {
             if let Some(inner) = weak.upgrade() {
                 inner.layout();
             }
-        }));
+        });
         inner.layout();
         inner.window.center();
         Self { inner }
@@ -354,9 +371,33 @@ impl SettingsWindow {
     pub fn settings(&self) -> Settings {
         self.inner.cx.prefs.get()
     }
+
+    /// True once the first-run welcome was shown.
+    #[must_use]
+    pub fn welcome_shown(&self) -> bool {
+        self.inner.cx.prefs.get().welcome.shown
+    }
+
+    /// Shows the first-run welcome and records that it was shown, so it does not
+    /// come back on the next launch even if it is closed early.
+    pub fn show_welcome(&self, hooks: WelcomeHooks) {
+        let cx = &self.inner.cx;
+        cx.prefs.update(|s| s.welcome.shown = true);
+        let welcome = welcome::Welcome::new(
+            Cx::new(
+                cx.mtm,
+                Rc::clone(&cx.prefs),
+                cx.home.clone(),
+                cx.profile.clone(),
+            ),
+            hooks,
+        );
+        welcome.show();
+        *self.inner.welcome.borrow_mut() = Some(welcome);
+    }
 }
 
-fn build_window(mtm: MainThreadMarker) -> Retained<NSWindow> {
+fn build_window(mtm: MainThreadMarker, title: &str) -> Retained<NSWindow> {
     let style = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable;
     let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(WIDTH, 400.0));
     // SAFETY: standard window initializer with valid arguments.
@@ -372,7 +413,7 @@ fn build_window(mtm: MainThreadMarker) -> Retained<NSWindow> {
     // SAFETY: the settings window keeps its own strong reference, so AppKit must not
     // release it on close.
     unsafe { window.setReleasedWhenClosed(false) };
-    window.setTitle(&NSString::from_str("Settings"));
+    window.setTitle(&NSString::from_str(title));
     window.setBackgroundColor(Some(&color(Color::Paper)));
     window
 }

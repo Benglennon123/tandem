@@ -212,6 +212,22 @@ pub(crate) fn open_urls(urls: &[String]) {
     chrome.show();
 }
 
+/// The Essentials of the normal window the human used last.
+pub(crate) fn essential_urls() -> Vec<String> {
+    windows()
+        .and_then(|w| w.most_recent_normal())
+        .map(|chrome| chrome.essential_urls())
+        .unwrap_or_default()
+}
+
+/// Adds Essentials to the normal window the human used last.
+pub(crate) fn add_essentials(pages: &[(String, String)]) {
+    if let Some(chrome) = windows().and_then(|w| w.most_recent_normal()) {
+        let added = chrome.add_essential_pages(pages);
+        tracing::info!(added, "essentials added");
+    }
+}
+
 /// Runs `f` on every open window, and on every window that opens later.
 pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     let Some(windows) = windows() else { return };
