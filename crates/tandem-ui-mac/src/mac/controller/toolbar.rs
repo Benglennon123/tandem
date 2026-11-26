@@ -1,0 +1,208 @@
+//! The toolbar buttons and the address bar.
+
+use super::*;
+
+/// Views for one toolbar button.
+pub(super) struct ToolViews {
+    pub(super) root: Retained<Surface>,
+    pub(super) icon: Retained<NSImageView>,
+    /// Symbol shown now, so it is only swapped when it changes.
+    pub(super) symbol: std::cell::Cell<&'static str>,
+}
+
+/// The address bar's views.
+pub(super) struct AddressViews {
+    pub(super) root: Retained<Surface>,
+    pub(super) icon: Retained<NSImageView>,
+    pub(super) symbol: std::cell::Cell<&'static str>,
+    pub(super) text: Retained<NSTextField>,
+}
+
+impl State {
+    /// Right edge and vertical centre of the traffic lights in sidebar coordinates.
+    pub(super) fn traffic_lights(&self, chrome: &ChromeLayout) -> Option<(f64, f64)> {
+        if !chrome.traffic_lights {
+            return None;
+        }
+        let zoom = self
+            .ui
+            .window
+            .standardWindowButton(NSWindowButton::ZoomButton)?;
+        // SAFETY: reading the view hierarchy on the main thread.
+        let parent = unsafe { zoom.superview() }?;
+        // Convert through the root view, which never moves, then into the sidebar's
+        // target frame. The sidebar's own view may still be sliding into place.
+        let r = self
+            .ui
+            .root
+            .convertRect_fromView(zoom.frame(), Some(&parent));
+        Some((
+            r.origin.x + r.size.width - chrome.sidebar.x,
+            r.origin.y + r.size.height / 2.0 - chrome.sidebar.y,
+        ))
+    }
+
+    /// The toolbar and address bar geometry for the current window.
+    pub(super) fn sidebar_chrome(&self) -> SidebarChrome {
+        let bounds = self.ui.root.bounds().size;
+        let chrome = layout::chrome_layout(bounds.width, bounds.height, &self.sidebar);
+        layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome))
+    }
+
+    /// A press on the toolbar or address bar.
+    pub(super) fn chrome_click(&mut self, hit: ChromeHit) {
+        let command = match hit {
+            ChromeHit::Address => Command::EditUrl,
+            ChromeHit::Tool(ToolbarButton::Sidebar) => Command::ToggleCompact,
+            ChromeHit::Tool(ToolbarButton::Back) => Command::Back,
+            ChromeHit::Tool(ToolbarButton::Forward) => Command::Forward,
+            ChromeHit::Tool(ToolbarButton::Reload) => {
+                if self.browser.active_tab().is_some_and(|t| t.nav.loading) {
+                    Command::Stop
+                } else {
+                    Command::Reload
+                }
+            }
+        };
+        self.perform(command);
+    }
+
+    /// The address bar text, icon and tooltip.
+    pub(super) fn update_address(&self) {
+        // Address bar.
+        let address = &self.ui.address;
+        let active = self.browser.active_tab();
+        let text = active
+            .map(crate::model::Tab::address_label)
+            .unwrap_or_default();
+        let (shown, tint, icon) = if text.is_empty() {
+            (
+                "Search or enter address".to_owned(),
+                Color::Ink3,
+                "magnifyingglass",
+            )
+        } else {
+            let icon = if active.is_some_and(crate::model::Tab::is_secure) {
+                "lock.fill"
+            } else {
+                "globe"
+            };
+            (text, Color::Ink, icon)
+        };
+        set_text(&address.text, &shown);
+        address.text.setTextColor(Some(&color(tint)));
+        if address.symbol.replace(icon) != icon {
+            address
+                .icon
+                .setImage(symbol(icon, text::CAPTION.size, Weight::Medium).as_deref());
+        }
+        let tip = active.map_or(String::new(), |t| t.url.clone());
+        address.root.setToolTip(Some(&NSString::from_str(&tip)));
+    }
+
+    /// Hover fills, icons and enabled state of the toolbar and address bar.
+    pub(super) fn update_toolbar(&self) {
+        let nav = self.browser.active_tab().map(|t| t.nav).unwrap_or_default();
+        let has_tab = self.browser.active_tab().is_some();
+        for (button, views) in &self.ui.tools {
+            let (name, enabled, tip) = match button {
+                ToolbarButton::Sidebar => ("sidebar.left", true, "Toggle sidebar  \u{2318}S"),
+                ToolbarButton::Back => ("chevron.left", nav.can_go_back, "Back  \u{2318}["),
+                ToolbarButton::Forward => {
+                    ("chevron.right", nav.can_go_forward, "Forward  \u{2318}]")
+                }
+                ToolbarButton::Reload if nav.loading => ("xmark", true, "Stop  \u{2318}."),
+                ToolbarButton::Reload => ("arrow.clockwise", has_tab, "Reload  \u{2318}R"),
+            };
+            if views.symbol.replace(name) != name {
+                views
+                    .icon
+                    .setImage(symbol(name, text::BODY.size, Weight::Medium).as_deref());
+                views.root.setToolTip(Some(&NSString::from_str(tip)));
+            }
+            let hovered = self.chrome_hover == Some(ChromeHit::Tool(*button));
+            views.root.set_fill(Fill::Tool {
+                hovered: hovered && enabled,
+            });
+            let tint = if enabled { Color::Ink2 } else { Color::Ink3 };
+            views.icon.setContentTintColor(Some(&color(tint)));
+        }
+        self.ui.address.root.set_fill(Fill::Address {
+            hovered: self.chrome_hover == Some(ChromeHit::Address),
+        });
+    }
+
+    /// Frames of the toolbar buttons and the address bar.
+    pub(super) fn apply_toolbar_frames(&self, top: &SidebarChrome) {
+        let ui = &self.ui;
+        // Toolbar and address bar.
+        for (button, views) in &ui.tools {
+            match top.tool(*button) {
+                Some(rect) => {
+                    views.root.setHidden(false);
+                    views.root.setFrame(ns_rect(rect));
+                    views
+                        .icon
+                        .setFrame(ns_rect(Rect::new(0.0, 0.0, rect.width, rect.height)));
+                }
+                None => views.root.setHidden(true),
+            }
+        }
+        let a = top.address;
+        ui.address.root.setFrame(ns_rect(a));
+        let icon = text::CAPTION.line;
+        ui.address.icon.setFrame(ns_rect(Rect::new(
+            space::S12,
+            (a.height - icon) / 2.0,
+            icon,
+            icon,
+        )));
+        let text_x = space::S12 + icon + space::S8;
+        place_label(
+            &ui.address.text,
+            text_x,
+            a.width - text_x - space::S12,
+            a.height,
+        );
+    }
+}
+
+/// The toolbar buttons, in [`ToolbarButton::ALL`] order.
+pub(super) fn build_tools(
+    mtm: MainThreadMarker,
+    parent: &NSView,
+) -> Vec<(ToolbarButton, ToolViews)> {
+    ToolbarButton::ALL
+        .iter()
+        .map(|button| {
+            let root = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
+            let icon = symbol_view(mtm, "", text::BODY.size, Weight::Medium, Color::Ink2);
+            root.addSubview(&icon);
+            parent.addSubview(&root);
+            (
+                *button,
+                ToolViews {
+                    root,
+                    icon,
+                    symbol: std::cell::Cell::new(""),
+                },
+            )
+        })
+        .collect()
+}
+
+/// The address bar: a rounded field that opens the command bar on the current URL.
+pub(super) fn build_address(mtm: MainThreadMarker, parent: &NSView) -> AddressViews {
+    let root = Surface::new(mtm, Fill::Address { hovered: false }, ADDRESS_RADIUS);
+    let icon = symbol_view(mtm, "", text::CAPTION.size, Weight::Medium, Color::Ink3);
+    root.addSubview(&icon);
+    let text = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
+    root.addSubview(&text);
+    parent.addSubview(&root);
+    AddressViews {
+        root,
+        icon,
+        symbol: std::cell::Cell::new(""),
+        text,
+    }
+}

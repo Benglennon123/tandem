@@ -1,0 +1,15 @@
+//! The two custom view classes the chrome is built from.
+//!
+//! - [`EventView`] forwards pointer, scroll and resize events to a Rust closure.
+//!   It draws nothing.
+//! - [`Surface`] is a layer-backed view whose background, corner radius and
+//!   shadow follow a [`Fill`] of brand tokens. It resolves colors in `updateLayer`, so light
+//!   and dark mode switch without redrawing anything else.
+//!
+//! Both are flipped, so frames use the model's top-left origin.
+
+mod event_view;
+mod surface;
+
+pub(crate) use self::event_view::{EventView, Handler, Pointer, ScrollPhase, Source, ViewEvent};
+pub(crate) use self::surface::{Fill, Outline, Surface};

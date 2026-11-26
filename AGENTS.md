@@ -34,6 +34,15 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - New shared types go in `tandem-core` only if two or more crates need them.
 - Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate.
 
+## File size and modules
+
+- Split code by responsibility, not by convenience. One file owns one thing.
+- A file holds at most 500 lines of non-test code. `scripts/check-file-size.sh` enforces this in `just ci`. Aim for under 300.
+- When a file nears the limit, turn it into a directory module (`foo/mod.rs` plus one file per part) before adding more.
+- A new chrome feature gets its own module under `crates/tandem-ui-mac/src/mac/controller/`, with its views, its build function and its own `impl State` block. Don't grow `controller/mod.rs`.
+- A new CEF handler gets its own file under `crates/tandem-engine-cef/src/embed/`. Register it in `embed/client.rs` only.
+- Model logic stays in `crates/tandem-ui-mac/src/model/`, as plain data with unit tests, never in the AppKit layer.
+
 ## Errors
 
 - Libraries: one `thiserror` enum per crate, named `<Crate>Error`. No `anyhow` in libraries.

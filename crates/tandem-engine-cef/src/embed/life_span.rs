@@ -1,0 +1,59 @@
+//! Life span handler: popups, creation and closing.
+
+use super::*;
+
+wrap_life_span_handler! {
+    pub(super) struct EmbedLifeSpanHandler {
+        events: PageEvents,
+    }
+
+    impl LifeSpanHandler {
+        fn on_before_popup(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _popup_id: i32,
+            target_url: Option<&CefString>,
+            _target_frame_name: Option<&CefString>,
+            target_disposition: WindowOpenDisposition,
+            user_gesture: i32,
+            popup_features: Option<&PopupFeatures>,
+            window_info: Option<&mut WindowInfo>,
+            client: Option<&mut Option<Client>>,
+            _settings: Option<&mut BrowserSettings>,
+            _extra_info: Option<&mut Option<DictionaryValue>>,
+            _no_javascript_access: Option<&mut i32>,
+        ) -> i32 {
+            // Scripted popups get a window and keep their opener. Links open as tabs.
+            crate::popup::on_before_popup(
+                &self.events,
+                target_url,
+                target_disposition,
+                user_gesture,
+                popup_features,
+                window_info,
+                client,
+            )
+        }
+
+        fn on_after_created(&self, browser: Option<&mut Browser>) {
+            if let Some(browser) = browser {
+                page::register_browser(browser.clone());
+            }
+        }
+
+        fn do_close(&self, _browser: Option<&mut Browser>) -> i32 {
+            // Returning 0 makes CEF close the browser's top level window, which is the
+            // whole chrome. Only allow that when the app is quitting anyway. Otherwise
+            // the chrome has already dropped the tab's view.
+            i32::from(!QUITTING.load(Ordering::SeqCst))
+        }
+
+        fn on_before_close(&self, browser: Option<&mut Browser>) {
+            if let Some(browser) = browser {
+                tracing::info!(browser = browser.identifier(), "embedded browser closed");
+                page::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
+            }
+        }
+    }
+}

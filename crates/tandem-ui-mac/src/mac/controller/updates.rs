@@ -1,0 +1,79 @@
+//! What the page and the broker report back: titles, URLs, favicons, control.
+
+use super::*;
+
+impl State {
+    /// Sets a tab's title, as the page reports it.
+    pub(crate) fn set_tab_title(&mut self, tab: TabId, title: &str) {
+        if self.browser.set_title(tab, title).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Sets a tab's URL, as the page reports it after a link or redirect.
+    pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
+        if self.browser.set_url(tab, url).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Sets a tab's favicon from PNG bytes, as the page reports it.
+    pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
+        let same = self
+            .browser
+            .tab(tab)
+            .is_some_and(|t| t.favicon.as_deref() == Some(png.as_slice()));
+        if !same && self.browser.set_favicon(tab, Some(png.into())).is_ok() {
+            self.render(0.0);
+        }
+    }
+
+    /// Sets a tab's loading and history state, as the page reports it.
+    pub(crate) fn set_tab_nav(&mut self, tab: TabId, nav: NavState) {
+        if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
+            && self.browser.set_nav(tab, nav).is_ok()
+        {
+            self.render(0.0);
+        }
+    }
+
+    /// Opens a tab in the active space and shows it.
+    pub(crate) fn open_tab(&mut self, url: &str) -> TabId {
+        let tab = self.browser.open_tab(url, "");
+        self.render(ROWS_DURATION);
+        tab
+    }
+
+    /// Shows or hides the compact mode peek directly.
+    pub(crate) fn set_peek(&mut self, peek: bool) {
+        if self.sidebar.set_peeking(peek) {
+            self.render(PEEK_DURATION);
+        }
+    }
+
+    /// Replaces the command bar's input, as if typed.
+    pub(crate) fn set_command_query(&mut self, query: &str) {
+        if self.command.is_open() {
+            self.ui
+                .command
+                .field
+                .setStringValue(&NSString::from_str(query));
+            self.command.set_query(query, &self.browser);
+            self.render(0.0);
+        }
+    }
+
+    /// Sets who controls an agent's tab, as the broker reports it.
+    pub(crate) fn set_control(&mut self, tab: TabId, control: Control) {
+        if self.browser.set_control(tab, control).is_ok() {
+            self.render(FADE_DURATION);
+        }
+    }
+
+    /// Opens a tab for an agent in the active space. The human's view stays put.
+    pub(crate) fn open_agent_tab(&mut self, agent: &str, url: &str) -> TabId {
+        let tab = self.browser.open_agent_tab(agent, url, "");
+        self.render(ROWS_DURATION);
+        tab
+    }
+}

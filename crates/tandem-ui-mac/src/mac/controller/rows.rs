@@ -1,0 +1,213 @@
+//! One sidebar row or tile: its views and how to build them.
+
+use super::*;
+
+/// Size of the favicon, or its stand-in, in a tab row.
+pub(super) const ROW_BADGE: f64 = space::S16;
+/// Corner radius of the stand-in favicon. Smaller than any token, to suit its size.
+pub(super) const BADGE_RADIUS: f64 = 4.5;
+/// Point size of the smallest glyphs: fold chevrons and close crosses.
+pub(super) const ICON_TINY: f64 = 9.0;
+/// Size of a status dot: the working dot and the needs-you dot.
+pub(super) const STATUS_DOT: f64 = 6.0;
+/// Size of a tab row's close button.
+pub(super) const CLOSE_BUTTON: f64 = 20.0;
+/// Widest agent status at the right of a tab row.
+pub(super) const STATUS_WIDTH: f64 = 74.0;
+
+/// Views for one row or tile in the sidebar.
+pub(super) struct RowViews {
+    pub(super) root: Retained<Surface>,
+    pub(super) badge: Option<Retained<Surface>>,
+    pub(super) letter: Option<Retained<NSTextField>>,
+    /// Tab rows only: the site's favicon, and the bytes it shows now.
+    pub(super) favicon: Option<(Retained<NSImageView>, ShownFavicon)>,
+    pub(super) title: Option<Retained<NSTextField>>,
+    pub(super) close: Option<Retained<Surface>>,
+    pub(super) spinner: Option<Retained<NSProgressIndicator>>,
+    pub(super) emphasis: std::cell::Cell<bool>,
+    /// Tab rows only: who drives an agent's tab, and a dot that pulses while it does.
+    pub(super) status: Option<Retained<NSTextField>>,
+    pub(super) pulse: Option<Retained<Surface>>,
+    /// Group headers only: the fold chevron and the tab count.
+    pub(super) chevron: Option<(Retained<NSImageView>, std::cell::Cell<&'static str>)>,
+    pub(super) count: Option<Retained<NSTextField>>,
+}
+
+/// The PNG bytes a favicon view shows now, so it is only decoded again on change.
+pub(super) type ShownFavicon = RefCell<Option<Arc<[u8]>>>;
+
+/// Shows `png` in a tab row's favicon view, decoding it only when it changes.
+/// Returns true when the view shows an image.
+pub(super) fn show_favicon(
+    view: &NSImageView,
+    shown: &ShownFavicon,
+    png: Option<&Arc<[u8]>>,
+) -> bool {
+    let same = match (shown.borrow().as_ref(), png) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    if !same {
+        let image = png.and_then(|bytes| {
+            let data = NSData::with_bytes(bytes);
+            NSImage::initWithData(NSImage::alloc(), &data)
+        });
+        view.setImage(image.as_deref());
+        view.setHidden(image.is_none());
+        shown.replace(png.cloned());
+    }
+    !view.isHidden()
+}
+
+pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) -> RowViews {
+    let (w, h) = (rect.width, rect.height);
+    let unselected = Fill::Row {
+        selected: false,
+        hovered: false,
+    };
+    match item {
+        SidebarItem::Header(section) => {
+            let root = Surface::new(mtm, unselected, radius::ROW);
+            root.setFrame(ns_rect(rect));
+            let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink3);
+            let box_ = space::S16;
+            chevron.setFrame(ns_rect(Rect::new(space::S8, (h - box_) / 2.0, box_, box_)));
+            root.addSubview(&chevron);
+            // Group headers: caption, sentence case, ink-3. Never all caps.
+            let name = label(mtm, section.name(), text::CAPTION, Face::Ui, Color::Ink3);
+            let name_x = space::S8 + box_ + space::S8;
+            place_label(&name, name_x, w - name_x - space::S48, h);
+            name.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+            root.addSubview(&name);
+            let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
+            count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+            place_label(&count, w - space::S8 - space::S32, space::S32, h);
+            count.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            root.addSubview(&count);
+            RowViews {
+                root,
+                badge: None,
+                letter: None,
+                favicon: None,
+                title: None,
+                close: None,
+                spinner: None,
+                emphasis: std::cell::Cell::new(false),
+                chevron: Some((chevron, std::cell::Cell::new("chevron.down"))),
+                count: Some(count),
+                status: None,
+                pulse: None,
+            }
+        }
+        SidebarItem::Tab(_) => {
+            let root = Surface::new(mtm, unselected, radius::ROW);
+            root.setFrame(ns_rect(rect));
+            let size = ROW_BADGE;
+            let badge_frame = Rect::new(space::S8, (h - size) / 2.0, size, size);
+            let badge = Surface::new(mtm, Fill::Badge, BADGE_RADIUS);
+            badge.setFrame(ns_rect(badge_frame));
+            let letter = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink);
+            center_text(&letter);
+            place_label(&letter, 0.0, size, size);
+            badge.addSubview(&letter);
+            let favicon = NSImageView::initWithFrame(
+                NSImageView::alloc(mtm),
+                ns_rect(Rect::new(0.0, 0.0, size, size)),
+            );
+            favicon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+            favicon.setHidden(true);
+            badge.addSubview(&favicon);
+            root.addSubview(&badge);
+
+            let spinner =
+                NSProgressIndicator::initWithFrame(NSProgressIndicator::alloc(mtm), NSRect::ZERO);
+            spinner.setStyle(NSProgressIndicatorStyle::Spinning);
+            spinner.setControlSize(NSControlSize::Small);
+            spinner.setIndeterminate(true);
+            spinner.setDisplayedWhenStopped(false);
+            spinner.setFrame(ns_rect(badge_frame));
+            spinner.setHidden(true);
+            root.addSubview(&spinner);
+
+            let title_x = space::S8 + ROW_BADGE + space::S8;
+            let title = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
+            place_label(&title, title_x, w - title_x - CLOSE_BUTTON - space::S8, h);
+            title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+            root.addSubview(&title);
+
+            let close = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
+            close.setFrame(ns_rect(Rect::new(
+                w - CLOSE_BUTTON - space::S8,
+                (h - CLOSE_BUTTON) / 2.0,
+                CLOSE_BUTTON,
+                CLOSE_BUTTON,
+            )));
+            close.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            let icon = symbol_view(mtm, "xmark", ICON_TINY, Weight::Medium, Color::Ink2);
+            icon.setFrame(ns_rect(Rect::new(0.0, 0.0, CLOSE_BUTTON, CLOSE_BUTTON)));
+            close.addSubview(&icon);
+            close.setHidden(true);
+            root.addSubview(&close);
+
+            // Agent tabs: the agent's name or state at the right, in mono, the
+            // agent's voice, with a status dot that breathes while it works.
+            let status = label(mtm, "", text::CAPTION, Face::Mono, Color::Ink3);
+            status.setAlignment(objc2_app_kit::NSTextAlignment::Right);
+            place_label(&status, w - space::S8 - STATUS_WIDTH, STATUS_WIDTH, h);
+            status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            status.setHidden(true);
+            root.addSubview(&status);
+            let pulse_dot = Surface::new(mtm, Fill::Status(Color::Accent), STATUS_DOT / 2.0);
+            pulse_dot.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            pulse_dot.setHidden(true);
+            root.addSubview(&pulse_dot);
+            RowViews {
+                root,
+                badge: Some(badge),
+                letter: Some(letter),
+                favicon: Some((favicon, RefCell::new(None))),
+                title: Some(title),
+                close: Some(close),
+                spinner: Some(spinner),
+                emphasis: std::cell::Cell::new(false),
+                chevron: None,
+                count: None,
+                status: Some(status),
+                pulse: Some(pulse_dot),
+            }
+        }
+        SidebarItem::NewTab => {
+            let root = Surface::new(mtm, unselected, radius::ROW);
+            root.setFrame(ns_rect(rect));
+            let icon = symbol_view(mtm, "plus", text::SMALL.size, Weight::Medium, Color::Ink2);
+            icon.setFrame(ns_rect(Rect::new(
+                space::S8,
+                (h - ROW_BADGE) / 2.0,
+                ROW_BADGE,
+                ROW_BADGE,
+            )));
+            root.addSubview(&icon);
+            let title_x = space::S8 + ROW_BADGE + space::S8;
+            let title = label(mtm, "New tab", text::BODY, Face::Ui, Color::Ink2);
+            place_label(&title, title_x, w - title_x, h);
+            title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+            root.addSubview(&title);
+            RowViews {
+                root,
+                badge: None,
+                letter: None,
+                favicon: None,
+                title: None,
+                close: None,
+                spinner: None,
+                emphasis: std::cell::Cell::new(false),
+                chevron: None,
+                count: None,
+                status: None,
+                pulse: None,
+            }
+        }
+    }
+}
