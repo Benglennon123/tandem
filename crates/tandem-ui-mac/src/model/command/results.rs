@@ -73,6 +73,10 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
     if q.is_empty() {
         return rows(prefill(input.browser, current, input.found));
     }
+    // A bang names the site to search, so its search is the only row.
+    if let Some(bang) = super::bang::parse(q) {
+        return rows(vec![bang_item(&bang)]);
+    }
 
     let typed = interpret_with(q, input.search);
     let typed_item = typed_item(q, &typed.url, typed.kind, input.search);
@@ -170,6 +174,25 @@ fn typed_item(q: &str, url: &str, kind: InputKind, search: &SearchEngine) -> Com
             },
             hint: "Search",
         },
+    }
+}
+
+/// The lead row for a bang search. Its hint is the bang, kept in view as a badge.
+fn bang_item(q: &super::bang::BangQuery) -> CommandItem {
+    let name = q.bang.name;
+    CommandItem {
+        action: CommandAction::Open(q.url()),
+        title: if q.terms.is_empty() {
+            name.to_owned()
+        } else {
+            q.terms.clone()
+        },
+        subtitle: if q.terms.is_empty() {
+            format!("Open {name}")
+        } else {
+            format!("Search {name}")
+        },
+        hint: q.bang.badge,
     }
 }
 
@@ -439,6 +462,29 @@ mod tests {
         assert_eq!(bar.items()[0].title, "Copy URL");
         assert_eq!(bar.items()[0].subtitle, "⇧⌘C");
         assert_eq!(bar.choose(), Some(CommandOutcome::Run(Command::CopyUrl)));
+    }
+
+    #[test]
+    fn a_bang_leads_alone_with_its_badge_and_asks_no_suggestions() {
+        let b = Browser::default();
+        let mut bar = CommandBar::default();
+        bar.set_search_engine(SearchEngine::Kagi);
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("!gh tandem", &b);
+        assert_eq!(bar.bang().map(|b| b.name), Some("GitHub"));
+        assert_eq!(bar.items().len(), 1);
+        assert_eq!(bar.items()[0].hint, "!gh");
+        assert_eq!(bar.items()[0].subtitle, "Search GitHub");
+        assert_eq!(bar.suggestion_query(), None);
+        assert_eq!(
+            bar.choose(),
+            Some(CommandOutcome::OpenNewTab(
+                "https://github.com/search?q=tandem".into()
+            ))
+        );
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("tandem", &b);
+        assert_eq!(bar.bang(), None);
     }
 
     #[test]

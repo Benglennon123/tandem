@@ -14,6 +14,7 @@ impl State {
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
         if self.browser.set_url(tab, url).is_ok() {
+            self.clear_link_hover(tab);
             self.history_url_committed(tab);
             self.render(0.0);
         }

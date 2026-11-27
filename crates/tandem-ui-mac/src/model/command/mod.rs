@@ -7,6 +7,7 @@
 
 mod actions;
 mod autofill;
+pub mod bang;
 mod lookup;
 mod results;
 mod suggest;
@@ -237,6 +238,13 @@ impl CommandBar {
         &self.items
     }
 
+    /// The bang in the input, such as `!gh`, outside the history view.
+    #[must_use]
+    pub fn bang(&self) -> Option<&'static bang::Bang> {
+        self.mode.filter(|m| *m != CommandMode::History)?;
+        bang::parse(&self.query).map(|q| q.bang)
+    }
+
     /// Index of the highlighted result within [`CommandBar::items`].
     #[must_use]
     pub fn selected(&self) -> usize {
@@ -364,7 +372,10 @@ impl CommandBar {
             return None;
         }
         let q = self.query.trim();
-        if q.is_empty() || interpret_with(q, &self.search).kind == InputKind::Url {
+        if q.is_empty()
+            || bang::parse(q).is_some()
+            || interpret_with(q, &self.search).kind == InputKind::Url
+        {
             return None;
         }
         self.suggestions.allowed().then(|| q.to_owned())

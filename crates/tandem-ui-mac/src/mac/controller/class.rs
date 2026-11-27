@@ -116,6 +116,7 @@ impl ChromeController {
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
+        let hover_pill = link_hover::HoverPill::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -144,6 +145,7 @@ impl ChromeController {
             requests: Vec::new(),
             deferred: Vec::new(),
             toast,
+            hover_pill,
             ui,
         });
         this.with_state(|s| s.render(0.0));

@@ -84,6 +84,8 @@ pub enum Command {
     NewPrivateWindow,
     /// Copy the active tab's URL.
     CopyUrl,
+    /// Copy the active tab as a Markdown link: `[Title](url)`.
+    CopyMarkdownUrl,
 }
 
 impl Command {
@@ -146,6 +148,7 @@ impl Command {
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
             Self::CopyUrl => 25,
+            Self::CopyMarkdownUrl => 29,
             Self::ToggleEssential => 26,
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
@@ -192,6 +195,7 @@ impl Command {
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             25 => Self::CopyUrl,
+            29 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
             27 => Self::NewSpace,
             28 => Self::RenameSpace,
@@ -352,6 +356,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
         shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
         shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
+        super::link::copy_markdown_shortcut(),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
@@ -571,6 +576,10 @@ mod tests {
             Some(Command::NewPrivateWindow)
         );
         assert_eq!(lookup("C", Modifiers::CMD_SHIFT), Some(Command::CopyUrl));
+        assert_eq!(
+            lookup("c", Modifiers::CMD_SHIFT_OPTION),
+            Some(Command::CopyMarkdownUrl)
+        );
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 

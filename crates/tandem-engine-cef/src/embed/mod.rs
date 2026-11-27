@@ -84,6 +84,9 @@ pub enum PageEvent {
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
     LoadStarted,
+    /// The link under the pointer changed, from Chromium's status message.
+    /// Empty when the pointer left the link.
+    LinkHover(String),
     /// Find in page progress, after [`EmbeddedBrowser::find`].
     FindResult {
         /// The 1-based match that is selected now. 0 when nothing is selected.

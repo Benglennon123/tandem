@@ -25,6 +25,7 @@
 //! - `command`: the command bar. `command_feed`: its history rows, suggestions
 //!   and inline completion, which arrive from other threads.
 //! - `toast`: brief confirmations, such as a copied link.
+//! - `link_hover`: the pill that shows the link under the pointer.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
@@ -47,6 +48,7 @@ mod fullscreen;
 mod history;
 mod hold;
 mod lights;
+mod link_hover;
 mod multi;
 mod pill;
 mod pinned_marker;
@@ -157,6 +159,8 @@ pub(crate) struct State {
     /// Commands chosen in the command bar, run once the state is free.
     deferred: Vec<Command>,
     toast: toast::Toast,
+    /// The link under the pointer, at the bottom left of the page.
+    hover_pill: link_hover::HoverPill,
     ui: Ui,
 }
 
@@ -285,6 +289,10 @@ impl State {
                 self.copy_url();
                 return;
             }
+            Command::CopyMarkdownUrl => {
+                self.copy_markdown_url();
+                return;
+            }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());
@@ -374,6 +382,7 @@ impl State {
         self.sync_pill(&chrome);
         self.sync_find(&chrome);
         self.sync_command(&chrome);
+        self.sync_link_hover();
     }
 
     fn mount_active_tab(&mut self) {

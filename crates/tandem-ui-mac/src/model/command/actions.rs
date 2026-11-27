@@ -60,6 +60,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::CopyUrl, "Copy URL", Needs::Tab),
+    (Command::CopyMarkdownUrl, "Copy Markdown link", Needs::Tab),
     (Command::NewWindow, "New window", Needs::Nothing),
     (
         Command::NewPrivateWindow,
@@ -232,6 +233,10 @@ mod tests {
     #[test]
     fn shortcuts_read_like_the_menu() {
         assert_eq!(shortcut_label(Command::CopyUrl).as_deref(), Some("⇧⌘C"));
+        assert_eq!(
+            shortcut_label(Command::CopyMarkdownUrl).as_deref(),
+            Some("⌥⇧⌘C")
+        );
         assert_eq!(shortcut_label(Command::RecentTab).as_deref(), Some("⌃⇥"));
         assert_eq!(
             shortcut_label(Command::ToggleCompact).as_deref(),

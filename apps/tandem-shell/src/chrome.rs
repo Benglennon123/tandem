@@ -259,6 +259,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::Fullscreen(on) => chrome.set_tab_fullscreen(tab, on),
                 PageEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
+                PageEvent::LinkHover(url) => chrome.set_link_hover(tab, &url),
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
