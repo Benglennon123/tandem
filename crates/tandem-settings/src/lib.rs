@@ -16,11 +16,17 @@
 //! ignored, so an older build still reads a newer file. Bump [`VERSION`] only when an
 //! existing field changes meaning, and add a step to `store::migrate` for it.
 
+mod appearance;
+mod archive;
 mod search;
 mod store;
 
 use serde::{Deserialize, Serialize};
 
+pub use appearance::{
+    AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
+};
+pub use archive::AutoArchive;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
 
@@ -39,6 +45,8 @@ pub struct Settings {
     pub import: ImportSettings,
     /// How tabs behave in the background.
     pub tabs: TabSettings,
+    /// How the chrome looks.
+    pub appearance: AppearanceSettings,
     /// The first-run welcome.
     pub welcome: WelcomeSettings,
 }
@@ -50,6 +58,7 @@ impl Default for Settings {
             search: SearchSettings::default(),
             import: ImportSettings::default(),
             tabs: TabSettings::default(),
+            appearance: AppearanceSettings::default(),
             welcome: WelcomeSettings::default(),
         }
     }
@@ -83,6 +92,9 @@ pub struct TabSettings {
     pub unload_idle: bool,
     /// Minutes off screen before a tab unloads.
     pub unload_after_minutes: u32,
+    /// Human tabs in the Tabs section unused this long are archived: closed into
+    /// the closed tabs list. Pinned, Essentials and agent tabs never are.
+    pub auto_archive: AutoArchive,
 }
 
 impl Default for TabSettings {
@@ -90,6 +102,7 @@ impl Default for TabSettings {
         Self {
             unload_idle: true,
             unload_after_minutes: 30,
+            auto_archive: AutoArchive::Off,
         }
     }
 }
@@ -190,6 +203,25 @@ mod tests {
         assert_eq!(s.tabs, TabSettings::default());
         let s: Settings = serde_json::from_str(r#"{"tabs":{"unload_after_minutes":5}}"#)?;
         assert_eq!(s.tabs.unload_after(), Some(Duration::from_secs(5 * 60)));
+        assert_eq!(s.tabs.auto_archive, AutoArchive::Off);
+        Ok(())
+    }
+
+    #[test]
+    fn an_older_file_gets_the_appearance_defaults() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"version":1}"#)?;
+        assert_eq!(s.appearance, AppearanceSettings::default());
+        let s: Settings = serde_json::from_str(r#"{"appearance":{"theme":"ink"}}"#)?;
+        assert_eq!(s.appearance.theme, Theme::Ink);
+        assert_eq!(s.appearance.accent, AgentAccent::InkBlue);
+        Ok(())
+    }
+
+    #[test]
+    fn auto_archive_reads_from_the_tabs_section() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"tabs":{"auto_archive":"24h"}}"#)?;
+        assert_eq!(s.tabs.auto_archive, AutoArchive::Hours24);
+        assert!(s.tabs.unload_idle);
         Ok(())
     }
 }
