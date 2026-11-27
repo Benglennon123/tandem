@@ -125,6 +125,12 @@ impl BrowserChrome {
             .with_state(|s| s.set_find_count(tab, FindCount { active, total }));
     }
 
+    /// The link under the pointer in a tab's page, as the page reports it.
+    /// Empty when the pointer left the link.
+    pub fn set_link_hover(&self, tab: TabId, url: &str) {
+        self.controller.with_state(|s| s.set_link_hover(tab, url));
+    }
+
     /// Sets whether a tab's page plays sound, as the page reports it.
     pub fn set_tab_audio(&self, tab: TabId, playing: bool) {
         self.controller
