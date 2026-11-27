@@ -25,7 +25,7 @@ impl State {
             .due(&self.browser, |id| views.contains_key(&id), Instant::now());
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         for tab in due {
-            if Some(tab) == mounted {
+            if Some(tab) == mounted || self.is_split_mate(tab) {
                 continue;
             }
             self.tab_views.remove(&tab);

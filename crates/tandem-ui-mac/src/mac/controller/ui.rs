@@ -31,6 +31,8 @@ pub(super) struct Ui {
     pub(super) dots: Vec<Retained<Surface>>,
     pub(super) command: CommandViews,
     pub(super) mounted: Option<(TabId, Retained<NSView>)>,
+    /// The second page, rule and outlines of split view.
+    pub(super) split: super::split::SplitViews,
 }
 
 pub(super) fn fill_mask() -> NSAutoresizingMaskOptions {
@@ -145,6 +147,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         NSSize::new(800.0, 620.0),
     ));
     clip.addSubview(&empty);
+    let split = super::split::build_split(mtm, &clip);
     let corners = Surface::new(mtm, Fill::Clear, 0.0);
     corners.set_passive(true);
     corners.set_outline(Some(Outline {
@@ -206,5 +209,6 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         dots: Vec::new(),
         command,
         mounted: None,
+        split,
     }
 }

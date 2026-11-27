@@ -84,6 +84,8 @@ pub enum Command {
     NewPrivateWindow,
     /// Copy the active tab's URL.
     CopyUrl,
+    /// Split view: split, swap panes or move focus. See [`super::split`].
+    Split(super::split::SplitCommand),
 }
 
 impl Command {
@@ -149,6 +151,7 @@ impl Command {
             Self::ToggleEssential => 26,
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
+            Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -195,6 +198,7 @@ impl Command {
             26 => Self::ToggleEssential,
             27 => Self::NewSpace,
             28 => Self::RenameSpace,
+            29..=31 => Self::Split(super::split::SplitCommand::from_tag(tag)?),
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,
@@ -306,7 +310,7 @@ pub struct Shortcut {
     pub group: MenuGroup,
 }
 
-fn shortcut(
+pub(super) fn shortcut(
     command: Command,
     key: &str,
     modifiers: Modifiers,
@@ -410,6 +414,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
             G::History,
         ),
     ];
+    all.extend(super::split::shortcuts());
     for n in 1..=9u8 {
         let title = if n == 9 {
             "Last Tab".to_owned()

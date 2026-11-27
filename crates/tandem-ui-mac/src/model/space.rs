@@ -11,6 +11,7 @@
 use tandem_core::TabId;
 
 use super::folder::{Folder, FolderId, PinnedEntry, tidy};
+use super::split::SplitPair;
 
 /// Identifier of a space. Local to the chrome, unlike [`TabId`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -107,6 +108,8 @@ pub struct Space {
     pub(super) recent: Vec<TabId>,
     /// Folders in the Pinned section. Their tabs sit together in the pinned list.
     pub(super) folders: Vec<Folder>,
+    /// Side-by-side tab pairs in this space.
+    pub(super) splits: Vec<SplitPair>,
 }
 
 impl Space {
@@ -119,6 +122,7 @@ impl Space {
             active: None,
             recent: Vec::new(),
             folders: Vec::new(),
+            splits: Vec::new(),
         }
     }
 
@@ -273,7 +277,7 @@ impl Space {
     }
 
     /// Takes a tab out of its section, and out of its folder. Folders left
-    /// empty go away.
+    /// empty go away. Any split holding the tab un-splits.
     pub(super) fn remove(&mut self, tab: TabId) -> Option<(Section, usize)> {
         let (section, index) = self.position(tab)?;
         self.section_mut(section)?.remove(index);
@@ -283,6 +287,7 @@ impl Space {
             }
             self.tidy_folders();
         }
+        self.splits.retain(|s| !s.contains(tab));
         Some((section, index))
     }
 }

@@ -67,6 +67,8 @@ impl State {
     /// A real mouse or key event reached the app. If it landed in the shown page of an
     /// agent's tab, the human takes the tab over.
     fn page_event(&mut self, event: &NSEvent) {
+        // A click in the pane without focus focuses it first, then counts there.
+        self.split_click(event);
         let Some((tab, page)) = self.ui.mounted.clone() else {
             return;
         };
@@ -102,7 +104,7 @@ impl State {
 
     /// True when the topmost view under the event is the page or inside it. The pill,
     /// the command bar and the sidebar peek sit above the page and do not count.
-    fn page_under_pointer(&self, event: &NSEvent, page: &NSView) -> bool {
+    pub(super) fn page_under_pointer(&self, event: &NSEvent, page: &NSView) -> bool {
         let Some(content) = self.ui.window.contentView() else {
             return false;
         };

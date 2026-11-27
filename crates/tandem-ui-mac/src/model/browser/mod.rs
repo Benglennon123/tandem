@@ -15,6 +15,7 @@
 //! - `folders`: named groups inside a space's Pinned section.
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
 //! - `recent`: most recently used order for Ctrl+Tab.
+//! - `split`: two tabs side by side, see [`super::split`].
 //! - `page`: what pages report back: URL, title, favicon, sound.
 
 mod arrange;
@@ -24,6 +25,7 @@ mod folders;
 mod page;
 mod pinned;
 mod recent;
+mod split;
 
 use std::collections::HashMap;
 
