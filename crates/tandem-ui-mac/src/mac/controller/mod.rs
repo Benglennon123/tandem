@@ -29,6 +29,7 @@
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
+//! - `glance`: a Shift-clicked link previewed in a card over the page.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -44,6 +45,7 @@ mod events;
 mod find;
 mod folders;
 mod fullscreen;
+mod glance;
 mod history;
 mod hold;
 mod lights;
@@ -141,6 +143,7 @@ pub(crate) struct State {
     session: Option<crate::store::SessionStore>,
     history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
+    glance: glance::GlanceCard,
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
@@ -373,6 +376,7 @@ impl State {
         self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
         self.sync_find(&chrome);
+        self.sync_glance(&chrome);
         self.sync_command(&chrome);
     }
 

@@ -21,3 +21,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0013](0013-essentials-and-folders.md) | Essentials and folders | Proposed |
 | [0014](0014-browsers-arrive-after-their-tab.md) | Browsers arrive after their tab | Proposed |
 | [0015](0015-imports-land-in-history.md) | Imports land in history | Proposed |
+| [0016](0016-shift-click-opens-a-glance.md) | Shift-click opens a Glance | Proposed |

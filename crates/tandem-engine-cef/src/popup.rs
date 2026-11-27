@@ -8,7 +8,9 @@
 //! the page title and site.
 //!
 //! Every other request for a new window, such as a `target=_blank` link or a middle
-//! click, still opens as a tab in the chrome through [`PageEvent::OpenTab`].
+//! click, still opens as a tab in the chrome through [`PageEvent::OpenTab`]. A
+//! Shift-clicked link asks for a new window. It opens in a Glance through
+//! [`PageEvent::Glance`].
 //! See ADR 0006.
 
 use std::cell::RefCell;
@@ -47,9 +49,14 @@ pub(crate) fn on_before_popup(
 ) -> i32 {
     let url = target_url.map(CefString::to_string).unwrap_or_default();
     if disposition != WindowOpenDisposition::NEW_POPUP {
-        // A link that asked for a new tab or window. Open it as a tab in the chrome.
+        // A link that asked for a new tab or window. Open it as a tab in the chrome,
+        // or preview it in a Glance when it was Shift-clicked.
         if !url.is_empty() {
-            (events)(PageEvent::OpenTab(url));
+            (events)(if wants_glance(disposition, user_gesture) {
+                PageEvent::Glance(url)
+            } else {
+                PageEvent::OpenTab(url)
+            });
         }
         return 1;
     }
@@ -78,6 +85,12 @@ pub(crate) fn on_before_popup(
     *client = Some(PopupClient::new(events.clone(), requested));
     tracing::info!(url, "opening popup window");
     0
+}
+
+/// True for a link the human Shift-clicked, which Chromium asks to open in a new
+/// window. tandem previews it in a Glance over the page instead. See ADR 0016.
+pub(crate) fn wants_glance(disposition: WindowOpenDisposition, user_gesture: i32) -> bool {
+    disposition == WindowOpenDisposition::NEW_WINDOW && user_gesture != 0
 }
 
 /// Closes the key window's popup if `event` is Cmd+W. Returns true if it did.

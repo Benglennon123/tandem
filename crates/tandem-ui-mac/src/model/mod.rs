@@ -10,6 +10,7 @@ pub mod downloads;
 pub mod find;
 pub mod folder;
 pub mod fuzzy;
+pub mod glance;
 pub mod history;
 pub mod history_rows;
 pub mod input;

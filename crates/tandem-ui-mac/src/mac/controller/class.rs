@@ -114,6 +114,7 @@ impl ChromeController {
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         let ui = build_ui(mtm, &this);
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
@@ -135,6 +136,7 @@ impl ChromeController {
             session: None,
             history: None,
             find,
+            glance,
             downloads,
             fullscreen: None,
             lights: lights::Lights::default(),

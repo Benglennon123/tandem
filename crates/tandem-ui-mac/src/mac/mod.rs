@@ -160,6 +160,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.open_tab(url))
     }
 
+    /// Previews a Shift-clicked link from `opener`'s page in a Glance over it.
+    pub fn open_glance(&self, opener: TabId, url: &str) {
+        self.controller.with_state(|s| s.open_glance(opener, url));
+    }
+
     /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
     pub fn set_sidebar_peek(&self, peek: bool) {
         self.controller.with_state(|s| s.set_peek(peek));
