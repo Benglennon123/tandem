@@ -18,6 +18,8 @@
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
+//! - `profiles`: the space menu, the profile sheet, and reloading pages whose
+//!   space changed profile.
 //! - `pinned_marker`: the way back on a pinned tab that left its pinned page.
 //! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
 //! - `toolbar`: toolbar buttons and the address bar.
@@ -50,6 +52,7 @@ mod lights;
 mod multi;
 mod pill;
 mod pinned_marker;
+mod profiles;
 mod recent;
 mod rows;
 mod session;
@@ -128,6 +131,8 @@ pub(crate) struct State {
     command: CommandBar,
     content: Box<dyn ContentSource>,
     tab_views: HashMap<TabId, Retained<NSView>>,
+    /// The profile each page in `tab_views` was made in.
+    view_profiles: profiles::ViewProfiles,
     hover: Option<SidebarHit>,
     chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
@@ -266,7 +271,10 @@ impl State {
                 0.0
             }
             // The controller shows a sheet for this before it reaches the state.
-            Command::ClearBrowsingData | Command::NewSpace | Command::RenameSpace => return,
+            Command::ClearBrowsingData
+            | Command::NewSpace
+            | Command::RenameSpace
+            | Command::SpaceProfile => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
                     self.toggle_mute(tab);
@@ -377,6 +385,7 @@ impl State {
     }
 
     fn mount_active_tab(&mut self) {
+        self.reload_stale_profiles();
         let active = self.browser.active_tab().cloned();
         let want = active.as_ref().map(|t| t.id);
         if self.ui.mounted.as_ref().map(|m| m.0) == want {
@@ -393,12 +402,14 @@ impl State {
         self.ui.empty.setHidden(active.is_some());
         let Some(tab) = active else { return };
         let mtm = self.mtm;
+        let profile = self.browser.profile_of(tab.id);
         let content = &mut self.content;
         let view = self
             .tab_views
             .entry(tab.id)
-            .or_insert_with(|| content.view_for_tab(&tab, mtm))
+            .or_insert_with(|| content.view_for_tab(&tab, profile, mtm))
             .clone();
+        self.note_view_profile(tab.id);
         view.setFrame(self.ui.clip.bounds());
         view.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewWidthSizable

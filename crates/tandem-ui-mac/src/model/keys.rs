@@ -40,6 +40,8 @@ pub enum Command {
     NewSpace,
     /// Ask for a new name for the space showing.
     RenameSpace,
+    /// Ask which profile the space showing loads in.
+    SpaceProfile,
     /// Switch between the full sidebar and compact mode.
     ToggleCompact,
     /// Go back in the active tab's history.
@@ -149,6 +151,7 @@ impl Command {
             Self::ToggleEssential => 26,
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
+            Self::SpaceProfile => 29,
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -195,6 +198,7 @@ impl Command {
             26 => Self::ToggleEssential,
             27 => Self::NewSpace,
             28 => Self::RenameSpace,
+            29 => Self::SpaceProfile,
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,

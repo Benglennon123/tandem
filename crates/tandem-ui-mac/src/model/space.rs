@@ -8,7 +8,7 @@
 //! the same tiles show in every space. A [`Space`] holds the other three, and
 //! the folders inside its Pinned section, see [`super::folder`].
 
-use tandem_core::TabId;
+use tandem_core::{SessionId, TabId};
 
 use super::folder::{Folder, FolderId, PinnedEntry, tidy};
 
@@ -107,6 +107,9 @@ pub struct Space {
     pub(super) recent: Vec<TabId>,
     /// Folders in the Pinned section. Their tabs sit together in the pinned list.
     pub(super) folders: Vec<Folder>,
+    /// The named profile this space's tabs load in. `None` is Default. See
+    /// [`super::profile`].
+    pub(super) profile: Option<SessionId>,
 }
 
 impl Space {
@@ -119,7 +122,14 @@ impl Space {
             active: None,
             recent: Vec::new(),
             folders: Vec::new(),
+            profile: None,
         }
+    }
+
+    /// The named profile this space's tabs load in, or `None` for Default.
+    #[must_use]
+    pub fn profile(&self) -> Option<SessionId> {
+        self.profile
     }
 
     /// This space's ID.
