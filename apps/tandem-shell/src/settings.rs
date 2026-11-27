@@ -8,9 +8,11 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
-use tandem_settings::{SearchSettings, SettingsStore};
-use tandem_ui_mac::mac::{AppHooks, SettingsWindow, WelcomeHooks, install_app_delegate};
-use tandem_ui_mac::model::UnloadPolicy;
+use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
+use tandem_ui_mac::mac::{
+    AppHooks, SettingsWindow, WelcomeHooks, apply_theme, install_app_delegate,
+};
+use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
 use crate::chrome::with_every_window;
 
@@ -19,12 +21,24 @@ thread_local! {
     static SETTINGS: RefCell<Option<SettingsWindow>> = const { RefCell::new(None) };
 }
 
-/// Sets when idle tabs unload, in every window open now and later.
+/// Sets when idle tabs unload and stale tabs archive, in every window open now
+/// and later.
 fn apply_unload(tabs: tandem_settings::TabSettings) {
     let policy = UnloadPolicy {
         after: tabs.unload_after(),
     };
-    with_every_window(move |chrome| chrome.set_unload_policy(policy));
+    let archive = tabs.auto_archive.after();
+    with_every_window(move |chrome| {
+        chrome.set_unload_policy(policy);
+        chrome.set_archive_after(archive);
+    });
+}
+
+/// Applies the theme to the app and the accent and agent activity to every window.
+fn apply_appearance(appearance: AppearanceSettings) {
+    apply_theme(appearance.theme.dark());
+    let appearance = Appearance::from(appearance);
+    with_every_window(move |chrome| chrome.set_appearance(appearance));
 }
 
 /// Loads settings, applies them, and installs the settings window and app delegate.
@@ -35,6 +49,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     tracing::info!(path = %store.path().display(), "settings");
     apply_search(&store.get().search);
     apply_unload(store.get().tabs);
+    apply_appearance(store.get().appearance);
     crate::chrome::start_unloader();
 
     let home = std::env::var_os("HOME")
@@ -43,6 +58,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let window = SettingsWindow::new(mtm, store, home, profile, |settings| {
         apply_search(&settings.search);
         apply_unload(settings.tabs);
+        apply_appearance(settings.appearance);
     });
     if !window.welcome_shown() {
         window.show_welcome(welcome_hooks());
