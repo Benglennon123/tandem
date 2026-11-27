@@ -40,6 +40,12 @@ pub enum TabAction {
     NewFolder,
     /// Take a pinned tab out of its folder.
     LeaveFolder,
+    /// Show the tab beside the tab showing, or beside the next one.
+    Split,
+    /// Trade the panes of the tab's split view.
+    SwapSplit,
+    /// End the tab's split view. Both tabs stay open.
+    Unsplit,
     /// Folder menu: rename the folder.
     RenameFolder,
     /// Folder menu: delete the folder, its tabs stay pinned.
@@ -69,6 +75,9 @@ impl TabAction {
             Self::RemoveEssential => 11,
             Self::NewFolder => 12,
             Self::LeaveFolder => 13,
+            Self::Split => 14,
+            Self::SwapSplit => 15,
+            Self::Unsplit => 16,
             Self::RenameFolder => 20,
             Self::DeleteFolderKeepTabs => 21,
             Self::DeleteFolderCloseTabs => 22,
@@ -95,6 +104,9 @@ impl TabAction {
             11 => Self::RemoveEssential,
             12 => Self::NewFolder,
             13 => Self::LeaveFolder,
+            14 => Self::Split,
+            15 => Self::SwapSplit,
+            16 => Self::Unsplit,
             20 => Self::RenameFolder,
             21 => Self::DeleteFolderKeepTabs,
             22 => Self::DeleteFolderCloseTabs,
@@ -127,7 +139,7 @@ pub enum MenuEntry {
     Separator,
 }
 
-fn item(title: &str, action: TabAction, enabled: bool) -> MenuEntry {
+pub(super) fn item(title: &str, action: TabAction, enabled: bool) -> MenuEntry {
     MenuEntry::Item {
         title: title.to_owned(),
         action,
@@ -149,6 +161,7 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
         return Vec::new();
     };
     let mut menu = vec![item("Duplicate tab", TabAction::Duplicate, true)];
+    menu.extend(super::split_menu::entries(browser, tab));
     if section.is_window_wide() {
         let away = t.left_pinned_page();
         menu.extend([
@@ -284,6 +297,9 @@ mod tests {
             TabAction::RemoveEssential,
             TabAction::NewFolder,
             TabAction::LeaveFolder,
+            TabAction::Split,
+            TabAction::SwapSplit,
+            TabAction::Unsplit,
             TabAction::RenameFolder,
             TabAction::DeleteFolderKeepTabs,
             TabAction::DeleteFolderCloseTabs,

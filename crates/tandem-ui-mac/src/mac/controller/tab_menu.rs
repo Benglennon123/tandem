@@ -103,6 +103,9 @@ impl State {
             TabAction::LeaveFolder => {
                 let _ = self.browser.leave_folder(tab);
             }
+            TabAction::Split | TabAction::SwapSplit | TabAction::Unsplit => {
+                self.split_tab_action(tab, action);
+            }
             TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs => {}
