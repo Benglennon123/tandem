@@ -1,4 +1,5 @@
-//! Chrome: a `Bookmarks` JSON file and a `History` SQLite database per profile.
+//! Chromium browsers (Chrome, Arc, Brave): a `Bookmarks` JSON file and a `History`
+//! SQLite database per profile.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,22 +12,26 @@ use crate::{Bookmark, HistoryEntry, ImportError, Imported, MAX_HISTORY, Source};
 /// Seconds from 1601-01-01, Chrome's epoch, to the Unix epoch.
 const EPOCH_OFFSET: i64 = 11_644_473_600;
 
-/// Reads every Chrome profile under `dir` and merges them.
-pub(crate) fn read(dir: &Path, scratch: &Path) -> Result<Imported, ImportError> {
+/// Reads every Chromium profile under `dir` and merges them.
+pub(crate) fn read(source: Source, dir: &Path, scratch: &Path) -> Result<Imported, ImportError> {
     let mut out = Imported::default();
-    let profiles = profiles(dir)?;
+    let profiles = profiles(source, dir)?;
     if profiles.is_empty() {
-        return Err(ImportError::NotFound(Source::Chrome));
+        return Err(ImportError::NotFound(source));
     }
     for (i, profile) in profiles.iter().enumerate() {
         let bookmarks = profile.join("Bookmarks");
         if bookmarks.exists() {
-            out.bookmarks.extend(read_bookmarks(&bookmarks)?);
+            out.bookmarks.extend(read_bookmarks(source, &bookmarks)?);
         }
         let history = profile.join("History");
         if history.exists() {
-            out.history
-                .extend(read_history(&history, scratch, &format!("history-{i}"))?);
+            out.history.extend(read_history(
+                source,
+                &history,
+                scratch,
+                &format!("history-{i}"),
+            )?);
         }
     }
     dedupe(&mut out.bookmarks);
@@ -34,8 +39,8 @@ pub(crate) fn read(dir: &Path, scratch: &Path) -> Result<Imported, ImportError> 
 }
 
 /// Profile folders: `Default` and `Profile N`, any that hold bookmarks or history.
-fn profiles(dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
-    let entries = fs::read_dir(dir).map_err(|e| Source::Chrome.io_error(dir, e))?;
+fn profiles(source: Source, dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    let entries = fs::read_dir(dir).map_err(|e| source.io_error(dir, e))?;
     let mut found: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
@@ -73,8 +78,8 @@ struct Node {
     children: Vec<Node>,
 }
 
-fn read_bookmarks(path: &Path) -> Result<Vec<Bookmark>, ImportError> {
-    let bytes = fs::read(path).map_err(|e| Source::Chrome.io_error(path, e))?;
+fn read_bookmarks(source: Source, path: &Path) -> Result<Vec<Bookmark>, ImportError> {
+    let bytes = fs::read(path).map_err(|e| source.io_error(path, e))?;
     let file: BookmarksFile =
         serde_json::from_slice(&bytes).map_err(|e| ImportError::Bookmarks {
             path: path.to_owned(),
@@ -107,8 +112,13 @@ fn walk(node: &Node, folder: &mut Vec<String>, out: &mut Vec<Bookmark>) {
     }
 }
 
-fn read_history(db: &Path, scratch: &Path, name: &str) -> Result<Vec<HistoryEntry>, ImportError> {
-    let conn = open_copy(Source::Chrome, db, scratch, name)?;
+fn read_history(
+    source: Source,
+    db: &Path,
+    scratch: &Path,
+    name: &str,
+) -> Result<Vec<HistoryEntry>, ImportError> {
+    let conn = open_copy(source, db, scratch, name)?;
     let err = history_error(db);
     let mut stmt = conn
         .prepare(
@@ -131,7 +141,7 @@ fn read_history(db: &Path, scratch: &Path, name: &str) -> Result<Vec<HistoryEntr
 }
 
 /// Drops bookmarks repeated across profiles: same folder and URL.
-fn dedupe(bookmarks: &mut Vec<Bookmark>) {
+pub(crate) fn dedupe(bookmarks: &mut Vec<Bookmark>) {
     let mut seen = std::collections::HashSet::new();
     bookmarks.retain(|b| seen.insert((b.folder.clone(), b.url.clone())));
 }

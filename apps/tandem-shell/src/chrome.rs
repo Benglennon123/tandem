@@ -181,7 +181,7 @@ pub(crate) fn start_unloader() {
 }
 
 /// The windows, if the chrome is up.
-fn windows() -> Option<Rc<BrowserWindows>> {
+pub(crate) fn windows() -> Option<Rc<BrowserWindows>> {
     WINDOWS.with(|w| w.borrow().clone())
 }
 
