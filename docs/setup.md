@@ -48,18 +48,27 @@ The first run downloads CEF (about 135 MB) to `~/.local/share/cef` and builds it
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on `https://example.com`. Pass a URL to start somewhere else: `just shell https://github.com`.
 
+`just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
+
 `just shell` runs in the foreground and holds the terminal until the app quits. Press Cmd+Q or close the window to quit.
 
-On first launch macOS asks whether `tandem-shell` and `tandem-shell Helper (Alerts)` may send notifications. Allow both if you want site notifications. You can change this later in System Settings, Notifications.
+On first launch macOS asks whether `tandem` and `tandem-shell Helper (Alerts)` may send notifications. Allow both if you want site notifications. You can change this later in System Settings, Notifications.
 
-To keep a copy outside the repo, build a release bundle and move it:
+## Install a copy
 
 ```sh
-just bundle-shell --release
-cp -R target/bundle/tandem-shell.app /Applications/
+just dmg
 ```
 
-The bundle is unsigned. If macOS blocks it on first open, right click the app and choose Open.
+This builds a release app and writes `target/bundle/tandem-<version>-<commit>.dmg`. Open the image, drag tandem onto Applications, and eject. It sits beside any dev build.
+
+`TANDEM_VERSION=1.2.3 just dmg` stamps a version into Info.plist and the image name. The default is 0.0.0, and the commit is always part of the file name.
+
+The app has an ad hoc signature, not a Developer ID. On a Mac that downloaded the image, the first open is blocked: open System Settings, Privacy & Security, and choose Open Anyway. A copy carried over on a disk or by `scp` opens normally.
+
+The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it needs the network and `python3`. The app is bundled into `target/bundle/dmg-app`, so a dev build running from `target/bundle` is left alone.
+
+`just dmg --debug` packages a debug build, to check the packaging without waiting for a release build.
 
 ## Connect an agent
 
@@ -69,10 +78,10 @@ just connect claude-code      # or claude-desktop, cursor, codex, print
 
 This points the agent tool at `tandem-mcp` inside `target/bundle`. It builds the bundle only if it is missing, so it never replaces an app that is running. Run `just bundle-shell` yourself to pick up new changes.
 
-The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, copy the app to `/Applications` and run the copy's own setup instead:
+The agent entry points into `target/`, so `cargo clean` breaks it until you bundle again. For daily use, install the DMG and run the installed copy's own setup instead:
 
 ```sh
-/Applications/tandem-shell.app/Contents/MacOS/tandem-mcp setup claude-code
+/Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
 ```
 
 ## Without CEF
