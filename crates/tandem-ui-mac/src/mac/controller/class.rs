@@ -124,6 +124,7 @@ impl ChromeController {
             command: CommandBar::default(),
             content,
             tab_views: HashMap::new(),
+            view_profiles: HashMap::new(),
             hover: None,
             chrome_hover: None,
             drag: None,
@@ -170,6 +171,10 @@ impl ChromeController {
         }
         if matches!(command, Command::NewSpace | Command::RenameSpace) {
             self.prompt_space_name(command);
+            return;
+        }
+        if command == Command::SpaceProfile {
+            self.prompt_space_profile();
             return;
         }
         self.with_state(|s| s.perform(command));

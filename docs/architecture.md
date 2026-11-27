@@ -222,6 +222,7 @@ The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` own
 - Drag a tab onto another window to move it there without a reload. Drop it on the desktop to give it its own window.
 - Agent tabs open in the most recently focused normal window.
 - Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
+- Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`. See [ADR 0016](adr/0016-space-profiles.md).
 - The session file saves the first window only, for now.
 
 ## Control states
