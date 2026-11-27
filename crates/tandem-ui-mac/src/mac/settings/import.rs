@@ -1,26 +1,35 @@
-//! The import section: a one-time import of bookmarks and history from Safari and
-//! Chrome.
+//! The import section: a one-time import of bookmarks and history from Safari,
+//! Chrome, Arc, Brave, Zen and Firefox.
 //!
 //! Each import first asks the human to pick the browser's folder, which is how
 //! recent macOS lets one app read another's data. See `import_access`. The import
 //! then runs on its own thread, so a large history never stalls the window. If
 //! macOS still blocks it, the section offers Full Disk Access as a last resort.
+//!
+//! When the human leaves the checkbox on, an import's bookmark folders also become
+//! Pinned folders and its favorites Essentials, in the window they use. The plan
+//! is `model::import_setup`.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSTextField, NSView, NSWorkspace};
+use objc2_app_kit::{
+    NSButton, NSControlStateValueOff, NSControlStateValueOn, NSTextField, NSView, NSWorkspace,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
 use tandem_import::{ImportError, Imported, Source};
 use tandem_settings::{ImportRecord, Settings};
 
 use super::import_access::{self, Access};
+use super::import_sources::{added_line, ready_line, record, set_record};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text, plural};
 use crate::mac::main_queue;
-use crate::mac::style::{color, set_text};
-use crate::tokens::{Color, space, text};
+use crate::mac::style::{color, font, set_text};
+use crate::model::browser::ImportedCounts;
+use crate::model::import_setup::ImportSetup;
+use crate::tokens::{Color, Face, space, text};
 
 /// The Full Disk Access pane in System Settings.
 const FULL_DISK_ACCESS_URL: &str =
@@ -54,11 +63,7 @@ enum State {
 
 impl State {
     fn initial(source: Source, settings: &Settings, present: bool) -> Self {
-        let record = match source {
-            Source::Safari => settings.import.safari,
-            Source::Chrome => settings.import.chrome,
-        };
-        match record {
+        match record(&settings.import, source) {
             Some(record) => Self::Done(record),
             None if present => Self::Ready,
             None => Self::Missing,
@@ -67,10 +72,7 @@ impl State {
 
     fn line(&self, source: Source) -> (String, Color) {
         let s = match self {
-            Self::Ready => match source {
-                Source::Safari => "Bookmarks and history.".to_owned(),
-                Source::Chrome => "Bookmarks and history from every profile.".to_owned(),
-            },
+            Self::Ready => ready_line(source).to_owned(),
             Self::WrongFolder => format!("That wasn't the {} folder.", source.name()),
             Self::Missing => "Not found on this Mac.".to_owned(),
             Self::Running => "Importing".to_owned(),
@@ -102,6 +104,21 @@ impl State {
     }
 }
 
+/// The checkbox that lets an import fill the sidebar.
+fn sidebar_checkbox(cx: &Cx) -> Retained<NSButton> {
+    // SAFETY: no target or action yet. `on_action` sets both.
+    let checkbox = unsafe {
+        NSButton::checkboxWithTitle_target_action(
+            &NSString::from_str("Add bookmark folders to Pinned and favorites to Essentials"),
+            None,
+            None,
+            cx.mtm,
+        )
+    };
+    checkbox.setFont(Some(&font(cx.mtm, text::BODY, Face::Ui)));
+    checkbox
+}
+
 /// Merges stored imports into history, so the command bar finds them at once.
 /// A failure is logged. The next launch tries again.
 fn merge_into_history(profile: &std::path::Path) {
@@ -119,6 +136,8 @@ struct Row {
     status: Retained<NSTextField>,
     button: Retained<NSButton>,
     state: RefCell<State>,
+    /// What this import added to the sidebar, until the window closes.
+    added: RefCell<ImportedCounts>,
 }
 
 pub(super) struct ImportSection {
@@ -126,6 +145,8 @@ pub(super) struct ImportSection {
     view: Retained<Flipped>,
     intro: Retained<NSTextField>,
     rows: Vec<Row>,
+    /// Turns imported folders into Pinned folders and Essentials.
+    sidebar: Retained<NSButton>,
     help: Retained<NSTextField>,
     open_settings: Retained<NSButton>,
 }
@@ -147,9 +168,10 @@ impl ImportSection {
                     Row {
                         source,
                         name: cx.label(source.name(), text::BODY, Color::Ink),
-                        status: cx.label("", text::SMALL, Color::Ink2),
+                        status: cx.paragraph("", text::SMALL, Color::Ink2),
                         button,
                         state: RefCell::new(State::initial(source, &settings, present)),
+                        added: RefCell::new(ImportedCounts::default()),
                     }
                 })
                 .collect();
@@ -169,11 +191,20 @@ impl ImportSection {
                     Color::Ink2,
                 ),
                 rows,
+                sidebar: sidebar_checkbox(cx),
                 help: cx.paragraph(FULL_DISK_ACCESS_HELP, text::SMALL, Color::Ink2),
                 open_settings,
             }
         });
         this.view.addSubview(&this.intro);
+        this.view.addSubview(&this.sidebar);
+        let weak = Rc::downgrade(&this);
+        cx.on_action(&this.sidebar, move || {
+            if let Some(this) = weak.upgrade() {
+                let on = this.sidebar.state() == NSControlStateValueOn;
+                this.cx.prefs.update(|s| s.import.add_to_sidebar = on);
+            }
+        });
         for row in &this.rows {
             this.view.addSubview(&row.name);
             this.view.addSubview(&row.status);
@@ -244,10 +275,16 @@ impl ImportSection {
                     bookmarks: data.bookmarks.len(),
                     history: data.history.len(),
                 };
-                self.cx.prefs.update(|s| match source {
-                    Source::Safari => s.import.safari = Some(record),
-                    Source::Chrome => s.import.chrome = Some(record),
-                });
+                self.cx
+                    .prefs
+                    .update(|s| set_record(&mut s.import, source, record));
+                if self.cx.prefs.get().import.add_to_sidebar {
+                    let setup = ImportSetup::from_bookmarks(&data.bookmarks);
+                    let added = self.cx.prefs.add_import(&setup);
+                    if let Some(row) = self.row(source) {
+                        *row.added.borrow_mut() = added;
+                    }
+                }
                 State::Done(record)
             }
             Err(ImportError::NeedsFullDiskAccess(_)) => State::Blocked,
@@ -261,11 +298,25 @@ impl ImportSection {
     }
 
     fn render(&self) {
-        let mut y = place_text(&self.intro, 0.0, 0.0, BODY_WIDTH) + space::S16;
+        let mut y = place_text(&self.intro, 0.0, 0.0, BODY_WIDTH) + space::S12;
+        let on = self.cx.prefs.get().import.add_to_sidebar;
+        self.sidebar.setState(if on {
+            NSControlStateValueOn
+        } else {
+            NSControlStateValueOff
+        });
+        self.sidebar.setFrame(NSRect::new(
+            NSPoint::new(0.0, y),
+            NSSize::new(BODY_WIDTH, text::BODY.line),
+        ));
+        y += text::BODY.line + space::S16;
         let mut blocked = false;
         for row in &self.rows {
             let state = row.state.borrow();
-            let (line, tint) = state.line(row.source);
+            let (mut line, tint) = state.line(row.source);
+            if let Some(added) = added_line(*row.added.borrow()) {
+                line = format!("{line} {added}");
+            }
             set_text(&row.status, &line);
             row.status.setTextColor(Some(&color(tint)));
             row.button
@@ -279,11 +330,9 @@ impl ImportSection {
                 NSPoint::new(0.0, y),
                 NSSize::new(text_width, text::BODY.line),
             ));
-            row.status.setFrame(NSRect::new(
-                NSPoint::new(0.0, y + text::BODY.line),
-                NSSize::new(text_width, text::SMALL.line),
-            ));
-            y += text::BODY.line + text::SMALL.line + space::S12;
+            let status =
+                place_text(&row.status, 0.0, y + text::BODY.line, text_width).max(text::SMALL.line);
+            y += text::BODY.line + status + space::S12;
         }
         self.help.setHidden(!blocked);
         self.open_settings.setHidden(!blocked);

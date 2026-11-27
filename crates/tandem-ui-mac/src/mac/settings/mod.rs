@@ -11,6 +11,7 @@
 mod default_browser;
 mod import;
 mod import_access;
+mod import_sources;
 mod search;
 mod welcome;
 
@@ -30,6 +31,8 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_settings::{Settings, SettingsStore};
 
 use super::style::{color, font, label};
+use crate::model::browser::ImportedCounts;
+use crate::model::import_setup::ImportSetup;
 use crate::tokens::{Color, Face, TypeStyle, space, text};
 
 /// Width of the settings window's content.
@@ -56,7 +59,12 @@ pub(super) trait Section {
 pub(super) struct Prefs {
     store: RefCell<SettingsStore>,
     on_change: Box<dyn Fn(&Settings)>,
+    /// Adds an import's Pinned folders and Essentials to the window in use.
+    on_import: RefCell<Option<ImportHook>>,
 }
+
+/// Adds an import's Pinned folders and Essentials to the window the human uses.
+type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
 
 impl Prefs {
     /// A copy of the current settings.
@@ -72,6 +80,15 @@ impl Prefs {
         }
         let settings = self.get();
         (self.on_change)(&settings);
+    }
+
+    /// Adds an import to the window in use. Adds nothing before the app set a hook.
+    pub(super) fn add_import(&self, setup: &ImportSetup) -> ImportedCounts {
+        self.on_import
+            .borrow()
+            .as_ref()
+            .map(|f| f(setup))
+            .unwrap_or_default()
     }
 }
 
@@ -317,6 +334,7 @@ impl SettingsWindow {
         let prefs = Rc::new(Prefs {
             store: RefCell::new(store),
             on_change: Box::new(on_change),
+            on_import: RefCell::new(None),
         });
         let cx = Cx::new(mtm, prefs, home, profile);
 
@@ -365,6 +383,12 @@ impl SettingsWindow {
         }
         self.inner.layout();
         self.inner.window.makeKeyAndOrderFront(None);
+    }
+
+    /// Sets how an import reaches the window in use: its bookmark folders become
+    /// Pinned folders and its favorites Essentials, when the human allows it.
+    pub fn set_import_hook(&self, hook: impl Fn(&ImportSetup) -> ImportedCounts + 'static) {
+        *self.inner.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
     }
 
     /// A copy of the current settings.

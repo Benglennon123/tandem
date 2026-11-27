@@ -73,7 +73,7 @@ impl WelcomeStep {
             Self::Hello => {
                 "Your browser, with your agents riding along. A few quick choices and you are set."
             }
-            Self::Import => "Your sites show up in the command bar from the first search.",
+            Self::Import => "Your folders land in the sidebar and your sites in the command bar.",
             Self::Essentials => {
                 "The sites you use most, kept at the top of every space. These come from your history."
             }

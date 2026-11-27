@@ -112,13 +112,37 @@ pub struct WelcomeSettings {
 }
 
 /// The import section. Each browser is imported once.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ImportSettings {
+    /// Imported bookmark folders become Pinned folders, and favorites Essentials.
+    pub add_to_sidebar: bool,
     /// Set once Safari was imported.
     pub safari: Option<ImportRecord>,
     /// Set once Chrome was imported.
     pub chrome: Option<ImportRecord>,
+    /// Set once Arc was imported.
+    pub arc: Option<ImportRecord>,
+    /// Set once Brave was imported.
+    pub brave: Option<ImportRecord>,
+    /// Set once Zen was imported.
+    pub zen: Option<ImportRecord>,
+    /// Set once Firefox was imported.
+    pub firefox: Option<ImportRecord>,
+}
+
+impl Default for ImportSettings {
+    fn default() -> Self {
+        Self {
+            add_to_sidebar: true,
+            safari: None,
+            chrome: None,
+            arc: None,
+            brave: None,
+            zen: None,
+            firefox: None,
+        }
+    }
 }
 
 /// One finished import.
@@ -190,6 +214,15 @@ mod tests {
         assert_eq!(s.tabs, TabSettings::default());
         let s: Settings = serde_json::from_str(r#"{"tabs":{"unload_after_minutes":5}}"#)?;
         assert_eq!(s.tabs.unload_after(), Some(Duration::from_secs(5 * 60)));
+        Ok(())
+    }
+
+    #[test]
+    fn an_older_import_section_adds_to_the_sidebar() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"import":{"chrome":{"bookmarks":2}}}"#)?;
+        assert!(s.import.add_to_sidebar);
+        assert_eq!(s.import.chrome.map(|r| r.bookmarks), Some(2));
+        assert_eq!(s.import.arc, None);
         Ok(())
     }
 }
