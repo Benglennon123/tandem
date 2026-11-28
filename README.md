@@ -107,3 +107,7 @@ The first build downloads the CEF binary distribution (about 135 MB) to `CEF_PAT
 `just shell` is a dev build: its own profile, name and badged icon, so it runs beside the everyday app. `just dmg` packages a release app as a disk image for another Mac; see [docs/setup.md](docs/setup.md).
 
 Before the first public release, work through the checklist in [docs/releasing.md](docs/releasing.md#before-the-first-public-release). Some choices there, such as the bundle id and the update key, can never change once a release ships.
+
+## License
+
+The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork. The bundled fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. CEF and Chromium keep their own BSD-style licenses.
