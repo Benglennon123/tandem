@@ -5,6 +5,24 @@ export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/shar
 default:
     @just --list
 
+# One-time setup: enable the repo's git hooks, so new worktrees reuse a sibling's build.
+setup:
+    git config core.hooksPath .githooks
+
+# Reuse another checkout's compiled dependencies if this one has no build yet.
+[private]
+seed:
+    @scripts/seed-target.sh
+
+# Build the main checkout, the base that new worktrees reuse. Leaves its files alone.
+warm-base:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    main="$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')"
+    cd "$main"
+    cargo clippy --workspace --all-targets -q
+    cargo test --workspace --no-run -q
+
 # Format all code.
 fmt:
     cargo fmt --all
@@ -14,37 +32,39 @@ fmt-check:
     cargo fmt --all -- --check
 
 # Type-check the workspace.
-check:
+check: seed
     cargo check --workspace --all-targets
 
 # Clippy with warnings as errors.
-lint:
+lint: seed
     cargo clippy --workspace --all-targets -- -D warnings
 
 # Run all tests.
-test:
+test: seed
     cargo test --workspace
 
 # Check the light engine with V8 enabled. Downloads a prebuilt V8 on first run.
-check-v8:
+check-v8: seed
     cargo clippy -p tandem-engine-lite --features v8 --all-targets -- -D warnings
 
 # Fail on any Rust file over the size limit. See AGENTS.md.
 file-size:
     scripts/check-file-size.sh
 
-# What CI runs.
+# What CI runs. Then frees build output of merged or idle worktrees, so parallel
+# worktrees don't fill the disk. It never fails the run.
 ci: fmt-check file-size lint test
+    -@scripts/clean-stale.sh --yes --quiet
 
 # Run the headless daemon on this checkout's own socket. See scripts/dev-env.sh.
-run *ARGS:
+run *ARGS: seed
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/dev-env.sh
     exec cargo run -p tandemd -- {{ARGS}}
 
 # Talk MCP to this checkout's tandem, the one `just run` or `just shell` started.
-mcp:
+mcp: seed
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/dev-env.sh
@@ -55,11 +75,11 @@ clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
 
 # Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space, --dark or --light.
-chrome *ARGS:
+chrome *ARGS: seed
     cargo run -p tandem-ui-mac --example chrome -- {{ARGS}}
 
 # Check the CEF engine and shell with CEF linked. Downloads CEF on first run. Needs cmake and ninja.
-check-cef:
+check-cef: seed
     cargo clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets -- -D warnings
 
 # Run the website's checks: types, build and the size budget. See site/README.md.
@@ -72,12 +92,12 @@ site:
     pnpm --dir site dev
 
 # Build the macOS app bundle for the visible shell.
-bundle-shell *ARGS:
+bundle-shell *ARGS: seed
     scripts/bundle-shell-macos.sh {{ARGS}}
 
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.
-dmg *ARGS:
+dmg *ARGS: seed
     scripts/make-dmg-macos.sh {{ARGS}}
 
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
@@ -88,7 +108,7 @@ connect CLIENT:
 
 # TANDEM_DEV_SHARED=1 uses your everyday profile instead of this checkout's own.
 # Build the shell bundle and open it beside any other tandem, on a URL if given.
-shell URL="":
+shell URL="": seed
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/dev-env.sh
