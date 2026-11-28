@@ -66,6 +66,11 @@ pub(super) struct DownloadShelf {
 }
 
 impl DownloadShelf {
+    /// The shelf's view, for working out what a click lands on.
+    pub(super) fn host(&self) -> &NSView {
+        &self.views.root
+    }
+
     /// Builds the shelf on top of the sidebar background, above the tab list.
     pub(super) fn new(
         mtm: MainThreadMarker,
