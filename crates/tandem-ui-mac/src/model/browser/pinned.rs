@@ -70,8 +70,10 @@ impl Browser {
         let index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
+        let mate = self.spaces[index].split_of(tab).and_then(|s| s.other(tab));
+        self.spaces[index].unsplit(tab);
         if self.spaces[index].active == Some(tab) {
-            let next = self.successor(index, tab);
+            let next = mate.or_else(|| self.successor(index, tab));
             self.spaces[index].set_active(next);
         }
         tracing::debug!(%tab, "tab unloaded");

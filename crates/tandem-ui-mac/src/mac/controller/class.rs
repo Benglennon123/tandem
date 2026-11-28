@@ -114,8 +114,10 @@ impl ChromeController {
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         let ui = build_ui(mtm, &this);
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
+        let hover_pill = link_hover::HoverPill::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
         *this.ivars().state.borrow_mut() = Some(State {
             mtm,
@@ -124,6 +126,7 @@ impl ChromeController {
             command: CommandBar::default(),
             content,
             tab_views: HashMap::new(),
+            view_profiles: HashMap::new(),
             hover: None,
             chrome_hover: None,
             drag: None,
@@ -135,15 +138,19 @@ impl ChromeController {
             session: None,
             history: None,
             find,
+            glance,
             downloads,
             fullscreen: None,
             lights: lights::Lights::default(),
             sidebar_shown: true,
             idle: crate::model::IdleTabs::default(),
+            stale: crate::model::StaleTabs::default(),
+            appearance: crate::model::Appearance::default(),
             link: None,
             requests: Vec::new(),
             deferred: Vec::new(),
             toast,
+            hover_pill,
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -170,6 +177,10 @@ impl ChromeController {
         }
         if matches!(command, Command::NewSpace | Command::RenameSpace) {
             self.prompt_space_name(command);
+            return;
+        }
+        if command == Command::SpaceProfile {
+            self.prompt_space_profile();
             return;
         }
         self.with_state(|s| s.perform(command));

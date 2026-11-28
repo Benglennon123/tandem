@@ -1,4 +1,4 @@
-//! Request handler: HTTP logins, broken certificates, links to other apps and
+//! Request handler: Shift-clicked links, HTTP logins, broken certificates, links to other apps and
 //! crashed pages.
 //!
 //! Left without one, an embedded (Alloy style) browser cancels every login, refuses
@@ -32,6 +32,23 @@ wrap_request_handler! {
             tracing::info!(%scheme, "page asked to open another app");
             crate::prompts::ask_open_app(browser, &url, &scheme, user_gesture != 0);
             // Chromium cannot load it. Cancel, so the page stays where it was.
+            1
+        }
+
+        fn on_open_urlfrom_tab(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            target_url: Option<&CefString>,
+            target_disposition: WindowOpenDisposition,
+            user_gesture: ::std::os::raw::c_int,
+        ) -> ::std::os::raw::c_int {
+            // A Shift-clicked link. Preview it in a Glance instead of a new window.
+            let url = target_url.map(CefString::to_string).unwrap_or_default();
+            if url.is_empty() || !crate::popup::wants_glance(target_disposition, user_gesture) {
+                return 0;
+            }
+            (self.events)(PageEvent::Glance(url));
             1
         }
 

@@ -17,6 +17,7 @@
 //! - `prompts` (macOS) turns JavaScript dialogs and permission requests into prompts the
 //!   app draws over the tab, and `notify` carries web notifications out of the page.
 //! - [`private::PrivateContext`] is the in-memory request context private windows share.
+//! - [`profile::ProfileContext`] is the on-disk request context of one named profile.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -55,6 +56,8 @@ mod popup;
 mod popup_rules;
 #[cfg(feature = "cef")]
 pub mod private;
+#[cfg(feature = "cef")]
+pub mod profile;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
 pub(crate) mod requests;

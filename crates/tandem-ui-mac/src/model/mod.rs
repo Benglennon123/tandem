@@ -4,23 +4,31 @@
 //! when the human does something. Everything here is unit tested.
 
 pub mod agents;
+pub mod appearance;
+pub mod archive;
 pub mod browser;
 pub mod command;
 pub mod downloads;
 pub mod find;
 pub mod folder;
 pub mod fuzzy;
+pub mod glance;
 pub mod history;
 pub mod history_rows;
 pub mod import_setup;
 pub mod input;
 pub mod keys;
 pub mod layout;
+pub mod link;
 pub mod page;
 pub mod problem;
+pub mod profile;
 pub mod saved;
 pub mod sidebar;
 pub mod space;
+pub mod space_menu;
+pub mod split;
+mod split_menu;
 pub mod tab;
 pub mod tab_menu;
 pub mod takeover;
@@ -29,6 +37,8 @@ pub mod welcome;
 pub mod windows;
 pub mod zoom;
 
+pub use appearance::{Appearance, Tone};
+pub use archive::StaleTabs;
 pub use browser::{
     AgentTab, Browser, CloseOutcome, Folder, FolderId, MAX_ESSENTIALS, NavState, PinnedEntry,
     Section, Space, SpaceId, Tab, TabAudio,
@@ -38,8 +48,13 @@ pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downlo
 pub use find::{FindCount, FindRequest, Finds, TabFind};
 pub use history::HistoryLink;
 pub use keys::{Command, Shortcut};
+pub use profile::{DEFAULT_PROFILE, Profile, Profiles};
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};
+pub use split::{
+    DEFAULT_SPLIT_RATIO, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, SPLIT_DIVIDER, SplitCommand,
+    SplitLayout, SplitPair, SplitPane,
+};
 pub use takeover::PageInput;
 pub use unload::{IdleTabs, UnloadPolicy};
 pub use windows::{WindowId, WindowKind, WindowList};

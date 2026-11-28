@@ -1,4 +1,5 @@
-//! Display handler: titles, addresses, favicon changes, fullscreen and audio messages.
+//! Display handler: titles, addresses, favicon changes, fullscreen, audio messages
+//! and the link under the pointer.
 
 use super::*;
 
@@ -40,6 +41,11 @@ wrap_display_handler! {
             };
             *self.favicon.lock().unwrap_or_else(PoisonError::into_inner) = urls.clone();
             fetch_favicon(browser, urls, 0, self.favicon.clone(), self.events.clone());
+        }
+
+        fn on_status_message(&self, _browser: Option<&mut Browser>, value: Option<&CefString>) {
+            let url = value.map(CefString::to_string).unwrap_or_default();
+            (self.events)(PageEvent::LinkHover(url));
         }
 
         fn on_title_change(&self, _browser: Option<&mut Browser>, title: Option<&CefString>) {

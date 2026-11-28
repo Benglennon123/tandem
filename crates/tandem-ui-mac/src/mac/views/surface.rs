@@ -78,6 +78,8 @@ pub(crate) enum Fill {
     AgentBadge,
     /// A status dot in a token color: the agent accent or needs-you.
     Status(Color),
+    /// The flat `paper` scrim behind a card that covers the page.
+    Scrim,
     /// One circle of the brand mark, always in ink.
     Mark {
         /// Filled, or drawn as a ring.
@@ -112,6 +114,7 @@ impl Fill {
             | Self::Result { selected: false }
             | Self::Tool { hovered: false } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
+            Self::Scrim => Some((Color::Paper, crate::tokens::prompt::SCRIM_OPACITY)),
             Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
             // A selected row is cut from the page: the same sheet, joined to it.
             Self::Sheet
