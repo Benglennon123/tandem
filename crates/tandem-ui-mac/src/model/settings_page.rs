@@ -38,16 +38,19 @@ pub enum SettingsPane {
     DefaultBrowser,
     /// Bring in bookmarks and history from other browsers.
     Import,
+    /// What macOS lets tandem use for sites.
+    Permissions,
 }
 
 impl SettingsPane {
     /// Every pane, in list order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
         Self::DefaultBrowser,
         Self::Import,
+        Self::Permissions,
     ];
 
     /// Its place in the list, from 0.
@@ -86,6 +89,7 @@ impl SettingsPane {
             Self::Tabs => "Tabs",
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
+            Self::Permissions => "Permissions",
         }
     }
 
@@ -98,6 +102,7 @@ impl SettingsPane {
             Self::Tabs => "What happens to tabs you have not used in a while.",
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
+            Self::Permissions => "What macOS lets tandem use for the sites you allow.",
         }
     }
 }
@@ -205,7 +210,7 @@ mod tests {
         assert_eq!(SettingsPane::default(), SettingsPane::Appearance);
         assert_eq!(SettingsPane::Appearance.up(), SettingsPane::Appearance);
         assert_eq!(SettingsPane::Appearance.down(), SettingsPane::Search);
-        assert_eq!(SettingsPane::Import.down(), SettingsPane::Import);
+        assert_eq!(SettingsPane::Permissions.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Import.up(), SettingsPane::DefaultBrowser);
         for (i, pane) in SettingsPane::ALL.iter().enumerate() {
             assert_eq!(SettingsPane::at(i), Some(*pane));

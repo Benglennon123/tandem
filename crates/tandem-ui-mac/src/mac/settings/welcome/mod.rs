@@ -1,8 +1,8 @@
-//! The first-run welcome: import, Essentials, search and default browser, full
-//! bleed inside the browser window.
+//! The first-run welcome: import, Essentials, search, permissions and default
+//! browser, full bleed inside the browser window.
 //!
 //! The steps, their words, the layout and the motion are `model::welcome`. Import,
-//! search and the default browser reuse the settings sections, sharing the settings
+//! search, permissions and the default browser reuse the settings sections, sharing the settings
 //! page's [`Prefs`], so a choice made here shows in Settings too. The Essentials
 //! step is its own picker. `mac::controller::cover` hosts the view in the window.
 //!
@@ -50,6 +50,7 @@ pub(super) struct Welcome {
     import: Rc<dyn Section>,
     essentials: Rc<essentials::EssentialsPicker>,
     search: Rc<dyn Section>,
+    permissions: Rc<dyn Section>,
     default_browser: Rc<dyn Section>,
     skip: ButtonViews,
     back: ButtonViews,
@@ -104,6 +105,7 @@ impl Welcome {
             import: super::import::ImportSection::new(&cx),
             essentials: essentials::EssentialsPicker::new(&cx),
             search: super::search::SearchSection::new(&cx),
+            permissions: super::permissions::PermissionsSection::new(&cx),
             default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
             flow: Cell::new(WelcomeFlow::new()),
             done: Cell::new(false),
@@ -125,6 +127,7 @@ impl Welcome {
             this.import.view(),
             this.essentials.view(),
             this.search.view(),
+            this.permissions.view(),
             this.default_browser.view(),
         ] {
             this.content.addSubview(view);
@@ -175,6 +178,7 @@ impl Welcome {
             WelcomeStep::Import => Some(self.import.view()),
             WelcomeStep::Essentials => Some(self.essentials.view()),
             WelcomeStep::Search => Some(self.search.view()),
+            WelcomeStep::Permissions => Some(self.permissions.view()),
             WelcomeStep::DefaultBrowser => Some(self.default_browser.view()),
         }
     }
@@ -185,6 +189,7 @@ impl Welcome {
             WelcomeStep::Import => self.import.refresh(),
             WelcomeStep::Essentials => self.essentials.load(self.host.essential_urls()),
             WelcomeStep::Search => self.search.refresh(),
+            WelcomeStep::Permissions => self.permissions.refresh(),
             WelcomeStep::DefaultBrowser => self.default_browser.refresh(),
             WelcomeStep::Hello => {}
         }
