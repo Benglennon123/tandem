@@ -1,0 +1,75 @@
+---
+// What agents get: why a shared browser beats a hidden one, the three states with real screenshots, then the details.
+import Screen from './Screen.astro';
+import takeoverLight from '../assets/screens/takeover-light.png';
+import takeoverDark from '../assets/screens/takeover-dark.png';
+import trayLight from '../assets/screens/tray-light.png';
+import trayDark from '../assets/screens/tray-dark.png';
+
+const states = [
+  { dot: 'dot breathe', tag: 'working', text: 'An outline on the page and a breathing dot in the sidebar. It never steals focus or opens a window.' },
+  { dot: 'dot needs', tag: 'needs you', text: 'A sign-in, a code or a payment. It pauses, says why in one line, and carries on when you hand back.' },
+  { dot: '', tag: 'you have control', text: 'Click into any agent tab and it is yours. The agent waits.' },
+];
+const details = [
+  ['Signed in as you', 'Every agent reuses your cookies. No second profiles, no copied cookie files.'],
+  ['Many agents at once', 'Three Claude Code sessions and a Codex, each in its own tabs. No profile locks.'],
+  ['Reads pages, not pixels', 'Agents get a compact accessibility tree, far fewer tokens than screenshots.'],
+  ['Light work stays light', 'Background tasks run in a small Rust engine, and move to a visible tab when they need one.'],
+  ['Every action logged', 'Each click, type and navigation is recorded per agent.'],
+  ['Private stays private', 'Agents never see private windows.'],
+];
+---
+<section id="agents">
+  <div class="wrap">
+    <p class="eyebrow">For your agents</p>
+    <h2>Your agents can use it too.</h2>
+    <p class="intro">Coding agents usually get a hidden browser that starts logged out and gets stuck where you can't see. In tandem they work in their own tabs in your browser, signed in as you, in plain view.</p>
+
+    <div class="split">
+      <ul class="states">
+        {states.map((s) => (
+          <li>
+            <p class="tag">{s.dot && <span class={s.dot}></span>}{s.tag}</p>
+            <p>{s.text}</p>
+          </li>
+        ))}
+      </ul>
+      <div class="card shots">
+        <Screen light={takeoverLight} dark={takeoverDark} width={336} alt="A bar at the top of a tab reading claude is working in this tab, with a Take over button." caption="The tab an agent is driving. One click and it's yours." />
+        <Screen light={trayLight} dark={trayDark} width={240} alt="The agent tray in the sidebar. Claude's tabs sit under a claude heading. One tab says needs you." caption="Agent tabs sit in their own tray, under yours." />
+      </div>
+    </div>
+
+    <ul class="details">
+      {details.map(([title, text]) => <li><h3>{title}</h3><p>{text}</p></li>)}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .split { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+  .states { margin: 0; padding: 0; list-style: none; }
+  .states li { padding: 20px 0; border-top: 1px solid var(--rule); }
+  .states li:last-child { border-bottom: 1px solid var(--rule); }
+  .states p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .states .tag { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 500 13px var(--mono); color: var(--ink); }
+  .shots { display: grid; gap: 32px; justify-items: center; padding: 40px 24px; }
+  .details {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px 48px;
+    margin: 72px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .details h3 { font-size: 16px; }
+  .details p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; }
+    .details { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 520px) {
+    .details { grid-template-columns: 1fr; }
+  }
+</style>

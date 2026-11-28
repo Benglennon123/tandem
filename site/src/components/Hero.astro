@@ -1,25 +1,53 @@
 ---
-// The headline, the pitch and a drawing of the window with an agent at work.
-import BrowserWindow from './BrowserWindow.astro';
+// The headline: a very good Mac browser first, one your agents can use too.
+// Then the real window, drawn by `just snapshot --demo site`. See site/README.md.
+import Screen from './Screen.astro';
+import heroLight from '../assets/screens/hero-light.png';
+import heroDark from '../assets/screens/hero-dark.png';
+const agents = ['Claude Code', 'Codex', 'Cursor'];
 ---
 <div class="wrap hero">
-  <h1>Your browser, with your agents riding along.</h1>
-  <p class="lede">tandem is a calm Mac browser you share with your agents. You browse in your tabs. They work in theirs, right beside you, already logged in. Watch them, or take over at any moment.</p>
+  <h1>A calm, quick browser for your Mac.</h1>
+  <p class="lede">Spaces, a command bar that finds anything, and tabs that tidy themselves. When you want a hand, your agents browse right beside you.</p>
   <div class="actions">
     <a class="button" href="/download">Download for Mac</a>
-    <a class="button quiet" href="#how">See how it works</a>
+    <a class="button quiet" href="#browser">Take a look</a>
   </div>
-  <p class="fine">For macOS. Works with Claude Code, Codex, Cursor and any MCP client.</p>
-  <BrowserWindow />
+  <p class="proof">
+    <span>Brings your tabs from Safari, Chrome, Arc and more</span>
+    <span class="agents"><span class="dot"></span>Works with {agents.join(', ')}</span>
+  </p>
+
+  <div class="shot">
+    <Screen
+      light={heroLight}
+      dark={heroDark}
+      width={1120}
+      eager
+      alt="The tandem window. You are reading an article about Kyoto in your own tab. Below your tabs, Claude is booking a place to stay and checking trains in tabs of its own, and one tab says it needs you to pay the deposit."
+    />
+  </div>
 </div>
 
 <style>
-  .hero { padding: 72px 0 48px; text-align: center; }
+  .hero { padding: 80px 0 96px; text-align: center; }
   h1 {
     margin: 0 auto;
-    max-width: 17ch;
-    font: 400 clamp(44px, 7vw, 76px)/1.05 var(--serif);
+    max-width: 19ch;
+    font: 400 clamp(44px, 7vw, 76px)/1.04 var(--serif);
     letter-spacing: -0.01em;
   }
-  .lede { max-width: 560px; margin: 24px auto 32px; color: var(--ink-2); font-size: 19px; }
+  .lede { max-width: 540px; margin: 24px auto 32px; color: var(--ink-2); font-size: 19px; }
+  .proof {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin: 24px 0 0;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .agents { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); }
+  .shot { margin-top: 64px; }
+  .shot :global(img) { width: 100%; border-radius: var(--r-sheet); }
 </style>

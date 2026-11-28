@@ -1,0 +1,110 @@
+---
+// The browser on its own merits, as a bento grid: the command bar large, the rest around it.
+import Screen from './Screen.astro';
+import commandLight from '../assets/screens/command-light.png';
+import commandDark from '../assets/screens/command-dark.png';
+
+const keys = [
+  ['Open a tab', ['⌘', 'T']],
+  ['Last used tab', ['⌃', 'Tab']],
+  ['Reopen a tab', ['⌘', '⇧', 'T']],
+  ['Hide the sidebar', ['⌘', 'B']],
+] as const;
+---
+<section id="browser">
+  <div class="wrap">
+    <p class="eyebrow">The browser</p>
+    <h2>Everything you'd want in a daily browser. Nothing you wouldn't.</h2>
+    <p class="intro">Native AppKit around Chromium. It feels like a Mac app, and the sites you use behave as you expect.</p>
+
+    <div class="bento">
+      <article class="card command">
+        <h3>A command bar for everything</h3>
+        <p>Open tabs, history and search in one place. Type a site you already have open and it takes you there.</p>
+        <div class="shot">
+          <Screen light={commandLight} dark={commandDark} width={646} alt="The command bar with github.com typed. The first row offers to switch to the open GitHub tab, then a Google search, then a page from history." />
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="spaces" aria-hidden="true"><span class="on">Work</span><span>Home</span><span>Side project</span></div>
+        <h3>Spaces with their own logins</h3>
+        <p>Keep work and home apart. Swipe between them, or press Control and a number.</p>
+      </article>
+
+      <article class="card">
+        <div class="tidy" aria-hidden="true"><i></i><i></i><i class="off"></i><i class="off"></i></div>
+        <h3>Tabs that tidy themselves</h3>
+        <p>Tabs you haven't looked at in 30 minutes unload, and wake when you come back.</p>
+      </article>
+
+      <article class="card small">
+        <h3>Keyboard first</h3>
+        <dl class="keys">
+          {keys.map(([label, combo]) => (
+            <div><dt>{label}</dt><dd>{combo.map((k) => <kbd>{k}</kbd>)}</dd></div>
+          ))}
+        </dl>
+      </article>
+
+      <article class="card small">
+        <div class="tiles" aria-hidden="true">
+          <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></span>
+          <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+          <span><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
+        </div>
+        <h3>Essentials and pinned tabs</h3>
+        <p>Your bookmarks, kept open. They come back where you left off.</p>
+      </article>
+
+      <article class="card small">
+        <div class="glance" aria-hidden="true"><i></i></div>
+        <h3>Glance</h3>
+        <p>Shift-click a link to preview it over the page. Keep it, or press Escape.</p>
+      </article>
+
+      <article class="card small">
+        <div class="key" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></div>
+        <h3>Passwords from macOS</h3>
+        <p>Your system Passwords and passkeys. Nothing new to set up or sync.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  h2 { max-width: 22ch; }
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  .bento .card { grid-column: span 4; display: flex; flex-direction: column; }
+  .bento .command { grid-column: span 8; grid-row: span 2; }
+  .bento .small { grid-column: span 3; }
+  .shot { margin-top: auto; padding-top: 32px; }
+  .shot :global(img) { border-radius: var(--r-row); }
+
+  /* Small drawings, in ink only. */
+  .spaces { display: flex; gap: 6px; margin-bottom: 24px; font-size: 13px; }
+  .spaces span { padding: 4px 10px; border-radius: var(--r-control); background: var(--wash); color: var(--ink-2); }
+  .spaces .on { background: var(--ink); color: var(--paper); }
+  .tidy { display: flex; gap: 6px; margin-bottom: 24px; }
+  .tidy i { width: 40px; height: 28px; border-radius: var(--r-control); background: var(--wash); }
+  .tidy i.off { background: none; border: 1px dashed var(--rule); }
+  .tiles { display: flex; gap: 8px; margin-bottom: 24px; }
+  .tiles span, .key { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-row); background: var(--wash); color: var(--ink-2); }
+  .key { margin-bottom: 24px; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .glance { position: relative; height: 40px; margin-bottom: 24px; border-radius: var(--r-control); background: var(--wash); }
+  .glance i { position: absolute; inset: 8px 24px -8px 24px; border-radius: var(--r-control); background: var(--paper); border: 1px solid var(--rule); }
+
+  .keys { display: grid; gap: 10px; margin: 4px 0 0; }
+  .keys div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink-2); }
+  dd { margin: 0; display: flex; gap: 4px; }
+  kbd { min-width: 22px; padding: 1px 6px; border-radius: var(--r-control); background: var(--wash); font: 500 12px/18px var(--sans); text-align: center; color: var(--ink); }
+
+  @media (max-width: 960px) {
+    .bento .card, .bento .command, .bento .small { grid-column: span 6; grid-row: auto; }
+    .bento .command { grid-column: span 12; }
+  }
+  @media (max-width: 600px) {
+    .bento .card, .bento .small { grid-column: span 12; }
+  }
+</style>
