@@ -8,6 +8,7 @@ use objc2_app_kit::NSPasteboard;
 
 use super::*;
 use crate::mac::style::flash;
+use crate::model::link::markdown_link;
 
 /// How long the confirmation stays fully visible, between its fades.
 const HOLD: f64 = 1.2;
@@ -15,6 +16,8 @@ const HOLD: f64 = 1.2;
 const FLASH_KEY: &str = "tandem.toast";
 /// Shown after the tab's URL is copied.
 const COPIED: &str = "Link copied";
+/// Shown after the tab is copied as a Markdown link.
+const COPIED_MARKDOWN: &str = "Markdown link copied";
 
 /// The confirmation pill.
 pub(super) struct Toast {
@@ -62,18 +65,36 @@ impl State {
         let Some(url) = self.browser.active_tab().map(|t| t.url.clone()) else {
             return;
         };
-        if url.is_empty() {
+        self.copy_and_confirm(&url, COPIED);
+    }
+
+    /// Copies the active tab as a Markdown link, `[Title](url)`, and says so.
+    pub(super) fn copy_markdown_url(&mut self) {
+        let Some(link) = self
+            .browser
+            .active_tab()
+            .filter(|t| !t.url.is_empty())
+            .map(|t| markdown_link(&t.display_title(), &t.url))
+        else {
+            return;
+        };
+        self.copy_and_confirm(&link, COPIED_MARKDOWN);
+    }
+
+    /// Puts `text` on the clipboard, then shows `message`. Empty text is skipped.
+    fn copy_and_confirm(&mut self, text: &str, message: &str) {
+        if text.is_empty() {
             return;
         }
         let board = NSPasteboard::generalPasteboard();
         board.clearContents();
         // SAFETY: reading an immutable framework constant.
         let kind = unsafe { objc2_app_kit::NSPasteboardTypeString };
-        if !board.setString_forType(&NSString::from_str(&url), kind) {
-            tracing::warn!("could not copy the URL");
+        if !board.setString_forType(&NSString::from_str(text), kind) {
+            tracing::warn!(message, "could not copy to the clipboard");
             return;
         }
-        tracing::debug!("tab URL copied");
-        self.toast.show(COPIED, self.ui.card.frame());
+        tracing::debug!(message, "copied to the clipboard");
+        self.toast.show(message, self.ui.card.frame());
     }
 }
