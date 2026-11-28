@@ -111,7 +111,7 @@ pub struct Shortcut {
     pub group: MenuGroup,
 }
 
-fn shortcut(
+pub(super) fn shortcut(
     command: Command,
     key: &str,
     modifiers: Modifiers,
@@ -215,6 +215,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
             G::History,
         ),
     ];
+    all.extend(super::split::shortcuts());
     for n in 1..=9u8 {
         let title = if n == 9 {
             "Last Tab".to_owned()

@@ -16,6 +16,7 @@
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
 //! - `profiles`: which profile each space and tab loads in.
 //! - `recent`: most recently used order for Ctrl+Tab.
+//! - `split`: two tabs side by side, see [`super::split`].
 //! - `page`: what pages report back: URL, title, favicon, sound.
 
 mod arrange;
@@ -27,6 +28,7 @@ mod page;
 mod pinned;
 mod profiles;
 mod recent;
+mod split;
 
 use std::collections::HashMap;
 

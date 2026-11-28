@@ -11,6 +11,7 @@
 use tandem_core::{SessionId, TabId};
 
 use super::folder::{Folder, FolderId, PinnedEntry, tidy};
+use super::split::SplitPair;
 
 /// Identifier of a space. Local to the chrome, unlike [`TabId`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -110,6 +111,8 @@ pub struct Space {
     /// The named profile this space's tabs load in. `None` is Default. See
     /// [`super::profile`].
     pub(super) profile: Option<SessionId>,
+    /// Side-by-side tab pairs in this space.
+    pub(super) splits: Vec<SplitPair>,
 }
 
 impl Space {
@@ -123,6 +126,7 @@ impl Space {
             recent: Vec::new(),
             folders: Vec::new(),
             profile: None,
+            splits: Vec::new(),
         }
     }
 
@@ -283,7 +287,7 @@ impl Space {
     }
 
     /// Takes a tab out of its section, and out of its folder. Folders left
-    /// empty go away.
+    /// empty go away. Any split holding the tab un-splits.
     pub(super) fn remove(&mut self, tab: TabId) -> Option<(Section, usize)> {
         let (section, index) = self.position(tab)?;
         self.section_mut(section)?.remove(index);
@@ -293,6 +297,7 @@ impl Space {
             }
             self.tidy_folders();
         }
+        self.splits.retain(|s| !s.contains(tab));
         Some((section, index))
     }
 }

@@ -158,6 +158,7 @@ impl State {
         if let Some((_, mounted)) = self.ui.mounted.take() {
             mounted.removeFromSuperview();
         }
+        self.drop_split_mate();
         // Releases anything the source holds for the window, such as a private context.
         self.content = Box::new(super::super::PlaceholderContent::new());
     }

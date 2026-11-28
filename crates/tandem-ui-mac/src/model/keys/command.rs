@@ -86,6 +86,8 @@ pub enum Command {
     NewPrivateWindow,
     /// Copy the active tab's URL.
     CopyUrl,
+    /// Split view: split, swap panes or move focus. See [`super::super::split`].
+    Split(super::super::split::SplitCommand),
 }
 
 impl Command {
@@ -150,6 +152,7 @@ impl Command {
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
             Self::SpaceProfile => 29,
+            Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
         }
@@ -197,6 +200,7 @@ impl Command {
             27 => Self::NewSpace,
             28 => Self::RenameSpace,
             29 => Self::SpaceProfile,
+            30..=32 => Self::Split(super::super::split::SplitCommand::from_tag(tag)?),
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
             _ => return None,

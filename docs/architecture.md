@@ -204,6 +204,20 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
 
+## Split view
+
+Two tabs of one space share the page sheet side by side, yours and yours or yours and an agent's. `model::split` holds the pair and its geometry, `model::browser::split` the rules, and `mac::controller::split` the views.
+
+- A `SplitPair` joins two tabs, left and right, with the left pane's share of the sheet, held between 20 and 80 percent. A tab sits in one split at a time. Two agent tabs never share a sheet.
+- The space's active tab is the focused pane, so focus needs no state of its own. A click in the other pane activates its tab before the click reaches the page, and then counts as input there, so it can take over an agent's tab.
+- Showing a tab outside the pair hides the split but keeps it. Showing either tab again shows both.
+- Closing, unloading or moving either tab to another space or window ends the split. If the closed tab had focus, its mate takes it and fills the sheet. Reordering, pinning or making an Essential keeps the split.
+- `SplitLayout` turns the sheet size and ratio into two pane frames and a 1 px `rule` divider, on whole points. The controller puts them straight onto the page views.
+- The focused page stays in `Ui::mounted`. The mate is held beside it. When focus crosses the rule the two trade places without leaving the sheet, so neither page remounts.
+- An agent's pane keeps its outline in its state's color with or without focus. The sheet's own outline gives way to the panes'. The control pill centres over the focused pane.
+- The tab menu offers "Open in split view", "Swap split panes" and "Close split view". The command bar has the same, plus "Focus other pane". `Opt+Cmd+S` splits the active tab with the next one or ends its split. `Opt+Cmd+\` moves focus across.
+- Splits are not saved with the session yet, and the divider does not drag yet. `model::split::ratio_at` is the maths for it.
+
 ## Idle tabs
 
 A human tab off screen for 30 minutes gives its Chromium browser back. Its row keeps the title, favicon and URL, and selecting it loads the URL again. See [performance](performance.md).
