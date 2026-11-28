@@ -25,19 +25,21 @@ The shell times its own launch. Every time is from process start, as the kernel 
 | `launch cef` | Chromium's browser context being ready. The first window is built just after this. |
 | `launch window` | The first window being at least partly on screen, as the window server reports it. |
 | `launch first commit` | The active tab's first page committing. |
+| `launch first failure` | The active tab's first load failing, so Chromium shows its error page instead. Logs in place of `launch first commit`. |
 | `launch mcp` | The MCP socket being bound, so agents can connect. |
 
 Chromium paints its pages in its own process, and a windowed page reports no paint. So the page phase is the commit: the first moment the new page replaces the blank one. It is an early bound on first paint.
 
 `launch restore` is not from process start. It is how long rebuilding the saved session took: reading the session file, rebuilding spaces and tabs in the model, and building the first window with its sidebar. It carries `tabs`, Essentials and pinned tabs included, and `spaces`. A fresh profile has no session and logs no `launch restore`.
 
-When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `tabs`, `spaces` and `slow`. Its `elapsed_us` is the latest phase. Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
+When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `first_page_failed`, `tabs`, `spaces` and `slow`. With `first_page_failed=true`, `first_commit_us` is when the load failed. Its `elapsed_us` is the latest phase. Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
 
 The budget is 1 s to the first window. Over it, `launch window` also logs at info as `slow launch`, with `budget_us`.
 
 Keep in mind:
 
 - A window that opens behind other windows, or on a sleeping display, is not on screen. `launch window` and the summary wait until it shows.
+- The first launch of a new bundle can spend seconds before `main` while macOS checks it. One measured run spent 3.3 s there and the next 0.3 s. Never report that run.
 - The first launch after a build, or after a reboot, reads Chromium from disk. Launch again for a warm number, and say which one you report.
 - Use a release bundle. See [release builds](#release-builds).
 

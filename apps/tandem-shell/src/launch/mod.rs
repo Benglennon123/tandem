@@ -126,6 +126,14 @@ mod glue {
         }
     }
 
+    /// A load failed in `tab`. Counts only for the launch's first tab, and only
+    /// before it committed a page.
+    pub(crate) fn page_failed(tab: TabId) {
+        if FIRST_TAB.get() == Some(&tab) {
+            mark(Phase::FirstFailure);
+        }
+    }
+
     /// The saved session was rebuilt in `took`, with `tabs` tabs in `spaces` spaces.
     pub(crate) fn restored(took: Duration, tabs: usize, spaces: usize) {
         launch().restored(Restore { took, tabs, spaces });
@@ -149,6 +157,7 @@ mod glue {
             cef_us = us(summary.cef),
             window_us = us(summary.window),
             first_commit_us = summary.first_commit.map(us),
+            first_page_failed = summary.first_page_failed,
             mcp_us = summary.mcp.map(us),
             restore_us = restore.map(|r| us(r.took)),
             tabs = restore.map(|r| r.tabs),
