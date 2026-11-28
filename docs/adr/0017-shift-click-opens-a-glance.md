@@ -1,4 +1,4 @@
-# 0016. Shift-click opens a Glance
+# 0017. Shift-click opens a Glance
 
 - Status: proposed
 - Date: 2026-11-27
