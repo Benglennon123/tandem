@@ -17,13 +17,16 @@ mod controller;
 mod latest;
 mod main_queue;
 mod menu;
+mod on_screen;
 #[cfg(test)]
 mod pointer_guard;
 mod problem;
 mod prompt;
+mod quit;
 mod settings;
 mod style;
 mod timing;
+mod updater;
 mod views;
 mod window_frame;
 mod windows;
@@ -44,8 +47,12 @@ pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
+pub use self::quit::hide_for_quit;
 pub use self::settings::SettingsUi;
 pub use self::style::page_background;
+pub use self::updater::{
+    app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
+};
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
 use crate::model::{
@@ -86,6 +93,25 @@ impl BrowserChrome {
     #[must_use]
     pub fn cover_host(&self) -> CoverHost {
         CoverHost::new(&self.controller)
+    }
+
+    /// Runs `then` once, the first time the window is at least partly on screen.
+    /// Launch timing uses it. A window that never shows never runs it.
+    pub fn when_on_screen(&self, then: impl FnOnce() + 'static) {
+        if let Some(window) = self.window() {
+            on_screen::when_on_screen(&window, then);
+        }
+    }
+
+    /// Draws the window and hands its first frame to the window server now,
+    /// instead of when the run loop next goes idle. At launch the window is built
+    /// before the run loop starts, and Chromium's first tasks would otherwise run
+    /// before it draws. Call after [`BrowserChrome::show`].
+    pub fn draw_now(&self) {
+        if let Some(window) = self.window() {
+            window.displayIfNeeded();
+            objc2_quartz_core::CATransaction::flush();
+        }
     }
 
     /// Shows the window and makes it key.
@@ -254,11 +280,24 @@ impl BrowserChrome {
 
     /// Unloads tabs that have been off screen past the policy's time, and archives
     /// tabs unused past the auto-archive time. Call now and then, such as once a minute.
-    pub fn unload_idle_tabs(&self) {
-        self.controller.with_state(|s| {
-            s.unload_idle_tabs();
-            s.archive_stale_tabs();
-        });
+    /// Returns how many tabs unloaded.
+    pub fn unload_idle_tabs(&self) -> usize {
+        self.controller
+            .with_state(|s| {
+                let unloaded = s.unload_idle_tabs();
+                s.archive_stale_tabs();
+                unloaded
+            })
+            .unwrap_or(0)
+    }
+
+    /// Open tabs and the page views the window holds, for the leak check.
+    /// See [`crate::model::pages`].
+    #[must_use]
+    pub fn page_counts(&self) -> crate::model::PageCounts {
+        self.controller
+            .with_state(|s| s.page_counts())
+            .unwrap_or_default()
     }
 
     /// Sets how long a human tab may go unused before it is archived. `None`

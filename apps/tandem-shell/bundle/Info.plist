@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The main app's Info.plist. scripts/bundle-shell-macos.sh copies it into the bundle
+     and fills in each at-sign placeholder. The helpers get a plain plist of their own from the script.
+     tests/bundle_plist.rs checks the privacy usage strings below. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleDisplayName</key><string>@DISPLAY_NAME@</string>
+  <key>CFBundleExecutable</key><string>@EXECUTABLE@</string>
+  <key>CFBundleIdentifier</key><string>@BUNDLE_ID@</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>@DISPLAY_NAME@</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@BUILD@</string>
+  <key>LSEnvironment</key><dict><key>MallocNanoZone</key><string>0</string></dict>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>CFBundleIconFile</key><string>@ICON_NAME@</string>
+  <key>CFBundleIconName</key><string>@ICON_NAME@</string>
+
+  <!-- The main app is a web browser: it opens http and https links and HTML files, so
+       macOS lists it as a default browser choice. -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Web site URL</string>
+      <key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
+    </dict>
+  </array>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>HTML document</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Default</string>
+      <key>LSItemContentTypes</key>
+      <array><string>public.html</string><string>public.xhtml</string></array>
+    </dict>
+  </array>
+
+  <!-- macOS shows these when a site you allowed first uses the device. Without them the
+       system refuses access, and for Bluetooth it kills the app: Google sign-in reaches
+       for a phone or security key over Bluetooth. Only the main app needs them, since
+       macOS checks the app that owns the helpers. -->
+  <key>NSBluetoothAlwaysUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
+  <key>NSBluetoothPeripheralUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
+  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>A site you allow can use your microphone.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>A site you allow can capture audio while you share your screen.</string>
+  <key>NSLocationUsageDescription</key><string>A site you allow can know your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>A site you allow can know your location.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>A site you allow can find and use devices on your local network.</string>
+  <key>NSWebBrowserPublicKeyCredentialUsageDescription</key><string>A site you allow can sign you in with a passkey you saved.</string>
+</dict>
+</plist>

@@ -16,6 +16,64 @@ Run the app with `RUST_LOG=info,tandem::perf=debug`. Each of these logs `elapsed
 
 Anything over one 60 Hz frame (16.7 ms) logs at `info` as `slow frame`, so it shows without the debug filter.
 
+### Launch
+
+The shell times its own launch. Every time is from process start, as the kernel records it, so the time before `main` and loading the Chromium framework count too. Each phase logs once at debug with `elapsed_us`:
+
+| `what` | From process start to |
+| --- | --- |
+| `launch cef` | Chromium's browser context being ready. The first window is built just after this. |
+| `launch window` | The first window being at least partly on screen, as the window server reports it. |
+| `launch first commit` | The active tab's first page committing. |
+| `launch first failure` | The active tab's first load failing, so Chromium shows its error page instead. Logs in place of `launch first commit`. |
+| `launch mcp` | The MCP socket being bound, so agents can connect. |
+
+Chromium paints its pages in its own process, and a windowed page reports no paint. So the page phase is the commit: the first moment the new page replaces the blank one. It is an early bound on first paint.
+
+Finer steps log at debug too, each with its own length as `elapsed_us`. `launch main` is the exception: it is from process start to `main`, so it holds everything before tandem's code runs.
+
+| `what` | Covers |
+| --- | --- |
+| `launch main` | From process start to `main`: the kernel and macOS checking and loading the executable. |
+| `cef load framework` | Loading the Chromium framework. |
+| `cef app init` | Creating `NSApplication`, which connects to the window server. |
+| `cef execute process` | Chromium deciding this is the browser process. |
+| `cef initialize to ready` | Chromium starting, up to its ready hook. |
+| `cef ready hook` | The app's ready hook: the `startup` steps below. The first window is built here. |
+| `cef initialize after ready` | The rest of Chromium's `initialize`. |
+| `cef loop first task` | From `initialize` returning to the message loop running its first task. |
+| `startup <step>` | One step of the ready hook: `cookies`, `agents`, `memory logger`, `prompts`, `passkeys`, `session read`, `session model`, `history`, `window`, `session store`, `first draw`, `menu` and `settings`. Each also carries `at_us`, when it ended from process start. |
+| `window views`, `window build`, `window show` | Building a window's views, the whole window with its first render, and ordering it front. |
+| `sidebar rows`, `mount tab` | Inside `sidebar sync`: creating rows, and showing the active tab's page view. |
+
+`launch restore` is not from process start. It is how long rebuilding the saved session took: reading the session file, rebuilding spaces and tabs in the model, and building the first window with its sidebar. It carries `tabs`, Essentials and pinned tabs included, and `spaces`. A fresh profile has no session and logs no `launch restore`.
+
+When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `first_page_failed`, `tabs`, `spaces` and `slow`. With `first_page_failed=true`, `first_commit_us` is when the load failed. Its `elapsed_us` is the latest phase. The same summary goes out as the `app_launched` telemetry event, in milliseconds, while usage telemetry is on. See [telemetry](telemetry.md). Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
+
+The budget is 1 s to the first window. Over it, `launch window` also logs at info as `slow launch`, with `budget_us`.
+
+Keep in mind:
+
+- A window that opens behind other windows, or on a sleeping display, is not on screen. `launch window` and the summary wait until it shows.
+- The first launch of a new bundle spends about 2 s before `main` while macOS checks it. See [launch findings](#launch-findings). Never report that run.
+- The first launch after a build, or after a reboot, reads Chromium from disk. Launch again for a warm number, and say which one you report.
+- Use a release bundle. See [release builds](#release-builds).
+
+#### Launch test
+
+`just launch-test` measures launches and checks that each one worked, while the human keeps working. Build first with `just bundle-shell --release`. It:
+
+1. Makes a temp profile, socket and CEF cache, so it never touches the human's tandem.
+2. Seeds a session: one launch with 30 tabs, quit once the launch is done.
+3. Launches 5 more times. Each run must log every phase in `launch done`, restore all 30 tabs, commit its first page, leave another app in front, list tools over MCP on its socket, and quit cleanly. Any miss fails the test and keeps the logs.
+4. Prints each phase per run and the median, in ms.
+
+Pages are `data:` URLs, so runs need no network. `--web` loads `example.com` pages instead. `--tabs`, `--runs`, `--app` and `--keep` do what they say.
+
+It launches through Launch Services without activating, as `open -g` does, with `TANDEM_LAUNCH_BACKGROUND=1` so tandem does not activate itself either. Started from a shell instead, macOS activates the app as its window shows. The first window still comes to the front, so the window server reports it on screen and Chromium treats its page as visible, but the app does not activate. Each run checks with `lsappinfo` that another app stayed in front. The keyboard stays in the app the human is using. A window that opened behind others would never count as on screen, and Chromium slows covered pages, so that would measure a different launch. Each window shows for about 2 seconds. Clicking inside it while it is up gives it focus, and skews that run.
+
+Every run ends with SIGTERM, which quits the way Cmd+Q does. Killing the app instead leaves a crash behind, and the next launch then pays for AppKit's crash recovery.
+
 ### Scrolling
 
 Every scroll event passes through the browser process's main thread on its way to Chromium. `sendEvent:` times each one:
@@ -65,9 +123,13 @@ A release build is many times faster. The budgets are for the debug build `just 
 
 The sidebar row diff test runs `layout_space` for every space and the same keyed diff the AppKit layer runs on its row views. The views themselves are not created, so the real `sidebar sync` also pays for AppKit. Its log line still covers that.
 
+### Hung pages
+
+A visible page whose renderer does not answer a ping within 8 seconds logs at warn as `what=hang` with `waited_ms`, and the tab offers to reload it. When it answers again, one `what=hang` line logs at info. Lines from Chromium's own hang monitor carry `source=chromium`. See [architecture](architecture.md#page-prompt-flow).
+
 ### Chromium switches
 
-`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default.
+`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default. tandem itself always turns off `MacAppCodeSignClone` (see [launch findings](#launch-findings)). A `--disable-features` given here is added to that list, not put in its place.
 
 ```sh
 TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
@@ -109,6 +171,61 @@ just mem --json > before.json    # for scripts and comparisons
 
 The shell and `tandemd` also sample themselves once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
 
+### Live counts
+
+A closed tab must let go of its page view, and the view must let go of its Chromium browser. Commit a75ae61 fixed a case where neither happened. Three cheap atomic counts catch the next one.
+
+| Count | Where | Counts |
+| --- | --- | --- |
+| Page views | `model::pages::live_page_views` | Every page view a window holds, the Glance's included. It rises when a tab first shows and falls when it closes, unloads or its window closes. A tab moved to another window keeps its view, so the count stays the same. |
+| Embedded browsers | `tandem_engine_cef::live::browsers().embedded` | Chromium browsers inside a tab or a Glance, from `on_after_created` to `on_before_close`. |
+| Popups | `tandem_engine_cef::live::browsers().popups` | Script popups, such as a sign-in. Each has its own window. |
+
+Every change logs at debug under `tandem::perf`. `what=page views` has `window`, the view count of that window, and `live`, the count for all windows. `what=cef browsers` has `embedded` and `popups`. A window that closes logs `window closed` with the views it released.
+
+Once a minute the shell logs `what=live`, at debug, with:
+
+- `open`: open tabs in every window, plus any open Glance.
+- `views`: page views held.
+- `embedded` and `popups`: live Chromium browsers.
+
+`views` should never be above `open`, and `embedded` should never be above `views`. An unloaded tab has no view, so both can be lower. Two checks warn, so a leak shows without the debug filter:
+
+- After every close, a window warns `page views outlive their tabs` if it holds a view for a tab that is gone. It then releases the stray view.
+- The minute check warns `browsers outlive their tabs` when `embedded` stays above `views` for two checks in a row. Browsers close a moment after their view goes, so one reading above is normal.
+
+To read them while dogfooding:
+
+```sh
+RUST_LOG=info,tandem::perf=debug \
+  target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell 2>&1 \
+  | grep -E 'what="?(page views|cef browsers|live)'
+```
+
+Close every tab in a window and wait a second. `live` on the last `page views` line should be 0 and `embedded` on the last `cef browsers` line should be 0. With no window open, the next `what=live` line shows every count at 0.
+
+The bookkeeping is in `model::pages::PageViews`, so tests open and close 50 tabs with no AppKit or CEF: plain, pinned, split, a Glance, and tabs in a window that closes.
+
+### Memory per tab and idle unloading
+
+When idle tabs unload, the shell samples the process tree twice: as they unload, and 5 seconds later, once their renderers have had time to exit. Both log at debug as `what=memory unload`:
+
+| Field | Meaning |
+| --- | --- |
+| `phase` | `unloading` for the first sample, `settled` for the second |
+| `tabs` | Tabs that unloaded in this check |
+| `total_mb`, `renderer_mb`, `renderers` | The tree at that moment |
+| `freed_mb` | On `settled`: the total before minus after. Negative if it grew. |
+| `per_tab_mb` | On `settled`: `freed_mb` divided by `tabs` |
+
+Keep in mind:
+
+- A renderer exits only when no other tab of the same site uses it. Unloading one of two tabs from the same site may free little.
+- Chromium and macOS keep some freed memory for reuse, so the browser and GPU numbers drop less than the renderers.
+- If `renderers` does not fall after an unload, the browser did not close. Check that `embedded` fell on the `cef browsers` lines.
+
+Record what you see in the findings below.
+
 ### Comparing browsers
 
 `just mem-bench` measures tandem next to other browsers on the same pages. It opens visible windows, so the human runs it. Agents ask first.
@@ -149,6 +266,62 @@ To compare a change to tandem, run the benchmark on each build with `--tandem-ap
 ## Findings
 
 Audit of November 2026.
+
+### Launch findings
+
+Measured November 2026 on a release bundle, an isolated profile, 30 restored tabs in one space. Times are from process start, warm runs only. Pages end on Chromium's error page because DNS fails in the agent sandbox, so `first page` is `launch first failure`. Launched straight from the executable, not through Launch Services. The after runs still had a symbol warm-up thread that was then removed, since it did not help (see below).
+
+| | Before | After |
+| --- | --- | --- |
+| Runs | 9 | 8 |
+| `launch main` | 10 to 14 ms, or 404 to 485 ms in every other run | 8 to 14 ms |
+| `launch cef` | 120 to 134 ms, or 517 to 603 ms | 110 to 131 ms |
+| `launch window` | 296 to 316 ms, or 706 to 798 ms | 250 to 287 ms, median 267 ms |
+| `first page` | 329 to 349 ms, or 737 to 833 ms | 320 to 339 ms |
+| `launch restore` | 97 to 107 ms | 90 to 95 ms |
+| First render, `tab switch` | 18.5 to 20.8 ms | 12.4 to 14.2 ms |
+| `sidebar rows` | 16.8 to 19.0 ms | 10.4 to 12.4 ms |
+| `cef loop first task` | 81 to 86 ms | 39 to 56 ms |
+
+Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the framework, 50 ms for `NSApplication`, 48 ms for Chromium to start, 118 ms in the ready hook, then about 20 ms until the window server shows the window. In the ready hook, `window views` is 53 ms, the first render 13 ms, the first draw 19 ms, and everything else under 10 ms.
+
+#### The first run of a new bundle
+
+- The first launch of a new build spent 1851 to 1915 ms before `main` in three of four measured new builds. The fourth reused an earlier evaluation and spent 16 ms. It never comes back for the same build.
+- The system log shows why. On the first exec of new code, `syspolicyd` runs a Gatekeeper policy scan of the bundle, 370 ms. The ad-hoc signature matches no allowed policy, so it then runs "an XProtect scan b/c not exempt", a malware and dylib scan of the whole bundle, 1.5 s. The exec waits for both. The result is cached for that build.
+- It is not dyld. A copy of the 80 MB executable run straight away spent 17 ms before `main`.
+- A signed and notarized install would still be scanned the first time new code runs, which means once per update, not once per launch. Apple documents that XProtect checks an app on first launch and whenever it changes. Not measured here: there is no Developer ID build yet. Measure the first launch of the first signed build before relying on this.
+
+#### Warm launches alternated between 310 ms and 730 ms
+
+- The time before `main` alternated between about 11 ms and 420 ms. It was macOS checking the executable again, after a cache miss in `syspolicyd`.
+- Chromium's `MacAppCodeSignClone` caused the miss. At each launch it hard links the main executable into `$TMPDIR/../X/com.tandem.shell.code_sign_clone/`, and removes the link on a clean quit. One run left the executable with 11 links. Any change to the link count changes the file's metadata, and the next exec pays the check. Reproduced without a window: adding or removing one hard link made the next exec take 428 to 434 ms before `main`, every time.
+- The clone exists so an update that swaps the bundle while the browser runs cannot break it. Sparkle installs only after tandem quits, so the clone is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md). Off, the link count stayed put and every warm run spent about 11 ms before `main`.
+
+#### CEF start-up
+
+- `cef load framework` is 11 to 17 ms, `cef execute process` under 1 ms.
+- `cef app init` is about 50 ms, of which a Time Profiler trace saw 10 ms on the CPU. The rest is waiting on the window server and Launch Services. It must run on the main thread before anything else touches AppKit.
+- `cef initialize to ready` is about 48 ms of Chromium's own start-up.
+- None of these could move. What could was the time after them.
+
+#### Before the first frame
+
+- AppKit's window restoration ran in `finishLaunching`, before the first frame, every launch. tandem's windows have no restoration class, so it rebuilt nothing. After a run that did not quit cleanly it showed a modal "reopen windows?" alert, which held the launch until answered. It is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md).
+- With restoration gone, Chromium's first tasks ran before the run loop's first idle pass, which is when AppKit draws. The window showed later: 318 to 370 ms. The ready hook now draws the window and flushes it to the window server before the run loop starts (`BrowserChrome::draw_now`, `startup first draw`, about 19 ms). That brought it to 250 to 287 ms.
+- The menu bar is installed after that draw.
+- Every other startup step is small: cookies, agents, the memory logger, prompts, passkeys, the session file, history and settings are each under 2 ms. Imports, the session writer and the history writer already run on threads of their own. Nothing was worth deferring.
+
+#### The first window and its rows
+
+- `window views` is about 53 ms. A Time Profiler trace puts most of it in AppKit's one-time setup for the first window: the title bar's theme frame, the window server window, the toolbar. Placing the first window on its saved frame lays out every view, about 13 ms of CPU, and the first display lays them out again.
+- Each tab row looked up its SF Symbols and fonts, and a row asks for three symbols. Both are now cached by name, size and weight (`style::symbol`, `style::font_with`). `sidebar rows` for 30 tabs went from about 17 ms to about 11 ms.
+- Loading the symbol catalog on a background thread did not help. In a bare process the first symbol costs 47 ms, but in tandem something earlier in launch has already loaded the catalog.
+
+#### Next
+
+- Each tab row builds about 14 views, and 9 of them stay hidden until hover, loading, sound or an agent: the spinner, the close button, the status, the pulse dot, the speaker and the pinned marker. Building them on first use would shrink `sidebar rows` and both layout passes.
+- Place the first window before its rows exist, so the frame change lays out an empty window.
 
 ### Main thread
 
@@ -201,6 +374,7 @@ The GPU peak and the browser process's 118 MB with nothing loaded are the first 
 ### Idle tabs
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
+- Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 
 ### Scrolling
 

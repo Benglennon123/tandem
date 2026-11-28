@@ -1,0 +1,90 @@
+{
+  "version": 3,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://loose.test/",
+          "title": "Loose",
+          "pinned_url": "https://loose.test/"
+        },
+        {
+          "url": "https://trip.test/flights",
+          "title": "Flights",
+          "pinned_url": "https://trip.test/flights",
+          "folder": 0
+        },
+        {
+          "url": "https://trip.test/hotel/2",
+          "title": "Hotel",
+          "pinned_url": "https://trip.test/hotel",
+          "folder": 0
+        },
+        {
+          "url": "https://read.test/",
+          "title": "Read later",
+          "pinned_url": "https://read.test/",
+          "folder": 1
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        }
+      ],
+      "active": 2,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": true
+      },
+      "folders": [
+        {
+          "name": "Trip",
+          "collapsed": true
+        },
+        {
+          "name": "Reading",
+          "collapsed": false
+        }
+      ]
+    },
+    {
+      "name": "Work",
+      "pinned": [],
+      "tabs": [
+        {
+          "url": "https://work.test/",
+          "title": "Work"
+        }
+      ],
+      "active": 0,
+      "active_essential": 1,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      }
+    }
+  ],
+  "essentials": [
+    {
+      "url": "https://mail.test/thread",
+      "title": "Mail",
+      "pinned_url": "https://mail.test/"
+    },
+    {
+      "url": "https://chat.test/",
+      "title": "Chat",
+      "pinned_url": "https://chat.test/"
+    }
+  ],
+  "active_space": 1,
+  "sidebar": {
+    "compact": false,
+    "width": 280.0
+  },
+  "typed": []
+}

@@ -22,6 +22,7 @@ pub mod keys;
 pub mod layout;
 pub mod link;
 pub mod page;
+pub mod pages;
 pub mod problem;
 pub mod profile;
 pub mod saved;
@@ -52,6 +53,7 @@ pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downlo
 pub use find::{FindCount, FindRequest, Finds, TabFind};
 pub use history::HistoryLink;
 pub use keys::{Command, Shortcut};
+pub use pages::{Overcount, PageCounts, PageViews, live_page_views};
 pub use profile::{DEFAULT_PROFILE, Profile, Profiles};
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};

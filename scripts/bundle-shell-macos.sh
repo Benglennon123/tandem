@@ -7,6 +7,11 @@
 #   tandem-shell.app/Contents/Resources/Assets.car      the app icon, light and dark
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
+#   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
+#
+# TANDEM_UPDATES=1 makes a build that updates itself (ADR 0023). It embeds Sparkle and
+# writes the feed and signing key into Info.plist. It needs TANDEM_SITE_URL and the
+# public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #
 # Usage: scripts/bundle-shell-macos.sh [--release] [output-dir]
 # Needs CEF_PATH. cef-dll-sys downloads CEF there on the first build.
@@ -30,6 +35,20 @@ bundle_id="${TANDEM_BUNDLE_ID:-com.tandem.shell}"
 display_name="${TANDEM_APP_NAME:-tandem}"
 icon_name="${TANDEM_APP_ICON:-AppIcon}"
 version="${TANDEM_VERSION:-0.0.0}"
+# Sparkle compares CFBundleVersion, so it must rise with every release. The commit
+# count on main does.
+build="${TANDEM_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
+
+sparkle_dir=""
+if [[ "${TANDEM_UPDATES:-}" == 1 ]]; then
+  : "${TANDEM_SITE_URL:?set TANDEM_SITE_URL to the site, such as https://example.com}"
+  key_file="apps/tandem-shell/sparkle-public-key"
+  if [[ ! -s "$key_file" ]]; then
+    echo "no $key_file. Run just update-keys once to make the signing key." >&2
+    exit 1
+  fi
+  sparkle_dir="$(scripts/sparkle.sh)"
+fi
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
@@ -55,81 +74,64 @@ app="$out_dir/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 
-# Writes an Info.plist. $1: plist path, $2: executable name, $3: bundle id, $4: 1 for helpers,
-# $5: the name people see, if not the executable's.
-write_plist() {
-  local ui_element=""
-  local browser=""
-  local usage=""
-  local icon=""
-  if [[ "$4" == 1 ]]; then
-    ui_element="  <key>LSUIElement</key><string>1</string>"
-  else
-    icon="  <key>CFBundleIconFile</key><string>$icon_name</string>
-  <key>CFBundleIconName</key><string>$icon_name</string>"
-    # The main app is a web browser: it opens http and https links and HTML files, so
-    # macOS lists it as a default browser choice.
-    browser="$(cat <<'BROWSER'
-  <key>CFBundleURLTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleURLName</key><string>Web site URL</string>
-      <key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
-    </dict>
-  </array>
-  <key>CFBundleDocumentTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleTypeName</key><string>HTML document</string>
-      <key>CFBundleTypeRole</key><string>Viewer</string>
-      <key>LSHandlerRank</key><string>Default</string>
-      <key>LSItemContentTypes</key>
-      <array><string>public.html</string><string>public.xhtml</string></array>
-    </dict>
-  </array>
-BROWSER
-)"
-    # macOS shows these when a site you allowed first uses the device. Without them
-    # the system refuses access, and for Bluetooth it kills the app: Google sign-in
-    # reaches for a phone or security key over Bluetooth. Only the main app needs
-    # them, since macOS checks the app that owns the helpers. CEF links nothing for
-    # contacts, photos or speech, and screen capture and local network need no key.
-    usage="  <key>NSBluetoothAlwaysUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
-  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
-  <key>NSMicrophoneUsageDescription</key><string>A site you allow can use your microphone.</string>
-  <key>NSAudioCaptureUsageDescription</key><string>A site you allow can capture audio while you share your screen.</string>
-  <key>NSLocationUsageDescription</key><string>A site you allow can know your location.</string>
-  <key>NSLocationWhenInUseUsageDescription</key><string>A site you allow can know your location.</string>"
+# Fills in the main app's Info.plist from its checked-in template, which also holds the
+# privacy usage strings. $1: plist path.
+write_app_plist() {
+  # Escapes a value for XML, then for the sed replacement.
+  esc() {
+    printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/[&|\\]/\\&/g'
+  }
+  sed -e "s|@DISPLAY_NAME@|$(esc "$display_name")|g" \
+    -e "s|@EXECUTABLE@|$(esc "$name")|g" \
+    -e "s|@BUNDLE_ID@|$(esc "$bundle_id")|g" \
+    -e "s|@VERSION@|$(esc "$version")|g" \
+    -e "s|@BUILD@|$(esc "$build")|g" \
+    -e "s|@ICON_NAME@|$(esc "$icon_name")|g" \
+    apps/tandem-shell/bundle/Info.plist > "$1"
+  if grep -q '@[A-Z_]*@' "$1"; then
+    echo "unfilled placeholder in $1" >&2
+    exit 1
   fi
+  if [[ -n "$sparkle_dir" ]]; then
+    # Checks once a day, downloads in the background and installs on quit. The human's
+    # setting can turn the checks off. See crates/tandem-ui-mac/src/mac/updater.rs.
+    local plist=/usr/libexec/PlistBuddy
+    "$plist" -c "Add :SUFeedURL string ${TANDEM_SITE_URL%/}/appcast.xml" "$1"
+    "$plist" -c "Add :SUPublicEDKey string $(tr -d '[:space:]' < "$key_file")" "$1"
+    "$plist" -c "Add :SUEnableAutomaticChecks bool true" "$1"
+    "$plist" -c "Add :SUAllowsAutomaticUpdates bool true" "$1"
+    "$plist" -c "Add :SUAutomaticallyUpdate bool true" "$1"
+  fi
+}
+
+# Writes a helper's Info.plist. $1: plist path, $2: executable name, $3: bundle id.
+write_helper_plist() {
   cat > "$1" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>${5:-$2}</string>
+  <key>CFBundleDisplayName</key><string>$2</string>
   <key>CFBundleExecutable</key><string>$2</string>
   <key>CFBundleIdentifier</key><string>$3</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>${5:-$2}</string>
+  <key>CFBundleName</key><string>$2</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build</string>
   <key>LSEnvironment</key><dict><key>MallocNanoZone</key><string>0</string></dict>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-$ui_element
-$icon
-$browser
-$usage
+  <key>LSUIElement</key><string>1</string>
 </dict>
 </plist>
 PLIST
 }
 
 clone "$bin_dir/$name" "$app/Contents/MacOS/$name"
-write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0 "$display_name"
+write_app_plist "$app/Contents/Info.plist"
 # The icon source is an Icon Composer file. actool turns it into Assets.car, which holds
 # the light and dark icons for macOS 26 and later, and AppIcon.icns for older systems.
 # Paths are absolute: actool can run in a shared daemon that resolves relative paths
@@ -149,6 +151,10 @@ fi
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 clone -R "$framework" "$app/Contents/Frameworks/"
+if [[ -n "$sparkle_dir" ]]; then
+  # ditto keeps the framework's symlinks, which its signature covers.
+  ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+fi
 
 # CEF looks for these exact names next to the framework.
 for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
@@ -157,7 +163,7 @@ for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
   mkdir -p "$helper_app/Contents/MacOS"
   clone "$bin_dir/$helper_bin" "$helper_app/Contents/MacOS/$helper"
   id_suffix="$(echo "$suffix" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
-  write_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}" 1
+  write_helper_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}"
 done
 
 # Signing for passkeys, opt in. Needs an identity, and a provisioning profile with the
@@ -174,7 +180,7 @@ if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
     "$app/Contents/Frameworks/Chromium Embedded Framework.framework"
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$app/Contents/MacOS/tandem-mcp"
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" \
-    --entitlements apps/tandem-shell/passkeys.entitlements "$app"
+    --entitlements apps/tandem-shell/bundle/tandem-shell.entitlements "$app"
 fi
 
 echo "$app"

@@ -1,5 +1,5 @@
-//! The menu bar. Every chrome shortcut lives here, so AppKit routes key
-//! equivalents for us and the human can find them in a menu.
+//! The menu bar, rendered from the model's layout. AppKit routes key
+//! equivalents for us and the human can find every shortcut in a menu.
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
@@ -7,7 +7,9 @@ use objc2::{MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::NSString;
 
-use crate::model::keys::{MenuGroup, Modifiers, Shortcut, alternate_shortcuts, shortcuts};
+use crate::model::keys::{
+    BarEntry, BarItem, BarMenu, MenuAction, Modifiers, SystemAction, menu_bar,
+};
 
 fn item(
     mtm: MainThreadMarker,
@@ -30,14 +32,6 @@ fn item(
     item
 }
 
-fn submenu(mtm: MainThreadMarker, bar: &NSMenu, title: &str) -> Retained<NSMenu> {
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
-    let holder = item(mtm, title, None, "", NSEventModifierFlags::empty());
-    holder.setSubmenu(Some(&menu));
-    bar.addItem(&holder);
-    menu
-}
-
 fn flags(m: Modifiers) -> NSEventModifierFlags {
     let mut f = NSEventModifierFlags::empty();
     if m.command {
@@ -55,110 +49,79 @@ fn flags(m: Modifiers) -> NSEventModifierFlags {
     f
 }
 
-/// Builds the app's main menu, with chrome commands targeting `target`: one window's
-/// controller, or the multi-window coordinator. Both answer `performChromeCommand:`.
+/// Builds the app's main menu from the model's [`menu_bar`], with chrome
+/// commands targeting `target`: one window's controller, or the multi-window
+/// coordinator. Both answer `performChromeCommand:`.
 pub(crate) fn main_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu> {
-    let cmd = NSEventModifierFlags::Command;
     let bar = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(""));
-
-    let app = submenu(mtm, &bar, "tandem");
-    // No target: `showSettings:` travels the responder chain to the app delegate.
-    app.addItem(&item(mtm, "Settings…", Some(sel!(showSettings:)), ",", cmd));
-    let none = NSEventModifierFlags::empty();
-    app.addItem(&item(
-        mtm,
-        "Welcome to tandem",
-        Some(sel!(showWelcome:)),
-        "",
-        none,
-    ));
-    app.addItem(&NSMenuItem::separatorItem(mtm));
-    app.addItem(&item(mtm, "Hide tandem", Some(sel!(hide:)), "h", cmd));
-    app.addItem(&NSMenuItem::separatorItem(mtm));
-    app.addItem(&item(mtm, "Quit tandem", Some(sel!(terminate:)), "q", cmd));
-
-    let file = submenu(mtm, &bar, "File");
-    // The command bar's text field needs these to cut, copy and paste.
-    let edit = submenu(mtm, &bar, "Edit");
-    for (title, action, key, mods) in [
-        ("Undo", sel!(undo:), "z", cmd),
-        ("Redo", sel!(redo:), "z", cmd | NSEventModifierFlags::Shift),
-        ("Cut", sel!(cut:), "x", cmd),
-        ("Copy", sel!(copy:), "c", cmd),
-        ("Paste", sel!(paste:), "v", cmd),
-        ("Select All", sel!(selectAll:), "a", cmd),
-    ] {
-        edit.addItem(&item(mtm, title, Some(action), key, mods));
+    for menu in menu_bar() {
+        add_submenu(mtm, &bar, &menu, target);
     }
-    // Find in page follows, from the shortcut list.
-    edit.addItem(&NSMenuItem::separatorItem(mtm));
-    let view = submenu(mtm, &bar, "View");
-    // Filled below, then hung at the bottom of View.
-    let developer = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Developer"));
-    let tab = submenu(mtm, &bar, "Tab");
-    let spaces = submenu(mtm, &bar, "Spaces");
-    let history = submenu(mtm, &bar, "History");
-    let window = submenu(mtm, &bar, "Window");
-    window.addItem(&item(
-        mtm,
-        "Minimize",
-        Some(sel!(performMiniaturize:)),
-        "m",
-        cmd,
-    ));
-    window.addItem(&item(
-        mtm,
-        "Enter Full Screen",
-        Some(sel!(toggleFullScreen:)),
-        "f",
-        cmd | NSEventModifierFlags::Control,
-    ));
-    window.addItem(&item(
-        mtm,
-        "Close Window",
-        Some(sel!(performClose:)),
-        "w",
-        cmd | NSEventModifierFlags::Shift,
-    ));
-
-    let menu_for = |s: &Shortcut| match s.group {
-        MenuGroup::File => &file,
-        MenuGroup::Edit => &edit,
-        MenuGroup::View => &view,
-        MenuGroup::Tab => &tab,
-        MenuGroup::Spaces => &spaces,
-        MenuGroup::Developer => &developer,
-        MenuGroup::History => &history,
-    };
-    for s in shortcuts() {
-        menu_for(&s).addItem(&command_item(mtm, &s, target));
-    }
-    // Alternate keys, such as ⌘+ for zoom in, work while their item stays hidden.
-    for s in alternate_shortcuts() {
-        let entry = command_item(mtm, &s, target);
-        entry.setHidden(true);
-        entry.setAllowsKeyEquivalentWhenHidden(true);
-        menu_for(&s).addItem(&entry);
-    }
-    view.addItem(&NSMenuItem::separatorItem(mtm));
-    let holder = item(mtm, "Developer", None, "", NSEventModifierFlags::empty());
-    holder.setSubmenu(Some(&developer));
-    view.addItem(&holder);
     bar
 }
 
-/// A menu item that runs a chrome command on `target`.
-fn command_item(mtm: MainThreadMarker, s: &Shortcut, target: &AnyObject) -> Retained<NSMenuItem> {
-    let entry = item(
-        mtm,
-        &s.title,
-        Some(sel!(performChromeCommand:)),
-        &s.key,
-        flags(s.modifiers),
-    );
-    entry.setTag(s.command.tag());
-    // SAFETY: the target implements performChromeCommand: and lives as long as
-    // the chrome or the coordinator, which own the menu's lifetime in practice.
-    unsafe { entry.setTarget(Some(target)) };
+fn add_submenu(mtm: MainThreadMarker, parent: &NSMenu, model: &BarMenu, target: &AnyObject) {
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(&model.title));
+    for entry in &model.entries {
+        match entry {
+            BarEntry::Item(entry) => menu.addItem(&bar_item(mtm, entry, target)),
+            BarEntry::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
+            BarEntry::Submenu(sub) => add_submenu(mtm, &menu, sub, target),
+        }
+    }
+    let holder = item(mtm, &model.title, None, "", NSEventModifierFlags::empty());
+    holder.setSubmenu(Some(&menu));
+    parent.addItem(&holder);
+}
+
+/// The standard responder selector for a system item.
+fn selector(action: SystemAction) -> Sel {
+    match action {
+        // `showSettings:` travels the responder chain to the app delegate.
+        SystemAction::Settings => sel!(showSettings:),
+        SystemAction::CheckForUpdates => sel!(checkForUpdates:),
+        SystemAction::Welcome => sel!(showWelcome:),
+        SystemAction::Hide => sel!(hide:),
+        SystemAction::Quit => sel!(terminate:),
+        SystemAction::Undo => sel!(undo:),
+        SystemAction::Redo => sel!(redo:),
+        SystemAction::Cut => sel!(cut:),
+        SystemAction::Copy => sel!(copy:),
+        SystemAction::Paste => sel!(paste:),
+        SystemAction::SelectAll => sel!(selectAll:),
+        SystemAction::Minimize => sel!(performMiniaturize:),
+        SystemAction::FullScreen => sel!(toggleFullScreen:),
+        SystemAction::CloseWindow => sel!(performClose:),
+    }
+}
+
+/// A menu item for one model entry. Chrome commands run on `target`; system
+/// items have no target and travel the responder chain.
+fn bar_item(mtm: MainThreadMarker, model: &BarItem, target: &AnyObject) -> Retained<NSMenuItem> {
+    let mods = flags(model.modifiers);
+    let entry = match model.action {
+        MenuAction::Chrome(command) => {
+            let entry = item(
+                mtm,
+                &model.title,
+                Some(sel!(performChromeCommand:)),
+                &model.key,
+                mods,
+            );
+            entry.setTag(command.tag());
+            // SAFETY: the target implements performChromeCommand: and lives as long as
+            // the chrome or the coordinator, which own the menu's lifetime in practice.
+            unsafe { entry.setTarget(Some(target)) };
+            entry
+        }
+        MenuAction::System(action) => {
+            item(mtm, &model.title, Some(selector(action)), &model.key, mods)
+        }
+    };
+    // Alternate keys, such as ⌘+ for zoom in, work while their item stays hidden.
+    if model.hidden {
+        entry.setHidden(true);
+        entry.setAllowsKeyEquivalentWhenHidden(true);
+    }
     entry
 }

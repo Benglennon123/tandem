@@ -17,10 +17,12 @@ mod import_access;
 mod import_sources;
 mod page;
 mod preview;
+mod privacy;
 mod rows;
 mod search;
 mod stage;
 mod tabs;
+mod updates;
 mod welcome;
 
 use std::cell::RefCell;

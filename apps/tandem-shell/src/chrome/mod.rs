@@ -10,6 +10,8 @@
 //! the last private window closes. See ADR 0010.
 
 mod content;
+mod live;
+mod report;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -22,7 +24,7 @@ use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_session::SessionStore as Cookies;
 use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource};
-use tandem_ui_mac::model::{Browser, Sidebar, WindowKind};
+use tandem_ui_mac::model::{SavedSession, WindowKind};
 use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
@@ -60,10 +62,16 @@ pub(crate) fn open(
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
     let profile = tandem_core::paths::default_profile_dir();
-    let (mut browser, sidebar) = match store::load(&profile) {
-        Some(saved) => saved.restore(),
-        None => (Browser::new(FIRST_SPACE), Sidebar::first_run()),
-    };
+    let restore_began = std::time::Instant::now();
+    let saved = crate::launch::step("startup session read", || store::load(&profile));
+    let restoring = saved.is_some();
+    let (mut browser, sidebar) = crate::launch::step("startup session model", || {
+        SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE)
+    });
+    // Rebuilding the session is reading it, the model, and the window below.
+    let mut restore_took = restore_began.elapsed();
+    let restored_tabs = browser.tabs().count();
+    let restored_spaces = browser.spaces().len();
     if let Some(url) = url {
         browser.open_tab(url, "");
     }
@@ -91,12 +99,13 @@ pub(crate) fn open(
     });
 
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
-    windows.install_menu(&app);
     // History records normal windows only. A private window leaves no trace.
     // Writes run on the history writer's thread, so a commit never stalls input.
-    match tandem_history::HistoryStore::open(&profile)
-        .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
-    {
+    let history = crate::launch::step("startup history", || {
+        tandem_history::HistoryStore::open(&profile)
+            .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
+    });
+    match history {
         Ok(writer) => {
             let writer = Arc::new(writer);
             HISTORY.with(|h| *h.borrow_mut() = Some(Arc::clone(&writer)));
@@ -111,23 +120,59 @@ pub(crate) fn open(
     crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
-    let chrome = windows
-        .open_with(browser)
+    let first_tab = browser.active_tab().map(|tab| tab.id);
+    let window_began = std::time::Instant::now();
+    let chrome = crate::launch::step("startup window", || windows.open_with(browser))
         .context("opening the first window")?;
-    match SessionStore::start(&profile) {
+    restore_took += window_began.elapsed();
+    if restoring {
+        crate::launch::restored(restore_took, restored_tabs, restored_spaces);
+    }
+    crate::launch::first_window(first_tab);
+    chrome.when_on_screen(crate::launch::window_on_screen);
+    match crate::launch::step("startup session store", || SessionStore::start(&profile)) {
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
+    // Draw the first frame now. The run loop has not started, and Chromium's
+    // first tasks would run before an idle pass draws it. The menu bar and the
+    // rest wait until the window is drawn.
+    crate::launch::step("startup first draw", || chrome.draw_now());
+    // After the draw: a window ordered above other apps before its first frame is
+    // flushed makes macOS activate the app, even when launched not to.
+    crate::unattended::bring_to_front(&app, chrome.window().as_deref());
     SAVED.with(|s| *s.borrow_mut() = Some(chrome));
-    #[allow(deprecated)]
-    app.activateIgnoringOtherApps(true);
+    crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
-    crate::settings::install(mtm);
+    crate::launch::step("startup settings", || crate::settings::install(mtm));
+    install_quit();
     Ok(())
 }
 
-/// Writes any pending session change and queued history. Call after the run loop
-/// ends, before quitting.
+/// Makes Cmd+Q look immediate. The moment quitting starts, before Chromium is
+/// asked to close anything: hide every window, save the session and history, then
+/// close the windows so their pages can go. Chromium shuts down out of sight.
+fn install_quit() {
+    tandem_engine_cef::runtime::on_quit(|| {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        tandem_ui_mac::mac::hide_for_quit(&NSApplication::sharedApplication(mtm));
+        let started = std::time::Instant::now();
+        flush_session();
+        tracing::info!(
+            flush_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "session and history saved for quit"
+        );
+        if let Some(windows) = windows() {
+            report::sample_on_quit(&windows);
+            windows.close_all_for_quit();
+        }
+    });
+}
+
+/// Writes any pending session change and queued history. Runs when quitting starts,
+/// and again after the run loop ends in case anything changed while pages closed.
 pub(crate) fn flush_session() {
     SAVED.with(|s| {
         if let Some(chrome) = s.borrow().as_ref() {
@@ -145,17 +190,28 @@ pub(crate) fn flush_session() {
 /// minute late is fine.
 const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Checks every window for idle tabs once a minute, for as long as the app runs.
-/// The timer thread only posts the check to the main thread, which does the work.
+/// Checks every window for idle tabs once a minute, for as long as the app runs,
+/// then checks the live counts. See [`live`]. Now and then it also sends a
+/// resource sample. See [`report`].
+/// The timer thread only reads memory for the sample, and posts the rest to the
+/// main thread, which does the work.
 pub(crate) fn start_unloader() {
     let spawned = std::thread::Builder::new()
         .name("tandem-tab-unloader".to_owned())
         .spawn(|| {
-            loop {
+            for minute in 1.. {
                 std::thread::sleep(UNLOAD_CHECK);
-                let posted = post_to_ui(|| {
+                let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
+                    .then(report::memory);
+                let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
-                        windows.each(|chrome| chrome.unload_idle_tabs());
+                        let mut unloaded = 0;
+                        windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
+                        live::after_unload(unloaded);
+                        live::check(&windows);
+                        if let Some(memory) = sample {
+                            report::sample(&windows, memory);
+                        }
                     }
                 });
                 if !posted {
