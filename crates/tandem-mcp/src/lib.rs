@@ -52,6 +52,19 @@ pub fn server_running(path: &Path) -> bool {
 /// Returns [`McpServeError::AlreadyRunning`] if another server answers on `path`, and
 /// [`McpServeError::Socket`] if the socket cannot be bound or accept fails.
 pub async fn serve_unix(path: &Path, broker: Arc<Broker>) -> Result<(), McpServeError> {
+    serve_unix_then(path, broker, || {}).await
+}
+
+/// Like [`serve_unix`], and runs `on_listening` once the socket is bound, when agents
+/// can connect. The shell times its launch with it.
+///
+/// # Errors
+/// As [`serve_unix`].
+pub async fn serve_unix_then(
+    path: &Path,
+    broker: Arc<Broker>,
+    on_listening: impl FnOnce(),
+) -> Result<(), McpServeError> {
     let socket_err = |source| McpServeError::Socket {
         path: path.display().to_string(),
         source,
@@ -73,6 +86,7 @@ pub async fn serve_unix(path: &Path, broker: Arc<Broker>) -> Result<(), McpServe
     // Any local process that can open the socket can drive the browser. Keep it to us.
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(socket_err)?;
     tracing::info!(path = %path.display(), "mcp listening");
+    on_listening();
 
     loop {
         let (stream, _) = listener.accept().await.map_err(socket_err)?;

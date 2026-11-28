@@ -16,6 +16,31 @@ Run the app with `RUST_LOG=info,tandem::perf=debug`. Each of these logs `elapsed
 
 Anything over one 60 Hz frame (16.7 ms) logs at `info` as `slow frame`, so it shows without the debug filter.
 
+### Launch
+
+The shell times its own launch. Every time is from process start, as the kernel records it, so the time before `main` and loading the Chromium framework count too. Each phase logs once at debug with `elapsed_us`:
+
+| `what` | From process start to |
+| --- | --- |
+| `launch cef` | Chromium's browser context being ready. The first window is built just after this. |
+| `launch window` | The first window being at least partly on screen, as the window server reports it. |
+| `launch first commit` | The active tab's first page committing. |
+| `launch mcp` | The MCP socket being bound, so agents can connect. |
+
+Chromium paints its pages in its own process, and a windowed page reports no paint. So the page phase is the commit: the first moment the new page replaces the blank one. It is an early bound on first paint.
+
+`launch restore` is not from process start. It is how long rebuilding the saved session took: reading the session file, rebuilding spaces and tabs in the model, and building the first window with its sidebar. It carries `tabs`, Essentials and pinned tabs included, and `spaces`. A fresh profile has no session and logs no `launch restore`.
+
+When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `tabs`, `spaces` and `slow`. Its `elapsed_us` is the latest phase. Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
+
+The budget is 1 s to the first window. Over it, `launch window` also logs at info as `slow launch`, with `budget_us`.
+
+Keep in mind:
+
+- A window that opens behind other windows, or on a sleeping display, is not on screen. `launch window` and the summary wait until it shows.
+- The first launch after a build, or after a reboot, reads Chromium from disk. Launch again for a warm number, and say which one you report.
+- Use a release bundle. See [release builds](#release-builds).
+
 ### Scrolling
 
 Every scroll event passes through the browser process's main thread on its way to Chromium. `sendEvent:` times each one:

@@ -26,6 +26,8 @@ mod chrome;
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
+#[cfg(any(test, feature = "cef"))]
+mod launch;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -66,6 +68,7 @@ fn run() -> anyhow::Result<()> {
 fn run() -> anyhow::Result<()> {
     use anyhow::Context as _;
 
+    let _ = launch::start();
     // CEF passes its own `--switches` to the browser process. URLs are the
     // arguments that are not one of them.
     let urls = std::env::args()
@@ -93,6 +96,7 @@ fn run() -> anyhow::Result<()> {
     let mcp_socket = socket.clone();
     #[cfg(target_os = "macos")]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        launch::cef_ready();
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
         let sessions = agents::sessions();
@@ -129,6 +133,7 @@ fn run() -> anyhow::Result<()> {
     };
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        launch::cef_ready();
         agents::start(engine.clone(), mcp_socket, agents::sessions(), |_| {});
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
