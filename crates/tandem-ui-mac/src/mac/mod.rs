@@ -17,6 +17,8 @@ mod controller;
 mod latest;
 mod main_queue;
 mod menu;
+#[cfg(test)]
+mod pointer_guard;
 mod problem;
 mod prompt;
 mod settings;

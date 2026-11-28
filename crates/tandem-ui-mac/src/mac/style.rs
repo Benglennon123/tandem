@@ -23,6 +23,7 @@ use objc2_quartz_core::{
     CABasicAnimation, CAKeyframeAnimation, CAMediaTiming as _, CAMediaTimingFunction,
 };
 
+use super::views::Surface;
 use crate::model::layout::Rect;
 use crate::tokens::motion::Ease;
 use crate::tokens::{AGENT_ACCENT, Accent, Color, Face, Pair, Rgb, TypeStyle, Weight, motion};
@@ -366,7 +367,14 @@ pub(crate) fn breathe(view: &NSView, on: bool) {
 /// render server. The view's own alpha stays at zero, so it is gone once the
 /// animation ends. Fades are already the Reduce Motion form: nothing moves.
 /// Showing it again restarts the animation under the same `key`.
-pub(crate) fn flash(view: &NSView, key: &str, hold: f64) {
+///
+/// `view` must come from [`Surface::decoration`]. It keeps its frame at alpha
+/// zero, and AppKit still sends clicks to a view it cannot see.
+pub(crate) fn flash(view: &Surface, key: &str, hold: f64) {
+    debug_assert!(
+        view.is_passive(),
+        "a flashed view must be a decoration, or it eats clicks once faded out"
+    );
     let Some(layer) = view.layer() else {
         return;
     };

@@ -155,8 +155,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     ));
     clip.addSubview(&empty);
     let split = super::split::build_split(mtm, &clip);
-    let corners = Surface::new(mtm, Fill::Clear, 0.0);
-    corners.set_passive(true);
+    let corners = Surface::decoration(mtm, Fill::Clear, 0.0);
     corners.set_outline(Some(Outline {
         color: Color::Paper,
         width: layout::CORNER_BAND,
