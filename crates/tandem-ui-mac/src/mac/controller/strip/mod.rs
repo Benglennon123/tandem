@@ -166,7 +166,7 @@ impl State {
         // The space button stands in for the sidebar's bottom bar.
         ui.settings.setHidden(true);
         ui.new_space.setHidden(true);
-        ui.brand.setHidden(true);
+        ui.bar_tag.setHidden(true);
         for dot in &ui.dots {
             dot.setHidden(true);
         }

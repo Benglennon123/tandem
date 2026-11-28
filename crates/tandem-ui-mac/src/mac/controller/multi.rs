@@ -15,7 +15,7 @@ use super::super::views::{Fill, Outline};
 use super::super::windows::{Hook, WindowRequest};
 use super::{ChromeController, ROWS_DURATION, State};
 use crate::model::{Command, Tab, WindowKind, layout};
-use crate::tokens::{Color, Face, space, text};
+use crate::tokens::{Color, Face, text};
 
 /// Ties a window's controller to the coordinator.
 pub(crate) struct WindowLink {
@@ -44,7 +44,7 @@ impl State {
         self.link.as_ref().map_or(WindowKind::Normal, |l| l.kind)
     }
 
-    /// A private window sits on a deeper paper and says so beside the wordmark.
+    /// A private window sits on a deeper paper and says so after the gear.
     /// No accent: color means agent, and agents never see this window.
     fn style_private(&mut self) {
         self.ui
@@ -59,19 +59,12 @@ impl State {
         }));
         set_text(&self.ui.empty, PRIVATE_EMPTY);
 
-        // The wordmark is the brand's last subview. The tag sits a step to its right.
-        let words = self.ui.brand.subviews();
-        let Some(word) = words.lastObject() else {
-            return;
-        };
-        let end = word.frame().origin.x + word.intrinsicContentSize().width.ceil();
         let tag = label(self.mtm, "Private", text::SMALL, Face::Ui, Color::Ink2);
-        let x = end + space::S8;
-        place_label(&tag, x, 64.0, self.ui.brand.frame().size.height.max(20.0));
+        place_label(&tag, 0.0, 64.0, layout::BAR_TAG_HEIGHT);
         tag.setToolTip(Some(&NSString::from_str(
             "Nothing in this window is saved. Agents can't see it.",
         )));
-        self.ui.brand.addSubview(&tag);
+        self.ui.bar_tag.addSubview(&tag);
     }
 
     /// The human asked for a new window from inside this one.

@@ -298,16 +298,18 @@ pub fn settings_button(height: f64) -> Rect {
     )
 }
 
-/// Frame of the brand mark and wordmark in the sidebar's bottom bar, after the
-/// Settings button.
+/// Height of the tag slot in the sidebar's bottom bar.
+pub const BAR_TAG_HEIGHT: f64 = 20.0;
+
+/// Frame of the tag slot after the Settings button in the sidebar's bottom bar.
+/// A private window says "Private" here. A normal window leaves it empty.
 #[must_use]
-pub fn brand_frame(height: f64) -> Rect {
-    let h = 20.0;
+pub fn bar_tag_frame(height: f64) -> Rect {
     Rect::new(
         SIDEBAR_PAD + DOT_TARGET + space::S8,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - h) / 2.0,
-        90.0,
-        h,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
+        64.0,
+        BAR_TAG_HEIGHT,
     )
 }
 
@@ -383,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn dots_sit_right_of_the_brand() {
+    fn dots_sit_right_of_the_tag() {
         let dots = space_dots(240.0, 800.0, 3);
         assert_eq!(dots.len(), 3);
         let plus = new_space_button(240.0, 800.0);
@@ -394,8 +396,8 @@ mod tests {
             "the button sits in the dots' row"
         );
         assert!(dots[0].max_y() <= 800.0 && dots[0].y >= 800.0 - BOTTOM_BAR_HEIGHT);
-        let brand = brand_frame(800.0);
-        assert!(brand.y >= 800.0 - BOTTOM_BAR_HEIGHT);
+        let tag = bar_tag_frame(800.0);
+        assert!(tag.y >= 800.0 - BOTTOM_BAR_HEIGHT);
         let gear = settings_button(800.0);
         assert!(
             (gear.y - dots[0].y).abs() < 1e-9,
@@ -403,11 +405,11 @@ mod tests {
         );
         assert!((gear.x - SIDEBAR_PAD).abs() < 1e-9);
         assert!(
-            gear.max_x() + space::S4 <= brand.x,
-            "the brand follows settings"
+            gear.max_x() + space::S4 <= tag.x,
+            "the tag follows settings"
         );
-        // The wordmark fades in a narrow sidebar, but the dots never reach the gear.
-        assert!(space_dots(240.0, 800.0, 3)[0].x >= brand.x + 60.0);
+        // The tag fades in a narrow sidebar, but the dots never reach the gear.
+        assert!(space_dots(240.0, 800.0, 3)[0].x >= tag.x + 56.0);
         assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= gear.max_x() + DOT_GAP);
     }
 
