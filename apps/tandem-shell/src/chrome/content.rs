@@ -140,7 +140,10 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
                 PageEvent::Crashed => problems::crashed(tab),
-                PageEvent::LoadStarted => problems::load_started(tab),
+                PageEvent::LoadStarted => {
+                    crate::launch::page_committed(tab);
+                    problems::load_started(tab);
+                }
                 PageEvent::Loading {
                     loading,
                     can_go_back,

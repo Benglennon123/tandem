@@ -17,6 +17,7 @@ mod controller;
 mod latest;
 mod main_queue;
 mod menu;
+mod on_screen;
 #[cfg(test)]
 mod pointer_guard;
 mod problem;
@@ -86,6 +87,14 @@ impl BrowserChrome {
     #[must_use]
     pub fn cover_host(&self) -> CoverHost {
         CoverHost::new(&self.controller)
+    }
+
+    /// Runs `then` once, the first time the window is at least partly on screen.
+    /// Launch timing uses it. A window that never shows never runs it.
+    pub fn when_on_screen(&self, then: impl FnOnce() + 'static) {
+        if let Some(window) = self.window() {
+            on_screen::when_on_screen(&window, then);
+        }
     }
 
     /// Shows the window and makes it key.

@@ -60,10 +60,17 @@ pub(crate) fn open(
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
     let profile = tandem_core::paths::default_profile_dir();
-    let (mut browser, sidebar) = match store::load(&profile) {
+    let restore_began = std::time::Instant::now();
+    let saved = store::load(&profile);
+    let restoring = saved.is_some();
+    let (mut browser, sidebar) = match saved {
         Some(saved) => saved.restore(),
         None => (Browser::new(FIRST_SPACE), Sidebar::first_run()),
     };
+    // Rebuilding the session is reading it, the model, and the window below.
+    let mut restore_took = restore_began.elapsed();
+    let restored_tabs = browser.tabs().count();
+    let restored_spaces = browser.spaces().len();
     if let Some(url) = url {
         browser.open_tab(url, "");
     }
@@ -111,9 +118,17 @@ pub(crate) fn open(
     crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
+    let first_tab = browser.active_tab().map(|tab| tab.id);
+    let window_began = std::time::Instant::now();
     let chrome = windows
         .open_with(browser)
         .context("opening the first window")?;
+    restore_took += window_began.elapsed();
+    if restoring {
+        crate::launch::restored(restore_took, restored_tabs, restored_spaces);
+    }
+    crate::launch::first_window(first_tab);
+    chrome.when_on_screen(crate::launch::window_on_screen);
     match SessionStore::start(&profile) {
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
