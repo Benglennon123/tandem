@@ -125,11 +125,26 @@ impl TabSettings {
 }
 
 /// The first-run welcome. It shows once, on the first launch.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WelcomeSettings {
     /// Set once the welcome was shown, whether or not it was finished.
     pub shown: bool,
+    /// Where the welcome was while it was open. Allowing screen recording makes
+    /// macOS quit tandem, so the next launch reopens the welcome here. Cleared
+    /// when the welcome is finished or skipped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resume: Option<WelcomeResume>,
+}
+
+/// A welcome left open when tandem quit.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WelcomeResume {
+    /// The step that was showing, by its key.
+    pub step: String,
+    /// The Essentials picked so far, as URL and title. They are added at the end.
+    pub essentials: Vec<(String, String)>,
 }
 
 /// The telemetry section. Both are on by default and either can be turned off.
@@ -293,6 +308,23 @@ mod tests {
         assert!(s.import.add_to_sidebar);
         assert_eq!(s.import.chrome.map(|r| r.bookmarks), Some(2));
         assert_eq!(s.import.arc, None);
+        Ok(())
+    }
+
+    #[test]
+    fn an_open_welcome_round_trips_and_a_closed_one_writes_nothing() -> Result<(), serde_json::Error>
+    {
+        let closed = serde_json::to_string(&WelcomeSettings::default())?;
+        assert!(!closed.contains("resume"), "{closed}");
+        let open = WelcomeSettings {
+            shown: true,
+            resume: Some(WelcomeResume {
+                step: "permissions".into(),
+                essentials: vec![("https://a.test/".into(), "A".into())],
+            }),
+        };
+        let back: WelcomeSettings = serde_json::from_str(&serde_json::to_string(&open)?)?;
+        assert_eq!(back, open);
         Ok(())
     }
 }

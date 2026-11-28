@@ -68,6 +68,25 @@ impl WelcomeStep {
         self.index().checked_sub(1).map(|i| Self::ALL[i])
     }
 
+    /// The name the settings file keeps this step under, while the welcome is open.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Hello => "hello",
+            Self::Import => "import",
+            Self::Essentials => "essentials",
+            Self::Search => "search",
+            Self::Permissions => "permissions",
+            Self::DefaultBrowser => "default_browser",
+        }
+    }
+
+    /// The step a settings file names, or `None` for a name this build does not know.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.key() == key)
+    }
+
     /// The large serif line at the top.
     #[must_use]
     pub fn title(self) -> &'static str {
@@ -208,6 +227,12 @@ impl WelcomeFlow {
         }
     }
 
+    /// A flow on `step`, to pick the welcome up where it was left.
+    #[must_use]
+    pub fn at(step: WelcomeStep) -> Self {
+        Self { step }
+    }
+
     /// The step showing.
     #[must_use]
     pub fn step(&self) -> WelcomeStep {
@@ -334,6 +359,25 @@ mod tests {
         assert_eq!(steps, WelcomeStep::ALL);
         assert_eq!(flow.step(), WelcomeStep::DefaultBrowser);
         assert_eq!(flow.forward(), None);
+    }
+
+    #[test]
+    fn steps_keep_their_keys() {
+        for step in WelcomeStep::ALL {
+            assert_eq!(WelcomeStep::from_key(step.key()), Some(step));
+        }
+        assert_eq!(WelcomeStep::from_key("later"), None);
+    }
+
+    #[test]
+    fn a_resumed_flow_carries_on_from_its_step() {
+        let mut flow = WelcomeFlow::at(WelcomeStep::Permissions);
+        assert!(flow.can_go_back());
+        assert_eq!(
+            flow.forward().map(|t| t.to),
+            Some(WelcomeStep::DefaultBrowser)
+        );
+        assert_eq!(flow.back().map(|t| t.to), Some(WelcomeStep::Permissions));
     }
 
     #[test]
