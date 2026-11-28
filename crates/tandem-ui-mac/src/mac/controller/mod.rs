@@ -377,9 +377,9 @@ impl State {
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
         let sidebar_timed = Timed::start("sidebar sync");
-        self.sync_pages(&chrome);
+        Timed::quiet("sidebar rows", || self.sync_pages(&chrome));
         self.adopt_split_mate();
-        self.mount_active_tab();
+        Timed::quiet("mount tab", || self.mount_active_tab());
         self.cover_follow();
         self.update_rows();
         self.ask_site_icons();

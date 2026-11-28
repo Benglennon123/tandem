@@ -72,6 +72,8 @@ pub(crate) mod scroll_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod scroll_watch;
 pub(crate) mod site;
+#[cfg(feature = "cef")]
+mod startup;
 pub(crate) mod switches;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
