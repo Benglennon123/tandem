@@ -22,7 +22,9 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-engine-lite`, `crates/tandem-engine-cef`: engine implementations.
 - `crates/tandem-session`: cookies and storage, shared by engines.
 - `crates/tandem-broker`: all tab state and policy.
-- `crates/tandem-mcp`: MCP tools. Thin layer over the broker.
+- `crates/tandem-mcp`: MCP tools. Thin layer over the broker. `code/` holds the code mode API.
+- `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
+- `crates/tandem-v8`: the one V8 platform per process. Call its `init`, never V8's.
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
@@ -73,7 +75,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Unit tests sit in a `#[cfg(test)] mod tests` at the bottom of the file.
 - Cross-crate or end-to-end tests go in `crates/<name>/tests/`.
 - Async tests use `#[tokio::test]`.
-- Tests must not need network or CEF. V8 tests run only with `--features v8`.
+- Tests must not need network or CEF. V8 tests run only with `--features v8` (or `code-mode` in `tandem-mcp`).
 
 ## Code style
 
@@ -106,7 +108,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-If you touched `tandem-engine-lite/src/js`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
+If you touched `tandem-engine-lite/src/js`, `tandem-codemode`, `tandem-v8` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
 ## Docs
 

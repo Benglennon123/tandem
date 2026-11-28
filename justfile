@@ -43,9 +43,12 @@ lint: seed
 test: seed
     cargo test --workspace
 
-# Check the light engine with V8 enabled. Downloads a prebuilt V8 on first run.
+# Check the light engine and code mode with V8 enabled. Downloads a prebuilt V8 on first run.
 check-v8: seed
-    cargo clippy -p tandem-engine-lite --features v8 --all-targets -- -D warnings
+    cargo clippy -p tandem-engine-lite -p tandem-codemode --features tandem-engine-lite/v8,tandem-codemode/v8 --all-targets -- -D warnings
+    cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
+    cargo test -q -p tandem-codemode --features v8
+    cargo test -q -p tandem-mcp --features code-mode
 
 # Fail on any Rust file over the size limit. See AGENTS.md.
 file-size:

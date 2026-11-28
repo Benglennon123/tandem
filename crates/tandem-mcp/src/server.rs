@@ -93,11 +93,20 @@ impl TandemServer {
     /// Creates a handler for a new agent.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
+        let tool_router = Self::tool_router();
+        #[cfg(feature = "code-mode")]
+        let tool_router = tool_router + Self::code_router();
         Self {
             broker,
             agent: AgentId::new(),
-            tool_router: Self::tool_router(),
+            tool_router,
         }
+    }
+
+    /// The broker this connection drives.
+    #[cfg(feature = "code-mode")]
+    pub(crate) fn broker(&self) -> &Broker {
+        &self.broker
     }
 
     /// The agent this connection represents.
@@ -255,12 +264,45 @@ impl ServerHandler for TandemServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
-            .with_instructions(
-                "tandem is a browser shared with a human. Open a tab, navigate, read the \
-             accessibility tree with snapshot, then click and type_text by node_ref. Pages \
-             the light engine cannot handle move to a visible Chromium tab on their own, or \
-             call escalate. Call request_human when blocked by a login, CAPTCHA or 2FA, and \
-             hand_back once the human is done. Check list_tabs for who has control.",
-            )
+            .with_instructions(INSTRUCTIONS)
+    }
+}
+
+#[cfg(feature = "code-mode")]
+macro_rules! code_mode_hint {
+    () => {
+        " For work that takes several steps, execute runs JavaScript against the same \
+         actions in one call and returns only what the code returns, which keeps large \
+         snapshots out of your context."
+    };
+}
+
+#[cfg(not(feature = "code-mode"))]
+macro_rules! code_mode_hint {
+    () => {
+        ""
+    };
+}
+
+/// What the server tells agents. Builds with `execute` mention it.
+const INSTRUCTIONS: &str = concat!(
+    "tandem is a browser shared with a human. Open a tab, navigate, read the \
+     accessibility tree with snapshot, then click and type_text by node_ref. Pages \
+     the light engine cannot handle move to a visible Chromium tab on their own, or \
+     call escalate. Call request_human when blocked by a login, CAPTCHA or 2FA, and \
+     hand_back once the human is done. Check list_tabs for who has control.",
+    code_mode_hint!(),
+);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instructions_mention_execute_only_when_it_exists() {
+        assert_eq!(
+            INSTRUCTIONS.contains("execute"),
+            cfg!(feature = "code-mode")
+        );
     }
 }
