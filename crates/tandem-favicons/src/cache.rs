@@ -1,7 +1,8 @@
 //! The icon cache in `<profile>/favicons/`, one entry per origin.
 //!
 //! Each origin has `<key>.json`, when it was last fetched and whether an icon was
-//! found, and `<key>.icon`, the icon's bytes. Writes go through a temporary file
+//! found, `<key>.icon`, the icon's bytes, and `<key>.dark.icon` when the site
+//! has a different icon for dark tiles. Writes go through a temporary file
 //! and a rename, so a crash never leaves half an entry.
 
 use std::path::{Path, PathBuf};
@@ -11,11 +12,13 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::FaviconsError;
+use crate::variants::SiteIcon;
 
 /// Directory inside the profile.
 pub const DIR_NAME: &str = "favicons";
 /// Version of the entry file. Entries of another version are fetched again.
-const VERSION: u32 = 1;
+/// Version 2 added the dark icon.
+const VERSION: u32 = 2;
 /// A found icon is checked again after a week.
 pub const REFRESH_FOUND_SECS: u64 = 7 * 24 * 60 * 60;
 /// A site with no icon is asked again after a day.
@@ -54,22 +57,25 @@ pub struct Meta {
     pub fetched: u64,
     /// Whether `<key>.icon` holds an icon.
     pub found: bool,
+    /// Whether `<key>.dark.icon` holds a dark icon.
+    #[serde(default)]
+    pub dark: bool,
 }
 
-/// One cached origin: its meta and its icon, if found.
+/// One cached origin: its meta and its icons, if found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     /// When and what was fetched.
     pub meta: Meta,
-    /// The icon's bytes.
-    pub icon: Option<Arc<[u8]>>,
+    /// The icons.
+    pub icon: Option<SiteIcon>,
 }
 
 /// How one fetch went.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     /// An icon was found.
-    Found(Arc<[u8]>),
+    Found(SiteIcon),
     /// The site answered, but no candidate was an icon.
     Missing,
     /// The site could not be reached. Says nothing about its icon.
@@ -104,6 +110,7 @@ pub fn next_entry(old: Option<&Entry>, outcome: Outcome, now: u64) -> Option<Ent
             version: VERSION,
             fetched: now,
             found: icon.is_some(),
+            dark: icon.as_ref().is_some_and(|i| i.dark.is_some()),
         },
         icon,
     })
@@ -128,8 +135,17 @@ impl DiskCache {
     #[must_use]
     pub fn load(&self, key: &str) -> Option<Entry> {
         let meta: Meta = serde_json::from_slice(&std::fs::read(self.meta_path(key)).ok()?).ok()?;
+        let read = |path: PathBuf| std::fs::read(path).ok().map(Arc::<[u8]>::from);
         let icon = if meta.found {
-            Some(Arc::from(std::fs::read(self.icon_path(key)).ok()?))
+            let dark = if meta.dark {
+                Some(read(self.dark_path(key))?)
+            } else {
+                None
+            };
+            Some(SiteIcon {
+                icon: read(self.icon_path(key))?,
+                dark,
+            })
         } else {
             None
         };
@@ -143,15 +159,15 @@ impl DiskCache {
     /// When the directory or a file cannot be written.
     pub fn store(&self, key: &str, entry: &Entry) -> Result<(), FaviconsError> {
         std::fs::create_dir_all(&self.dir)?;
-        // The icon first: meta that says "found" never points at a missing file.
-        match &entry.icon {
-            Some(bytes) => write_atomic(&self.icon_path(key), bytes)?,
-            None => match std::fs::remove_file(self.icon_path(key)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-                _ => {}
-            },
-        }
+        // The icons first: meta that says "found" never points at a missing file.
+        let icon = entry.icon.as_ref();
+        put(&self.icon_path(key), icon.map(|i| &*i.icon))?;
+        put(&self.dark_path(key), icon.and_then(|i| i.dark.as_deref()))?;
         write_atomic(&self.meta_path(key), &serde_json::to_vec(&entry.meta)?)
+    }
+
+    fn dark_path(&self, key: &str) -> PathBuf {
+        self.dir.join(format!("{key}.dark.icon"))
     }
 
     fn meta_path(&self, key: &str) -> PathBuf {
@@ -160,6 +176,17 @@ impl DiskCache {
 
     fn icon_path(&self, key: &str) -> PathBuf {
         self.dir.join(format!("{key}.icon"))
+    }
+}
+
+/// Writes `bytes` to `path`, or removes the file for `None`.
+fn put(path: &Path, bytes: Option<&[u8]>) -> Result<(), FaviconsError> {
+    match bytes {
+        Some(bytes) => write_atomic(path, bytes),
+        None => match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        },
     }
 }
 
@@ -180,8 +207,9 @@ mod tests {
                 version: VERSION,
                 fetched,
                 found: true,
+                dark: false,
             },
-            icon: Some(Arc::from(&b"icon"[..])),
+            icon: Some(SiteIcon::single(Arc::from(&b"icon"[..]))),
         }
     }
 
@@ -230,7 +258,7 @@ mod tests {
         assert_eq!((kept.icon, kept.meta.fetched), (old.icon.clone(), 9));
         let kept = next_entry(Some(&old), Outcome::Missing, 9).unwrap();
         assert!(kept.meta.found);
-        let new: Arc<[u8]> = Arc::from(&b"new"[..]);
+        let new = SiteIcon::single(Arc::from(&b"new"[..]));
         let got = next_entry(Some(&old), Outcome::Found(new.clone()), 9).unwrap();
         assert_eq!(got.icon, Some(new));
     }
@@ -256,6 +284,36 @@ mod tests {
         assert_eq!(cache.load("https_a.test"), Some(missing));
         assert!(!dir.path().join(DIR_NAME).join("https_a.test.icon").exists());
         Ok(())
+    }
+
+    #[test]
+    fn a_dark_icon_round_trips_and_is_removed_with_it() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cache = DiskCache::new(dir.path());
+        let icon = SiteIcon {
+            icon: Arc::from(&b"light"[..]),
+            dark: Some(Arc::from(&b"dark"[..])),
+        };
+        let entry = next_entry(None, Outcome::Found(icon), 7).unwrap();
+        assert!(entry.meta.dark);
+        cache.store("k", &entry)?;
+        assert_eq!(cache.load("k"), Some(entry));
+        let single = next_entry(
+            None,
+            Outcome::Found(SiteIcon::single(Arc::from(&b"x"[..]))),
+            8,
+        );
+        cache.store("k", &single.clone().unwrap())?;
+        assert_eq!(cache.load("k"), single);
+        assert!(!dir.path().join(DIR_NAME).join("k.dark.icon").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn version_one_entries_are_fetched_again() {
+        let meta: Meta = serde_json::from_str(r#"{"version":1,"fetched":5,"found":true}"#).unwrap();
+        assert!(!meta.dark);
+        assert!(is_stale(&meta, 6));
     }
 
     #[test]

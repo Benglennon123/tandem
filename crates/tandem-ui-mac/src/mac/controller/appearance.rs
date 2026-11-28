@@ -24,7 +24,8 @@ impl State {
         );
         self.appearance = appearance;
         set_accent(appearance.accent());
-        self.update_rows();
+        // The theme may have switched: icons are fitted again with the rows.
+        self.site_icons_changed();
         self.update_fills();
         if let Some(view) = self.ui.window.contentView() {
             repaint(&view);

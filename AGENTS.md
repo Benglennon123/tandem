@@ -26,7 +26,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
-- `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile.
+- `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
 - `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
 - `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.

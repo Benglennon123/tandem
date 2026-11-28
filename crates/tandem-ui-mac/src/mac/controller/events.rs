@@ -10,6 +10,11 @@ impl State {
                 self.render(0.0);
                 true
             }
+            // Icons are fitted to the tile of one appearance. Fit them again.
+            (Source::Root, ViewEvent::Appearance) => {
+                self.site_icons_changed();
+                true
+            }
             // The welcome covers the window. The sidebar waits for it.
             (Source::Root, ViewEvent::Pointer { .. }) if self.welcome_open() => true,
             (Source::Root, ViewEvent::Pointer { kind, x, .. }) => {

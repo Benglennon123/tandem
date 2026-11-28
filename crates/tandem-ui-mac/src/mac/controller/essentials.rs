@@ -5,8 +5,14 @@
 //! hold still while spaces slide: every space shows the same tiles. A tile is
 //! yours, so it stays in ink: the active one gets an ink outline, and a tile
 //! that left its pinned page shows the return arrow in its corner.
+//!
+//! Every icon is made to read on its tile (see `model::icon_fit`), and tiles
+//! whose icons would look the same show letters instead.
+
+use std::collections::HashMap;
 
 use super::*;
+use crate::model::icon_fit::{Fitted, look_alikes};
 use crate::model::layout::{ESSENTIAL_ICON, SpaceLayout, tile_marker};
 
 /// Views for one tile.
@@ -94,14 +100,26 @@ impl State {
 
     /// Favicons, stand-in letters and tooltips of every tile.
     pub(super) fn update_tile_content(&self) {
+        let fitted: HashMap<TabId, Fitted> = self
+            .ui
+            .tiles
+            .keys()
+            .filter_map(|id| Some((*id, self.fitted_icon(self.browser.tab(*id)?))))
+            .collect();
+        let alike = look_alikes(&fitted.iter().map(|(id, f)| (*id, f)).collect::<Vec<_>>());
         for (id, tile) in &self.ui.tiles {
-            let Some(tab) = self.browser.tab(*id) else {
+            let (Some(tab), Some(fitted)) = (self.browser.tab(*id), fitted.get(id)) else {
                 continue;
             };
+            // Look-alike tiles are usually pages of one site, so their letters
+            // come from the title rather than the host.
+            let twin = alike.contains(id);
+            let image = if twin { None } else { fitted.image.as_ref() };
             let (view, shown) = &tile.favicon;
-            let icon = show_favicon(view, shown, self.shown_icon(tab).as_ref());
+            let icon = show_favicon(view, shown, image);
             tile.letter.setHidden(icon);
-            set_text(&tile.letter, &tab.badge().to_string());
+            let letter = if twin { tab.title_badge() } else { tab.badge() };
+            set_text(&tile.letter, &letter.to_string());
             tile.badge
                 .set_fill(if icon { Fill::Clear } else { Fill::Badge });
             // Hover shows the title, as the brand asks of a tile with no text.
