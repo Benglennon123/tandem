@@ -330,6 +330,7 @@ wrap_life_span_handler! {
             page::register_browser(browser.clone());
             place(browser, &self.requested);
             POPUPS.with(|p| p.borrow_mut().push(browser.clone()));
+            crate::live::opened(crate::live::Kind::Popup);
             tracing::info!(browser = browser.identifier(), "popup opened");
         }
 
@@ -349,6 +350,7 @@ wrap_life_span_handler! {
             let id = browser.identifier();
             POPUPS.with(|p| p.borrow_mut().retain(|popup| popup.identifier() != id));
             tracing::info!(browser = id, "popup closed");
+            crate::live::closed(crate::live::Kind::Popup);
             page::unregister_browser(id, crate::embed::is_quitting());
         }
     }

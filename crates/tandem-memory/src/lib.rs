@@ -15,9 +15,11 @@ mod darwin;
 pub mod format;
 mod logger;
 pub mod report;
+mod unload;
 
 pub use logger::spawn_logger;
 pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
+pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};
 
 /// Errors from reading process memory.
 #[derive(Debug, thiserror::Error)]
