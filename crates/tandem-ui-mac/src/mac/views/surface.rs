@@ -234,6 +234,16 @@ impl Surface {
         this
     }
 
+    /// Creates a surface that only paints. Clicks and scrolls always fall
+    /// through it to the views below, even while it is faded out. Use this for
+    /// anything laid over the page that the human never clicks: pills, badges,
+    /// toasts and bands.
+    pub(crate) fn decoration(mtm: MainThreadMarker, fill: Fill, radius: f64) -> Retained<Self> {
+        let this = Self::new(mtm, fill, radius);
+        this.set_passive(true);
+        this
+    }
+
     /// Changes what the surface paints. Cheap when nothing changed.
     pub(crate) fn set_fill(&self, fill: Fill) {
         if self.ivars().fill.replace(fill) != fill {
@@ -263,6 +273,11 @@ impl Surface {
     /// surface that only paints over them.
     pub(crate) fn set_passive(&self, passive: bool) {
         self.ivars().passive.set(passive);
+    }
+
+    /// True when clicks and scrolls fall through to the views below.
+    pub(crate) fn is_passive(&self) -> bool {
+        self.ivars().passive.get()
     }
 
     /// Clips subviews to the rounded bounds.

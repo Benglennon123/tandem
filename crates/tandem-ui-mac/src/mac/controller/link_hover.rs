@@ -25,7 +25,7 @@ pub(super) struct HoverPill {
 impl HoverPill {
     /// Builds the hidden pill on top of `root`.
     pub(super) fn new(mtm: MainThreadMarker, root: &NSView) -> Self {
-        let pill = Surface::new(mtm, Fill::Sheet, radius::CONTROL);
+        let pill = Surface::decoration(mtm, Fill::Sheet, radius::CONTROL);
         pill.set_outline(Some(Outline {
             color: Color::Rule,
             width: HAIRLINE,
