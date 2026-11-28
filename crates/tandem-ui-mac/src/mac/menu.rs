@@ -79,6 +79,7 @@ fn selector(action: SystemAction) -> Sel {
     match action {
         // `showSettings:` travels the responder chain to the app delegate.
         SystemAction::Settings => sel!(showSettings:),
+        SystemAction::CheckForUpdates => sel!(checkForUpdates:),
         SystemAction::Welcome => sel!(showWelcome:),
         SystemAction::Hide => sel!(hide:),
         SystemAction::Quit => sel!(terminate:),

@@ -64,6 +64,16 @@ Crash reports come from two places.
 
 A report keeps the exception type, a short message and up to 40 frames of function and binary names. Source paths are cut to the repo, as in `crates/tandem-broker/src/lib.rs`. URLs, emails and other paths in a message become `<url>`, `<email>` and `<path>`, and the message is cut to 300 characters. Registers, memory and the other threads are never read.
 
+## Update checks
+
+A release build asks the site for `/appcast.xml` to learn whether a new version is out. See ADR 0023. The site, not the app, counts each request, so this is separate from the switches above.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `update_check` | `app_version`, read from Sparkle's user agent | A release build checked for updates. A random ID each time, never the install ID, and no person profile. |
+
+Turning off "Update automatically" in Settings, Updates stops the daily check. Check for updates still asks when you choose it.
+
 ## Adding an event
 
 1. Add a variant to `Event` in `crates/tandem-telemetry/src/event.rs`, with its name and properties. Use names we choose, counts and codes. Never a string a page or the human wrote.
