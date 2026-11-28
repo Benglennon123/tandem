@@ -309,7 +309,7 @@ impl State {
         self.update_tile_fills();
     }
 
-    /// Frames of the sidebar, its pages, the brand and the space dots.
+    /// Frames of the sidebar, its pages and the bottom bar.
     pub(super) fn apply_sidebar_frames(&self, chrome: &ChromeLayout) {
         if self.on_top() {
             self.apply_strip_frames(chrome);
@@ -320,7 +320,7 @@ impl State {
         ui.strip.hide();
         ui.settings.setHidden(false);
         ui.new_space.setHidden(false);
-        ui.brand.setHidden(false);
+        ui.bar_tag.setHidden(false);
         for dot in &ui.dots {
             dot.setHidden(false);
         }
@@ -378,14 +378,15 @@ impl State {
         ui.settings.set_fill(Fill::Tool {
             hovered: self.cover_in_page(),
         });
-        ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
+        ui.bar_tag
+            .setFrame(ns_rect(layout::bar_tag_frame(sb.height)));
         ui.new_space
             .setFrame(ns_rect(layout::new_space_button(sb.width, sb.height)));
-        // The wordmark gives way to the space dots in a narrow sidebar.
+        // "Private" gives way to the space dots in a narrow sidebar.
         let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
-        let brand_room = dots.first().map_or(sb.width, |d| d.x) - layout::brand_frame(sb.height).x;
-        ui.brand
-            .setAlphaValue(if brand_room >= 84.0 { 1.0 } else { 0.0 });
+        let tag_room = dots.first().map_or(sb.width, |d| d.x) - layout::bar_tag_frame(sb.height).x;
+        ui.bar_tag
+            .setAlphaValue(if tag_room >= 56.0 { 1.0 } else { 0.0 });
         for (dot, target) in ui.dots.iter().zip(dots) {
             let (cx, cy) = target.center();
             let size = 7.0;

@@ -106,7 +106,7 @@ Status colors appear as a dot or a short label. Never as a filled background.
 | --- | --- | --- | --- |
 | `private-paper` | `#E6E1D6` | `#151412` | Window and sidebar background of a private window |
 
-A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` beside the wordmark. Never use the accent: agents never see private windows.
+A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the gear in the sidebar's bottom bar. Never use the accent: agents never see private windows.
 
 ## Type
 
@@ -323,7 +323,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - The page sits on `sheet`, like any page. "Settings" heads the list and the pane's title sits level with it, both `heading` in `ink`. The line under the title is `body` in `ink-2`.
 - List rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
 - "Done" is a quiet button in `ink-2` at the top right, its words on the body's right edge, `welcome-button` high. Escape does the same. Never the accent.
-- The sidebar's bottom bar has a gear at its left, before the wordmark, in `ink-2` like the "+". It has a `wash` fill on hover and while settings show.
+- The sidebar's bottom bar has a gear at its left in `ink-2`, like the "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
 
