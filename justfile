@@ -102,6 +102,10 @@ clean-stale *ARGS:
 chrome *ARGS: seed
     cargo run -p tandem-ui-mac --example chrome -- {{ARGS}}
 
+# Draw the browser chrome to a PNG without showing a window or taking focus. Takes the chrome flags, like --demo command --dark.
+snapshot PATH *ARGS: seed
+    cargo run -q -p tandem-ui-mac --example chrome -- --snapshot {{PATH}} {{ARGS}}
+
 # Check the CEF engine and shell with CEF linked. Downloads CEF on first run. Needs cmake and ninja.
 check-cef: seed
     cargo clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets -- -D warnings

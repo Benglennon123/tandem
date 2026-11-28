@@ -7,8 +7,8 @@
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space` or `agent`. `--dark` and `--light` force an appearance.
-//! `--snapshot <path>` writes the window to a PNG and quits, without needing
-//! screen recording permission.
+//! `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
@@ -46,7 +46,12 @@ fn main() -> anyhow::Result<()> {
 
     let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    // A snapshot never goes on screen: no Dock icon, no focus, no window shown.
+    app.setActivationPolicy(if snapshot_path.is_some() {
+        NSApplicationActivationPolicy::Prohibited
+    } else {
+        NSApplicationActivationPolicy::Regular
+    });
 
     let mut browser = demo_browser().context("could not build the demo tabs")?;
     if demo.as_deref() == Some("agent") {
@@ -58,9 +63,11 @@ fn main() -> anyhow::Result<()> {
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);
-    chrome.show();
-    #[allow(deprecated)]
-    app.activateIgnoringOtherApps(true);
+    if snapshot_path.is_none() {
+        chrome.show();
+        #[allow(deprecated)]
+        app.activateIgnoringOtherApps(true);
+    }
 
     match demo.as_deref() {
         Some("compact") => chrome.perform(Command::ToggleCompact),
@@ -84,6 +91,8 @@ fn main() -> anyhow::Result<()> {
 
     if let Some(path) = snapshot_path {
         let window = chrome.window().context("the chrome has no window")?;
+        // Let deferred layout, appearance changes and animations settle first.
+        settle(std::time::Duration::from_millis(600));
         snapshot(&window, &path)?;
         tracing::info!(%path, "snapshot written");
         return Ok(());
@@ -92,6 +101,13 @@ fn main() -> anyhow::Result<()> {
     app.run();
     drop(chrome);
     return Ok(());
+
+    // Runs the main run loop for a while, so queued work and animations finish.
+    fn settle(time: std::time::Duration) {
+        use objc2_foundation::{NSDate, NSRunLoop};
+        let until = NSDate::dateWithTimeIntervalSinceNow(time.as_secs_f64());
+        NSRunLoop::currentRunLoop().runUntilDate(&until);
+    }
 
     // Draws the window's content into a PNG. AppKit marks these calls unsafe.
     #[allow(unsafe_code)]
