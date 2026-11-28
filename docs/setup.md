@@ -70,6 +70,8 @@ The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it
 
 `just dmg --debug` packages a debug build, to check the packaging without waiting for a release build.
 
+The main app's Info.plist carries a usage string for each device a site can ask for: Bluetooth, camera, microphone, audio capture and location. macOS kills an app that reaches one of these without its string, so a new device permission needs a key in `scripts/bundle-shell-macos.sh`. Check the built app with `/usr/libexec/PlistBuddy -c Print target/bundle/dmg-app/tandem-shell.app/Contents/Info.plist`.
+
 ## Connect an agent
 
 ```sh

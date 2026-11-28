@@ -90,8 +90,12 @@ write_plist() {
 BROWSER
 )"
     # macOS shows these when a site you allowed first uses the device. Without them
-    # the system refuses access outright.
-    usage="  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
+    # the system refuses access, and for Bluetooth it kills the app: Google sign-in
+    # reaches for a phone or security key over Bluetooth. Only the main app needs
+    # them, since macOS checks the app that owns the helpers. CEF links nothing for
+    # contacts, photos or speech, and screen capture and local network need no key.
+    usage="  <key>NSBluetoothAlwaysUsageDescription</key><string>A site you allow can use a nearby security key or phone to sign you in.</string>
+  <key>NSCameraUsageDescription</key><string>A site you allow can use your camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>A site you allow can use your microphone.</string>
   <key>NSAudioCaptureUsageDescription</key><string>A site you allow can capture audio while you share your screen.</string>
   <key>NSLocationUsageDescription</key><string>A site you allow can know your location.</string>
