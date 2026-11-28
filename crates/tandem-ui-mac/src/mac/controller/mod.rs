@@ -65,6 +65,7 @@ mod link_hover;
 mod multi;
 mod pill;
 mod pinned_marker;
+mod pointer;
 mod profiles;
 mod recent;
 mod rows;

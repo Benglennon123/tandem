@@ -9,7 +9,9 @@
 //! Both are flipped, so frames use the model's top-left origin.
 
 mod event_view;
+mod hit;
 mod surface;
 
 pub(crate) use self::event_view::{EventView, Handler, Pointer, ScrollPhase, Source, ViewEvent};
+pub(crate) use self::hit::answer as hit_answer;
 pub(crate) use self::surface::{Fill, Outline, Surface};
