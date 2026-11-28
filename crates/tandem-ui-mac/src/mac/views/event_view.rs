@@ -92,6 +92,8 @@ pub(crate) enum ViewEvent {
     },
     /// The view changed size.
     Resized,
+    /// The view switched between light and dark.
+    Appearance,
 }
 
 /// Receives events. Returns true if it handled the event.
@@ -214,6 +216,14 @@ define_class!(
             if !handled {
                 // SAFETY: passes the event on to NSView's own scrollWheel:.
                 let () = unsafe { msg_send![super(self), scrollWheel: event] };
+            }
+        }
+
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            // Only once the view is in a window: before then nothing is drawn.
+            if self.window().is_some() {
+                self.emit(ViewEvent::Appearance);
             }
         }
 

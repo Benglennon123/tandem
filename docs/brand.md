@@ -183,6 +183,7 @@ Tab handling is yours, so it stays in ink.
 | `essential-min` | 44 pt | Narrowest Essentials tile. Tiles are square and grow to fill their row |
 | `essential-icon` | 20 pt | The favicon in an Essentials tile |
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
+| `icon-plate` | `ink`, radius 5 on the 20 pt icon, icon at 70 percent | Behind a site icon that reads on neither appearance's tile any other way |
 | `folder-indent` | 16 pt | How far tabs in a folder sit in from loose pinned tabs |
 
 - The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
@@ -208,6 +209,9 @@ Tab handling is yours, so it stays in ink.
 - The grid holds still while spaces slide. Only the pages under it move.
 - A tile at rest sits on `tile-rest`. Hover fills it with `wash` and shows the page title as a tooltip. The active tile gets `wash` and a 1 pt `ink` outline. Tiles are yours, so never the accent.
 - A tile that left its pinned page shows the return arrow in `ink-3` in its top right corner.
+- Every tile icon reads on `tile-rest`, in Paper and in Ink. An icon reads when at least 40 percent of it stands 2:1 or more off the tile, or when it fills its square with its own background. When it does not, the tile tries, in order: the site's icon for this appearance, such as its dark mode icon; the icon as a one-color glyph in `ink`; the icon on an `icon-plate`. A blank icon shows the letter. Never the accent.
+- When two tiles would show the same icon, both show letters instead, taken from the page title, so they read apart.
+- Icons are fitted again the moment the appearance switches.
 - Menu copy: "Add to Essentials", "Remove from Essentials". Over the grid, the drop line stands upright between tiles.
 
 ### Folders

@@ -1,7 +1,13 @@
 //! Icon links in a page's HTML head, and which to try first.
 //!
 //! This is a light scan of `<link>` tags, not a full HTML parse. It only needs
-//! `rel`, `href`, `sizes` and `type`, and it stops at the end of the head.
+//! `rel`, `href`, `sizes`, `type`, `media` and `data-base-href`, and it stops at
+//! the end of the head.
+//!
+//! An icon declared for `(prefers-color-scheme: dark)` is the site's dark mode
+//! icon. GitHub names its dark icon by convention instead: a link with
+//! `data-base-href` has a sibling at `<base>-dark.png`, which its own script
+//! swaps in on dark pages. That sibling is offered as a dark icon too.
 
 use url::Url;
 
@@ -23,6 +29,47 @@ pub struct IconLink {
     pub touch: bool,
     /// True for SVG icons, which the chrome does not draw.
     pub svg: bool,
+    /// The appearance it is declared for.
+    pub scheme: Scheme,
+}
+
+/// The appearance an icon is meant for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    /// Either.
+    Any,
+    /// Light pages, from `media="(prefers-color-scheme: light)"`.
+    Light,
+    /// Dark pages, from `media="(prefers-color-scheme: dark)"`.
+    Dark,
+}
+
+impl Scheme {
+    /// The scheme a `media` attribute names. `Any` when it names none.
+    #[must_use]
+    pub fn of_media(media: &str) -> Self {
+        let media = media.to_ascii_lowercase();
+        let Some(at) = media.find("prefers-color-scheme") else {
+            return Self::Any;
+        };
+        let value = media[at..].split([')', ',']).next().unwrap_or_default();
+        if value.contains("dark") {
+            Self::Dark
+        } else if value.contains("light") {
+            Self::Light
+        } else {
+            Self::Any
+        }
+    }
+}
+
+/// An icon URL to try, and the appearance it is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    /// Absolute http or https URL.
+    pub url: Url,
+    /// The appearance it is declared for.
+    pub scheme: Scheme,
 }
 
 /// Icons declared in `html`'s head, in page order, resolved against `page`.
@@ -60,21 +107,38 @@ pub fn icon_links(html: &str, page: &Url) -> Vec<IconLink> {
         let kind = attr(tag, "type").unwrap_or_default().to_ascii_lowercase();
         let svg = kind.contains("svg") || url.path().to_ascii_lowercase().ends_with(".svg");
         let size = attr(tag, "sizes").and_then(largest_size);
+        let size = size.or(touch.then_some(TOUCH_ICON_PX));
+        let scheme = attr(tag, "media").map_or(Scheme::Any, Scheme::of_media);
+        let dark_sibling = attr(tag, "data-base-href")
+            .and_then(|base| page.join(&format!("{}-dark.png", base.trim())).ok())
+            .filter(|u| matches!(u.scheme(), "http" | "https"));
         links.push(IconLink {
-            size: size.or(touch.then_some(TOUCH_ICON_PX)),
+            size,
             url,
             touch,
             svg,
+            scheme,
         });
+        if let Some(url) = dark_sibling
+            && !links.iter().any(|l| l.url == url)
+        {
+            links.push(IconLink {
+                url,
+                size,
+                touch,
+                svg: false,
+                scheme: Scheme::Dark,
+            });
+        }
     }
     links
 }
 
-/// URLs to try for a site icon, best first: declared icons ranked by how sharp
-/// they will look at `target` pixels, then `/favicon.ico` on the page's origin.
-/// SVG icons are left out.
+/// Icons to try for a site, best first: declared icons ranked by how sharp they
+/// will look at `target` pixels, then `/favicon.ico` on the page's origin. SVG
+/// icons are left out.
 #[must_use]
-pub fn ranked(links: &[IconLink], page: &Url, target: u32) -> Vec<Url> {
+pub fn ranked(links: &[IconLink], page: &Url, target: u32) -> Vec<Candidate> {
     let mut drawable: Vec<&IconLink> = links.iter().filter(|l| !l.svg).collect();
     // Big enough comes first, smallest of those. Then icons of unknown size. Then
     // smaller ones, largest first. The sort is stable, so page order breaks ties.
@@ -83,13 +147,27 @@ pub fn ranked(links: &[IconLink], page: &Url, target: u32) -> Vec<Url> {
         None => (1, 0),
         Some(s) => (2, target - s),
     });
-    let mut urls: Vec<Url> = drawable.into_iter().map(|l| l.url.clone()).collect();
-    if let Ok(ico) = page.join("/favicon.ico")
-        && !urls.contains(&ico)
-    {
-        urls.push(ico);
+    let mut out: Vec<Candidate> = drawable
+        .into_iter()
+        .map(|l| Candidate {
+            url: l.url.clone(),
+            scheme: l.scheme,
+        })
+        .collect();
+    if let Ok(ico) = page.join("/favicon.ico") {
+        push_any(&mut out, ico);
     }
-    urls
+    out
+}
+
+/// Adds `url` for either appearance, unless it is already there.
+pub fn push_any(candidates: &mut Vec<Candidate>, url: Url) {
+    if !candidates.iter().any(|c| c.url == url) {
+        candidates.push(Candidate {
+            url,
+            scheme: Scheme::Any,
+        });
+    }
 }
 
 /// Largest side in a `sizes` value such as `16x16 32x32`. `None` for `any`.
@@ -149,8 +227,8 @@ mod tests {
         Url::parse(s).unwrap()
     }
 
-    fn strings(urls: &[Url]) -> Vec<&str> {
-        urls.iter().map(Url::as_str).collect()
+    fn strings(candidates: &[Candidate]) -> Vec<&str> {
+        candidates.iter().map(|c| c.url.as_str()).collect()
     }
 
     #[test]
@@ -225,6 +303,46 @@ mod tests {
         let html = r#"<link rel=icon href="data:image/png;base64,AAAA">
             <link data-rel="icon" rel="preload" href="/x.png">"#;
         assert!(icon_links(html, &page("https://a.test/")).is_empty());
+    }
+
+    #[test]
+    fn dark_mode_icons_are_marked() {
+        let html = r#"<link rel=icon href=/light.png media="(prefers-color-scheme: light)">
+            <link rel=icon href=/dark.png media="(prefers-color-scheme:dark)">
+            <link rel=icon href=/any.png media="screen">"#;
+        let base = page("https://a.test/");
+        let schemes: Vec<Scheme> = ranked(&icon_links(html, &base), &base, TARGET_PX)
+            .iter()
+            .map(|c| c.scheme)
+            .collect();
+        assert_eq!(
+            schemes,
+            [Scheme::Light, Scheme::Dark, Scheme::Any, Scheme::Any]
+        );
+    }
+
+    #[test]
+    fn a_base_href_offers_its_dark_sibling() {
+        // GitHub's head, as served.
+        let html = r#"<link rel="alternate icon" class="js-site-favicon" type="image/png" href="https://github.githubassets.com/favicons/favicon.png">
+            <link rel="icon" class="js-site-favicon" type="image/svg+xml" href="https://github.githubassets.com/favicons/favicon.svg" data-base-href="https://github.githubassets.com/favicons/favicon">"#;
+        let base = page("https://github.com/");
+        let got = ranked(&icon_links(html, &base), &base, TARGET_PX);
+        let pairs: Vec<(&str, Scheme)> = got.iter().map(|c| (c.url.as_str(), c.scheme)).collect();
+        assert_eq!(
+            pairs,
+            [
+                (
+                    "https://github.githubassets.com/favicons/favicon.png",
+                    Scheme::Any
+                ),
+                (
+                    "https://github.githubassets.com/favicons/favicon-dark.png",
+                    Scheme::Dark
+                ),
+                ("https://github.com/favicon.ico", Scheme::Any),
+            ]
+        );
     }
 
     #[test]
