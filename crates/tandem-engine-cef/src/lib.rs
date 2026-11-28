@@ -62,6 +62,7 @@ pub mod private;
 pub mod profile;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
+pub(crate) mod quit;
 #[cfg(feature = "cef")]
 mod renderer_ping;
 pub(crate) mod requests;
