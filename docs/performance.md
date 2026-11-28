@@ -25,6 +25,46 @@ Every scroll event passes through the browser process's main thread on its way t
 
 One `what=scroll` line per gesture logs at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow scroll event`.
 
+### Budgets
+
+Timings in logs only show a slowdown to someone reading them. The perf tests in `crates/tandem-ui-mac/tests/perf/` fail `cargo test` when work the human waits on gets slower than its budget. They cover pure model code, so they need no window, network or CEF:
+
+- History reads for the command bar over 100,000 seeded pages: frecency candidates and the history view search.
+- Typing into the command bar and history rows arriving, over 200 open tabs and that history.
+- The fuzzy matcher on more rows than the bar ever matches at once.
+- Sidebar layout, the row diff and hit testing, with 200 tabs in 5 spaces.
+- Session capture and compare after a render, and restore at launch, with 200 tabs.
+- Fitting a site icon to its Essentials tile.
+
+Each case runs once to warm up, then five times, and keeps the fastest run. Cases in the binary take turns, so one never times another. Budgets are four to ten times the debug build's numbers below, or a few milliseconds for cases that take microseconds, so a busy Mac or a CI runner does not fail them. A blown budget is a regression to look at, not noise to retry. The whole set takes 2 to 5 seconds.
+
+History is seeded with `HistoryStore::seed_synthetic`, behind tandem-history's `fixtures` feature, which only dev builds turn on. It makes the rows in one SQL statement. Importing the same 100,000 pages one by one took 8 seconds.
+
+`just perf` runs the set alone and prints each case's best time. To change a budget, run it a few times, take the worst best, and keep the budget several times above it. Record the new numbers here.
+
+Measured in a debug build on an Apple silicon MacBook, November 2026, with the machine heavily loaded by other builds. Each number is the range of the best run over three runs of the set.
+
+| Case | Measured | Budget |
+| --- | --- | --- |
+| History candidates, typed query | 14 to 15 ms | 150 ms |
+| History candidates, empty query | 10 to 39 ms | 150 ms |
+| History view search | 1.0 to 1.2 ms | 25 ms |
+| Command bar, typing 11 keys | 55 to 131 ms | 600 ms |
+| Command bar, history rows arrive | 5.2 ms | 40 ms |
+| Fuzzy match, 5000 URLs | 16 to 18 ms | 150 ms |
+| Sidebar layout, 200 tabs in 5 spaces | 0.05 ms | 5 ms |
+| Sidebar row diff, 200 tabs in 5 spaces | 0.43 ms | 8 ms |
+| Sidebar hit test, 1000 pointer moves | 0.38 to 0.44 ms | 8 ms |
+| Session capture and compare, 200 tabs | 0.14 ms | 5 ms |
+| Session restore, 200 tabs | 0.82 to 0.90 ms | 15 ms |
+| Favicon fit, 32 px icon | 0.90 to 0.97 ms | 10 ms |
+| Favicon fit, 64 px glyph tinted | 4.5 ms | 40 ms |
+| Favicon fit, tile with 3 candidates | 6.4 ms | 50 ms |
+
+A release build is many times faster. The budgets are for the debug build `just ci` runs.
+
+The sidebar row diff test runs `layout_space` for every space and the same keyed diff the AppKit layer runs on its row views. The views themselves are not created, so the real `sidebar sync` also pays for AppKit. Its log line still covers that.
+
 ### Chromium switches
 
 `TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default.
@@ -118,6 +158,7 @@ Audit of November 2026.
 - Favicons were already decoded once per change. Unchanged.
 - Small writes still on the main thread, rare and tiny: zoom levels and `settings.json` when the human changes a setting.
 - Command bar history lookups are out of scope here. They are being reworked separately.
+- The command bar's fuzzy matcher built its whole scoring table for every row, even rows that could never match, and lowercased each character through the Unicode tables. It now rejects a row that does not hold the pattern in one pass first, uses flat tables and folds ASCII directly. Scores are unchanged. In a debug build, typing 11 keys over 200 tabs and a 100,000 page history went from 640 to 740 ms to 55 to 131 ms, and matching 5000 URLs from 340 to 450 ms to 16 to 18 ms.
 
 ### Tab switching
 

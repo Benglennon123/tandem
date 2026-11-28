@@ -1,0 +1,53 @@
+# Smoke test
+
+A 10 minute check of a new build on real sites, before you dogfood it. It covers what the tests cannot reach: real sign-ins, system dialogs, media, Chromium's own prompts and a relaunch.
+
+Agents never run this. They build, then ask the human to run it, or the items a change touches.
+
+## Before you start
+
+- Install or open the new build. Use your everyday profile, since sign-ins and the session are part of the check.
+- Open Console.app on the side, or run the build from a terminal with `RUST_LOG=info`, so a crash or a `slow frame` shows.
+- Note your open tabs and spaces. The last item checks they come back.
+- If an item fails, write down the URL, what you did and what you saw. Carry on with the rest.
+
+## Sign-in
+
+1. **Google sign-in.** Go to `https://accounts.google.com` and sign in. Correct: the account page loads signed in, and it is still signed in after a reload.
+2. **OAuth popup.** Go to `https://www.figma.com/login` and choose Continue with Google. Correct: a small native window opens above the tab ([ADR 0006](adr/0006-script-popups-in-native-windows.md)). Pick the account. The popup closes on its own and the tab is signed in. No blank tab is left behind.
+3. **Sign in with Apple.** Go to `https://www.dropbox.com/login` and choose Continue with Apple. Correct: Apple's sign-in opens in a popup or the tab, accepts your Apple Account and returns to Dropbox signed in. Sign out after.
+4. **Passkey.** Go to `https://webauthn.io`, enter a test name, register, then authenticate. Correct: the macOS passkey sheet appears both times, and the page reports success. In a build without the passkey entitlement, the page reports that passkeys are not available, with no hang.
+
+## Media
+
+5. **YouTube.** Play any video on `https://www.youtube.com`. Correct: sound and picture start, and the tab shows its speaker. Press `f`. The video fills the screen. Press Esc. It returns to the tab at the same place in the video.
+6. **Camera and mic.** Go to `https://meet.jit.si`, start a meeting with any name. Correct: a prompt over the tab names the site and asks for the camera and microphone. Allow. Your camera shows and the mic meter moves. Leave the meeting. The camera light goes off.
+
+## Prompts
+
+7. **Location.** Go to `https://browserleaks.com/geo`. Correct: a prompt asks for your location. Allow. The page shows a position near you. Reload. It does not ask again.
+8. **Notifications.** Go to `https://www.bennish.net/web-notifications.html`, ask for permission and send one. Correct: a prompt asks first. After you allow, a macOS notification appears.
+9. **Cookie banner.** Go to `https://www.lemonde.fr`. Correct: the consent banner draws over the page and its buttons work. After you accept, it stays gone on reload.
+
+## Files
+
+10. **Upload.** Go to `https://squoosh.app` and choose Select an image. Correct: the macOS open panel appears. Pick a picture. Squoosh shows it.
+11. **Paste an image.** Copy a picture to the clipboard, for example with Cmd+Ctrl+Shift+4. Go to `https://squoosh.app` and press Cmd+V. Correct: Squoosh opens the pasted picture.
+12. **Download.** Go to `https://proof.ovh.net/files/10Mb.dat`. Correct: no dialog. The shelf at the bottom of the sidebar shows progress, then the file. Show in Finder finds it in Downloads.
+13. **PDF.** Go to `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf`. Correct: the PDF shows in the tab, not as a download. It scrolls and zooms.
+
+## Page tools
+
+14. **Print.** Open `https://en.wikipedia.org/wiki/Bicycle` and press Cmd+P. Correct: the macOS print dialog appears with a preview of the page. Cancel closes it and the page is unchanged.
+15. **Find in page.** On the same page, press Cmd+F and type `wheel`. Correct: matches highlight and the count shows. Return moves to the next match. Esc closes find.
+16. **Zoom.** Still there, press Cmd+= twice, then Cmd+-. Correct: the page grows, then shrinks one step. Open another Wikipedia page. It has the same zoom. Press Cmd+0 to reset.
+
+## Recovery
+
+17. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
+18. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. Sign-ins from the first items still hold.
+
+## After
+
+- Report each failure with its number, the URL and what you saw.
+- Reset what you changed: sign out of test sites if you like, reset zoom, and delete the test download.
