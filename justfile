@@ -87,8 +87,8 @@ connect CLIENT:
     target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp setup {{CLIENT}}
 
 # TANDEM_DEV_SHARED=1 uses your everyday profile instead of this checkout's own.
-# Build the shell bundle and open it on a URL, beside any other tandem.
-shell URL="https://example.com":
+# Build the shell bundle and open it beside any other tandem, on a URL if given.
+shell URL="":
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/dev-env.sh
@@ -99,6 +99,8 @@ shell URL="https://example.com":
       if [[ -n "${!var:-}" ]]; then envs+=(--env "$var=${!var}"); fi
     done
     log="${TANDEM_DEV_DIR:-$PWD/target}/shell.log"
+    args=()
+    if [[ -n "{{URL}}" ]]; then args=(--args "{{URL}}"); fi
     open -n ${envs[@]+"${envs[@]}"} --stdout "$log" --stderr "$log" \
-      target/bundle/tandem-shell.app --args "{{URL}}"
+      target/bundle/tandem-shell.app ${args[@]+"${args[@]}"}
     echo "opened ${TANDEM_APP_NAME:-tandem-shell}. Log: $log" >&2

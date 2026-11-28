@@ -36,6 +36,8 @@
 //! - `appearance`: theme, accent and agent activity from the settings.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
+//! - `welcome`: the first-run welcome over the whole window. The model is
+//!   `model::welcome`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -80,6 +82,7 @@ mod tray;
 mod ui;
 mod unload;
 mod updates;
+mod welcome;
 
 pub(crate) use self::class::ChromeController;
 use self::class::*;
@@ -92,6 +95,7 @@ use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
 use self::ui::*;
+pub use self::welcome::WelcomeHost;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -183,6 +187,8 @@ pub(crate) struct State {
     hover_pill: link_hover::HoverPill,
     /// How site icons find their way back to this window.
     site_icons: site_icons::SiteIconLink,
+    /// The first-run welcome, while it covers the window.
+    welcome: welcome::WelcomeOverlay,
     ui: Ui,
 }
 
@@ -369,12 +375,13 @@ impl State {
         };
 
         let bounds = self.ui.root.bounds().size;
-        let chrome = layout::chrome_layout(
+        let mut chrome = layout::chrome_layout(
             bounds.width,
             bounds.height,
             &self.sidebar,
             self.window_fullscreen(),
         );
+        self.welcome_lights(&mut chrome);
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
