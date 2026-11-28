@@ -71,6 +71,7 @@ pub mod runtime;
 pub(crate) mod scroll_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod scroll_watch;
+pub(crate) mod shutdown_watch;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;
