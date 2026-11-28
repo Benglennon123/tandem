@@ -28,3 +28,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0020](0020-settings-open-in-the-page.md) | Settings open in the page | Accepted |
 | [0021](0021-telemetry-you-can-read-and-turn-off.md) | Telemetry you can read and turn off | Proposed |
 | [0022](0022-code-mode-next-to-mcp-tools.md) | Code mode next to the MCP tools | Proposed |
+| [0023](0023-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |

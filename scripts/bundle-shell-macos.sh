@@ -7,6 +7,11 @@
 #   tandem-shell.app/Contents/Resources/Assets.car      the app icon, light and dark
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
+#   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
+#
+# TANDEM_UPDATES=1 makes a build that updates itself (ADR 0023). It embeds Sparkle and
+# writes the feed and signing key into Info.plist. It needs TANDEM_SITE_URL and the
+# public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #
 # Usage: scripts/bundle-shell-macos.sh [--release] [output-dir]
 # Needs CEF_PATH. cef-dll-sys downloads CEF there on the first build.
@@ -30,6 +35,20 @@ bundle_id="${TANDEM_BUNDLE_ID:-com.tandem.shell}"
 display_name="${TANDEM_APP_NAME:-tandem}"
 icon_name="${TANDEM_APP_ICON:-AppIcon}"
 version="${TANDEM_VERSION:-0.0.0}"
+# Sparkle compares CFBundleVersion, so it must rise with every release. The commit
+# count on main does.
+build="${TANDEM_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
+
+sparkle_dir=""
+if [[ "${TANDEM_UPDATES:-}" == 1 ]]; then
+  : "${TANDEM_SITE_URL:?set TANDEM_SITE_URL to the site, such as https://example.com}"
+  key_file="apps/tandem-shell/sparkle-public-key"
+  if [[ ! -s "$key_file" ]]; then
+    echo "no $key_file. Run just update-keys once to make the signing key." >&2
+    exit 1
+  fi
+  sparkle_dir="$(scripts/sparkle.sh)"
+fi
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
@@ -66,11 +85,22 @@ write_app_plist() {
     -e "s|@EXECUTABLE@|$(esc "$name")|g" \
     -e "s|@BUNDLE_ID@|$(esc "$bundle_id")|g" \
     -e "s|@VERSION@|$(esc "$version")|g" \
+    -e "s|@BUILD@|$(esc "$build")|g" \
     -e "s|@ICON_NAME@|$(esc "$icon_name")|g" \
     apps/tandem-shell/bundle/Info.plist > "$1"
   if grep -q '@[A-Z_]*@' "$1"; then
     echo "unfilled placeholder in $1" >&2
     exit 1
+  fi
+  if [[ -n "$sparkle_dir" ]]; then
+    # Checks once a day, downloads in the background and installs on quit. The human's
+    # setting can turn the checks off. See crates/tandem-ui-mac/src/mac/updater.rs.
+    local plist=/usr/libexec/PlistBuddy
+    "$plist" -c "Add :SUFeedURL string ${TANDEM_SITE_URL%/}/appcast.xml" "$1"
+    "$plist" -c "Add :SUPublicEDKey string $(tr -d '[:space:]' < "$key_file")" "$1"
+    "$plist" -c "Add :SUEnableAutomaticChecks bool true" "$1"
+    "$plist" -c "Add :SUAllowsAutomaticUpdates bool true" "$1"
+    "$plist" -c "Add :SUAutomaticallyUpdate bool true" "$1"
   fi
 }
 
@@ -89,7 +119,7 @@ write_helper_plist() {
   <key>CFBundleName</key><string>$2</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build</string>
   <key>LSEnvironment</key><dict><key>MallocNanoZone</key><string>0</string></dict>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -121,6 +151,10 @@ fi
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 clone -R "$framework" "$app/Contents/Frameworks/"
+if [[ -n "$sparkle_dir" ]]; then
+  # ditto keeps the framework's symlinks, which its signature covers.
+  ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+fi
 
 # CEF looks for these exact names next to the framework.
 for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
