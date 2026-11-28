@@ -75,19 +75,11 @@ pub(crate) enum Fill {
     Scrim,
     /// One agent accent, whichever is chosen. For the accent picker's previews.
     Swatch(Accent),
-    /// One circle of the brand mark, always in ink.
-    Mark {
-        /// Filled, or drawn as a ring.
-        solid: bool,
-    },
 }
 
 /// Opacity of `wash` on a row the pointer is over but that is not selected,
 /// so hover reads lighter than selection.
 const HOVER_WASH: f64 = 0.6;
-
-/// Width of the ring in the brand mark.
-const MARK_RING: f64 = 1.5;
 
 impl Fill {
     /// The token and opacity this fill paints, or `None` for nothing.
@@ -95,7 +87,6 @@ impl Fill {
         match self {
             Self::Clear
             | Self::Swatch(_)
-            | Self::Mark { solid: false }
             | Self::Row {
                 selected: false,
                 hovered: false,
@@ -119,9 +110,7 @@ impl Fill {
             Self::Tile { .. } => Some((Color::Wash, TILE_REST)),
             Self::Row { hovered: true, .. } => Some((Color::Wash, HOVER_WASH)),
             Self::Badge | Self::Separator => Some((Color::Rule, 1.0)),
-            Self::Dot { active: true } | Self::AgentBadge | Self::Mark { solid: true } => {
-                Some((Color::Ink, 1.0))
-            }
+            Self::Dot { active: true } | Self::AgentBadge => Some((Color::Ink, 1.0)),
             Self::Dot { active: false } => Some((Color::Ink3, 1.0)),
             Self::Status(color) => Some((color, 1.0)),
         }
@@ -313,12 +302,7 @@ impl Surface {
         layer.setCornerRadius(self.ivars().radius.get());
 
         let floating = self.ivars().shadow.get();
-        let border = if let Fill::Mark { solid: false } = fill {
-            Some(Outline {
-                color: Color::Ink,
-                width: MARK_RING,
-            })
-        } else if let Some(outline) = self.ivars().outline.get() {
+        let border = if let Some(outline) = self.ivars().outline.get() {
             Some(outline)
         } else if floating && dark {
             // Ink has no shadows. A hairline lifts floating surfaces instead.
