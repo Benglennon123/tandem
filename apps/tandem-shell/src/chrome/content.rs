@@ -130,6 +130,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
+                PageEvent::Glance(url) => chrome.open_glance(tab, &url),
                 PageEvent::Download(report) => {
                     chrome.download_changed(Some(tab), update_of(report))
                 }

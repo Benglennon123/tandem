@@ -22,3 +22,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0014](0014-browsers-arrive-after-their-tab.md) | Browsers arrive after their tab | Proposed |
 | [0015](0015-imports-land-in-history.md) | Imports land in history | Proposed |
 | [0016](0016-dev-build-icon-and-dmg-packaging.md) | Dev builds have their own icon, releases ship as a disk image | Accepted |
+| [0017](0017-shift-click-opens-a-glance.md) | Shift-click opens a Glance | Proposed |

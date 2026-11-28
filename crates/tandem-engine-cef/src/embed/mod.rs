@@ -53,6 +53,8 @@ pub enum PageEvent {
     /// The page asked for a new tab, such as a `target=_blank` link. Script popups
     /// open in their own window instead. See [`crate::popup`].
     OpenTab(String),
+    /// The human Shift-clicked a link. The chrome previews it in a Glance over the page.
+    Glance(String),
     /// The human asked to search the web for this text, from the context menu.
     Search(String),
     /// A download from this page started, moved on or ended.

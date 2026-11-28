@@ -28,6 +28,8 @@ pub(crate) enum Source {
     Pill,
     /// The downloads shelf at the bottom of the sidebar.
     Downloads,
+    /// The scrim behind a Glance, which dismisses it.
+    Glance,
 }
 
 /// Kind of pointer event.
