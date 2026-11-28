@@ -1,124 +1,165 @@
-//! The first-run welcome window: import, Essentials, search and default browser.
+//! The first-run welcome: import, Essentials, search and default browser, full
+//! bleed inside the browser window.
 //!
-//! The steps and their words are `model::welcome`. Import, search and the default
-//! browser reuse the settings sections, sharing the settings window's [`Prefs`], so
-//! a choice made here shows in Settings too. The Essentials step is its own picker.
+//! The steps, their words, the layout and the motion are `model::welcome`. Import,
+//! search and the default browser reuse the settings sections, sharing the settings
+//! window's [`Prefs`], so a choice made here shows in Settings too. The Essentials
+//! step is its own picker. `mac::controller::welcome` hosts the view in the window.
 //!
 //! [`Prefs`]: super::Prefs
 
 mod essentials;
+mod stage;
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
+use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSTextField, NSView, NSWindow};
+use objc2_app_kit::{NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, WIDTH, build_window, place_text};
-use crate::mac::style::{label, set_text};
-use crate::model::welcome::WelcomeStep;
-use crate::tokens::{Color, Face, space, text};
+use self::stage::{ButtonViews, Stage, StageButton, StageEvent};
+use super::{Cx, Flipped, Section};
+use crate::mac::WelcomeHost;
+use crate::mac::style::{animate, animate_eased, color, font, ns_rect, reduce_motion, set_text};
+use crate::mac::views::{Fill, Surface};
+use crate::model::layout::Rect;
+use crate::model::welcome::{
+    PROGRESS_HEIGHT, SKIP_LABEL, Transition, WelcomeFlow, WelcomeHeights, WelcomeLayout,
+    WelcomeStep,
+};
+use crate::tokens::motion::Ease;
+use crate::tokens::{Color, Face, TypeStyle, Weight, space, text};
 
-/// The window never gets shorter than this, so steps do not jump in size.
-const MIN_HEIGHT: f64 = 460.0;
-
-/// Pages to add as Essentials, as URL and title.
-pub type EssentialPages = Vec<(String, String)>;
-
-/// What the welcome needs from the app.
-pub struct WelcomeHooks {
-    /// The URLs of the Essentials the human has now, so they are not suggested.
-    pub essentials: Box<dyn Fn() -> Vec<String>>,
-    /// Adds Essentials, as URL and title, to the window the human uses.
-    pub add_essentials: Box<dyn Fn(EssentialPages)>,
-}
-
-/// The welcome window.
+/// The welcome, while it covers a browser window.
 pub(super) struct Welcome {
-    /// Holds the targets of the buttons, which hold them only weakly.
+    /// Holds the targets of the sections' controls, which hold them only weakly.
     _cx: Rc<Cx>,
-    window: Retained<NSWindow>,
-    root: Retained<Flipped>,
-    step: Cell<WelcomeStep>,
+    host: WelcomeHost,
+    stage: Retained<Stage>,
+    /// Everything that changes with the step. It fades and slides as one.
+    content: Retained<Flipped>,
+    flow: Cell<WelcomeFlow>,
+    /// Set once the welcome has left the window.
+    done: Cell<bool>,
     progress: Retained<NSTextField>,
+    track: Retained<Surface>,
+    bar: Retained<Surface>,
     title: Retained<NSTextField>,
     subtitle: Retained<NSTextField>,
     import: Rc<dyn Section>,
     essentials: Rc<essentials::EssentialsPicker>,
     search: Rc<dyn Section>,
     default_browser: Rc<dyn Section>,
-    back: Retained<NSButton>,
-    next: Retained<NSButton>,
-    hooks: WelcomeHooks,
+    skip: ButtonViews,
+    back: ButtonViews,
+    next: ButtonViews,
+}
+
+/// A label that wraps, in any face.
+fn paragraph(
+    mtm: MainThreadMarker,
+    style: TypeStyle,
+    face: Face,
+    tint: Color,
+) -> Retained<NSTextField> {
+    let field = NSTextField::wrappingLabelWithString(&NSString::from_str(""), mtm);
+    field.setFont(Some(&font(mtm, style, face)));
+    field.setTextColor(Some(&color(tint)));
+    field.setSelectable(false);
+    field
+}
+
+/// The height `field` needs when wrapped to `width`.
+fn measure(field: &NSTextField, width: f64) -> f64 {
+    field.setPreferredMaxLayoutWidth(width);
+    field.intrinsicContentSize().height.ceil()
 }
 
 impl Welcome {
-    pub(super) fn new(cx: Rc<Cx>, hooks: WelcomeHooks) -> Rc<Self> {
+    pub(super) fn new(cx: Rc<Cx>, host: WelcomeHost) -> Rc<Self> {
         let mtm = cx.mtm;
-        let this = Rc::new_cyclic(|weak: &Weak<Self>| {
-            let (w_back, w_next) = (weak.clone(), weak.clone());
-            let title = label(mtm, "", text::DISPLAY, Face::Display, Color::Ink);
-            let next = cx.button("", move || {
-                if let Some(this) = w_next.upgrade() {
-                    this.go_next();
-                }
-            });
-            next.setKeyEquivalent(&NSString::from_str("\r"));
-            Self {
-                window: build_window(mtm, "Welcome"),
-                root: Flipped::new(mtm),
-                step: Cell::new(WelcomeStep::Hello),
-                progress: cx.label("", text::CAPTION, Color::Ink3),
-                title,
-                subtitle: cx.paragraph("", text::BODY, Color::Ink2),
-                import: super::import::ImportSection::new(&cx),
-                essentials: essentials::EssentialsPicker::new(&cx),
-                search: super::search::SearchSection::new(&cx),
-                default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
-                back: cx.button("Back", move || {
-                    if let Some(this) = w_back.upgrade() {
-                        this.go_back();
-                    }
-                }),
-                next,
-                hooks,
-                _cx: Rc::clone(&cx),
-            }
+        let stage = Stage::new(mtm);
+        let content = Flipped::new(mtm);
+        let track = Surface::new(mtm, Fill::Separator, PROGRESS_HEIGHT / 2.0);
+        let bar = Surface::new(mtm, Fill::Status(Color::Ink), PROGRESS_HEIGHT / 2.0);
+        let subtitle_style = TypeStyle {
+            weight: Weight::Regular,
+            ..text::HEADING
+        };
+        let this = Rc::new(Self {
+            progress: cx.label("", text::CAPTION, Color::Ink2),
+            skip: stage.button(mtm, StageButton::Skip, &stage),
+            back: stage.button(mtm, StageButton::Back, &content),
+            next: stage.button(mtm, StageButton::Next, &content),
+            title: paragraph(mtm, text::HERO, Face::Display, Color::Ink),
+            subtitle: paragraph(mtm, subtitle_style, Face::Ui, Color::Ink2),
+            import: super::import::ImportSection::new(&cx),
+            essentials: essentials::EssentialsPicker::new(&cx),
+            search: super::search::SearchSection::new(&cx),
+            default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
+            flow: Cell::new(WelcomeFlow::new()),
+            done: Cell::new(false),
+            track,
+            bar,
+            content,
+            stage,
+            host,
+            _cx: Rc::clone(&cx),
         });
+        set_text(&this.skip.name, SKIP_LABEL);
+        set_text(&this.back.name, "Back");
+        for view in [&*this.progress as &NSView, &*this.track, &*this.bar] {
+            this.stage.addSubview(view);
+        }
         for view in [
-            &*this.progress as &NSView,
-            &*this.title,
+            &*this.title as &NSView,
             &*this.subtitle,
             this.import.view(),
             this.essentials.view(),
             this.search.view(),
             this.default_browser.view(),
-            &*this.back,
-            &*this.next,
         ] {
-            this.root.addSubview(view);
+            this.content.addSubview(view);
         }
-        this.window.setContentView(Some(&this.root));
+        // Above the progress row's views, below the buttons it already holds.
+        this.stage.addSubview(&this.content);
+        this.stage.addSubview(&this.skip.tile);
+
         let weak = Rc::downgrade(&this);
         cx.set_relayout(move || {
             if let Some(this) = weak.upgrade() {
                 this.layout();
             }
         });
+        let weak: Weak<Self> = Rc::downgrade(&this);
+        this.stage.on_event(move |event| {
+            let Some(this) = weak.upgrade() else { return };
+            match event {
+                StageEvent::Resized => this.layout(),
+                StageEvent::Pressed(StageButton::Next) => this.go_next(),
+                StageEvent::Pressed(StageButton::Back) => this.go_back(),
+                StageEvent::Pressed(StageButton::Skip) => this.skip(),
+            }
+        });
         this
     }
 
-    /// Shows the window on its first step.
+    /// Covers the window, on the first step.
     pub(super) fn show(&self) {
-        self.go_to(WelcomeStep::Hello);
-        self.window.center();
-        self.window.makeKeyAndOrderFront(None);
+        self.set_step(WelcomeStep::Hello);
+        if !self.host.show(&self.stage) {
+            tracing::warn!("no window to show the welcome in");
+        }
+        self.layout();
     }
 
-    /// Closes the window without adding anything.
+    /// Leaves the window without adding anything.
     pub(super) fn close(&self) {
-        self.window.close();
+        if !self.done.replace(true) {
+            self.host.close();
+        }
     }
 
     fn body(&self, step: WelcomeStep) -> Option<&NSView> {
@@ -131,11 +172,11 @@ impl Welcome {
         }
     }
 
-    fn go_to(&self, step: WelcomeStep) {
-        self.step.set(step);
+    /// Shows a step's words and body, with no motion.
+    fn set_step(&self, step: WelcomeStep) {
         match step {
             WelcomeStep::Import => self.import.refresh(),
-            WelcomeStep::Essentials => self.essentials.load((self.hooks.essentials)()),
+            WelcomeStep::Essentials => self.essentials.load(self.host.essential_urls()),
             WelcomeStep::Search => self.search.refresh(),
             WelcomeStep::DefaultBrowser => self.default_browser.refresh(),
             WelcomeStep::Hello => {}
@@ -143,8 +184,8 @@ impl Welcome {
         set_text(&self.progress, &step.progress());
         set_text(&self.title, step.title());
         set_text(&self.subtitle, step.subtitle());
-        self.next.setTitle(&NSString::from_str(step.next_label()));
-        self.back.setHidden(step.back().is_none());
+        set_text(&self.next.name, step.next_label());
+        self.back.tile.setHidden(step.back().is_none());
         for other in WelcomeStep::ALL {
             if let Some(view) = self.body(other) {
                 view.setHidden(other != step);
@@ -153,66 +194,113 @@ impl Welcome {
         self.layout();
     }
 
+    /// Moves to a step. The new step fades in and slides the way the human went,
+    /// starting in this frame. The bar runs to its new length.
+    fn play(&self, transition: Transition) {
+        let motion = transition.motion(reduce_motion());
+        let from_bar = self.bar.frame();
+        self.set_step(transition.to);
+        let to_bar = self.bar.frame();
+        self.bar.setFrame(from_bar);
+        animate_eased(motion.progress, Ease::Out, || self.bar.setFrame(to_bar));
+
+        let rest = self.content.frame();
+        let mut start = rest;
+        start.origin.x += motion.shift;
+        self.content.setFrame(start);
+        self.content.setAlphaValue(0.0);
+        animate(motion.duration, || {
+            self.content.setFrame(rest);
+            self.content.setAlphaValue(1.0);
+        });
+        tracing::debug!(step = ?transition.to, "welcome step");
+    }
+
     fn go_back(&self) {
-        if let Some(step) = self.step.get().back() {
-            self.go_to(step);
+        let mut flow = self.flow.get();
+        let moved = flow.back();
+        self.flow.set(flow);
+        if let Some(transition) = moved {
+            self.play(transition);
         }
     }
 
     fn go_next(&self) {
-        match self.step.get().next() {
-            Some(step) => self.go_to(step),
+        let mut flow = self.flow.get();
+        let moved = flow.forward();
+        self.flow.set(flow);
+        match moved {
+            Some(transition) => self.play(transition),
             None => self.finish(),
         }
     }
 
-    /// Adds the chosen Essentials and closes.
+    /// Adds the chosen Essentials and leaves.
     fn finish(&self) {
+        if self.done.get() {
+            return;
+        }
         let chosen = self.essentials.chosen();
         if !chosen.is_empty() {
-            tracing::info!(count = chosen.len(), "welcome added essentials");
-            (self.hooks.add_essentials)(chosen);
+            let added = self.host.add_essential_pages(&chosen);
+            tracing::info!(added, "welcome added essentials");
         }
-        self.window.close();
+        self.close();
+    }
+
+    fn skip(&self) {
+        tracing::info!(step = ?self.flow.get().step(), "welcome skipped");
+        self.close();
     }
 
     fn layout(&self) {
-        let x = space::S32;
-        let mut y = space::S48;
-        let step = self.step.get();
-        let has_progress = !step.progress().is_empty();
-        self.progress.setHidden(!has_progress);
-        if has_progress {
-            self.progress.setFrame(NSRect::new(
-                NSPoint::new(x, y),
-                NSSize::new(BODY_WIDTH, text::CAPTION.line),
-            ));
-            y += text::CAPTION.line + space::S8;
-        }
-        y += place_text(&self.title, x, y, BODY_WIDTH) + space::S8;
-        y += place_text(&self.subtitle, x, y, BODY_WIDTH) + space::S32;
+        let size = self.stage.bounds().size;
+        let step = self.flow.get().step();
+        let width = WelcomeLayout::new(size.width, size.height, WelcomeHeights::default())
+            .column
+            .width;
+        let heights = WelcomeHeights {
+            title: measure(&self.title, width),
+            subtitle: measure(&self.subtitle, width),
+            body: self.body(step).map_or(0.0, |b| b.frame().size.height),
+            control: crate::model::welcome::BUTTON_HEIGHT,
+        };
+        let l = WelcomeLayout::new(size.width, size.height, heights);
+
+        // The progress row: where you are on the left, Skip on the right.
+        let row = l.top_row;
+        let caption = text::CAPTION.line;
+        self.progress.setHidden(step.progress().is_empty());
+        self.progress.setFrame(ns_rect(Rect::new(
+            row.x,
+            row.y + ((row.height - caption) / 2.0).round(),
+            row.width / 2.0,
+            caption,
+        )));
+        let skip = self.skip.width();
+        // Quiet buttons line their words up with the column's edge.
+        self.skip
+            .place(row.x + row.width - skip + space::S24, row.y, skip);
+        self.track.setFrame(ns_rect(l.track));
+        self.bar.setFrame(ns_rect(l.bar(step.fraction())));
+
+        // The step itself, in a view the size of the stage, so it can slide.
+        self.content
+            .setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+        self.title.setFrame(ns_rect(l.title));
+        self.subtitle.setFrame(ns_rect(l.subtitle));
         if let Some(body) = self.body(step) {
-            let height = body.frame().size.height;
+            let own = body.frame().size;
             body.setFrame(NSRect::new(
-                NSPoint::new(x, y),
-                NSSize::new(BODY_WIDTH, height),
+                NSPoint::new(l.body.x, l.body.y),
+                NSSize::new(own.width, own.height),
             ));
-            y += height + space::S32;
         }
-        let height = (y + CONTROL_HEIGHT + space::S32).max(MIN_HEIGHT);
-        let footer = height - space::S32 - CONTROL_HEIGHT;
-        let next_width = self.next.fittingSize().width.ceil().max(space::S48 * 2.0);
-        self.next.setFrame(NSRect::new(
-            NSPoint::new(WIDTH - space::S32 - next_width, footer),
-            NSSize::new(next_width, CONTROL_HEIGHT),
-        ));
-        let back_width = self.back.fittingSize().width.ceil().max(space::S48 * 2.0);
-        self.back.setFrame(NSRect::new(
-            NSPoint::new(x, footer),
-            NSSize::new(back_width, CONTROL_HEIGHT),
-        ));
-        let size = NSSize::new(WIDTH, height);
-        self.root.setFrameSize(size);
-        self.window.setContentSize(size);
+        let footer = l.footer;
+        let next = self.next.width();
+        self.next
+            .place(footer.x + footer.width - next, footer.y, next);
+        self.back
+            .place(footer.x - space::S24, footer.y, self.back.width());
     }
 }

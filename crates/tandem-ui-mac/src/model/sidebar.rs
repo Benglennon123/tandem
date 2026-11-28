@@ -40,6 +40,16 @@ impl Default for Sidebar {
 }
 
 impl Sidebar {
+    /// The sidebar on a fresh profile: closed, so the first page gets the whole
+    /// window. It peeks from the left edge, and the toggle opens it for good.
+    #[must_use]
+    pub fn first_run() -> Self {
+        Self {
+            mode: SidebarMode::Compact,
+            ..Self::default()
+        }
+    }
+
     /// Current mode.
     #[must_use]
     pub fn mode(&self) -> SidebarMode {
@@ -117,6 +127,17 @@ impl Sidebar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fresh_profile_starts_closed() {
+        let mut s = Sidebar::first_run();
+        assert!(s.is_compact());
+        assert!(!s.is_visible());
+        assert!((s.width() - DEFAULT_WIDTH).abs() < f64::EPSILON);
+        assert!(s.pointer_moved(0.0));
+        s.toggle_compact();
+        assert_eq!(s.mode(), SidebarMode::Expanded);
+    }
 
     #[test]
     fn expanded_never_peeks() {

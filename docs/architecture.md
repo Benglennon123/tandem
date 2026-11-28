@@ -186,11 +186,14 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 
 ## First-run welcome
 
-The first launch opens a welcome window over the browser. `model::welcome` holds its steps, its copy and the Essentials it suggests. The window lives in `mac/settings/welcome/`.
+The first launch opens a welcome that fills the browser window. `model::welcome` holds its steps, its copy, its flow and motion, its layout and the Essentials it suggests. The view lives in `mac/settings/welcome/`. `mac::controller::welcome` hosts it in the window.
 
+- A fresh profile opens the window filling the screen's visible frame, not macOS full screen, with the sidebar closed and no tab. Later launches use the frame AppKit saved, if it is still on a screen. See `model::windows::first_frame`.
 - Steps: a greeting, import, Essentials, search engine, default browser. Import, search and the default browser reuse the settings sections and share the settings window's `Prefs`, so a choice shows in Settings too.
-- Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window the human used last.
-- `settings.welcome.shown` is set when the window opens, so closing it early does not bring it back. The app menu's "Welcome to tandem" opens it again.
+- The welcome covers the sidebar, the page and the command bar. While it shows, the sidebar does not peek and chrome commands and their menu items are off, so Return and Escape reach it. The traffic lights stay.
+- Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window. "Skip setup" and Escape leave without adding any.
+- When it closes on a window with no tabs, the command bar opens.
+- `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back. The app menu's "Welcome to tandem" opens it again over the window the human used last.
 - Titles use the display serif, the only place in the app it appears.
 
 ## Command bar

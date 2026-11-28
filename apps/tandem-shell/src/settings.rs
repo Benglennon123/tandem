@@ -9,9 +9,7 @@ use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
-use tandem_ui_mac::mac::{
-    AppHooks, SettingsWindow, WelcomeHooks, apply_theme, install_app_delegate,
-};
+use tandem_ui_mac::mac::{AppHooks, SettingsWindow, apply_theme, install_app_delegate};
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
 use crate::chrome::with_every_window;
@@ -62,7 +60,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     });
     window.set_import_hook(crate::imports::apply_import);
     if !window.welcome_shown() {
-        window.show_welcome(welcome_hooks());
+        show_welcome(&window);
     }
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
@@ -82,7 +80,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
             show_welcome: Box::new(|| {
                 SETTINGS.with(|s| {
                     if let Some(window) = s.borrow().as_ref() {
-                        window.show_welcome(welcome_hooks());
+                        show_welcome(window);
                     }
                 });
             }),
@@ -90,11 +88,11 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     );
 }
 
-/// What the welcome needs from the app: the Essentials of the window in use.
-fn welcome_hooks() -> WelcomeHooks {
-    WelcomeHooks {
-        essentials: Box::new(crate::chrome::essential_urls),
-        add_essentials: Box::new(|pages| crate::chrome::add_essentials(&pages)),
+/// Shows the welcome over the normal window the human used last.
+fn show_welcome(window: &SettingsWindow) {
+    match crate::chrome::welcome_host() {
+        Some(host) => window.show_welcome(host),
+        None => tracing::warn!("no normal window for the welcome"),
     }
 }
 

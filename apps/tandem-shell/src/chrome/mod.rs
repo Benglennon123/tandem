@@ -44,14 +44,14 @@ thread_local! {
 
 /// Opens the browser window. Call on the main thread from CEF's ready hook.
 ///
-/// Restores the last session from the profile. Opens `url` in a new tab when given,
-/// and `first_url` when there is no saved session. Only the active tab loads now;
+/// Restores the last session from the profile, and opens `url` in a new tab when
+/// given. A fresh profile opens no tab and a closed sidebar: the first-run welcome
+/// covers the window, then the command bar opens. Only the active tab loads now;
 /// the chrome asks for a page view the first time each other tab is shown.
 /// `reporter` tells the broker when the human takes over or hands back an agent's tab.
 /// Private windows take their sessions from `cookies`.
 pub(crate) fn open(
     url: Option<&str>,
-    first_url: &str,
     reporter: ControlReporter,
     cookies: Arc<Cookies>,
 ) -> anyhow::Result<()> {
@@ -62,13 +62,7 @@ pub(crate) fn open(
     let profile = tandem_core::paths::default_profile_dir();
     let (mut browser, sidebar) = match store::load(&profile) {
         Some(saved) => saved.restore(),
-        None => {
-            let mut browser = Browser::new(FIRST_SPACE);
-            if url.is_none() {
-                browser.open_tab(first_url, "");
-            }
-            (browser, Sidebar::default())
-        }
+        None => (Browser::new(FIRST_SPACE), Sidebar::first_run()),
     };
     if let Some(url) = url {
         browser.open_tab(url, "");
@@ -206,20 +200,11 @@ pub(crate) fn open_urls(urls: &[String]) {
     chrome.show();
 }
 
-/// The Essentials of the normal window the human used last.
-pub(crate) fn essential_urls() -> Vec<String> {
-    windows()
-        .and_then(|w| w.most_recent_normal())
-        .map(|chrome| chrome.essential_urls())
-        .unwrap_or_default()
-}
-
-/// Adds Essentials to the normal window the human used last.
-pub(crate) fn add_essentials(pages: &[(String, String)]) {
-    if let Some(chrome) = windows().and_then(|w| w.most_recent_normal()) {
-        let added = chrome.add_essential_pages(pages);
-        tracing::info!(added, "essentials added");
-    }
+/// How the welcome reaches the normal window the human used last, if one is open.
+pub(crate) fn welcome_host() -> Option<tandem_ui_mac::mac::WelcomeHost> {
+    windows()?
+        .most_recent_normal()
+        .map(|chrome| chrome.welcome_host())
 }
 
 /// Runs `f` on every open window, and on every window that opens later.

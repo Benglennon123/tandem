@@ -93,7 +93,7 @@ Default builds do not touch CEF. The shell needs the `cef` feature and an app bu
 
 ```sh
 brew install cmake ninja      # cef-dll-sys builds its C++ wrapper with these
-just shell                    # build, bundle, open https://example.com
+just shell                    # build, bundle, open the last session
 just dmg                      # build a release app and package it as a disk image
 just shell https://news.ycombinator.com
 just check-cef                # clippy with CEF linked
