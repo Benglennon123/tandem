@@ -1,0 +1,235 @@
+//! The integrated macOS browser: the native chrome with a CEF browser in each tab.
+//!
+//! Everything here runs on the main thread, which is CEF's UI thread on macOS.
+//! The windows live in a thread local so page events, posted back to the UI thread,
+//! can reach the window that holds their tab.
+//!
+//! All windows share one map of Chromium browsers, keyed by tab, so a tab dragged to
+//! another window keeps its page. Private windows create their browsers in one shared
+//! in-memory request context, under a private `tandem-session` session. Both end when
+//! the last private window closes. See ADR 0010.
+
+mod content;
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
+
+use anyhow::Context as _;
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+use tandem_core::TabId;
+use tandem_engine_cef::embed::post_to_ui;
+use tandem_session::SessionStore as Cookies;
+use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource};
+use tandem_ui_mac::model::{Browser, Sidebar, WindowKind};
+use tandem_ui_mac::store::{self, SessionStore};
+
+use crate::control::ControlReporter;
+
+use self::content::{CefContent, Pages, PrivateSession};
+
+/// Name of the first space in a new profile.
+const FIRST_SPACE: &str = "Personal";
+
+thread_local! {
+    /// Every browser window. Set once CEF is ready.
+    static WINDOWS: RefCell<Option<Rc<BrowserWindows>>> = const { RefCell::new(None) };
+    /// The window whose tabs the session file saves: the first one, restored on launch.
+    static SAVED: RefCell<Option<Rc<BrowserChrome>>> = const { RefCell::new(None) };
+    /// The history writer every normal window shares, kept to flush it on quit.
+    static HISTORY: RefCell<Option<Arc<tandem_history::HistoryWriter>>> =
+        const { RefCell::new(None) };
+}
+
+/// Opens the browser window. Call on the main thread from CEF's ready hook.
+///
+/// Restores the last session from the profile. Opens `url` in a new tab when given,
+/// and `first_url` when there is no saved session. Only the active tab loads now;
+/// the chrome asks for a page view the first time each other tab is shown.
+/// `reporter` tells the broker when the human takes over or hands back an agent's tab.
+/// Private windows take their sessions from `cookies`.
+pub(crate) fn open(
+    url: Option<&str>,
+    first_url: &str,
+    reporter: ControlReporter,
+    cookies: Arc<Cookies>,
+) -> anyhow::Result<()> {
+    let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+
+    let profile = tandem_core::paths::default_profile_dir();
+    let (mut browser, sidebar) = match store::load(&profile) {
+        Some(saved) => saved.restore(),
+        None => {
+            let mut browser = Browser::new(FIRST_SPACE);
+            if url.is_none() {
+                browser.open_tab(first_url, "");
+            }
+            (browser, Sidebar::default())
+        }
+    };
+    if let Some(url) = url {
+        browser.open_tab(url, "");
+    }
+
+    let pages: Pages = Rc::default();
+    let private: Rc<RefCell<Weak<PrivateSession>>> = Rc::default();
+    let factory = Box::new(move |kind: WindowKind| -> Box<dyn ContentSource> {
+        let private = match kind {
+            WindowKind::Normal => None,
+            WindowKind::Private => {
+                let session = PrivateSession::shared(&private, &cookies);
+                if session.is_none() {
+                    tracing::error!("no private context. this private window cannot load pages");
+                }
+                session
+            }
+        };
+        Box::new(CefContent {
+            pages: Rc::clone(&pages),
+            reporter: reporter.clone(),
+            kind,
+            private,
+            shown: Arc::default(),
+        })
+    });
+
+    let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
+    windows.install_menu(&app);
+    // History records normal windows only. A private window leaves no trace.
+    // Writes run on the history writer's thread, so a commit never stalls input.
+    match tandem_history::HistoryStore::open(&profile)
+        .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
+    {
+        Ok(writer) => {
+            let writer = Arc::new(writer);
+            HISTORY.with(|h| *h.borrow_mut() = Some(Arc::clone(&writer)));
+            windows.on_open(move |chrome| {
+                if !chrome.kind().is_private() {
+                    chrome.record_history_to(Arc::clone(&writer));
+                }
+            });
+        }
+        Err(error) => tracing::error!(%error, "history will not be recorded"),
+    }
+    crate::imports::merge_in_background(profile.clone());
+    // Set before the first window opens, so its first page events find it.
+    WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
+    let chrome = windows
+        .open_with(browser)
+        .context("opening the first window")?;
+    match SessionStore::start(&profile) {
+        Ok(store) => chrome.save_session_to(store, sidebar),
+        Err(error) => tracing::error!(%error, "the session will not be saved"),
+    }
+    SAVED.with(|s| *s.borrow_mut() = Some(chrome));
+    #[allow(deprecated)]
+    app.activateIgnoringOtherApps(true);
+    tracing::info!("browser window open");
+    crate::settings::install(mtm);
+    Ok(())
+}
+
+/// Writes any pending session change and queued history. Call after the run loop
+/// ends, before quitting.
+pub(crate) fn flush_session() {
+    SAVED.with(|s| {
+        if let Some(chrome) = s.borrow().as_ref() {
+            chrome.flush_session();
+        }
+    });
+    HISTORY.with(|h| {
+        if let Some(writer) = h.borrow().as_ref() {
+            writer.flush();
+        }
+    });
+}
+
+/// How often to look for idle tabs to unload. Unloading is not urgent, so a
+/// minute late is fine.
+const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Checks every window for idle tabs once a minute, for as long as the app runs.
+/// The timer thread only posts the check to the main thread, which does the work.
+pub(crate) fn start_unloader() {
+    let spawned = std::thread::Builder::new()
+        .name("tandem-tab-unloader".to_owned())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(UNLOAD_CHECK);
+                let posted = post_to_ui(|| {
+                    if let Some(windows) = windows() {
+                        windows.each(|chrome| chrome.unload_idle_tabs());
+                    }
+                });
+                if !posted {
+                    return;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "idle tabs will not unload");
+    }
+}
+
+/// The windows, if the chrome is up.
+pub(super) fn windows() -> Option<Rc<BrowserWindows>> {
+    WINDOWS.with(|w| w.borrow().clone())
+}
+
+/// Opens URLs from other apps as tabs in the normal window the human used last, or
+/// in a new normal window. Never in a private window.
+pub(crate) fn open_urls(urls: &[String]) {
+    let Some(windows) = windows() else { return };
+    let mut urls = urls.iter();
+    let chrome = match windows.most_recent_normal() {
+        Some(chrome) => chrome,
+        None => {
+            let Some(first) = urls.next() else { return };
+            if windows
+                .open_window(WindowKind::Normal, Some(first))
+                .is_none()
+            {
+                return;
+            }
+            let Some(chrome) = windows.most_recent_normal() else {
+                return;
+            };
+            chrome
+        }
+    };
+    for url in urls {
+        chrome.open_tab(url);
+    }
+    chrome.show();
+}
+
+/// The Essentials of the normal window the human used last.
+pub(crate) fn essential_urls() -> Vec<String> {
+    windows()
+        .and_then(|w| w.most_recent_normal())
+        .map(|chrome| chrome.essential_urls())
+        .unwrap_or_default()
+}
+
+/// Adds Essentials to the normal window the human used last.
+pub(crate) fn add_essentials(pages: &[(String, String)]) {
+    if let Some(chrome) = windows().and_then(|w| w.most_recent_normal()) {
+        let added = chrome.add_essential_pages(pages);
+        tracing::info!(added, "essentials added");
+    }
+}
+
+/// Runs `f` on every open window, and on every window that opens later.
+pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
+    let Some(windows) = windows() else { return };
+    windows.each(&f);
+    windows.on_open(f);
+}
+
+/// Runs `f` on the window that holds `tab`, if it is open.
+pub(crate) fn with_tab<R>(tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
+    windows()?.with_tab(tab, f)
+}
