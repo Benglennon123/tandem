@@ -47,6 +47,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
+| `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |

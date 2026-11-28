@@ -33,6 +33,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-memory`: the memory a browser's process tree holds, by process role.
 - `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
 - `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.
+- `crates/tandem-access`: the macOS permissions sites need through tandem (camera, microphone, location, Bluetooth and more), read and asked for up front.
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it.

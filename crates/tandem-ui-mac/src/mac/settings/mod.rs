@@ -16,6 +16,7 @@ mod import;
 mod import_access;
 mod import_sources;
 mod page;
+mod permissions;
 mod preview;
 mod privacy;
 mod rows;
