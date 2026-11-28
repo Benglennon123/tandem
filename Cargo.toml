@@ -25,6 +25,7 @@ tandem-settings = { path = "crates/tandem-settings" }
 tandem-import = { path = "crates/tandem-import" }
 tandem-history = { path = "crates/tandem-history" }
 tandem-passkeys = { path = "crates/tandem-passkeys" }
+tandem-favicons = { path = "crates/tandem-favicons" }
 
 # Errors and logging.
 anyhow = "1.0.105"

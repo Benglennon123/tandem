@@ -40,6 +40,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. |
+| `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
@@ -344,3 +345,13 @@ Load a real page in the light engine, run its JS through V8, return an accessibi
 Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, network fetch with redirects, cookies, compression and charsets, and DOM bindings for V8. An agent can load an http or https page over MCP and read its accessibility tree. Pages that need more return `Unsupported`.
 
 Next: turn on the `v8` feature in the apps, keep the isolate alive after load so `click` and `type_text` can run page handlers, `fetch` from script, module scripts, and persistent `localStorage`.
+
+## Site icons
+
+An Essential or an imported bookmark has a URL but no page until the human opens it, so no engine has reported its favicon. `tandem-favicons` finds one without an engine.
+
+1. After each render, a normal window asks for the icons of its Essentials and pinned tabs that have no favicon. Private windows never ask.
+2. One cache thread reads `<profile>/favicons/<origin>.json` and `.icon` and hands back what it holds at once.
+3. Origins with no entry, or a stale one, go to three fetch threads. Each reads up to 256 KB of the origin's home page, ranks its `<link rel="icon">` and `apple-touch-icon` links by how sharp they will be at 64 px, then tries `/favicon.ico`. It keeps the first answer that is a PNG, ICO, JPEG, GIF or WebP. SVG is skipped. Requests time out after 8 seconds and send no cookies.
+4. A found icon is checked again after a week, a site with none after a day. A refresh that fails keeps the old icon.
+5. A tile or row shows its page's own favicon first, then its site's icon, then the letter.
