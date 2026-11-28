@@ -6,6 +6,8 @@
 //! - [`ceremony`] turns the page's WebAuthn options and the frame's URLs into a checked
 //!   [`Ceremony`]. The origin always comes from the browser, never from the page.
 //! - [`response`] turns what the system returns into the JSON the page receives.
+//! - `access` (macOS only) reads and asks for permission to use passkeys, ahead of a
+//!   ceremony.
 //! - `system` (macOS only) runs a ceremony in `ASAuthorizationController`, so the system
 //!   draws the passkey sheet and keys stay in iCloud Keychain.
 //!
@@ -14,6 +16,8 @@
 
 #![cfg_attr(target_os = "macos", allow(unsafe_code))]
 
+#[cfg(target_os = "macos")]
+pub mod access;
 mod cbor;
 pub mod ceremony;
 pub mod response;

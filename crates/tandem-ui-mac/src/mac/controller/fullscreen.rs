@@ -19,6 +19,11 @@ pub(super) struct Fullscreen {
 }
 
 impl State {
+    /// The tab whose page fills the window in HTML fullscreen.
+    pub(super) fn fullscreen_tab(&self) -> Option<TabId> {
+        self.fullscreen.map(|f| f.tab)
+    }
+
     /// The page in `tab` entered or left HTML fullscreen.
     pub(crate) fn set_tab_fullscreen(&mut self, tab: TabId, on: bool) {
         if on {

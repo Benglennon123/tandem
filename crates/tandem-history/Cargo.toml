@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Synthetic history for perf tests. Never on in the app.
+fixtures = []
+
 [dependencies]
 rusqlite.workspace = true
 thiserror.workspace = true

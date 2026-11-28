@@ -47,6 +47,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
+| `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
@@ -259,6 +260,14 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 - ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
+
+## Pointer targets
+
+Whether a click goes to the chrome or to a page is decided in `tandem-ui-mac::model::pointer`, as plain data with unit tests.
+
+- `HitRule` is what one view's `hitTest:` does. Every override in `mac/` asks it: a decoration lets every point through, even at alpha zero. Build views laid over the page that only paint with `Surface::decoration`.
+- `WindowScene` is the window's stack of layers in every mode: sidebar expanded, compact or peeking, split, Glance, command bar, find bar, pill, downloads, page dialogs, covers and HTML fullscreen. `target_at` gives `Chrome(part)` or `Page(tab)`.
+- Takeover and split focus ask the scene whether a click landed in a page. Debug builds compare it with AppKit's own hit test and log a warning if they disagree. A new overlay over the sheet goes in the scene too.
 
 ## Split view
 

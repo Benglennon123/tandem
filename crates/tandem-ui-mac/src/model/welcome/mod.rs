@@ -2,7 +2,9 @@
 //! layout, and which Essentials to suggest.
 //!
 //! The welcome fills the main window on first launch and walks through import,
-//! Essentials, search and the default browser, one step at a time. It shows once.
+//! Essentials, search, permissions and the default browser, one step at a time. It
+//! shows once. The permissions step asks macOS for everything sites may need up
+//! front, so its prompts do not land in the middle of a call or a sign-in.
 //! Essentials are suggested from history, which holds what the import brought in,
 //! so the suggestions are the human's own sites.
 //!
@@ -33,17 +35,20 @@ pub enum WelcomeStep {
     Essentials,
     /// Pick a search engine.
     Search,
+    /// Ask macOS for what sites may need: camera, microphone, Bluetooth and more.
+    Permissions,
     /// Make tandem the default browser.
     DefaultBrowser,
 }
 
 impl WelcomeStep {
     /// Every step, in order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Hello,
         Self::Import,
         Self::Essentials,
         Self::Search,
+        Self::Permissions,
         Self::DefaultBrowser,
     ];
 
@@ -71,6 +76,7 @@ impl WelcomeStep {
             Self::Import => "Bring your browsing with you",
             Self::Essentials => "Pick your Essentials",
             Self::Search => "Choose how you search",
+            Self::Permissions => "Allow what sites may ask for",
             Self::DefaultBrowser => "Make tandem yours",
         }
     }
@@ -89,6 +95,9 @@ impl WelcomeStep {
                 "The sites you use most, kept at the top of every space. These come from your history."
             }
             Self::Search => "You can change this any time in Settings.",
+            Self::Permissions => {
+                "Answer each one now, not in the middle of a call or a sign-in. Sites still need your yes."
+            }
             Self::DefaultBrowser => "Open links from other apps here, in a new tab.",
         }
     }
@@ -116,7 +125,7 @@ impl WelcomeStep {
     /// step. The progress bar fills to this share of its track.
     #[must_use]
     pub fn fraction(self) -> f64 {
-        // Five steps at most, so the casts are exact.
+        // Six steps at most, so the casts are exact.
         #[allow(clippy::cast_precision_loss)]
         let share = self.index() as f64 / (Self::ALL.len() - 1) as f64;
         share
@@ -244,8 +253,13 @@ mod tests {
         assert_eq!(WelcomeStep::Search.back(), Some(WelcomeStep::Essentials));
         assert_eq!(WelcomeStep::DefaultBrowser.next(), None);
         assert_eq!(WelcomeStep::Hello.progress(), "");
-        assert_eq!(WelcomeStep::Import.progress(), "1 of 4");
-        assert_eq!(WelcomeStep::DefaultBrowser.progress(), "4 of 4");
+        assert_eq!(WelcomeStep::Import.progress(), "1 of 5");
+        assert_eq!(WelcomeStep::Search.next(), Some(WelcomeStep::Permissions));
+        assert_eq!(
+            WelcomeStep::DefaultBrowser.back(),
+            Some(WelcomeStep::Permissions)
+        );
+        assert_eq!(WelcomeStep::DefaultBrowser.progress(), "5 of 5");
         assert_eq!(WelcomeStep::DefaultBrowser.next_label(), "Start browsing");
     }
 
@@ -258,6 +272,7 @@ mod tests {
                 WelcomeStep::Import,
                 WelcomeStep::Essentials,
                 WelcomeStep::Search,
+                WelcomeStep::Permissions,
                 WelcomeStep::DefaultBrowser,
             ]
         );
@@ -266,7 +281,7 @@ mod tests {
     #[test]
     fn progress_fills_from_nothing_to_full() {
         assert!(WelcomeStep::Hello.fraction().abs() < f64::EPSILON);
-        assert!((WelcomeStep::Essentials.fraction() - 0.5).abs() < f64::EPSILON);
+        assert!((WelcomeStep::Essentials.fraction() - 0.4).abs() < f64::EPSILON);
         assert!((WelcomeStep::DefaultBrowser.fraction() - 1.0).abs() < f64::EPSILON);
         let fractions: Vec<f64> = WelcomeStep::ALL.iter().map(|s| s.fraction()).collect();
         assert!(fractions.windows(2).all(|w| w[0] < w[1]));

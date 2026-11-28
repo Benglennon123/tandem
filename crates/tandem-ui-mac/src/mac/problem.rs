@@ -18,6 +18,8 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 
 use super::prompt::wrapping;
 use super::style::{FADE_DURATION, animate, center_text, is_dark, label, resolved, text_width};
+use super::views::hit_answer;
+use crate::model::pointer::HitRule;
 use crate::model::problem::{PageProblem, ProblemAction};
 use crate::tokens::{Color, Face, TypeStyle, Weight, prompt, radius, space, text};
 
@@ -96,13 +98,9 @@ define_class!(
             // SAFETY: reads this view's own superview on the main thread.
             let parent = unsafe { self.superview() };
             let local = self.convertPoint_fromView(point, parent.as_deref());
-            if contains(self.bounds(), local) {
-                // Every click inside is ours. The page underneath is not usable.
-                let me: &NSView = self;
-                std::ptr::from_ref(me).cast_mut()
-            } else {
-                std::ptr::null_mut()
-            }
+            // Every click inside is ours. The page underneath is not usable.
+            let step = HitRule::Block.step(contains(self.bounds(), local), false);
+            hit_answer(self, step, std::ptr::null_mut)
         }
 
         #[unsafe(method(mouseDown:))]

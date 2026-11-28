@@ -30,6 +30,7 @@ tandem-telemetry = { path = "crates/tandem-telemetry" }
 tandem-memory = { path = "crates/tandem-memory" }
 tandem-v8 = { path = "crates/tandem-v8" }
 tandem-codemode = { path = "crates/tandem-codemode" }
+tandem-access = { path = "crates/tandem-access" }
 
 # Errors and logging.
 anyhow = "1.0.105"
@@ -88,6 +89,10 @@ objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std"] }
+# System permissions (tandem-access).
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-core-location = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std"] }
 
 # Passkeys through the system manager (tandem-passkeys). See docs/adr/0011-passwords-and-passkeys-through-the-system-manager.md.
 objc2-authentication-services = { version = "0.3.2", default-features = false, features = ["std"] }

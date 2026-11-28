@@ -68,6 +68,7 @@ mod multi;
 mod pages;
 mod pill;
 mod pinned_marker;
+mod pointer;
 mod profiles;
 mod recent;
 mod rows;

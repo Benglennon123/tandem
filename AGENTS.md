@@ -33,6 +33,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-memory`: the memory a browser's process tree holds, by process role.
 - `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
 - `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.
+- `crates/tandem-access`: the macOS permissions sites need through tandem (camera, microphone, location, Bluetooth and more), read and asked for up front.
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it.
@@ -94,9 +95,10 @@ The human is almost always working on the same Mac at the same time. Work in the
 - Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
 - `just ci` frees the `target/` of merged or idle worktrees on its own. `just clean-stale` lists them and `just clean-stale --yes` deletes them by hand. Sizes it prints count cloned files in full, so the real disk freed can be less.
 - Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
-- Do not launch a visible window yourself (`just shell`, `just chrome`, `open`). Do not call `escalate`, which opens a visible tab, unless the human said yes.
-- The one exception is `just launch-test`. It times and checks launches on a temp profile without taking focus, so run it without asking. Measure launch with it, not with a script of your own. See `docs/performance.md`.
-- Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs. When something needs eyes on the real app, build it and ask the human to check, listing exactly what to look at.
+- You may run the real app without asking, as long as it launches in the background. Launch it through Launch Services without activating (`open -g`), with `TANDEM_LAUNCH_BACKGROUND=1` and a temp profile, socket and CEF cache passed by `--env`, as `scripts/launch-test.sh` does. Reach it over MCP on that socket. Quit it with SIGTERM when you are done, never by killing it. Its window still shows in front of the human's work while it runs, so keep each run short.
+- Never launch the app in a way that takes focus. That means no `just shell`, no `just chrome` and no plain `open`. Do not call `escalate`, which opens a visible tab, unless the human said yes.
+- `just launch-test` times and checks launches this way. Measure launch with it, not with a script of your own. See `docs/performance.md`.
+- Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs, plus a background run when the change needs the real app. When something needs a human eye, such as a look or a feel, build it and ask the human to check, listing exactly what to look at.
 - To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
@@ -110,6 +112,10 @@ scripts/check-file-size.sh
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+`cargo test` includes the perf budgets in `crates/tandem-ui-mac/tests/perf/`. If one fails, treat it as a regression. Don't raise the budget to make it pass. See `docs/performance.md`.
+
+For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
 If you touched `tandem-engine-lite/src/js`, `tandem-codemode`, `tandem-v8` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
