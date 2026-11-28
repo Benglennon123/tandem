@@ -1,19 +1,27 @@
 import AppKit
 import Foundation
 
-// Draws the disk image background: warm paper, the mark's two circles as hairlines,
-// a drag arrow, and one serif line. Sizes are in points, in top-left coordinates.
+// Draws the disk image background, a sheet of paper that retells the mark.
 //
-// Usage: background <scale> <out.png> [version]
-// The make-dmg script asks for 1x and 2x, and passes the version for the footnote.
+// The app sits in a solid `wash` circle (you) and Applications in an open `rule` ring
+// (your agent). The ring leaves a gap where it crosses the solid circle, as the mark does.
+// The arrow runs through the lens where they meet, an ink stroke with a dotted accent
+// stroke riding beside it. Below, one line in the serif, and the agent's reply in mono.
+// The mark and wordmark sit top left, the version and commit bottom right.
+//
+// Sizes are in points, in top-left coordinates. Finder backgrounds are static.
+//
+// Usage: background <scale> <out.png> [version] [commit]
+// The make-dmg script asks for 1x and 2x. Keep the icon positions in step with it.
 
 let args = CommandLine.arguments
 guard args.count >= 3, let scale = Double(args[1]) else {
-    FileHandle.standardError.write(Data("usage: background <scale> <out.png> [version]\n".utf8))
+    FileHandle.standardError.write(Data("usage: background <scale> <out.png> [version] [commit]\n".utf8))
     exit(2)
 }
 let outPath = args[2]
 let version = args.count > 3 ? args[3] : ""
+let commit = args.count > 4 ? args[4] : ""
 
 let size = NSSize(width: 660, height: 420)
 let rep = NSBitmapImageRep(
@@ -39,11 +47,31 @@ func color(_ hex: UInt32) -> NSColor {
     )
 }
 
-// Brand tokens, light appearance.
+// Brand tokens, light appearance. Finder draws the background as is, in both themes.
 let paper = color(0xF4F1EA)
+let wash = color(0xECE8DF)
 let rule = color(0xE2DDD2)
+let ink = color(0x22201C)
 let ink2 = color(0x6B665D)
 let ink3 = color(0xA09A8E)
+// The default agent accent, ink blue. Only the agent's parts use it.
+let accent = color(0x3A5BB8)
+
+func font(_ names: [String], _ size: CGFloat, fallback: NSFont) -> NSFont {
+    for name in names {
+        if let f = NSFont(name: name, size: size) { return f }
+    }
+    return fallback
+}
+let serif = font(["Newsreader", "Georgia"], 26, fallback: NSFont.systemFont(ofSize: 26))
+let sans = font(
+    ["Google Sans Flex", "GoogleSansFlex-Regular"], 15,
+    fallback: NSFont.systemFont(ofSize: 15, weight: .medium))
+func mono(_ size: CGFloat) -> NSFont {
+    font(
+        ["JetBrains Mono", "JetBrainsMono-Regular", "JetBrainsMonoNL-Regular"], size,
+        fallback: NSFont.monospacedSystemFont(ofSize: size, weight: .regular))
+}
 
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
@@ -54,69 +82,123 @@ NSBezierPath(rect: NSRect(origin: .zero, size: size)).fill()
 // AppKit puts the origin at the bottom left. Design in top-left coordinates.
 func y(_ top: CGFloat) -> CGFloat { size.height - top }
 
-let iconCenters = [CGFloat(185), CGFloat(475)]
-let iconY: CGFloat = 178
-let radius: CGFloat = 158
-
-// The mark, enlarged to two hairlines. Each circle frames one icon.
-rule.setStroke()
-for center in iconCenters {
-    let circle = NSBezierPath(
-        ovalIn: NSRect(
-            x: center - radius,
-            y: y(iconY + radius),
-            width: radius * 2,
-            height: radius * 2
-        )
-    )
-    circle.lineWidth = 1
-    circle.stroke()
+func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> NSBezierPath {
+    NSBezierPath(ovalIn: NSRect(x: cx - r, y: y(cy) - r, width: r * 2, height: r * 2))
 }
 
-// A hairline arrow in the space between the icons.
-let arrow = NSBezierPath()
-arrow.move(to: NSPoint(x: 300, y: y(iconY)))
-arrow.line(to: NSPoint(x: 360, y: y(iconY)))
-arrow.lineWidth = 1.5
-arrow.lineCapStyle = .round
-ink2.setStroke()
-arrow.stroke()
+func drawText(_ text: String, _ attrs: [NSAttributedString.Key: Any], x: CGFloat, top: CGFloat) {
+    let s = (text as NSString).size(withAttributes: attrs)
+    (text as NSString).draw(
+        in: NSRect(x: x, y: y(top) - s.height, width: s.width, height: s.height),
+        withAttributes: attrs)
+}
 
-let head = NSBezierPath()
-head.move(to: NSPoint(x: 351, y: y(iconY - 5)))
-head.line(to: NSPoint(x: 360, y: y(iconY)))
-head.line(to: NSPoint(x: 351, y: y(iconY + 5)))
-head.lineWidth = 1.5
-head.lineCapStyle = .round
-head.lineJoinStyle = .round
-head.stroke()
+func textWidth(_ text: String, _ attrs: [NSAttributedString.Key: Any]) -> CGFloat {
+    (text as NSString).size(withAttributes: attrs).width
+}
 
-// One line, in the serif the brand uses for onboarding.
-let text = "Drag tandem to Applications"
-let font = NSFont(name: "Newsreader", size: 30) ?? NSFont(name: "Georgia", size: 30)!
-let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink2]
-let textSize = (text as NSString).size(withAttributes: attrs)
-let textRect = NSRect(
-    x: (size.width - textSize.width) / 2,
-    y: y(348) - textSize.height,
-    width: textSize.width,
-    height: textSize.height
-)
-(text as NSString).draw(in: textRect, withAttributes: attrs)
+// Icon centers. make-dmg-macos.sh places the icons at the same points.
+let appX: CGFloat = 210
+let appsX: CGFloat = 450
+let iconY: CGFloat = 168
+let radius: CGFloat = 140
 
-// The version, as a footnote in the corner. Mono is the voice for code.
-if !version.isEmpty {
-    let mono = NSFont(name: "JetBrains Mono", size: 10)
-        ?? NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
-    let vattrs: [NSAttributedString.Key: Any] = [.font: mono, .foregroundColor: ink3]
-    let vsize = (version as NSString).size(withAttributes: vattrs)
-    let vrect = NSRect(
-        x: size.width - 32 - vsize.width,
-        y: y(400) - vsize.height,
-        width: vsize.width,
-        height: vsize.height
-    )
-    (version as NSString).draw(in: vrect, withAttributes: vattrs)
+// The mark, enlarged. The solid circle holds the app, the open ring holds Applications.
+let solid = circle(appX, iconY, radius)
+wash.setFill()
+solid.fill()
+
+let ring = circle(appsX, iconY, radius)
+ring.lineWidth = 1
+// Outside the solid circle the ring is a hairline.
+NSGraphicsContext.saveGraphicsState()
+let outside = NSBezierPath(rect: NSRect(origin: .zero, size: size))
+outside.append(solid)
+outside.windingRule = .evenOdd
+outside.addClip()
+rule.setStroke()
+ring.stroke()
+NSGraphicsContext.restoreGraphicsState()
+// Inside it the ring cuts a paper gap, so both shapes read.
+NSGraphicsContext.saveGraphicsState()
+solid.addClip()
+let gap = circle(appsX, iconY, radius)
+gap.lineWidth = 2
+paper.setStroke()
+gap.stroke()
+NSGraphicsContext.restoreGraphicsState()
+
+// The arrow crosses the lens where the two circles meet. Your stroke is ink. The agent
+// rides beside it as a dotted accent stroke that starts a beat later.
+let arrowStart: CGFloat = 296
+let arrowEnd: CGFloat = 366
+let you = NSBezierPath()
+you.move(to: NSPoint(x: arrowStart, y: y(iconY - 3)))
+you.line(to: NSPoint(x: arrowEnd, y: y(iconY - 3)))
+you.move(to: NSPoint(x: arrowEnd - 8, y: y(iconY - 9)))
+you.line(to: NSPoint(x: arrowEnd, y: y(iconY - 3)))
+you.line(to: NSPoint(x: arrowEnd - 8, y: y(iconY + 3)))
+you.lineWidth = 1.5
+you.lineCapStyle = .round
+you.lineJoinStyle = .round
+ink.setStroke()
+you.stroke()
+
+let agent = NSBezierPath()
+agent.move(to: NSPoint(x: arrowStart + 10, y: y(iconY + 5)))
+agent.line(to: NSPoint(x: arrowEnd - 14, y: y(iconY + 5)))
+agent.lineWidth = 1.5
+agent.lineCapStyle = .round
+agent.setLineDash([0, 5], count: 2, phase: 0)
+accent.setStroke()
+agent.stroke()
+
+// The mark and wordmark, small, top left. Clear space is half the mark's height.
+let markH: CGFloat = 14
+let markR = markH / 2
+let markTop: CGFloat = 24
+let markLeft: CGFloat = 24
+let markCy = markTop + markR
+let left = circle(markLeft + markR, markCy, markR)
+let rightCx = markLeft + markR + markR * 1.3
+let mark = NSBezierPath()
+mark.append(left)
+mark.append(circle(rightCx, markCy, markR))
+mark.append(circle(rightCx, markCy, markR * 0.788))
+mark.windingRule = .evenOdd
+ink.setFill()
+mark.fill()
+let wordAttrs: [NSAttributedString.Key: Any] = [.font: sans, .foregroundColor: ink]
+let wordTop = markCy - (sans.ascender + abs(sans.descender)) / 2 - 1
+drawText("tandem", wordAttrs, x: rightCx + markR + 7, top: wordTop)
+
+// One line in the serif the brand keeps for quiet moments.
+let headline = "Drag tandem to Applications."
+let headAttrs: [NSAttributedString.Key: Any] = [.font: serif, .foregroundColor: ink]
+drawText(headline, headAttrs, x: (size.width - textWidth(headline, headAttrs)) / 2, top: 324)
+
+// The agent answers in its own voice: mono, in the accent, after its working dot.
+let reply = "I'll meet you there."
+let replyFont = mono(12)
+let replyAttrs: [NSAttributedString.Key: Any] = [.font: replyFont, .foregroundColor: accent]
+let dot: CGFloat = 6
+let dotGap: CGFloat = 8
+let replyW = dot + dotGap + textWidth(reply, replyAttrs)
+let replyLeft = (size.width - replyW) / 2
+let replyTop: CGFloat = 366
+let replyH = replyFont.ascender + abs(replyFont.descender)
+accent.setFill()
+NSBezierPath(
+    ovalIn: NSRect(
+        x: replyLeft, y: y(replyTop + replyH / 2) - dot / 2, width: dot, height: dot)
+).fill()
+drawText(reply, replyAttrs, x: replyLeft + dot + dotGap, top: replyTop)
+
+// The version and commit, quietly, bottom right.
+let stamp = [version, commit].filter { !$0.isEmpty }.joined(separator: " · ")
+if !stamp.isEmpty {
+    let stampAttrs: [NSAttributedString.Key: Any] = [.font: mono(10), .foregroundColor: ink3]
+    drawText(stamp, stampAttrs, x: size.width - 24 - textWidth(stamp, stampAttrs), top: 396)
 }
 
 NSGraphicsContext.restoreGraphicsState()
