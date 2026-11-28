@@ -3,6 +3,7 @@
 //! CEF does not always report the icons a page declares, so the embedder reads
 //! them from the page source. This is a light scan of `<link>` tags, not a full
 //! HTML parse: it only needs `rel` and `href`.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use url::Url;
 
@@ -10,7 +11,7 @@ use url::Url;
 /// resolved against `page`. Ends with `/favicon.ico` on the page's origin.
 /// Empty for pages that are not http or https.
 #[must_use]
-pub fn candidates(html: &str, page: &str) -> Vec<String> {
+pub(crate) fn candidates(html: &str, page: &str) -> Vec<String> {
     let Ok(base) = Url::parse(page) else {
         return Vec::new();
     };
