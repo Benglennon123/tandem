@@ -168,6 +168,35 @@ pub(crate) fn start_unloader() {
     }
 }
 
+/// Opens the URLs given at launch after the first, as [`open_urls`] does.
+/// `TANDEM_LAUNCH_TAB_GAP_MS` waits that long between tabs, so each is on screen
+/// for a while, as when a person looks through them. The memory benchmark sets it.
+/// Without it they all open at once.
+pub(crate) fn open_launch_urls(urls: Vec<String>) {
+    let gap = std::env::var("TANDEM_LAUNCH_TAB_GAP_MS")
+        .ok()
+        .and_then(|ms| ms.parse::<u64>().ok())
+        .filter(|&ms| ms > 0)
+        .map(std::time::Duration::from_millis);
+    let Some(gap) = gap else {
+        open_urls(&urls);
+        return;
+    };
+    let spawned = std::thread::Builder::new()
+        .name("tandem-launch-tabs".to_owned())
+        .spawn(move || {
+            for url in urls {
+                std::thread::sleep(gap);
+                if !post_to_ui(move || open_urls(&[url])) {
+                    return;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "launch tabs will not open");
+    }
+}
+
 /// The windows, if the chrome is up.
 pub(super) fn windows() -> Option<Rc<BrowserWindows>> {
     WINDOWS.with(|w| w.borrow().clone())

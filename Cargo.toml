@@ -26,6 +26,7 @@ tandem-import = { path = "crates/tandem-import" }
 tandem-history = { path = "crates/tandem-history" }
 tandem-passkeys = { path = "crates/tandem-passkeys" }
 tandem-favicons = { path = "crates/tandem-favicons" }
+tandem-memory = { path = "crates/tandem-memory" }
 
 # Errors and logging.
 anyhow = "1.0.105"
@@ -88,6 +89,9 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 # Passkeys through the system manager (tandem-passkeys). See docs/adr/0011-passwords-and-passkeys-through-the-system-manager.md.
 objc2-authentication-services = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-security = { version = "0.3.2", default-features = false, features = ["std"] }
+
+# Process memory on macOS (tandem-memory): proc_pid_rusage and the process list.
+libc = "0.2.191"
 
 # Apps.
 clap = { version = "4.6.9", features = ["derive"] }

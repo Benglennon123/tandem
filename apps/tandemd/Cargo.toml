@@ -14,6 +14,7 @@ tandem-broker.workspace = true
 tandem-engine-lite.workspace = true
 tandem-session.workspace = true
 tandem-mcp.workspace = true
+tandem-memory.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 tokio.workspace = true

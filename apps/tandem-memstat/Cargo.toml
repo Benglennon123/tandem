@@ -1,0 +1,30 @@
+[package]
+name = "tandem-memstat"
+description = "Measures how much memory tandem uses: `tandem-memstat` reads a running tandem, `tandem-membench` compares browsers on the same pages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tandem-memstat"
+path = "src/main.rs"
+
+[[bin]]
+name = "tandem-membench"
+path = "src/bin/membench/main.rs"
+
+[dependencies]
+tandem-memory.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
