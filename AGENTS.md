@@ -97,6 +97,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 - Do not launch a visible window yourself (`just shell`, `just chrome`, `open`). Do not call `escalate`, which opens a visible tab, unless the human said yes.
 - The one exception is `just launch-test`. It times and checks launches on a temp profile without taking focus, so run it without asking. Measure launch with it, not with a script of your own. See `docs/performance.md`.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs. When something needs eyes on the real app, build it and ask the human to check, listing exactly what to look at.
+- To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
 ## Before you finish
