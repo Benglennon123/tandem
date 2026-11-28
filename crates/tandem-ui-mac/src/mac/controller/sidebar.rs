@@ -146,10 +146,11 @@ impl State {
                 if let Some(t) = &row.title {
                     set_text(t, &title);
                 }
+                let shown_icon = self.shown_icon(tab);
                 let icon = row
                     .favicon
                     .as_ref()
-                    .is_some_and(|(view, shown)| show_favicon(view, shown, tab.favicon.as_ref()));
+                    .is_some_and(|(view, shown)| show_favicon(view, shown, shown_icon.as_ref()));
                 if let Some(letter) = &row.letter {
                     letter.setHidden(icon);
                     set_text(letter, &tab.badge().to_string());

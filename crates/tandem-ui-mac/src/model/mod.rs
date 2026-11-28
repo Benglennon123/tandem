@@ -25,6 +25,7 @@ pub mod problem;
 pub mod profile;
 pub mod saved;
 pub mod sidebar;
+pub mod site_icons;
 pub mod space;
 pub mod space_menu;
 pub mod split;

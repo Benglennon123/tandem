@@ -68,6 +68,7 @@ mod rows;
 mod session;
 mod sidebar;
 mod sidebar_input;
+mod site_icons;
 mod spaces;
 mod split;
 mod tab_drag;
@@ -180,6 +181,8 @@ pub(crate) struct State {
     toast: toast::Toast,
     /// The link under the pointer, at the bottom left of the page.
     hover_pill: link_hover::HoverPill,
+    /// How site icons find their way back to this window.
+    site_icons: site_icons::SiteIconLink,
     ui: Ui,
 }
 
@@ -380,6 +383,7 @@ impl State {
         self.adopt_split_mate();
         self.mount_active_tab();
         self.update_rows();
+        self.ask_site_icons();
         self.update_address();
         self.update_fills();
         self.update_toolbar();
