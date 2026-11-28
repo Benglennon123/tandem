@@ -99,11 +99,14 @@ wrap_render_process_handler! {
         fn on_process_message_received(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             _source_process: ProcessId,
             message: Option<&mut ProcessMessage>,
         ) -> ::std::os::raw::c_int {
-            i32::from(crate::passkeys::renderer::on_process_message(message.as_deref()))
+            let message = message.as_deref();
+            let handled = crate::renderer_ping::on_process_message(frame.as_deref(), message)
+                || crate::passkeys::renderer::on_process_message(message);
+            i32::from(handled)
         }
 
         fn on_context_created(
