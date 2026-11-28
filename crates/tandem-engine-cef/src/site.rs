@@ -1,40 +1,44 @@
 //! Plain logic behind dialogs and permission prompts: CEF permission bits to
 //! [`SitePermission`]s, and the copy the human reads. No CEF types, so it is tested
 //! in every build.
+#![cfg_attr(
+    not(all(feature = "cef", target_os = "macos")),
+    allow(dead_code, unreachable_pub)
+)]
 
 use tandem_core::SitePermission;
 use url::Url;
 
 /// `cef_media_access_permission_types_t` bits.
-pub mod media {
+pub(crate) mod media {
     /// Microphone.
-    pub const AUDIO: u32 = 1 << 0;
+    pub(crate) const AUDIO: u32 = 1 << 0;
     /// Camera.
-    pub const VIDEO: u32 = 1 << 1;
+    pub(crate) const VIDEO: u32 = 1 << 1;
     /// Audio of a captured screen or tab.
-    pub const DESKTOP_AUDIO: u32 = 1 << 2;
+    pub(crate) const DESKTOP_AUDIO: u32 = 1 << 2;
     /// A captured screen, window or tab.
-    pub const DESKTOP_VIDEO: u32 = 1 << 3;
+    pub(crate) const DESKTOP_VIDEO: u32 = 1 << 3;
 }
 
 /// `cef_permission_request_types_t` bits tandem asks the human about.
-pub mod request {
+pub(crate) mod request {
     /// Camera stream.
-    pub const CAMERA: u32 = 1 << 2;
+    pub(crate) const CAMERA: u32 = 1 << 2;
     /// Clipboard read.
-    pub const CLIPBOARD: u32 = 1 << 4;
+    pub(crate) const CLIPBOARD: u32 = 1 << 4;
     /// Geolocation.
-    pub const GEOLOCATION: u32 = 1 << 8;
+    pub(crate) const GEOLOCATION: u32 = 1 << 8;
     /// Microphone stream.
-    pub const MICROPHONE: u32 = 1 << 12;
+    pub(crate) const MICROPHONE: u32 = 1 << 12;
     /// Notifications.
-    pub const NOTIFICATIONS: u32 = 1 << 15;
+    pub(crate) const NOTIFICATIONS: u32 = 1 << 15;
 }
 
 /// Splits media access bits into permissions, each with the bits it grants.
 /// Unknown bits are dropped.
 #[must_use]
-pub fn media_permissions(bits: u32) -> Vec<(SitePermission, u32)> {
+pub(crate) fn media_permissions(bits: u32) -> Vec<(SitePermission, u32)> {
     let mut out = Vec::new();
     if bits & media::VIDEO != 0 {
         out.push((SitePermission::Camera, media::VIDEO));
@@ -51,7 +55,7 @@ pub fn media_permissions(bits: u32) -> Vec<(SitePermission, u32)> {
 
 /// The permissions in a prompt's request bits, and any bits tandem does not handle.
 #[must_use]
-pub fn prompt_permissions(bits: u32) -> (Vec<SitePermission>, u32) {
+pub(crate) fn prompt_permissions(bits: u32) -> (Vec<SitePermission>, u32) {
     let known = [
         (request::CAMERA, SitePermission::Camera),
         (request::MICROPHONE, SitePermission::Microphone),
@@ -73,7 +77,7 @@ pub fn prompt_permissions(bits: u32) -> (Vec<SitePermission>, u32) {
 
 /// How a site is named to the human: its host, such as `meet.google.com`.
 #[must_use]
-pub fn display_host(url: &str) -> String {
+pub(crate) fn display_host(url: &str) -> String {
     Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
@@ -110,7 +114,7 @@ fn wants(permissions: &[SitePermission]) -> String {
 
 /// The prompt title for a permission request: "meet.google.com wants to use your camera".
 #[must_use]
-pub fn permission_title(host: &str, permissions: &[SitePermission]) -> String {
+pub(crate) fn permission_title(host: &str, permissions: &[SitePermission]) -> String {
     format!("{host} wants to {}", wants(permissions))
 }
 
@@ -155,7 +159,7 @@ pub struct Field {
 impl Field {
     /// A plain field that starts with `initial`.
     #[must_use]
-    pub fn text(initial: &str) -> Self {
+    pub(crate) fn text(initial: &str) -> Self {
         Self {
             initial: initial.to_owned(),
             ..Self::default()
@@ -183,7 +187,7 @@ pub struct Copy {
 impl Dialog {
     /// The copy for this dialog from `host`.
     #[must_use]
-    pub fn copy(&self, host: &str) -> Copy {
+    pub(crate) fn copy(&self, host: &str) -> Copy {
         let says = format!("{host} says");
         let ok_cancel = |message: &str, fields| Copy {
             title: says.clone(),
@@ -224,7 +228,7 @@ impl Dialog {
 
 /// The copy for a permission request from `host`.
 #[must_use]
-pub fn permission_copy(host: &str, permissions: &[SitePermission]) -> Copy {
+pub(crate) fn permission_copy(host: &str, permissions: &[SitePermission]) -> Copy {
     let title = permission_title(host, permissions);
     Copy {
         reason: title.clone(),

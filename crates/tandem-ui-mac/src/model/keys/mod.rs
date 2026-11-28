@@ -3,6 +3,7 @@
 //! The AppKit layer builds the menu bar from [`shortcuts`], so every shortcut is
 //! also discoverable in a menu. Menu items carry a command as an integer tag.
 
+<<<<<<< HEAD:crates/tandem-ui-mac/src/model/keys.rs
 /// Something the human can ask the chrome to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
@@ -205,6 +206,11 @@ impl Command {
         })
     }
 }
+=======
+mod command;
+
+pub use self::command::Command;
+>>>>>>> origin/main:crates/tandem-ui-mac/src/model/keys/mod.rs
 
 /// Modifier keys held with a shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
