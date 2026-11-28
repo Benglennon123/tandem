@@ -35,10 +35,9 @@ pub(super) struct GlanceCard {
 }
 
 impl GlanceCard {
-    /// The preview's tab and the card's view, while a Glance shows.
-    pub(super) fn shown(&self) -> Option<(TabId, &NSView)> {
-        let (tab, _) = self.page.as_ref()?;
-        Some((*tab, &self.card.host))
+    /// The card's view, for working out what a click lands on.
+    pub(super) fn host(&self) -> &NSView {
+        &self.card.host
     }
 
     /// Builds the hidden card inside `root`, below `above` so the command bar covers it.

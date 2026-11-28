@@ -52,10 +52,9 @@ impl State {
             downloads: shown_in(self.downloads.host(), root),
             pill: shown_in(&self.ui.pill.host, root),
             find: shown_in(self.find.host(), root),
-            glance: self
-                .glance
-                .shown()
-                .and_then(|(tab, card)| shown_in(card, root).map(|card| GlanceLayer { tab, card })),
+            glance: self.tab_views.glance().and_then(|tab| {
+                shown_in(self.glance.host(), root).map(|card| GlanceLayer { tab, card })
+            }),
             command,
             prompts: crate::mac::prompt::prompts_in(&self.ui.clip, root),
             page_cover: self.cover_in_page(),
