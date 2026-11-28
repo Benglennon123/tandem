@@ -25,6 +25,8 @@ pub mod saved;
 pub mod sidebar;
 pub mod space;
 pub mod space_menu;
+pub mod split;
+mod split_menu;
 pub mod tab;
 pub mod tab_menu;
 pub mod takeover;
@@ -47,6 +49,10 @@ pub use keys::{Command, Shortcut};
 pub use profile::{DEFAULT_PROFILE, Profile, Profiles};
 pub use saved::SavedSession;
 pub use sidebar::{Sidebar, SidebarMode};
+pub use split::{
+    DEFAULT_SPLIT_RATIO, MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, SPLIT_DIVIDER, SplitCommand,
+    SplitLayout, SplitPair, SplitPane,
+};
 pub use takeover::PageInput;
 pub use unload::{IdleTabs, UnloadPolicy};
 pub use windows::{WindowId, WindowKind, WindowList};

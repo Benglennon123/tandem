@@ -34,6 +34,7 @@
 //! - `archive`: closing long unused tabs. The model is `model::archive`.
 //! - `appearance`: theme, accent and agent activity from the settings.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
+//! - `split`: two tabs' pages side by side. The model is `model::split`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -65,6 +66,7 @@ mod session;
 mod sidebar;
 mod sidebar_input;
 mod spaces;
+mod split;
 mod tab_drag;
 mod tab_menu;
 mod takeover;
@@ -304,6 +306,7 @@ impl State {
                 self.copy_url();
                 return;
             }
+            Command::Split(split) => self.split_command(split),
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());
@@ -365,6 +368,7 @@ impl State {
         // Create and remove views with no animation, so new rows appear in place.
         let sidebar_timed = Timed::start("sidebar sync");
         self.sync_pages(&chrome);
+        self.adopt_split_mate();
         self.mount_active_tab();
         self.update_rows();
         self.update_address();
@@ -391,6 +395,7 @@ impl State {
 
         self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
+        self.sync_split(&chrome);
         self.sync_find(&chrome);
         self.sync_glance(&chrome);
         self.sync_command(&chrome);

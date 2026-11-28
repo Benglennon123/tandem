@@ -56,8 +56,12 @@ impl Browser {
         let home = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        // Out of its section, but still the space's tab: keep it shown and recent.
+        // Out of its section, but still the space's tab: keep it shown, split and recent.
+        let split = self.spaces[home].split_of(tab);
         self.spaces[home].remove(tab);
+        if let Some(split) = split {
+            self.spaces[home].splits.push(split);
+        }
         let at = index.min(self.essentials.len());
         self.essentials.insert(at, tab);
         self.placed(tab, Section::Essentials);
