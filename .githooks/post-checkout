@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# A new worktree checks out from the null commit. Seed its build from a sibling's.
+# Enabled by `just setup`, which points core.hooksPath here.
+if [[ "${1:-}" =~ ^0+$ ]]; then
+  [[ -x scripts/seed-target.sh ]] && scripts/seed-target.sh || true
+fi
