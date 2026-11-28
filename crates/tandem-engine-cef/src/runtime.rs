@@ -12,7 +12,7 @@ use std::{
 
 use cef::*;
 
-use crate::{CefEngine, CefError, page};
+use crate::{CefEngine, CefError, page, startup};
 
 /// Called once on the CEF UI thread when CEF is ready to open pages.
 type OnReady = Box<dyn FnOnce(CefEngine) + Send>;
@@ -97,17 +97,19 @@ pub fn run_browser(
     root_cache_path: &Path,
     on_ready: impl FnOnce(CefEngine) + Send + 'static,
 ) -> Result<(), CefError> {
-    let _framework = load_framework(false)?;
+    let _framework = startup::timed("cef load framework", || load_framework(false))?;
     crate::profile::set_root(root_cache_path);
 
     #[cfg(target_os = "macos")]
-    crate::mac::init_application();
+    startup::timed("cef app init", crate::mac::init_application);
 
     let args = args::Args::new();
     if args.as_cmd_line().is_none() {
         return Err(CefError::CommandLine);
     }
-    let code = execute_process(Some(args.as_main_args()), None, std::ptr::null_mut());
+    let code = startup::timed("cef execute process", || {
+        execute_process(Some(args.as_main_args()), None, std::ptr::null_mut())
+    });
     if code >= 0 {
         // A subprocess was launched with the browser executable. Not expected on macOS,
         // where helpers have their own executables, but it is how CEF works elsewhere.
@@ -130,6 +132,7 @@ pub fn run_browser(
     // autorelease pools yet, and AppKit's autoreleased copies of `subviews` would
     // keep every page view alive for good. CEF reports a page closed only when its
     // view is freed, so those pages would never close.
+    startup::initialize_began();
     let initialized = autoreleasepool(|| {
         initialize(
             Some(args.as_main_args()),
@@ -141,14 +144,19 @@ pub fn run_browser(
     if initialized != 1 {
         return Err(CefError::Initialize);
     }
+    startup::initialize_done();
     page::set_running(true);
     tracing::info!("cef initialized");
 
     run_message_loop();
 
     page::set_running(false);
-    tracing::info!("cef message loop ended. shutting down");
+    tracing::info!(
+        elapsed_ms = page::quit_elapsed_ms(),
+        "cef message loop ended. shutting down"
+    );
     shutdown();
+    tracing::info!(elapsed_ms = page::quit_elapsed_ms(), "cef shut down");
     Ok(())
 }
 
@@ -158,10 +166,33 @@ pub fn request_quit() {
     page::request_close_all();
 }
 
-/// Adds the switches from [`crate::switches::ENV`], if any.
-fn append_env_switches(command_line: &mut CommandLine) {
-    for switch in crate::switches::from_env() {
-        tracing::info!(name = %switch.name, value = ?switch.value, "extra chromium switch");
+/// Makes SIGTERM quit the way Cmd+Q does, quit hooks and all, instead of through
+/// Chromium's own handler. Call once on the UI thread, such as from the ready hook
+/// given to [`run_browser`].
+pub fn quit_on_sigterm() {
+    crate::sigterm::quit_on_sigterm();
+}
+
+/// Runs `hook` on the UI thread the moment the app starts quitting, before any
+/// browser is asked to close. Hooks run once, in the order added. Use them to save
+/// what must be kept and to take windows off screen, so quitting looks immediate
+/// while Chromium shuts down behind it. Call on the UI thread, such as from the
+/// ready hook given to [`run_browser`].
+pub fn on_quit(hook: impl FnOnce() + 'static) {
+    page::add_quit_hook(Box::new(hook));
+}
+
+/// Milliseconds since the app started quitting, for logs. `None` before then.
+/// Call on the UI thread.
+#[must_use]
+pub fn quit_elapsed_ms() -> Option<u64> {
+    page::quit_elapsed_ms()
+}
+
+/// Adds tandem's browser switches, then those from [`crate::switches::ENV`].
+fn append_browser_switches(command_line: &mut CommandLine) {
+    for switch in crate::switches::for_browser(crate::switches::from_env()) {
+        tracing::info!(name = %switch.name, value = ?switch.value, "chromium switch");
         let name = CefString::from(switch.name.as_str());
         match &switch.value {
             Some(value) => command_line
@@ -190,9 +221,9 @@ wrap_app! {
             // each launch. Use Chromium's mock keychain until the app is signed.
             #[cfg(target_os = "macos")]
             command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
-            // Only the browser process reads the environment. Helpers inherit.
+            // Only the browser process adds these. Helpers inherit.
             if process_type.is_none_or(|t| t.to_string().is_empty()) {
-                append_env_switches(command_line);
+                append_browser_switches(command_line);
             }
         }
 
@@ -215,7 +246,10 @@ wrap_browser_process_handler! {
                 .unwrap_or_else(PoisonError::into_inner)
                 .take();
             if let Some(ready) = ready {
+                startup::ready_began();
+                let began = std::time::Instant::now();
                 ready(CefEngine::new());
+                startup::ready_done(began.elapsed());
             }
         }
     }

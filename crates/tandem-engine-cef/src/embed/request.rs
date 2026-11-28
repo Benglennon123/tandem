@@ -1,12 +1,24 @@
-//! Request handler: Shift-clicked links, HTTP logins, broken certificates, links to other apps and
-//! crashed pages.
+//! Request handler: Shift-clicked links, HTTP logins, broken certificates, links to other apps,
+//! crashed pages and pages that stopped responding.
 //!
 //! Left without one, an embedded (Alloy style) browser cancels every login, refuses
-//! every bad certificate without saying why, drops `mailto:` and app links, and
-//! leaves a crashed page blank for good.
+//! every bad certificate without saying why, drops `mailto:` and app links, leaves a
+//! crashed page blank for good, and waits on a hung page forever.
 
 use super::*;
 use crate::requests::{TRUSTED, external_scheme};
+
+// The app words an ended page from these numbers. See
+// `tandem_ui_mac::model::problem::termination`, which must match.
+const _: () = {
+    use sys::cef_termination_status_t as Ts;
+    assert!(Ts::TS_ABNORMAL_TERMINATION as i32 == 0);
+    assert!(Ts::TS_PROCESS_WAS_KILLED as i32 == 1);
+    assert!(Ts::TS_PROCESS_CRASHED as i32 == 2);
+    assert!(Ts::TS_PROCESS_OOM as i32 == 3);
+    assert!(Ts::TS_LAUNCH_FAILED as i32 == 4);
+    assert!(Ts::TS_INTEGRITY_FAILURE as i32 == 5);
+};
 
 wrap_request_handler! {
     pub(super) struct EmbedRequestHandler {
@@ -97,19 +109,37 @@ wrap_request_handler! {
             }
         }
 
+        fn on_render_process_unresponsive(
+            &self,
+            browser: Option<&mut Browser>,
+            callback: Option<&mut UnresponsiveProcessCallback>,
+        ) -> ::std::os::raw::c_int {
+            i32::from(hang::chromium_unresponsive(browser.as_deref(), callback.as_deref()))
+        }
+
+        fn on_render_process_responsive(&self, browser: Option<&mut Browser>) {
+            if let Some(browser) = browser {
+                hang::chromium_responsive(browser.identifier());
+            }
+        }
+
         fn on_render_process_terminated(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             status: TerminationStatus,
             error_code: ::std::os::raw::c_int,
-            _error_string: Option<&CefString>,
+            error_string: Option<&CefString>,
         ) {
             let status = sys::cef_termination_status_t::from(status) as i32;
+            if let Some(browser) = browser {
+                hang::ended(browser.identifier());
+            }
             if is_quitting() {
                 return;
             }
-            tracing::warn!(status, error_code, "page process ended");
-            (self.events)(PageEvent::Crashed);
+            let why = error_string.map(CefString::to_string).unwrap_or_default();
+            tracing::warn!(status, error_code, %why, "page process ended");
+            (self.events)(PageEvent::Crashed { status, exit_code: error_code });
         }
     }
 }

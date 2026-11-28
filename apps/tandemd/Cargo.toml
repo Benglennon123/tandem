@@ -8,6 +8,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# The MCP `execute` tool for code mode. Needs V8.
+code-mode = ["tandem-mcp/code-mode"]
+
 [dependencies]
 tandem-core.workspace = true
 tandem-broker.workspace = true

@@ -20,6 +20,7 @@ mod appearance;
 mod archive;
 mod search;
 mod store;
+mod updates;
 
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +30,7 @@ pub use appearance::{
 pub use archive::AutoArchive;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
+pub use updates::UpdateSettings;
 
 /// Current file format version.
 pub const VERSION: u32 = 1;
@@ -49,6 +51,10 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     /// The first-run welcome.
     pub welcome: WelcomeSettings,
+    /// Whether tandem updates itself.
+    pub updates: UpdateSettings,
+    /// What tandem may report back to help improve it.
+    pub telemetry: TelemetrySettings,
 }
 
 impl Default for Settings {
@@ -60,6 +66,8 @@ impl Default for Settings {
             tabs: TabSettings::default(),
             appearance: AppearanceSettings::default(),
             welcome: WelcomeSettings::default(),
+            updates: UpdateSettings::default(),
+            telemetry: TelemetrySettings::default(),
         }
     }
 }
@@ -122,6 +130,26 @@ impl TabSettings {
 pub struct WelcomeSettings {
     /// Set once the welcome was shown, whether or not it was finished.
     pub shown: bool,
+}
+
+/// The telemetry section. Both are on by default and either can be turned off.
+/// See `docs/telemetry.md` for exactly what each one sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TelemetrySettings {
+    /// Anonymous usage: which features are used, never what is on a page.
+    pub usage: bool,
+    /// Crash reports and where errors were logged.
+    pub crash_reports: bool,
+}
+
+impl Default for TelemetrySettings {
+    fn default() -> Self {
+        Self {
+            usage: true,
+            crash_reports: true,
+        }
+    }
 }
 
 /// The import section. Each browser is imported once.
@@ -238,6 +266,16 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"appearance":{"theme":"ink"}}"#)?;
         assert_eq!(s.appearance.theme, Theme::Dark);
         assert_eq!(s.appearance.accent, AgentAccent::InkBlue);
+        Ok(())
+    }
+
+    #[test]
+    fn an_older_file_shares_until_told_not_to() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"version":1}"#)?;
+        assert_eq!(s.telemetry, TelemetrySettings::default());
+        let s: Settings = serde_json::from_str(r#"{"telemetry":{"usage":false}}"#)?;
+        assert!(!s.telemetry.usage);
+        assert!(s.telemetry.crash_reports);
         Ok(())
     }
 

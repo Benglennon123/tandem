@@ -164,7 +164,7 @@ impl Accent {
 pub const AGENT_ACCENT: Accent = Accent::InkBlue;
 
 /// A font weight from the type scale. The guide allows two in one view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Weight {
     /// 400.
     Regular,
@@ -173,7 +173,7 @@ pub enum Weight {
 }
 
 /// Which family a piece of text uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
     /// Google Sans Flex, else the system UI font. All interface text.
     Ui,

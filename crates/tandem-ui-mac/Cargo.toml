@@ -15,6 +15,7 @@ serde_json.workspace = true
 tandem-settings.workspace = true
 tandem-history.workspace = true
 tandem-favicons.workspace = true
+tandem-telemetry.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
@@ -43,7 +44,7 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 objc2-quartz-core = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAMediaTimingFunction",
-    "CAAnimation", "CAMediaTiming",
+    "CAAnimation", "CAMediaTiming", "CATransaction",
 ] }
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
 objc2-core-graphics = { workspace = true, features = ["CGColor", "CGPath", "CGAffineTransform"] }

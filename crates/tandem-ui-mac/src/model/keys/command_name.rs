@@ -1,0 +1,79 @@
+//! Each command's stable name, as usage telemetry reports it.
+
+use super::Command;
+use crate::model::split::SplitCommand;
+
+impl Command {
+    /// A stable snake case name, such as `new_tab`. Never changes once shipped,
+    /// so usage stays comparable across versions.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NewTab => "new_tab",
+            Self::EditUrl => "edit_url",
+            Self::CloseTab => "close_tab",
+            Self::ReopenClosedTab => "reopen_closed_tab",
+            Self::SelectTab(_) => "select_tab",
+            Self::NextTab => "next_tab",
+            Self::PreviousTab => "previous_tab",
+            Self::RecentTab => "recent_tab",
+            Self::RecentTabForward => "recent_tab_forward",
+            Self::DuplicateTab => "duplicate_tab",
+            Self::TogglePin => "toggle_pin",
+            Self::ToggleEssential => "toggle_essential",
+            Self::SelectSpace(_) => "select_space",
+            Self::NextSpace => "next_space",
+            Self::PreviousSpace => "previous_space",
+            Self::NewSpace => "new_space",
+            Self::RenameSpace => "rename_space",
+            Self::SpaceProfile => "space_profile",
+            Self::ToggleCompact => "toggle_compact",
+            Self::Back => "back",
+            Self::Forward => "forward",
+            Self::Reload => "reload",
+            Self::Stop => "stop",
+            Self::Find => "find",
+            Self::FindNext => "find_next",
+            Self::FindPrevious => "find_previous",
+            Self::CloseFind => "close_find",
+            Self::ToggleMute => "toggle_mute",
+            Self::ZoomIn => "zoom_in",
+            Self::ZoomOut => "zoom_out",
+            Self::ZoomReset => "zoom_reset",
+            Self::Print => "print",
+            Self::SavePdf => "save_pdf",
+            Self::DevTools => "dev_tools",
+            Self::DevConsole => "dev_console",
+            Self::ShowHistory => "show_history",
+            Self::ClearBrowsingData => "clear_browsing_data",
+            Self::NewWindow => "new_window",
+            Self::NewPrivateWindow => "new_private_window",
+            Self::CopyUrl => "copy_url",
+            Self::CopyMarkdownUrl => "copy_markdown_url",
+            Self::OpenSettings => "open_settings",
+            Self::Split(SplitCommand::Toggle) => "split_toggle",
+            Self::Split(SplitCommand::Swap) => "split_swap",
+            Self::Split(SplitCommand::FocusOther) => "split_focus_other",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_snake_case_words() {
+        for c in [
+            Command::NewTab,
+            Command::SelectTab(3),
+            Command::Split(SplitCommand::Swap),
+        ] {
+            let n = c.name();
+            assert!(
+                n.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'),
+                "{n}"
+            );
+        }
+    }
+}

@@ -112,9 +112,7 @@ impl State {
         let content = &mut self.content;
         let view = self
             .tab_views
-            .entry(mate)
-            .or_insert_with(|| content.view_for_tab(&tab, profile, mtm))
-            .clone();
+            .view_for(mate, || content.view_for_tab(&tab, profile, mtm));
         self.ui.clip.addSubview(&view);
         self.ui.split.mate = Some((mate, view));
         self.idle.shown(mate);
@@ -132,7 +130,7 @@ impl State {
             return;
         };
         view.removeFromSuperview();
-        if self.tab_views.contains_key(&tab) {
+        if self.tab_views.contains(tab) {
             self.content.tab_hidden(tab);
             self.idle.hidden(tab, Instant::now());
         }

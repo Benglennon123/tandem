@@ -47,7 +47,7 @@ impl State {
     /// again in the right profile when it is next shown, the showing one now.
     pub(super) fn reload_stale_profiles(&mut self) {
         let views = &self.tab_views;
-        self.view_profiles.retain(|tab, _| views.contains_key(tab));
+        self.view_profiles.retain(|tab, _| views.contains(*tab));
         let stale = self
             .browser
             .stale_views(self.view_profiles.iter().map(|(t, p)| (*t, *p)));
@@ -58,7 +58,7 @@ impl State {
                 view.removeFromSuperview();
                 self.content.tab_hidden(tab);
             }
-            self.tab_views.remove(&tab);
+            self.tab_views.release(tab);
             self.view_profiles.remove(&tab);
             self.idle.forget(tab);
             self.content.tab_unloaded(tab);

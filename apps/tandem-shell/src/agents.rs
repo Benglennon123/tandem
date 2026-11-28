@@ -63,6 +63,7 @@ pub(crate) fn start(
         .name("tandem-mcp".to_owned())
         .spawn(move || {
             if let Err(error) = serve(cef, &socket, sessions, on_broker) {
+                crate::launch::mcp_failed();
                 tracing::error!(
                     error = %format!("{error:#}"),
                     "agents cannot connect. the mcp server stopped"
@@ -70,6 +71,7 @@ pub(crate) fn start(
             }
         });
     if let Err(error) = spawned {
+        crate::launch::mcp_failed();
         tracing::error!(%error, "could not spawn the mcp thread");
     }
 }
@@ -92,7 +94,7 @@ fn serve(
                 .with_backend(Arc::new(cef)),
         );
         on_broker(Arc::clone(&broker));
-        tandem_mcp::serve_unix(socket, broker)
+        tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await
             .context("mcp server")
     })

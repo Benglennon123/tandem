@@ -1,5 +1,7 @@
 //! Tab bookkeeping.
 
+use std::time::Instant;
+
 use serde::Serialize;
 use tandem_core::{AgentId, Control, EngineKind, SessionId, TabId};
 use url::Url;
@@ -19,6 +21,8 @@ pub(crate) struct TabEntry {
     pub(crate) page_holds: u32,
     /// The page, not the agent or the human, moved the tab to `AwaitingHuman`.
     pub(crate) paused_by_page: bool,
+    /// The owner's last tool call on this tab, and when it began.
+    pub(crate) last_call: Option<(String, Instant)>,
 }
 
 impl TabEntry {
@@ -31,6 +35,7 @@ impl TabEntry {
             url: None,
             page_holds: 0,
             paused_by_page: false,
+            last_call: None,
         }
     }
 
