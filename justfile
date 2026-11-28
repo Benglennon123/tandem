@@ -84,6 +84,12 @@ mem *ARGS:
 mem-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- {{ARGS}}
 
+# Time the launch and check it worked, on a temp profile, without taking focus.
+# Windows show for a few seconds each. Build first with `just bundle-shell --release`.
+# Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
+launch-test *ARGS:
+    scripts/launch-test.sh {{ARGS}}
+
 # Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
