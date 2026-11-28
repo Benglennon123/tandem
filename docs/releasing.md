@@ -13,6 +13,8 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [ ] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Make the repo public, then set up hosting. See hosting below.
+- [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
+- [ ] Set the repo's homepage on GitHub to the site domain.
 - [ ] Set `UPDATES_BASE_URL` and `DOWNLOAD_URL` on Vercel, and check `/appcast.xml` answers with the feed.
 
 ## How updates work
