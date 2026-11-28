@@ -123,6 +123,10 @@ site:
 bundle-shell *ARGS: seed
     scripts/bundle-shell-macos.sh {{ARGS}}
 
+# Build CEF from source with H.264 and AAC, in the background for hours. Takes --work DIR, --jobs N, --from PHASE. See docs/cef-codecs.md.
+build-cef-codecs *ARGS:
+    scripts/build-cef-codecs.sh {{ARGS}}
+
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.
 dmg *ARGS: seed

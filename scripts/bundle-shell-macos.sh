@@ -26,6 +26,17 @@ if [[ "${1:-}" == "--release" ]]; then
 fi
 out_dir="${1:-target/bundle}"
 
+# CEF_CODECS_PATH builds against our own CEF with H.264 and AAC instead of the official
+# download (scripts/build-cef-codecs.sh, docs/cef-codecs.md). It must already hold a
+# build, so cef-dll-sys never downloads the codec-free one into it by mistake.
+if [[ -n "${CEF_CODECS_PATH:-}" ]]; then
+  if [[ -z "$(find "$CEF_CODECS_PATH" -maxdepth 3 -name archive.json 2>/dev/null)" ]]; then
+    echo "no CEF build under CEF_CODECS_PATH=$CEF_CODECS_PATH. Run just build-cef-codecs first." >&2
+    exit 1
+  fi
+  export CEF_PATH="$CEF_CODECS_PATH"
+  echo "building against the codec CEF in $CEF_PATH" >&2
+fi
 : "${CEF_PATH:?set CEF_PATH, for example to \$HOME/.local/share/cef}"
 
 name="tandem-shell"
