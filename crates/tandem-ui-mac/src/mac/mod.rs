@@ -37,11 +37,12 @@ use tandem_core::{Control, TabId};
 
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::content::{ContentSource, PlaceholderContent};
-pub use self::controller::WelcomeHost;
+pub use self::controller::CoverHost;
+pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
-pub use self::settings::SettingsWindow;
+pub use self::settings::SettingsUi;
 pub use self::style::page_background;
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
@@ -78,11 +79,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.window())
     }
 
-    /// A handle the first-run welcome uses to cover this window. It holds the
-    /// window weakly. See [`SettingsWindow::show_welcome`].
+    /// A handle the welcome and settings use to cover this window. It holds the
+    /// window weakly. See [`SettingsUi::show`].
     #[must_use]
-    pub fn welcome_host(&self) -> WelcomeHost {
-        WelcomeHost::new(&self.controller)
+    pub fn cover_host(&self) -> CoverHost {
+        CoverHost::new(&self.controller)
     }
 
     /// Shows the window and makes it key.
@@ -363,7 +364,7 @@ impl BrowserChrome {
     }
 }
 
-/// Forces light or dark mode for the whole app, settings window included. `None`
+/// Forces light or dark mode for the whole app, settings included. `None`
 /// follows the system. Does nothing off the main thread.
 pub fn apply_theme(dark: Option<bool>) {
     let Some(mtm) = MainThreadMarker::new() else {

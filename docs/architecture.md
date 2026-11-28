@@ -186,15 +186,27 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 
 ## First-run welcome
 
-The first launch opens a welcome that fills the browser window. `model::welcome` holds its steps, its copy, its flow and motion, its layout and the Essentials it suggests. The view lives in `mac/settings/welcome/`. `mac::controller::welcome` hosts it in the window.
+The first launch opens a welcome that fills the browser window. `model::welcome` holds its steps, its copy, its flow and motion, its layout and the Essentials it suggests. The view lives in `mac/settings/welcome/`. `mac::controller::cover` hosts it in the window.
 
 - A fresh profile opens the window filling the screen's visible frame, not macOS full screen, with the sidebar closed and no tab. Later launches use the frame AppKit saved, if it is still on a screen. See `model::windows::first_frame`.
-- Steps: a greeting, import, Essentials, search engine, default browser. Import, search and the default browser reuse the settings sections and share the settings window's `Prefs`, so a choice shows in Settings too.
+- Steps: a greeting, import, Essentials, search engine, default browser. Import, search and the default browser reuse the settings sections and share the settings page's `Prefs`, so a choice shows in Settings too.
 - The welcome covers the sidebar, the page and the command bar. While it shows, the sidebar does not peek and chrome commands and their menu items are off, so Return and Escape reach it. The traffic lights stay.
 - Essentials are suggested from history, so they are the human's own most visited sites after an import, one per host. Local hosts and pages only agents visited are left out. The top four start ticked. "Start browsing" adds the ticked ones to the window. "Skip setup" and Escape leave without adding any.
 - When it closes on a window with no tabs, the command bar opens.
 - `settings.welcome.shown` is set when it opens, so leaving it early does not bring it back. The app menu's "Welcome to tandem" opens it again over the window the human used last.
 - Titles use the display serif, the only place in the app it appears.
+
+## Settings
+
+Settings show on the page sheet, where a web page would be, with the sidebar beside them. See [ADR 0020](adr/0020-settings-open-in-the-page.md). `model::settings_page` holds the panes, their copy and the layout. The view is `mac/settings/page.rs`, and `mac::controller::cover` hosts it.
+
+- The gear at the left of the sidebar's bottom bar, Cmd+Comma, the app menu's "Settings…" and "Settings" in the command bar open them in the window the human used last, private or not. With no window open, a normal window opens for them.
+- A list of panes runs down the left: Appearance, Search, Tabs, Default browser, Import. The pane you pick shows on the right, under its title and one quiet line, and scrolls when the sheet is short. The arrow keys walk the list.
+- They act like a page. The address bar reads "Settings" and the gear stays lit. Showing another tab or space leaves them. Cmd+W, Done and Escape close them. They open again on the pane shown last.
+- `cover` places a page in one of two ways: over the whole window for the welcome, or on the sheet for settings. Only one shows at a time. The sidebar and chrome commands keep working on the sheet.
+- Both pages share one root view, `mac/settings/stage.rs`, which draws their buttons and takes their keys.
+- Appearance options are picked from tiles that draw the window with the option applied (`mac/settings/preview.rs`, geometry in `model::settings_preview`). Density and paper grain are stored in `settings.json` but not drawn yet, so the page leaves them out.
+- The sidebar side comes from `appearance.sidebar_side` and lives on `model::Sidebar`, not in the saved session. `model::layout::chrome_layout` puts it on either edge. On the right, peeking measures from the right edge, and the traffic lights stay at the top left above the sheet instead of riding the sidebar.
 
 ## Command bar
 

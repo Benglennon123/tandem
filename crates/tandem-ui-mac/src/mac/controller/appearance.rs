@@ -24,6 +24,9 @@ impl State {
         );
         self.appearance = appearance;
         set_accent(appearance.accent());
+        if self.sidebar.set_side(s.sidebar_side) {
+            self.render(COMPACT_DURATION);
+        }
         // The theme may have switched: icons are fitted again with the rows.
         self.site_icons_changed();
         self.update_fills();

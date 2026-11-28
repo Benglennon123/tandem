@@ -88,6 +88,8 @@ pub enum Command {
     CopyUrl,
     /// Copy the active tab as a Markdown link: `[Title](url)`.
     CopyMarkdownUrl,
+    /// Open settings over the window. The app delegate shows them.
+    OpenSettings,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
 }
@@ -155,6 +157,7 @@ impl Command {
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
             Self::SpaceProfile => 29,
+            Self::OpenSettings => 52,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -198,6 +201,7 @@ impl Command {
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
+            52 => Self::OpenSettings,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,

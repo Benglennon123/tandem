@@ -27,6 +27,8 @@ pub(super) struct Ui {
     pub(super) brand: Retained<Surface>,
     /// The "+" at the right of the bottom bar that makes a new space.
     pub(super) new_space: Retained<Surface>,
+    /// The gear at the left of the bottom bar that opens settings.
+    pub(super) settings: Retained<Surface>,
     pub(super) pill: PillViews,
     pub(super) dots: Vec<Retained<Surface>>,
     pub(super) command: CommandViews,
@@ -39,14 +41,19 @@ pub(super) fn fill_mask() -> NSAutoresizingMaskOptions {
     NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable
 }
 
-/// The "+" that makes a new space, after the space dots. Yours, so in ink.
-fn build_new_space(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
+/// A small icon button in the sidebar's bottom bar. Yours, so in ink.
+fn build_bar_button(
+    mtm: MainThreadMarker,
+    parent: &NSView,
+    symbol: &str,
+    tip: &str,
+) -> Retained<Surface> {
     let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
     let size = layout::DOT_TARGET;
-    let icon = symbol_view(mtm, "plus", ICON_TINY + 2.0, Weight::Medium, Color::Ink2);
+    let icon = symbol_view(mtm, symbol, ICON_TINY + 2.0, Weight::Medium, Color::Ink2);
     icon.setFrame(ns_rect(Rect::new(0.0, 0.0, size, size)));
     button.addSubview(&icon);
-    button.setToolTip(Some(&NSString::from_str("New space")));
+    button.setToolTip(Some(&NSString::from_str(tip)));
     parent.addSubview(&button);
     button
 }
@@ -177,7 +184,8 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
     let brand = build_brand(mtm, &sidebar);
-    let new_space = build_new_space(mtm, &sidebar);
+    let new_space = build_bar_button(mtm, &sidebar, "plus", "New space");
+    let settings = build_bar_button(mtm, &sidebar, "gearshape", "Settings  \u{2318},");
 
     let pill = build_pill(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
@@ -205,6 +213,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         address,
         brand,
         new_space,
+        settings,
         pill,
         dots: Vec::new(),
         command,

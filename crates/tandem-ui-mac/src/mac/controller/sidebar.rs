@@ -410,6 +410,12 @@ impl State {
             }
         }
 
+        ui.settings
+            .setFrame(ns_rect(layout::settings_button(sb.height)));
+        // The gear stays lit while settings show in the page.
+        ui.settings.set_fill(Fill::Tool {
+            hovered: self.cover_in_page(),
+        });
         ui.brand.setFrame(ns_rect(layout::brand_frame(sb.height)));
         ui.new_space
             .setFrame(ns_rect(layout::new_space_button(sb.width, sb.height)));

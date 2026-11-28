@@ -1,31 +1,34 @@
-//! The appearance section: theme, agent accent, density, sidebar side, paper
-//! grain and agent activity. The options follow the Customization table in
-//! `docs/brand.md`. Every change applies at once.
+//! The appearance section: theme, sidebar side, agent accent and agent
+//! activity. The options follow the Customization table in `docs/brand.md`.
+//!
+//! Each is picked from tiles that show the window with that option applied, not
+//! from a menu of names. Every change applies at once.
 
 use std::rc::Rc;
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSPopUpButton, NSView};
-use tandem_settings::{
-    AgentAccent, AgentActivity, AppearanceSettings, Density, SidebarSide, Theme,
-};
+use objc2_app_kit::NSView;
+use tandem_settings::{AgentAccent, AgentActivity, AppearanceSettings, SidebarSide, Theme};
 
-use super::rows::{ROW_STEP, checkbox, hint, menu, select, set_checked};
-use super::{Cx, Flipped, Section};
-use crate::tokens::space;
+use super::preview::{Look, Picker};
+use super::rows::hint;
+use super::{BODY_WIDTH, Cx, Flipped, Section};
+use crate::mac::style::ns_rect;
+use crate::mac::views::Fill;
+use crate::model::appearance::accent_token;
+use crate::model::layout::Rect;
+use crate::tokens::{Color, space, text};
 
-/// Under the agent accent menu.
+/// Under the agent accent tiles.
 const ACCENT_HINT: &str = "Marks agent activity and nothing else.";
 
 pub(super) struct AppearanceSection {
     cx: Rc<Cx>,
     view: Retained<Flipped>,
-    theme: Retained<NSPopUpButton>,
-    accent: Retained<NSPopUpButton>,
-    density: Retained<NSPopUpButton>,
-    side: Retained<NSPopUpButton>,
-    activity: Retained<NSPopUpButton>,
-    grain: Retained<NSButton>,
+    theme: Picker<Theme>,
+    side: Picker<SidebarSide>,
+    accent: Picker<AgentAccent>,
+    activity: Picker<AgentActivity>,
 }
 
 /// A closure that changes one appearance setting and saves it.
@@ -37,53 +40,95 @@ fn set<T: 'static>(
     move |value| prefs.update(|s| f(&mut s.appearance, value))
 }
 
+fn theme_look(theme: Theme) -> Look {
+    match theme {
+        Theme::MatchSystem => Look {
+            halves: true,
+            ..Look::PLAIN
+        },
+        other => Look {
+            dark: other.dark(),
+            ..Look::PLAIN
+        },
+    }
+}
+
+fn side_look(side: SidebarSide) -> Look {
+    Look {
+        side,
+        ..Look::PLAIN
+    }
+}
+
+fn accent_look(accent: AgentAccent) -> Look {
+    Look {
+        agent: Some(Fill::Swatch(accent_token(accent))),
+        ring: true,
+        ..Look::PLAIN
+    }
+}
+
+/// Both show one agent at work and one that needs you. Only the first lets the
+/// working one show.
+fn activity_look(activity: AgentActivity) -> Look {
+    let live = activity == AgentActivity::Everything;
+    Look {
+        agent: Some(if live {
+            Fill::Status(Color::Accent)
+        } else {
+            Fill::Dot { active: false }
+        }),
+        ring: live,
+        needs_you: true,
+        ..Look::PLAIN
+    }
+}
+
+/// Stacks a name and its picker at `y`. Returns the height used.
+fn group(cx: &Cx, view: &Flipped, title: &str, picker: &Flipped, y: f64) -> f64 {
+    let name = cx.label(title, text::BODY, Color::Ink);
+    name.setFrame(ns_rect(Rect::new(0.0, y, BODY_WIDTH, text::BODY.line)));
+    view.addSubview(&name);
+    let top = y + text::BODY.line + space::S8;
+    let height = picker.frame().size.height;
+    picker.setFrame(ns_rect(Rect::new(0.0, top, BODY_WIDTH, height)));
+    view.addSubview(picker);
+    top + height - y
+}
+
 impl AppearanceSection {
     pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
         let view = Flipped::new(cx.mtm);
-        let mut y = 0.0;
-        let theme = menu::<Theme>(cx, &view, "Theme", y, set(cx, |a, v| a.theme = v));
-        y += ROW_STEP;
-        let accent =
-            menu::<AgentAccent>(cx, &view, "Agent accent", y, set(cx, |a, v| a.accent = v));
-        y += ROW_STEP;
-        y += hint(cx, &view, ACCENT_HINT, y) + space::S12;
-        let density = menu::<Density>(cx, &view, "Density", y, set(cx, |a, v| a.density = v));
-        y += ROW_STEP;
-        let side = menu::<SidebarSide>(
+        let theme = Picker::new(cx, BODY_WIDTH, theme_look, set(cx, |a, v| a.theme = v));
+        let side = Picker::new(
             cx,
-            &view,
-            "Sidebar side",
-            y,
+            BODY_WIDTH,
+            side_look,
             set(cx, |a, v| a.sidebar_side = v),
         );
-        y += ROW_STEP;
-        let activity = menu::<AgentActivity>(
+        let accent = Picker::new(cx, BODY_WIDTH, accent_look, set(cx, |a, v| a.accent = v));
+        let activity = Picker::new(
             cx,
-            &view,
-            "Agent activity",
-            y,
+            BODY_WIDTH,
+            activity_look,
             set(cx, |a, v| a.agent_activity = v),
         );
-        y += ROW_STEP + space::S4;
-        let grain = checkbox(
-            cx,
-            &view,
-            "Paper grain on the sidebar",
-            y,
-            set(cx, |a, v| a.paper_grain = v),
-        );
-        y += ROW_STEP;
-        view.set_height(y - space::S8);
+
+        let mut y = 0.0;
+        y += group(cx, &view, "Theme", theme.view(), y) + space::S32;
+        y += group(cx, &view, "Sidebar", side.view(), y) + space::S32;
+        y += group(cx, &view, "Agent accent", accent.view(), y) + space::S12;
+        y += hint(cx, &view, ACCENT_HINT, y + space::S4) + space::S32;
+        y += group(cx, &view, "Agent activity", activity.view(), y);
+        view.set_height(y);
 
         let this = Rc::new(Self {
             cx: Rc::clone(cx),
             view,
             theme,
-            accent,
-            density,
             side,
+            accent,
             activity,
-            grain,
         });
         this.refresh();
         this
@@ -91,21 +136,15 @@ impl AppearanceSection {
 }
 
 impl Section for AppearanceSection {
-    fn title(&self) -> &'static str {
-        "Appearance"
-    }
-
     fn view(&self) -> &NSView {
         &self.view
     }
 
     fn refresh(&self) {
         let a = self.cx.prefs.get().appearance;
-        select(&self.theme, a.theme);
-        select(&self.accent, a.accent);
-        select(&self.density, a.density);
-        select(&self.side, a.sidebar_side);
-        select(&self.activity, a.agent_activity);
-        set_checked(&self.grain, a.paper_grain);
+        self.theme.select(a.theme);
+        self.side.select(a.sidebar_side);
+        self.accent.select(a.accent);
+        self.activity.select(a.agent_activity);
     }
 }
