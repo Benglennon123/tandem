@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# After a pull in the main checkout, rebuild it in the background, so new worktrees
+# seed from a current base. Other checkouts do nothing. Log: target/warm-base.log.
+# Enabled by `just setup`, which points core.hooksPath here.
+here="$(git rev-parse --show-toplevel)"
+main="$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')"
+[[ "$here" == "$main" ]] || exit 0
+command -v just >/dev/null || exit 0
+grep -q '^warm-base:' justfile 2>/dev/null || exit 0
+mkdir -p target
+nohup just warm-base >target/warm-base.log 2>&1 &
