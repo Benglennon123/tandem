@@ -61,8 +61,14 @@ pub(crate) fn open(
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
     let profile = tandem_core::paths::default_profile_dir();
+    let restore_began = std::time::Instant::now();
     let saved = store::load(&profile);
+    let restoring = saved.is_some();
     let (mut browser, sidebar) = SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE);
+    // Rebuilding the session is reading it, the model, and the window below.
+    let mut restore_took = restore_began.elapsed();
+    let restored_tabs = browser.tabs().count();
+    let restored_spaces = browser.spaces().len();
     if let Some(url) = url {
         browser.open_tab(url, "");
     }
@@ -110,9 +116,17 @@ pub(crate) fn open(
     crate::imports::merge_in_background(profile.clone());
     // Set before the first window opens, so its first page events find it.
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
+    let first_tab = browser.active_tab().map(|tab| tab.id);
+    let window_began = std::time::Instant::now();
     let chrome = windows
         .open_with(browser)
         .context("opening the first window")?;
+    restore_took += window_began.elapsed();
+    if restoring {
+        crate::launch::restored(restore_took, restored_tabs, restored_spaces);
+    }
+    crate::launch::first_window(first_tab);
+    chrome.when_on_screen(crate::launch::window_on_screen);
     match SessionStore::start(&profile) {
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
@@ -122,11 +136,33 @@ pub(crate) fn open(
     app.activateIgnoringOtherApps(true);
     tracing::info!("browser window open");
     crate::settings::install(mtm);
+    install_quit();
     Ok(())
 }
 
-/// Writes any pending session change and queued history. Call after the run loop
-/// ends, before quitting.
+/// Makes Cmd+Q look immediate. The moment quitting starts, before Chromium is
+/// asked to close anything: hide every window, save the session and history, then
+/// close the windows so their pages can go. Chromium shuts down out of sight.
+fn install_quit() {
+    tandem_engine_cef::runtime::on_quit(|| {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        tandem_ui_mac::mac::hide_for_quit(&NSApplication::sharedApplication(mtm));
+        let started = std::time::Instant::now();
+        flush_session();
+        tracing::info!(
+            flush_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "session and history saved for quit"
+        );
+        if let Some(windows) = windows() {
+            windows.close_all_for_quit();
+        }
+    });
+}
+
+/// Writes any pending session change and queued history. Runs when quitting starts,
+/// and again after the run loop ends in case anything changed while pages closed.
 pub(crate) fn flush_session() {
     SAVED.with(|s| {
         if let Some(chrome) = s.borrow().as_ref() {

@@ -9,7 +9,7 @@
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
 #
-# TANDEM_UPDATES=1 makes a build that updates itself (ADR 0022). It embeds Sparkle and
+# TANDEM_UPDATES=1 makes a build that updates itself (ADR 0023). It embeds Sparkle and
 # writes the feed and signing key into Info.plist. It needs TANDEM_SITE_URL and the
 # public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #

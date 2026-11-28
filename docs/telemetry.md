@@ -66,7 +66,7 @@ A report keeps the exception type, a short message and up to 40 frames of functi
 
 ## Update checks
 
-A release build asks the site for `/appcast.xml` to learn whether a new version is out. See ADR 0022. The site, not the app, counts each request, so this is separate from the switches above.
+A release build asks the site for `/appcast.xml` to learn whether a new version is out. See ADR 0023. The site, not the app, counts each request, so this is separate from the switches above.
 
 | Event | Properties | When |
 | --- | --- | --- |
