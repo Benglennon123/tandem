@@ -1,17 +1,24 @@
-//! Failed loads, broken certificates and crashed pages in the visible tabs.
+//! Failed loads, broken certificates, ended pages and hung pages in the visible tabs.
 //!
 //! Each tab registers its view here when it is made. When its page reports a
-//! failure, a [`ProblemPage`] covers the view. The next page to commit clears it. Everything
-//! runs on the main thread.
+//! failure, a [`ProblemPage`] covers the view. The next page to commit clears it,
+//! and a hung page that answers again clears its own. Everything runs on the main
+//! thread.
+//!
+//! Only the tab with the problem is covered. Every other tab keeps its own browser,
+//! and almost always its own renderer, so it keeps working.
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use objc2::{MainThreadMarker, Message as _, rc::Retained};
 use objc2_app_kit::NSView;
 use tandem_core::TabId;
 use tandem_engine_cef::embed::LiveBrowser;
 use tandem_ui_mac::mac::ProblemPage;
-use tandem_ui_mac::model::problem::{PageProblem, ProblemAction};
+use tandem_ui_mac::model::problem::{PageProblem, ProblemAction, ProblemKind};
+
+/// Replaces a tab's browser with a fresh one loading this URL, in the same view.
+pub(crate) type Restart = Rc<dyn Fn(&str)>;
 
 struct TabState {
     view: Retained<NSView>,
@@ -22,6 +29,11 @@ struct TabState {
     can_go_back: bool,
     /// What the tab shows now, if anything.
     problem: Option<(PageProblem, ProblemPage)>,
+    /// Starts the tab over with a new browser, for a hung page Chromium cannot end.
+    restart: Restart,
+    /// The human chose to reload a hung page and its renderer is being ended. The
+    /// next crash report is that, so the page loads again instead of explaining it.
+    ending_hung: Option<String>,
 }
 
 thread_local! {
@@ -32,8 +44,8 @@ fn with_tab<R>(tab: TabId, f: impl FnOnce(&mut TabState) -> R) -> Option<R> {
     TABS.with(|t| t.borrow_mut().get_mut(&tab).map(f))
 }
 
-/// Registers a tab's view, the one its browser fills.
-pub(crate) fn attach(tab: TabId, view: &NSView) {
+/// Registers a tab's view, the one its browser fills, and how to start it over.
+pub(crate) fn attach(tab: TabId, view: &NSView, restart: Restart) {
     TABS.with(|t| {
         t.borrow_mut().insert(
             tab,
@@ -43,6 +55,8 @@ pub(crate) fn attach(tab: TabId, view: &NSView) {
                 url: String::new(),
                 can_go_back: false,
                 problem: None,
+                restart,
+                ending_hung: None,
             },
         );
     });
@@ -86,12 +100,51 @@ pub(crate) fn load_failed(tab: TabId, url: &str, code: i32) {
     }
 }
 
-/// The tab's page process crashed.
-pub(crate) fn crashed(tab: TabId) {
-    let Some(url) = with_tab(tab, |t| t.url.clone()) else {
+/// The tab's page process ended with a CEF termination status.
+pub(crate) fn crashed(tab: TabId, status: i32) {
+    let Some((url, ended_on_purpose, browser)) = with_tab(tab, |t| {
+        (t.url.clone(), t.ending_hung.take(), t.browser.clone())
+    }) else {
         return;
     };
-    show(tab, PageProblem::crashed(&url));
+    if let (Some(url), Some(browser)) = (ended_on_purpose, browser) {
+        tracing::info!(%tab, "hung page ended. loading it again");
+        browser.load(&url);
+        return;
+    }
+    show(tab, PageProblem::process_ended(&url, status));
+}
+
+/// The tab's page stopped responding. Covers it unless it already shows a problem,
+/// such as the crash that follows.
+pub(crate) fn unresponsive(tab: TabId) {
+    let Some((url, busy)) = with_tab(tab, |t| {
+        (
+            t.url.clone(),
+            t.problem.is_some() || t.ending_hung.is_some(),
+        )
+    }) else {
+        return;
+    };
+    if !busy {
+        show(tab, PageProblem::unresponsive(&url));
+    }
+}
+
+/// The tab's hung page answers again. Uncovers it if it still shows the hang.
+pub(crate) fn responsive(tab: TabId) {
+    let cleared = with_tab(tab, |t| {
+        let hung = t
+            .problem
+            .as_ref()
+            .is_some_and(|(p, _)| p.kind == ProblemKind::Unresponsive);
+        if hung { t.problem.take() } else { None }
+    })
+    .flatten();
+    if cleared.is_some() {
+        tracing::info!(%tab, "hung page answers again");
+    }
+    drop(cleared);
 }
 
 fn show(tab: TabId, problem: PageProblem) {
@@ -135,5 +188,28 @@ fn act(tab: TabId, action: ProblemAction) {
         ProblemAction::TryAgain => browser.load(&url),
         ProblemAction::GoBack => browser.back(),
         ProblemAction::VisitAnyway => browser.trust_certificate_and_load(&url),
+        ProblemAction::Reload => reload_hung(tab, &browser, url),
+        ProblemAction::Wait => {
+            browser.wait_unresponsive();
+            let dismissed = with_tab(tab, |t| t.problem.take()).flatten();
+            drop(dismissed);
+        }
     }
+}
+
+/// Ends a hung page and loads it again. Chromium can end the stuck renderer, which
+/// keeps the tab's history, once its own monitor has called the page hung. Before
+/// that, the tab starts over with a new browser.
+fn reload_hung(tab: TabId, browser: &LiveBrowser, url: String) {
+    if browser.end_unresponsive() {
+        with_tab(tab, |t| t.ending_hung = Some(url));
+        return;
+    }
+    let Some(restart) = with_tab(tab, |t| Rc::clone(&t.restart)) else {
+        return;
+    };
+    tracing::info!(%tab, "starting a hung tab over with a new browser");
+    let dismissed = with_tab(tab, |t| t.problem.take()).flatten();
+    drop(dismissed);
+    restart(&url);
 }

@@ -65,7 +65,8 @@ wrap_client! {
             message: Option<&mut ProcessMessage>,
         ) -> ::std::os::raw::c_int {
             let (frame, message) = (frame.as_deref(), message.as_deref());
-            let handled = crate::prompts::on_process_message(frame, message)
+            let handled = hang::on_process_message(browser.as_deref(), message)
+                || crate::prompts::on_process_message(frame, message)
                 || crate::passkeys::on_process_message(browser.as_deref(), frame, message);
             i32::from(handled)
         }
