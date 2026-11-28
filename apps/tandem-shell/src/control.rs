@@ -33,6 +33,16 @@ impl ControlReporter {
             tracing::warn!(%tab, "broker not running. control change not reported");
             return;
         };
+        // Read before the takeover, so the event says what the agent last tried.
+        let last_tool = match control {
+            Control::Human => broker
+                .last_tool_call(tab)
+                .map(|call| tandem_telemetry::LastTool {
+                    tool: call.tool,
+                    ago_ms: u64::try_from(call.ago.as_millis()).unwrap_or(u64::MAX),
+                }),
+            _ => None,
+        };
         let result = match control {
             Control::Human => broker.human_takeover(tab),
             Control::Agent => broker.hand_back(tab),
@@ -46,7 +56,7 @@ impl ControlReporter {
                     Control::Agent => tandem_telemetry::Actor::Agent,
                     _ => tandem_telemetry::Actor::Human,
                 };
-                tandem_telemetry::record(tandem_telemetry::Event::ControlChanged { to });
+                tandem_telemetry::record(tandem_telemetry::Event::ControlChanged { to, last_tool });
             }
             Err(BrokerError::UnknownTab(_)) => {
                 tracing::debug!(%tab, "tab is not a broker tab. control change stays local");

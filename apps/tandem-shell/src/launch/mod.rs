@@ -3,8 +3,9 @@
 //! Every phase is measured from process start, as the kernel records it, so the
 //! time before `main` and loading the Chromium framework count too. Each phase
 //! logs at debug with `what` and `elapsed_us`. One summary line logs at info when
-//! the launch is done, and `slow launch` logs at info when the first window takes
-//! longer than [`phases::WINDOW_BUDGET`]. See docs/performance.md.
+//! the launch is done, and goes out as the `app_launched` telemetry event. `slow
+//! launch` logs at info when the first window takes longer than
+//! [`phases::WINDOW_BUDGET`]. See docs/performance.md and docs/telemetry.md.
 //!
 //! The bookkeeping is plain data in [`phases`]. This file holds the clock, the
 //! shared state and the log lines.
@@ -148,8 +149,27 @@ mod glue {
         );
     }
 
+    fn ms(d: Duration) -> u64 {
+        u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
+    }
+
+    /// Logs the summary and sends it as `app_launched`.
     fn log_summary(summary: &Summary) {
         let restore = summary.restore;
+        tandem_telemetry::record(tandem_telemetry::Event::AppLaunched(
+            tandem_telemetry::Launch {
+                launch_ms: ms(summary.total()),
+                cef_ms: ms(summary.cef),
+                window_ms: ms(summary.window),
+                first_page_ms: summary.first_commit.map(ms),
+                first_page_failed: summary.first_page_failed,
+                mcp_ms: summary.mcp.map(ms),
+                restore_ms: restore.map(|r| ms(r.took)),
+                tabs: restore.map_or(0, |r| r.tabs),
+                spaces: restore.map_or(0, |r| r.spaces),
+                slow: summary.slow(),
+            },
+        ));
         tracing::info!(
             target: "tandem::perf",
             what = "launch",
