@@ -16,7 +16,8 @@ use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use crate::mac::style::{center_text, label, text_width};
-use crate::mac::views::{Fill, Surface};
+use crate::mac::views::{Fill, Surface, hit_answer};
+use crate::model::pointer::HitRule;
 use crate::model::welcome::BUTTON_HEIGHT;
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
@@ -144,15 +145,10 @@ define_class!(
             // SAFETY: reads this view's own superview on the main thread.
             let parent = unsafe { self.superview() };
             let local = self.convertPoint_fromView(point, parent.as_deref());
-            if !contains(self.bounds(), local) {
-                return std::ptr::null_mut();
-            }
-            if self.target_at(local).is_some() {
-                let me: &NSView = self;
-                return std::ptr::from_ref(me).cast_mut();
-            }
+            let inside = contains(self.bounds(), local);
+            let step = HitRule::TargetsFirst.step(inside, inside && self.target_at(local).is_some());
             // SAFETY: NSView's own hitTest: finds the section's controls.
-            unsafe { msg_send![super(self), hitTest: point] }
+            hit_answer(self, step, || unsafe { msg_send![super(self), hitTest: point] })
         }
 
         #[unsafe(method(mouseDown:))]

@@ -13,6 +13,9 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 
+use super::hit_answer;
+use crate::model::pointer::HitRule;
+
 /// Which chrome part an [`EventView`] belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Source {
@@ -129,15 +132,16 @@ define_class!(
 
         #[unsafe(method(hitTest:))]
         fn hit_test(&self, point: NSPoint) -> *mut NSView {
-            // SAFETY: calls NSView's own hitTest: with the same argument.
-            let hit: *mut NSView = unsafe { msg_send![super(self), hitTest: point] };
-            if self.ivars().capture && !hit.is_null() {
-                // Swallow hits on labels and rows so this view sees every click.
-                let me: &NSView = self;
-                std::ptr::from_ref(me).cast_mut()
+            // Capturing views swallow hits on labels and rows so they see every click.
+            let rule = if self.ivars().capture {
+                HitRule::Capture
             } else {
-                hit
-            }
+                HitRule::Plain
+            };
+            // SAFETY: calls NSView's own hitTest: with the same argument.
+            hit_answer(self, rule.step(true, false), || unsafe {
+                msg_send![super(self), hitTest: point]
+            })
         }
 
         #[unsafe(method(mouseDown:))]

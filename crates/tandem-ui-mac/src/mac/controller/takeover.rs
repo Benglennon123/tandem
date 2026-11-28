@@ -89,7 +89,7 @@ impl State {
             NSEventType::LeftMouseDown
             | NSEventType::RightMouseDown
             | NSEventType::OtherMouseDown => {
-                if !self.page_under_pointer(event, &page) {
+                if !self.pointer_on_page(event, tab, &page) {
                     return;
                 }
                 PageInput::MouseDown
@@ -100,24 +100,6 @@ impl State {
             self.content.control_changed(tab, &control);
             self.render(FADE_DURATION);
         }
-    }
-
-    /// True when the topmost view under the event is the page or inside it. The pill,
-    /// the command bar and the sidebar peek sit above the page and do not count.
-    pub(super) fn page_under_pointer(&self, event: &NSEvent, page: &NSView) -> bool {
-        let Some(content) = self.ui.window.contentView() else {
-            return false;
-        };
-        let at = event.locationInWindow();
-        // `hitTest:` takes a point in the receiver's superview.
-        // SAFETY: reading the view hierarchy on the main thread.
-        let at = match unsafe { content.superview() } {
-            Some(frame) => frame.convertPoint_fromView(at, None),
-            None => at,
-        };
-        content
-            .hitTest(at)
-            .is_some_and(|hit| hit.isDescendantOf(page))
     }
 
     /// True when keyboard focus is in the page, not the address bar or command bar.

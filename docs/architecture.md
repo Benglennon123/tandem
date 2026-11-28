@@ -260,6 +260,14 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
 
+## Pointer targets
+
+Whether a click goes to the chrome or to a page is decided in `tandem-ui-mac::model::pointer`, as plain data with unit tests.
+
+- `HitRule` is what one view's `hitTest:` does. Every override in `mac/` asks it: a decoration lets every point through, even at alpha zero. Build views laid over the page that only paint with `Surface::decoration`.
+- `WindowScene` is the window's stack of layers in every mode: sidebar expanded, compact or peeking, split, Glance, command bar, find bar, pill, downloads, page dialogs, covers and HTML fullscreen. `target_at` gives `Chrome(part)` or `Page(tab)`.
+- Takeover and split focus ask the scene whether a click landed in a page. Debug builds compare it with AppKit's own hit test and log a warning if they disagree. A new overlay over the sheet goes in the scene too.
+
 ## Split view
 
 Two tabs of one space share the page sheet side by side, yours and yours or yours and an agent's. `model::split` holds the pair and its geometry, `model::browser::split` the rules, and `mac::controller::split` the views.
