@@ -35,7 +35,11 @@ impl Match {
 }
 
 fn fold(c: char) -> char {
-    c.to_lowercase().next().unwrap_or(c)
+    if c.is_ascii() {
+        c.to_ascii_lowercase()
+    } else {
+        c.to_lowercase().next().unwrap_or(c)
+    }
 }
 
 fn bonus(chars: &[char], j: usize) -> i64 {
@@ -52,6 +56,22 @@ fn bonus(chars: &[char], j: usize) -> i64 {
         0
     }
 }
+
+/// True if `pat` appears in `text` in order. Most candidates fail this, and it
+/// is far cheaper than the scoring table.
+fn is_subsequence(pat: &[char], text: &[char]) -> bool {
+    let mut want = pat.iter();
+    let mut next = want.next();
+    for c in text {
+        if next == Some(c) {
+            next = want.next();
+        }
+    }
+    next.is_none()
+}
+
+/// No score yet: the pattern character cannot sit here.
+const NONE: i64 = i64::MIN;
 
 /// Matches `pattern` against `candidate`. Returns `None` if it is not a subsequence.
 #[must_use]
@@ -70,29 +90,32 @@ pub fn fuzzy_match(pattern: &str, candidate: &str) -> Option<Match> {
     let chars: Vec<char> = candidate.chars().collect();
     let folded: Vec<char> = chars.iter().copied().map(fold).collect();
     let (m, n) = (pat.len(), chars.len());
-    if m > n {
+    if m > n || !is_subsequence(&pat, &folded) {
         return None;
     }
+    let bonuses: Vec<i64> = (0..n).map(|j| bonus(&chars, j)).collect();
 
-    // score[i][j]: best score with pattern[i] matched at candidate[j].
-    // from[i][j]: where pattern[i - 1] was matched on that best path.
-    let mut score: Vec<Vec<Option<i64>>> = vec![vec![None; n]; m];
-    let mut from: Vec<Vec<usize>> = vec![vec![0; n]; m];
+    // score[i * n + j]: best score with pattern[i] matched at candidate[j].
+    // from[i * n + j]: where pattern[i - 1] was matched on that best path.
+    let mut score = vec![NONE; m * n];
+    let mut from = vec![0usize; m * n];
 
     for j in 0..n {
         if folded[j] == pat[0] {
             let lead = i64::try_from(j).unwrap_or(LEADING_CAP).min(LEADING_CAP);
-            score[0][j] = Some(MATCH + bonus(&chars, j) - lead);
+            score[j] = MATCH + bonuses[j] - lead;
         }
     }
     for i in 1..m {
-        // Best of score[i - 1][k] + k over k <= j - 2, with its k.
+        let (above, row) = score.split_at_mut(i * n);
+        let above = &above[(i - 1) * n..];
+        let row = &mut row[..n];
+        let from = &mut from[i * n..(i + 1) * n];
+        // Best of above[k] + k over k <= j - 2, with its k.
         let mut best_gap: Option<(i64, usize)> = None;
         for j in i..n {
-            if j >= 2
-                && let Some(s) = score[i - 1][j - 2]
-            {
-                let v = s + i64::try_from(j - 2).unwrap_or(0);
+            if j >= 2 && above[j - 2] != NONE {
+                let v = above[j - 2] + i64::try_from(j - 2).unwrap_or(0);
                 if best_gap.is_none_or(|(b, _)| v > b) {
                     best_gap = Some((v, j - 2));
                 }
@@ -100,7 +123,7 @@ pub fn fuzzy_match(pattern: &str, candidate: &str) -> Option<Match> {
             if folded[j] != pat[i] {
                 continue;
             }
-            let consecutive = score[i - 1][j - 1].map(|s| (s + CONSECUTIVE, j - 1));
+            let consecutive = (above[j - 1] != NONE).then(|| (above[j - 1] + CONSECUTIVE, j - 1));
             let gapped = best_gap.map(|(v, k)| {
                 let skipped = i64::try_from(j - 1).unwrap_or(0);
                 (v - skipped * GAP, k)
@@ -110,21 +133,22 @@ pub fn fuzzy_match(pattern: &str, candidate: &str) -> Option<Match> {
                 (c, g) => c.or(g),
             };
             if let Some((s, k)) = best {
-                score[i][j] = Some(s + MATCH + bonus(&chars, j));
-                from[i][j] = k;
+                row[j] = s + MATCH + bonuses[j];
+                from[j] = k;
             }
         }
     }
 
-    let (mut j, best) = score[m - 1]
+    let (mut j, best) = score[(m - 1) * n..]
         .iter()
         .enumerate()
-        .filter_map(|(j, s)| s.map(|s| (j, s)))
+        .filter(|&(_, &s)| s != NONE)
+        .map(|(j, &s)| (j, s))
         .max_by_key(|&(j, s)| (s, std::cmp::Reverse(j)))?;
     let mut indices = vec![0; m];
     for i in (0..m).rev() {
         indices[i] = j;
-        j = from[i][j];
+        j = from[i * n + j];
     }
     Some(Match {
         score: best,
