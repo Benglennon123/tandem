@@ -130,7 +130,41 @@ The model tests stop where AppKit starts. `just launch-test` checks the rest on 
 
 Both are under the 1 s window budget. Restoring the 200 tab model takes under 1 ms in the perf test, so almost all of `restore` is building the window and its sidebar rows. Look there first if restores get slow.
 
-In one of three launch test runs, four of five quits failed: Chromium's shutdown took 9.4 s or hit its teardown watchdog after `cef message loop ended`. The other two runs quit cleanly every time. It looks load dependent, and is not yet understood.
+#### Slow quits on a busy disk
+
+A quit can spend seconds in `CefShutdown`, after `cef message loop ended`, when tandem quits a few seconds after it launched and the disk is busy. The launch test does exactly that. Measured on November 28 2026, with a release bundle on CEF 156.0.31:
+
+| Conditions | Launches | `CefShutdown` |
+| --- | --- | --- |
+| Other builds, load average 20 to 40 | 15 | 41 to 99 ms |
+| Two cold `cargo build`s, quit about 3 s after launch | 48 | 0.04 to 9.8 s, and the watchdog ended 7 |
+| Two cold `cargo build`s, quit 30 s after launch | 5 | 0.5 to 1.5 s |
+
+Why it happens:
+
+- Chromium runs `BEST_EFFORT` tasks on `ThreadPoolBackgroundWorker` threads at background QoS. macOS throttles their disk I/O behind everyone else's.
+- Each launch opens about 18 SQLite databases in the CEF profile, such as the heavy ad opt-outs, DIPS, the network action predictor, top sites and the segmentation platform. Several run on those threads. On macOS each journal open also reads the database's Time Machine exclusion (`sql/vfs_wrapper.cc`, through `CSBackupIsItemExcluded`, which calls `getxattr`).
+- `CefShutdown` waits for every task already running and for every `BLOCK_SHUTDOWN` task. Chromium raises a background worker to normal priority at shutdown only between tasks, or when a task starts a new blocking call. A task already in a system call stays throttled.
+- `sample` during slow shutdowns shows the main thread waiting on the thread pool, and one `ThreadPoolBackgroundWorker` in `getxattr`, `fsync`, `fcntl`, `unlinkat` or `fstatat` for seconds. Every helper process had already exited, and tandem's own threads were idle. So nothing tandem holds is the wait.
+- A probe that writes 4 KiB and syncs it shows the throttle. Under the same builds, `fsync` and `F_FULLFSYNC` took at most 13 ms at normal priority, but up to 547 ms at background priority (`taskpolicy -b`), and the loop ran a third as often.
+- 30 s after launch that startup work is done, so a quit under the same load stays near 1 s. A human quitting a session they used is unlikely to see this. A quit right after a launch on a busy Mac sees it, and so does the launch test.
+
+Where `Teardown watchdog expired; recording dump and terminating.` comes from:
+
+- Chromium's `chrome/browser/shutdown_watchdog_mac.cc`, at 156.0.8078.100. `BrowserProcessImpl::StartTearDown` starts it when `CefShutdown` begins, and `~ChromeBrowserMainParts` stops it.
+- In a release build it waits 10 s, or 60 s in debug and sanitizer builds. Then it calls `DumpWithoutCrashing` and `_exit(RESULT_CODE_HUNG)`. It stays off with `--test-type` or a debugger attached.
+- Chromium's SIGTERM watchdog never runs in tandem, because tandem takes SIGTERM back from Chromium.
+- Chromium's main branch has since raised the teardown limit to 30 s and dropped the dump, because slow teardowns sent false crash reports.
+- When it fires, tandem's own state is already safe, since the quit hooks wrote the session and history. Only the work after `CefShutdown` in `tandem-shell` is lost: the final session flush, and `telemetry::shutdown`, so `app_quit` is never recorded.
+
+What tandem logs: `cef still shutting down` at warn 2, 5 and 8 s into `CefShutdown`, with `shutdown_ms` and `elapsed_ms`. `cef shut down` carries `shutdown_ms`. The launch test says when the watchdog ended a run.
+
+Still unknown:
+
+- Which databases hold shutdown the longest. The CEF framework ships without symbols, its symbol archive is 2.1 GB, and `fs_usage` needs root. Turning off two of them side by side under the same load, `PersistentHistograms` and the heavy ad opt-out store, made no measurable difference. So no one feature causes it.
+- In the first failing launch test, run 1 never logged `cef message loop ended` within 15 s of `every browser closed`, and its 1 s quit deadline never logged either. Its UI thread did not run for at least 14 s. That did not happen again in about 70 launches under load.
+
+There is no small fix inside tandem, because the wait is Chromium's own work. A small step that would help: run the final flush and `telemetry::shutdown` before `CefShutdown`, so a watchdog exit loses nothing of tandem's. To look again, run `sample <pid> 5` on the browser process while it is still shutting down.
 
 The sidebar row diff test runs `layout_space` for every space and the same keyed diff the AppKit layer runs on its row views. The views themselves are not created, so the real `sidebar sync` also pays for AppKit. Its log line still covers that.
 

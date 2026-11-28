@@ -155,8 +155,15 @@ pub fn run_browser(
         elapsed_ms = page::quit_elapsed_ms(),
         "cef message loop ended. shutting down"
     );
+    let began = std::time::Instant::now();
+    let watch = crate::shutdown_watch::ShutdownWatch::start(page::quit_elapsed_ms());
     shutdown();
-    tracing::info!(elapsed_ms = page::quit_elapsed_ms(), "cef shut down");
+    watch.finish();
+    tracing::info!(
+        elapsed_ms = page::quit_elapsed_ms(),
+        shutdown_ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "cef shut down"
+    );
     Ok(())
 }
 

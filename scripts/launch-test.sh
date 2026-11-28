@@ -171,7 +171,13 @@ for ((r = 1; r <= runs; r++)); do
   tools=$(mcp_tools)
   [[ "${tools:-0}" -gt 0 ]] || fail "the MCP server listed no tools"
   stop || fail "did not quit within 15 s of SIGTERM"
-  grep -q 'exited cleanly' "$log" || fail "did not log a clean exit"
+  if ! grep -q 'exited cleanly' "$log"; then
+    if grep -q 'Teardown watchdog expired' "$log"; then
+      fail "did not log a clean exit: Chromium's 10 s teardown watchdog ended it. See docs/performance.md"
+    else
+      fail "did not log a clean exit"
+    fi
+  fi
   if grep -q 'panicked' "$log"; then fail "panicked"; fi
   row="$r"
   for p in "${phases[@]}"; do row+=$'\t'"$(field "$log" "$p")"; done
