@@ -29,12 +29,16 @@
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
+//! - `archive`: closing long unused tabs. The model is `model::archive`.
+//! - `appearance`: theme, accent and agent activity from the settings.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod appearance;
+mod archive;
 mod audio;
 mod class;
 mod command;
@@ -153,6 +157,10 @@ pub(crate) struct State {
     sidebar_shown: bool,
     /// When loaded tabs left the screen, for idle unloading.
     idle: crate::model::IdleTabs,
+    /// When tabs were last on screen, for auto-archive.
+    stale: crate::model::StaleTabs,
+    /// Theme, accent and agent activity from the settings.
+    appearance: crate::model::Appearance,
     /// Set when the window belongs to a multi-window coordinator.
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
@@ -390,6 +398,7 @@ impl State {
             view.removeFromSuperview();
             // Tell the old page it is off screen, so Chromium throttles it.
             self.content.tab_hidden(old);
+            self.stale.seen(old, Instant::now());
             if self.tab_views.contains_key(&old) {
                 self.idle.hidden(old, Instant::now());
             }
@@ -411,6 +420,7 @@ impl State {
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
         self.idle.shown(tab.id);
+        self.stale.seen(tab.id, Instant::now());
         self.content.tab_shown(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
