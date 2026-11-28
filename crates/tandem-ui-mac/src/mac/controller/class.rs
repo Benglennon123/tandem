@@ -151,6 +151,7 @@ impl ChromeController {
             deferred: Vec::new(),
             toast,
             hover_pill,
+            site_icons: site_icons::SiteIconLink::new(&this),
             ui,
         });
         this.with_state(|s| s.render(0.0));

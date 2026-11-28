@@ -99,7 +99,7 @@ impl State {
                 continue;
             };
             let (view, shown) = &tile.favicon;
-            let icon = show_favicon(view, shown, tab.favicon.as_ref());
+            let icon = show_favicon(view, shown, self.shown_icon(tab).as_ref());
             tile.letter.setHidden(icon);
             set_text(&tile.letter, &tab.badge().to_string());
             tile.badge
