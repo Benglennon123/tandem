@@ -175,6 +175,22 @@ fn manager_weight(weight: Weight) -> isize {
     }
 }
 
+/// What a symbol is cached by: its name, size in bits, and weight.
+type SymbolKey = (String, u64, Weight);
+
+thread_local! {
+    /// Fonts already resolved, by face, size and weight. Each label asks, and
+    /// finding the family can try several that are not installed. A font
+    /// installed while tandem runs shows from the next launch.
+    static FONTS: RefCell<HashMap<(Face, u64, Weight), Retained<NSFont>>> =
+        RefCell::new(HashMap::new());
+    /// SF Symbols already made, by name, size and weight. Every tab row asks for
+    /// the same few. Images are only ever set on views, never changed, so one
+    /// can be shared.
+    static SYMBOLS: RefCell<HashMap<SymbolKey, Option<Retained<NSImage>>>> =
+        RefCell::new(HashMap::new());
+}
+
 /// A font from the type scale in a face: the brand typeface when installed,
 /// else the system one.
 pub(crate) fn font(mtm: MainThreadMarker, style: TypeStyle, face: Face) -> Retained<NSFont> {
@@ -188,6 +204,17 @@ pub(crate) fn font_with(
     weight: Weight,
     face: Face,
 ) -> Retained<NSFont> {
+    let key = (face, size.to_bits(), weight);
+    if let Some(font) = FONTS.with(|f| f.borrow().get(&key).cloned()) {
+        return font;
+    }
+    let font = resolve_font(mtm, size, weight, face);
+    FONTS.with(|f| f.borrow_mut().insert(key, font.clone()));
+    font
+}
+
+/// Finds the font for [`font_with`], uncached.
+fn resolve_font(mtm: MainThreadMarker, size: f64, weight: Weight, face: Face) -> Retained<NSFont> {
     let families: &[&str] = match face {
         Face::Ui => &UI_FAMILIES,
         Face::Mono => &MONO_FAMILIES,
@@ -214,6 +241,17 @@ pub(crate) fn font_with(
 
 /// An SF Symbol, sized for the chrome. `None` if the system lacks the symbol.
 pub(crate) fn symbol(name: &str, size: f64, weight: Weight) -> Option<Retained<NSImage>> {
+    let key = (name.to_owned(), size.to_bits(), weight);
+    if let Some(image) = SYMBOLS.with(|s| s.borrow().get(&key).cloned()) {
+        return image;
+    }
+    let image = make_symbol(name, size, weight);
+    SYMBOLS.with(|s| s.borrow_mut().insert(key, image.clone()));
+    image
+}
+
+/// Makes the image for [`symbol`], uncached.
+fn make_symbol(name: &str, size: f64, weight: Weight) -> Option<Retained<NSImage>> {
     let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
         &NSString::from_str(name),
         None,

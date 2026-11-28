@@ -116,7 +116,7 @@ impl ChromeController {
         });
         // SAFETY: init is NSObject's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
-        let ui = build_ui(mtm, &this);
+        let ui = Timed::quiet("window views", || build_ui(mtm, &this));
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);

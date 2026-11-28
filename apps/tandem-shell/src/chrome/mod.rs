@@ -62,9 +62,11 @@ pub(crate) fn open(
 
     let profile = tandem_core::paths::default_profile_dir();
     let restore_began = std::time::Instant::now();
-    let saved = store::load(&profile);
+    let saved = crate::launch::step("startup session read", || store::load(&profile));
     let restoring = saved.is_some();
-    let (mut browser, sidebar) = SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE);
+    let (mut browser, sidebar) = crate::launch::step("startup session model", || {
+        SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE)
+    });
     // Rebuilding the session is reading it, the model, and the window below.
     let mut restore_took = restore_began.elapsed();
     let restored_tabs = browser.tabs().count();
@@ -96,12 +98,13 @@ pub(crate) fn open(
     });
 
     let windows = Rc::new(BrowserWindows::new(mtm, FIRST_SPACE, factory));
-    windows.install_menu(&app);
     // History records normal windows only. A private window leaves no trace.
     // Writes run on the history writer's thread, so a commit never stalls input.
-    match tandem_history::HistoryStore::open(&profile)
-        .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
-    {
+    let history = crate::launch::step("startup history", || {
+        tandem_history::HistoryStore::open(&profile)
+            .and_then(|store| tandem_history::HistoryWriter::start(Arc::new(store)))
+    });
+    match history {
         Ok(writer) => {
             let writer = Arc::new(writer);
             HISTORY.with(|h| *h.borrow_mut() = Some(Arc::clone(&writer)));
@@ -118,8 +121,7 @@ pub(crate) fn open(
     WINDOWS.with(|w| *w.borrow_mut() = Some(Rc::clone(&windows)));
     let first_tab = browser.active_tab().map(|tab| tab.id);
     let window_began = std::time::Instant::now();
-    let chrome = windows
-        .open_with(browser)
+    let chrome = crate::launch::step("startup window", || windows.open_with(browser))
         .context("opening the first window")?;
     restore_took += window_began.elapsed();
     if restoring {
@@ -127,15 +129,20 @@ pub(crate) fn open(
     }
     crate::launch::first_window(first_tab);
     chrome.when_on_screen(crate::launch::window_on_screen);
-    match SessionStore::start(&profile) {
+    match crate::launch::step("startup session store", || SessionStore::start(&profile)) {
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
-    SAVED.with(|s| *s.borrow_mut() = Some(chrome));
     #[allow(deprecated)]
     app.activateIgnoringOtherApps(true);
+    // Draw the first frame now. The run loop has not started, and Chromium's
+    // first tasks would run before an idle pass draws it. The menu bar and the
+    // rest wait until the window is drawn.
+    crate::launch::step("startup first draw", || chrome.draw_now());
+    SAVED.with(|s| *s.borrow_mut() = Some(chrome));
+    crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
-    crate::settings::install(mtm);
+    crate::launch::step("startup settings", || crate::settings::install(mtm));
     install_quit();
     Ok(())
 }

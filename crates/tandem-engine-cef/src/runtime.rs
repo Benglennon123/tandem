@@ -12,7 +12,7 @@ use std::{
 
 use cef::*;
 
-use crate::{CefEngine, CefError, page};
+use crate::{CefEngine, CefError, page, startup};
 
 /// Called once on the CEF UI thread when CEF is ready to open pages.
 type OnReady = Box<dyn FnOnce(CefEngine) + Send>;
@@ -97,17 +97,19 @@ pub fn run_browser(
     root_cache_path: &Path,
     on_ready: impl FnOnce(CefEngine) + Send + 'static,
 ) -> Result<(), CefError> {
-    let _framework = load_framework(false)?;
+    let _framework = startup::timed("cef load framework", || load_framework(false))?;
     crate::profile::set_root(root_cache_path);
 
     #[cfg(target_os = "macos")]
-    crate::mac::init_application();
+    startup::timed("cef app init", crate::mac::init_application);
 
     let args = args::Args::new();
     if args.as_cmd_line().is_none() {
         return Err(CefError::CommandLine);
     }
-    let code = execute_process(Some(args.as_main_args()), None, std::ptr::null_mut());
+    let code = startup::timed("cef execute process", || {
+        execute_process(Some(args.as_main_args()), None, std::ptr::null_mut())
+    });
     if code >= 0 {
         // A subprocess was launched with the browser executable. Not expected on macOS,
         // where helpers have their own executables, but it is how CEF works elsewhere.
@@ -130,6 +132,7 @@ pub fn run_browser(
     // autorelease pools yet, and AppKit's autoreleased copies of `subviews` would
     // keep every page view alive for good. CEF reports a page closed only when its
     // view is freed, so those pages would never close.
+    startup::initialize_began();
     let initialized = autoreleasepool(|| {
         initialize(
             Some(args.as_main_args()),
@@ -141,6 +144,7 @@ pub fn run_browser(
     if initialized != 1 {
         return Err(CefError::Initialize);
     }
+    startup::initialize_done();
     page::set_running(true);
     tracing::info!("cef initialized");
 
@@ -178,10 +182,10 @@ pub fn quit_elapsed_ms() -> Option<u64> {
     page::quit_elapsed_ms()
 }
 
-/// Adds the switches from [`crate::switches::ENV`], if any.
-fn append_env_switches(command_line: &mut CommandLine) {
-    for switch in crate::switches::from_env() {
-        tracing::info!(name = %switch.name, value = ?switch.value, "extra chromium switch");
+/// Adds tandem's browser switches, then those from [`crate::switches::ENV`].
+fn append_browser_switches(command_line: &mut CommandLine) {
+    for switch in crate::switches::for_browser(crate::switches::from_env()) {
+        tracing::info!(name = %switch.name, value = ?switch.value, "chromium switch");
         let name = CefString::from(switch.name.as_str());
         match &switch.value {
             Some(value) => command_line
@@ -210,9 +214,9 @@ wrap_app! {
             // each launch. Use Chromium's mock keychain until the app is signed.
             #[cfg(target_os = "macos")]
             command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
-            // Only the browser process reads the environment. Helpers inherit.
+            // Only the browser process adds these. Helpers inherit.
             if process_type.is_none_or(|t| t.to_string().is_empty()) {
-                append_env_switches(command_line);
+                append_browser_switches(command_line);
             }
         }
 
@@ -235,7 +239,10 @@ wrap_browser_process_handler! {
                 .unwrap_or_else(PoisonError::into_inner)
                 .take();
             if let Some(ready) = ready {
+                startup::ready_began();
+                let began = std::time::Instant::now();
                 ready(CefEngine::new());
+                startup::ready_done(began.elapsed());
             }
         }
     }
