@@ -20,10 +20,14 @@
 //! Cookies are not imported. Chrome encrypts them with a key in the login Keychain that
 //! belongs to Chrome, and Safari's are in the same protected folder. Reading another
 //! app's secrets is not something tandem does quietly.
+//!
+//! Passwords are not imported either. [`saved_logins`] only counts them, so setup can
+//! guide the human to move them into the Passwords app themselves. See ADR 0019.
 
 mod arc;
 mod chrome;
 mod firefox;
+mod logins;
 mod merge;
 mod safari;
 mod sqlite;
@@ -34,6 +38,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+pub use logins::{SavedLogins, browsers_with_saved_logins, saved_logins};
 pub use merge::merge_saved;
 
 /// Format version of the files in `<profile>/import/`.
@@ -237,6 +242,14 @@ pub enum ImportError {
         path: PathBuf,
         /// The cause.
         source: rusqlite::Error,
+    },
+    /// A browser's password store could not be counted.
+    #[error("could not count saved passwords in {path}: {reason}")]
+    Logins {
+        /// The store.
+        path: PathBuf,
+        /// Why.
+        reason: String,
     },
     /// tandem's history could not be written.
     #[error("writing history: {0}")]
