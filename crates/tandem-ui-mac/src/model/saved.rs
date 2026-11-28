@@ -7,6 +7,10 @@
 //! Agent tabs are not saved. The agent that owned them is gone after a relaunch,
 //! so there is nothing to hand them back to. See ADR 0007.
 //!
+//! Private windows are never saved, see [`saves_window`] and ADR 0010. Splits
+//! and the closed tabs list are not saved either: their tabs come back as plain
+//! tabs, and archived tabs stay gone.
+//!
 //! Essentials belong to the window, so they sit at the top level. Folders belong
 //! to a space's Pinned section. See ADR 0013.
 
@@ -15,6 +19,7 @@ use tandem_core::{SessionId, TabId};
 
 use super::browser::{Browser, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
+use super::windows::WindowKind;
 
 /// Format version written to the file. Bump it when the shape changes, and
 /// teach [`SavedSession::migrate`] the step from the version before.
@@ -158,6 +163,13 @@ pub struct SavedSession {
     pub typed: Vec<String>,
 }
 
+/// True when a window of this kind is saved to the session file. A private
+/// window leaves nothing on disk, so it never is. See ADR 0010.
+#[must_use]
+pub fn saves_window(kind: WindowKind) -> bool {
+    !kind.is_private()
+}
+
 impl SavedSession {
     /// Brings a session read from an older file up to [`VERSION`].
     ///
@@ -262,6 +274,24 @@ impl SavedSession {
             },
             typed: browser.typed_urls().to_vec(),
         }
+    }
+
+    /// Like [`SavedSession::capture`], but `None` for a window that is never
+    /// saved. See [`saves_window`].
+    #[must_use]
+    pub fn capture_window(kind: WindowKind, browser: &Browser, sidebar: &Sidebar) -> Option<Self> {
+        saves_window(kind).then(|| Self::capture(browser, sidebar))
+    }
+
+    /// What the first window starts with at launch: the saved session restored,
+    /// or a fresh browser with one space named `first_space` and the first-run
+    /// sidebar when nothing was saved.
+    #[must_use]
+    pub fn restore_or_first_run(saved: Option<&Self>, first_space: &str) -> (Browser, Sidebar) {
+        saved.map_or_else(
+            || (Browser::new(first_space), Sidebar::first_run()),
+            Self::restore,
+        )
     }
 
     /// Builds a browser and sidebar from the saved session.
