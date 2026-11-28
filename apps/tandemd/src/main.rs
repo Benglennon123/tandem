@@ -35,6 +35,10 @@ async fn main() -> anyhow::Result<()> {
         .socket
         .unwrap_or_else(tandem_core::paths::default_socket_path);
 
+    if let Err(error) = tandem_memory::spawn_logger(std::time::Duration::from_secs(60)) {
+        tracing::warn!(%error, "memory will not be logged");
+    }
+
     let sessions = Arc::new(SessionStore::new());
     let broker = Arc::new(
         Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions))),
