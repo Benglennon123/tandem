@@ -180,6 +180,9 @@ impl ChromeController {
         if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
             return;
         }
+        tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
+            command: command.name(),
+        });
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();
             return;

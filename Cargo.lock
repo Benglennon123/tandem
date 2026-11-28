@@ -2967,6 +2967,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine-lite",
  "tandem-session",
+ "tandem-telemetry",
  "tempfile",
  "thiserror",
  "tokio",
@@ -3083,11 +3084,26 @@ dependencies = [
  "tandem-passkeys",
  "tandem-session",
  "tandem-settings",
+ "tandem-telemetry",
  "tandem-ui-mac",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "tandem-telemetry"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -3110,6 +3126,7 @@ dependencies = [
  "tandem-history",
  "tandem-import",
  "tandem-settings",
+ "tandem-telemetry",
  "tempfile",
  "thiserror",
  "tracing",
