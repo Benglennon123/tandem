@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "search": {
+    "engine": {
+      "kind": "bing"
+    },
+    "suggestions": true
+  },
+  "import": {
+    "add_to_sidebar": false,
+    "safari": null,
+    "chrome": null,
+    "arc": {
+      "at_unix": 1795737600,
+      "bookmarks": 50,
+      "history": 1200
+    },
+    "brave": null,
+    "zen": {
+      "at_unix": 1795737601,
+      "bookmarks": 7,
+      "history": 0
+    },
+    "firefox": null
+  },
+  "tabs": {
+    "unload_idle": true,
+    "unload_after_minutes": 30,
+    "auto_archive": "12h"
+  },
+  "appearance": {
+    "theme": "light",
+    "accent": "plum",
+    "density": "comfortable",
+    "sidebar_side": "left",
+    "paper_grain": true,
+    "agent_activity": "everything"
+  },
+  "welcome": {
+    "shown": true
+  },
+  "telemetry": {
+    "usage": false,
+    "crash_reports": true
+  }
+}

@@ -1,4 +1,4 @@
-# 0021. Ask for macOS permissions during setup
+# 0025. Ask for macOS permissions during setup
 
 - Status: accepted
 - Date: 2026-11-28

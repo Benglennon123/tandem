@@ -107,6 +107,7 @@ impl PermissionsSection {
 
     /// Records a row's state and shows it.
     fn set(&self, access: Access, state: State) {
+        tracing::info!(?access, ?state, "permission state");
         if let Some(row) = self.row(access) {
             row.state.set(Some(state));
         }

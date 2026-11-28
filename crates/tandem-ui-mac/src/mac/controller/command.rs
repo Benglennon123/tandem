@@ -31,6 +31,13 @@ pub(super) struct CommandViews {
 
 impl State {
     pub(super) fn apply_outcome(&mut self, outcome: CommandOutcome) {
+        let picked = match &outcome {
+            CommandOutcome::SwitchTab(_) => "switch_tab",
+            CommandOutcome::OpenNewTab(_) => "open_tab",
+            CommandOutcome::Navigate { .. } => "navigate",
+            CommandOutcome::Run(_) => "run",
+        };
+        tandem_telemetry::record(tandem_telemetry::Event::CommandBarPicked { outcome: picked });
         match outcome {
             CommandOutcome::SwitchTab(tab) => {
                 let _ = self.browser.activate(tab);

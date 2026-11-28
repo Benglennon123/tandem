@@ -279,6 +279,16 @@ impl Drop for Reply {
     }
 }
 
+/// True while a JavaScript dialog waits on `browser`. The page's renderer is held
+/// until it is answered, so the hang watch does not count that time.
+pub(crate) fn has_dialog(browser: i32) -> bool {
+    PENDING.with(|p| {
+        p.borrow()
+            .values()
+            .any(|e| e.browser == browser && e.is_dialog)
+    })
+}
+
 /// Removes a pending prompt. Returns its callback, after letting the agent resume.
 fn take(id: PromptId) -> Option<Callback> {
     let entry = PENDING.with(|p| p.borrow_mut().remove(&id))?;

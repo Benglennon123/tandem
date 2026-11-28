@@ -1,0 +1,488 @@
+//! Every event tandem can send, and the properties each one carries.
+//!
+//! The list is closed on purpose. An event holds only names we chose, counts and
+//! error codes. It never holds a URL, a page title, a search, typed text, a file
+//! path or anything a page showed. `docs/telemetry.md` lists the same events for
+//! people reading the source. Keep the two in step.
+
+use serde_json::{Map, Value, json};
+
+use crate::perf::{LastTool, Launch, LoadSummary, Resources};
+
+/// Who did something: the human or one of their agents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Actor {
+    /// The human at the keyboard.
+    Human,
+    /// An agent over MCP.
+    Agent,
+}
+
+impl Actor {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Human => "human",
+            Self::Agent => "agent",
+        }
+    }
+}
+
+/// One thing that happened, in the words we send.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// The app started.
+    AppStarted {
+        /// True on the first launch of a profile.
+        first_run: bool,
+    },
+    /// The launch finished: Chromium ready, the window on screen, the active tab's
+    /// first page in and the MCP socket bound or failed.
+    AppLaunched(Launch),
+    /// The app quit normally.
+    AppQuit {
+        /// Minutes since it started, rounded down.
+        minutes: u64,
+    },
+    /// A chrome command ran, from a shortcut, the menu or the command bar.
+    /// `command` is the command's name, such as `new_tab` or `split_right`.
+    CommandUsed {
+        /// The command's name.
+        command: &'static str,
+    },
+    /// The human picked a result in the command bar. `outcome` is `switch_tab`,
+    /// `open_tab`, `navigate` or `run`.
+    CommandBarPicked {
+        /// What the pick did.
+        outcome: &'static str,
+    },
+    /// An agent connected over MCP. `client` is the name its MCP client gives,
+    /// such as `claude-code`, cut to a short word.
+    AgentConnected {
+        /// The MCP client's own name.
+        client: String,
+        /// A random ID for this connection, new each time an agent connects.
+        session: String,
+    },
+    /// An agent called an MCP tool.
+    AgentToolCalled {
+        /// The tool's name, such as `navigate`.
+        tool: String,
+        /// False when the tool returned an error.
+        ok: bool,
+        /// What went wrong, from a fixed list such as `paused`. None when `ok`.
+        error: Option<&'static str>,
+        /// How long the call took, in milliseconds.
+        duration_ms: u64,
+        /// The connection's random ID, as on `agent_connected`.
+        session: String,
+        /// This call's place in the connection: 1 for the first call.
+        call: u64,
+    },
+    /// Control of a tab moved between the human and an agent.
+    ControlChanged {
+        /// Who has the tab now.
+        to: Actor,
+        /// On a takeover, the agent's last tool call on the tab, if it made one.
+        last_tool: Option<LastTool>,
+    },
+    /// Page load times since the last one, summed up. Sent with each resource
+    /// sample, never once per page.
+    PageLoads(LoadSummary),
+    /// What tandem holds open and the memory it takes, now and then and on quit.
+    ResourcesSampled(Resources),
+    /// A visible tab failed to load. `code` is Chromium's net error number.
+    PageLoadFailed {
+        /// The net error number.
+        code: i32,
+    },
+    /// A visible tab's page process ended without being asked to. `status` is
+    /// CEF's termination status: abnormal, killed, crashed, out of memory and so on.
+    PageCrashed {
+        /// CEF's termination status number.
+        status: i32,
+    },
+    /// A visible tab's page stopped responding.
+    PageUnresponsive,
+    /// The human changed a setting. `section` is the settings section, such as
+    /// `appearance`. The new value is not sent.
+    SettingChanged {
+        /// The section that changed.
+        section: &'static str,
+    },
+    /// An import from another browser finished. `browser` is its name.
+    ImportFinished {
+        /// The browser, such as `safari`.
+        browser: &'static str,
+    },
+    /// Code logged an error. Only where it was logged is sent, never the message,
+    /// which can hold an address or a path.
+    ErrorLogged {
+        /// The module that logged it, such as `tandem_shell::agents`.
+        target: String,
+        /// The source file and line.
+        at: String,
+    },
+}
+
+impl Event {
+    /// The event name PostHog files it under.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::AppStarted { .. } => "app_started",
+            Self::AppLaunched(_) => "app_launched",
+            Self::AppQuit { .. } => "app_quit",
+            Self::CommandUsed { .. } => "command_used",
+            Self::CommandBarPicked { .. } => "command_bar_picked",
+            Self::AgentConnected { .. } => "agent_connected",
+            Self::AgentToolCalled { .. } => "agent_tool_called",
+            Self::ControlChanged { .. } => "control_changed",
+            Self::PageLoads(_) => "page_loads",
+            Self::ResourcesSampled(_) => "resources_sampled",
+            Self::PageLoadFailed { .. } => "page_load_failed",
+            Self::PageCrashed { .. } => "page_crashed",
+            Self::PageUnresponsive => "page_unresponsive",
+            Self::SettingChanged { .. } => "setting_changed",
+            Self::ImportFinished { .. } => "import_finished",
+            Self::ErrorLogged { .. } => "error_logged",
+        }
+    }
+
+    /// True for events about errors, which follow the crash report switch rather
+    /// than the usage one.
+    #[must_use]
+    pub fn is_diagnostic(&self) -> bool {
+        matches!(self, Self::ErrorLogged { .. })
+    }
+
+    /// The event's own properties.
+    #[must_use]
+    pub fn properties(&self) -> Map<String, Value> {
+        let value = match self {
+            Self::AppStarted { first_run } => json!({ "first_run": first_run }),
+            Self::AppLaunched(l) => launch(l),
+            Self::AppQuit { minutes } => json!({ "minutes": minutes }),
+            Self::CommandUsed { command } => json!({ "command": command }),
+            Self::CommandBarPicked { outcome } => json!({ "outcome": outcome }),
+            Self::AgentConnected { client, session } => json!({
+                "client": short_word(client),
+                "agent_session": short_word(session),
+            }),
+            Self::AgentToolCalled {
+                tool,
+                ok,
+                error,
+                duration_ms,
+                session,
+                call,
+            } => json!({
+                "tool": short_word(tool),
+                "ok": ok,
+                "error": error,
+                "duration_ms": duration_ms,
+                "agent_session": short_word(session),
+                "call": call,
+            }),
+            Self::ControlChanged { to, last_tool } => match last_tool {
+                Some(last) if *to == Actor::Human => json!({
+                    "to": to.as_str(),
+                    "last_tool": short_word(&last.tool),
+                    "last_tool_ago_ms": last.ago_ms,
+                }),
+                _ => json!({ "to": to.as_str() }),
+            },
+            Self::PageLoads(s) => json!({
+                "loads": s.loads,
+                "p50_ms": s.p50_ms,
+                "p90_ms": s.p90_ms,
+                "max_ms": s.max_ms,
+                "under_1s": s.under_1s,
+                "under_3s": s.under_3s,
+                "under_10s": s.under_10s,
+                "over_10s": s.over_10s,
+            }),
+            Self::ResourcesSampled(r) => resources(r),
+            Self::PageLoadFailed { code } => json!({ "code": code }),
+            Self::PageCrashed { status } => json!({ "status": status }),
+            Self::PageUnresponsive => json!({}),
+            Self::SettingChanged { section } => json!({ "section": section }),
+            Self::ImportFinished { browser } => json!({ "browser": browser }),
+            Self::ErrorLogged { target, at } => json!({ "target": target, "at": at }),
+        };
+        object(value)
+    }
+}
+
+/// The map inside a JSON object, with null values left out.
+fn object(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(map) => map.into_iter().filter(|(_, v)| !v.is_null()).collect(),
+        _ => Map::new(),
+    }
+}
+
+fn launch(l: &Launch) -> Value {
+    json!({
+        "launch_ms": l.launch_ms,
+        "cef_ms": l.cef_ms,
+        "window_ms": l.window_ms,
+        "first_page_ms": l.first_page_ms,
+        "first_page_failed": l.first_page_failed,
+        "mcp_ms": l.mcp_ms,
+        "restore_ms": l.restore_ms,
+        "tabs": l.tabs,
+        "spaces": l.spaces,
+        "slow": l.slow,
+    })
+}
+
+fn resources(r: &Resources) -> Value {
+    let mut value = json!({
+        "reason": r.reason.as_str(),
+        "windows": r.windows,
+        "tabs": r.tabs,
+        "loaded_tabs": r.loaded_tabs,
+    });
+    if let (Some(m), Value::Object(map)) = (r.memory, &mut value) {
+        let memory = json!({
+            "total_mb": m.total,
+            "browser_mb": m.browser,
+            "renderer_mb": m.renderer,
+            "renderers": m.renderers,
+            "gpu_mb": m.gpu,
+            "utility_mb": m.utility,
+            "other_mb": m.other,
+        });
+        if let Value::Object(memory) = memory {
+            map.extend(memory);
+        }
+    }
+    value
+}
+
+/// Keeps a name another program gave us to a short identifier: letters, digits,
+/// `-`, `_` and `.`, at most 40 of them. Anything else becomes `-`.
+fn short_word(s: &str) -> String {
+    s.chars()
+        .take(40)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::perf::{MemoryMb, SampleReason};
+
+    fn keys(e: &Event) -> Vec<String> {
+        let mut keys: Vec<String> = e.properties().keys().cloned().collect();
+        keys.sort();
+        keys
+    }
+
+    fn tool_call(ok: bool, error: Option<&'static str>) -> Event {
+        Event::AgentToolCalled {
+            tool: "click".into(),
+            ok,
+            error,
+            duration_ms: 42,
+            session: "0b7c5d3e-1f2a-4c6b-9d8e-7f6a5b4c3d2e".into(),
+            call: 3,
+        }
+    }
+
+    #[test]
+    fn client_names_are_cut_to_a_short_word() {
+        let e = Event::AgentConnected {
+            client: "Claude Code / me@example.com".into(),
+            session: "s".into(),
+        };
+        assert_eq!(e.properties()["client"], "claude-code---me-example.com");
+        let e = Event::AgentToolCalled {
+            tool: "x".repeat(100),
+            ok: true,
+            error: None,
+            duration_ms: 1,
+            session: "s".into(),
+            call: 1,
+        };
+        assert_eq!(e.properties()["tool"].as_str().map(str::len), Some(40));
+    }
+
+    #[test]
+    fn a_tool_call_carries_its_session_place_and_time() {
+        let ok = tool_call(true, None);
+        assert_eq!(
+            keys(&ok),
+            ["agent_session", "call", "duration_ms", "ok", "tool"]
+        );
+        let p = ok.properties();
+        assert_eq!(p["agent_session"], "0b7c5d3e-1f2a-4c6b-9d8e-7f6a5b4c3d2e");
+        assert_eq!(
+            (p["call"].as_u64(), p["duration_ms"].as_u64()),
+            (Some(3), Some(42))
+        );
+        let failed = tool_call(false, Some("paused")).properties();
+        assert_eq!(failed["ok"], false);
+        assert_eq!(failed["error"], "paused");
+    }
+
+    #[test]
+    fn a_takeover_names_the_last_tool_and_a_hand_back_does_not() {
+        let last = Some(LastTool {
+            tool: "type_text".into(),
+            ago_ms: 1500,
+        });
+        let human = Event::ControlChanged {
+            to: Actor::Human,
+            last_tool: last.clone(),
+        };
+        assert_eq!(keys(&human), ["last_tool", "last_tool_ago_ms", "to"]);
+        assert_eq!(human.properties()["last_tool"], "type_text");
+        assert_eq!(human.properties()["last_tool_ago_ms"], 1500);
+        let agent = Event::ControlChanged {
+            to: Actor::Agent,
+            last_tool: last,
+        };
+        assert_eq!(keys(&agent), ["to"]);
+        let quiet = Event::ControlChanged {
+            to: Actor::Human,
+            last_tool: None,
+        };
+        assert_eq!(quiet.properties()["to"], "human");
+        assert_eq!(keys(&quiet), ["to"]);
+    }
+
+    #[test]
+    fn launch_times_leave_out_phases_that_did_not_happen() {
+        let mut l = Launch {
+            launch_ms: 900,
+            cef_ms: 300,
+            window_ms: 500,
+            first_page_ms: Some(900),
+            first_page_failed: false,
+            mcp_ms: Some(400),
+            restore_ms: Some(20),
+            tabs: 7,
+            spaces: 2,
+            slow: false,
+        };
+        let full = Event::AppLaunched(l);
+        assert_eq!(full.name(), "app_launched");
+        assert_eq!(full.properties().len(), 10);
+        assert_eq!(full.properties()["launch_ms"], 900);
+        l.first_page_ms = None;
+        l.mcp_ms = None;
+        l.restore_ms = None;
+        let fresh = Event::AppLaunched(l).properties();
+        assert!(!fresh.contains_key("first_page_ms"));
+        assert!(!fresh.contains_key("mcp_ms"));
+        assert!(!fresh.contains_key("restore_ms"));
+        assert_eq!(fresh.len(), 7);
+    }
+
+    #[test]
+    fn a_resource_sample_has_counts_and_memory_in_mb() {
+        let mut r = Resources {
+            reason: SampleReason::Periodic,
+            windows: 1,
+            tabs: 12,
+            loaded_tabs: 4,
+            memory: Some(MemoryMb {
+                total: 900,
+                browser: 200,
+                renderer: 500,
+                renderers: 3,
+                gpu: 100,
+                utility: 80,
+                other: 20,
+            }),
+        };
+        let e = Event::ResourcesSampled(r);
+        assert_eq!(e.name(), "resources_sampled");
+        assert_eq!(
+            keys(&e),
+            [
+                "browser_mb",
+                "gpu_mb",
+                "loaded_tabs",
+                "other_mb",
+                "reason",
+                "renderer_mb",
+                "renderers",
+                "tabs",
+                "total_mb",
+                "utility_mb",
+                "windows",
+            ]
+        );
+        assert_eq!(e.properties()["reason"], "periodic");
+        r.reason = SampleReason::Quit;
+        r.memory = None;
+        let e = Event::ResourcesSampled(r);
+        assert_eq!(keys(&e), ["loaded_tabs", "reason", "tabs", "windows"]);
+        assert_eq!(e.properties()["reason"], "quit");
+    }
+
+    #[test]
+    fn page_loads_are_counts_and_times_only() {
+        let e = Event::PageLoads(LoadSummary {
+            loads: 3,
+            p50_ms: 800,
+            p90_ms: 2000,
+            max_ms: 2000,
+            under_1s: 2,
+            under_3s: 1,
+            under_10s: 0,
+            over_10s: 0,
+        });
+        assert_eq!(e.name(), "page_loads");
+        assert_eq!(
+            keys(&e),
+            [
+                "loads",
+                "max_ms",
+                "over_10s",
+                "p50_ms",
+                "p90_ms",
+                "under_10s",
+                "under_1s",
+                "under_3s",
+            ]
+        );
+        assert!(e.properties().values().all(Value::is_u64));
+    }
+
+    #[test]
+    fn only_error_events_are_diagnostic() {
+        let error = Event::ErrorLogged {
+            target: "a".into(),
+            at: "b".into(),
+        };
+        assert!(error.is_diagnostic());
+        assert!(!Event::PageUnresponsive.is_diagnostic());
+        assert!(!tool_call(false, Some("engine_script")).is_diagnostic());
+    }
+
+    #[test]
+    fn every_event_has_an_object_of_properties() {
+        let events = [
+            Event::AppStarted { first_run: true },
+            Event::PageCrashed { status: 2 },
+            Event::ControlChanged {
+                to: Actor::Agent,
+                last_tool: None,
+            },
+        ];
+        for e in events {
+            assert!(!e.name().is_empty());
+            let _ = e.properties();
+        }
+    }
+}

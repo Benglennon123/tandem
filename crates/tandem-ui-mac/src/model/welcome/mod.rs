@@ -86,7 +86,9 @@ impl WelcomeStep {
     pub fn subtitle(self) -> &'static str {
         match self {
             Self::Hello => {
-                "Your browser, with your agents riding along. A few quick choices and you are set."
+                "Your browser, with your agents riding along. A few quick choices and you are set. \
+                 tandem shares anonymous usage and crash reports to get better. \
+                 Turn either off below."
             }
             Self::Import => "Your folders land in the sidebar and your sites in the command bar.",
             Self::Essentials => {
@@ -94,7 +96,7 @@ impl WelcomeStep {
             }
             Self::Search => "You can change this any time in Settings.",
             Self::Permissions => {
-                "macOS asks about each one now, not in the middle of a call or a sign-in. Sites still need your yes."
+                "Answer each one now, not in the middle of a call or a sign-in. Sites still need your yes."
             }
             Self::DefaultBrowser => "Open links from other apps here, in a new tab.",
         }
@@ -297,6 +299,8 @@ mod tests {
             }
         }
         assert!(WelcomeStep::Hello.title().contains("tandem"));
+        // Telemetry is on by default, so the first screen says so and where to stop it.
+        assert!(WelcomeStep::Hello.subtitle().contains("crash reports"));
         assert!(!SKIP_LABEL.contains('!'));
     }
 

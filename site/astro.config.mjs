@@ -14,6 +14,8 @@ export default defineConfig({
       PUBLIC_POSTHOG_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
       POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://eu.i.posthog.com' }),
       DOWNLOAD_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Where release archives and appcast.xml live. /appcast.xml and /updates/<file> redirect there.
+      UPDATES_BASE_URL: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },
 });
