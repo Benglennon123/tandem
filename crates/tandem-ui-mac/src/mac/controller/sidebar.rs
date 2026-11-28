@@ -6,8 +6,8 @@ use super::*;
 pub(super) struct PageViews {
     pub(super) view: Retained<Surface>,
     pub(super) header: Retained<NSTextField>,
-    /// The recessed panel behind the agent tabs.
-    pub(super) tray: Retained<Surface>,
+    /// The hairline over the agent tabs.
+    pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row to the sidebar's edge, so it joins the page.
     pub(super) bridge: Retained<Surface>,
     pub(super) rows: HashMap<SidebarItem, RowViews>,
@@ -41,9 +41,9 @@ impl State {
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
                 // Behind every row, so rows draw over them.
-                let tray = Surface::new(mtm, Fill::Tray, radius::SHEET);
-                tray.setHidden(true);
-                view.addSubview(&tray);
+                let agent_rule = Surface::new(mtm, Fill::Separator, 0.0);
+                agent_rule.setHidden(true);
+                view.addSubview(&agent_rule);
                 let bridge = Surface::new(mtm, Fill::Sheet, 0.0);
                 bridge.setHidden(true);
                 view.addSubview(&bridge);
@@ -54,19 +54,14 @@ impl State {
                 PageViews {
                     view,
                     header,
-                    tray,
+                    agent_rule,
                     bridge,
                     rows: HashMap::new(),
                 }
             });
             set_text(&page.header, space.name());
 
-            let layout = layout::layout_space(
-                space,
-                self.browser.essentials(),
-                |t| self.browser.agent_name(t),
-                width,
-            );
+            let layout = layout::layout_space(space, self.browser.essentials(), width);
             page.rows.retain(|item, row| {
                 let keep = layout.items.iter().any(|(i, _)| i == item);
                 if !keep {
@@ -107,10 +102,6 @@ impl State {
                 continue;
             };
             for (item, row) in &page.rows {
-                if let SidebarItem::AgentGroup(first) = item {
-                    self.update_agent_header(space, *first, row);
-                    continue;
-                }
                 let group = match item {
                     SidebarItem::Header(section) => {
                         Some((space.section(*section).len(), space.is_collapsed(*section)))
@@ -167,24 +158,7 @@ impl State {
                         badge.set_fill(fill);
                     }
                 }
-                if let Some(status) = &row.status {
-                    let text = match &tab.agent {
-                        None => String::new(),
-                        Some(a) => match a.control {
-                            Control::Agent => a.name.clone(),
-                            Control::AwaitingHuman { .. } => "needs you".to_owned(),
-                            Control::Human => "you".to_owned(),
-                        },
-                    };
-                    set_text(status, &text);
-                    // The agent's name speaks in the accent. "needs you" is a status label.
-                    let tint = match tab.agent.as_ref().map(|a| &a.control) {
-                        Some(Control::Agent) => Color::Accent,
-                        Some(Control::AwaitingHuman { .. }) => Color::NeedsYou,
-                        _ => Color::Ink3,
-                    };
-                    status.setTextColor(Some(&color(tint)));
-                }
+                self.update_agent_line(tab.agent.as_ref(), row);
                 if let Some(spinner) = &row.spinner {
                     let loading = tab.nav.loading;
                     if spinner.isHidden() == loading {
@@ -215,9 +189,6 @@ impl State {
             };
             let is_active_space = space.id() == self.browser.active_space().id();
             for (item, row) in &page.rows {
-                if matches!(item, SidebarItem::AgentGroup(_)) {
-                    continue;
-                }
                 let selected = item.tab().is_some_and(|t| space.active() == Some(t));
                 let hovered = is_active_space
                     && match self.hover {
@@ -231,14 +202,12 @@ impl State {
                     .and_then(|t| self.browser.tab(t))
                     .and_then(|t| t.agent.as_ref())
                     .map(|a| &a.control);
-                // Agent tabs sit in the tray, which takes its own row fills.
                 // A dragged tab held over this row: letting go makes a folder.
                 let held = self.is_held(*item);
                 let hovered = hovered || held;
-                row.root.set_fill(match (item, control) {
+                row.root.set_fill(match item {
                     // The hairline never fills. Its "Clear" answers the pointer.
-                    (SidebarItem::Header(_), _) => Fill::Clear,
-                    (_, Some(_)) => Fill::TrayRow { selected, hovered },
+                    SidebarItem::Header(_) => Fill::Clear,
                     _ => Fill::Row { selected, hovered },
                 });
                 if let (Some(clear), SidebarItem::Header(section)) = (&row.clear, item) {
@@ -256,48 +225,14 @@ impl State {
                     let on = self.hover == Some(SidebarHit::Clear(*section));
                     clear.setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
                 }
-                let driving = matches!(control, Some(Control::Agent));
-                let needs = matches!(control, Some(Control::AwaitingHuman { .. }));
-                // An agent at work outlines its row in the accent. A row waiting on
-                // you shows only its needs-you dot and label.
-                row.root.set_outline(if held {
-                    Some(Outline {
-                        color: Color::Ink,
-                        width: HAIRLINE,
-                    })
-                } else {
-                    driving.then_some(Outline {
-                        color: Color::Accent,
-                        width: HAIRLINE,
-                    })
-                });
-                // The group header names the agent, so a row speaks only when
-                // it differs: waiting on you, or in your hands. The status gives
-                // way to the close button on hover.
-                let show_status = control.is_some() && !driving && !hovered;
-                if let Some(status) = &row.status {
-                    status.setHidden(!show_status);
-                }
-                if let (Some(dot), Some(status)) = (&row.pulse, &row.status) {
-                    let on = show_status && needs;
-                    dot.setHidden(!on);
-                    if on {
-                        dot.set_fill(Fill::Status(if driving {
-                            Color::Accent
-                        } else {
-                            Color::NeedsYou
-                        }));
-                        let text_w = text_width(status).min(STATUS_WIDTH);
-                        let bounds = row.root.bounds();
-                        let x = bounds.size.width - space::S8 - text_w - space::S4 - STATUS_DOT;
-                        dot.setFrame(ns_rect(Rect::new(
-                            x,
-                            ((bounds.size.height - STATUS_DOT) / 2.0).round(),
-                            STATUS_DOT,
-                            STATUS_DOT,
-                        )));
-                    }
-                    breathe(dot, on && driving);
+                // Only a held drop outlines a row. Agent tabs speak through their
+                // status line and dot.
+                row.root.set_outline(held.then_some(Outline {
+                    color: Color::Ink,
+                    width: HAIRLINE,
+                }));
+                if let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) {
+                    self.update_agent_dot(tab.agent.as_ref(), row, hovered);
                 }
                 if let Some(close) = &row.close {
                     let close_hidden = if control.is_some() {
@@ -389,14 +324,9 @@ impl State {
             page.view.setFrame(ns_rect(layout::page_frame(
                 index, active, sb.width, sb.height, offset,
             )));
-            let layout = layout::layout_space(
-                space,
-                self.browser.essentials(),
-                |t| self.browser.agent_name(t),
-                sb.width,
-            );
+            let layout = layout::layout_space(space, self.browser.essentials(), sb.width);
             page.header.setFrame(ns_rect(layout.header));
-            self.apply_tray_frames(page, space, &layout, chrome, dragged);
+            self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
             }

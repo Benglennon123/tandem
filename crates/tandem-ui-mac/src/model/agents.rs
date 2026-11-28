@@ -1,5 +1,5 @@
-//! The agent tray: agent tabs grouped by the agent that owns them, and what
-//! each group's header says.
+//! Agent tabs: kept together by the agent that owns them, and the status line
+//! each one shows under its title.
 
 use tandem_core::{Control, TabId};
 
@@ -78,6 +78,17 @@ impl GroupState {
     }
 }
 
+/// The mono line under an agent tab's title: the agent's name, then how the
+/// tab is going. A tab waiting on you says why, when the agent gave a reason.
+#[must_use]
+pub fn status_line(name: &str, control: &Control) -> String {
+    let state = match control {
+        Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim(),
+        _ => GroupState::of([control]).label(),
+    };
+    format!("{name} · {state}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,5 +135,19 @@ mod tests {
         );
         assert_eq!(GroupState::of(&[Control::Human]), GroupState::Yours);
         assert_eq!(GroupState::NeedsYou.label(), "needs you");
+    }
+
+    #[test]
+    fn the_status_line_names_the_agent_then_the_state() {
+        assert_eq!(status_line("claude", &Control::Agent), "claude · working");
+        assert_eq!(status_line("codex", &Control::Human), "codex · you have it");
+        let wait = |reason: &str| Control::AwaitingHuman {
+            reason: reason.into(),
+        };
+        assert_eq!(
+            status_line("claude", &wait(" needs a code ")),
+            "claude · needs a code"
+        );
+        assert_eq!(status_line("claude", &wait("  ")), "claude · needs you");
     }
 }

@@ -84,8 +84,6 @@ pub enum Color {
     Wash,
     /// Hairlines and dividers.
     Rule,
-    /// The recessed agent tray in the sidebar. A step below paper.
-    Tray,
     /// Primary text and icons.
     Ink,
     /// Secondary text.
@@ -110,7 +108,6 @@ impl Color {
             Self::Sheet => pair(0xFBFAF6, 0x2B2A26),
             Self::Wash => pair(0xECE8DF, 0x252420),
             Self::Rule => pair(0xE2DDD2, 0x3A3833),
-            Self::Tray => pair(0xECE8DF, 0x131210),
             Self::Ink => pair(0x22201C, 0xF2EEE6),
             Self::Ink2 => pair(0x6B665D, 0xB4AFA5),
             Self::Ink3 => pair(0xA09A8E, 0x7E786F),
