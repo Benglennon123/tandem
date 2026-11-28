@@ -269,6 +269,17 @@ impl BrowserChrome {
             .unwrap_or(0)
     }
 
+    /// Adds an import's Pinned folders and Essentials to this window without showing
+    /// them. Returns what was added.
+    pub fn apply_import(
+        &self,
+        setup: &crate::model::import_setup::ImportSetup,
+    ) -> crate::model::browser::ImportedCounts {
+        self.controller
+            .with_state(|s| s.apply_import(setup))
+            .unwrap_or_default()
+    }
+
     /// The URLs of this window's Essentials, in order.
     #[must_use]
     pub fn essential_urls(&self) -> Vec<String> {

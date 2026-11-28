@@ -60,6 +60,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_unload(settings.tabs);
         apply_appearance(settings.appearance);
     });
+    window.set_import_hook(crate::imports::apply_import);
     if !window.welcome_shown() {
         window.show_welcome(welcome_hooks());
     }

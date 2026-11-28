@@ -15,6 +15,7 @@ pub mod fuzzy;
 pub mod glance;
 pub mod history;
 pub mod history_rows;
+pub mod import_setup;
 pub mod input;
 pub mod keys;
 pub mod layout;

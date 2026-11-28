@@ -24,6 +24,7 @@ mod below;
 mod closing;
 mod essentials;
 mod folders;
+mod imported;
 mod page;
 mod pinned;
 mod profiles;
@@ -38,6 +39,7 @@ use crate::UiMacError;
 
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
+pub use self::imported::ImportedCounts;
 pub use super::folder::{Folder, FolderId, PinnedEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};

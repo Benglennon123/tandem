@@ -2,8 +2,8 @@
 //!
 //! Recent macOS blocks one app from reading another app's data, and can show a
 //! "Data Access Blocked" notice when it tries. Picking the folder in an open panel
-//! grants access to everything inside it, without Full Disk Access. Firefox and Zen
-//! import the same way.
+//! grants access to everything inside it, without Full Disk Access. The panel opens
+//! on the browser's folder and says why it asks, so the human only selects Allow.
 
 use std::path::{Path, PathBuf};
 
@@ -11,6 +11,9 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
 use objc2_foundation::{NSString, NSURL};
 use tandem_import::Source;
+
+/// The panel's button.
+const PROMPT: &str = "Allow";
 
 /// How the folder question ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,26 +26,46 @@ pub(super) enum Access {
     WrongFolder,
 }
 
-/// The line shown in the open panel.
+/// The panel's title.
+pub(super) fn title(source: Source) -> String {
+    format!("Import from {}", source.name())
+}
+
+/// The lines shown in the open panel: why macOS asks, and what to do.
 pub(super) fn message(source: Source) -> String {
     format!(
-        "Choose the {} folder, then select Open. tandem reads only this folder.",
-        source.name()
+        "macOS asks before one app reads another app's files. \
+         Select {PROMPT} to let tandem read your {name} bookmarks and history from \
+         this folder. tandem only reads it and never changes it.",
+        name = source.name()
     )
 }
 
-/// Shows an open panel on `source`'s data folder and waits for the human.
+/// The folder the panel opens on: the browser's folder, or the nearest folder above
+/// it that exists.
+pub(super) fn start_dir(source: Source, home: &Path) -> PathBuf {
+    let folder = source.folder_dir(home);
+    folder
+        .ancestors()
+        .find(|p| p.is_dir())
+        .map_or(folder.clone(), Path::to_path_buf)
+}
+
+/// Shows an open panel on `source`'s folder and waits for the human.
 pub(super) fn ask(mtm: MainThreadMarker, source: Source, home: &Path) -> Access {
     let panel = NSOpenPanel::openPanel(mtm);
     panel.setCanChooseDirectories(true);
     panel.setCanChooseFiles(false);
     panel.setAllowsMultipleSelection(false);
+    panel.setCanCreateDirectories(false);
+    panel.setTitle(Some(&NSString::from_str(&title(source))));
+    panel.setPrompt(Some(&NSString::from_str(PROMPT)));
     panel.setMessage(Some(&NSString::from_str(&message(source))));
-    let dir = source.data_dir(home);
-    if let Some(path) = dir.to_str() {
+    if let Some(path) = start_dir(source, home).to_str() {
         let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path), true);
         panel.setDirectoryURL(Some(&url));
     }
+    tracing::info!(browser = source.key(), "asking for the browser's folder");
     if panel.runModal() != NSModalResponseOK {
         return Access::Cancelled;
     }
@@ -69,9 +92,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panel_message_names_the_browser() {
-        let line = message(Source::Chrome);
-        assert!(line.starts_with("Choose the Chrome folder"));
-        assert!(!line.contains('!'));
+    fn panel_copy_names_the_browser_and_stays_calm() {
+        for source in Source::ALL {
+            let line = message(source);
+            assert!(line.starts_with("macOS asks"));
+            assert!(line.contains(&format!("your {} bookmarks", source.name())));
+            assert!(!line.contains('!'));
+            assert_eq!(title(source), format!("Import from {}", source.name()));
+        }
+    }
+
+    #[test]
+    fn the_panel_opens_on_the_nearest_folder_that_exists() {
+        let home = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let support = home.path().join("Library/Application Support");
+        assert!(std::fs::create_dir_all(&support).is_ok());
+        assert_eq!(start_dir(Source::Arc, home.path()), support);
+        let arc = support.join("Arc");
+        assert!(std::fs::create_dir_all(arc.join("User Data")).is_ok());
+        assert_eq!(start_dir(Source::Arc, home.path()), arc);
     }
 }
