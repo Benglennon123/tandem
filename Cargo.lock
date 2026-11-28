@@ -2815,6 +2815,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-favicons"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "tandem-history"
 version = "0.0.0"
 dependencies = [
@@ -2964,6 +2978,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-core",
+ "tandem-favicons",
  "tandem-history",
  "tandem-import",
  "tandem-settings",
