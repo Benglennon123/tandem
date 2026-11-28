@@ -46,6 +46,9 @@ mod prompts;
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod telemetry;
+#[cfg(any(test, all(feature = "cef", target_os = "macos")))]
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod unattended;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod veils;
 
@@ -114,6 +117,7 @@ fn run() -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
         launch::cef_ready();
+        tandem_engine_cef::runtime::quit_on_sigterm();
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
         let sessions = launch::step("startup cookies", agents::sessions);

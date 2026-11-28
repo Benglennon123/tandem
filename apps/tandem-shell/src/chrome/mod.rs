@@ -134,12 +134,13 @@ pub(crate) fn open(
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
-    #[allow(deprecated)]
-    app.activateIgnoringOtherApps(true);
     // Draw the first frame now. The run loop has not started, and Chromium's
     // first tasks would run before an idle pass draws it. The menu bar and the
     // rest wait until the window is drawn.
     crate::launch::step("startup first draw", || chrome.draw_now());
+    // After the draw: a window ordered above other apps before its first frame is
+    // flushed makes macOS activate the app, even when launched not to.
+    crate::unattended::bring_to_front(&app, chrome.window().as_deref());
     SAVED.with(|s| *s.borrow_mut() = Some(chrome));
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
