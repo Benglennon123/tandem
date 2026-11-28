@@ -83,6 +83,7 @@ fn run() -> anyhow::Result<()> {
     use anyhow::Context as _;
 
     let _ = launch::start();
+    launch::main_reached();
     // CEF passes its own `--switches` to the browser process. URLs are the
     // arguments that are not one of them.
     let urls = std::env::args()
@@ -117,21 +118,25 @@ fn run() -> anyhow::Result<()> {
         tandem_engine_cef::runtime::quit_on_sigterm();
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
-        let sessions = agents::sessions();
-        agents::start(
-            engine,
-            mcp_socket,
-            std::sync::Arc::clone(&sessions),
-            move |broker| {
-                attach.attach(broker);
-            },
-        );
-        if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
-            tracing::warn!(%error, "memory will not be logged");
-        }
+        let sessions = launch::step("startup cookies", agents::sessions);
+        launch::step("startup agents", || {
+            agents::start(
+                engine,
+                mcp_socket,
+                std::sync::Arc::clone(&sessions),
+                move |broker| {
+                    attach.attach(broker);
+                },
+            );
+        });
+        launch::step("startup memory logger", || {
+            if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
+                tracing::warn!(%error, "memory will not be logged");
+            }
+        });
         // CEF calls this on its UI thread, which is the main thread on macOS.
-        prompts::install();
-        passkeys::install();
+        launch::step("startup prompts", prompts::install);
+        launch::step("startup passkeys", passkeys::install);
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter, sessions) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
