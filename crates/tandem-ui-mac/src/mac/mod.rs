@@ -23,6 +23,7 @@ mod settings;
 mod style;
 mod timing;
 mod views;
+mod window_frame;
 mod windows;
 mod zoom_badge;
 
@@ -36,10 +37,11 @@ use tandem_core::{Control, TabId};
 
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::content::{ContentSource, PlaceholderContent};
+pub use self::controller::WelcomeHost;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
-pub use self::settings::{EssentialPages, SettingsWindow, WelcomeHooks};
+pub use self::settings::SettingsWindow;
 pub use self::style::page_background;
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
@@ -74,6 +76,13 @@ impl BrowserChrome {
     #[must_use]
     pub fn window(&self) -> Option<Retained<NSWindow>> {
         self.controller.with_state(|s| s.window())
+    }
+
+    /// A handle the first-run welcome uses to cover this window. It holds the
+    /// window weakly. See [`SettingsWindow::show_welcome`].
+    #[must_use]
+    pub fn welcome_host(&self) -> WelcomeHost {
+        WelcomeHost::new(&self.controller)
     }
 
     /// Shows the window and makes it key.

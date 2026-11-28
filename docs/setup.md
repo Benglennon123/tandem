@@ -46,7 +46,7 @@ just shell
 
 The first run downloads CEF (about 135 MB) to `~/.local/share/cef` and builds its wrapper. The archive stays next to the unpacked copy, so CEF takes about 500 MB on disk. That takes a while. Later runs are incremental. Set `CEF_PATH` to put CEF elsewhere.
 
-`just shell` builds `target/bundle/tandem-shell.app` and opens it on `https://example.com`. Pass a URL to start somewhere else: `just shell https://github.com`.
+`just shell` builds `target/bundle/tandem-shell.app` and opens it on the last session. A fresh profile starts on the welcome. Pass a URL to open it in a new tab: `just shell https://github.com`.
 
 `just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
 

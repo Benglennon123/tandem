@@ -22,7 +22,6 @@ use std::cell::RefCell;
 
 use std::path::PathBuf;
 use std::rc::Rc;
-pub use welcome::{EssentialPages, WelcomeHooks};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
@@ -33,6 +32,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_settings::{Settings, SettingsStore};
 
+use super::WelcomeHost;
 use super::style::{color, font, label};
 use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
@@ -408,10 +408,10 @@ impl SettingsWindow {
         self.inner.cx.prefs.get().welcome.shown
     }
 
-    /// Shows the first-run welcome and records that it was shown, so it does not
-    /// come back on the next launch even if it is closed early.
-    /// Opening it again, from the menu, starts over in a fresh window.
-    pub fn show_welcome(&self, hooks: WelcomeHooks) {
+    /// Shows the first-run welcome over the browser window `host` reaches, and
+    /// records that it was shown, so it does not come back on the next launch even
+    /// if it is skipped. Opening it again, from the menu, starts over.
+    pub fn show_welcome(&self, host: WelcomeHost) {
         if let Some(old) = self.inner.welcome.borrow_mut().take() {
             old.close();
         }
@@ -424,7 +424,7 @@ impl SettingsWindow {
                 cx.home.clone(),
                 cx.profile.clone(),
             ),
-            hooks,
+            host,
         );
         welcome.show();
         *self.inner.welcome.borrow_mut() = Some(welcome);

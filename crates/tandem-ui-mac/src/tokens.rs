@@ -234,6 +234,12 @@ pub mod text {
         line: 38.0,
         weight: Weight::Regular,
     };
+    /// The first-run welcome's titles, in the serif. Only there.
+    pub const HERO: TypeStyle = TypeStyle {
+        size: 56.0,
+        line: 64.0,
+        weight: Weight::Regular,
+    };
 }
 
 /// The 4 pt spacing grid.

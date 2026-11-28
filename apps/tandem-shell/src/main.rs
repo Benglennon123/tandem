@@ -1,11 +1,11 @@
 //! `tandem-shell`: the visible browser the human uses.
 //!
 //! With the `cef` feature it starts Chromium and loads the URL given as the first
-//! argument (default <https://example.com>). On macOS that opens the native chrome
-//! (`tandem-ui-mac`) with a Chromium browser in each tab. The chrome restores the
-//! last session from the profile, and opens the URL in a new tab only when one is
-//! given. Elsewhere it opens one plain
-//! CEF window. The app quits when the window closes. On macOS run it from the app
+//! argument, if any. On macOS that opens the native chrome (`tandem-ui-mac`) with
+//! a Chromium browser in each tab. The chrome restores the last session from the
+//! profile, and opens the URL in a new tab only when one is given. A fresh profile
+//! with no URL opens no tab: the welcome covers the window, then the command bar
+//! opens. Elsewhere it opens one plain CEF window, on `about:blank` by default. The app quits when the window closes. On macOS run it from the app
 //! bundle built by `just shell`.
 //!
 //! The shell also hosts the broker and the MCP server (see `agents`). Agents connect
@@ -41,9 +41,11 @@ mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 
-/// Loaded when no URL is given on the command line.
-#[cfg(feature = "cef")]
-const DEFAULT_URL: &str = "https://example.com";
+/// Loaded by the plain CEF window off macOS when no URL is given. The macOS
+/// chrome opens nothing instead: a fresh profile starts on the welcome, then the
+/// command bar.
+#[cfg(all(feature = "cef", not(target_os = "macos")))]
+const BLANK_URL: &str = "about:blank";
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -101,12 +103,7 @@ fn run() -> anyhow::Result<()> {
         // CEF calls this on its UI thread, which is the main thread on macOS.
         prompts::install();
         passkeys::install();
-        if let Err(error) = chrome::open(
-            given.as_ref().map(url::Url::as_str),
-            DEFAULT_URL,
-            reporter,
-            sessions,
-        ) {
+        if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter, sessions) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
@@ -118,7 +115,7 @@ fn run() -> anyhow::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let url = match given {
         Some(url) => url,
-        None => url::Url::parse(DEFAULT_URL).context("invalid default url")?,
+        None => url::Url::parse(BLANK_URL).context("invalid default url")?,
     };
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
