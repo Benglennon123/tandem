@@ -31,7 +31,7 @@ Load a real page in the agent engine, run its JS through V8, return an accessibi
 
 ## Layout
 
-- `crates/`: libraries. Core types, broker, engine trait, light engine, CEF engine, session store, MCP server.
+- `crates/`: libraries. Core types, broker, engine trait, light engine, CEF engine, session store, MCP server, settings, history, import, passkeys and macOS chrome.
 - `apps/`: binaries. `tandem-shell` (the app: browser, broker and MCP server), `tandem-mcp-stdio` (builds `tandem-mcp`, the command agents run), `tandemd` (headless daemon for dev and CI).
 - `docs/`: [architecture](docs/architecture.md) and [decision records](docs/adr/).
 
