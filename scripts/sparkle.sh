@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetches the pinned Sparkle release into the cache and prints its folder. See ADR 0021.
+# Fetches the pinned Sparkle release into the cache and prints its folder. See ADR 0022.
 #
 # The folder holds Sparkle.framework, which release bundles embed, and bin/ with
 # generate_keys, sign_update and generate_appcast. The download is checked against a

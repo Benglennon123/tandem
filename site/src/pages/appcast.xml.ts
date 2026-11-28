@@ -1,4 +1,4 @@
-// GET /appcast.xml: the feed every release build checks for updates. See docs/adr/0021.
+// GET /appcast.xml: the feed every release build checks for updates. See docs/adr/0022.
 // It redirects to the appcast where releases are hosted, so hosting can move without
 // shipping a new app. Each check counts as an `update_check`, by app version.
 import type { APIRoute } from 'astro';

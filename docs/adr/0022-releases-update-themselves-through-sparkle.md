@@ -1,4 +1,4 @@
-# 0021. Releases update themselves through Sparkle
+# 0022. Releases update themselves through Sparkle
 
 - Status: accepted
 - Date: 2026-11-28
@@ -17,7 +17,7 @@ The repo is private for now and will be public later. A private GitHub release c
 - `crates/tandem-ui-mac/src/mac/updater.rs` loads Sparkle at run time through objc2, not at link time. A build without it logs that updates are off and hides Check for updates. Tests never need the framework.
 - With automatic updates on, Sparkle checks once a day, downloads in the background and installs on quit. It never restarts tandem by itself, so an agent mid task is never cut off. The human can turn this off in Settings, Updates, and still check by hand from the app menu. The setting lives in `tandem-settings` as `updates.automatic`.
 - Updates are signed with an EdDSA key. `just update-keys` makes it once. The private key stays in the login keychain. The public key is committed in `apps/tandem-shell/sparkle-public-key`.
-- Releases are signed with a Developer ID and the hardened runtime, then notarized. `scripts/sign-macos.sh` signs inside out with `apps/tandem-shell/release.entitlements`. CEF needs JIT, writable executable memory and no library validation. A stable signature also keeps camera, microphone and keychain grants across updates, which an ad hoc signature would lose every time.
+- Releases are signed with a Developer ID and the hardened runtime, then notarized. `scripts/sign-macos.sh` signs inside out, adding `apps/tandem-shell/bundle/runtime.entitlements` to the checked-in ones. CEF needs JIT, writable executable memory and no library validation. A stable signature also keeps camera, microphone and keychain grants across updates, which an ad hoc signature would lose every time.
 - `CFBundleVersion` is the commit count, so it rises with every release. `CFBundleShortVersionString` is the version people see. A release tags its commit `v<version>`.
 - The app checks `<site>/appcast.xml` and downloads from `<site>/updates/<file>`. Both routes redirect to `UPDATES_BASE_URL`. Hosting can move without a new app. Each check counts as an anonymous `update_check` in PostHog, by version.
 - `just release <version>` builds, signs, notarizes, staples, zips the update, writes deltas and signs the appcast. It stops before uploading. Archives are kept in `TANDEM_RELEASES_DIR`, so each release can make deltas from the last three.

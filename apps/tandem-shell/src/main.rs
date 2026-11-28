@@ -16,7 +16,9 @@
 //! shell reports it to the broker as a takeover or hand back (see `control`). Showing
 //! every broker tab in the chrome comes later.
 
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
+use tracing_subscriber::{EnvFilter, Layer as _};
 
 #[cfg(feature = "cef")]
 mod agents;
@@ -40,6 +42,8 @@ mod profiles;
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod telemetry;
 
 /// Loaded by the plain CEF window off macOS when no URL is given. The macOS
 /// chrome opens nothing instead: a fresh profile starts on the welcome, then the
@@ -48,9 +52,16 @@ mod settings;
 const BLANK_URL: &str = "about:blank";
 
 fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .with_writer(std::io::stderr)
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    // The error layer sees every error, whatever the log filter shows. It records
+    // only where each was logged, and only while crash reports are on.
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_filter(filter),
+        )
+        .with(tandem_telemetry::ErrorLayer::new())
         .init();
     run()
 }
@@ -90,6 +101,9 @@ fn run() -> anyhow::Result<()> {
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
 
+    #[cfg(target_os = "macos")]
+    telemetry::start();
+
     let mcp_socket = socket.clone();
     #[cfg(target_os = "macos")]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
@@ -121,6 +135,8 @@ fn run() -> anyhow::Result<()> {
 
     #[cfg(target_os = "macos")]
     chrome::flush_session();
+    #[cfg(target_os = "macos")]
+    telemetry::shutdown();
 
     #[cfg(not(target_os = "macos"))]
     let url = match given {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the key that signs updates, once per project. See ADR 0021.
+# Makes the key that signs updates, once per project. See ADR 0022.
 #
 # Sparkle's generate_keys keeps the private key in the login keychain and prints the
 # public key. The public key goes in apps/tandem-shell/sparkle-public-key, which is
