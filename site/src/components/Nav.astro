@@ -1,0 +1,26 @@
+---
+// The top bar: wordmark, section links and the download button.
+import Mark from './Mark.astro';
+---
+<header class="wrap nav">
+  <a class="brand" href="/" aria-label="tandem home"><Mark />tandem</a>
+  <nav class="links" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#daily">As your daily browser</a>
+    <a href="#switch">Switching</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <a class="button small" href="/download">Download for Mac</a>
+</header>
+
+<style>
+  .nav { display: flex; align-items: center; gap: 32px; height: 72px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 20px; text-decoration: none; }
+  .links { display: flex; gap: 24px; margin-left: auto; font-size: 15px; }
+  .links a { color: var(--ink-2); text-decoration: none; transition: color var(--fast) var(--ease-out); }
+  .links a:hover { color: var(--ink); }
+  @media (max-width: 860px) {
+    .links { display: none; }
+    .button { margin-left: auto; }
+  }
+</style>

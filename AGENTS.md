@@ -31,6 +31,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandemd`: headless daemon for development and CI.
+- `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.
 
 ## Crate boundaries
@@ -101,7 +102,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-If you touched `tandem-engine-lite/src/js`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`.
+If you touched `tandem-engine-lite/src/js`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
 ## Docs
 
