@@ -43,13 +43,17 @@ wrap_load_handler! {
 
         fn on_load_start(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             _transition_type: TransitionType,
         ) {
             let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
                 return;
             };
+            // Any committed document, error pages too, has a live renderer to ping.
+            if let Some(browser) = browser {
+                hang::committed(browser.identifier());
+            }
             // After a failed load Chromium commits its own error page. It is not a
             // new page, so the app keeps showing why the load failed.
             let url = CefString::from(&frame.url()).to_string();
