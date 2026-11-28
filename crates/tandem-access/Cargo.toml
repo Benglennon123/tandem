@@ -1,0 +1,26 @@
+[package]
+name = "tandem-access"
+description = "What tandem may use on this Mac: camera, microphone, location, Bluetooth and more."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tandem-passkeys.workspace = true
+block2.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSBundle", "NSError", "NSOperation", "NSString", "block2"] }
+objc2-av-foundation = { workspace = true, features = ["AVCaptureDevice", "AVMediaFormat", "block2"] }
+objc2-core-location = { workspace = true, features = ["CLLocationManager", "CLLocationManagerDelegate"] }
+objc2-core-bluetooth = { workspace = true, features = ["CBManager", "CBCentralManager", "dispatch2"] }
+objc2-user-notifications = { workspace = true, features = ["block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
+objc2-core-graphics = { workspace = true, features = ["CGWindow"] }
+
+[lints]
+workspace = true
