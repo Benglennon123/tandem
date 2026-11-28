@@ -19,6 +19,7 @@ mod consent;
 mod crash;
 mod errors;
 mod event;
+mod perf;
 mod scrub;
 mod sender;
 mod store;
@@ -34,6 +35,7 @@ pub use consent::{Consent, Endpoint, build_sends};
 pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
 pub use event::{Actor, Event};
+pub use perf::{LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Resources, SampleReason};
 pub use wire::Record;
 
 use sender::Msg;
@@ -152,6 +154,13 @@ pub fn record(event: Event) {
             properties: event.properties(),
         });
     }
+}
+
+/// A fresh random ID, for something telemetry needs to tell apart, such as one
+/// agent connection. Never derived from anything about the human or their Mac.
+#[must_use]
+pub fn random_id() -> String {
+    uuid::Uuid::new_v4().to_string()
 }
 
 /// Applies a change to the switches at once. Turning both off drops what waits
