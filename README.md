@@ -110,4 +110,4 @@ Before the first public release, work through the checklist in [docs/releasing.m
 
 ## License
 
-The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork. The bundled fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. CEF and Chromium keep their own BSD-style licenses.
+The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork, and [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. The bundled fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. CEF and Chromium keep their own BSD-style licenses.
