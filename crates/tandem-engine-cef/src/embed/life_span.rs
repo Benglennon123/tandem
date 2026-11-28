@@ -53,6 +53,7 @@ wrap_life_span_handler! {
             match self.slot.arrived(&live) {
                 Arrival::Kept => {
                     live.fill_parent();
+                    hang::track(browser, self.events.clone());
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {
@@ -73,6 +74,7 @@ wrap_life_span_handler! {
         fn on_before_close(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
                 tracing::info!(browser = browser.identifier(), "embedded browser closed");
+                hang::untrack(browser.identifier());
                 page::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
             }
         }
