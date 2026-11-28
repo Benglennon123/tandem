@@ -88,6 +88,7 @@ async fn agent_can_open_tab_and_snapshot() {
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
+    assert_eq!(names.contains(&"execute"), cfg!(feature = "code-mode"));
 
     send(
         &mut wr,
@@ -258,4 +259,40 @@ async fn agent_can_load_html_and_read_its_tree() {
     assert_eq!(form["children"][0]["name"], "Email");
     assert_eq!(form["children"][1]["role"], "button");
     assert_eq!(form["children"][1]["name"], "Continue");
+}
+
+#[cfg(feature = "code-mode")]
+#[tokio::test]
+async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
+    let (mut rd, mut wr) = connect().await;
+    let code = r#"
+        const tab = tandem.openTab();
+        tandem.navigate(tab, 'data:text/html,<h1>Shop</h1><a href="/a">Cart</a><button>Buy now</button>');
+        const tree = tandem.snapshot(tab);
+        console.log('nodes', tandem.find(tree, {}).length);
+        return tandem.find(tree, { role: 'button' }).map((n) => n.name);
+    "#;
+    let resp = call(&mut rd, &mut wr, 1, "execute", json!({ "code": code })).await;
+    assert_eq!(resp["result"]["isError"], false, "{resp}");
+    let out = body(&resp);
+    assert_eq!(out["result"], json!(["Buy now"]));
+    assert!(
+        out["logs"][0].as_str().unwrap().starts_with("nodes "),
+        "{out}"
+    );
+
+    // The tab it opened belongs to this agent, so plain tools see it too.
+    let tabs = body(&call(&mut rd, &mut wr, 2, "list_tabs", json!({})).await);
+    assert_eq!(tabs.as_array().unwrap().len(), 1);
+
+    // Errors come back as a tool error the agent can read, with the logs so far.
+    let code = "console.log('step 1'); tandem.snapshot('00000000-0000-0000-0000-000000000000');";
+    let resp = call(&mut rd, &mut wr, 3, "execute", json!({ "code": code })).await;
+    assert_eq!(resp["result"]["isError"], true, "{resp}");
+    let out = body(&resp);
+    assert!(
+        out["error"].as_str().unwrap().contains("snapshot: "),
+        "{out}"
+    );
+    assert_eq!(out["logs"], json!(["step 1"]));
 }
