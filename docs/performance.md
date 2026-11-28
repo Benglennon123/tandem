@@ -25,6 +25,10 @@ Every scroll event passes through the browser process's main thread on its way t
 
 One `what=scroll` line per gesture logs at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow scroll event`.
 
+### Hung pages
+
+A visible page whose renderer does not answer a ping within 8 seconds logs at warn as `what=hang` with `waited_ms`, and the tab offers to reload it. When it answers again, one `what=hang` line logs at info. Lines from Chromium's own hang monitor carry `source=chromium`. See [architecture](architecture.md#page-prompt-flow).
+
 ### Chromium switches
 
 `TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default.
