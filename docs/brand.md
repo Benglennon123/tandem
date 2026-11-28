@@ -45,7 +45,7 @@ The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it i
 
 A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar, on a `wash` tile. The bar is the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
 
-The disk image opens on a sheet of `paper`. The app and Applications each sit in a `rule` hairline circle, echoing the mark, with an `ink-2` hairline arrow between them. One line in the serif, "Drag tandem to Applications", sits below in `ink-2`, and the version in mono `ink-3` sits in the corner. `scripts/dmg/background.swift` draws it.
+The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/dmg/background.swift` draws it.
 
 ## Color
 

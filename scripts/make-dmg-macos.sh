@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the visible shell and packages it as a disk image for another Mac.
 #
-# The window is a sheet of paper: the app on the left, Applications on the right, a
-# hairline arrow between them and one line in the serif. dmgbuild writes the Finder
+# The window is a sheet of paper that retells the mark: the app in a solid circle on
+# the left, Applications in an open ring on the right, an arrow through the lens where
+# they meet, one line in the serif and the agent's reply in mono. dmgbuild writes the Finder
 # data directly, so no Finder window opens and the build works headless.
 #
 # Usage: scripts/make-dmg-macos.sh [--debug] [output-dir]
@@ -22,8 +23,10 @@ out_dir="${1:-target/bundle}"
 version="${TANDEM_VERSION:-0.0.0}"
 # The commit keeps two images of the same version apart on disk.
 label="$version"
+commit=""
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  label="$version-$(git rev-parse --short HEAD)"
+  commit="$(git rev-parse --short HEAD)"
+  label="$version-$commit"
 fi
 
 bundle_args=()
@@ -73,10 +76,12 @@ mkdir -p "$out_dir/dmg-tools"
 if [[ ! -x "$bg_bin" || scripts/dmg/background.swift -nt "$bg_bin" ]]; then
   swiftc -O scripts/dmg/background.swift -o "$bg_bin"
 fi
-"$bg_bin" 1 "$work/background.png" "$label"
-"$bg_bin" 2 "$work/background@2x.png" "$label"
+"$bg_bin" 1 "$work/background.png" "$version" "$commit"
+"$bg_bin" 2 "$work/background@2x.png" "$version" "$commit"
 
-# 660x420 of paper, plus the 32 pt title bar the Finder adds above it.
+# 660x420 of paper, plus the 32 pt title bar the Finder adds above it. The icon centers
+# match the circles in background.swift. The app icon doubles as the volume icon, so
+# the mounted disk on the desktop is the tandem mark too.
 settings="$work/settings.json"
 "$tool_dir/bin/python" - "$settings" "$app" "$work/background.png" \
   "$app/Contents/Resources/$icon_name.icns" <<'PY'
@@ -94,9 +99,9 @@ spec = {
     "text-size": 13,
     "window": {"position": {"x": 200, "y": 140}, "size": {"width": 660, "height": 452}},
     "contents": [
-        {"x": 185, "y": 178, "type": "file", "path": app, "name": "tandem.app",
+        {"x": 210, "y": 168, "type": "file", "path": app, "name": "tandem.app",
          "hide_extension": True},
-        {"x": 475, "y": 178, "type": "link", "path": "/Applications"},
+        {"x": 450, "y": 168, "type": "link", "path": "/Applications"},
     ],
 }
 with open(settings, "w") as f:
