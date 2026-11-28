@@ -64,7 +64,11 @@ impl Browser {
             self.release(tab, Some(space_index));
             self.essentials.remove(slot);
         } else {
+            let split = self.spaces[space_index].split_of(tab);
             self.spaces[space_index].remove(tab);
+            if let Some(split) = split {
+                self.spaces[space_index].splits.push(split);
+            }
         }
         let list = self.list_mut(space_index, section);
         let at = index.min(list.len());

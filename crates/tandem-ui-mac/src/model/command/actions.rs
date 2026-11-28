@@ -6,6 +6,7 @@
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
 use super::super::keys::{Command, DELETE_KEY, ESCAPE_KEY, Modifiers, TAB_KEY, shortcuts};
+use super::super::split::SplitCommand;
 use super::{CommandAction, CommandItem};
 
 /// Points an action gives up next to a tab or page with the same match.
@@ -32,6 +33,10 @@ enum Needs {
     CanBeEssential,
     /// An active Essential.
     Essential,
+    /// An active tab outside a split, with a tab to split with.
+    SplitPartner,
+    /// An active tab in a split.
+    Split,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -60,6 +65,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::CopyUrl, "Copy URL", Needs::Tab),
+    (Command::CopyMarkdownUrl, "Copy Markdown link", Needs::Tab),
     (Command::NewWindow, "New window", Needs::Nothing),
     (
         Command::NewPrivateWindow,
@@ -74,6 +80,11 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
+    (
+        Command::SpaceProfile,
+        "Change space profile",
+        Needs::Nothing,
+    ),
     (Command::NextSpace, "Next space", Needs::Nothing),
     (Command::PreviousSpace, "Previous space", Needs::Nothing),
     (Command::NextTab, "Next tab", Needs::Nothing),
@@ -87,6 +98,26 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::Print, "Print page", Needs::Tab),
     (Command::SavePdf, "Save as PDF", Needs::Tab),
     (Command::DevTools, "Developer tools", Needs::Tab),
+    (
+        Command::Split(SplitCommand::Toggle),
+        "Open in split view",
+        Needs::SplitPartner,
+    ),
+    (
+        Command::Split(SplitCommand::Toggle),
+        "Close split view",
+        Needs::Split,
+    ),
+    (
+        Command::Split(SplitCommand::Swap),
+        "Swap split panes",
+        Needs::Split,
+    ),
+    (
+        Command::Split(SplitCommand::FocusOther),
+        "Focus other pane",
+        Needs::Split,
+    ),
 ];
 
 /// One matched action.
@@ -117,6 +148,10 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
             Needs::Pinned => section == Some(Section::Pinned),
             Needs::CanBeEssential => active.is_some_and(|t| browser.can_add_essential(t)),
             Needs::Essential => section == Some(Section::Essentials),
+            Needs::SplitPartner => active.is_some_and(|t| {
+                browser.active_split().is_none() && browser.split_partner(t).is_some()
+            }),
+            Needs::Split => browser.active_split().is_some(),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -205,6 +240,25 @@ mod tests {
     }
 
     #[test]
+    fn split_actions_follow_the_split() {
+        let mut b = Browser::default();
+        let a = b.open_tab("https://a.test/", "A");
+        assert!(titles("split", &b).is_empty(), "nothing to split with");
+        let c = b.open_tab("https://b.test/", "B");
+        assert_eq!(titles("split", &b), ["Open in split view"]);
+        assert!(b.split(a, c).is_ok());
+        assert_eq!(
+            titles("split", &b),
+            ["Close split view", "Swap split panes"]
+        );
+        assert_eq!(titles("other pane", &b), ["Focus other pane"]);
+        assert_eq!(
+            shortcut_label(Command::Split(SplitCommand::Toggle)).as_deref(),
+            Some("⌥⌘S")
+        );
+    }
+
+    #[test]
     fn essentials_actions_follow_the_active_tab() {
         let mut b = Browser::default();
         let tab = b.open_tab("https://a.test/", "A");
@@ -232,6 +286,10 @@ mod tests {
     #[test]
     fn shortcuts_read_like_the_menu() {
         assert_eq!(shortcut_label(Command::CopyUrl).as_deref(), Some("⇧⌘C"));
+        assert_eq!(
+            shortcut_label(Command::CopyMarkdownUrl).as_deref(),
+            Some("⌥⇧⌘C")
+        );
         assert_eq!(shortcut_label(Command::RecentTab).as_deref(), Some("⌃⇥"));
         assert_eq!(
             shortcut_label(Command::ToggleCompact).as_deref(),

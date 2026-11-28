@@ -249,6 +249,23 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
 - Fade in with `fast`. Nothing moves.
 
+## Glance
+
+Shift-click a link to preview it in a Glance: a card over the page that opened it. A quick look leaves the sidebar alone.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `glance-inset` | 32 pt | Between the page sheet's edge and the card |
+| `glance-max-width` | 1040 pt | The widest the card grows |
+| `glance-header` | 40 pt | The header row above the previewed page |
+
+- The card is a `sheet` with the 14 pt radius and the one shadow, centered on the page sheet. Behind it, the page gets the flat `prompt-scrim`.
+- The header names the site in `ink`, then the page title in `ink-2`, then "Open as tab" and a close button, both `ink-2`. A `rule` hairline sits under it.
+- Glance is yours, so it is paper and ink. No accent.
+- Escape, the close button or a click on the scrim dismisses it. "Open as tab" or Command Return makes it a tab just below the one that opened it, keeping the page.
+- Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
+- Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+
 ## Voice
 
 Calm, plain and a little warm. We talk like a good pair programmer.
