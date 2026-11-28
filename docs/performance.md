@@ -302,6 +302,8 @@ Keep in mind:
 - Run it on a quiet Mac. Under memory pressure macOS compresses memory, which lowers every browser's numbers by different amounts.
 - A fresh profile is a floor. Real profiles add extensions and history.
 
+To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest results file's medians into `site/src/data/membench.json`, and the home page's performance section shows them. With no such file, the section does not render. Use a run of at least 3 runs per browser on a quiet Mac, and commit the JSON with the date it was measured.
+
 To compare a change to tandem, run the benchmark on each build with `--tandem-app` and the same pages. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
 
 ### Release builds
