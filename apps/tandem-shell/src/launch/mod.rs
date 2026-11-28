@@ -43,6 +43,25 @@ mod glue {
         })
     }
 
+    /// Logs how long the process ran before `main`: loading the executable and
+    /// its libraries, and anything macOS checks first. Call once, right after
+    /// [`start`].
+    pub(crate) fn main_reached() {
+        let elapsed_us = us(since_start());
+        tracing::debug!(target: "tandem::perf", what = "launch main", elapsed_us, "timed");
+    }
+
+    /// Runs one step of the launch and logs its own length as `what`, with
+    /// `at_us`, when it ended from process start. Only for one-off launch work.
+    pub(crate) fn step<R>(what: &'static str, f: impl FnOnce() -> R) -> R {
+        let began = Instant::now();
+        let out = f();
+        let elapsed_us = us(began.elapsed());
+        let at_us = us(since_start());
+        tracing::debug!(target: "tandem::perf", what, elapsed_us, at_us, "timed");
+        out
+    }
+
     fn since_start() -> Duration {
         start().elapsed()
     }
