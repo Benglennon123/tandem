@@ -34,7 +34,7 @@ use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Once, mpsc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use tandem_core::SessionId;
@@ -43,8 +43,6 @@ use url::Url;
 
 use crate::dom::{Document, NodeData, NodeId};
 use crate::error::LiteError;
-
-static INIT: Once = Once::new();
 
 /// Wall-clock budget for all script work in one page load, fetches included.
 pub const SCRIPT_TIME_LIMIT: Duration = Duration::from_secs(20);
@@ -59,11 +57,7 @@ const PRELUDE: &str = include_str!("../prelude.js");
 
 /// Initializes the V8 platform once per process. Safe to call repeatedly.
 pub fn init() {
-    INIT.call_once(|| {
-        let platform = v8::new_default_platform(0, false).make_shared();
-        v8::V8::initialize_platform(platform);
-        v8::V8::initialize();
-    });
+    tandem_v8::init();
 }
 
 /// A parser-inserted classic script, with its source already fetched.

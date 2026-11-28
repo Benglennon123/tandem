@@ -36,7 +36,9 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
-| `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
+| `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
+| `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
+| `tandem-v8` | The one V8 platform per process, shared by the light engine and code mode. |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -75,6 +77,26 @@ We ship one app. See [ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md).
 5. When the browser quits, the socket goes away and agents disconnect.
 
 `tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` points an agent tool at the bundled `tandem-mcp`. `just connect <client>` builds the bundle and runs it.
+
+## Code mode
+
+An agent can send a whole task as JavaScript to the `execute` tool instead of calling one tool per step. See [ADR 0022](adr/0022-code-mode-next-to-mcp-tools.md).
+
+```text
+  agent --execute(code)--> tandem-mcp --spawn--> tandem-codemode thread (fresh isolate)
+                              ^                         |
+                              |  HostCall(op, args)     |  tandem.snapshot(tab)
+                              +-------------------------+
+                              |
+                         code/api.rs --> broker, as the calling agent
+```
+
+1. `execute` starts a thread with a new isolate. It installs `console`, then `code/api.js`, which defines `tandem`.
+2. Each `tandem.*` call sends a `HostCall` to the MCP task and blocks until the answer comes back. `code/api.rs` runs it on the broker with the agent's ID, so ownership and control apply as for the tools.
+3. The tool returns `{"result": ..., "logs": [...]}`, or `{"error": ..., "logs": [...]}` as a tool error. A result over 64 KB is refused with a hint to return less.
+4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
+
+The app always has the tool. The headless daemon needs the feature: `cargo run -p tandemd --features code-mode`.
 
 ## Popups
 
