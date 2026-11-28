@@ -10,20 +10,21 @@
 //!
 //! It sums them per gesture, so the logs show one line per scroll rather than one
 //! per event.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use std::time::Duration;
 
 /// One frame at 120 Hz, as on a ProMotion display. An event that waits or takes
 /// longer than this can cost a frame.
-pub const SLOW_EVENT: Duration = Duration::from_micros(8_333);
+pub(crate) const SLOW_EVENT: Duration = Duration::from_micros(8_333);
 
 /// A pause this long between events starts a new gesture. Mouse wheels have no
 /// phases, so this is how their gestures end.
-pub const GESTURE_GAP: Duration = Duration::from_millis(300);
+pub(crate) const GESTURE_GAP: Duration = Duration::from_millis(300);
 
 /// What one scroll gesture cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ScrollSummary {
+pub(crate) struct ScrollSummary {
     /// Scroll events in the gesture.
     pub events: u32,
     /// Mean lag, in microseconds.
@@ -38,7 +39,7 @@ pub struct ScrollSummary {
 
 /// Running totals for the current gesture.
 #[derive(Debug, Default)]
-pub struct ScrollTiming {
+pub(crate) struct ScrollTiming {
     events: u32,
     lag_total_us: u64,
     lag_max_us: u64,
@@ -56,7 +57,7 @@ impl ScrollTiming {
     ///
     /// Returns the previous gesture's summary if this event starts a new one after
     /// a pause of [`GESTURE_GAP`].
-    pub fn record(
+    pub(crate) fn record(
         &mut self,
         at: Duration,
         lag: Duration,
@@ -79,7 +80,7 @@ impl ScrollTiming {
 
     /// Ends the gesture, as when the fingers lift or momentum stops, and returns
     /// what it cost. `None` if no event was recorded.
-    pub fn finish(&mut self) -> Option<ScrollSummary> {
+    pub(crate) fn finish(&mut self) -> Option<ScrollSummary> {
         if self.events == 0 {
             return None;
         }
