@@ -5,6 +5,7 @@
 //! Hit testing and drag targets use the same rectangles, so what is drawn and
 //! what is clickable never drift apart.
 
+mod agents;
 mod chrome;
 mod corners;
 mod essentials;
@@ -12,8 +13,8 @@ mod hold;
 mod page;
 mod pinned;
 mod strip;
-mod tray;
 
+pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};
 pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
 pub use self::essentials::{
@@ -26,11 +27,9 @@ pub use self::page::{
 };
 pub use self::pinned::FOLDER_INDENT;
 pub use self::strip::{
-    STRIP_AGENT_WIDTH, STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX,
-    STRIP_TAB_HEIGHT, STRIP_TAB_MAX, STRIP_TAB_MIN, StripBar, layout_strip, strip_bar,
-    strip_page_frame,
+    STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX, STRIP_TAB_HEIGHT, STRIP_TAB_MAX,
+    STRIP_TAB_MIN, StripBar, layout_strip, strip_bar, strip_page_frame,
 };
-pub use self::tray::{AGENT_HEADER_HEIGHT, TRAY_PAD};
 
 #[cfg(test)]
 use super::sidebar::Sidebar;

@@ -45,6 +45,7 @@
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod agent_rows;
 mod appearance;
 mod archive;
 mod audio;
@@ -84,7 +85,6 @@ mod tab_menu;
 mod takeover;
 mod toast;
 mod toolbar;
-mod tray;
 mod ui;
 mod unload;
 mod updates;

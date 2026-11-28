@@ -34,7 +34,7 @@ pub fn accent_token(accent: AgentAccent) -> Accent {
     }
 }
 
-/// How an agent group's state shows in the tray.
+/// How an agent tab's state shows in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     /// It needs you. Always shown in the needs-you color.

@@ -12,8 +12,6 @@ pub(super) const ICON_TINY: f64 = 9.0;
 pub(super) const STATUS_DOT: f64 = 6.0;
 /// Size of a tab row's close button.
 pub(super) const CLOSE_BUTTON: f64 = 20.0;
-/// Widest agent status at the right of a tab row.
-pub(super) const STATUS_WIDTH: f64 = 74.0;
 
 /// Views for one row or tile in the sidebar.
 pub(super) struct RowViews {
@@ -26,7 +24,7 @@ pub(super) struct RowViews {
     pub(super) close: Option<Retained<Surface>>,
     pub(super) spinner: Option<Retained<NSProgressIndicator>>,
     pub(super) emphasis: std::cell::Cell<bool>,
-    /// Tab rows only: who drives an agent's tab, and a dot that pulses while it does.
+    /// Tab rows only: an agent tab's status line, and a dot that breathes while it works.
     pub(super) status: Option<Retained<NSTextField>>,
     pub(super) pulse: Option<Retained<Surface>>,
     /// Tab rows only: the speaker that shows sound and mutes on click.
@@ -123,7 +121,6 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             }
         }
         SidebarItem::Folder(_) => build_folder_row(mtm, rect),
-        SidebarItem::AgentGroup(_) => super::tray::build_agent_header(mtm, rect),
         // Tiles are built by `essentials`; a tile asked for here gets a row.
         SidebarItem::Tab(_) | SidebarItem::Essential(_) => {
             let root = Surface::new(mtm, unselected, radius::ROW);
@@ -155,7 +152,7 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             spinner.setHidden(true);
             root.addSubview(&spinner);
 
-            let title_x = space::S8 + ROW_BADGE + space::S8;
+            let title_x = super::agent_rows::TITLE_X;
             let title = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
             place_label(&title, title_x, w - title_x - CLOSE_BUTTON - space::S8, h);
             title.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
@@ -175,12 +172,10 @@ pub(super) fn build_row(mtm: MainThreadMarker, item: SidebarItem, rect: Rect) ->
             close.setHidden(true);
             root.addSubview(&close);
 
-            // Agent tabs: the agent's name or state at the right, in mono, the
-            // agent's voice, with a status dot that breathes while it works.
+            // Agent tabs: the agent's status line under the title, in mono, the
+            // agent's voice. `update_agent_line` places it.
             let status = label(mtm, "", text::CAPTION, Face::Mono, Color::Ink3);
-            status.setAlignment(objc2_app_kit::NSTextAlignment::Right);
-            place_label(&status, w - space::S8 - STATUS_WIDTH, STATUS_WIDTH, h);
-            status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+            status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
             status.setHidden(true);
             root.addSubview(&status);
             let pulse_dot = Surface::new(mtm, Fill::Status(Color::Accent), STATUS_DOT / 2.0);

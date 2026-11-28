@@ -1,7 +1,7 @@
 //! The speaker on a tab row: it shows that a tab plays sound, and a click mutes it.
 //!
-//! It sits just left of the close button on your rows, and just left of the agent's
-//! status on agent rows, so it never moves on hover. Your tabs draw it in ink.
+//! It sits just left of the close button, or the agent's dot that shares its
+//! spot, so it never moves on hover. Your tabs draw it in ink.
 //! Agent tabs draw it in the accent, because color means agent.
 
 use std::cell::Cell;
@@ -12,7 +12,7 @@ use objc2_app_kit::{NSAutoresizingMaskOptions, NSImageView, NSTextField, NSView}
 use objc2_foundation::NSString;
 use tandem_core::TabId;
 
-use super::{CLOSE_BUTTON, STATUS_WIDTH, State};
+use super::{CLOSE_BUTTON, State};
 use crate::mac::style::{color, ns_rect, symbol, symbol_view};
 use crate::mac::views::{Fill, Surface};
 use crate::model::TabAudio;
@@ -23,14 +23,13 @@ use crate::tokens::{Color, Weight, radius, space, text};
 const SIZE: f64 = CLOSE_BUTTON;
 
 /// Left edge of the speaker in a row `width` points wide.
-pub(super) fn slot_x(width: f64, agent: bool) -> f64 {
-    let right = if agent { STATUS_WIDTH } else { CLOSE_BUTTON };
-    width - space::S8 - right - SIZE
+pub(super) fn slot_x(width: f64) -> f64 {
+    width - space::S8 - CLOSE_BUTTON - SIZE
 }
 
 /// True when `x`, measured from the row's left edge, lands on the speaker.
-pub(super) fn in_slot(x: f64, width: f64, agent: bool) -> bool {
-    let left = slot_x(width, agent);
+pub(super) fn in_slot(x: f64, width: f64) -> bool {
+    let left = slot_x(width);
     (left..left + SIZE).contains(&x)
 }
 
@@ -94,7 +93,7 @@ impl Speaker {
         }
         let bounds = row.bounds().size;
         self.root.setFrame(ns_rect(Rect::new(
-            slot_x(bounds.width, agent),
+            slot_x(bounds.width),
             ((bounds.height - SIZE) / 2.0).round(),
             SIZE,
             SIZE,
@@ -139,7 +138,7 @@ impl State {
             .and_then(|(item, rect)| Some((item.tab()?, *rect)))?;
         let (id, rect) = tab;
         let t = self.browser.tab(id)?;
-        (t.audio.shown() && in_slot(x - rect.x, rect.width, t.agent.is_some())).then_some(id)
+        (t.audio.shown() && in_slot(x - rect.x, rect.width)).then_some(id)
     }
 
     /// Mutes or unmutes a tab and tells its page.
@@ -167,25 +166,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn speaker_sits_left_of_close_and_status() {
+    fn speaker_sits_left_of_close_and_the_agent_dot() {
         let w = 240.0;
-        let human = slot_x(w, false);
-        assert_eq!(human + SIZE, w - space::S8 - CLOSE_BUTTON);
-        let agent = slot_x(w, true);
-        assert_eq!(agent + SIZE, w - space::S8 - STATUS_WIDTH);
-        assert!(in_slot(human + 1.0, w, false));
-        assert!(!in_slot(human + SIZE, w, false));
-        assert!(
-            !in_slot(w - 4.0, w, false),
-            "the close button keeps its spot"
-        );
+        let left = slot_x(w);
+        assert_eq!(left + SIZE, w - space::S8 - CLOSE_BUTTON);
+        assert!(in_slot(left + 1.0, w));
+        assert!(!in_slot(left + SIZE, w));
+        assert!(!in_slot(w - 4.0, w), "the close button keeps its spot");
     }
 
     #[test]
     fn speaker_clears_the_close_hit_area() {
         // The layout's close hit area spans CLOSE_SIZE from the right edge.
         let w = 240.0;
-        let right = slot_x(w, false) + SIZE;
+        let right = slot_x(w) + SIZE;
         assert!(right <= w - crate::model::layout::CLOSE_SIZE);
     }
 }
