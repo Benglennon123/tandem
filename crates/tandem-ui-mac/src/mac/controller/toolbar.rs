@@ -61,14 +61,7 @@ impl State {
 
     /// The toolbar and address bar geometry for the current window.
     pub(super) fn sidebar_chrome(&self) -> SidebarChrome {
-        let bounds = self.ui.root.bounds().size;
-        let chrome = layout::chrome_layout(
-            bounds.width,
-            bounds.height,
-            &self.sidebar,
-            self.window_fullscreen(),
-        );
-        layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome))
+        self.chrome_for(&self.chrome_now())
     }
 
     /// A press on the toolbar or address bar.
@@ -142,6 +135,7 @@ impl State {
                     let name = match self.sidebar.side() {
                         SidebarSide::Left => "sidebar.left",
                         SidebarSide::Right => "sidebar.right",
+                        SidebarSide::Top => "rectangle.topthird.inset.filled",
                     };
                     (name, true, "Toggle sidebar  \u{2318}S")
                 }

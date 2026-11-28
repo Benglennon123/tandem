@@ -27,6 +27,17 @@ impl State {
     pub(super) fn sync_pages(&mut self, chrome: &ChromeLayout) {
         let mtm = self.mtm;
         let width = chrome.sidebar.width;
+        if self.on_top() {
+            // The space button's width shapes the tab row.
+            self.update_strip_text();
+        }
+        let bar = self.bar_if_top();
+        let layouts: Vec<_> = self
+            .browser
+            .spaces()
+            .iter()
+            .map(|s| self.space_layout(s, width, bar.as_ref()))
+            .collect();
         let spaces = self.browser.spaces();
 
         // Pages.
@@ -37,7 +48,7 @@ impl State {
             }
             keep
         });
-        for space in spaces {
+        for (space, layout) in spaces.iter().zip(&layouts) {
             let page = self.ui.pages.entry(space.id()).or_insert_with(|| {
                 let view = Surface::new(mtm, Fill::Clear, 0.0);
                 // Behind every row, so rows draw over them.
@@ -61,7 +72,6 @@ impl State {
             });
             set_text(&page.header, space.name());
 
-            let layout = layout::layout_space(space, self.browser.essentials(), width);
             page.rows.retain(|item, row| {
                 let keep = layout.items.iter().any(|(i, _)| i == item);
                 if !keep {
@@ -234,12 +244,21 @@ impl State {
                 if let Some(tab) = item.tab().and_then(|t| self.browser.tab(t)) {
                     self.update_agent_dot(tab.agent.as_ref(), row, hovered);
                 }
+                // In the strip a pinned tab is its icon alone.
+                let icon_only = self.on_top()
+                    && item
+                        .tab()
+                        .is_some_and(|t| space.section(Section::Pinned).contains(&t));
+                if let Some(title) = &row.title {
+                    title.setHidden(icon_only);
+                }
                 if let Some(close) = &row.close {
-                    let close_hidden = if control.is_some() {
-                        !hovered
-                    } else {
-                        !hovered && !selected
-                    };
+                    let close_hidden = icon_only
+                        || if control.is_some() {
+                            !hovered
+                        } else {
+                            !hovered && !selected
+                        };
                     close.setHidden(close_hidden);
                     let on_close = is_active_space
                         && item
@@ -292,7 +311,19 @@ impl State {
 
     /// Frames of the sidebar, its pages, the brand and the space dots.
     pub(super) fn apply_sidebar_frames(&self, chrome: &ChromeLayout) {
+        if self.on_top() {
+            self.apply_strip_frames(chrome);
+            return;
+        }
+        self.shelf_to_sidebar();
         let ui = &self.ui;
+        ui.strip.hide();
+        ui.settings.setHidden(false);
+        ui.new_space.setHidden(false);
+        ui.brand.setHidden(false);
+        for dot in &ui.dots {
+            dot.setHidden(false);
+        }
         // Sidebar.
         let sb = chrome.sidebar;
         ui.sidebar_host.setFrame(ns_rect(sb));
@@ -324,7 +355,8 @@ impl State {
             page.view.setFrame(ns_rect(layout::page_frame(
                 index, active, sb.width, sb.height, offset,
             )));
-            let layout = layout::layout_space(space, self.browser.essentials(), sb.width);
+            let layout = self.space_layout(space, sb.width, None);
+            page.header.setHidden(false);
             page.header.setFrame(ns_rect(layout.header));
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {

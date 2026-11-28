@@ -14,46 +14,111 @@ impl State {
     }
 
     pub(super) fn sidebar_pointer(&mut self, kind: Pointer, x: f64, y: f64, clicks: isize) -> bool {
+        if self.on_top() {
+            return self.strip_pointer(kind, x, y, clicks);
+        }
         let (width, height) = self.sidebar_size();
+        let layout = self.space_layout(self.browser.active_space(), width, None);
+        // A drag keeps going wherever the pointer goes.
+        if self.drag.is_some() && matches!(kind, Pointer::Dragged | Pointer::Up) {
+            return self.page_pointer(kind, &layout, x, y, clicks, true);
+        }
         if y < SPACE_TOP {
             let hit = self.sidebar_chrome().hit(x, y);
             if self.hover.take().is_some() {
                 self.update_fills();
             }
-            if hit != self.chrome_hover && matches!(kind, Pointer::Moved | Pointer::Exited) {
-                self.chrome_hover = if kind == Pointer::Exited { None } else { hit };
-                self.update_toolbar();
-            }
-            return match (kind, hit) {
-                (Pointer::Down, Some(hit)) => {
-                    self.chrome_click(hit);
-                    true
-                }
-                (Pointer::Down, None) => false,
-                _ => true,
-            };
+            return self.chrome_pointer(kind, hit);
         }
+        self.leave_chrome();
+        let plus = layout::new_space_button(width, height);
+        let gear = layout::settings_button(height);
+        self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
+        let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
+        if in_bar && kind == Pointer::Down {
+            let dots = layout::space_dots(width, height, self.browser.spaces().len());
+            return self.bar_press(x, y, gear, plus, &dots).unwrap_or(false);
+        }
+        self.page_pointer(kind, &layout, x, y, clicks, !in_bar)
+    }
+
+    /// A pointer event over the toolbar or address bar, which `hit` names.
+    pub(super) fn chrome_pointer(&mut self, kind: Pointer, hit: Option<ChromeHit>) -> bool {
+        if hit != self.chrome_hover && matches!(kind, Pointer::Moved | Pointer::Exited) {
+            self.chrome_hover = if kind == Pointer::Exited { None } else { hit };
+            self.update_toolbar();
+        }
+        match (kind, hit) {
+            (Pointer::Down, Some(hit)) => {
+                self.chrome_click(hit);
+                true
+            }
+            (Pointer::Down, None) => false,
+            _ => true,
+        }
+    }
+
+    /// The pointer left the toolbar.
+    pub(super) fn leave_chrome(&mut self) {
         if self.chrome_hover.take().is_some() {
             self.update_toolbar();
         }
-        let layout = layout::layout_space(
-            self.browser.active_space(),
-            self.browser.essentials(),
-            width,
-        );
+    }
+
+    /// Lights the new space and settings buttons under the pointer.
+    pub(super) fn bar_hover(&mut self, kind: Pointer, on_plus: bool, on_gear: bool) {
+        let (plus, gear) = match kind {
+            Pointer::Moved => (on_plus, on_gear),
+            Pointer::Exited => (false, false),
+            _ => return,
+        };
+        self.ui.new_space.set_fill(Fill::Tool { hovered: plus });
+        // The gear stays lit while settings show in the page.
+        self.ui.settings.set_fill(Fill::Tool {
+            hovered: gear || self.cover_in_page(),
+        });
+    }
+
+    /// A press on the bar: settings, new space or a space dot. `None` when it
+    /// missed them all.
+    pub(super) fn bar_press(
+        &mut self,
+        x: f64,
+        y: f64,
+        settings: Rect,
+        new_space: Rect,
+        dots: &[Rect],
+    ) -> Option<bool> {
+        // The sheets these open need the state free, so they run after this event.
+        if settings.contains(x, y) {
+            self.deferred.push(Command::OpenSettings);
+            return Some(true);
+        }
+        if new_space.contains(x, y) {
+            self.deferred.push(Command::NewSpace);
+            return Some(true);
+        }
+        let i = dots.iter().position(|r| r.contains(x, y))?;
+        self.browser.switch_space(i);
+        self.render(SPACE_DURATION);
+        Some(true)
+    }
+
+    /// A pointer event on a space's page, at `x`, `y` in page coordinates.
+    /// `inside` is false when the point is over the bar rather than the page.
+    pub(super) fn page_pointer(
+        &mut self,
+        kind: Pointer,
+        layout: &layout::SpaceLayout,
+        x: f64,
+        y: f64,
+        clicks: isize,
+        inside: bool,
+    ) -> bool {
+        let (ox, oy) = self.page_origin();
         match kind {
             Pointer::Moved => {
-                let on_plus = layout::new_space_button(width, height).contains(x, y);
-                self.ui.new_space.set_fill(Fill::Tool { hovered: on_plus });
-                let on_gear = layout::settings_button(height).contains(x, y);
-                self.ui.settings.set_fill(Fill::Tool {
-                    hovered: on_gear || self.cover_in_page(),
-                });
-                let hit = if y < height - BOTTOM_BAR_HEIGHT {
-                    layout.hit(x, y)
-                } else {
-                    None
-                };
+                let hit = if inside { layout.hit(x, y) } else { None };
                 if hit != self.hover {
                     self.hover = hit;
                     self.update_fills();
@@ -61,52 +126,27 @@ impl State {
                 true
             }
             Pointer::Exited => {
-                self.ui.new_space.set_fill(Fill::Tool { hovered: false });
-                self.ui.settings.set_fill(Fill::Tool {
-                    hovered: self.cover_in_page(),
-                });
                 if self.hover.take().is_some() {
                     self.update_fills();
                 }
-                if self.chrome_hover.take().is_some() {
-                    self.update_toolbar();
-                }
+                self.leave_chrome();
                 true
             }
+            Pointer::Down if !inside => false,
             Pointer::Down => {
-                if y >= height - BOTTOM_BAR_HEIGHT {
-                    if layout::settings_button(height).contains(x, y) {
-                        self.deferred.push(Command::OpenSettings);
-                        return true;
-                    }
-                    if layout::new_space_button(width, height).contains(x, y) {
-                        // The name sheet needs the state free, so it runs after this event.
-                        self.deferred.push(Command::NewSpace);
-                        return true;
-                    }
-                    let dots = layout::space_dots(width, height, self.browser.spaces().len());
-                    return match dots.iter().position(|r| r.contains(x, y)) {
-                        Some(i) => {
-                            self.browser.switch_space(i);
-                            self.render(SPACE_DURATION);
-                            true
-                        }
-                        None => false,
-                    };
-                }
                 if clicks >= 2 && layout.header.contains(x, y) {
                     // The name sheet needs the state free, so it runs after this event.
                     self.deferred.push(Command::RenameSpace);
                     return true;
                 }
-                if let Some(tab) = self.speaker_hit(&layout, x, y) {
+                if let Some(tab) = self.speaker_hit(layout, x, y) {
                     self.toggle_mute(tab);
                     self.render(0.0);
                     return true;
                 }
                 if let Some(tab) = self
-                    .marker_hit(&layout, x, y)
-                    .or_else(|| self.tile_marker_hit(&layout, x, y))
+                    .marker_hit(layout, x, y)
+                    .or_else(|| self.tile_marker_hit(layout, x, y))
                 {
                     self.back_to_pinned(tab);
                     self.render(0.0);
@@ -150,31 +190,32 @@ impl State {
                     None => false,
                 }
             }
-            Pointer::Dragged => self.drag_moved(&layout, x, y),
+            Pointer::Dragged => self.drag_moved(layout, x, y),
             Pointer::Up => {
                 self.drag_ended();
                 true
             }
-            Pointer::Secondary => match layout.hit(x, y) {
+            // Menus open at the point in sidebar coordinates.
+            Pointer::Secondary => match layout.hit(x, y).filter(|_| inside) {
                 Some(
                     SidebarHit::Item(SidebarItem::Tab(tab) | SidebarItem::Essential(tab))
                     | SidebarHit::Close(tab),
                 ) => {
-                    self.request_tab_menu(tab, x, y);
+                    self.request_tab_menu(tab, x + ox, y + oy);
                     true
                 }
                 Some(SidebarHit::Item(SidebarItem::Folder(folder))) => {
-                    self.request_menu(tab_menu::MenuTarget::Folder(folder), x, y);
+                    self.request_menu(tab_menu::MenuTarget::Folder(folder), x + ox, y + oy);
                     true
                 }
-                _ if layout.header.contains(x, y) => {
+                _ if inside && layout.header.contains(x, y) => {
                     let space = self.browser.active_space().id();
-                    self.request_menu(tab_menu::MenuTarget::Space(space), x, y);
+                    self.request_menu(tab_menu::MenuTarget::Space(space), x + ox, y + oy);
                     true
                 }
                 _ => false,
             },
-            Pointer::Middle => match layout.hit(x, y) {
+            Pointer::Middle => match layout.hit(x, y).filter(|_| inside) {
                 Some(
                     SidebarHit::Item(SidebarItem::Tab(tab) | SidebarItem::Essential(tab))
                     | SidebarHit::Close(tab),
