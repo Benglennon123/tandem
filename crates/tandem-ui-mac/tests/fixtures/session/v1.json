@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://mail.test/inbox",
+          "title": "Inbox"
+        },
+        {
+          "url": "https://calendar.test/",
+          "title": "Calendar"
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        },
+        {
+          "url": "https://docs.test/a?b=c#d",
+          "title": "Docs \"quoted\" é"
+        }
+      ],
+      "active": 3,
+      "collapsed": {
+        "pinned": true,
+        "tabs": false,
+        "agents": true
+      }
+    },
+    {
+      "name": "Work",
+      "pinned": [],
+      "tabs": [
+        {
+          "url": "https://work.test/",
+          "title": ""
+        }
+      ],
+      "active": null,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      }
+    }
+  ],
+  "active_space": 1,
+  "sidebar": {
+    "compact": true,
+    "width": 300.0
+  },
+  "typed": [
+    "https://new.test/",
+    "https://old.test/"
+  ]
+}

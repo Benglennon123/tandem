@@ -1,6 +1,6 @@
 # Performance
 
-What keeps tandem quick, and how to measure it. The bar is that the chrome answers in the frame you act in.
+What keeps tandem quick and light, and how to measure it. The bar is that the chrome answers in the frame you act in, and that tandem holds less memory than Chrome for the same tabs.
 
 ## Measuring
 
@@ -40,6 +40,122 @@ TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
 To run a test build next to the human's tandem, give it its own `TANDEM_PROFILE`, `TANDEM_SOCKET` and `TANDEM_CEF_CACHE`. Without its own CEF cache, Chromium hands the launch to the running tandem and exits.
 
 `--remote-debugging-port=<port> --remote-allow-origins=* --enable-gpu-benchmarking` lets a script scroll a page with `chrome.gpuBenchmarking.smoothScrollBy` over DevTools and time its frames, with no simulated input. It needs the window on an awake display: with the display asleep the page is hidden and gets no frames.
+
+### Memory
+
+tandem is a tree of processes: the browser process, which holds the chrome, the broker and the light engine, and Chromium's helpers below it. `tandem-memory` reads each one's physical footprint, the number Activity Monitor shows as Memory, and groups them by role. A megabyte is 1024 * 1024 bytes, as in Activity Monitor.
+
+| Role | What it is |
+| --- | --- |
+| `browser` | The `tandem-shell` or `tandemd` process. |
+| `renderer` | One Chromium renderer, roughly one per site in loaded tabs. |
+| `gpu` | Chromium's GPU process. |
+| `utility` | Network, storage, audio and other Chromium services, each named. |
+| `plugin`, `other` | Plugin and notification helpers, the crash handler. |
+
+Roles come from Chromium's `--type=` argument, since the GPU and utility processes share the plain `Helper` executable. Without it, the executable name decides.
+
+`just mem` prints every running tandem. It only reads, so it is safe next to the human's tandem.
+
+```sh
+just mem                         # every running tandem, by role
+just mem -p                      # every process, with its peak
+just mem --watch 5               # one line every 5 seconds
+just mem --app "Google Chrome" --with-tandem   # side by side
+just mem --json > before.json    # for scripts and comparisons
+```
+
+`--app` takes the main executable's name: `Google Chrome`, `Arc`, `Brave Browser`. Firefox and Zen run one unnamed executable for every helper, so their helpers all show as `other`. Safari's pages run in WebKit services that launchd starts, not Safari, so its tree is incomplete.
+
+The shell and `tandemd` also sample themselves once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
+
+### Live counts
+
+A closed tab must let go of its page view, and the view must let go of its Chromium browser. Commit a75ae61 fixed a case where neither happened. Three cheap atomic counts catch the next one.
+
+| Count | Where | Counts |
+| --- | --- | --- |
+| Page views | `model::pages::live_page_views` | Every page view a window holds, the Glance's included. It rises when a tab first shows and falls when it closes, unloads or its window closes. A tab moved to another window keeps its view, so the count stays the same. |
+| Embedded browsers | `tandem_engine_cef::live::browsers().embedded` | Chromium browsers inside a tab or a Glance, from `on_after_created` to `on_before_close`. |
+| Popups | `tandem_engine_cef::live::browsers().popups` | Script popups, such as a sign-in. Each has its own window. |
+
+Every change logs at debug under `tandem::perf`. `what=page views` has `window`, the view count of that window, and `live`, the count for all windows. `what=cef browsers` has `embedded` and `popups`. A window that closes logs `window closed` with the views it released.
+
+Once a minute the shell logs `what=live`, at debug, with:
+
+- `open`: open tabs in every window, plus any open Glance.
+- `views`: page views held.
+- `embedded` and `popups`: live Chromium browsers.
+
+`views` should never be above `open`, and `embedded` should never be above `views`. An unloaded tab has no view, so both can be lower. Two checks warn, so a leak shows without the debug filter:
+
+- After every close, a window warns `page views outlive their tabs` if it holds a view for a tab that is gone. It then releases the stray view.
+- The minute check warns `browsers outlive their tabs` when `embedded` stays above `views` for two checks in a row. Browsers close a moment after their view goes, so one reading above is normal.
+
+To read them while dogfooding:
+
+```sh
+RUST_LOG=info,tandem::perf=debug \
+  target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell 2>&1 \
+  | grep -E 'what="?(page views|cef browsers|live)'
+```
+
+Close every tab in a window and wait a second. `live` on the last `page views` line should be 0 and `embedded` on the last `cef browsers` line should be 0. With no window open, the next `what=live` line shows every count at 0.
+
+The bookkeeping is in `model::pages::PageViews`, so tests open and close 50 tabs with no AppKit or CEF: plain, pinned, split, a Glance, and tabs in a window that closes.
+
+### Memory per tab and idle unloading
+
+When idle tabs unload, the shell samples the process tree twice: as they unload, and 5 seconds later, once their renderers have had time to exit. Both log at debug as `what=memory unload`:
+
+| Field | Meaning |
+| --- | --- |
+| `phase` | `unloading` for the first sample, `settled` for the second |
+| `tabs` | Tabs that unloaded in this check |
+| `total_mb`, `renderer_mb`, `renderers` | The tree at that moment |
+| `freed_mb` | On `settled`: the total before minus after. Negative if it grew. |
+| `per_tab_mb` | On `settled`: `freed_mb` divided by `tabs` |
+
+Keep in mind:
+
+- A renderer exits only when no other tab of the same site uses it. Unloading one of two tabs from the same site may free little.
+- Chromium and macOS keep some freed memory for reuse, so the browser and GPU numbers drop less than the renderers.
+- If `renderers` does not fall after an unload, the browser did not close. Check that `embedded` fell on the `cef browsers` lines.
+
+Record what you see in the findings below.
+
+### Comparing browsers
+
+`just mem-bench` measures tandem next to other browsers on the same pages. It opens visible windows, so the human runs it. Agents ask first.
+
+```sh
+just bundle-shell --release
+just mem-bench                                        # tandem and Chrome, 3 runs each
+just mem-bench --browser tandem --browser chrome --browser brave --runs 5
+```
+
+Each run:
+
+1. Makes a fresh, empty profile in a temp dir. The browser starts with no history, extensions or sync, so every browser starts equal. tandem gets its own profile, CEF cache and socket, and never touches the human's tandem.
+2. Starts the browser with one tab per page in `apps/tandem-memstat/bench/pages.txt`. Every tab loads, in every browser.
+3. Puts each tab on screen for 2 seconds, one after another, as a person looking through them would. Chrome loads background tabs without painting them, so without this it would do less work than tandem. tandem opens its launch tabs one per `TANDEM_LAUNCH_TAB_GAP_MS`. A Chromium browser gets `--remote-debugging-port`, and the benchmark brings each tab to the front through DevTools. Firefox and Zen tabs are not visited yet.
+4. Samples the tree every 5 seconds for 90 seconds from launch, visits included. The settled total is the median of the last three samples.
+5. Quits the browser and waits for its helpers to exit, then rests 10 seconds.
+
+Runs alternate between browsers, so a slow network or a busy Mac hits each alike. The table shows the median settled total over runs, the range, the median peak, renderers, each role, and the difference from the first browser. The full results, with the machine and the pages, go to `target/membench/<time>.json`. `caffeinate` keeps the display awake, since a hidden page is throttled.
+
+Supported: tandem, Chrome, Brave, Edge, Vivaldi, Chromium, Firefox and Zen, or any Chromium browser by `.app` path. Not Safari, Orion or Arc: the first two run pages outside their own process tree, and Arc cannot start a second profile next to the one in use.
+
+Keep in mind:
+
+- Pages are live, so results drift as sites change. Compare runs from the same day, or rerun the baseline.
+- Use a release bundle. A dev bundle's own code is larger and slower.
+- The window size each browser picks affects GPU memory.
+- DevTools adds a little to a Chromium browser's own process.
+- Run it on a quiet Mac. Under memory pressure macOS compresses memory, which lowers every browser's numbers by different amounts.
+- A fresh profile is a floor. Real profiles add extensions and history.
+
+To compare a change to tandem, run the benchmark on each build with `--tandem-app` and the same pages. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
 
 ### Release builds
 
@@ -84,9 +200,22 @@ Audit of November 2026.
 - The first tab of a new window went from 29.8 ms to 5.8 ms.
 - Before, four of the six switches and the first window were slow frames, over 16.7 ms. After, none were.
 
+### Memory baseline
+
+First readings with `just mem`, November 2026.
+
+| Build | Total | Processes | Notes |
+| --- | --- | --- | --- |
+| Installed app, about an hour of use | 1088 MB | 11 | 5 renderers held 563 MB, the largest 318 MB. GPU 282 MB, after a peak of 1090 MB. Browser 138 MB. |
+| Dev bundle, no pages loaded | 183 MB | 4 | Browser 118 MB, GPU 25 MB, network and storage 41 MB. |
+| `tandemd`, idle | 4 MB | 1 | |
+
+The GPU peak and the browser process's 118 MB with nothing loaded are the first things to look at.
+
 ### Idle tabs
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
+- Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 
 ### Scrolling
 

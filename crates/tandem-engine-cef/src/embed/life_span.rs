@@ -42,6 +42,8 @@ wrap_life_span_handler! {
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             let Some(browser) = browser else { return };
             page::register_browser(browser.clone());
+            // Counted until `on_before_close`, even if it closes on arrival.
+            crate::live::opened(crate::live::Kind::Embedded);
             let live = LiveBrowser::new(browser.clone());
             if QUITTING.load(Ordering::SeqCst) {
                 // The app began quitting while this browser was being made, so the
@@ -73,6 +75,7 @@ wrap_life_span_handler! {
         fn on_before_close(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
                 tracing::info!(browser = browser.identifier(), "embedded browser closed");
+                crate::live::closed(crate::live::Kind::Embedded);
                 page::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
             }
         }

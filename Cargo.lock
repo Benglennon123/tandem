@@ -2990,6 +2990,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-memory"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
+name = "tandem-memstat"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "tandem-memory",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "tandem-passkeys"
 version = "0.0.0"
 dependencies = [
@@ -3047,6 +3071,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
+ "plist",
  "tandem-broker",
  "tandem-core",
  "tandem-engine",
@@ -3055,6 +3080,7 @@ dependencies = [
  "tandem-history",
  "tandem-import",
  "tandem-mcp",
+ "tandem-memory",
  "tandem-passkeys",
  "tandem-session",
  "tandem-settings",
@@ -3118,6 +3144,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine-lite",
  "tandem-mcp",
+ "tandem-memory",
  "tandem-session",
  "tokio",
  "tracing",

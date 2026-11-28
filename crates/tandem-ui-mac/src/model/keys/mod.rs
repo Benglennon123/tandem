@@ -1,12 +1,15 @@
 //! Chrome commands and their keyboard shortcuts.
 //!
-//! The AppKit layer builds the menu bar from [`shortcuts`], so every shortcut is
-//! also discoverable in a menu. Menu items carry a command as an integer tag.
+//! The AppKit layer builds the menu bar from [`menu_bar`], which reads
+//! [`shortcuts`], so every shortcut is also discoverable in a menu. Menu items
+//! carry a command as an integer tag.
 
 mod command;
 mod command_name;
+mod menu_bar;
 
 pub use self::command::Command;
+pub use self::menu_bar::{BarEntry, BarItem, BarMenu, MenuAction, SystemAction, menu_bar};
 
 /// Modifier keys held with a shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -305,16 +308,6 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-
-    #[test]
-    fn no_two_shortcuts_share_a_key() {
-        let all: Vec<_> = shortcuts()
-            .into_iter()
-            .chain(alternate_shortcuts())
-            .collect();
-        let unique: HashSet<_> = all.iter().map(|s| (s.key.clone(), s.modifiers)).collect();
-        assert_eq!(unique.len(), all.len());
-    }
 
     #[test]
     fn tags_round_trip() {

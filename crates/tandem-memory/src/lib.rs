@@ -1,0 +1,102 @@
+//! `tandem-memory`: how much memory a browser uses.
+//!
+//! A browser is a tree of processes. This crate finds a tree by its root, reads each
+//! process's physical footprint, the number Activity Monitor shows as Memory, and
+//! groups the processes by role: browser, renderer, GPU, utility. It works for
+//! tandem and for any other Chromium style browser, so the two can be compared.
+//!
+//! [`report`] is plain data with tests. The process list comes from the OS, which
+//! only macOS supports for now.
+
+#![cfg_attr(target_os = "macos", allow(unsafe_code))] // libproc calls in `darwin`.
+
+#[cfg(target_os = "macos")]
+mod darwin;
+pub mod format;
+mod logger;
+pub mod report;
+mod unload;
+
+pub use logger::spawn_logger;
+pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
+pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};
+
+/// Errors from reading process memory.
+#[derive(Debug, thiserror::Error)]
+pub enum MemoryError {
+    /// The OS refused a process call.
+    #[error("{call} failed: {source}")]
+    Os {
+        /// The libproc call that failed.
+        call: &'static str,
+        /// The OS error.
+        source: std::io::Error,
+    },
+    /// The root process is not running, or this user cannot read it.
+    #[error("no process {0}")]
+    NoProcess(i32),
+    /// Reading process memory is not built for this OS.
+    #[error("reading process memory is only supported on macOS")]
+    Unsupported,
+}
+
+/// Measures the process tree rooted at `root`.
+pub fn measure(root: i32) -> Result<MemoryReport, MemoryError> {
+    let all = processes()?;
+    MemoryReport::build(root, &all, read).ok_or(MemoryError::NoProcess(root))
+}
+
+/// Measures this process and every process it started.
+pub fn measure_self() -> Result<MemoryReport, MemoryError> {
+    measure(i32::try_from(std::process::id()).unwrap_or(i32::MAX))
+}
+
+/// Measures every tree whose root executable is named one of `names`, such as
+/// `tandem-shell` or `Google Chrome`. A match whose parent also matches is part
+/// of its parent's tree, not a tree of its own.
+pub fn measure_named(names: &[&str]) -> Result<Vec<MemoryReport>, MemoryError> {
+    let all = processes()?;
+    let roots = report::roots(&all, |name| names.contains(&name));
+    Ok(roots
+        .into_iter()
+        .filter_map(|root| MemoryReport::build(root, &all, read))
+        .collect())
+}
+
+/// Every running process of the current user, with its parent and executable name.
+#[cfg(target_os = "macos")]
+pub fn processes() -> Result<Vec<ProcessInfo>, MemoryError> {
+    darwin::processes()
+}
+
+#[cfg(target_os = "macos")]
+fn read(pid: i32) -> Option<Measured> {
+    Some(Measured {
+        usage: darwin::usage(pid)?,
+        args: darwin::args(pid),
+    })
+}
+
+/// Every running process of the current user. Not supported off macOS.
+#[cfg(not(target_os = "macos"))]
+pub fn processes() -> Result<Vec<ProcessInfo>, MemoryError> {
+    Err(MemoryError::Unsupported)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn read(_pid: i32) -> Option<Measured> {
+    None
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measures_the_test_process() -> Result<(), MemoryError> {
+        let report = measure_self()?;
+        assert_eq!(report.processes[0].role, Role::Browser);
+        assert!(report.total() > 0);
+        Ok(())
+    }
+}
