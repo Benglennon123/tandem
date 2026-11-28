@@ -65,6 +65,14 @@ pub(crate) fn main_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<N
     // No target: `showSettings:` travels the responder chain to the app delegate.
     app.addItem(&item(mtm, "Settings…", Some(sel!(showSettings:)), ",", cmd));
     let none = NSEventModifierFlags::empty();
+    // Also handled by the app delegate, which hides it in builds that cannot update.
+    app.addItem(&item(
+        mtm,
+        "Check for updates…",
+        Some(sel!(checkForUpdates:)),
+        "",
+        none,
+    ));
     app.addItem(&item(
         mtm,
         "Welcome to tandem",

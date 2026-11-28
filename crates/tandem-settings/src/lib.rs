@@ -20,6 +20,7 @@ mod appearance;
 mod archive;
 mod search;
 mod store;
+mod updates;
 
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +30,7 @@ pub use appearance::{
 pub use archive::AutoArchive;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
+pub use updates::UpdateSettings;
 
 /// Current file format version.
 pub const VERSION: u32 = 1;
@@ -49,6 +51,8 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     /// The first-run welcome.
     pub welcome: WelcomeSettings,
+    /// Whether tandem updates itself.
+    pub updates: UpdateSettings,
 }
 
 impl Default for Settings {
@@ -60,6 +64,7 @@ impl Default for Settings {
             tabs: TabSettings::default(),
             appearance: AppearanceSettings::default(),
             welcome: WelcomeSettings::default(),
+            updates: UpdateSettings::default(),
         }
     }
 }
