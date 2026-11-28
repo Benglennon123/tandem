@@ -323,7 +323,7 @@ impl Browser {
             control: Control::Agent,
         });
         let id = tab.id;
-        // An agent's tabs sit together, so the tray shows one group per agent.
+        // An agent's tabs sit together in the sidebar.
         let list = self.spaces[self.active_space].section(Section::Agents);
         let name = tab.agent.as_ref().map_or("", |a| a.name.as_str());
         let at = crate::model::agents::insert_index(list, name, |t| self.agent_name(t));

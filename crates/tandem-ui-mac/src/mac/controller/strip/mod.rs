@@ -1,7 +1,7 @@
 //! The tab strip: the sidebar laid across the top of the window, for the `Top`
 //! sidebar setting. The geometry is `model::layout::strip`.
 //!
-//! The strip reuses the sidebar's pages, rows, tiles, tray, toolbar and
+//! The strip reuses the sidebar's pages, rows, tiles, agent rows, toolbar and
 //! address bar. Only their frames change, and a point in the tab row is moved
 //! into page coordinates before the shared page code sees it. What the strip
 //! does its own way has its own views, in `views`: the space button, which
@@ -88,16 +88,11 @@ impl State {
         width: f64,
         bar: Option<&StripBar>,
     ) -> SpaceLayout {
-        let agent_of = |t| self.browser.agent_name(t);
         match bar {
-            Some(bar) => layout::layout_strip(
-                space,
-                self.browser.essentials(),
-                agent_of,
-                bar.tabs.width,
-                bar.center,
-            ),
-            None => layout::layout_space(space, self.browser.essentials(), agent_of, width),
+            Some(bar) => {
+                layout::layout_strip(space, self.browser.essentials(), bar.tabs.width, bar.center)
+            }
+            None => layout::layout_space(space, self.browser.essentials(), width),
         }
     }
 
@@ -154,7 +149,7 @@ impl State {
             // The space button names the space.
             page.header.setHidden(true);
             let layout = self.space_layout(space, sb.width, Some(&bar));
-            self.apply_tray_frames(page, space, &layout, chrome, dragged);
+            self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
             }

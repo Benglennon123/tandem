@@ -79,15 +79,9 @@ Dark mode is warm charcoal, never pure black. Light mode is warm paper, never pu
 
 In dark mode the steps run paper, wash, sheet from deep to light, with clear room between them, so hover stays below the active tab and the page lifts off the desk. The accent and status colors in dark mode are bright enough to catch the eye on charcoal.
 
-### Surfaces in the sidebar
-
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `tray` | `#ECE8DF` | `#131210` | The recessed panel that holds agent tabs. A step below paper in both themes |
-
 ### Agent accent
 
-The accent marks agent activity and nothing else: the working dot, the agent tab outline, the control pill and agent text in logs. Your own actions, focus rings and buttons stay in ink.
+The accent marks agent activity and nothing else: the working dot, an agent tab's status line, the page outline, the control pill and agent text in logs. Your own actions, focus rings and buttons stay in ink.
 
 | Accent | Light | Dark |
 | --- | --- | --- |
@@ -147,7 +141,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
 - **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
 - **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk. The sheet is `sheet`, in normal and private windows alike. The browser canvas under a page is the light `sheet` in every appearance, never Chromium's white. A page that sets no background is a light page, so a dark canvas would hide its text. Pages that support dark mode get a dark canvas from Chromium through `color-scheme`. Until a new browser's first page commits, a veil of `sheet` in the current appearance covers it, then fades out over `fast`. A blank tab keeps the veil.
-- **Agent outline:** 2 pt around the page sheet, 1 pt on sidebar rows and the control pill.
+- **Agent outline:** 2 pt around the page sheet, 1 pt on the control pill. Never on sidebar rows.
 - **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
 
 ## Motion
@@ -176,6 +170,7 @@ Tab handling is yours, so it stays in ink.
 | Token | Value | Use |
 | --- | --- | --- |
 | `row-height` | 36 pt | A tab row, a folder row and the "New tab" row |
+| `agent-row` | 40 pt | An agent tab's row: its title, then the status line |
 | `row-favicon` | 18 pt, radius 5 | The favicon, or its letter stand-in, in a row |
 | `hold` | 0.5 s | How long a dragged tab rests on a row before the hold takes |
 | `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
@@ -200,7 +195,7 @@ Tab handling is yours, so it stays in ink.
 
 ### Tabs on top
 
-The Top sidebar setting lays your tabs across the top of the window, in a strip, instead of down the side. It keeps the sidebar's rows, fills, outlines and tray, but gives each row one job.
+The Top sidebar setting lays your tabs across the top of the window, in a strip, instead of down the side. It keeps the sidebar's rows, fills and agent rows, but gives each row one job.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -210,15 +205,13 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 | `strip-tab-max` | 220 pt | The widest a tab gets when there is room to spare |
 | `strip-icon` | 34 pt | A pinned tab and the new tab button: the row favicon with 8 pt either side |
 | `strip-folder` | 104 pt | A folder header among the pinned icons |
-| `strip-agent` | 168 pt | An agent's group header in the tray |
 | `strip-space-max` | 200 pt | The widest the space button gets. Longer names truncate |
 
-- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs, and a "+". The agent tray keeps the row's right end, so agents stay in view however many tabs you open.
+- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
 - The toolbar row is what you do with the page. The sidebar toggle, back, forward and reload, the address bar, then downloads and settings.
 - The space button names the space in `body` medium and `ink`, and its profile in `caption` and `ink-3` when it is not Default, then a chevron. It sits on the address bar's fill, so it reads as a control at rest. Its menu lists every space, the one shown greyed, then "New space…", "Rename space…" and the Profile submenu. It takes the place of the space name, the space dots and the new space "+".
 - Your tabs share the room left, between `strip-tab-min` and `strip-tab-max`. A pinned icon has no title and no close button. Its title shows as a tooltip.
 - The active tab is a plain `sheet` tab. The address bar sits between it and the page, so it does not run into the page.
-- An agent tab that waits on you shows only its `needs-you` dot. There is no room for the words.
 - Dragging a tab moves it along the row, and the drop line stands upright. Move a tab to another space from its menu.
 - Compact hides the strip above the window. Touching the top edge slides it down over the page with `layout` and `ease-out`, and moving down past it hides it again with `ease-in`. The traffic lights ride with it.
 - The downloads button shows only while there are downloads. It opens the shelf in a `paper` card under it, a sidebar wide, with the one shadow. A new download opens the card. The button stays lit on `wash` while the card is open.
@@ -252,15 +245,16 @@ The core of tandem is showing who is in control. Every agent tab is in one of th
 
 | State | Sidebar row | Page | Pill |
 | --- | --- | --- | --- |
-| Agent working | Accent outline. The group header names the agent with a breathing dot | Accent outline around the page sheet | "Take over" |
-| Needs you | `needs-you` dot, "needs you" | `needs-you` outline | "Hand back" with the reason |
-| You have control | Plain row, "you" | No outline | "Hand back" |
+| Agent working | "claude · working" in the accent under the title, and a breathing accent dot | Accent outline around the page sheet | "Take over" |
+| Needs you | The reason in `needs-you` under the title, and a still `needs-you` dot | `needs-you` outline | "Hand back" with the reason |
+| You have control | "claude · you have it" in `ink-3`, no dot | No outline | "Hand back" |
 
 - Agent names and status lines use mono.
-- Agent tabs live in the tray: a `tray` panel under your tabs, with the 14 pt radius and 4 pt padding. Your tabs stay on paper above it, so the two zones read apart before you read a word.
-- The tray groups tabs by agent. Each group has a 24 pt header in `caption` mono: a status dot, the agent's name in `ink`, then its state in `ink-2`: "working", "needs you" in `needs-you`, or "you have it" in `ink-3`. The dot breathes in the accent while the agent works.
-- A new tab joins its agent's group. Rows in the tray hover on `paper` and are selected on `sheet`, like any row.
-- A row in the tray says "needs you" or "you" at its right only when that differs from the header.
+- Agent tabs sit below your tabs, under one `rule` hairline. No panel and no outline: the words and the dot say who is in control.
+- An agent tab's row is `agent-row` high. Its title sits on the first line. Under it, the status line in `caption` mono names the agent, then the state: "claude · working" in the accent, the agent's reason in `needs-you` ("claude · needs a code"), or "claude · you have it" in `ink-3`. With no reason given, it says "needs you".
+- A dot sits at the row's right, where the close button goes, and gives way to it on hover. It breathes in the accent while the agent works and holds still in `needs-you` while it waits. It hides once you have control.
+- A new tab joins its agent's other tabs. Agent rows hover and select like any row, and the active one joins the page.
+- With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
 

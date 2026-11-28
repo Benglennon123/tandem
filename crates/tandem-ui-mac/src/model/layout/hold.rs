@@ -106,7 +106,7 @@ mod tests {
         let mut b = Browser::default();
         let a = b.open_tab("https://a.test/", "");
         let c = b.open_tab("https://c.test/", "");
-        let l = layout_space(b.active_space(), b.essentials(), |_| None, 240.0);
+        let l = layout_space(b.active_space(), b.essentials(), 240.0);
         let row = l.rect_of(SidebarItem::Tab(c)).unwrap();
         let (x, mid) = row.center();
         assert_eq!(
@@ -126,13 +126,7 @@ mod tests {
         let mut b = Browser::default();
         let a = b.open_tab("https://a.test/", "");
         let c = b.open_tab("https://c.test/", "");
-        let l = crate::model::layout::layout_strip(
-            b.active_space(),
-            b.essentials(),
-            |_| None,
-            1000.0,
-            20.0,
-        );
+        let l = crate::model::layout::layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0);
         let tab = l.rect_of(SidebarItem::Tab(c)).unwrap();
         let (mid, _) = tab.center();
         assert_eq!(

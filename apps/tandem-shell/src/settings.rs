@@ -66,8 +66,8 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         set_automatic_updates(settings.updates.automatic);
     });
     window.set_import_hook(crate::imports::apply_import);
-    if !window.welcome_shown() {
-        show_welcome(&window);
+    if window.welcome_pending() {
+        resume_welcome(&window);
     }
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
 
@@ -99,6 +99,15 @@ pub(crate) fn install(mtm: MainThreadMarker) {
 fn show_welcome(window: &SettingsUi) {
     match crate::chrome::welcome_host() {
         Some(host) => window.show_welcome(host),
+        None => tracing::warn!("no normal window for the welcome"),
+    }
+}
+
+/// Shows the welcome at launch, on the step it was left on if tandem quit while
+/// it was open. Allowing screen recording makes macOS restart tandem.
+fn resume_welcome(window: &SettingsUi) {
+    match crate::chrome::welcome_host() {
+        Some(host) => window.resume_welcome(host),
         None => tracing::warn!("no normal window for the welcome"),
     }
 }
