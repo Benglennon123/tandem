@@ -131,6 +131,16 @@ impl Tab {
         }
     }
 
+    /// A stand-in letter from the title first, for tiles of one site that must
+    /// read apart. Falls back to [`Tab::badge`].
+    #[must_use]
+    pub fn title_badge(&self) -> char {
+        self.title
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .map_or_else(|| self.badge(), |c| c.to_uppercase().next().unwrap_or(c))
+    }
+
     /// One letter used as a stand-in favicon.
     #[must_use]
     pub fn badge(&self) -> char {
@@ -167,6 +177,15 @@ mod tests {
         assert!(same_page("https://a.test/", "https://a.test"));
         assert!(same_page("https://a.test/x#top", "https://a.test/x"));
         assert!(!same_page("https://a.test/x", "https://a.test/y"));
+    }
+
+    #[test]
+    fn title_badges_tell_pages_of_one_site_apart() {
+        let issues = Tab::new("https://github.com/a/b/issues", "Issues · a/b");
+        let pulls = Tab::new("https://github.com/a/b/pulls", "pull requests");
+        assert_eq!((issues.badge(), pulls.badge()), ('G', 'G'));
+        assert_eq!((issues.title_badge(), pulls.title_badge()), ('I', 'P'));
+        assert_eq!(Tab::new("https://github.com/", "").title_badge(), 'G');
     }
 
     #[test]
