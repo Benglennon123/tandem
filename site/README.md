@@ -21,6 +21,14 @@ To stay under it:
 - Video gets `preload="none"`, a poster image and lazy loading. Never autoplay above the fold.
 - Images go through `astro:assets`.
 
+## Screenshots
+
+Screenshots of the chrome come from `just snapshot`, which draws the real window offscreen. They live in `src/assets/screens`, in a light and a dark version each, and `Screen.astro` shows the one that matches the visitor. The hero is `--demo site` with an article drawn into the page, since snapshots have no web content. Redraw it with `scripts/hero/make.sh`, which needs Pillow.
+
+## Benchmark numbers
+
+The performance section shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. The section renders nothing until that file exists. See `docs/performance.md` at the repo root.
+
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.

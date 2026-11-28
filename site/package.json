@@ -10,6 +10,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "budget": "node scripts/check-budget.mjs",
+    "bench:import": "node scripts/import-bench.mjs",
     "fonts": "scripts/subset-fonts.sh",
     "astro": "astro",
     "verify": "astro check && astro build && node scripts/check-budget.mjs"
