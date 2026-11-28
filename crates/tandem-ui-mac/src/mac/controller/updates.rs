@@ -21,6 +21,7 @@ impl State {
             return;
         }
         if self.browser.set_url(tab, url).is_ok() {
+            self.clear_link_hover(tab);
             self.history_url_committed(tab);
             self.render(0.0);
         }

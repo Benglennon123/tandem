@@ -86,6 +86,8 @@ pub enum Command {
     NewPrivateWindow,
     /// Copy the active tab's URL.
     CopyUrl,
+    /// Copy the active tab as a Markdown link: `[Title](url)`.
+    CopyMarkdownUrl,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
 }
@@ -148,6 +150,7 @@ impl Command {
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
             Self::CopyUrl => 25,
+            Self::CopyMarkdownUrl => 33,
             Self::ToggleEssential => 26,
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
@@ -196,6 +199,7 @@ impl Command {
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             25 => Self::CopyUrl,
+            33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
             27 => Self::NewSpace,
             28 => Self::RenameSpace,

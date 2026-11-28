@@ -157,6 +157,7 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
         shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
         shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
+        super::link::copy_markdown_shortcut(),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
@@ -377,6 +378,10 @@ mod tests {
             Some(Command::NewPrivateWindow)
         );
         assert_eq!(lookup("C", Modifiers::CMD_SHIFT), Some(Command::CopyUrl));
+        assert_eq!(
+            lookup("c", Modifiers::CMD_SHIFT_OPTION),
+            Some(Command::CopyMarkdownUrl)
+        );
         assert_eq!(lookup("x", Modifiers::CMD), None);
     }
 
