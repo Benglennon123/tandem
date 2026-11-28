@@ -63,6 +63,22 @@ pub fn measure_named(names: &[&str]) -> Result<Vec<MemoryReport>, MemoryError> {
         .collect())
 }
 
+/// How long ago this process started, from the kernel's record of its start.
+/// Launch timing measures from here, so time before `main` counts too.
+#[cfg(target_os = "macos")]
+#[must_use]
+pub fn process_age() -> Option<std::time::Duration> {
+    let started = darwin::started(i32::try_from(std::process::id()).ok()?)?;
+    std::time::SystemTime::now().duration_since(started).ok()
+}
+
+/// How long ago this process started. Not supported off macOS.
+#[cfg(not(target_os = "macos"))]
+#[must_use]
+pub fn process_age() -> Option<std::time::Duration> {
+    None
+}
+
 /// Every running process of the current user, with its parent and executable name.
 #[cfg(target_os = "macos")]
 pub fn processes() -> Result<Vec<ProcessInfo>, MemoryError> {
@@ -98,5 +114,11 @@ mod tests {
         assert_eq!(report.processes[0].role, Role::Browser);
         assert!(report.total() > 0);
         Ok(())
+    }
+
+    #[test]
+    fn the_test_process_has_an_age() {
+        let age = process_age();
+        assert!(age.is_some_and(|age| age < std::time::Duration::from_secs(3600)));
     }
 }

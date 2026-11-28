@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Signs a release bundle with a Developer ID and the hardened runtime, ready for
-# notarization. See ADR 0022.
+# notarization. See ADR 0023.
 #
 # Signs inside out, as codesign requires: Sparkle's helpers, the frameworks, the CEF
 # helpers, tandem-mcp, then the app. Every piece gets a secure timestamp.

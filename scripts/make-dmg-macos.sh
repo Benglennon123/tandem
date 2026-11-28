@@ -48,7 +48,7 @@ app_dir="$out_dir/dmg-app"
 app="$(TANDEM_VERSION="$version" scripts/bundle-shell-macos.sh \
   ${bundle_args[@]+"${bundle_args[@]}"} "$app_dir")"
 
-# With a Developer ID, sign for notarization. See ADR 0022. Without one, seal the
+# With a Developer ID, sign for notarization. See ADR 0023. Without one, seal the
 # whole bundle with an ad hoc signature. A copied app with a broken seal reads as
 # damaged; a sealed one only asks to be allowed once.
 if [[ -n "${TANDEM_SIGN_IDENTITY:-}" && "${TANDEM_RELEASE_SIGN:-}" == 1 ]]; then

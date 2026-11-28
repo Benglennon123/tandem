@@ -1,0 +1,24 @@
+[package]
+name = "tandem-codemode"
+description = "Code mode: runs agent-written JavaScript against a host API in a fresh, sandboxed V8 isolate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Embed V8. Off by default, like the light engine, so `cargo test --workspace` never downloads it.
+v8 = ["tandem-v8/v8"]
+
+[dependencies]
+tandem-v8.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

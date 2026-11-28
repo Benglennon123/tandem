@@ -1,6 +1,6 @@
 # Releasing
 
-How a release is built and how copies of tandem update themselves. The reasons are in ADR 0022. A human runs every step here: it needs the Apple account and the keychain.
+How a release is built and how copies of tandem update themselves. The reasons are in ADR 0023. A human runs every step here: it needs the Apple account and the keychain.
 
 ## Before the first public release
 

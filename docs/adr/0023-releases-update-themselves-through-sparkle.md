@@ -1,4 +1,4 @@
-# 0022. Releases update themselves through Sparkle
+# 0023. Releases update themselves through Sparkle
 
 - Status: accepted
 - Date: 2026-11-28

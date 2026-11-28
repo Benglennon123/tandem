@@ -138,11 +138,17 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Search(text) => {
                     chrome.open_tab(&chrome.search_url(&text));
                 }
-                PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
+                PageEvent::LoadFailed { url, code } => {
+                    crate::launch::page_failed(tab);
+                    problems::load_failed(tab, &url, code);
+                }
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
-                PageEvent::LoadStarted => problems::load_started(tab),
+                PageEvent::LoadStarted => {
+                    crate::launch::page_committed(tab);
+                    problems::load_started(tab);
+                }
                 PageEvent::Loading {
                     loading,
                     can_go_back,

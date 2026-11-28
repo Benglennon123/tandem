@@ -1,4 +1,4 @@
-//! Updates through Sparkle. See ADR 0022.
+//! Updates through Sparkle. See ADR 0023.
 //!
 //! The release bundle carries `Sparkle.framework` and an `Info.plist` with a feed URL
 //! and the public key that signs updates. Dev builds have neither, so the updater

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a release: a signed, notarized disk image for first installs, an update
-# archive, deltas from earlier versions, and a signed appcast. See ADR 0022.
+# archive, deltas from earlier versions, and a signed appcast. See ADR 0023.
 #
 # It stops before anything leaves this Mac. The last lines say what to upload.
 #

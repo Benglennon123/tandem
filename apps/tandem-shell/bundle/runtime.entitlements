@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The hardened runtime exceptions a Developer ID build of tandem needs. See docs/adr/0022.
+<!-- The hardened runtime exceptions a Developer ID build of tandem needs. See docs/adr/0023.
      scripts/sign-macos.sh signs the CEF helpers with these, and adds them to
      tandem-shell.entitlements for the main app. V8 compiles JavaScript at run time, so
      every process needs JIT and writable executable memory. CEF loads a framework not

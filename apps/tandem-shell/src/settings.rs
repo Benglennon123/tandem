@@ -52,7 +52,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_unload(store.get().tabs);
     apply_appearance(store.get().appearance);
     crate::chrome::start_unloader();
-    // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0022.
+    // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
 
     let home = std::env::var_os("HOME")
