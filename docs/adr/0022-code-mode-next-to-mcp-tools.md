@@ -1,4 +1,4 @@
-# 0021. Code mode next to the MCP tools
+# 0022. Code mode next to the MCP tools
 
 - Status: proposed
 - Date: 2026-11-28
