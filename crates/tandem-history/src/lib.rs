@@ -12,6 +12,8 @@
 //! so a UI thread never waits on the disk.
 
 mod error;
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
 pub mod frecency;
 mod imported;
 mod store;

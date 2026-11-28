@@ -18,6 +18,7 @@ mod latest;
 mod main_queue;
 mod menu;
 mod on_screen;
+mod page_veil;
 #[cfg(test)]
 mod pointer_guard;
 mod problem;
@@ -45,11 +46,11 @@ pub use self::content::{ContentSource, PlaceholderContent};
 pub use self::controller::CoverHost;
 pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
+pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
 pub use self::settings::SettingsUi;
-pub use self::style::page_background;
 pub use self::updater::{
     app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
 };

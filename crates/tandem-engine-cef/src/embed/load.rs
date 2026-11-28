@@ -60,7 +60,7 @@ wrap_load_handler! {
             if crate::requests::is_error_page(&url) {
                 return;
             }
-            (self.events)(PageEvent::LoadStarted);
+            (self.events)(PageEvent::LoadStarted { url });
         }
 
         fn on_load_error(
