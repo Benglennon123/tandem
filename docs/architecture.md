@@ -121,7 +121,7 @@ One load in `tandem-engine-lite` runs these steps. The page changes only if ever
 
 V8 isolates cannot move between threads, so each load runs its scripts on a thread of its own. The thread asks the async side to fetch scripts that page code inserts.
 
-- Natives in `js.rs` work on node IDs. `prelude.js` builds `window`, `document`, nodes, elements, events, selectors, timers, `URL`, `history.pushState` and in-memory storage on top.
+- Natives in `tandem-engine-lite/src/js/` work on node IDs. `prelude.js` builds `window`, `document`, nodes, elements, events, selectors, timers, `URL`, `history.pushState` and in-memory storage on top.
 - After the parser's scripts, the thread fires `DOMContentLoaded` and `load`, runs inserted scripts, then runs timers on a virtual clock. Timers due after 10 virtual seconds are dropped.
 - Scripts set by `innerHTML` never run, as in a browser. `nomodule` scripts and data blocks are skipped.
 - An uncaught error that is not a `TypeError` or `ReferenceError` is logged, and the page carries on.
