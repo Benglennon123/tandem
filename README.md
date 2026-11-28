@@ -1,22 +1,30 @@
 # tandem
 
-A shared browser for me and my agents.
+A highly performant shared browser for me and my agents.
 
-## The problem
+## Problem
 
-Coding agents get their own hidden browsers. I can't see what they're doing, they can't get past logins, and I can't step in when they get stuck.
+- **Agents browse blind.** They get hidden browsers I can't see, they can't get past logins without me, and I can't step in without breaking my flow. The browser built into T3 Code fixed a lot of this for me, but I want it closer to where I actually browse and work.
+- **Browsers are heavy.** They eat memory. This one is built to be fast from day one, for developers to use every day. It's Mac only for now, since that's where most people who care about performance work today. If enough people ask, a Linux version is likely next.
+- **Agent browsing is wasteful.** Dumping a full Wikipedia page into context is slow and burns tokens. Agents should use the browser the way we do.
+- **No "AI browser".** No random AI features, nothing moving on its own, no tabs renamed for you. Light, calm and clean, built on strong primitives.
 
-## The idea
+## Premise
+
+- **Humans first.** Get the browser right for people. Everything an agent needs is built on top of that.
+- **Fast and light.** A browser should be quick and lean for people. Agents just make that matter more.
+- **Primitives over features.** Start with a few strong building blocks, not a pile of AI features no one asked for. Good primitives serve people and agents equally.
+
+## Idea
 
 One browser, shared by me and my agents.
 
-- **Visible.** Every agent tab is in front of me, live.
-- **Shared sessions.** Log in once, every agent reuses it.
+- **Visible.** Every agent tab sits with my other tabs and work. I can click on it and see what it's doing at any point in time.
+- **Shared sessions.** Agents share your sessions. Log in once and every agent reuses it.
 - **Handoff.** An agent hits a CAPTCHA or 2FA, asks for me, I sort it, it carries on.
-- **Takeover.** I click into an agent's tab, the agent pauses.
-- **Ownership.** Each agent gets its own workspace. No fighting over tabs.
+- **Takeover.** I click into an agent's tab and can see what's been done, what it's doing now and what its next task is. With one click I can pause it from here or from my agent chat.
 - **Logged.** Every action recorded per agent.
-- **MCP native.** Any agent drives it through MCP.
+- **MCP native.** Any agent drives it through MCP or code mode.
 
 ## How
 
@@ -24,10 +32,6 @@ One browser, shared by me and my agents.
 - **Agent engine:** our own lightweight Rust engine. DOM, V8, network, accessibility tree. No pixels. Dozens of workers at once.
 - **Broker:** Rust core that owns tabs, locks, handoffs and the log.
 - **Escalation:** when the light engine breaks or needs a human, the task moves to a visible tab.
-
-## First milestone
-
-Load a real page in the agent engine, run its JS through V8, return an accessibility tree over MCP.
 
 ## Layout
 
@@ -85,7 +89,6 @@ just chrome --dark            # force dark mode (or --light)
 | Cmd+B | Show or hide the sidebar (Cmd+S also works). Move the pointer to the left edge to peek the sidebar. |
 | Cmd+[, Cmd+], Cmd+R | Back, forward, reload |
 
-See [ADR 0004](docs/adr/0004-native-appkit-chrome-through-objc2.md).
 
 ### Visible shell (CEF, macOS)
 
