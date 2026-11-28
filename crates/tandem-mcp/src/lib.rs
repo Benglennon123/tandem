@@ -6,7 +6,11 @@
 //!
 //! Tools live in [`server`]. The socket listener lives in [`serve_unix`]. Only one server
 //! may own a socket path. [`server_running`] tells a second process to stand down.
+//!
+//! With the `code-mode` feature there is one more tool, `execute`, which runs an agent's
+//! JavaScript against the same actions. See [`code`].
 
+pub mod code;
 pub mod server;
 
 use std::os::unix::fs::PermissionsExt as _;

@@ -16,6 +16,8 @@ cef = [
     "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-engine-lite", "dep:tandem-session",
     "dep:tandem-ui-mac", "dep:tandem-settings", "dep:tandem-history", "dep:tandem-import", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
     "dep:block2", "dep:objc2-user-notifications", "dep:tandem-passkeys", "dep:tandem-memory",
+    # V8: the light engine runs page scripts, and agents get the code mode `execute` tool.
+    "tandem-engine-lite/v8", "tandem-mcp/code-mode",
 ]
 
 [[bin]]
