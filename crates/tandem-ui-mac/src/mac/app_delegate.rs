@@ -17,7 +17,7 @@ use objc2_foundation::{NSArray, NSObject, NSURL};
 pub struct AppHooks {
     /// Open each URL in a new tab.
     pub open_urls: Box<dyn Fn(Vec<String>)>,
-    /// Show the settings window.
+    /// Show settings over the window used last.
     pub show_settings: Box<dyn Fn()>,
     /// Show the first-run welcome again.
     pub show_welcome: Box<dyn Fn()>,

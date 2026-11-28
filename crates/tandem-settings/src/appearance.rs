@@ -2,7 +2,7 @@
 //!
 //! The options and defaults follow the Customization table in `docs/brand.md`.
 //! Each choice is a small enum with every option in [`Choice::ALL`] and a label
-//! in sentence case for the settings window.
+//! in sentence case for settings.
 
 use serde::{Deserialize, Serialize};
 
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub trait Choice: Copy + PartialEq + Sized + 'static {
     /// Every option, in the order the guide lists them.
     const ALL: &'static [Self];
-    /// The option as the settings window shows it.
+    /// The option as settings show it.
     fn label(self) -> &'static str;
 }
 
@@ -18,10 +18,12 @@ pub trait Choice: Copy + PartialEq + Sized + 'static {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
-    /// Light: warm off-white paper.
-    Paper,
-    /// Dark: warm charcoal.
-    Ink,
+    /// Warm off-white paper. Files from before the rename say `paper`.
+    #[serde(alias = "paper")]
+    Light,
+    /// Warm charcoal. Files from before the rename say `ink`.
+    #[serde(alias = "ink")]
+    Dark,
     /// Follow the system appearance.
     #[default]
     MatchSystem,
@@ -32,20 +34,20 @@ impl Theme {
     #[must_use]
     pub fn dark(self) -> Option<bool> {
         match self {
-            Self::Paper => Some(false),
-            Self::Ink => Some(true),
+            Self::Light => Some(false),
+            Self::Dark => Some(true),
             Self::MatchSystem => None,
         }
     }
 }
 
 impl Choice for Theme {
-    const ALL: &'static [Self] = &[Self::Paper, Self::Ink, Self::MatchSystem];
+    const ALL: &'static [Self] = &[Self::Light, Self::Dark, Self::MatchSystem];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Paper => "Paper",
-            Self::Ink => "Ink",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
             Self::MatchSystem => "Match system",
         }
     }
@@ -194,6 +196,20 @@ mod tests {
     }
 
     #[test]
+    fn themes_are_light_and_dark_and_old_files_still_load() {
+        assert_eq!(Theme::Light.label(), "Light");
+        assert_eq!(Theme::Dark.label(), "Dark");
+        let old: Theme = serde_json::from_str("\"ink\"").unwrap_or_default();
+        assert_eq!(old, Theme::Dark);
+        let old: Theme = serde_json::from_str("\"paper\"").unwrap_or_default();
+        assert_eq!(old, Theme::Light);
+        assert_eq!(
+            serde_json::to_string(&Theme::Dark).ok().as_deref(),
+            Some("\"dark\"")
+        );
+    }
+
+    #[test]
     fn labels_are_sentence_case() {
         assert_eq!(Theme::MatchSystem.label(), "Match system");
         assert_eq!(AgentAccent::InkBlue.label(), "Ink blue");
@@ -203,8 +219,8 @@ mod tests {
 
     #[test]
     fn theme_maps_to_dark_mode() {
-        assert_eq!(Theme::Paper.dark(), Some(false));
-        assert_eq!(Theme::Ink.dark(), Some(true));
+        assert_eq!(Theme::Light.dark(), Some(false));
+        assert_eq!(Theme::Dark.dark(), Some(true));
         assert_eq!(Theme::MatchSystem.dark(), None);
     }
 
@@ -218,7 +234,7 @@ mod tests {
     #[test]
     fn round_trips_through_json() -> Result<(), serde_json::Error> {
         let a = AppearanceSettings {
-            theme: Theme::Ink,
+            theme: Theme::Dark,
             accent: AgentAccent::Plum,
             density: Density::Compact,
             sidebar_side: SidebarSide::Right,

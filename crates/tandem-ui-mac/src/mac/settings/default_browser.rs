@@ -176,10 +176,6 @@ impl DefaultBrowserSection {
 }
 
 impl Section for DefaultBrowserSection {
-    fn title(&self) -> &'static str {
-        "Default browser"
-    }
-
     fn view(&self) -> &NSView {
         &self.view
     }

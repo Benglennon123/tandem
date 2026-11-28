@@ -209,10 +209,6 @@ fn with(weak: &Weak<SearchSection>, f: fn(&SearchSection)) -> impl Fn() + 'stati
 }
 
 impl Section for SearchSection {
-    fn title(&self) -> &'static str {
-        "Search"
-    }
-
     fn view(&self) -> &NSView {
         &self.view
     }
