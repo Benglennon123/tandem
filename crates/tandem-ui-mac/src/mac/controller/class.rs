@@ -129,7 +129,7 @@ impl ChromeController {
             sidebar: Sidebar::default(),
             command: CommandBar::default(),
             content,
-            tab_views: HashMap::new(),
+            tab_views: crate::model::PageViews::default(),
             view_profiles: HashMap::new(),
             hover: None,
             chrome_hover: None,
