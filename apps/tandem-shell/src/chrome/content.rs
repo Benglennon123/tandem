@@ -140,6 +140,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LoadFailed { url, code } => {
                     crate::launch::page_failed(tab);
+                    super::report::load_failed(tab);
                     problems::load_failed(tab, &url, code);
                 }
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
@@ -155,6 +156,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     can_go_forward,
                 } => {
                     problems::history_changed(tab, can_go_back);
+                    if !chrome.kind().is_private() {
+                        super::report::loading_changed(tab, loading);
+                    }
                     chrome.set_tab_nav(
                         tab,
                         NavState {

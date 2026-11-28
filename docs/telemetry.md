@@ -25,7 +25,7 @@ Each event asks PostHog to keep no person profile (`$process_person_profile: fal
 | --- | --- | --- |
 | `distinct_id` | a random UUID | The install ID, in `<profile>/telemetry/id`. Not tied to you or your Mac. |
 | `$session_id` | a random UUID | New on each launch. |
-| `$lib_version` | `0.1.0` | tandem's version. |
+| `$lib_version` | `0.1.0` | tandem's version, as the app bundle's `CFBundleShortVersionString` gives it. |
 | `$os_version` | `15.2` | The macOS version. |
 | `arch` | `aarch64` | The chip. |
 
@@ -36,17 +36,37 @@ Sent while "Share anonymous usage" is on.
 | Event | Properties | When |
 | --- | --- | --- |
 | `app_started` | `first_run` | tandem launched. |
+| `app_launched` | `launch_ms`, `cef_ms`, `window_ms`, `first_page_ms`, `first_page_failed`, `mcp_ms`, `restore_ms`, `tabs`, `spaces`, `slow` | The launch finished. Each `_ms` is from process start, as in [performance](performance.md#launch). `first_page_ms` is left out with no tab open, `mcp_ms` when the MCP server failed, and `restore_ms` on a fresh profile. `tabs` and `spaces` are how many were restored. |
 | `app_quit` | `minutes` | tandem quit. Minutes since launch. |
 | `command_used` | `command`, such as `new_tab` or `split_toggle` | A shortcut, menu item or command bar command ran. Names are in `model/keys/command_name.rs`. |
 | `command_bar_picked` | `outcome`: `switch_tab`, `open_tab`, `navigate` or `run` | You picked a result in the command bar. Not what you typed or where it went. |
-| `agent_connected` | `client`, such as `claude-code` | An agent connected over MCP. The name its MCP client gives. |
-| `agent_tool_called` | `tool`, such as `navigate`, and `ok` | An agent called a tool. Not its arguments. |
-| `control_changed` | `to`: `human` or `agent` | You took over a tab or handed it back. |
+| `agent_connected` | `client`, such as `claude-code`, and `agent_session` | An agent connected over MCP. The name its MCP client gives. |
+| `agent_tool_called` | `tool`, such as `navigate`, `ok`, `error`, `duration_ms`, `agent_session` and `call` | An agent called a tool. Not its arguments or its answer. See [agent sessions](#agent-sessions). |
+| `control_changed` | `to`: `human` or `agent`, and on a takeover `last_tool` and `last_tool_ago_ms` | You took over a tab or handed it back. On a takeover, the name of the agent's last tool call on that tab and the milliseconds since it began. Left out if the agent made none. |
 | `page_load_failed` | `code`, Chromium's net error number | A tab showed a problem page. |
 | `page_crashed` | `status`, CEF's termination status | A tab's page process ended without being asked to. |
 | `page_unresponsive` | none | A tab's page stopped responding. |
+| `page_loads` | `loads`, `p50_ms`, `p90_ms`, `max_ms`, `under_1s`, `under_3s`, `under_10s`, `over_10s` | How long pages took to load since the last one, sent with each `resources_sampled`. A load runs from a tab starting to load to it stopping. Each bucket counts loads up to its limit and above the one before. Failed loads and private windows are left out. Not sent when nothing loaded. |
+| `resources_sampled` | `reason`: `periodic` or `quit`, `windows`, `tabs`, `loaded_tabs`, and `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb`, `other_mb` | What tandem holds open and the memory it takes. Five minutes after launch, every 15 minutes after that, and on quit. `loaded_tabs` are tabs with a page in memory. Memory is by process role, in whole MB, as in [performance](performance.md#memory). It is left out if it could not be read. |
 | `setting_changed` | `section`, such as `appearance` | You changed a setting. Not its new value. |
 | `import_finished` | `browser`, such as `safari` | An import finished. Not what it brought in. |
+
+### Agent sessions
+
+Each MCP connection gets a random `agent_session` ID, made when the agent connects and forgotten when it goes. It is not the install ID or the agent's ID in tandem. With `call`, the place of each call in its connection starting at 1, it shows the order of an agent's calls, so retries and loops can be seen. `duration_ms` is how long the call took.
+
+`error` is sent only when `ok` is false. It is one of a fixed list, never the error's message:
+
+| `error` | What went wrong |
+| --- | --- |
+| `unknown_tab` | No tab with that ID. |
+| `not_owner` | The tab belongs to another agent. |
+| `paused` | The human has the tab. |
+| `no_backend` | The engine asked for is not running. |
+| `cannot_escalate` | The light engine cannot do it, and there is no Chromium to move to. |
+| `engine_unsupported`, `engine_navigation`, `engine_script`, `engine_closed` | The engine refused, the load failed, a page script failed, or the page was closed. |
+| `invalid_params`, `unknown_tool`, `internal`, `other` | The call itself was wrong, or failed outside the broker. |
+| `tool_error` | The tool answered with an error, as `execute` does when the agent's code throws. |
 
 ## Crash and error reports
 

@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
+use objc2_foundation::{NSBundle, NSString};
 use tandem_settings::{ImportSettings, Settings, SettingsStore, TelemetrySettings};
 use tandem_telemetry::{Consent, Event};
 
@@ -30,7 +31,7 @@ pub(crate) fn start() {
     let settings = SettingsStore::open(&profile).get().clone();
     let options = tandem_telemetry::Options {
         profile,
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: version(),
         consent: consent(settings.telemetry),
         first_run: !settings.welcome.shown,
     };
@@ -38,6 +39,28 @@ pub(crate) fn start() {
         tracing::warn!(%error, "telemetry did not start");
     }
     LAST.with(|l| *l.borrow_mut() = Some(settings));
+}
+
+/// tandem's version as the bundle states it, which `scripts/bundle-shell-macos.sh`
+/// stamps from `TANDEM_VERSION`. Cargo's own version, which stays `0.0.0`, is
+/// only the fallback for a run from outside a bundle.
+fn version() -> String {
+    pick_version(bundle_version(), env!("CARGO_PKG_VERSION"))
+}
+
+/// `CFBundleShortVersionString` from the main bundle's Info.plist, if it has one.
+fn bundle_version() -> Option<String> {
+    let key = NSString::from_str("CFBundleShortVersionString");
+    let value = NSBundle::mainBundle().objectForInfoDictionaryKey(&key)?;
+    Some(value.downcast::<NSString>().ok()?.to_string())
+}
+
+/// The bundle's version when it gives one, or `fallback`.
+fn pick_version(bundle: Option<String>, fallback: &str) -> String {
+    bundle
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| fallback.to_owned())
 }
 
 /// Applies a settings change: the switches first, then which sections changed.
@@ -103,6 +126,14 @@ mod tests {
     use tandem_settings::ImportRecord;
 
     use super::*;
+
+    #[test]
+    fn the_bundle_version_wins_over_cargos() {
+        assert_eq!(pick_version(Some("0.1.0".into()), "0.0.0"), "0.1.0");
+        assert_eq!(pick_version(Some(" 1.2.3\n".into()), "0.0.0"), "1.2.3");
+        assert_eq!(pick_version(Some(String::new()), "0.0.0"), "0.0.0");
+        assert_eq!(pick_version(None, "0.0.0"), "0.0.0");
+    }
 
     #[test]
     fn only_touched_sections_are_named() {
