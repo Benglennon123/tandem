@@ -39,7 +39,6 @@ impl State {
         let layout = layout::layout_space(
             self.browser.active_space(),
             self.browser.essentials(),
-            |t| self.browser.agent_name(t),
             width,
         );
         match kind {
