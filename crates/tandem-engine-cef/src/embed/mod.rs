@@ -154,6 +154,32 @@ impl EmbeddedBrowser {
         events: PageEvents,
         private: Option<&crate::private::PrivateContext>,
     ) -> Option<Self> {
+        let context = private.map(crate::private::PrivateContext::raw);
+        Self::create_with(parent, url, background, events, context)
+    }
+
+    /// Like [`EmbeddedBrowser::create`], in a named profile's on-disk context when
+    /// one is given. See [`crate::profile`].
+    #[must_use]
+    pub fn create_in_profile(
+        parent: &NSView,
+        url: &str,
+        background: u32,
+        events: PageEvents,
+        profile: Option<&crate::profile::ProfileContext>,
+    ) -> Option<Self> {
+        let context = profile.map(crate::profile::ProfileContext::raw);
+        Self::create_with(parent, url, background, events, context)
+    }
+
+    /// Starts the browser in `context`, or in the global context for `None`.
+    fn create_with(
+        parent: &NSView,
+        url: &str,
+        background: u32,
+        events: PageEvents,
+        mut context: Option<cef::RequestContext>,
+    ) -> Option<Self> {
         let size = parent.bounds().size;
         let bounds = Rect {
             x: 0,
@@ -184,7 +210,7 @@ impl EmbeddedBrowser {
             Some(&CefString::from(url)),
             Some(&settings),
             extra.as_mut(),
-            private.map(crate::private::PrivateContext::raw).as_mut(),
+            context.as_mut(),
         );
         if started == 0 {
             slot.fail();

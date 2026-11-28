@@ -46,10 +46,18 @@ pub enum TabAction {
     DeleteFolderKeepTabs,
     /// Folder menu: delete the folder and close its tabs.
     DeleteFolderCloseTabs,
+    /// Space menu: rename the space.
+    RenameSpace,
+    /// Space menu: load the space in the profile at this index of
+    /// [`crate::model::Profiles::choices`]. One past the end makes a new one.
+    UseProfile(usize),
 }
 
 /// Lowest tag of a "Move to space" entry. The space index is added to it.
 const SPACE_TAG: isize = 100;
+
+/// Lowest tag of a profile entry in the space menu. The profile index is added to it.
+const PROFILE_TAG: isize = 1_000_000;
 
 impl TabAction {
     /// Encodes the action as a menu item tag. Never zero, AppKit's default tag.
@@ -72,6 +80,10 @@ impl TabAction {
             Self::RenameFolder => 20,
             Self::DeleteFolderKeepTabs => 21,
             Self::DeleteFolderCloseTabs => 22,
+            Self::RenameSpace => 30,
+            Self::UseProfile(i) => {
+                PROFILE_TAG + isize::try_from(i).unwrap_or(isize::MAX - PROFILE_TAG)
+            }
             Self::MoveToSpace(i) => {
                 SPACE_TAG + isize::try_from(i).unwrap_or(isize::MAX - SPACE_TAG)
             }
@@ -98,6 +110,8 @@ impl TabAction {
             20 => Self::RenameFolder,
             21 => Self::DeleteFolderKeepTabs,
             22 => Self::DeleteFolderCloseTabs,
+            30 => Self::RenameSpace,
+            t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
             t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
             _ => return None,
         })
@@ -127,7 +141,7 @@ pub enum MenuEntry {
     Separator,
 }
 
-fn item(title: &str, action: TabAction, enabled: bool) -> MenuEntry {
+pub(super) fn item(title: &str, action: TabAction, enabled: bool) -> MenuEntry {
     MenuEntry::Item {
         title: title.to_owned(),
         action,
