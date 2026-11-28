@@ -50,6 +50,17 @@ mcp:
     source scripts/dev-env.sh
     exec cargo run -q -p tandem-mcp-stdio -- --no-launch
 
+# Print the memory a running tandem uses, by process role. Read only.
+# Pass --app "Google Chrome" to compare, -p for every process, --watch 5 to follow it.
+mem *ARGS:
+    cargo run -q -p tandem-memstat -- {{ARGS}}
+
+# Compare tandem's memory with other browsers on the same pages. Opens windows, so
+# the human runs it. Build the bundle first with `just bundle-shell --release`.
+# Pass --browser chrome --browser brave, --runs 5, --settle 120. See docs/performance.md.
+mem-bench *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-membench -- {{ARGS}}
+
 # Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}

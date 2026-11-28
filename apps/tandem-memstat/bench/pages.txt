@@ -1,0 +1,14 @@
+# The pages `just mem-bench` opens in every browser, one tab each, in this order.
+# Ten sites, so a Chromium browser runs about ten renderers. Pick pages that need
+# no login and change little from day to day. Change the list in its own commit,
+# since results from different lists do not compare.
+https://en.wikipedia.org/wiki/Web_browser
+https://github.com/rust-lang/rust
+https://developer.mozilla.org/en-US/docs/Web/JavaScript
+https://www.youtube.com/watch?v=jNQXAC9IVRw
+https://www.bbc.com/news
+https://www.reddit.com/r/programming/
+https://stackoverflow.com/questions/tagged/rust
+https://news.ycombinator.com/
+https://www.theverge.com/
+https://www.google.com/maps
