@@ -40,9 +40,9 @@ impl SplitCommand {
     #[must_use]
     pub fn tag(self) -> isize {
         match self {
-            Self::Toggle => 29,
-            Self::Swap => 30,
-            Self::FocusOther => 31,
+            Self::Toggle => 30,
+            Self::Swap => 31,
+            Self::FocusOther => 32,
         }
     }
 
@@ -50,9 +50,9 @@ impl SplitCommand {
     #[must_use]
     pub fn from_tag(tag: isize) -> Option<Self> {
         Some(match tag {
-            29 => Self::Toggle,
-            30 => Self::Swap,
-            31 => Self::FocusOther,
+            30 => Self::Toggle,
+            31 => Self::Swap,
+            32 => Self::FocusOther,
             _ => return None,
         })
     }

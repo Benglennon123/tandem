@@ -37,7 +37,8 @@ pub(crate) use handlers::{dialog_handler, permission_handler};
 pub(crate) use requests::{ask_login, ask_open_app};
 
 use crate::notify::NOTIFY_MESSAGE;
-use crate::site::{self, Dialog};
+use crate::site;
+pub use crate::site::{Copy, Dialog, Field};
 
 /// Identifies one prompt for [`PromptHost::dismiss`].
 pub type PromptId = u64;
@@ -77,7 +78,7 @@ pub struct Prompt {
     /// What is asked.
     pub kind: PromptKind,
     /// The text and buttons.
-    pub copy: site::Copy,
+    pub copy: Copy,
     /// The browser's view. Draw the prompt over it.
     pub view: Option<Retained<NSView>>,
     /// Answers the page. Dropping it declines.
@@ -309,7 +310,7 @@ fn withdraw(ids: Vec<PromptId>) {
 struct NewPrompt {
     browser: Browser,
     kind: PromptKind,
-    copy: site::Copy,
+    copy: Copy,
     callback: Callback,
     cef_prompt: Option<u64>,
     owner: Option<PageOwner>,

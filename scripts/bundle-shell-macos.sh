@@ -25,9 +25,11 @@ out_dir="${1:-target/bundle}"
 
 name="tandem-shell"
 helper_bin="tandem-shell-helper"
-# Dev builds set both, so each worktree shows under its own name. See dev-env.sh.
+# Dev builds set these, so each worktree shows under its own name and icon. See dev-env.sh.
 bundle_id="${TANDEM_BUNDLE_ID:-com.tandem.shell}"
-display_name="${TANDEM_APP_NAME:-$name}"
+display_name="${TANDEM_APP_NAME:-tandem}"
+icon_name="${TANDEM_APP_ICON:-AppIcon}"
+version="${TANDEM_VERSION:-0.0.0}"
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
@@ -63,8 +65,8 @@ write_plist() {
   if [[ "$4" == 1 ]]; then
     ui_element="  <key>LSUIElement</key><string>1</string>"
   else
-    icon="  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIconName</key><string>AppIcon</string>"
+    icon="  <key>CFBundleIconFile</key><string>$icon_name</string>
+  <key>CFBundleIconName</key><string>$icon_name</string>"
     # The main app is a web browser: it opens http and https links and HTML files, so
     # macOS lists it as a default browser choice.
     browser="$(cat <<'BROWSER'
@@ -107,8 +109,8 @@ BROWSER
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>${5:-$2}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.0.0</string>
-  <key>CFBundleVersion</key><string>0.0.0</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSEnvironment</key><dict><key>MallocNanoZone</key><string>0</string></dict>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -131,8 +133,8 @@ write_plist "$app/Contents/Info.plist" "$name" "$bundle_id" 0 "$display_name"
 if xcrun --find actool >/dev/null 2>&1; then
   abs_app="$(cd "$app" && pwd)"
   abs_out="$(cd "$out_dir" && pwd)"
-  xcrun actool "$PWD/apps/tandem-shell/AppIcon.icon" --compile "$abs_app/Contents/Resources" \
-    --platform macosx --minimum-deployment-target 11.0 --app-icon AppIcon \
+  xcrun actool "$PWD/apps/tandem-shell/$icon_name.icon" --compile "$abs_app/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 11.0 --app-icon "$icon_name" \
     --output-partial-info-plist "$abs_out/icon-partial.plist" >/dev/null
   rm -f "$abs_out/icon-partial.plist"
 else

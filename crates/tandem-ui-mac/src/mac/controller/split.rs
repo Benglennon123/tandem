@@ -108,11 +108,12 @@ impl State {
             return;
         };
         let mtm = self.mtm;
+        let profile = self.browser.profile_of(mate);
         let content = &mut self.content;
         let view = self
             .tab_views
             .entry(mate)
-            .or_insert_with(|| content.view_for_tab(&tab, mtm))
+            .or_insert_with(|| content.view_for_tab(&tab, profile, mtm))
             .clone();
         self.ui.clip.addSubview(&view);
         self.ui.split.mate = Some((mate, view));

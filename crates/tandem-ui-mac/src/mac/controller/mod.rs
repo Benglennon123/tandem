@@ -18,6 +18,8 @@
 //! - `tab_drag`: dragging a tab to reorder, pin, or move it to another space,
 //!   and dragging a tile or a folder.
 //! - `tab_menu`: the tab row's context menu and the tab actions it runs.
+//! - `profiles`: the space menu, the profile sheet, and reloading pages whose
+//!   space changed profile.
 //! - `pinned_marker`: the way back on a pinned tab that left its pinned page.
 //! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
 //! - `toolbar`: toolbar buttons and the address bar.
@@ -29,12 +31,17 @@
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
+//! - `archive`: closing long unused tabs. The model is `model::archive`.
+//! - `appearance`: theme, accent and agent activity from the settings.
+//! - `glance`: a Shift-clicked link previewed in a card over the page.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod appearance;
+mod archive;
 mod audio;
 mod class;
 mod command;
@@ -45,12 +52,14 @@ mod events;
 mod find;
 mod folders;
 mod fullscreen;
+mod glance;
 mod history;
 mod hold;
 mod lights;
 mod multi;
 mod pill;
 mod pinned_marker;
+mod profiles;
 mod recent;
 mod rows;
 mod session;
@@ -130,6 +139,8 @@ pub(crate) struct State {
     command: CommandBar,
     content: Box<dyn ContentSource>,
     tab_views: HashMap<TabId, Retained<NSView>>,
+    /// The profile each page in `tab_views` was made in.
+    view_profiles: profiles::ViewProfiles,
     hover: Option<SidebarHit>,
     chrome_hover: Option<ChromeHit>,
     drag: Option<Drag>,
@@ -143,6 +154,7 @@ pub(crate) struct State {
     session: Option<crate::store::SessionStore>,
     history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
+    glance: glance::GlanceCard,
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
     fullscreen: Option<fullscreen::Fullscreen>,
@@ -152,6 +164,10 @@ pub(crate) struct State {
     sidebar_shown: bool,
     /// When loaded tabs left the screen, for idle unloading.
     idle: crate::model::IdleTabs,
+    /// When tabs were last on screen, for auto-archive.
+    stale: crate::model::StaleTabs,
+    /// Theme, accent and agent activity from the settings.
+    appearance: crate::model::Appearance,
     /// Set when the window belongs to a multi-window coordinator.
     link: Option<WindowLink>,
     /// Requests for the coordinator, handed over once the state is free.
@@ -268,7 +284,10 @@ impl State {
                 0.0
             }
             // The controller shows a sheet for this before it reaches the state.
-            Command::ClearBrowsingData | Command::NewSpace | Command::RenameSpace => return,
+            Command::ClearBrowsingData
+            | Command::NewSpace
+            | Command::RenameSpace
+            | Command::SpaceProfile => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
                     self.toggle_mute(tab);
@@ -378,10 +397,12 @@ impl State {
         self.sync_pill(&chrome);
         self.sync_split(&chrome);
         self.sync_find(&chrome);
+        self.sync_glance(&chrome);
         self.sync_command(&chrome);
     }
 
     fn mount_active_tab(&mut self) {
+        self.reload_stale_profiles();
         let active = self.browser.active_tab().cloned();
         let want = active.as_ref().map(|t| t.id);
         if self.ui.mounted.as_ref().map(|m| m.0) == want {
@@ -391,6 +412,7 @@ impl State {
             view.removeFromSuperview();
             // Tell the old page it is off screen, so Chromium throttles it.
             self.content.tab_hidden(old);
+            self.stale.seen(old, Instant::now());
             if self.tab_views.contains_key(&old) {
                 self.idle.hidden(old, Instant::now());
             }
@@ -398,12 +420,14 @@ impl State {
         self.ui.empty.setHidden(active.is_some());
         let Some(tab) = active else { return };
         let mtm = self.mtm;
+        let profile = self.browser.profile_of(tab.id);
         let content = &mut self.content;
         let view = self
             .tab_views
             .entry(tab.id)
-            .or_insert_with(|| content.view_for_tab(&tab, mtm))
+            .or_insert_with(|| content.view_for_tab(&tab, profile, mtm))
             .clone();
+        self.note_view_profile(tab.id);
         view.setFrame(self.ui.clip.bounds());
         view.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewWidthSizable
@@ -412,6 +436,7 @@ impl State {
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
         self.idle.shown(tab.id);
+        self.stale.seen(tab.id, Instant::now());
         self.content.tab_shown(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
