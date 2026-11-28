@@ -124,7 +124,7 @@ impl Fill {
             Self::Tray => Some((Color::Tray, 1.0)),
             // Paper reads against the tray in both themes.
             Self::TrayRow { hovered: true, .. } => Some((Color::Paper, 1.0)),
-            // The same token CEF fills a page with before it paints.
+            // The page sheet, and the veil over a browser before its first page.
             Self::Page => Some((crate::model::page::BACKGROUND, 1.0)),
             Self::Result { selected: true }
             | Self::Tool { hovered: true }
