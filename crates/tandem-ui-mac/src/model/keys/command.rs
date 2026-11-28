@@ -215,3 +215,211 @@ impl Command {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{HashMap, HashSet};
+
+    use super::super::{alternate_shortcuts, shortcuts};
+    use super::*;
+    use crate::model::split::SplitCommand;
+
+    /// Every command. The match below has no wildcard, so a new variant fails
+    /// to compile until it is listed here too.
+    fn all_commands() -> Vec<Command> {
+        let mut all = vec![
+            Command::NewTab,
+            Command::EditUrl,
+            Command::CloseTab,
+            Command::ReopenClosedTab,
+            Command::NextTab,
+            Command::PreviousTab,
+            Command::RecentTab,
+            Command::RecentTabForward,
+            Command::DuplicateTab,
+            Command::TogglePin,
+            Command::ToggleEssential,
+            Command::NextSpace,
+            Command::PreviousSpace,
+            Command::NewSpace,
+            Command::RenameSpace,
+            Command::SpaceProfile,
+            Command::ToggleCompact,
+            Command::Back,
+            Command::Forward,
+            Command::Reload,
+            Command::Stop,
+            Command::Find,
+            Command::FindNext,
+            Command::FindPrevious,
+            Command::CloseFind,
+            Command::ToggleMute,
+            Command::ZoomIn,
+            Command::ZoomOut,
+            Command::ZoomReset,
+            Command::Print,
+            Command::SavePdf,
+            Command::DevTools,
+            Command::DevConsole,
+            Command::ShowHistory,
+            Command::ClearBrowsingData,
+            Command::NewWindow,
+            Command::NewPrivateWindow,
+            Command::CopyUrl,
+            Command::CopyMarkdownUrl,
+            Command::OpenSettings,
+            Command::Split(SplitCommand::Toggle),
+            Command::Split(SplitCommand::Swap),
+            Command::Split(SplitCommand::FocusOther),
+        ];
+        all.extend((1..=9).map(Command::SelectTab));
+        all.extend((1..=9).map(Command::SelectSpace));
+        for c in &all {
+            match c {
+                Command::NewTab
+                | Command::EditUrl
+                | Command::CloseTab
+                | Command::ReopenClosedTab
+                | Command::SelectTab(_)
+                | Command::NextTab
+                | Command::PreviousTab
+                | Command::RecentTab
+                | Command::RecentTabForward
+                | Command::DuplicateTab
+                | Command::TogglePin
+                | Command::ToggleEssential
+                | Command::SelectSpace(_)
+                | Command::NextSpace
+                | Command::PreviousSpace
+                | Command::NewSpace
+                | Command::RenameSpace
+                | Command::SpaceProfile
+                | Command::ToggleCompact
+                | Command::Back
+                | Command::Forward
+                | Command::Reload
+                | Command::Stop
+                | Command::Find
+                | Command::FindNext
+                | Command::FindPrevious
+                | Command::CloseFind
+                | Command::ToggleMute
+                | Command::ZoomIn
+                | Command::ZoomOut
+                | Command::ZoomReset
+                | Command::Print
+                | Command::SavePdf
+                | Command::DevTools
+                | Command::DevConsole
+                | Command::ShowHistory
+                | Command::ClearBrowsingData
+                | Command::NewWindow
+                | Command::NewPrivateWindow
+                | Command::CopyUrl
+                | Command::CopyMarkdownUrl
+                | Command::OpenSettings
+                | Command::Split(
+                    SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
+                ) => {}
+            }
+        }
+        all
+    }
+
+    /// Commands the human reaches some other way than a key: the command bar,
+    /// the tab menu or the space menu. Settings has ⌘, through the app menu's
+    /// standard item, not through this table.
+    const NO_SHORTCUT: [Command; 5] = [
+        Command::ToggleEssential,
+        Command::RenameSpace,
+        Command::SpaceProfile,
+        Command::Split(SplitCommand::Swap),
+        Command::OpenSettings,
+    ];
+
+    #[test]
+    fn every_tag_is_unique_and_round_trips() {
+        let mut seen = HashMap::new();
+        for c in all_commands() {
+            if let Some(other) = seen.insert(c.tag(), c) {
+                panic!("{c:?} and {other:?} share tag {}", c.tag());
+            }
+            assert_eq!(Command::from_tag(c.tag()), Some(c));
+        }
+    }
+
+    #[test]
+    fn unused_tags_decode_to_nothing() {
+        let used: HashSet<_> = all_commands().into_iter().map(Command::tag).collect();
+        for tag in -1..=300 {
+            assert_eq!(
+                Command::from_tag(tag).is_some(),
+                used.contains(&tag),
+                "{tag}"
+            );
+        }
+    }
+
+    /// Zero is AppKit's default tag, so no command may use it.
+    #[test]
+    fn no_command_uses_the_default_tag() {
+        assert!(all_commands().iter().all(|c| c.tag() != 0));
+    }
+
+    #[test]
+    fn positions_run_one_to_nine() {
+        for base in [100, 200] {
+            assert_eq!(Command::from_tag(base), None);
+            assert_eq!(Command::from_tag(base + 10), None);
+        }
+        assert_eq!(Command::from_tag(109), Some(Command::SelectTab(9)));
+        assert_eq!(Command::from_tag(201), Some(Command::SelectSpace(1)));
+    }
+
+    #[test]
+    fn only_the_listed_commands_lack_a_shortcut() {
+        let bound: HashSet<_> = shortcuts().into_iter().map(|s| s.command).collect();
+        for c in all_commands() {
+            assert_eq!(bound.contains(&c), !NO_SHORTCUT.contains(&c), "{c:?}");
+        }
+    }
+
+    /// Each command shows one key in the menu. Extra keys go through
+    /// [`super::super::alternate_shortcuts`], which hides them.
+    #[test]
+    fn each_command_has_one_visible_shortcut() {
+        let mut seen = HashSet::new();
+        for s in shortcuts() {
+            assert!(seen.insert(s.command), "{:?} listed twice", s.command);
+        }
+        for alt in alternate_shortcuts() {
+            assert!(!NO_SHORTCUT.contains(&alt.command));
+        }
+    }
+
+    /// Page commands go to the page, so they must not be things the chrome
+    /// owns, like tabs, spaces or the find bar.
+    #[test]
+    fn page_commands_are_the_page_tools() {
+        let page: Vec<_> = all_commands()
+            .into_iter()
+            .filter(|c| c.is_page_command())
+            .collect();
+        assert_eq!(
+            page,
+            [
+                Command::Back,
+                Command::Forward,
+                Command::Reload,
+                Command::Stop,
+                Command::ZoomIn,
+                Command::ZoomOut,
+                Command::ZoomReset,
+                Command::Print,
+                Command::SavePdf,
+                Command::DevTools,
+                Command::DevConsole,
+            ]
+        );
+    }
+}
