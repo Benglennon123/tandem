@@ -1,0 +1,215 @@
+//! The plain data behind the performance and agent events, and the running tally
+//! of page load times.
+//!
+//! Everything here is a count, a duration or a name we chose. Load times are
+//! summed up in [`LoadTimes`] and sent as one `page_loads` event now and then, so
+//! a busy session never sends one event per page.
+
+use std::time::Duration;
+
+use crate::Event;
+
+/// How long the launch took, from process start. Every time is in milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Launch {
+    /// The latest phase: the launch as a whole.
+    pub launch_ms: u64,
+    /// Chromium's browser context being ready.
+    pub cef_ms: u64,
+    /// The first window being on screen.
+    pub window_ms: u64,
+    /// The active tab's first commit, or its first failure. None with no tab open.
+    pub first_page_ms: Option<u64>,
+    /// True when the active tab's first load failed.
+    pub first_page_failed: bool,
+    /// The MCP socket being bound. None when it failed.
+    pub mcp_ms: Option<u64>,
+    /// Rebuilding the saved session. None on a fresh profile.
+    pub restore_ms: Option<u64>,
+    /// Tabs restored, Essentials and pinned tabs included.
+    pub tabs: usize,
+    /// Spaces restored.
+    pub spaces: usize,
+    /// True when the first window took over its budget.
+    pub slow: bool,
+}
+
+/// Why a resource sample was taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SampleReason {
+    /// The regular sample while tandem runs.
+    Periodic,
+    /// The last sample, as tandem quits.
+    Quit,
+}
+
+impl SampleReason {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Periodic => "periodic",
+            Self::Quit => "quit",
+        }
+    }
+}
+
+/// The memory of tandem's process tree by role, in whole megabytes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MemoryMb {
+    /// Every process together.
+    pub total: u64,
+    /// The browser process: chrome, broker and light engine.
+    pub browser: u64,
+    /// Every Chromium renderer together.
+    pub renderer: u64,
+    /// How many renderers run.
+    pub renderers: usize,
+    /// Chromium's GPU process.
+    pub gpu: u64,
+    /// Chromium's utility processes.
+    pub utility: u64,
+    /// Plugin and other helpers.
+    pub other: u64,
+}
+
+/// What tandem holds open, and the memory it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resources {
+    /// Why the sample was taken.
+    pub reason: SampleReason,
+    /// Open browser windows.
+    pub windows: usize,
+    /// Open tabs in every window.
+    pub tabs: usize,
+    /// Tabs whose page is loaded. Unloaded and never shown tabs are not.
+    pub loaded_tabs: usize,
+    /// Memory by role. None when reading it failed.
+    pub memory: Option<MemoryMb>,
+}
+
+/// The agent's last tool call on a tab, when the human takes it over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastTool {
+    /// The tool's name, such as `click`.
+    pub tool: String,
+    /// Milliseconds from that call to the takeover.
+    pub ago_ms: u64,
+}
+
+/// Page load times since the last `page_loads` event, as bucket counts and a few
+/// percentiles.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LoadSummary {
+    /// Loads counted.
+    pub loads: u64,
+    /// The median load, in milliseconds.
+    pub p50_ms: u64,
+    /// The 90th percentile load, in milliseconds.
+    pub p90_ms: u64,
+    /// The slowest load, in milliseconds.
+    pub max_ms: u64,
+    /// Loads under 1 s.
+    pub under_1s: u64,
+    /// Loads from 1 s to under 3 s.
+    pub under_3s: u64,
+    /// Loads from 3 s to under 10 s.
+    pub under_10s: u64,
+    /// Loads of 10 s or more.
+    pub over_10s: u64,
+}
+
+/// Most loads kept for the percentiles between two summaries. Buckets count all.
+const KEEP: usize = 2000;
+
+/// A running tally of page load times. Plain data: the caller times each load
+/// and takes a summary when it sends one.
+#[derive(Debug, Clone, Default)]
+pub struct LoadTimes {
+    kept: Vec<u64>,
+    summary: LoadSummary,
+}
+
+impl LoadTimes {
+    /// Counts one finished load.
+    pub fn add(&mut self, took: Duration) {
+        let ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
+        let s = &mut self.summary;
+        s.loads += 1;
+        s.max_ms = s.max_ms.max(ms);
+        match ms {
+            0..1000 => s.under_1s += 1,
+            1000..3000 => s.under_3s += 1,
+            3000..10_000 => s.under_10s += 1,
+            _ => s.over_10s += 1,
+        }
+        if self.kept.len() < KEEP {
+            self.kept.push(ms);
+        }
+    }
+
+    /// The `page_loads` event for every load since the last call, and a fresh
+    /// tally. None when nothing loaded.
+    pub fn take(&mut self) -> Option<Event> {
+        let mut taken = std::mem::take(self);
+        if taken.summary.loads == 0 {
+            return None;
+        }
+        taken.kept.sort_unstable();
+        taken.summary.p50_ms = percentile(&taken.kept, 50);
+        taken.summary.p90_ms = percentile(&taken.kept, 90);
+        Some(Event::PageLoads(taken.summary))
+    }
+}
+
+/// The `pct` percentile of sorted, non-empty `ms`, by nearest rank.
+fn percentile(ms: &[u64], pct: usize) -> u64 {
+    let rank = (ms.len() * pct).div_ceil(100).max(1);
+    ms.get(rank - 1).copied().unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    #[test]
+    fn nothing_loaded_sends_nothing() {
+        assert_eq!(LoadTimes::default().take(), None);
+    }
+
+    #[test]
+    fn loads_fall_into_buckets_and_percentiles() {
+        let mut t = LoadTimes::default();
+        for n in [100, 200, 300, 400, 500, 600, 700, 800, 1500, 12_000] {
+            t.add(ms(n));
+        }
+        let Some(Event::PageLoads(s)) = t.take() else {
+            panic!("expected a summary");
+        };
+        assert_eq!(s.loads, 10);
+        assert_eq!(
+            (s.under_1s, s.under_3s, s.under_10s, s.over_10s),
+            (8, 1, 0, 1)
+        );
+        assert_eq!((s.p50_ms, s.p90_ms, s.max_ms), (500, 1500, 12_000));
+        assert_eq!(t.take(), None, "taking starts a fresh tally");
+    }
+
+    #[test]
+    fn buckets_count_past_what_is_kept() {
+        let mut t = LoadTimes::default();
+        let mut added = 0_u64;
+        while t.kept.len() < KEEP || added < 2010 {
+            t.add(ms(50));
+            added += 1;
+        }
+        let Some(Event::PageLoads(s)) = t.take() else {
+            panic!("expected a summary");
+        };
+        assert_eq!(s.loads, added);
+        assert!(added > 2000);
+        assert_eq!(s.under_1s, s.loads);
+    }
+}

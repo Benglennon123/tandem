@@ -18,6 +18,7 @@
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
+mod calls;
 mod control;
 mod error;
 mod log;
@@ -32,6 +33,7 @@ use tandem_engine::{EngineBackend, EngineError, Page};
 use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
+pub use calls::ToolCall;
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
