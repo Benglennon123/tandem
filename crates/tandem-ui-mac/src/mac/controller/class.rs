@@ -129,7 +129,7 @@ impl ChromeController {
             sidebar: Sidebar::default(),
             command: CommandBar::default(),
             content,
-            tab_views: HashMap::new(),
+            tab_views: crate::model::PageViews::default(),
             view_profiles: HashMap::new(),
             hover: None,
             chrome_hover: None,
@@ -180,6 +180,9 @@ impl ChromeController {
         if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
             return;
         }
+        tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
+            command: command.name(),
+        });
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();
             return;

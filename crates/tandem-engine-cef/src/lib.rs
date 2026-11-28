@@ -39,6 +39,8 @@ pub mod download;
 pub mod embed;
 pub(crate) mod favicon;
 pub(crate) mod file_name;
+pub(crate) mod hang_watch;
+pub mod live;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
 pub(crate) mod media;
@@ -61,6 +63,8 @@ pub mod profile;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
 pub(crate) mod quit;
+#[cfg(feature = "cef")]
+mod renderer_ping;
 pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;

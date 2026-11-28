@@ -90,6 +90,7 @@ impl State {
             TabAction::Remove => {
                 if self.browser.close(tab).is_ok() {
                     self.drop_page(tab);
+                    self.check_pages();
                 }
             }
             TabAction::AddEssential => {
@@ -130,22 +131,16 @@ impl State {
                 for tab in self.browser.delete_folder(folder, true) {
                     self.drop_page(tab);
                 }
+                self.check_pages();
             }
             _ => {}
-        }
-    }
-
-    /// Closes tabs as one batch, so one "Reopen closed tab" brings them all back.
-    pub(super) fn close_many(&mut self, tabs: &[TabId]) {
-        for tab in self.browser.close_many(tabs) {
-            self.drop_page(tab);
         }
     }
 
     /// Takes a pinned tab back to the page it was pinned on.
     pub(super) fn back_to_pinned(&mut self, tab: TabId) {
         if self.browser.back_to_pinned(tab) == Ok(true)
-            && self.tab_views.contains_key(&tab)
+            && self.tab_views.contains(tab)
             && let Some(t) = self.browser.tab(tab)
         {
             // A tab with no page yet loads its URL when it is first shown.
