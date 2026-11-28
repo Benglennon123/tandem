@@ -5,7 +5,7 @@
 //! icon follows the system appearance: Paper in light, Ink in dark. Fonts prefer
 //! the brand typefaces when installed and fall back to the system ones.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
@@ -25,7 +25,7 @@ use objc2_quartz_core::{
 
 use crate::model::layout::Rect;
 use crate::tokens::motion::Ease;
-use crate::tokens::{Color, Face, Rgb, TypeStyle, Weight, motion};
+use crate::tokens::{AGENT_ACCENT, Accent, Color, Face, Pair, Rgb, TypeStyle, Weight, motion};
 
 /// Collapsing or expanding the sidebar. A `layout` motion.
 pub(crate) const COMPACT_DURATION: f64 = motion::LAYOUT_MIN;
@@ -73,10 +73,26 @@ pub(crate) fn srgb(rgb: Rgb, alpha: f64) -> Retained<NSColor> {
 /// A token's value for one appearance. Layers need this: a `CGColor` does not
 /// follow the appearance by itself.
 pub(crate) fn resolved(color: Color, dark: bool, alpha: f64) -> Retained<NSColor> {
-    srgb(color.pair().pick(dark), alpha)
+    srgb(pair_of(color).pick(dark), alpha)
+}
+
+/// A token's light and dark values, with the chosen accent for [`Color::Accent`].
+fn pair_of(color: Color) -> Pair {
+    match color {
+        Color::Accent => ACCENT.get().pair(),
+        other => other.pair(),
+    }
+}
+
+/// Sets the agent accent the chrome draws with. Views pick it up when they
+/// next draw. Main thread only.
+pub(crate) fn set_accent(accent: Accent) {
+    ACCENT.set(accent);
 }
 
 thread_local! {
+    /// The agent accent in use. Read on the main thread, where views draw.
+    static ACCENT: Cell<Accent> = const { Cell::new(AGENT_ACCENT) };
     /// Dynamic colors, built once per token.
     static COLORS: RefCell<HashMap<Color, Retained<NSColor>>> = RefCell::new(HashMap::new());
 }
@@ -94,13 +110,28 @@ pub(crate) fn color(token: Color) -> Retained<NSColor> {
 }
 
 fn dynamic(token: Color) -> Retained<NSColor> {
-    let light = srgb(token.pair().light, 1.0);
-    let dark = srgb(token.pair().dark, 1.0);
+    // The accent can change while the app runs, so its color holds every accent
+    // and picks the current one each time it draws.
+    let pairs: Vec<(Retained<NSColor>, Retained<NSColor>)> = if token == Color::Accent {
+        Accent::ALL
+            .iter()
+            .map(|a| (srgb(a.pair().light, 1.0), srgb(a.pair().dark, 1.0)))
+            .collect()
+    } else {
+        vec![(srgb(token.pair().light, 1.0), srgb(token.pair().dark, 1.0))]
+    };
     let provider = RcBlock::new(
         move |appearance: NonNull<NSAppearance>| -> NonNull<NSColor> {
             // SAFETY: AppKit passes a valid appearance for the duration of the call.
             let appearance = unsafe { appearance.as_ref() };
-            let pick = if is_dark(appearance) { &dark } else { &light };
+            let index = if pairs.len() > 1 {
+                let current = ACCENT.get();
+                Accent::ALL.iter().position(|a| *a == current).unwrap_or(0)
+            } else {
+                0
+            };
+            let (light, dark) = &pairs[index.min(pairs.len() - 1)];
+            let pick = if is_dark(appearance) { dark } else { light };
             NonNull::from(&**pick)
         },
     );

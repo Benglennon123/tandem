@@ -1,0 +1,236 @@
+//! The Glance card's views: the scrim, the floating sheet, its header and buttons.
+//!
+//! Glance is the human's own preview, so the card is paper and ink, with no accent.
+
+use objc2::rc::{Retained, Weak};
+use objc2::runtime::{AnyObject, NSObjectProtocol};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{NSButton, NSTextField, NSView, NSWindowOrderingMode};
+use objc2_foundation::{NSObject, NSString};
+
+use super::super::{ChromeController, State, fill_mask, handler};
+use crate::mac::style::{color, font, label, ns_rect, place_label, symbol};
+use crate::mac::views::{EventView, Fill, Source, Surface};
+use crate::model::glance::{HEADER_HEIGHT, page_frame};
+use crate::model::layout::Rect;
+use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
+
+/// Size of the close button.
+const BUTTON: f64 = 20.0;
+/// Width kept for the "Open as tab" button.
+const OPEN_WIDTH: f64 = 92.0;
+
+/// Instance variables of [`GlanceDelegate`].
+pub(crate) struct GlanceDelegateIvars {
+    controller: Weak<ChromeController>,
+}
+
+define_class!(
+    // SAFETY: NSObject may be subclassed. The methods match AppKit's action
+    // signature, and the weak ivar is only read on the main thread.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "TandemGlanceDelegate"]
+    #[ivars = GlanceDelegateIvars]
+    pub(crate) struct GlanceDelegate;
+
+    impl GlanceDelegate {
+        #[unsafe(method(openGlanceAsTab:))]
+        fn open_as_tab(&self, _sender: Option<&AnyObject>) {
+            if let Some(controller) = self.ivars().controller.load() {
+                controller.with_state(State::promote_glance);
+            }
+        }
+
+        #[unsafe(method(closeGlance:))]
+        fn close(&self, _sender: Option<&AnyObject>) {
+            if let Some(controller) = self.ivars().controller.load() {
+                controller.with_state(State::dismiss_glance);
+            }
+        }
+    }
+
+    unsafe impl NSObjectProtocol for GlanceDelegate {}
+);
+
+impl GlanceDelegate {
+    fn new(mtm: MainThreadMarker, controller: &ChromeController) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(GlanceDelegateIvars {
+            controller: Weak::from(controller),
+        });
+        // SAFETY: init is NSObject's designated initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+/// The views of the Glance card. Built once, hidden while no Glance is open.
+pub(super) struct Card {
+    /// Flat `paper` at 72 percent over the opener's page.
+    pub(super) scrim: Retained<Surface>,
+    /// Floating host: casts the one shadow.
+    pub(super) host: Retained<Surface>,
+    /// The `sheet` inside the host, clipped to the 14 pt radius.
+    panel: Retained<Surface>,
+    host_label: Retained<NSTextField>,
+    title_label: Retained<NSTextField>,
+    rule: Retained<Surface>,
+    open: Retained<NSButton>,
+    close: Retained<NSButton>,
+    /// Holds the preview's page view, below the header.
+    pub(super) page: Retained<Surface>,
+    /// Keeps the buttons' target alive.
+    _delegate: Retained<GlanceDelegate>,
+}
+
+impl Card {
+    /// Builds the hidden card inside `root`, below `above` so the command bar covers it.
+    pub(super) fn new(
+        mtm: MainThreadMarker,
+        controller: &ChromeController,
+        root: &NSView,
+        above: &NSView,
+    ) -> Self {
+        let delegate = GlanceDelegate::new(mtm, controller);
+
+        // Paper, not glass: a flat scrim, no blur. A click on it dismisses.
+        let scrim = Surface::new(mtm, Fill::Scrim, radius::SHEET);
+        scrim.set_clips(true);
+        scrim.setHidden(true);
+        let catcher = EventView::new(mtm, Source::Glance, true, false);
+        catcher.set_handler(handler(controller));
+        catcher.setAutoresizingMask(fill_mask());
+        scrim.addSubview(&catcher);
+        root.addSubview_positioned_relativeTo(&scrim, NSWindowOrderingMode::Below, Some(above));
+
+        let host = Surface::new(mtm, Fill::Clear, radius::SHEET);
+        host.set_shadow(true);
+        host.setHidden(true);
+        root.addSubview_positioned_relativeTo(&host, NSWindowOrderingMode::Below, Some(above));
+
+        let panel = Surface::new(mtm, Fill::Sheet, radius::SHEET);
+        panel.set_clips(true);
+        panel.setAutoresizingMask(fill_mask());
+        host.addSubview(&panel);
+
+        let host_style = TypeStyle {
+            weight: Weight::Medium,
+            ..text::BODY
+        };
+        let host_label = label(mtm, "", host_style, Face::Ui, Color::Ink);
+        let title_label = label(mtm, "", text::BODY, Face::Ui, Color::Ink2);
+        panel.addSubview(&host_label);
+        panel.addSubview(&title_label);
+
+        let rule = Surface::new(mtm, Fill::Separator, 0.0);
+        panel.addSubview(&rule);
+
+        let page = Surface::new(mtm, Fill::Page, 0.0);
+        page.set_clips(true);
+        panel.addSubview(&page);
+
+        let target: &AnyObject = &delegate;
+        // SAFETY: the target implements the action, taking one object argument,
+        // and the card keeps it alive for as long as the button exists.
+        let open = unsafe {
+            NSButton::buttonWithTitle_target_action(
+                &NSString::from_str("Open as tab"),
+                Some(target),
+                Some(sel!(openGlanceAsTab:)),
+                mtm,
+            )
+        };
+        open.setBordered(false);
+        open.setFont(Some(&font(mtm, text::SMALL, Face::Ui)));
+        open.setContentTintColor(Some(&color(Color::Ink2)));
+        open.setToolTip(Some(&NSString::from_str("Open as tab (⌘Return)")));
+        panel.addSubview(&open);
+
+        // SAFETY: as above.
+        let close = unsafe {
+            match symbol("xmark", text::SMALL.size, Weight::Medium) {
+                Some(image) => NSButton::buttonWithImage_target_action(
+                    &image,
+                    Some(target),
+                    Some(sel!(closeGlance:)),
+                    mtm,
+                ),
+                None => NSButton::buttonWithTitle_target_action(
+                    &NSString::from_str("Close"),
+                    Some(target),
+                    Some(sel!(closeGlance:)),
+                    mtm,
+                ),
+            }
+        };
+        close.setBordered(false);
+        close.setContentTintColor(Some(&color(Color::Ink2)));
+        close.setToolTip(Some(&NSString::from_str("Close (Escape)")));
+        panel.addSubview(&close);
+
+        Self {
+            scrim,
+            host,
+            panel,
+            host_label,
+            title_label,
+            rule,
+            open,
+            close,
+            page,
+            _delegate: delegate,
+        }
+    }
+
+    /// Shows or hides every part of the card at once.
+    pub(super) fn set_hidden(&self, hidden: bool) {
+        self.scrim.setHidden(hidden);
+        self.host.setHidden(hidden);
+    }
+
+    /// Sets the header's host and title.
+    pub(super) fn set_header(&self, host: &str, title: &str) {
+        crate::mac::style::set_text(&self.host_label, host);
+        crate::mac::style::set_text(&self.title_label, title);
+    }
+
+    /// Places the scrim over `content` and the card at `card`, in root coordinates.
+    pub(super) fn layout(&self, content: Rect, content_radius: f64, card: Rect) {
+        self.scrim.setFrame(ns_rect(content));
+        self.scrim.set_radius(content_radius);
+        self.host.setFrame(ns_rect(card));
+        self.host.set_radius(radius::SHEET);
+        let inner = Rect::new(0.0, 0.0, card.width, card.height);
+        self.panel.setFrame(ns_rect(inner));
+
+        let pad = space::S12;
+        let close_x = card.width - pad - BUTTON;
+        let open_x = close_x - space::S8 - OPEN_WIDTH;
+        let close_y = (HEADER_HEIGHT - BUTTON) / 2.0;
+        self.close
+            .setFrame(ns_rect(Rect::new(close_x, close_y, BUTTON, BUTTON)));
+        place_label(&self.open, open_x, OPEN_WIDTH, HEADER_HEIGHT);
+
+        let host_w = self
+            .host_label
+            .intrinsicContentSize()
+            .width
+            .ceil()
+            .min((open_x - 2.0 * pad).max(0.0) / 2.0);
+        place_label(&self.host_label, pad, host_w, HEADER_HEIGHT);
+        let title_x = pad + host_w + space::S8;
+        place_label(
+            &self.title_label,
+            title_x,
+            open_x - space::S8 - title_x,
+            HEADER_HEIGHT,
+        );
+
+        self.rule.setFrame(ns_rect(Rect::new(
+            0.0,
+            HEADER_HEIGHT - crate::tokens::HAIRLINE,
+            card.width,
+            crate::tokens::HAIRLINE,
+        )));
+        self.page.setFrame(ns_rect(page_frame(inner)));
+    }
+}

@@ -1,4 +1,5 @@
 //! Suggested file names for saving a page as PDF or saving an image.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use url::Url;
 
@@ -42,7 +43,7 @@ fn with_extension(name: &str, ext: &str) -> String {
 
 /// A name for a page saved as PDF: the host, or `page.pdf`.
 #[must_use]
-pub fn pdf_name(page_url: &str) -> String {
+pub(crate) fn pdf_name(page_url: &str) -> String {
     let base = Url::parse(page_url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
@@ -54,7 +55,7 @@ pub fn pdf_name(page_url: &str) -> String {
 
 /// A name for a saved image. Images are written as PNG, so the extension is `.png`.
 #[must_use]
-pub fn image_name(image_url: &str) -> String {
+pub(crate) fn image_name(image_url: &str) -> String {
     let url = Url::parse(image_url).ok().filter(|u| u.scheme() != "data");
     let named = |s: String| Some(clean(&s)).filter(|s| !s.is_empty());
     if let Some(file) = url.as_ref().and_then(last_segment).and_then(named) {

@@ -70,6 +70,16 @@ impl State {
                 self.render(0.0);
                 true
             }
+            (
+                Source::Glance,
+                ViewEvent::Pointer {
+                    kind: Pointer::Down,
+                    ..
+                },
+            ) => {
+                self.dismiss_glance();
+                true
+            }
             _ => false,
         }
     }

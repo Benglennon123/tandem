@@ -167,14 +167,15 @@ impl Browser {
         })
     }
 
-    /// Removes a tab from the space at `index`. If it was showing, the next tab
-    /// shows, see [`Browser::successor`].
+    /// Removes a tab from the space at `index`. If it was showing, its split
+    /// mate or the next tab shows, see [`Browser::successor`].
     pub(super) fn leave_space(
         &mut self,
         index: usize,
         tab: TabId,
     ) -> Result<(Section, usize), UiMacError> {
-        let next = self.successor(index, tab);
+        let mate = self.spaces[index].split_of(tab).and_then(|s| s.other(tab));
+        let next = mate.or_else(|| self.successor(index, tab));
         let space = &mut self.spaces[index];
         let at = space.remove(tab).ok_or(UiMacError::UnknownTab(tab))?;
         space.forget(tab);
@@ -191,8 +192,10 @@ impl Browser {
             if Some(index) == keep {
                 continue;
             }
+            let mate = self.spaces[index].split_of(tab).and_then(|s| s.other(tab));
+            self.spaces[index].unsplit(tab);
             if self.spaces[index].active == Some(tab) {
-                let next = self.successor(index, tab);
+                let next = mate.or_else(|| self.successor(index, tab));
                 self.spaces[index].set_active(next);
             }
             self.spaces[index].forget(tab);

@@ -10,13 +10,14 @@
 //! - [`CefPage::navigate`] loads a URL and waits until loading stops,
 //! - `embed` (macOS) puts a browser inside a view the app owns, for the native chrome,
 //! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window,
-//! - [`media`] watches whether a visible page plays sound,
+//! - `media` watches whether a visible page plays sound,
 //! - `embed::download` (macOS) saves downloads to `~/Downloads`, named by [`download`],
 //! - `tools` (macOS) zooms, prints and opens DevTools, and `context_menu` shows the
 //!   right click menu as a native `NSMenu`,
 //! - `prompts` (macOS) turns JavaScript dialogs and permission requests into prompts the
 //!   app draws over the tab, and `notify` carries web notifications out of the page.
 //! - [`private::PrivateContext`] is the in-memory request context private windows share.
+//! - [`profile::ProfileContext`] is the on-disk request context of one named profile.
 //!
 //! Not done yet: the accessibility tree, input, and pointing CEF's cookie manager at the
 //! shared `tandem-session` store.
@@ -36,12 +37,12 @@ mod context_menu;
 pub mod download;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
-pub mod favicon;
-pub mod file_name;
+pub(crate) mod favicon;
+pub(crate) mod file_name;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
-pub mod media;
-pub mod menu_items;
+pub(crate) mod media;
+pub(crate) mod menu_items;
 #[cfg(feature = "cef")]
 mod notify;
 #[cfg(feature = "cef")]
@@ -55,16 +56,18 @@ mod popup;
 mod popup_rules;
 #[cfg(feature = "cef")]
 pub mod private;
+#[cfg(feature = "cef")]
+pub mod profile;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
-pub mod requests;
+pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;
-pub mod scroll_timing;
+pub(crate) mod scroll_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod scroll_watch;
-pub mod site;
-pub mod switches;
+pub(crate) mod site;
+pub(crate) mod switches;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
 

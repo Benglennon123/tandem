@@ -16,6 +16,9 @@ pub enum UiMacError {
     /// The tab exists but no agent owns it.
     #[error("tab {0} is not an agent tab")]
     NotAgentTab(TabId),
+    /// The tab has no tab in its space to show beside it.
+    #[error("tab {0} has no tab to split with")]
+    NoSplitPartner(TabId),
     /// The session file could not be read or written.
     #[error("session store: {0}")]
     SessionStore(String),
