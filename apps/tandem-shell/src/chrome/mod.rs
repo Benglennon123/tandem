@@ -11,6 +11,7 @@
 
 mod content;
 mod live;
+mod report;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -163,6 +164,7 @@ fn install_quit() {
             "session and history saved for quit"
         );
         if let Some(windows) = windows() {
+            report::sample_on_quit(&windows);
             windows.close_all_for_quit();
         }
     });
@@ -188,20 +190,27 @@ pub(crate) fn flush_session() {
 const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Checks every window for idle tabs once a minute, for as long as the app runs,
-/// then checks the live counts. See [`live`].
-/// The timer thread only posts the check to the main thread, which does the work.
+/// then checks the live counts. See [`live`]. Now and then it also sends a
+/// resource sample. See [`report`].
+/// The timer thread only reads memory for the sample, and posts the rest to the
+/// main thread, which does the work.
 pub(crate) fn start_unloader() {
     let spawned = std::thread::Builder::new()
         .name("tandem-tab-unloader".to_owned())
         .spawn(|| {
-            loop {
+            for minute in 1.. {
                 std::thread::sleep(UNLOAD_CHECK);
-                let posted = post_to_ui(|| {
+                let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
+                    .then(report::memory);
+                let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
                         let mut unloaded = 0;
                         windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
                         live::after_unload(unloaded);
                         live::check(&windows);
+                        if let Some(memory) = sample {
+                            report::sample(&windows, memory);
+                        }
                     }
                 });
                 if !posted {

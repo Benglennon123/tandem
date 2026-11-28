@@ -22,6 +22,7 @@ mod rows;
 mod search;
 mod stage;
 mod tabs;
+mod updates;
 mod welcome;
 
 use std::cell::RefCell;
