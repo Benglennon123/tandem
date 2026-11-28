@@ -74,6 +74,8 @@ mod scroll_watch;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;
+#[cfg(feature = "cef")]
+mod startup;
 pub(crate) mod switches;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
