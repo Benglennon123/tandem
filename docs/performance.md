@@ -69,6 +69,61 @@ just mem --json > before.json    # for scripts and comparisons
 
 The shell and `tandemd` also sample themselves once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
 
+### Live counts
+
+A closed tab must let go of its page view, and the view must let go of its Chromium browser. Commit a75ae61 fixed a case where neither happened. Three cheap atomic counts catch the next one.
+
+| Count | Where | Counts |
+| --- | --- | --- |
+| Page views | `model::pages::live_page_views` | Every page view a window holds, the Glance's included. It rises when a tab first shows and falls when it closes, unloads or its window closes. A tab moved to another window keeps its view, so the count stays the same. |
+| Embedded browsers | `tandem_engine_cef::live::browsers().embedded` | Chromium browsers inside a tab or a Glance, from `on_after_created` to `on_before_close`. |
+| Popups | `tandem_engine_cef::live::browsers().popups` | Script popups, such as a sign-in. Each has its own window. |
+
+Every change logs at debug under `tandem::perf`. `what=page views` has `window`, the view count of that window, and `live`, the count for all windows. `what=cef browsers` has `embedded` and `popups`. A window that closes logs `window closed` with the views it released.
+
+Once a minute the shell logs `what=live`, at debug, with:
+
+- `open`: open tabs in every window, plus any open Glance.
+- `views`: page views held.
+- `embedded` and `popups`: live Chromium browsers.
+
+`views` should never be above `open`, and `embedded` should never be above `views`. An unloaded tab has no view, so both can be lower. Two checks warn, so a leak shows without the debug filter:
+
+- After every close, a window warns `page views outlive their tabs` if it holds a view for a tab that is gone. It then releases the stray view.
+- The minute check warns `browsers outlive their tabs` when `embedded` stays above `views` for two checks in a row. Browsers close a moment after their view goes, so one reading above is normal.
+
+To read them while dogfooding:
+
+```sh
+RUST_LOG=info,tandem::perf=debug \
+  target/bundle/tandem-shell.app/Contents/MacOS/tandem-shell 2>&1 \
+  | grep -E 'what="?(page views|cef browsers|live)'
+```
+
+Close every tab in a window and wait a second. `live` on the last `page views` line should be 0 and `embedded` on the last `cef browsers` line should be 0. With no window open, the next `what=live` line shows every count at 0.
+
+The bookkeeping is in `model::pages::PageViews`, so tests open and close 50 tabs with no AppKit or CEF: plain, pinned, split, a Glance, and tabs in a window that closes.
+
+### Memory per tab and idle unloading
+
+When idle tabs unload, the shell samples the process tree twice: as they unload, and 5 seconds later, once their renderers have had time to exit. Both log at debug as `what=memory unload`:
+
+| Field | Meaning |
+| --- | --- |
+| `phase` | `unloading` for the first sample, `settled` for the second |
+| `tabs` | Tabs that unloaded in this check |
+| `total_mb`, `renderer_mb`, `renderers` | The tree at that moment |
+| `freed_mb` | On `settled`: the total before minus after. Negative if it grew. |
+| `per_tab_mb` | On `settled`: `freed_mb` divided by `tabs` |
+
+Keep in mind:
+
+- A renderer exits only when no other tab of the same site uses it. Unloading one of two tabs from the same site may free little.
+- Chromium and macOS keep some freed memory for reuse, so the browser and GPU numbers drop less than the renderers.
+- If `renderers` does not fall after an unload, the browser did not close. Check that `embedded` fell on the `cef browsers` lines.
+
+Record what you see in the findings below.
+
 ### Comparing browsers
 
 `just mem-bench` measures tandem next to other browsers on the same pages. It opens visible windows, so the human runs it. Agents ask first.
@@ -160,6 +215,7 @@ The GPU peak and the browser process's 118 MB with nothing loaded are the first 
 ### Idle tabs
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
+- Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 
 ### Scrolling
 
