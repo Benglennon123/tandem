@@ -4,6 +4,8 @@
 //! when the human does something. Everything here is unit tested.
 
 pub mod agents;
+pub mod appearance;
+pub mod archive;
 pub mod browser;
 pub mod command;
 pub mod downloads;
@@ -28,6 +30,8 @@ pub mod welcome;
 pub mod windows;
 pub mod zoom;
 
+pub use appearance::{Appearance, Tone};
+pub use archive::StaleTabs;
 pub use browser::{
     AgentTab, Browser, CloseOutcome, Folder, FolderId, MAX_ESSENTIALS, NavState, PinnedEntry,
     Section, Space, SpaceId, Tab, TabAudio,
