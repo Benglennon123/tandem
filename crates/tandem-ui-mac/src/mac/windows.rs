@@ -281,8 +281,12 @@ fn open_model(
     for hook in hooks {
         hook(&chrome);
     }
-    if let (Some(window), Some(previous)) = (chrome.window(), previous) {
-        cascade(&window, &previous);
+    match (chrome.window(), previous) {
+        (Some(window), Some(previous)) => cascade(&window, &previous),
+        (Some(window), None) if !kind.is_private() => {
+            super::window_frame::place_first_window(shared.mtm, &window);
+        }
+        _ => {}
     }
     match url {
         Some(url) => {

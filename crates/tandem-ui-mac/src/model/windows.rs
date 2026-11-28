@@ -9,6 +9,42 @@
 //! - Agent tabs go to the most recently focused normal window, never a private one.
 //! - Tabs move only between windows of the same kind. A private tab never becomes
 //!   a normal tab, and the other way round.
+//!
+//! [`first_frame`] picks where the first window opens: where the human left it,
+//! or filling the screen on a first launch.
+
+use crate::model::layout::Rect;
+
+/// How much of a saved frame must lie on the screen, each way, for the window to
+/// open there again. Less, and the screen it was on is likely gone.
+pub const MIN_ON_SCREEN: f64 = 120.0;
+
+/// The frame the first window opens with, in screen points.
+///
+/// `visible` is the screen less the menu bar and Dock. With no saved frame, as on
+/// a first launch, the window fills it: a window, not macOS full screen. A saved
+/// frame is kept when enough of it is on screen, moved and shrunk to fit inside.
+#[must_use]
+pub fn first_frame(saved: Option<Rect>, visible: Rect) -> Rect {
+    let Some(saved) = saved.filter(|f| f.width > 0.0 && f.height > 0.0) else {
+        return visible;
+    };
+    let across = (saved.x + saved.width).min(visible.x + visible.width) - saved.x.max(visible.x);
+    let down = (saved.y + saved.height).min(visible.y + visible.height) - saved.y.max(visible.y);
+    if across < MIN_ON_SCREEN.min(saved.width) || down < MIN_ON_SCREEN.min(saved.height) {
+        return visible;
+    }
+    let width = saved.width.min(visible.width);
+    let height = saved.height.min(visible.height);
+    Rect::new(
+        saved.x.clamp(visible.x, visible.x + visible.width - width),
+        saved
+            .y
+            .clamp(visible.y, visible.y + visible.height - height),
+        width,
+        height,
+    )
+}
 
 /// Identifies one window for as long as the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -183,6 +219,39 @@ mod tests {
         list.remove(b);
         assert!(!list.can_move(a, b));
         assert_eq!(list.count(WindowKind::Private), 2);
+    }
+
+    const SCREEN: Rect = Rect {
+        x: 0.0,
+        y: 25.0,
+        width: 1512.0,
+        height: 920.0,
+    };
+
+    #[test]
+    fn a_first_launch_fills_the_visible_screen() {
+        assert_eq!(first_frame(None, SCREEN), SCREEN);
+        let empty = Rect::new(10.0, 10.0, 0.0, 0.0);
+        assert_eq!(first_frame(Some(empty), SCREEN), SCREEN);
+    }
+
+    #[test]
+    fn a_saved_frame_on_screen_is_kept() {
+        let saved = Rect::new(200.0, 100.0, 900.0, 600.0);
+        assert_eq!(first_frame(Some(saved), SCREEN), saved);
+    }
+
+    #[test]
+    fn a_saved_frame_half_off_screen_is_pulled_in_and_shrunk() {
+        let saved = Rect::new(1200.0, 0.0, 2000.0, 700.0);
+        let got = first_frame(Some(saved), SCREEN);
+        assert_eq!(got, Rect::new(0.0, 25.0, 1512.0, 700.0));
+    }
+
+    #[test]
+    fn a_frame_from_a_screen_that_is_gone_falls_back() {
+        let saved = Rect::new(-1900.0, 0.0, 1800.0, 900.0);
+        assert_eq!(first_frame(Some(saved), SCREEN), SCREEN);
     }
 
     #[test]

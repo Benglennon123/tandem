@@ -136,6 +136,7 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 | `title` | 15 / 20 | 500 | Panel titles, command bar input |
 | `heading` | 20 / 26 | 500 | Settings sections |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
+| `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
 
 Use two weights at most in one view. Use sentence case everywhere. Group headers may use `caption` in sentence case with ink-3, never all caps.
 
@@ -265,6 +266,25 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - Escape, the close button or a click on the scrim dismisses it. "Open as tab" or Command Return makes it a tab just below the one that opened it, keeping the page.
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
 - Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+
+## Welcome
+
+The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `welcome-column` | 640 pt | The widest the welcome's column grows. It sits centred, 48 pt from the window edges at least |
+| `welcome-progress` | 2 pt | The progress track in `rule` and the bar in `ink` that fills it |
+| `welcome-shift` | 24 pt | How far a new step slides as it fades in |
+| `welcome-button` | 40 pt | The height of the welcome's buttons |
+
+- The welcome sits on `paper`. Titles are `hero` in the serif, `ink`. The line under each is `heading` size at 400, `ink-2`.
+- The top row shows "2 of 4" in `caption` `ink-2` and "Skip setup" in `ink-2` at the right. The progress track runs under it, the width of the column.
+- The title rests at the same height on every step, so only the body changes.
+- "Continue" is filled with `ink`, its words in `sheet`. "Back" and "Skip setup" are quiet words in `ink-2`. It is all yours, so never the accent.
+- Return moves on. Escape skips.
+- A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. The bar runs to its new length over 240 ms, ease out. Reduce Motion keeps a `fast` fade and nothing moves.
+- The welcome fades in over `fast` and out over `base`, ease in.
 
 ## Voice
 
