@@ -43,6 +43,21 @@ Keep in mind:
 - The first launch after a build, or after a reboot, reads Chromium from disk. Launch again for a warm number, and say which one you report.
 - Use a release bundle. See [release builds](#release-builds).
 
+#### Launch test
+
+`just launch-test` measures launches and checks that each one worked, while the human keeps working. Build first with `just bundle-shell --release`. It:
+
+1. Makes a temp profile, socket and CEF cache, so it never touches the human's tandem.
+2. Seeds a session: one launch with 30 tabs, quit once the launch is done.
+3. Launches 5 more times. Each run must log every phase in `launch done`, restore all 30 tabs, commit its first page, leave another app in front, list tools over MCP on its socket, and quit cleanly. Any miss fails the test and keeps the logs.
+4. Prints each phase per run and the median, in ms.
+
+Pages are `data:` URLs, so runs need no network. `--web` loads `example.com` pages instead. `--tabs`, `--runs`, `--app` and `--keep` do what they say.
+
+It launches through Launch Services without activating, as `open -g` does, with `TANDEM_LAUNCH_BACKGROUND=1` so tandem does not activate itself either. Started from a shell instead, macOS activates the app as its window shows. The first window still comes to the front, so the window server reports it on screen and Chromium treats its page as visible, but the app does not activate. Each run checks with `lsappinfo` that another app stayed in front. The keyboard stays in the app the human is using. A window that opened behind others would never count as on screen, and Chromium slows covered pages, so that would measure a different launch. Each window shows for about 2 seconds. Clicking inside it while it is up gives it focus, and skews that run.
+
+Every run ends with SIGTERM, which quits the way Cmd+Q does. Killing the app instead leaves a crash behind, and the next launch then pays for AppKit's crash recovery.
+
 ### Scrolling
 
 Every scroll event passes through the browser process's main thread on its way to Chromium. `sendEvent:` times each one:

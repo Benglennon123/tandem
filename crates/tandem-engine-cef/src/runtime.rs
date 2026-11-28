@@ -162,6 +162,13 @@ pub fn request_quit() {
     page::request_close_all();
 }
 
+/// Makes SIGTERM quit the way Cmd+Q does, quit hooks and all, instead of through
+/// Chromium's own handler. Call once on the UI thread, such as from the ready hook
+/// given to [`run_browser`].
+pub fn quit_on_sigterm() {
+    crate::sigterm::quit_on_sigterm();
+}
+
 /// Runs `hook` on the UI thread the moment the app starts quitting, before any
 /// browser is asked to close. Hooks run once, in the order added. Use them to save
 /// what must be kept and to take windows off screen, so quitting looks immediate

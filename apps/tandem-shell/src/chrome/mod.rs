@@ -132,9 +132,8 @@ pub(crate) fn open(
         Ok(store) => chrome.save_session_to(store, sidebar),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
+    crate::unattended::bring_to_front(&app, chrome.window().as_deref());
     SAVED.with(|s| *s.borrow_mut() = Some(chrome));
-    #[allow(deprecated)]
-    app.activateIgnoringOtherApps(true);
     tracing::info!("browser window open");
     crate::settings::install(mtm);
     install_quit();
