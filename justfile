@@ -43,9 +43,12 @@ lint: seed
 test: seed
     cargo test --workspace
 
-# Check the light engine with V8 enabled. Downloads a prebuilt V8 on first run.
+# Check the light engine and code mode with V8 enabled. Downloads a prebuilt V8 on first run.
 check-v8: seed
-    cargo clippy -p tandem-engine-lite --features v8 --all-targets -- -D warnings
+    cargo clippy -p tandem-engine-lite -p tandem-codemode --features tandem-engine-lite/v8,tandem-codemode/v8 --all-targets -- -D warnings
+    cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
+    cargo test -q -p tandem-codemode --features v8
+    cargo test -q -p tandem-mcp --features code-mode
 
 # Fail on any Rust file over the size limit. See AGENTS.md.
 file-size:
@@ -85,6 +88,12 @@ mem *ARGS:
 mem-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- {{ARGS}}
 
+# Time the launch and check it worked, on a temp profile, without taking focus.
+# Windows show for a few seconds each. Build first with `just bundle-shell --release`.
+# Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
+launch-test *ARGS:
+    scripts/launch-test.sh {{ARGS}}
+
 # Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
@@ -114,6 +123,15 @@ bundle-shell *ARGS: seed
 # Pass --debug to try the packaging without a release build. See docs/setup.md.
 dmg *ARGS: seed
     scripts/make-dmg-macos.sh {{ARGS}}
+
+# Build a signed, notarized release that updates itself, and its appcast. The human
+# runs it. Pass --unsigned to try updates on this Mac only. See docs/releasing.md.
+release VERSION *ARGS: seed
+    scripts/release-macos.sh {{VERSION}} {{ARGS}}
+
+# Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
+update-keys:
+    scripts/update-keys.sh
 
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
 # Builds the bundle only if it is missing, so it never replaces a running app.

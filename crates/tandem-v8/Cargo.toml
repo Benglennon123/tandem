@@ -1,0 +1,20 @@
+[package]
+name = "tandem-v8"
+description = "The one V8 platform per process, shared by the light engine and code mode."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Off by default so `cargo test --workspace` never downloads V8.
+v8 = ["dep:v8"]
+
+[dependencies]
+v8 = { workspace = true, optional = true }
+
+[lints]
+workspace = true
