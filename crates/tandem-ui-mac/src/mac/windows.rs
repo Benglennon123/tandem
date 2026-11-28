@@ -21,6 +21,7 @@ use objc2_app_kit::{NSApplication, NSMenuItem, NSWindow};
 use objc2_foundation::{NSObject, NSPoint};
 use tandem_core::TabId;
 
+use super::timing::Timed;
 use super::{BrowserChrome, ContentSource, menu};
 use crate::model::{Browser, Command, WindowId, WindowKind, WindowList};
 
@@ -269,7 +270,9 @@ fn open_model(
     };
     drop(dead);
 
-    let chrome = Rc::new(BrowserChrome::new(shared.mtm, browser, content));
+    let chrome = Rc::new(Timed::quiet("window build", || {
+        BrowserChrome::new(shared.mtm, browser, content)
+    }));
     let weak = Rc::downgrade(shared);
     let hook: Hook = Rc::new(move |request| {
         if let Some(shared) = weak.upgrade() {
@@ -301,7 +304,7 @@ fn open_model(
         .chromes
         .insert(id, Rc::clone(&chrome));
     if front {
-        chrome.show();
+        Timed::quiet("window show", || chrome.show());
     } else if let Some(window) = chrome.window() {
         window.orderBack(None);
         // Keep the human's window first for the next agent and command.

@@ -16,7 +16,9 @@
 //! shell reports it to the broker as a takeover or hand back (see `control`). Showing
 //! every broker tab in the chrome comes later.
 
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
+use tracing_subscriber::{EnvFilter, Layer as _};
 
 #[cfg(feature = "cef")]
 mod agents;
@@ -26,6 +28,8 @@ mod chrome;
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
+#[cfg(any(test, feature = "cef"))]
+mod launch;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -40,6 +44,11 @@ mod profiles;
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod telemetry;
+#[cfg(any(test, all(feature = "cef", target_os = "macos")))]
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod unattended;
 
 /// Loaded by the plain CEF window off macOS when no URL is given. The macOS
 /// chrome opens nothing instead: a fresh profile starts on the welcome, then the
@@ -48,9 +57,16 @@ mod settings;
 const BLANK_URL: &str = "about:blank";
 
 fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .with_writer(std::io::stderr)
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    // The error layer sees every error, whatever the log filter shows. It records
+    // only where each was logged, and only while crash reports are on.
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_filter(filter),
+        )
+        .with(tandem_telemetry::ErrorLayer::new())
         .init();
     run()
 }
@@ -66,6 +82,8 @@ fn run() -> anyhow::Result<()> {
 fn run() -> anyhow::Result<()> {
     use anyhow::Context as _;
 
+    let _ = launch::start();
+    launch::main_reached();
     // CEF passes its own `--switches` to the browser process. URLs are the
     // arguments that are not one of them.
     let urls = std::env::args()
@@ -90,26 +108,35 @@ fn run() -> anyhow::Result<()> {
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
 
+    #[cfg(target_os = "macos")]
+    telemetry::start();
+
     let mcp_socket = socket.clone();
     #[cfg(target_os = "macos")]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        launch::cef_ready();
+        tandem_engine_cef::runtime::quit_on_sigterm();
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
-        let sessions = agents::sessions();
-        agents::start(
-            engine,
-            mcp_socket,
-            std::sync::Arc::clone(&sessions),
-            move |broker| {
-                attach.attach(broker);
-            },
-        );
-        if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
-            tracing::warn!(%error, "memory will not be logged");
-        }
+        let sessions = launch::step("startup cookies", agents::sessions);
+        launch::step("startup agents", || {
+            agents::start(
+                engine,
+                mcp_socket,
+                std::sync::Arc::clone(&sessions),
+                move |broker| {
+                    attach.attach(broker);
+                },
+            );
+        });
+        launch::step("startup memory logger", || {
+            if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
+                tracing::warn!(%error, "memory will not be logged");
+            }
+        });
         // CEF calls this on its UI thread, which is the main thread on macOS.
-        prompts::install();
-        passkeys::install();
+        launch::step("startup prompts", prompts::install);
+        launch::step("startup passkeys", passkeys::install);
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter, sessions) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
@@ -121,6 +148,13 @@ fn run() -> anyhow::Result<()> {
 
     #[cfg(target_os = "macos")]
     chrome::flush_session();
+    #[cfg(target_os = "macos")]
+    tracing::info!(
+        elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+        "final session flush done"
+    );
+    #[cfg(target_os = "macos")]
+    telemetry::shutdown();
 
     #[cfg(not(target_os = "macos"))]
     let url = match given {
@@ -129,6 +163,7 @@ fn run() -> anyhow::Result<()> {
     };
     #[cfg(not(target_os = "macos"))]
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
+        launch::cef_ready();
         agents::start(engine.clone(), mcp_socket, agents::sessions(), |_| {});
         // CEF calls this on its UI thread, which must not block. Drive pages from a
         // separate thread with its own async runtime.
@@ -148,7 +183,10 @@ fn run() -> anyhow::Result<()> {
 
     agents::cleanup(&socket);
     result.context("cef runtime failed")?;
-    tracing::info!("tandem-shell exited cleanly");
+    tracing::info!(
+        elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+        "tandem-shell exited cleanly"
+    );
     Ok(())
 }
 

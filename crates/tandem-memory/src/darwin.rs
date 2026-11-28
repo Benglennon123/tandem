@@ -68,6 +68,22 @@ fn info(pid: c_int, uid: libc::uid_t) -> Option<ProcessInfo> {
     })
 }
 
+/// When the process started, by the wall clock. None once it has exited.
+pub(crate) fn started(pid: c_int) -> Option<std::time::SystemTime> {
+    // SAFETY: proc_bsdinfo is plain integers and byte arrays, so zeroes are valid.
+    let mut bsd: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = c_int::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
+    // SAFETY: the buffer is a proc_bsdinfo of `size` bytes, as PROC_PIDTBSDINFO wants.
+    let written =
+        unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&raw mut bsd).cast(), size) };
+    if written != size {
+        return None;
+    }
+    let since_epoch = std::time::Duration::from_secs(bsd.pbi_start_tvsec)
+        + std::time::Duration::from_micros(bsd.pbi_start_tvusec);
+    std::time::UNIX_EPOCH.checked_add(since_epoch)
+}
+
 /// The file name of the process's executable. The BSD name is cut at 32 bytes,
 /// which is too short for names like `Google Chrome Helper (Renderer)`.
 fn path_name(pid: c_int) -> Option<String> {

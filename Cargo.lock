@@ -2908,6 +2908,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-codemode"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "tandem-v8",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "tandem-core"
 version = "0.0.0"
 dependencies = [
@@ -2934,6 +2945,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "cef",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -2959,6 +2971,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-session",
+ "tandem-v8",
  "thiserror",
  "tokio",
  "tracing",
@@ -3015,9 +3028,11 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-broker",
+ "tandem-codemode",
  "tandem-core",
  "tandem-engine-lite",
  "tandem-session",
+ "tandem-telemetry",
  "tempfile",
  "thiserror",
  "tokio",
@@ -3121,6 +3136,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
+ "plist",
  "tandem-broker",
  "tandem-core",
  "tandem-engine",
@@ -3133,11 +3149,26 @@ dependencies = [
  "tandem-passkeys",
  "tandem-session",
  "tandem-settings",
+ "tandem-telemetry",
  "tandem-ui-mac",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "tandem-telemetry"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -3161,11 +3192,19 @@ dependencies = [
  "tandem-history",
  "tandem-import",
  "tandem-settings",
+ "tandem-telemetry",
  "tempfile",
  "thiserror",
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "tandem-v8"
+version = "0.0.0"
+dependencies = [
+ "v8",
 ]
 
 [[package]]

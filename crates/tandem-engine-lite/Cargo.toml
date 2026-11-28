@@ -11,7 +11,7 @@ publish.workspace = true
 [features]
 default = []
 # Embed V8 via rusty_v8. Off by default because the first build downloads a large static library.
-v8 = ["dep:v8"]
+v8 = ["dep:v8", "tandem-v8/v8"]
 
 [dependencies]
 tandem-core.workspace = true
@@ -23,6 +23,7 @@ tracing.workspace = true
 html5ever.workspace = true
 url.workspace = true
 v8 = { workspace = true, optional = true }
+tandem-v8.workspace = true
 data-url.workspace = true
 reqwest.workspace = true
 encoding_rs.workspace = true
