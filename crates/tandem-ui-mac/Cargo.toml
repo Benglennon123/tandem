@@ -15,6 +15,7 @@ serde_json.workspace = true
 tandem-settings.workspace = true
 tandem-history.workspace = true
 tandem-favicons.workspace = true
+tandem-telemetry.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true

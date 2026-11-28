@@ -37,10 +37,11 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. |
-| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading and whether the welcome was shown. |
+| `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
+| `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
@@ -150,8 +151,11 @@ Observers that need layout, such as `IntersectionObserver`, accept calls but nev
 
 The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it.
 
-- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which pinned tab sits in which, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It has a `version` field, now 3. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, and version 2 files, which have no Essentials or folders. A bump adds a step there and a test.
+- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which pinned tab sits in which, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It also holds the named profiles and each space's profile. It has a `version` field, now 4. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, version 2 files, which have no Essentials or folders, and version 3 files, which have no profiles. A bump adds a step there, a test, and a fixture in `crates/tandem-ui-mac/tests/fixtures/session/`.
+- Restore is a pure function, `SavedSession::restore`, and `SavedSession::restore_or_first_run` picks the launch state. `tests/session_round_trip.rs` checks capture, save, load, migrate and restore over hundreds of generated browsers.
 - `store::SessionStore` writes it on a background thread. A change is written after 500 ms without changes, or at most 3 s after it was made. The shell flushes it once the run loop ends.
+- Each write goes to a temp file synced to disk, the old file becomes `session.json.bak`, and the temp file is renamed into place. A file that cannot be read or parsed is moved to `session.json.bad` (or `.bad.2` and on, never replacing an earlier one), and loading falls back to the backup.
+- Private windows are never saved, see `model::saved::saves_window` and [ADR 0010](adr/0010-windows-and-private-windows.md). Splits and closed or archived tabs are not saved.
 - On launch only the active tab loads. Other tabs load the first time they are shown.
 - Agent tabs are not saved. See [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md).
 
@@ -245,7 +249,7 @@ A human tab off screen for 30 minutes gives its Chromium browser back. Its row k
 A tab's browser is made asynchronously. The tab gets its page view at once and the browser arrives a moment later. Commands sent in between wait and run on arrival. See [ADR 0014](adr/0014-browsers-arrive-after-their-tab.md).
 
 - `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
-- The shell checks every window once a minute.
+- The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](performance.md#live-counts).
 - `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
 
 ## Windows
@@ -326,7 +330,9 @@ A tab's request handler, in `tandem-engine-cef/src/embed/request.rs`, covers wha
 - **HTTP login.** A site or proxy that asks for a username and password gets a `TabPrompt` with both fields. The password field hides what you type. Cancel fails the request.
 - **Links to other apps.** `mailto:`, `tel:`, `sms:` and FaceTime links you click open their app at once. Any other scheme, or any app link a page opens without a click, asks first: "example.com wants to open another app".
 - **Certificate errors.** The load is refused, and the tab shows why. Visit anyway trusts that host and port until tandem quits. Nothing is saved.
-- **Failed loads and crashes.** The page reports `PageEvent::LoadFailed` with Chromium's net error code, or `PageEvent::Crashed`. `tandem-ui-mac::model::problem` turns it into copy and choices: Try again, Go back, or Visit anyway for a certificate. The shell covers the tab with a `ProblemPage` on the sheet, over Chromium's own error page. The next page to commit clears it.
+- **Failed loads, ended pages and hangs.** The page reports `PageEvent::LoadFailed` with Chromium's net error code, `PageEvent::Crashed` with CEF's termination status, or `PageEvent::Unresponsive`. `tandem-ui-mac::model::problem` sorts each into a `ProblemKind` and turns that into copy and choices: Try again, Go back, Visit anyway for a certificate, or Reload page and Wait for a hang. The shell covers the tab with a `ProblemPage` on the sheet, over Chromium's own error page. The next page to commit clears it. Only that tab is covered. Other tabs keep their own browsers and keep working.
+- **Hang watch.** `embed::hang` pings each visible page's renderer once a second. The renderer answers from the thread that runs the page's scripts. A page silent for 8 seconds counts as hung, and its next answer clears the problem. JavaScript dialogs and open DevTools stop the clock. Chromium's own hang monitor, which notices only after input goes unanswered, reports the same way, and its callback is what Reload page uses to end the stuck renderer. Before Chromium has called the page hung, Reload page gives the tab a new browser instead, which starts its history over.
+- **GPU process.** A crashed GPU process is restarted by Chromium, and pages repaint on their own. CEF reports nothing, so tandem shows nothing.
 
 These apply to the human's tabs. Agent tabs in CEF do not have them yet.
 

@@ -1,4 +1,5 @@
-//! The first-run welcome: import, Essentials, search and default browser, full
+//! The first-run welcome: the telemetry switches, import, Essentials, search and
+//! default browser, full
 //! bleed inside the browser window.
 //!
 //! The steps, their words, the layout and the motion are `model::welcome`. Import,
@@ -47,6 +48,7 @@ pub(super) struct Welcome {
     bar: Retained<Surface>,
     title: Retained<NSTextField>,
     subtitle: Retained<NSTextField>,
+    privacy: Rc<dyn Section>,
     import: Rc<dyn Section>,
     essentials: Rc<essentials::EssentialsPicker>,
     search: Rc<dyn Section>,
@@ -101,6 +103,7 @@ impl Welcome {
             next: stage.button(mtm, NEXT, ButtonLook::Filled, &content),
             title: paragraph(mtm, text::HERO, Face::Display, Color::Ink),
             subtitle: paragraph(mtm, subtitle_style, Face::Ui, Color::Ink2),
+            privacy: super::privacy::PrivacySection::compact(&cx),
             import: super::import::ImportSection::new(&cx),
             essentials: essentials::EssentialsPicker::new(&cx),
             search: super::search::SearchSection::new(&cx),
@@ -122,6 +125,7 @@ impl Welcome {
         for view in [
             &*this.title as &NSView,
             &*this.subtitle,
+            this.privacy.view(),
             this.import.view(),
             this.essentials.view(),
             this.search.view(),
@@ -171,7 +175,7 @@ impl Welcome {
 
     fn body(&self, step: WelcomeStep) -> Option<&NSView> {
         match step {
-            WelcomeStep::Hello => None,
+            WelcomeStep::Hello => Some(self.privacy.view()),
             WelcomeStep::Import => Some(self.import.view()),
             WelcomeStep::Essentials => Some(self.essentials.view()),
             WelcomeStep::Search => Some(self.search.view()),
@@ -186,7 +190,7 @@ impl Welcome {
             WelcomeStep::Essentials => self.essentials.load(self.host.essential_urls()),
             WelcomeStep::Search => self.search.refresh(),
             WelcomeStep::DefaultBrowser => self.default_browser.refresh(),
-            WelcomeStep::Hello => {}
+            WelcomeStep::Hello => self.privacy.refresh(),
         }
         set_text(&self.progress, &step.progress());
         set_text(&self.title, step.title());
