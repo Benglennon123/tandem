@@ -1,0 +1,99 @@
+//! `tandem-memstat`: how much memory a running tandem uses.
+//!
+//! Finds every running `tandem-shell` and `tandemd`, adds up the physical footprint
+//! of each one's process tree and prints it by role. `--app` measures another
+//! browser the same way, so tandem can be compared with Chrome, Arc or Brave on the
+//! same Mac. Reads only. It never starts, focuses or touches a window.
+
+use std::io::Write as _;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, bail};
+use clap::Parser;
+use tandem_memory::{MemoryReport, format};
+use tracing_subscriber::EnvFilter;
+
+/// The executables a tandem tree starts from.
+const TANDEM: [&str; 2] = ["tandem-shell", "tandemd"];
+
+/// Print the memory a running tandem, or another browser, uses.
+#[derive(Debug, Parser)]
+#[command(version, about)]
+struct Args {
+    /// Measure the browser whose main executable has this name, such as
+    /// "Google Chrome", "Arc" or "Brave Browser". Repeat to compare. Defaults to tandem.
+    #[arg(long = "app", value_name = "NAME")]
+    apps: Vec<String>,
+    /// Also measure tandem when `--app` is given.
+    #[arg(long)]
+    with_tandem: bool,
+    /// Measure the tree under this process ID instead of looking up names.
+    #[arg(long, conflicts_with_all = ["apps", "with_tandem"])]
+    pid: Option<i32>,
+    /// List every process, not only the totals by role.
+    #[arg(long, short)]
+    processes: bool,
+    /// Print JSON instead of a table.
+    #[arg(long, conflicts_with = "watch")]
+    json: bool,
+    /// Sample again every this many seconds, one line per tree, until stopped.
+    #[arg(long, value_name = "SECS")]
+    watch: Option<u64>,
+}
+
+fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
+        .with_writer(std::io::stderr)
+        .init();
+    let args = Args::parse();
+
+    let reports = measure(&args)?;
+    if reports.is_empty() {
+        bail!("no running {} found", names(&args).join(" or "));
+    }
+    let mut out = std::io::stdout().lock();
+    if args.json {
+        serde_json::to_writer_pretty(&mut out, &reports).context("writing json")?;
+        writeln!(out)?;
+    } else if args.watch.is_none() {
+        for (i, report) in reports.iter().enumerate() {
+            if i > 0 {
+                writeln!(out)?;
+            }
+            write!(out, "{}", format::table(report, args.processes))?;
+        }
+    }
+
+    let Some(secs) = args.watch else {
+        return Ok(());
+    };
+    let start = Instant::now();
+    loop {
+        for report in measure(&args)? {
+            writeln!(
+                out,
+                "+{:>5}s  {}",
+                start.elapsed().as_secs(),
+                format::line(&report)
+            )?;
+        }
+        out.flush()?;
+        std::thread::sleep(Duration::from_secs(secs.max(1)));
+    }
+}
+
+fn names(args: &Args) -> Vec<&str> {
+    let mut names: Vec<&str> = args.apps.iter().map(String::as_str).collect();
+    if names.is_empty() || args.with_tandem {
+        names.extend(TANDEM);
+    }
+    names
+}
+
+fn measure(args: &Args) -> anyhow::Result<Vec<MemoryReport>> {
+    if let Some(pid) = args.pid {
+        return Ok(vec![tandem_memory::measure(pid).context("measuring")?]);
+    }
+    tandem_memory::measure_named(&names(args)).context("measuring")
+}

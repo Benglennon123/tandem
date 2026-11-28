@@ -1,9 +1,9 @@
 //! `tandem-shell`: the visible browser the human uses.
 //!
-//! With the `cef` feature it starts Chromium and loads the URL given as the first
-//! argument, if any. On macOS that opens the native chrome (`tandem-ui-mac`) with
-//! a Chromium browser in each tab. The chrome restores the last session from the
-//! profile, and opens the URL in a new tab only when one is given. A fresh profile
+//! With the `cef` feature it starts Chromium and loads the URLs given as arguments,
+//! if any. On macOS that opens the native chrome (`tandem-ui-mac`) with a Chromium
+//! browser in each tab. The chrome restores the last session from the profile, and
+//! opens each URL in a new tab only when given. Off macOS only the first URL opens. A fresh profile
 //! with no URL opens no tab: the welcome covers the window, then the command bar
 //! opens. Elsewhere it opens one plain CEF window, on `about:blank` by default. The app quits when the window closes. On macOS run it from the app
 //! bundle built by `just shell`.
@@ -77,13 +77,17 @@ fn run() -> anyhow::Result<()> {
 fn run() -> anyhow::Result<()> {
     use anyhow::Context as _;
 
-    // CEF passes its own `--switches` to the browser process. The URL is the first
-    // argument that is not one of them.
-    let arg = std::env::args().skip(1).find(|a| !a.starts_with('-'));
-    let given = arg
-        .as_deref()
-        .map(|a| url::Url::parse(a).with_context(|| format!("invalid url: {a}")))
-        .transpose()?;
+    // CEF passes its own `--switches` to the browser process. URLs are the
+    // arguments that are not one of them.
+    let urls = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| url::Url::parse(&a).with_context(|| format!("invalid url: {a}")))
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    let mut urls = urls.into_iter();
+    let given = urls.next();
+    #[cfg(target_os = "macos")]
+    let more: Vec<String> = urls.map(String::from).collect();
 
     let socket = agents::socket_path();
     // Off macOS, CEF runs its subprocesses from this same executable with `--type=`.
@@ -114,6 +118,9 @@ fn run() -> anyhow::Result<()> {
                 attach.attach(broker);
             },
         );
+        if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
+            tracing::warn!(%error, "memory will not be logged");
+        }
         // CEF calls this on its UI thread, which is the main thread on macOS.
         prompts::install();
         passkeys::install();
@@ -121,6 +128,9 @@ fn run() -> anyhow::Result<()> {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }
+        // Each further URL opens and shows, as a link from another app does, so
+        // every one of them loads. The memory benchmark relies on this.
+        chrome::open_launch_urls(more);
     });
 
     #[cfg(target_os = "macos")]
@@ -157,6 +167,10 @@ fn run() -> anyhow::Result<()> {
     tracing::info!("tandem-shell exited cleanly");
     Ok(())
 }
+
+/// How often the browser logs the memory of its process tree. See docs/performance.md.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+const MEMORY_SAMPLE: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// CEF's profile directory. `TANDEM_CEF_CACHE` overrides the default.
 #[cfg(feature = "cef")]
