@@ -22,7 +22,7 @@ use super::input::{InputKind, interpret_with};
 use super::keys::Command;
 use tandem_settings::SearchEngine;
 
-pub use self::actions::shortcut_label;
+pub use self::actions::{shortcut_label, tool_tip};
 pub use self::autofill::host_completion;
 pub use self::lookup::{HistoryAnswer, HistoryQuery, LookupKind};
 pub use self::suggest::parse_suggestions;

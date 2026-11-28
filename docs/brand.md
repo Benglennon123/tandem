@@ -194,6 +194,7 @@ Tab handling is yours, so it stays in ink.
 - Pinned tabs come first, with no header. One `rule` hairline parts them from your tabs, and the "New tab" row sits just under it.
 - "Clear" shows in `ink-2` at the hairline's right end while it is hovered, and turns `ink` under the pointer. The line stops short of it.
 - A pinned tab that left its pinned page shows a small return arrow in `ink-3`, the size of the close button. Its tooltip says "Back to pinned page".
+- The address bar ends in a copy button: a `doc.on.doc` symbol in `ink-3` on the `control` radius. Under the pointer it takes `wash` and its symbol turns `ink`, while the bar stays at rest. Its tooltip names the shortcut, "Copy URL  ⇧⌘C". It shows only when the tab has a URL, and it is yours, so never the accent.
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
 
 ### Spaces
