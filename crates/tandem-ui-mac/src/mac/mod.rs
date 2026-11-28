@@ -166,6 +166,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.open_tab(url))
     }
 
+    /// Previews a Shift-clicked link from `opener`'s page in a Glance over it.
+    pub fn open_glance(&self, opener: TabId, url: &str) {
+        self.controller.with_state(|s| s.open_glance(opener, url));
+    }
+
     /// Shows or hides the sidebar peek in compact mode, as the pointer at the left edge does.
     pub fn set_sidebar_peek(&self, peek: bool) {
         self.controller.with_state(|s| s.set_peek(peek));
@@ -235,10 +240,25 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_unload_policy(policy));
     }
 
-    /// Unloads tabs that have been off screen past the policy's time. Call now and
-    /// then, such as once a minute.
+    /// Unloads tabs that have been off screen past the policy's time, and archives
+    /// tabs unused past the auto-archive time. Call now and then, such as once a minute.
     pub fn unload_idle_tabs(&self) {
-        self.controller.with_state(|s| s.unload_idle_tabs());
+        self.controller.with_state(|s| {
+            s.unload_idle_tabs();
+            s.archive_stale_tabs();
+        });
+    }
+
+    /// Sets how long a human tab may go unused before it is archived. `None`
+    /// turns it off. See [`crate::model::archive`].
+    pub fn set_archive_after(&self, after: Option<std::time::Duration>) {
+        self.controller.with_state(|s| s.set_archive_after(after));
+    }
+
+    /// Applies the accent and agent activity settings and repaints the window.
+    /// The theme is app wide, see [`apply_theme`].
+    pub fn set_appearance(&self, appearance: crate::model::Appearance) {
+        self.controller.with_state(|s| s.set_appearance(appearance));
     }
 
     /// Adds pages, as URL and title, to the end of the Essentials without showing
@@ -321,4 +341,24 @@ impl BrowserChrome {
     pub(crate) fn shut_down(&self) {
         self.controller.with_state(|s| s.shut_down());
     }
+}
+
+/// Forces light or dark mode for the whole app, settings window included. `None`
+/// follows the system. Does nothing off the main thread.
+pub fn apply_theme(dark: Option<bool>) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        tracing::warn!("theme set off the main thread");
+        return;
+    };
+    // SAFETY: reading immutable framework constants.
+    let name = dark.map(|d| unsafe {
+        if d {
+            NSAppearanceNameDarkAqua
+        } else {
+            NSAppearanceNameAqua
+        }
+    });
+    let appearance = name.and_then(NSAppearance::appearanceNamed);
+    NSApplication::sharedApplication(mtm).setAppearance(appearance.as_deref());
+    tracing::info!(?dark, "theme");
 }

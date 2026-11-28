@@ -14,8 +14,9 @@ use objc2_foundation::{NSPoint, NSString};
 use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
-use crate::model::FolderId;
+use crate::model::space_menu::space_menu;
 use crate::model::tab_menu::{MenuEntry, TabAction, folder_menu, tab_menu};
+use crate::model::{FolderId, SpaceId};
 
 /// What a context menu belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +25,8 @@ pub(super) enum MenuTarget {
     Tab(TabId),
     /// A folder header.
     Folder(FolderId),
+    /// The space header. See `profiles`.
+    Space(SpaceId),
 }
 
 /// A context menu asked for, waiting for the state to be free.
@@ -50,6 +53,7 @@ impl State {
         match self.menu.target.take() {
             Some(MenuTarget::Tab(tab)) => self.tab_action(tab, action),
             Some(MenuTarget::Folder(folder)) => self.folder_action(folder, action),
+            Some(MenuTarget::Space(space)) => self.space_action(space, action),
             None => return,
         }
         self.render(ROWS_DURATION);
@@ -103,9 +107,14 @@ impl State {
             TabAction::LeaveFolder => {
                 let _ = self.browser.leave_folder(tab);
             }
+            TabAction::Split | TabAction::SwapSplit | TabAction::Unsplit => {
+                self.split_tab_action(tab, action);
+            }
             TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
-            | TabAction::DeleteFolderCloseTabs => {}
+            | TabAction::DeleteFolderCloseTabs
+            | TabAction::RenameSpace
+            | TabAction::UseProfile(_) => {}
         }
     }
 
@@ -167,6 +176,7 @@ impl ChromeController {
                 let entries = match request.target {
                     MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
+                    MenuTarget::Space(space) => space_menu(&s.browser, space),
                 };
                 if entries.is_empty() {
                     return None;

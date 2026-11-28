@@ -1,10 +1,14 @@
 //! What the page and the broker report back: titles, URLs, favicons, control.
 
 use super::*;
+use crate::mac::controller::glance::GlanceReport;
 
 impl State {
     /// Sets a tab's title, as the page reports it.
     pub(crate) fn set_tab_title(&mut self, tab: TabId, title: &str) {
+        if self.glance_report(tab, GlanceReport::Title(title)) {
+            return;
+        }
         if self.browser.set_title(tab, title).is_ok() {
             self.history_title_changed(tab);
             self.refresh();
@@ -13,6 +17,9 @@ impl State {
 
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
+        if self.glance_report(tab, GlanceReport::Url(url)) {
+            return;
+        }
         if self.browser.set_url(tab, url).is_ok() {
             self.clear_link_hover(tab);
             self.history_url_committed(tab);
@@ -22,6 +29,13 @@ impl State {
 
     /// Sets a tab's favicon from PNG bytes, as the page reports it.
     pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
+        if !self.holds_glance(tab) {
+            return self.set_sidebar_favicon(tab, png);
+        }
+        self.glance_report(tab, GlanceReport::Favicon(png));
+    }
+
+    fn set_sidebar_favicon(&mut self, tab: TabId, png: Vec<u8>) {
         let same = self
             .browser
             .tab(tab)
@@ -33,6 +47,9 @@ impl State {
 
     /// Sets a tab's loading and history state, as the page reports it.
     pub(crate) fn set_tab_nav(&mut self, tab: TabId, nav: NavState) {
+        if self.glance_report(tab, GlanceReport::Nav(nav)) {
+            return;
+        }
         if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
             && self.browser.set_nav(tab, nav).is_ok()
         {

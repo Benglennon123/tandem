@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::model::Space;
+use crate::model::Tone;
 use crate::model::agents::{GroupState, runs};
 use crate::model::layout::SpaceLayout;
 
@@ -72,14 +73,15 @@ impl State {
         };
         set_text(name, self.browser.agent_name(first).unwrap_or("agent"));
         set_text(status, &format!("· {}", state.label()));
-        let (tint, dot_color) = match state {
-            GroupState::NeedsYou => (Color::NeedsYou, Color::NeedsYou),
-            GroupState::Working => (Color::Ink2, Color::Accent),
-            GroupState::Yours => (Color::Ink3, Color::Ink3),
+        let tone = self.appearance.tone(state);
+        let (tint, dot_color) = match tone {
+            Tone::Alert => (Color::NeedsYou, Color::NeedsYou),
+            Tone::Live => (Color::Ink2, Color::Accent),
+            Tone::Quiet => (Color::Ink3, Color::Ink3),
         };
         status.setTextColor(Some(&color(tint)));
         dot.set_fill(Fill::Status(dot_color));
-        breathe(dot, state == GroupState::Working);
+        breathe(dot, tone == Tone::Live);
         let h = row.root.bounds().size.height;
         let w = row.root.bounds().size.width;
         let name_w = text_width(name).min((w - NAME_X) / 2.0);

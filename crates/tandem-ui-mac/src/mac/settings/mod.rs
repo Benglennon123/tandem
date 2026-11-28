@@ -8,10 +8,13 @@
 //! Settings are read from and written to [`tandem_settings::SettingsStore`]. Every
 //! change is saved at once and passed to the app's change callback.
 
+mod appearance;
 mod default_browser;
 mod import;
 mod import_access;
+mod rows;
 mod search;
+mod tabs;
 mod welcome;
 
 use std::cell::RefCell;
@@ -322,7 +325,9 @@ impl SettingsWindow {
 
         // Add new sections here, in the order they should appear.
         let sections: Vec<Rc<dyn Section>> = vec![
+            appearance::AppearanceSection::new(&cx),
             search::SearchSection::new(&cx),
+            tabs::TabsSection::new(&cx),
             default_browser::DefaultBrowserSection::new(&cx),
             import::ImportSection::new(&cx),
         ];
