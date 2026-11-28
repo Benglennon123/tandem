@@ -87,7 +87,7 @@ Cmd+Q sends `terminate:`, which `tandem-engine-cef::mac` turns into `page::close
 2. The session and history are written and waited for.
 3. Every browser window closes. That drops its pages and their views. An embedded page reports closed only once its view is freed.
 
-Then every browser is force closed, so no "Leave site?" prompt can wait on a window that is gone. The message loop ends when the last one reports closed, or after 1 second at most. `CefShutdown` runs out of sight, the session is flushed once more, and the process exits. Each step logs `elapsed_ms` since the quit began. A `CefShutdown` still running after 2 s logs `cef still shutting down`. See [slow quits](performance.md#slow-quits-on-a-busy-disk).
+Then every browser is force closed, so no "Leave site?" prompt can wait on a window that is gone. The message loop ends when the last one reports closed, or after 1 second at most. The session is flushed once more and telemetry sends what waits. Then `CefShutdown` runs out of sight, and the process exits. The last writes come before `CefShutdown` because Chromium ends the process if it runs past 10 s. Each step logs `elapsed_ms` since the quit began. A `CefShutdown` still running after 2 s logs `cef still shutting down`. See [slow quits](performance.md#slow-quits-on-a-busy-disk).
 
 ## Code mode
 

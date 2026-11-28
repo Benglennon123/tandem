@@ -155,16 +155,16 @@ Where `Teardown watchdog expired; recording dump and terminating.` comes from:
 - In a release build it waits 10 s, or 60 s in debug and sanitizer builds. Then it calls `DumpWithoutCrashing` and `_exit(RESULT_CODE_HUNG)`. It stays off with `--test-type` or a debugger attached.
 - Chromium's SIGTERM watchdog never runs in tandem, because tandem takes SIGTERM back from Chromium.
 - Chromium's main branch has since raised the teardown limit to 30 s and dropped the dump, because slow teardowns sent false crash reports.
-- When it fires, tandem's own state is already safe, since the quit hooks wrote the session and history. Only the work after `CefShutdown` in `tandem-shell` is lost: the final session flush, and `telemetry::shutdown`, so `app_quit` is never recorded.
+- When it fires, tandem loses nothing. The quit hooks write the session and history, and `runtime::before_shutdown` hooks run the final session flush and `telemetry::shutdown` after the message loop ends and before `CefShutdown`. Before that change, those two ran after `CefShutdown`, so a watchdog exit skipped them and `app_quit` was never recorded.
 
-What tandem logs: `cef still shutting down` at warn 2, 5 and 8 s into `CefShutdown`, with `shutdown_ms` and `elapsed_ms`. `cef shut down` carries `shutdown_ms`. The launch test says when the watchdog ended a run.
+What tandem logs: `final session flush done` and `telemetry sent for quit` before `CefShutdown`, then `cef still shutting down` at warn 2, 5 and 8 s into it, with `shutdown_ms` and `elapsed_ms`. `cef shut down` carries `shutdown_ms`. The launch test says when the watchdog ended a run.
 
 Still unknown:
 
 - Which databases hold shutdown the longest. The CEF framework ships without symbols, its symbol archive is 2.1 GB, and `fs_usage` needs root. Turning off two of them side by side under the same load, `PersistentHistograms` and the heavy ad opt-out store, made no measurable difference. So no one feature causes it.
 - In the first failing launch test, run 1 never logged `cef message loop ended` within 15 s of `every browser closed`, and its 1 s quit deadline never logged either. Its UI thread did not run for at least 14 s. That did not happen again in about 70 launches under load.
 
-There is no small fix inside tandem, because the wait is Chromium's own work. A small step that would help: run the final flush and `telemetry::shutdown` before `CefShutdown`, so a watchdog exit loses nothing of tandem's. To look again, run `sample <pid> 5` on the browser process while it is still shutting down.
+There is no small fix inside tandem for the wait itself, because it is Chromium's own work. To look again, run `sample <pid> 5` on the browser process while it is still shutting down.
 
 The sidebar row diff test runs `layout_space` for every space and the same keyed diff the AppKit layer runs on its row views. The views themselves are not created, so the real `sidebar sync` also pays for AppKit. Its log line still covers that.
 

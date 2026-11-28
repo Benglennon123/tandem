@@ -118,6 +118,20 @@ fn run() -> anyhow::Result<()> {
     let result = tandem_engine_cef::runtime::run_browser(&cache, move |engine| {
         launch::cef_ready();
         tandem_engine_cef::runtime::quit_on_sigterm();
+        // The last writes go before `CefShutdown`, which a slow disk can stretch
+        // past Chromium's 10 s teardown watchdog. See docs/performance.md.
+        tandem_engine_cef::runtime::before_shutdown(|| {
+            chrome::flush_session();
+            tracing::info!(
+                elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+                "final session flush done"
+            );
+            telemetry::shutdown();
+            tracing::info!(
+                elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+                "telemetry sent for quit"
+            );
+        });
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
         let sessions = launch::step("startup cookies", agents::sessions);
@@ -147,16 +161,6 @@ fn run() -> anyhow::Result<()> {
         // every one of them loads. The memory benchmark relies on this.
         chrome::open_launch_urls(more);
     });
-
-    #[cfg(target_os = "macos")]
-    chrome::flush_session();
-    #[cfg(target_os = "macos")]
-    tracing::info!(
-        elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
-        "final session flush done"
-    );
-    #[cfg(target_os = "macos")]
-    telemetry::shutdown();
 
     #[cfg(not(target_os = "macos"))]
     let url = match given {

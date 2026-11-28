@@ -155,6 +155,11 @@ pub fn run_browser(
         elapsed_ms = page::quit_elapsed_ms(),
         "cef message loop ended. shutting down"
     );
+    // Runs before `CefShutdown`: Chromium's teardown watchdog can end the process
+    // during it, and anything after it would then never run.
+    for hook in BEFORE_SHUTDOWN.with(|h| std::mem::take(&mut *h.borrow_mut())) {
+        hook();
+    }
     let began = std::time::Instant::now();
     let watch = crate::shutdown_watch::ShutdownWatch::start(page::quit_elapsed_ms());
     shutdown();
@@ -187,6 +192,22 @@ pub fn quit_on_sigterm() {
 /// ready hook given to [`run_browser`].
 pub fn on_quit(hook: impl FnOnce() + 'static) {
     page::add_quit_hook(Box::new(hook));
+}
+
+/// Runs `hook` on the UI thread once the message loop has ended, before
+/// `CefShutdown`. Hooks run once, in the order added. Use them for the app's last
+/// writes: `CefShutdown` can take seconds, and Chromium ends the process if it runs
+/// past 10 s, so work left for after [`run_browser`] returns may never run. See
+/// docs/performance.md. Call on the UI thread, such as from the ready hook given to
+/// [`run_browser`].
+pub fn before_shutdown(hook: impl FnOnce() + 'static) {
+    BEFORE_SHUTDOWN.with(|h| h.borrow_mut().push(Box::new(hook)));
+}
+
+thread_local! {
+    /// Hooks added by [`before_shutdown`]. Only the UI thread touches them.
+    static BEFORE_SHUTDOWN: std::cell::RefCell<Vec<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Milliseconds since the app started quitting, for logs. `None` before then.
