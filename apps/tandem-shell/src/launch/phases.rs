@@ -17,6 +17,9 @@ pub(crate) enum Phase {
     Window,
     /// The active tab's first page committed.
     FirstCommit,
+    /// The active tab's first load failed, and Chromium showed its error page
+    /// instead. It ends the wait for a page just as a commit does.
+    FirstFailure,
     /// The MCP socket is bound and agents can connect.
     McpReady,
 }
@@ -28,6 +31,7 @@ impl Phase {
             Self::CefReady => "launch cef",
             Self::Window => "launch window",
             Self::FirstCommit => "launch first commit",
+            Self::FirstFailure => "launch first failure",
             Self::McpReady => "launch mcp",
         }
     }
@@ -71,6 +75,7 @@ pub(crate) struct Launch {
     cef: Option<Duration>,
     window: Option<Duration>,
     commit: Option<Duration>,
+    page_failed: bool,
     mcp: Mcp,
     page: Page,
     restore: Option<Restore>,
@@ -86,6 +91,8 @@ pub(crate) struct Summary {
     pub(crate) window: Duration,
     /// To the active tab's first commit. None when no tab was open.
     pub(crate) first_commit: Option<Duration>,
+    /// Whether that first page was Chromium's error page, after a failed load.
+    pub(crate) first_page_failed: bool,
     /// To the MCP server listening. None when it failed to start.
     pub(crate) mcp: Option<Duration>,
     /// The session rebuild, when a session was restored.
@@ -126,6 +133,14 @@ impl Launch {
             Phase::CefReady => &mut self.cef,
             Phase::Window => &mut self.window,
             Phase::FirstCommit => &mut self.commit,
+            Phase::FirstFailure => {
+                if self.commit.is_some() {
+                    return false;
+                }
+                self.commit = Some(at);
+                self.page_failed = true;
+                return true;
+            }
             Phase::McpReady => {
                 if self.mcp != Mcp::Pending {
                     return false;
@@ -178,6 +193,7 @@ impl Launch {
             cef: self.cef?,
             window: self.window?,
             first_commit,
+            first_page_failed: self.page_failed,
             mcp,
             restore: self.restore,
         };
@@ -219,6 +235,18 @@ mod tests {
         let summary = launch.take_summary();
         assert_eq!(summary.map(|s| s.first_commit), Some(Some(ms(650))));
         assert_eq!(summary.map(|s| s.total()), Some(ms(650)));
+    }
+
+    #[test]
+    fn a_failed_first_load_ends_the_wait_for_a_page() {
+        let mut launch = Launch::default();
+        launch.expect_page(true);
+        ready(&mut launch);
+        assert!(launch.mark(Phase::FirstFailure, ms(500)));
+        assert!(!launch.mark(Phase::FirstCommit, ms(700)));
+        let summary = launch.take_summary();
+        assert_eq!(summary.map(|s| s.first_commit), Some(Some(ms(500))));
+        assert_eq!(summary.map(|s| s.first_page_failed), Some(true));
     }
 
     #[test]
