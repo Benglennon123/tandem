@@ -44,6 +44,8 @@ pub const TOOL_SIZE: f64 = 28.0;
 pub const TOOL_GAP: f64 = 2.0;
 /// Vertical centre of the toolbar when the traffic lights are hidden.
 pub const TOOL_CENTER: f64 = 18.0;
+/// Side of the copy button inside the address bar.
+pub const COPY_SIZE: f64 = 26.0;
 /// Horizontal padding inside the sidebar.
 pub const SIDEBAR_PAD: f64 = space::S8;
 /// Height of the space name above the tabs.
@@ -161,6 +163,8 @@ pub enum ChromeHit {
     Tool(ToolbarButton),
     /// The address bar.
     Address,
+    /// The copy button at the right end of the address bar.
+    Copy,
 }
 
 /// Geometry of the sidebar's fixed top area: toolbar and address bar.
@@ -170,6 +174,8 @@ pub struct SidebarChrome {
     pub tools: Vec<(ToolbarButton, Rect)>,
     /// The address bar.
     pub address: Rect,
+    /// The copy button, inside the address bar at its right end.
+    pub copy: Rect,
 }
 
 /// Lays out the toolbar and address bar for a sidebar width.
@@ -206,9 +212,18 @@ pub fn sidebar_chrome(width: f64, lights: Option<(f64, f64)>) -> SidebarChrome {
         let x = nav_x + i as f64 * (TOOL_SIZE + TOOL_GAP);
         tools.push((button, Rect::new(x, y, TOOL_SIZE, TOOL_SIZE)));
     }
+    let address = Rect::new(SIDEBAR_PAD, TRAFFIC_LIGHT_ZONE, inner, ADDRESS_HEIGHT);
+    let inset = (ADDRESS_HEIGHT - COPY_SIZE) / 2.0;
+    let copy = Rect::new(
+        address.max_x() - inset - COPY_SIZE,
+        address.y + inset,
+        COPY_SIZE,
+        COPY_SIZE,
+    );
     SidebarChrome {
         tools,
-        address: Rect::new(SIDEBAR_PAD, TRAFFIC_LIGHT_ZONE, inner, ADDRESS_HEIGHT),
+        address,
+        copy,
     }
 }
 
@@ -225,6 +240,9 @@ impl SidebarChrome {
     /// What lies under a point.
     #[must_use]
     pub fn hit(&self, x: f64, y: f64) -> Option<ChromeHit> {
+        if self.copy.contains(x, y) {
+            return Some(ChromeHit::Copy);
+        }
         if self.address.contains(x, y) {
             return Some(ChromeHit::Address);
         }
@@ -414,6 +432,20 @@ mod tests {
         );
         assert_eq!(c.hit(40.0, c.address.y + 4.0), Some(ChromeHit::Address));
         assert!(c.address.max_y() < SPACE_TOP);
+    }
+
+    #[test]
+    fn copy_button_sits_inside_the_address_bar_at_its_right_end() {
+        let c = sidebar_chrome(240.0, Some((78.0, 14.0)));
+        let a = c.address;
+        assert!(c.copy.x > a.x && c.copy.max_x() < a.max_x());
+        assert!(c.copy.y > a.y && c.copy.max_y() < a.max_y());
+        let (_, cy) = c.copy.center();
+        assert!((cy - (a.y + a.height / 2.0)).abs() < 1e-9);
+        assert!((a.max_x() - c.copy.max_x() - (c.copy.y - a.y)).abs() < 1e-9);
+        let (x, y) = c.copy.center();
+        assert_eq!(c.hit(x, y), Some(ChromeHit::Copy));
+        assert_eq!(c.hit(c.copy.x - 4.0, y), Some(ChromeHit::Address));
     }
 
     #[test]

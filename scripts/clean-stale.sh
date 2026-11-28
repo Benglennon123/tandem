@@ -8,11 +8,21 @@
 #   - it has no uncommitted changes to tracked files
 #   - its branch is merged into origin/main, or it has not built in STALE_DAYS days
 #
-# Usage: scripts/clean-stale.sh [--yes]. Without --yes it only lists what it would free.
+# Usage: scripts/clean-stale.sh [--yes] [--quiet]. Without --yes it only lists what it
+# would free. --quiet prints one line, and only when something was freed. `just ci` runs
+# it with both, so disk is reclaimed as a matter of course.
 set -euo pipefail
 
 apply=0
-[[ "${1:-}" == "--yes" ]] && apply=1
+quiet=0
+for arg in "$@"; do
+  case "$arg" in
+    --yes) apply=1 ;;
+    --quiet) quiet=1 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+say() { [[ "$quiet" == 1 ]] || echo "$@"; }
 stale_days="${STALE_DAYS:-7}"
 
 here="$(git rev-parse --show-toplevel)"
@@ -32,7 +42,7 @@ remove() {
   local path="$1" why="$2" kb
   kb="$(du -sk "$path" 2>/dev/null | cut -f1)"
   freed=$((freed + ${kb:-0}))
-  printf '%8s MB  %s  (%s)\n' "$(( ${kb:-0} / 1024 ))" "$path" "$why"
+  [[ "$quiet" == 1 ]] || printf '%8s MB  %s  (%s)\n' "$(( ${kb:-0} / 1024 ))" "$path" "$why"
   if [[ "$apply" == 1 ]]; then
     rm -rf "${path:?}"
   fi
@@ -43,11 +53,11 @@ while IFS= read -r tree; do
   [[ -d "$target" ]] || continue
   [[ "$tree" == "$main" || "$tree" == "$here" ]] && continue
   if grep -qF -e "$tree/" -e "$tree " <<<"$busy" || grep -qxF "$tree" <<<"$busy"; then
-    echo "  in use    $tree"
+    say "  in use    $tree"
     continue
   fi
   if [[ -n "$(git -C "$tree" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
-    echo "  changes   $tree"
+    say "  changes   $tree"
     continue
   fi
   if git -C "$tree" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
@@ -55,7 +65,7 @@ while IFS= read -r tree; do
   elif [[ -z "$(find "$target" -maxdepth 2 -newermt "-${stale_days} days" -print -quit 2>/dev/null)" ]]; then
     remove "$target" "no build in ${stale_days} days"
   else
-    echo "  recent    $tree"
+    say "  recent    $tree"
   fi
 done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}')
 
@@ -73,7 +83,7 @@ if [[ -d "$dev_root" ]]; then
 fi
 
 if [[ "$apply" == 1 ]]; then
-  echo "Freed $((freed / 1024)) MB."
+  [[ "$quiet" == 1 && "$freed" == 0 ]] || echo "Freed $((freed / 1024)) MB of stale build output."
 else
   echo "Would free $((freed / 1024)) MB. Run with --yes to delete."
 fi

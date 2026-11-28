@@ -210,6 +210,15 @@ pub fn shortcut_label(command: Command) -> Option<String> {
     Some(out)
 }
 
+/// A button tooltip that names its shortcut, such as "Copy URL  ⇧⌘C".
+#[must_use]
+pub fn tool_tip(label: &str, command: Command) -> String {
+    match shortcut_label(command) {
+        Some(keys) => format!("{label}  {keys}"),
+        None => label.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +313,12 @@ mod tests {
         assert!(lead("new w"));
         assert!(!lead("ne"));
         assert!(!lead("window"));
+    }
+
+    #[test]
+    fn tool_tips_name_the_shortcut() {
+        assert_eq!(tool_tip("Copy URL", Command::CopyUrl), "Copy URL  ⇧⌘C");
+        assert_eq!(tool_tip("Edit URL", Command::EditUrl), "Edit URL  ⌘L");
     }
 
     #[test]

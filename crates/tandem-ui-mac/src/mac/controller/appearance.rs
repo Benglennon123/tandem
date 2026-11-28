@@ -27,7 +27,8 @@ impl State {
         if self.sidebar.set_side(s.sidebar_side) {
             self.render(COMPACT_DURATION);
         }
-        self.update_rows();
+        // The theme may have switched: icons are fitted again with the rows.
+        self.site_icons_changed();
         self.update_fills();
         if let Some(view) = self.ui.window.contentView() {
             repaint(&view);

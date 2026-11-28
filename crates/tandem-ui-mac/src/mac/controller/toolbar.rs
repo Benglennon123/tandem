@@ -16,6 +16,14 @@ pub(super) struct AddressViews {
     pub(super) icon: Retained<NSImageView>,
     pub(super) symbol: std::cell::Cell<&'static str>,
     pub(super) text: Retained<NSTextField>,
+    /// The copy button at the bar's right end.
+    pub(super) copy: Retained<Surface>,
+    pub(super) copy_icon: Retained<NSImageView>,
+}
+
+/// Tooltip of the address bar's copy button.
+fn copy_tip() -> String {
+    crate::model::command::tool_tip("Copy URL", Command::CopyUrl)
 }
 
 impl State {
@@ -67,6 +75,8 @@ impl State {
     pub(super) fn chrome_click(&mut self, hit: ChromeHit) {
         let command = match hit {
             ChromeHit::Address => Command::EditUrl,
+            ChromeHit::Copy if self.can_copy_url() => Command::CopyUrl,
+            ChromeHit::Copy => Command::EditUrl,
             ChromeHit::Tool(ToolbarButton::Sidebar) => Command::ToggleCompact,
             ChromeHit::Tool(ToolbarButton::Back) => Command::Back,
             ChromeHit::Tool(ToolbarButton::Forward) => Command::Forward,
@@ -79,6 +89,11 @@ impl State {
             }
         };
         self.perform(command);
+    }
+
+    /// True when the active tab has a URL to copy.
+    fn can_copy_url(&self) -> bool {
+        self.browser.active_tab().is_some_and(|t| !t.url.is_empty())
     }
 
     /// The address bar text, icon and tooltip.
@@ -114,6 +129,7 @@ impl State {
         }
         let tip = active.map_or(String::new(), |t| t.url.clone());
         address.root.setToolTip(Some(&NSString::from_str(&tip)));
+        address.copy.setHidden(!self.can_copy_url());
     }
 
     /// Hover fills, icons and enabled state of the toolbar and address bar.
@@ -149,9 +165,20 @@ impl State {
             let tint = if enabled { Color::Ink2 } else { Color::Ink3 };
             views.icon.setContentTintColor(Some(&color(tint)));
         }
+        // Over the copy button only the button lights up, so it reads as its own target.
+        let on_copy = self.chrome_hover == Some(ChromeHit::Copy) && self.can_copy_url();
         self.ui.address.root.set_fill(Fill::Address {
             hovered: self.chrome_hover == Some(ChromeHit::Address),
         });
+        self.ui
+            .address
+            .copy
+            .set_fill(Fill::Tool { hovered: on_copy });
+        let tint = if on_copy { Color::Ink } else { Color::Ink3 };
+        self.ui
+            .address
+            .copy_icon
+            .setContentTintColor(Some(&color(tint)));
     }
 
     /// Frames of the toolbar buttons and the address bar.
@@ -179,13 +206,16 @@ impl State {
             icon,
             icon,
         )));
+        let c = top.copy;
+        ui.address
+            .copy
+            .setFrame(ns_rect(Rect::new(c.x - a.x, c.y - a.y, c.width, c.height)));
+        ui.address
+            .copy_icon
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, c.width, c.height)));
         let text_x = space::S12 + icon + space::S8;
-        place_label(
-            &ui.address.text,
-            text_x,
-            a.width - text_x - space::S12,
-            a.height,
-        );
+        let text_end = c.x - a.x - space::S4;
+        place_label(&ui.address.text, text_x, text_end - text_x, a.height);
     }
 }
 
@@ -220,11 +250,25 @@ pub(super) fn build_address(mtm: MainThreadMarker, parent: &NSView) -> AddressVi
     root.addSubview(&icon);
     let text = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
     root.addSubview(&text);
+    let copy = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
+    let copy_icon = symbol_view(
+        mtm,
+        "doc.on.doc",
+        text::CAPTION.size,
+        Weight::Medium,
+        Color::Ink3,
+    );
+    copy.addSubview(&copy_icon);
+    copy.setToolTip(Some(&NSString::from_str(&copy_tip())));
+    copy.setHidden(true);
+    root.addSubview(&copy);
     parent.addSubview(&root);
     AddressViews {
         root,
         icon,
         symbol: std::cell::Cell::new(""),
         text,
+        copy,
+        copy_icon,
     }
 }
