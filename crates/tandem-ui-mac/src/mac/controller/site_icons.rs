@@ -3,24 +3,33 @@
 //! The model is `model::site_icons` and the fetching and cache are
 //! `tandem-favicons`. One hub on the main thread serves every window: it starts
 //! the icon service on first use, keeps the icons that arrived, and redraws each
-//! window's rows and tiles when one comes in. Private windows never ask, so they
-//! leave nothing in the profile.
+//! window's rows and tiles when one comes in or the appearance switches between
+//! light and dark. Private windows never ask, so they leave nothing in the
+//! profile.
+//!
+//! What a tile shows is picked in `model::icon_fit`, so every icon reads on its
+//! tile in the current appearance.
 
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use tandem_favicons::IconService;
+use objc2_app_kit::NSAppearanceCustomization;
+use tandem_favicons::{IconService, SiteIcon};
 
 use super::*;
 use crate::mac::main_queue::on_main;
+use crate::mac::style::is_dark;
 use crate::model::Tab;
+use crate::model::icon_fit::{Fitted, IconFits, tiles};
 use crate::model::site_icons::{SiteIcons, wanted};
 
-/// The icon service, the icons it delivered, and the windows to redraw.
+/// The icon service, the icons it delivered, how each fits its tile, and the
+/// windows to redraw.
 #[derive(Default)]
 struct Hub {
     service: Option<IconService>,
     icons: SiteIcons,
+    fits: IconFits,
     windows: Vec<Weak<ChromeController>>,
 }
 
@@ -70,6 +79,7 @@ impl State {
                 let profile = tandem_core::paths::default_profile_dir();
                 IconService::start(
                     &profile,
+                    tiles(),
                     Arc::new(|key, icon| on_main(move || arrived(key, icon))),
                 )
             });
@@ -79,23 +89,38 @@ impl State {
         });
     }
 
-    /// The icon a tile or row for `tab` shows: its page's, else its site's.
-    pub(super) fn shown_icon(&self, tab: &Tab) -> Option<Arc<[u8]>> {
-        if let Some(own) = &tab.favicon {
-            return Some(Arc::clone(own));
-        }
-        HUB.with(|hub| hub.borrow().icons.shown(tab).cloned())
+    /// True while the window draws in Ink, the dark appearance.
+    fn dark(&self) -> bool {
+        is_dark(&self.ui.window.effectiveAppearance())
     }
 
-    /// Redraws icons after a site icon arrived. No frames move.
-    fn site_icons_changed(&mut self) {
+    /// What a tile or row for `tab` shows in the current appearance: the first
+    /// of its page's favicon and its site's icons that reads, else one made to
+    /// read, else the letter.
+    pub(super) fn fitted_icon(&self, tab: &Tab) -> Fitted {
+        let dark = self.dark();
+        HUB.with(|hub| {
+            let mut hub = hub.borrow_mut();
+            let candidates = hub.icons.candidates(tab, dark);
+            hub.fits.fit(&candidates, dark)
+        })
+    }
+
+    /// The icon a row for `tab` shows, or `None` for the letter.
+    pub(super) fn shown_icon(&self, tab: &Tab) -> Option<Arc<[u8]>> {
+        self.fitted_icon(tab).image
+    }
+
+    /// Redraws icons after a site icon arrived or the appearance switched. No
+    /// frames move.
+    pub(super) fn site_icons_changed(&mut self) {
         self.update_rows();
         self.update_tile_content();
     }
 }
 
-/// An icon came in from the service. Stores it and redraws every window.
-fn arrived(key: String, icon: Arc<[u8]>) {
+/// Icons came in from the service. Stores them and redraws every window.
+fn arrived(key: String, icon: SiteIcon) {
     let windows = HUB.with(|hub| {
         let mut hub = hub.borrow_mut();
         hub.windows.retain(|w| w.load().is_some());

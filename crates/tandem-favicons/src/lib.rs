@@ -8,18 +8,30 @@
 //!
 //! - [`parse`]: icon links in HTML and their ranking. Pure.
 //! - [`image`]: checks that bytes are an image the chrome can draw. Pure.
+//! - [`pixels`]: decodes icons to RGBA and encodes redrawn ones. Pure.
+//! - [`legibility`]: how well an icon reads on its tile. Pure.
+//! - [`fix`]: tints, plates or drops an icon that does not read. Pure.
+//! - [`variants`]: picks a site's icon for light and dark tiles. Pure.
 //! - [`cache`]: origin keys, freshness and the on-disk store.
 //! - [`fetch`]: one site's icon over HTTP, with timeouts and size limits.
 //! - [`service`]: background threads that serve the cache and fetch politely.
 
 pub mod cache;
 pub mod fetch;
+pub mod fix;
+#[cfg(test)]
+mod fixtures;
 pub mod image;
+pub mod legibility;
 pub mod parse;
+pub mod pixels;
 pub mod service;
+pub mod variants;
 
 pub use cache::{DiskCache, origin_key};
+pub use legibility::Backdrop;
 pub use service::{Deliver, IconService};
+pub use variants::{SiteIcon, Tiles};
 
 /// Errors from the favicon cache and service.
 #[derive(Debug, thiserror::Error)]

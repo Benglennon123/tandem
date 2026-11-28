@@ -335,6 +335,9 @@ pub mod motion {
     }
 }
 
+/// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
+pub const TILE_REST: f64 = 0.5;
+
 /// Width of the outline on an agent's page sheet.
 pub const SHEET_OUTLINE: f64 = 2.0;
 

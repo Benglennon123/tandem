@@ -1,19 +1,19 @@
 //! Fetching one site's icon over HTTP, without loading the page in an engine.
 //!
 //! Reads the start of the site's home page for icon links, then tries the best
-//! few in turn until one is an image. Every request has a timeout and a body
-//! limit, and no cookies are sent.
+//! few in turn, keeping the ones that read on light and dark tiles (see
+//! [`crate::variants`]). Every request has a timeout and a body limit, and no
+//! cookies are sent.
 
 use std::io::Read as _;
-use std::sync::Arc;
 use std::time::Duration;
 
 use url::Url;
 
 use crate::FaviconsError;
 use crate::cache::Outcome;
-use crate::image::sniff;
-use crate::parse::{TARGET_PX, icon_links, ranked};
+use crate::parse::{Candidate, TARGET_PX, icon_links, push_any, ranked};
+use crate::variants::{Tiles, pick};
 
 /// Longest wait to connect to a site.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -23,8 +23,9 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 const PAGE_MAX_BYTES: u64 = 256 * 1024;
 /// Largest icon kept. Real ones are a few kilobytes.
 const ICON_MAX_BYTES: u64 = 512 * 1024;
-/// Most icon URLs tried for one site.
-const MAX_TRIES: usize = 4;
+/// Most icon URLs tried for one site. Room for an icon, a dark icon and a
+/// couple of stand-ins when neither reads.
+const MAX_TRIES: usize = 6;
 
 /// A blocking HTTP client for icon fetches. Share one per thread.
 #[derive(Debug, Clone)]
@@ -47,42 +48,45 @@ impl Fetcher {
         Ok(Self { client })
     }
 
-    /// Finds the icon for the site of `page`.
+    /// Finds the icons for the site of `page`, for light and dark `tiles`.
     #[must_use]
-    pub fn site_icon(&self, page: &str) -> Outcome {
+    pub fn site_icon(&self, page: &str, tiles: &Tiles) -> Outcome {
         let Some(home) = home_of(page) else {
             return Outcome::Failed;
         };
         let mut reached = false;
-        let candidates = match self.get(&home, "text/html,*/*;q=0.8", PAGE_MAX_BYTES) {
-            Some((base, body)) => {
-                reached = true;
-                let html = String::from_utf8_lossy(&body);
-                let mut urls = ranked(&icon_links(&html, &base), &base, TARGET_PX);
-                // A redirect to another origin: its icons come first, but the
-                // original origin's favicon.ico is worth a try too.
-                if let Ok(ico) = home.join("/favicon.ico")
-                    && !urls.contains(&ico)
-                {
-                    urls.push(ico);
+        let candidates: Vec<Candidate> =
+            match self.get(&home, "text/html,*/*;q=0.8", PAGE_MAX_BYTES) {
+                Some((base, body)) => {
+                    reached = true;
+                    let html = String::from_utf8_lossy(&body);
+                    let mut candidates = ranked(&icon_links(&html, &base), &base, TARGET_PX);
+                    // A redirect to another origin: its icons come first, but the
+                    // original origin's favicon.ico is worth a try too.
+                    if let Ok(ico) = home.join("/favicon.ico") {
+                        push_any(&mut candidates, ico);
+                    }
+                    candidates
                 }
-                urls
-            }
-            None => home.join("/favicon.ico").into_iter().collect(),
-        };
-        for url in candidates.iter().take(MAX_TRIES) {
-            if let Some((_, bytes)) = self.get(url, "image/*,*/*;q=0.8", ICON_MAX_BYTES) {
-                reached = true;
-                if sniff(&bytes).is_some() {
-                    tracing::debug!(%url, "site icon found");
-                    return Outcome::Found(Arc::from(bytes));
+                None => {
+                    let mut candidates = Vec::new();
+                    if let Ok(ico) = home.join("/favicon.ico") {
+                        push_any(&mut candidates, ico);
+                    }
+                    candidates
                 }
+            };
+        let picked = pick(&candidates, tiles, MAX_TRIES, |url| {
+            self.get(url, "image/*,*/*;q=0.8", ICON_MAX_BYTES)
+                .map(|(_, b)| b)
+        });
+        match picked.icon {
+            Some(icon) => {
+                tracing::debug!(page, dark = icon.dark.is_some(), "site icon found");
+                Outcome::Found(icon)
             }
-        }
-        if reached {
-            Outcome::Missing
-        } else {
-            Outcome::Failed
+            None if reached || picked.reached => Outcome::Missing,
+            None => Outcome::Failed,
         }
     }
 

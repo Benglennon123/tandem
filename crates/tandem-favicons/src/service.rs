@@ -13,13 +13,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::cache::{DiskCache, Entry, is_stale, next_entry, origin_key};
 use crate::fetch::Fetcher;
+use crate::variants::{SiteIcon, Tiles};
 
 /// Most sites fetched at once.
 pub const FETCHERS: usize = 3;
 
-/// Called on a worker thread with an origin key and its icon bytes, each time an
-/// icon is read from the cache or a fetch finds a new one.
-pub type Deliver = Arc<dyn Fn(String, Arc<[u8]>) + Send + Sync>;
+/// Called on a worker thread with an origin key and its icons, each time they
+/// are read from the cache or a fetch finds new ones.
+pub type Deliver = Arc<dyn Fn(String, SiteIcon) + Send + Sync>;
 
 /// A lookup or fetch job: origin key, a page on it, and what the cache held.
 struct Job {
@@ -35,9 +36,10 @@ pub struct IconService {
 }
 
 impl IconService {
-    /// Starts the threads, with the cache in `profile`.
+    /// Starts the threads, with the cache in `profile`. `tiles` are the colors
+    /// icons sit on, so each appearance gets an icon that reads.
     #[must_use]
-    pub fn start(profile: &Path, deliver: Deliver) -> Self {
+    pub fn start(profile: &Path, tiles: Tiles, deliver: Deliver) -> Self {
         let cache = DiskCache::new(profile);
         let (lookups, lookup_rx) = mpsc::channel::<Job>();
         let (fetches, fetch_rx) = mpsc::channel::<Job>();
@@ -45,7 +47,7 @@ impl IconService {
         for n in 0..FETCHERS {
             let (cache, rx, deliver) = (cache.clone(), Arc::clone(&fetch_rx), Arc::clone(&deliver));
             spawn(&format!("tandem-favicon-fetch-{n}"), move || {
-                fetch_loop(&cache, &rx, &deliver);
+                fetch_loop(&cache, &rx, &tiles, &deliver);
             });
         }
         spawn("tandem-favicon-cache", move || {
@@ -99,7 +101,7 @@ fn lookup(cache: &DiskCache, mut job: Job, now: u64, deliver: &Deliver) -> Optio
     fetch.then_some(job)
 }
 
-fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, deliver: &Deliver) {
+fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, tiles: &Tiles, deliver: &Deliver) {
     let fetcher = match Fetcher::new() {
         Ok(f) => f,
         Err(error) => {
@@ -111,16 +113,16 @@ fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, deliver: &Deliver) {
         // Hold the lock only to take a job, so fetches run side by side.
         let job = rx.lock().unwrap_or_else(PoisonError::into_inner).recv();
         let Ok(job) = job else { return };
-        let outcome = fetcher.site_icon(&job.page);
+        let outcome = fetcher.site_icon(&job.page, tiles);
         let Some(entry) = next_entry(job.old.as_ref(), outcome, now()) else {
             continue;
         };
         if let Err(error) = cache.store(&job.key, &entry) {
             tracing::warn!(%error, key = %job.key, "could not cache a site icon");
         }
-        let old_icon = job.old.as_ref().and_then(|e| e.icon.as_deref());
+        let old_icon = job.old.as_ref().and_then(|e| e.icon.as_ref());
         if let Some(icon) = entry.icon
-            && old_icon != Some(&*icon)
+            && old_icon != Some(&icon)
         {
             deliver(job.key, icon);
         }
@@ -163,7 +165,12 @@ mod tests {
     fn a_fresh_icon_is_delivered_without_a_fetch() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let cache = DiskCache::new(dir.path());
-        let entry = next_entry(None, Outcome::Found(Arc::from(&b"png"[..])), 100).unwrap();
+        let entry = next_entry(
+            None,
+            Outcome::Found(SiteIcon::single(Arc::from(&b"png"[..]))),
+            100,
+        )
+        .unwrap();
         cache.store("k", &entry)?;
         let (deliver, seen) = recorder();
         assert!(lookup(&cache, job("k"), 200, &deliver).is_none());
@@ -175,7 +182,12 @@ mod tests {
     fn a_stale_icon_shows_and_is_fetched_again() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let cache = DiskCache::new(dir.path());
-        let entry = next_entry(None, Outcome::Found(Arc::from(&b"png"[..])), 100).unwrap();
+        let entry = next_entry(
+            None,
+            Outcome::Found(SiteIcon::single(Arc::from(&b"png"[..]))),
+            100,
+        )
+        .unwrap();
         cache.store("k", &entry)?;
         let (deliver, seen) = recorder();
         let again = lookup(&cache, job("k"), 100 + REFRESH_FOUND_SECS, &deliver);
@@ -192,9 +204,10 @@ mod tests {
         assert!(lookup(&cache, job("new"), 1, &deliver).is_some());
         let missing = Entry {
             meta: Meta {
-                version: 1,
+                version: 2,
                 fetched: 1,
                 found: false,
+                dark: false,
             },
             icon: None,
         };
@@ -208,7 +221,11 @@ mod tests {
     fn each_origin_is_asked_once() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let (deliver, _) = recorder();
-        let service = IconService::start(dir.path(), deliver);
+        let tiles = Tiles {
+            light: [240, 237, 229],
+            dark: [32, 31, 28],
+        };
+        let service = IconService::start(dir.path(), tiles, deliver);
         // Already in the cache as missing, so no thread goes to the network.
         let missing = next_entry(None, Outcome::Missing, now()).unwrap();
         DiskCache::new(dir.path()).store("https_a.test", &missing)?;

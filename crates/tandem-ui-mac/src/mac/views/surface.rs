@@ -12,7 +12,7 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
 
 use crate::mac::style::{is_dark, resolved, srgb};
-use crate::tokens::{Color, HAIRLINE, shadow};
+use crate::tokens::{Color, HAIRLINE, TILE_REST, shadow};
 
 /// What a [`Surface`] paints. Every fill is a brand token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,9 +90,6 @@ pub(crate) enum Fill {
 /// Opacity of `wash` on a row the pointer is over but that is not selected,
 /// so hover reads lighter than selection.
 const HOVER_WASH: f64 = 0.6;
-
-/// Opacity of `wash` on an Essentials tile at rest, `tile-rest` in the brand guide.
-const TILE_REST: f64 = 0.5;
 
 /// Width of the ring in the brand mark.
 const MARK_RING: f64 = 1.5;
