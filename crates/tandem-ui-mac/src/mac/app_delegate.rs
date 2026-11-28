@@ -4,7 +4,7 @@
 //! When tandem is the default browser, macOS sends links clicked elsewhere to
 //! `application:openURLs:`. HTML files opened from Finder arrive the same way as
 //! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
-//! chain, which ends here.
+//! chain, which ends here, and so does Check for updates.
 //!
 //! tandem restores its own session, so AppKit neither saves nor restores window
 //! state. Its restoration ran at every launch before the first frame, and after a
@@ -13,9 +13,9 @@
 use std::cell::RefCell;
 
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSApplication, NSApplicationDelegate};
+use objc2::runtime::{AnyObject, Bool, NSObjectProtocol, ProtocolObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{NSApplication, NSApplicationDelegate, NSMenuItem};
 use objc2_foundation::{NSArray, NSCoder, NSObject, NSURL};
 
 /// What the app does when macOS or the menu bar asks.
@@ -51,6 +51,22 @@ define_class!(
         #[unsafe(method(showWelcome:))]
         fn show_welcome(&self, _sender: Option<&AnyObject>) {
             (self.ivars().hooks.show_welcome)();
+        }
+
+        #[unsafe(method(checkForUpdates:))]
+        fn check_for_updates(&self, _sender: Option<&AnyObject>) {
+            super::updater::check_for_updates();
+        }
+
+        /// Hides Check for updates in builds that cannot update, such as dev builds.
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> Bool {
+            if item.action() == Some(sel!(checkForUpdates:)) {
+                let available = super::updater::updates_available();
+                item.setHidden(!available);
+                return Bool::new(available);
+            }
+            Bool::YES
         }
     }
 

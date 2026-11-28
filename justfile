@@ -114,6 +114,15 @@ bundle-shell *ARGS: seed
 dmg *ARGS: seed
     scripts/make-dmg-macos.sh {{ARGS}}
 
+# Build a signed, notarized release that updates itself, and its appcast. The human
+# runs it. Pass --unsigned to try updates on this Mac only. See docs/releasing.md.
+release VERSION *ARGS: seed
+    scripts/release-macos.sh {{VERSION}} {{ARGS}}
+
+# Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
+update-keys:
+    scripts/update-keys.sh
+
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
 # Builds the bundle only if it is missing, so it never replaces a running app.
 connect CLIENT:

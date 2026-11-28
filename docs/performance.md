@@ -48,7 +48,7 @@ Finer steps log at debug too, each with its own length as `elapsed_us`. `launch 
 
 `launch restore` is not from process start. It is how long rebuilding the saved session took: reading the session file, rebuilding spaces and tabs in the model, and building the first window with its sidebar. It carries `tabs`, Essentials and pinned tabs included, and `spaces`. A fresh profile has no session and logs no `launch restore`.
 
-When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `first_page_failed`, `tabs`, `spaces` and `slow`. With `first_page_failed=true`, `first_commit_us` is when the load failed. Its `elapsed_us` is the latest phase. Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
+When the launch is done, one `what=launch` line logs at info as `launch done`, so it shows without the debug filter. It has every phase above as `cef_us`, `window_us`, `first_commit_us`, `mcp_us` and `restore_us`, plus `first_page_failed`, `tabs`, `spaces` and `slow`. With `first_page_failed=true`, `first_commit_us` is when the load failed. Its `elapsed_us` is the latest phase. The same summary goes out as the `app_launched` telemetry event, in milliseconds, while usage telemetry is on. See [telemetry](telemetry.md). Done means Chromium is ready, the window is on screen, the active tab has committed, and the MCP server is listening or has failed. With no tab open, as on a fresh profile, it does not wait for a page.
 
 The budget is 1 s to the first window. Over it, `launch window` also logs at info as `slow launch`, with `budget_us`.
 
@@ -241,7 +241,7 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 
 - The time before `main` alternated between about 11 ms and 420 ms. It was macOS checking the executable again, after a cache miss in `syspolicyd`.
 - Chromium's `MacAppCodeSignClone` caused the miss. At each launch it hard links the main executable into `$TMPDIR/../X/com.tandem.shell.code_sign_clone/`, and removes the link on a clean quit. One run left the executable with 11 links. Any change to the link count changes the file's metadata, and the next exec pays the check. Reproduced without a window: adding or removing one hard link made the next exec take 428 to 434 ms before `main`, every time.
-- The clone exists so an update that swaps the bundle in place cannot break a running browser. tandem has no such updater, so it is now off. See [ADR 0023](adr/0023-launch-without-system-extras.md). Off, the link count stayed put and every warm run spent about 11 ms before `main`.
+- The clone exists so an update that swaps the bundle while the browser runs cannot break it. Sparkle installs only after tandem quits, so the clone is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md). Off, the link count stayed put and every warm run spent about 11 ms before `main`.
 
 #### CEF start-up
 
@@ -252,7 +252,7 @@ Where a warm launch goes now, in medians: 11 ms before `main`, 15 ms to load the
 
 #### Before the first frame
 
-- AppKit's window restoration ran in `finishLaunching`, before the first frame, every launch. tandem's windows have no restoration class, so it rebuilt nothing. After a run that did not quit cleanly it showed a modal "reopen windows?" alert, which held the launch until answered. It is now off. See [ADR 0023](adr/0023-launch-without-system-extras.md).
+- AppKit's window restoration ran in `finishLaunching`, before the first frame, every launch. tandem's windows have no restoration class, so it rebuilt nothing. After a run that did not quit cleanly it showed a modal "reopen windows?" alert, which held the launch until answered. It is now off. See [ADR 0024](adr/0024-launch-without-system-extras.md).
 - With restoration gone, Chromium's first tasks ran before the run loop's first idle pass, which is when AppKit draws. The window showed later: 318 to 370 ms. The ready hook now draws the window and flushes it to the window server before the run loop starts (`BrowserChrome::draw_now`, `startup first draw`, about 19 ms). That brought it to 250 to 287 ms.
 - The menu bar is installed after that draw.
 - Every other startup step is small: cookies, agents, the memory logger, prompts, passkeys, the session file, history and settings are each under 2 ms. Imports, the session writer and the history writer already run on threads of their own. Nothing was worth deferring.

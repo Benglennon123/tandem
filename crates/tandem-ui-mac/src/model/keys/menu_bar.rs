@@ -21,6 +21,9 @@ impl Modifiers {
 pub enum SystemAction {
     /// Open settings. The app delegate answers it.
     Settings,
+    /// Check for a new version now. The app delegate answers it, and hides it in
+    /// builds that cannot update.
+    CheckForUpdates,
     /// Show the welcome window again.
     Welcome,
     /// Hide the app.
@@ -139,6 +142,7 @@ pub fn menu_bar() -> Vec<BarMenu> {
 
     let app = vec![
         system(S::Settings, "Settings\u{2026}", ",", M::CMD),
+        system(S::CheckForUpdates, "Check for updates\u{2026}", "", M::NONE),
         system(S::Welcome, "Welcome to tandem", "", M::NONE),
         BarEntry::Separator,
         system(S::Hide, "Hide tandem", "h", M::CMD),
