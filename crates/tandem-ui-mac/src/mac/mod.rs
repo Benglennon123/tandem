@@ -99,6 +99,17 @@ impl BrowserChrome {
         }
     }
 
+    /// Draws the window and hands its first frame to the window server now,
+    /// instead of when the run loop next goes idle. At launch the window is built
+    /// before the run loop starts, and Chromium's first tasks would otherwise run
+    /// before it draws. Call after [`BrowserChrome::show`].
+    pub fn draw_now(&self) {
+        if let Some(window) = self.window() {
+            window.displayIfNeeded();
+            objc2_quartz_core::CATransaction::flush();
+        }
+    }
+
     /// Shows the window and makes it key.
     pub fn show(&self) {
         if let Some(window) = self.window() {

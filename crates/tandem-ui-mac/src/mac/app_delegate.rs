@@ -1,9 +1,14 @@
-//! The application delegate: URLs from other apps and the Settings menu item.
+//! The application delegate: URLs from other apps, the Settings menu item, and
+//! turning off AppKit's window restoration.
 //!
 //! When tandem is the default browser, macOS sends links clicked elsewhere to
 //! `application:openURLs:`. HTML files opened from Finder arrive the same way as
 //! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
 //! chain, which ends here.
+//!
+//! tandem restores its own session, so AppKit neither saves nor restores window
+//! state. Its restoration ran at every launch before the first frame, and after a
+//! crash it asked whether to reopen windows it could not reopen.
 
 use std::cell::RefCell;
 
@@ -11,7 +16,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{NSApplication, NSApplicationDelegate};
-use objc2_foundation::{NSArray, NSObject, NSURL};
+use objc2_foundation::{NSArray, NSCoder, NSObject, NSURL};
 
 /// What the app does when macOS or the menu bar asks.
 pub struct AppHooks {
@@ -52,6 +57,21 @@ define_class!(
     unsafe impl NSObjectProtocol for AppDelegate {}
 
     unsafe impl NSApplicationDelegate for AppDelegate {
+        #[unsafe(method(applicationSupportsSecureRestorableState:))]
+        fn supports_secure_restorable_state(&self, _application: &NSApplication) -> bool {
+            true
+        }
+
+        #[unsafe(method(application:shouldSaveSecureApplicationState:))]
+        fn should_save_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
+            false
+        }
+
+        #[unsafe(method(application:shouldRestoreSecureApplicationState:))]
+        fn should_restore_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
+            false
+        }
+
         #[unsafe(method(application:openURLs:))]
         fn open_urls(&self, _application: &NSApplication, urls: &NSArray<NSURL>) {
             let urls: Vec<String> = urls
