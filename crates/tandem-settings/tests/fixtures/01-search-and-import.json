@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "search": {
+    "engine": {
+      "kind": "custom",
+      "template": "https://search.test/?q=%s"
+    }
+  },
+  "import": {
+    "safari": {
+      "at_unix": 1795564800,
+      "bookmarks": 12,
+      "history": 340
+    },
+    "chrome": null
+  }
+}

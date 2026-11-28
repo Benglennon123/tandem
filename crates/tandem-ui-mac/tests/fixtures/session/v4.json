@@ -1,0 +1,99 @@
+{
+  "version": 4,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://trip.test/flights",
+          "title": "Flights",
+          "pinned_url": "https://trip.test/flights",
+          "folder": 0
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        }
+      ],
+      "active": 1,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      },
+      "folders": [
+        {
+          "name": "Trip",
+          "collapsed": false
+        }
+      ]
+    },
+    {
+      "name": "Work",
+      "pinned": [
+        {
+          "url": "https://work.test/board",
+          "title": "Board",
+          "pinned_url": "https://work.test/board"
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://work.test/ticket/7",
+          "title": "Ticket"
+        }
+      ],
+      "active": 1,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": true
+      },
+      "profile": "6f0c2f3e-5a1b-4c8d-9e7f-0a1b2c3d4e5f"
+    },
+    {
+      "name": "Side project",
+      "pinned": [],
+      "tabs": [
+        {
+          "url": "https://side.test/",
+          "title": "Side"
+        }
+      ],
+      "active": 0,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      },
+      "profile": "1d2e3f40-5162-4738-8495-a6b7c8d9e0f1"
+    }
+  ],
+  "essentials": [
+    {
+      "url": "https://mail.test/",
+      "title": "Mail",
+      "pinned_url": "https://mail.test/"
+    }
+  ],
+  "profiles": [
+    {
+      "session": "6f0c2f3e-5a1b-4c8d-9e7f-0a1b2c3d4e5f",
+      "name": "Work"
+    },
+    {
+      "session": "1d2e3f40-5162-4738-8495-a6b7c8d9e0f1",
+      "name": "Side project"
+    }
+  ],
+  "active_space": 2,
+  "sidebar": {
+    "compact": false,
+    "width": 260.0
+  },
+  "typed": [
+    "https://side.test/"
+  ]
+}

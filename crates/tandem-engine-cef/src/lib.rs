@@ -40,6 +40,7 @@ pub mod embed;
 pub(crate) mod favicon;
 pub(crate) mod file_name;
 pub(crate) mod hang_watch;
+pub mod live;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
 pub(crate) mod media;
