@@ -28,7 +28,8 @@ pub(super) struct Ui {
     pub(super) pages: HashMap<SpaceId, PageViews>,
     pub(super) tools: Vec<(ToolbarButton, ToolViews)>,
     pub(super) address: AddressViews,
-    pub(super) brand: Retained<Surface>,
+    /// Holds "Private" after the gear in a private window. Empty otherwise.
+    pub(super) bar_tag: Retained<Surface>,
     /// The "+" at the right of the bottom bar that makes a new space.
     pub(super) new_space: Retained<Surface>,
     /// The gear at the left of the bottom bar that opens settings.
@@ -62,30 +63,11 @@ fn build_bar_button(
     button
 }
 
-/// The tandem brand: two overlapping circles, one solid and one open, then the wordmark.
-pub(super) fn build_brand(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
-    let brand = Surface::new(mtm, Fill::Clear, 0.0);
-    // The mark is drawn in ink, never the accent: you solid, your agent open.
-    let size = space::S12;
-    let y = space::S4;
-    let ring = Surface::new(mtm, Fill::Mark { solid: false }, size / 2.0);
-    ring.setFrame(ns_rect(Rect::new(space::S8, y, size, size)));
-    let dot = Surface::new(mtm, Fill::Mark { solid: true }, size / 2.0);
-    dot.setFrame(ns_rect(Rect::new(0.0, y, size, size)));
-    brand.addSubview(&ring);
-    brand.addSubview(&dot);
-    let style = TypeStyle {
-        weight: Weight::Medium,
-        ..text::BODY
-    };
-    let word = label(mtm, "tandem", style, Face::Ui, Color::Ink);
-    // Clear space of at least half the mark's height between mark and wordmark.
-    let word_x = space::S8 + size + space::S8;
-    place_label(&word, word_x, 64.0, 20.0);
-    brand.addSubview(&word);
-    brand.setToolTip(Some(&NSString::from_str("tandem")));
-    parent.addSubview(&brand);
-    brand
+/// The empty slot after the gear in the bottom bar. A private window puts "Private" in it.
+fn build_bar_tag(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
+    let tag = Surface::new(mtm, Fill::Clear, 0.0);
+    parent.addSubview(&tag);
+    tag
 }
 
 pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> Ui {
@@ -186,7 +168,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     sidebar.addSubview(&drop_line);
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
-    let brand = build_brand(mtm, &sidebar);
+    let bar_tag = build_bar_tag(mtm, &sidebar);
     let new_space = build_bar_button(mtm, &sidebar, "plus", "New space");
     let settings = build_bar_button(mtm, &sidebar, "gearshape", "Settings  \u{2318},");
     let strip = strip::build_strip(mtm, &sidebar);
@@ -223,7 +205,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         pages: HashMap::new(),
         tools,
         address,
-        brand,
+        bar_tag,
         new_space,
         settings,
         pill,
