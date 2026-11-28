@@ -1,0 +1,77 @@
+---
+// Memory next to other browsers, from `just mem-bench`. Run `pnpm bench:import` to update it.
+// Renders nothing until src/data/membench.json exists, so the site never shows made-up numbers.
+const repo = 'https://github.com/Benglennon123/tandem';
+const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
+
+type Row = { browser: string; version: string; runs: number; settledMb: number; minMb: number; maxMb: number; peakMb: number; renderers: number };
+type Bench = { date: string; machine: { model: string; chip: string; memory_gb: number; macos: string }; pages: number; settleSecs: number; browsers: Row[] };
+
+const bench = found[0] as Bench | undefined;
+const names: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen' };
+const label = (b: string) => names[b.toLowerCase()] ?? b;
+
+const rows = bench ? [...bench.browsers].sort((a, b) => a.settledMb - b.settledMb) : [];
+const ours = rows.find((r) => r.browser === 'tandem');
+const max = Math.max(...rows.map((r) => r.maxMb), 1);
+const others = rows.filter((r) => r !== ours);
+const heaviest = others.length ? others.reduce((a, b) => (b.settledMb > a.settledMb ? b : a)) : undefined;
+const less = ours && heaviest && heaviest.settledMb > ours.settledMb
+  ? Math.round((1 - ours.settledMb / heaviest.settledMb) * 100)
+  : 0;
+const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+const month = bench ? new Date(`${bench.date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+---
+{bench && ours && (
+<section id="performance">
+  <div class="wrap">
+    <p class="eyebrow">Performance</p>
+    <h2>{less > 0 ? `${less}% less memory than ${label(heaviest!.browser)}.` : 'Measured next to the browsers you know.'}</h2>
+    <p class="intro">The same {bench.pages} live sites, one tab each, opened on a fresh profile in every browser. Each tab is shown in turn, then the whole process tree is measured once it settles. Lower is better.</p>
+
+    <div class="chart" role="table" aria-label="Memory with every tab open">
+      {rows.map((r) => (
+        <div class={`row${r === ours ? ' us' : ''}`} role="row">
+          <span class="name" role="rowheader">{label(r.browser)}</span>
+          <span class="track" role="cell" aria-label={`${gb(r.settledMb)}, from ${gb(r.minMb)} to ${gb(r.maxMb)}`}>
+            <span class="bar" style={`width: ${(r.settledMb / max) * 100}%`}></span>
+            <span class="range" style={`left: ${(r.minMb / max) * 100}%; width: ${((r.maxMb - r.minMb) / max) * 100}%`}></span>
+          </span>
+          <span class="value" role="cell">{gb(r.settledMb)}</span>
+        </div>
+      ))}
+    </div>
+    <p class="fine">Median of {ours.runs} runs each, with the line showing the lowest and highest run. {rows.map((r) => `${label(r.browser)} ${r.version}`).join(', ')}. {bench.machine.model}, {bench.machine.chip}, {bench.machine.memory_gb} GB, macOS {bench.machine.macos}, {month}. Physical footprint, as Activity Monitor shows it.</p>
+
+    <div class="card yours">
+      <h3>Run it yourself</h3>
+      <p>The benchmark is in the repo. It uses a fresh profile for every browser and never touches the ones you use.</p>
+      <pre><code>just bundle-shell --release
+just mem-bench --browser tandem --browser chrome</code></pre>
+      <p><a href={repo}>tandem on GitHub</a></p>
+    </div>
+  </div>
+</section>
+)}
+
+<style>
+  .chart { display: grid; gap: 14px; margin: 0 0 16px; }
+  .row { display: grid; grid-template-columns: 96px 1fr 72px; gap: 16px; align-items: center; color: var(--ink-2); }
+  .row.us { color: var(--ink); }
+  .name { font-size: 15px; font-weight: 500; }
+  .track { position: relative; height: 28px; }
+  .bar { position: absolute; inset: 0 auto 0 0; border-radius: var(--r-control); background: var(--wash); }
+  .row.us .bar { background: var(--ink); }
+  .range { position: absolute; top: 50%; height: 1px; background: var(--ink-3); }
+  .row.us .range { background: var(--paper); }
+  .value { font: 500 14px/1 var(--mono); text-align: right; }
+  .fine { max-width: 620px; margin: 0 0 48px; }
+  .yours { max-width: 620px; }
+  .yours p + pre, pre + p { margin-top: 16px; }
+  pre { margin: 0; padding: 14px 16px; border-radius: var(--r-control); background: var(--wash); overflow-x: auto; }
+  code { font: 400 13px/1.6 var(--mono); color: var(--ink); }
+  .yours a { color: var(--ink); }
+  @media (max-width: 640px) {
+    .row { grid-template-columns: 72px 1fr 64px; gap: 12px; }
+  }
+</style>

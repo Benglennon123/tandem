@@ -6,9 +6,14 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space` or `agent`. `--dark` and `--light` force an appearance.
+//! `command`, `edit`, `space`, `agent` or `site`, the website's hero. `--icons <dir>`
+//! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
 //! `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
+
+#[cfg(target_os = "macos")]
+#[path = "support/site_demo.rs"]
+mod site_demo;
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
@@ -53,7 +58,16 @@ fn main() -> anyhow::Result<()> {
         NSApplicationActivationPolicy::Regular
     });
 
-    let mut browser = demo_browser().context("could not build the demo tabs")?;
+    let icons = args
+        .iter()
+        .position(|a| a == "--icons")
+        .and_then(|i| args.get(i + 1))
+        .map(std::path::PathBuf::from);
+    let mut browser = if demo.as_deref() == Some("site") {
+        site_demo::browser(icons.as_deref()).context("could not build the site tabs")?
+    } else {
+        demo_browser().context("could not build the demo tabs")?
+    };
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -81,7 +95,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent") => {}
+        Some("agent" | "site") => {}
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }

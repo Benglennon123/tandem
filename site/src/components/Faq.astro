@@ -1,7 +1,7 @@
 ---
 // Common questions. Native <details>, so it needs no script.
 const items = [
-  ['Will my sites work?', 'Yes. The tabs you see run Chromium, the same engine as Chrome, Arc and Edge. Agent work in the background uses a lighter engine and moves to Chromium when a page needs it.'],
+  ['Will my sites work?', 'Almost all of them. The tabs you see run Chromium, the same engine as Chrome, Arc and Edge. The exception for now is DRM video, so Netflix and Spotify’s web player won’t play yet.'],
   ['Which agents can use it?', 'Anything that speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and it prints a config for anything else.'],
   ["Can an agent do something I didn't want?", 'Agents only work in their own tabs. Permission prompts and dialogs always come to you, with a line saying which agent asked. You can take over any tab at any moment, and every action is logged.'],
   ['Where does my data go?', 'It stays on your Mac. History, cookies and settings live in your profile. Agents connect over a local socket, not the network.'],
@@ -10,15 +10,23 @@ const items = [
 ---
 <section id="faq">
   <div class="wrap">
-    <p class="eyebrow">Questions</p>
-    <h2>Good questions.</h2>
-    {items.map(([q, a]) => (
-      <details><summary>{q}</summary><p>{a}</p></details>
-    ))}
+    <div class="faq">
+      <div>
+        <p class="eyebrow">Questions</p>
+        <h2>Good questions.</h2>
+      </div>
+      <div>
+        {items.map(([q, a]) => (
+          <details><summary>{q}</summary><p>{a}</p></details>
+        ))}
+      </div>
+    </div>
   </div>
 </section>
 
 <style>
+  .faq { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; }
+  @media (max-width: 860px) { .faq { grid-template-columns: 1fr; gap: 16px; } }
   details { border-top: 1px solid var(--rule); padding: 20px 0; }
   details:last-child { border-bottom: 1px solid var(--rule); }
   summary {

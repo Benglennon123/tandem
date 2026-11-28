@@ -1,17 +1,22 @@
 ---
-// The last call to download.
+// The last call to download, in one sheet.
+import Mark from './Mark.astro';
 ---
 <section id="download" class="closing">
   <div class="wrap">
-    <h2>Make room for your agents.</h2>
-    <p class="intro">Keep browsing the way you do. Let your agents ride along.</p>
-    <div class="actions"><a class="button" href="/download">Download for Mac</a></div>
-    <p class="fine">For macOS.</p>
+    <div class="card end">
+      <Mark size={40} />
+      <h2>Try it as your browser for a week.</h2>
+      <p class="intro">Bring your tabs and history across in a minute. Your agents can come too.</p>
+      <div class="actions"><a class="button" href="/download">Download for Mac</a></div>
+      <p class="fine">For macOS.</p>
+    </div>
   </div>
 </section>
 
 <style>
-  .closing { text-align: center; }
+  .end { padding: 64px 24px; text-align: center; }
+  .end :global(svg) { margin-bottom: 24px; }
   h2, .intro { margin-left: auto; margin-right: auto; }
   .intro { margin-bottom: 32px; }
 </style>
