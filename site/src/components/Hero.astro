@@ -1,0 +1,25 @@
+---
+// The headline, the pitch and a drawing of the window with an agent at work.
+import BrowserWindow from './BrowserWindow.astro';
+---
+<div class="wrap hero">
+  <h1>Your browser, with your agents riding along.</h1>
+  <p class="lede">tandem is a calm Mac browser you share with your agents. You browse in your tabs. They work in theirs, right beside you, already logged in. Watch them, or take over at any moment.</p>
+  <div class="actions">
+    <a class="button" href="/download">Download for Mac</a>
+    <a class="button quiet" href="#how">See how it works</a>
+  </div>
+  <p class="fine">For macOS. Works with Claude Code, Codex, Cursor and any MCP client.</p>
+  <BrowserWindow />
+</div>
+
+<style>
+  .hero { padding: 72px 0 48px; text-align: center; }
+  h1 {
+    margin: 0 auto;
+    max-width: 17ch;
+    font: 400 clamp(44px, 7vw, 76px)/1.05 var(--serif);
+    letter-spacing: -0.01em;
+  }
+  .lede { max-width: 560px; margin: 24px auto 32px; color: var(--ink-2); font-size: 19px; }
+</style>
