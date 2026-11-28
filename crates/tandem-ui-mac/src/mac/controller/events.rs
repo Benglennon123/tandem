@@ -10,6 +10,8 @@ impl State {
                 self.render(0.0);
                 true
             }
+            // The welcome covers the window. The sidebar waits for it.
+            (Source::Root, ViewEvent::Pointer { .. }) if self.welcome_open() => true,
             (Source::Root, ViewEvent::Pointer { kind, x, .. }) => {
                 let changed = match kind {
                     Pointer::Moved => self.sidebar.pointer_moved(x),
