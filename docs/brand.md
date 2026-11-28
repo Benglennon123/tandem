@@ -43,6 +43,10 @@ The app icon is the mark on a flat tile, with no gradient or accent. In light mo
 
 The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it in Icon Composer, or edit `icon.json` and `Assets/mark.svg` by hand. `just bundle-shell` compiles it with `actool`, which needs Xcode.
 
+A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar, on a `wash` tile. The bar is the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
+
+The disk image opens on a sheet of `paper`. The app and Applications each sit in a `rule` hairline circle, echoing the mark, with an `ink-2` hairline arrow between them. One line in the serif, "Drag tandem to Applications", sits below in `ink-2`, and the version in mono `ink-3` sits in the corner. `scripts/dmg/background.swift` draws it.
+
 ## Color
 
 The palette is warm paper and ink, plus one accent. Values are hex, sRGB.

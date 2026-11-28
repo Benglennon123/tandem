@@ -3,10 +3,11 @@
 //! The `cef` build reads a right click into a [`MenuContext`], lays it out with
 //! [`menu_items`] and shows the result as a native `NSMenu`. Keeping the layout
 //! here means it is tested without Chromium.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 /// Something the context menu can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuAction {
+pub(crate) enum MenuAction {
     /// Open the link under the pointer in a new tab.
     OpenLinkInNewTab,
     /// Copy the link's URL.
@@ -35,7 +36,7 @@ pub enum MenuAction {
 
 /// One row of the context menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MenuEntry {
+pub(crate) enum MenuEntry {
     /// A command.
     Item {
         /// What it does.
@@ -51,7 +52,7 @@ pub enum MenuEntry {
 
 /// What was under the pointer at the right click.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct MenuContext {
+pub(crate) struct MenuContext {
     /// The link's URL, if the click was on a link.
     pub link: Option<String>,
     /// The image's URL, if the click was on an image.
@@ -77,7 +78,7 @@ const QUOTE_CHARS: usize = 24;
 
 /// The search item's title, quoting the selection and shortening it if long.
 #[must_use]
-pub fn search_title(selection: &str) -> String {
+pub(crate) fn search_title(selection: &str) -> String {
     let flat = selection.split_whitespace().collect::<Vec<_>>().join(" ");
     let quoted = if flat.chars().count() > QUOTE_CHARS {
         let cut: String = flat.chars().take(QUOTE_CHARS).collect();
@@ -101,7 +102,7 @@ fn item(action: MenuAction, title: &str, enabled: bool) -> MenuEntry {
 /// Lays out the menu for a right click. Groups are separated, and the menu
 /// always ends with Inspect element.
 #[must_use]
-pub fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
+pub(crate) fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
     use MenuAction as A;
     let mut groups: Vec<Vec<MenuEntry>> = Vec::new();
     if ctx.link.is_some() {
