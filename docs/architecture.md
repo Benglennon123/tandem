@@ -248,7 +248,7 @@ A human tab off screen for 30 minutes gives its Chromium browser back. Its row k
 A tab's browser is made asynchronously. The tab gets its page view at once and the browser arrives a moment later. Commands sent in between wait and run on arrival. See [ADR 0014](adr/0014-browsers-arrive-after-their-tab.md).
 
 - `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
-- The shell checks every window once a minute.
+- The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](performance.md#live-counts).
 - `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
 
 ## Windows
