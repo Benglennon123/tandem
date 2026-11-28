@@ -60,6 +60,7 @@ pub mod private;
 pub mod profile;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod prompts;
+pub(crate) mod quit;
 pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;

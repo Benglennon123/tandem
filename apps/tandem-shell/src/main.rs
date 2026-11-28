@@ -121,6 +121,11 @@ fn run() -> anyhow::Result<()> {
 
     #[cfg(target_os = "macos")]
     chrome::flush_session();
+    #[cfg(target_os = "macos")]
+    tracing::info!(
+        elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+        "final session flush done"
+    );
 
     #[cfg(not(target_os = "macos"))]
     let url = match given {
@@ -148,7 +153,10 @@ fn run() -> anyhow::Result<()> {
 
     agents::cleanup(&socket);
     result.context("cef runtime failed")?;
-    tracing::info!("tandem-shell exited cleanly");
+    tracing::info!(
+        elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
+        "tandem-shell exited cleanly"
+    );
     Ok(())
 }
 

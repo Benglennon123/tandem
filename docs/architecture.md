@@ -75,6 +75,16 @@ We ship one app. See [ADR 0005](adr/0005-one-app-hosts-the-mcp-server.md).
 
 `tandem-mcp setup claude-code | claude-desktop | cursor | codex | print` points an agent tool at the bundled `tandem-mcp`. `just connect <client>` builds the bundle and runs it.
 
+## Quitting
+
+Cmd+Q sends `terminate:`, which `tandem-engine-cef::mac` turns into `page::close_all_browsers`. Only the first quit request does anything. Quitting must look immediate, so it runs the app's `runtime::on_quit` hooks before Chromium is asked for anything:
+
+1. Every window is ordered out and the app hides, so focus moves on at once.
+2. The session and history are written and waited for.
+3. Every browser window closes. That drops its pages and their views. An embedded page reports closed only once its view is freed.
+
+Then every browser is force closed, so no "Leave site?" prompt can wait on a window that is gone. The message loop ends when the last one reports closed, or after 1 second at most. `CefShutdown` runs out of sight, the session is flushed once more, and the process exits. Each step logs `elapsed_ms` since the quit began.
+
 ## Popups
 
 A page's `window.open` with window features opens a real CEF popup in a small native window above the opener. It keeps `window.opener`, so OAuth and payment popups can report back, and `window.close()` works. Links that ask for a new tab open as tabs. See [ADR 0006](adr/0006-script-popups-in-native-windows.md).
