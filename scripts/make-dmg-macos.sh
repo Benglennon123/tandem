@@ -11,6 +11,8 @@
 #   output-dir  where the image lands. Default target/bundle
 #
 # TANDEM_VERSION sets the version in Info.plist and the image name. Use digits and dots.
+# TANDEM_TELEMETRY_KEY is the PostHog project key a release sends usage and crash
+# reports with. Without it the build sends nothing. See docs/telemetry.md.
 set -euo pipefail
 
 profile=release
@@ -19,6 +21,9 @@ if [[ "${1:-}" == "--debug" ]]; then
   shift
 fi
 out_dir="${1:-target/bundle}"
+if [[ "$profile" == release && -z "${TANDEM_TELEMETRY_KEY:-}" ]]; then
+  echo "TANDEM_TELEMETRY_KEY is not set. This build will send no usage or crash reports." >&2
+fi
 
 version="${TANDEM_VERSION:-0.0.0}"
 # The commit keeps two images of the same version apart on disk.

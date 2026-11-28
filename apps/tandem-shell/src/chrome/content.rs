@@ -139,7 +139,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.open_tab(&chrome.search_url(&text));
                 }
                 PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
-                PageEvent::Crashed => problems::crashed(tab),
+                PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
+                PageEvent::Unresponsive => problems::unresponsive(tab),
+                PageEvent::Responsive => problems::responsive(tab),
                 PageEvent::LoadStarted => problems::load_started(tab),
                 PageEvent::Loading {
                     loading,
@@ -177,6 +179,58 @@ fn update_of(report: DownloadReport) -> DownloadUpdate {
     }
 }
 
+/// What it takes to give one tab a browser, kept so a hung tab can start over.
+struct PageStart {
+    pages: Pages,
+    view: Retained<NSView>,
+    tab: TabId,
+    private: Option<Rc<PrivateSession>>,
+    profile: Option<SessionId>,
+}
+
+impl PageStart {
+    /// Makes the tab's browser, loading `url`. Returns false if CEF refused.
+    fn start(&self, url: &str) -> bool {
+        let context = self.private.as_ref().map(|p| &p.context);
+        // The page starts on the sheet behind it, in the current appearance.
+        let background = page_background(&self.view);
+        let events = events_for(self.tab);
+        let made =
+            crate::profiles::create(&self.view, url, background, events, context, self.profile);
+        let Some(page) = made else {
+            tracing::error!(tab = %self.tab, "cef could not create a browser");
+            return false;
+        };
+        let id = self.tab;
+        page.with_live(move |live| {
+            page_tools::set_tools(id, live.tools());
+            problems::set_browser(id, live.clone());
+            passkeys::track(live.id(), id);
+        });
+        self.pages.borrow_mut().insert(id, page);
+        true
+    }
+
+    /// Replaces the tab's browser with a new one loading `url`. The old browser
+    /// closes, and with it the renderer it was stuck on. History starts over.
+    fn restart(&self, url: &str) {
+        let old = self.pages.borrow_mut().remove(&self.tab);
+        if let Some(old) = old {
+            old.discard();
+        }
+        if !self.start(url) {
+            return;
+        }
+        // The human just clicked in this tab, so it is on screen.
+        if let Some(page) = self.pages.borrow().get(&self.tab) {
+            page.with_live(|live| {
+                live.set_hidden(false);
+                live.focus();
+            });
+        }
+    }
+}
+
 impl ContentSource for CefContent {
     fn view_for_tab(
         &mut self,
@@ -193,23 +247,16 @@ impl ContentSource for CefContent {
             // Never fall back to the shared profile for a private tab.
             return view;
         }
-        let context = self.private.as_ref().map(|p| &p.context);
-        // The page starts on the sheet behind it, in the current appearance.
-        let background = page_background(&view);
-        let events = events_for(tab.id);
-        match crate::profiles::create(&view, url_of(tab), background, events, context, profile) {
-            Some(page) => {
-                page_tools::attach(tab.id, &view, mtm);
-                problems::attach(tab.id, &view);
-                let id = tab.id;
-                page.with_live(move |live| {
-                    page_tools::set_tools(id, live.tools());
-                    problems::set_browser(id, live.clone());
-                    passkeys::track(live.id(), id);
-                });
-                self.pages.borrow_mut().insert(tab.id, page);
-            }
-            None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
+        let start = PageStart {
+            pages: Rc::clone(&self.pages),
+            view: view.clone(),
+            tab: tab.id,
+            private: self.private.clone(),
+            profile,
+        };
+        if start.start(url_of(tab)) {
+            page_tools::attach(tab.id, &view, mtm);
+            problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
         }
         view
     }

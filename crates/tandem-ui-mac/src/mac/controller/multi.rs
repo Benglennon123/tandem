@@ -121,7 +121,7 @@ impl State {
     /// The page keeps running: nothing tells the content source it closed.
     pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
         let data = self.browser.detach(tab).ok()?;
-        let view = self.tab_views.remove(&tab);
+        let view = self.tab_views.release(tab);
         self.idle.forget(tab);
         if self.ui.mounted.as_ref().is_some_and(|(id, _)| *id == tab)
             && let Some((_, mounted)) = self.ui.mounted.take()
@@ -139,7 +139,7 @@ impl State {
     pub(crate) fn adopt_tab(&mut self, tab: Tab, view: Option<Retained<NSView>>) {
         let id = tab.id;
         if let Some(view) = view {
-            self.tab_views.insert(id, view);
+            self.tab_views.adopt(id, view);
         }
         self.browser.attach(tab);
         self.render(ROWS_DURATION);
@@ -152,7 +152,15 @@ impl State {
         for tab in tabs {
             self.content.tab_closed(tab);
         }
-        self.tab_views.clear();
+        let released = self.tab_views.release_all();
+        tracing::debug!(
+            target: "tandem::perf",
+            what = "page views",
+            released = released.len(),
+            live = crate::model::live_page_views(),
+            "window closed"
+        );
+        drop(released);
         // The closed window outlives this call, so take the page out of it. A page
         // only reports closed once its view is gone. See `EmbeddedBrowser`.
         if let Some((_, mounted)) = self.ui.mounted.take() {

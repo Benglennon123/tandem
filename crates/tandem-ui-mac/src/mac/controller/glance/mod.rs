@@ -8,13 +8,14 @@
 //!
 //! The preview's page is a real page with its own [`TabId`], asked from the content
 //! source like any tab's. Dismissing drops it. "Open as tab" moves the same view into
-//! the sidebar below the opener, so the page does not load again.
+//! the sidebar below the opener, so the page does not load again. The window's
+//! [`crate::model::PageViews`] holds the preview's page, so it is counted with the rest.
 
 mod card;
 mod keys;
 
 use objc2::MainThreadMarker;
-use objc2::rc::{Retained, Weak};
+use objc2::rc::Weak;
 use objc2_app_kit::NSView;
 use tandem_core::TabId;
 
@@ -28,8 +29,6 @@ use crate::model::layout::ChromeLayout;
 pub(super) struct GlanceCard {
     pub(super) glances: Glances,
     card: card::Card,
-    /// The preview's page view, while one is shown.
-    page: Option<(TabId, Retained<NSView>)>,
     controller: Weak<ChromeController>,
     /// Watches Escape and Command-Return while a Glance is open.
     keys: Option<keys::KeyMonitor>,
@@ -46,7 +45,6 @@ impl GlanceCard {
         Self {
             glances: Glances::default(),
             card: card::Card::new(mtm, controller, root, above),
-            page: None,
             controller: Weak::from(controller),
             keys: None,
         }
@@ -86,13 +84,13 @@ impl State {
             return;
         };
         let id = promotion.tab.id;
-        if let Some((tab, view)) = self.glance.page.take() {
-            view.removeFromSuperview();
-            if tab == id {
-                self.tab_views.insert(id, view);
-            } else {
+        match self.tab_views.promote_glance(id) {
+            Some(Ok(view)) => view.removeFromSuperview(),
+            Some(Err((tab, view))) => {
+                view.removeFromSuperview();
                 self.content.tab_closed(tab);
             }
+            None => {}
         }
         self.browser.insert_below(promotion.tab, promotion.opener);
         self.history_url_committed(id);
@@ -141,14 +139,16 @@ impl State {
             .layout(chrome.content, chrome.content_radius, card);
         self.glance.card.set_header(&glance.host(), &glance.title());
 
-        if self.glance.page.as_ref().map(|p| p.0) != Some(glance.tab.id) {
+        if self.tab_views.glance() != Some(glance.tab.id) {
             let mtm = self.mtm;
             let profile = self.browser.profile_of(glance.tab.id);
             let view = self.content.view_for_tab(&glance.tab, profile, mtm);
             view.setFrame(self.glance.card.page.bounds());
             view.setAutoresizingMask(fill_mask());
             self.glance.card.page.addSubview(&view);
-            self.glance.page = Some((glance.tab.id, view));
+            if let Some((_, old)) = self.tab_views.show_glance(glance.tab.id, view) {
+                old.removeFromSuperview();
+            }
             self.content.tab_shown(glance.tab.id);
             tracing::debug!(tab = %glance.tab.id, host = %glance.host(), "glance shown");
         }
@@ -183,9 +183,8 @@ impl State {
 
     /// Removes the Glance page view for `tab` and tells the content source.
     fn drop_glance_page(&mut self, tab: TabId) {
-        if let Some((shown, view)) = self.glance.page.take_if(|p| p.0 == tab) {
+        if let Some(view) = self.tab_views.release_glance(tab) {
             view.removeFromSuperview();
-            debug_assert_eq!(shown, tab);
         }
         self.content.tab_closed(tab);
     }
