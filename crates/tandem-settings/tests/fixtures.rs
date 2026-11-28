@@ -9,6 +9,7 @@
 //! - `03`: adds appearance, with the old `paper` and `ink` theme names, and
 //!   auto-archive.
 //! - `04`: imports from every browser and `add_to_sidebar`.
+//! - `05`: adds telemetry, with usage turned off.
 //!
 //! A new section or version adds a fixture here.
 
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 
 use tandem_settings::{
     AgentAccent, AgentActivity, AutoArchive, Density, FILE_NAME, SearchEngine, Settings,
-    SettingsStore, SidebarSide, Theme, VERSION,
+    SettingsStore, SidebarSide, TelemetrySettings, Theme, VERSION,
 };
 
 fn fixtures() -> PathBuf {
@@ -60,6 +61,7 @@ fn every_fixture_is_tested() {
             "02-tabs-suggestions-welcome.json",
             "03-appearance-paper-and-ink.json",
             "04-all-browsers-imported.json",
+            "05-telemetry-usage-off.json",
         ]
     );
 }
@@ -139,5 +141,17 @@ fn every_browser_import_is_kept() {
     assert_eq!(s.appearance.accent, AgentAccent::Plum);
     assert!(s.appearance.paper_grain);
     assert!(!s.welcome.shown);
+    // Files from before telemetry get its defaults: both switches on.
+    assert_eq!(s.telemetry, TelemetrySettings::default());
+    assert_eq!(resave(dir.path(), &mut store), s);
+}
+
+#[test]
+fn telemetry_switches_are_kept() {
+    let (dir, mut store) = open("05-telemetry-usage-off.json");
+    let s = store.get().clone();
+    assert!(!s.telemetry.usage);
+    assert!(s.telemetry.crash_reports);
+    assert!(s.welcome.shown);
     assert_eq!(resave(dir.path(), &mut store), s);
 }

@@ -5,6 +5,7 @@
 //! carry a command as an integer tag.
 
 mod command;
+mod command_name;
 mod menu_bar;
 
 pub use self::command::Command;

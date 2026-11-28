@@ -80,7 +80,9 @@ impl WelcomeStep {
     pub fn subtitle(self) -> &'static str {
         match self {
             Self::Hello => {
-                "Your browser, with your agents riding along. A few quick choices and you are set."
+                "Your browser, with your agents riding along. A few quick choices and you are set. \
+                 tandem shares anonymous usage and crash reports to get better. \
+                 Turn either off below."
             }
             Self::Import => "Your folders land in the sidebar and your sites in the command bar.",
             Self::Essentials => {
@@ -282,6 +284,8 @@ mod tests {
             }
         }
         assert!(WelcomeStep::Hello.title().contains("tandem"));
+        // Telemetry is on by default, so the first screen says so and where to stop it.
+        assert!(WelcomeStep::Hello.subtitle().contains("crash reports"));
         assert!(!SKIP_LABEL.contains('!'));
     }
 
