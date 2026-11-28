@@ -64,6 +64,8 @@ This builds a release app and writes `target/bundle/tandem-<version>-<commit>.dm
 
 `TANDEM_VERSION=1.2.3 just dmg` stamps a version into Info.plist and the image name. The default is 0.0.0, and the commit is always part of the file name.
 
+Set `TANDEM_TELEMETRY_KEY` to the PostHog project key for a release that sends usage and crash reports. Without it the app sends nothing. See [telemetry](telemetry.md).
+
 The app has an ad hoc signature, not a Developer ID. On a Mac that downloaded the image, the first open is blocked: open System Settings, Privacy & Security, and choose Open Anyway. A copy carried over on a disk or by `scp` opens normally.
 
 The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it needs the network and `python3`. The app is bundled into `target/bundle/dmg-app`, so a dev build running from `target/bundle` is left alone.
@@ -72,7 +74,7 @@ The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it
 
 A build that updates itself, signed and notarized, comes from `just release`. See [releasing](releasing.md).
 
-The main app's Info.plist carries a usage string for each device a site can ask for: Bluetooth, camera, microphone, audio capture and location. macOS kills an app that reaches one of these without its string, so a new device permission needs a key in `scripts/bundle-shell-macos.sh`. Check the built app with `/usr/libexec/PlistBuddy -c Print target/bundle/dmg-app/tandem-shell.app/Contents/Info.plist`.
+The main app's Info.plist carries a usage string for each device a site can ask for: Bluetooth, camera, microphone, audio capture, location, local network and passkeys. macOS kills an app that reaches one of these without its string. The template is `apps/tandem-shell/bundle/Info.plist`, with the signing entitlements beside it. A new device permission needs a key there and in the `REQUIRED` list in `apps/tandem-shell/tests/bundle_plist.rs`, which fails `cargo test` when a key or its copy is missing. Check the built app with `/usr/libexec/PlistBuddy -c Print target/bundle/dmg-app/tandem-shell.app/Contents/Info.plist`.
 
 ## Connect an agent
 

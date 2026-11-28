@@ -26,6 +26,7 @@ tandem-import = { path = "crates/tandem-import" }
 tandem-history = { path = "crates/tandem-history" }
 tandem-passkeys = { path = "crates/tandem-passkeys" }
 tandem-favicons = { path = "crates/tandem-favicons" }
+tandem-telemetry = { path = "crates/tandem-telemetry" }
 tandem-memory = { path = "crates/tandem-memory" }
 
 # Errors and logging.

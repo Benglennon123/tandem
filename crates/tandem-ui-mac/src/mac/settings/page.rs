@@ -242,6 +242,7 @@ fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
         SettingsPane::DefaultBrowser => super::default_browser::DefaultBrowserSection::new(cx),
         SettingsPane::Import => super::import::ImportSection::new(cx),
         SettingsPane::Updates => super::updates::UpdatesSection::new(cx),
+        SettingsPane::Privacy => super::privacy::PrivacySection::new(cx),
     }
 }
 

@@ -11,6 +11,8 @@
 #   output-dir  where the image lands. Default target/bundle
 #
 # TANDEM_VERSION sets the version in Info.plist and the image name. Use digits and dots.
+# TANDEM_TELEMETRY_KEY is the PostHog project key a release sends usage and crash
+# reports with. Without it the build sends nothing. See docs/telemetry.md.
 set -euo pipefail
 
 profile=release
@@ -19,6 +21,9 @@ if [[ "${1:-}" == "--debug" ]]; then
   shift
 fi
 out_dir="${1:-target/bundle}"
+if [[ "$profile" == release && -z "${TANDEM_TELEMETRY_KEY:-}" ]]; then
+  echo "TANDEM_TELEMETRY_KEY is not set. This build will send no usage or crash reports." >&2
+fi
 
 version="${TANDEM_VERSION:-0.0.0}"
 # The commit keeps two images of the same version apart on disk.
@@ -43,7 +48,7 @@ app_dir="$out_dir/dmg-app"
 app="$(TANDEM_VERSION="$version" scripts/bundle-shell-macos.sh \
   ${bundle_args[@]+"${bundle_args[@]}"} "$app_dir")"
 
-# With a Developer ID, sign for notarization. See ADR 0021. Without one, seal the
+# With a Developer ID, sign for notarization. See ADR 0022. Without one, seal the
 # whole bundle with an ad hoc signature. A copied app with a broken seal reads as
 # damaged; a sealed one only asks to be allowed once.
 if [[ -n "${TANDEM_SIGN_IDENTITY:-}" && "${TANDEM_RELEASE_SIGN:-}" == 1 ]]; then

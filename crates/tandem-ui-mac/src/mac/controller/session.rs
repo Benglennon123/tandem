@@ -1,5 +1,8 @@
 //! Session saving for the controller: hands the model to the session store
 //! after each render, so every change the human sees is saved.
+//!
+//! Building the browser from the file is the model's job, see
+//! `SavedSession::restore`. This file only wires the store to the window.
 
 use super::State;
 use crate::model::{SavedSession, Sidebar};
@@ -14,9 +17,13 @@ impl State {
     }
 
     /// Queues a save if the session changed. The store debounces the write.
+    /// A private window is never saved, even with a store attached.
     pub(super) fn save_session(&mut self) {
-        if let Some(store) = &mut self.session {
-            store.update(SavedSession::capture(&self.browser, &self.sidebar));
+        let kind = self.kind();
+        if let Some(store) = &mut self.session
+            && let Some(saved) = SavedSession::capture_window(kind, &self.browser, &self.sidebar)
+        {
+            store.update(saved);
         }
     }
 

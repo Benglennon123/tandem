@@ -26,4 +26,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0018](0018-space-profiles.md) | Space profiles | Proposed |
 | [0019](0019-chrome-logins-move-to-passwords-during-setup.md) | Chrome logins move to the Passwords app during setup | Proposed |
 | [0020](0020-settings-open-in-the-page.md) | Settings open in the page | Accepted |
-| [0021](0021-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |
+| [0021](0021-telemetry-you-can-read-and-turn-off.md) | Telemetry you can read and turn off | Proposed |
+| [0022](0022-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |

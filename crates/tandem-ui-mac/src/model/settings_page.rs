@@ -40,17 +40,20 @@ pub enum SettingsPane {
     Import,
     /// Whether tandem updates itself, and its version.
     Updates,
+    /// Usage and crash reports, and the switches for them.
+    Privacy,
 }
 
 impl SettingsPane {
     /// Every pane, in list order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
         Self::DefaultBrowser,
         Self::Import,
         Self::Updates,
+        Self::Privacy,
     ];
 
     /// Its place in the list, from 0.
@@ -90,6 +93,7 @@ impl SettingsPane {
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
             Self::Updates => "Updates",
+            Self::Privacy => "Privacy",
         }
     }
 
@@ -103,6 +107,7 @@ impl SettingsPane {
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
             Self::Updates => "Keep tandem current without coming back for a download.",
+            Self::Privacy => "What tandem shares to get better, and never your pages or searches.",
         }
     }
 }
@@ -211,7 +216,8 @@ mod tests {
         assert_eq!(SettingsPane::Appearance.up(), SettingsPane::Appearance);
         assert_eq!(SettingsPane::Appearance.down(), SettingsPane::Search);
         assert_eq!(SettingsPane::Import.down(), SettingsPane::Updates);
-        assert_eq!(SettingsPane::Updates.down(), SettingsPane::Updates);
+        assert_eq!(SettingsPane::Privacy.down(), SettingsPane::Privacy);
+        assert_eq!(SettingsPane::Privacy.up(), SettingsPane::Updates);
         assert_eq!(SettingsPane::Import.up(), SettingsPane::DefaultBrowser);
         for (i, pane) in SettingsPane::ALL.iter().enumerate() {
             assert_eq!(SettingsPane::at(i), Some(*pane));

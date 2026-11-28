@@ -33,6 +33,7 @@ required-features = ["cef"]
 tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-engine-cef.workspace = true
+tandem-telemetry.workspace = true
 tandem-broker = { workspace = true, optional = true }
 tandem-mcp = { workspace = true, optional = true }
 tandem-engine-lite = { workspace = true, optional = true }
@@ -58,6 +59,9 @@ objc2-user-notifications = { workspace = true, optional = true, features = [
     "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger",
     "UNUserNotificationCenter",
 ] }
+
+[dev-dependencies]
+plist.workspace = true
 
 [lints]
 workspace = true

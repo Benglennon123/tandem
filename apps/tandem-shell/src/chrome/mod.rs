@@ -10,6 +10,7 @@
 //! the last private window closes. See ADR 0010.
 
 mod content;
+mod live;
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -22,7 +23,7 @@ use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_session::SessionStore as Cookies;
 use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource};
-use tandem_ui_mac::model::{Browser, Sidebar, WindowKind};
+use tandem_ui_mac::model::{SavedSession, WindowKind};
 use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
@@ -60,10 +61,8 @@ pub(crate) fn open(
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
     let profile = tandem_core::paths::default_profile_dir();
-    let (mut browser, sidebar) = match store::load(&profile) {
-        Some(saved) => saved.restore(),
-        None => (Browser::new(FIRST_SPACE), Sidebar::first_run()),
-    };
+    let saved = store::load(&profile);
+    let (mut browser, sidebar) = SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE);
     if let Some(url) = url {
         browser.open_tab(url, "");
     }
@@ -145,7 +144,8 @@ pub(crate) fn flush_session() {
 /// minute late is fine.
 const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Checks every window for idle tabs once a minute, for as long as the app runs.
+/// Checks every window for idle tabs once a minute, for as long as the app runs,
+/// then checks the live counts. See [`live`].
 /// The timer thread only posts the check to the main thread, which does the work.
 pub(crate) fn start_unloader() {
     let spawned = std::thread::Builder::new()
@@ -155,7 +155,10 @@ pub(crate) fn start_unloader() {
                 std::thread::sleep(UNLOAD_CHECK);
                 let posted = post_to_ui(|| {
                     if let Some(windows) = windows() {
-                        windows.each(|chrome| chrome.unload_idle_tabs());
+                        let mut unloaded = 0;
+                        windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
+                        live::after_unload(unloaded);
+                        live::check(&windows);
                     }
                 });
                 if !posted {

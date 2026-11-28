@@ -1,4 +1,4 @@
-//! The updates section: whether tandem keeps itself up to date. See ADR 0021.
+//! The updates section: whether tandem keeps itself up to date. See ADR 0022.
 
 use serde::{Deserialize, Serialize};
 
