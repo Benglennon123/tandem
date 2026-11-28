@@ -31,3 +31,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0023](0023-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |
 | [0024](0024-launch-without-system-extras.md) | Launch without the code-sign clone or AppKit restoration | Proposed |
 | [0025](0025-ask-for-macos-permissions-during-setup.md) | Ask for macOS permissions during setup | Accepted |
+| [0026](0026-cef-stays-with-our-own-codec-build.md) | CEF stays, with our own codec build | Proposed |
