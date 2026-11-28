@@ -10,13 +10,14 @@
 
 mod essentials;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use tandem_settings::WelcomeResume;
 
 use super::stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
 use super::{Cx, Flipped, Section};
@@ -34,7 +35,7 @@ use crate::tokens::{Color, Face, TypeStyle, Weight, space, text};
 /// The welcome, while it covers a browser window.
 pub(super) struct Welcome {
     /// Holds the targets of the sections' controls, which hold them only weakly.
-    _cx: Rc<Cx>,
+    cx: Rc<Cx>,
     host: CoverHost,
     stage: Retained<Stage>,
     /// Everything that changes with the step. It fades and slides as one.
@@ -42,6 +43,8 @@ pub(super) struct Welcome {
     flow: Cell<WelcomeFlow>,
     /// Set once the welcome has left the window.
     done: Cell<bool>,
+    /// Essentials picked before tandem quit, kept until the Essentials step shows again.
+    carried: RefCell<Vec<(String, String)>>,
     progress: Retained<NSTextField>,
     track: Retained<Surface>,
     bar: Retained<Surface>,
@@ -111,12 +114,13 @@ impl Welcome {
             default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
             flow: Cell::new(WelcomeFlow::new()),
             done: Cell::new(false),
+            carried: RefCell::new(Vec::new()),
             track,
             bar,
             content,
             stage,
             host,
-            _cx: Rc::clone(&cx),
+            cx: Rc::clone(&cx),
         });
         set_text(&this.skip.name, SKIP_LABEL);
         set_text(&this.back.name, "Back");
@@ -159,9 +163,16 @@ impl Welcome {
         this
     }
 
-    /// Covers the window, on the first step.
-    pub(super) fn show(&self) {
-        self.set_step(WelcomeStep::Hello);
+    /// Covers the window on the first step, or where `resume` left off.
+    pub(super) fn show(&self, resume: Option<WelcomeResume>) {
+        let mut start = WelcomeStep::Hello;
+        if let Some(resume) = resume {
+            start = WelcomeStep::from_key(&resume.step).unwrap_or(WelcomeStep::Hello);
+            *self.carried.borrow_mut() = resume.essentials;
+            tracing::info!(step = ?start, "welcome resumed");
+        }
+        self.flow.set(WelcomeFlow::at(start));
+        self.set_step(start);
         // Read the permissions now, so their step is ready. Reading shows no prompt.
         self.permissions.refresh();
         if !self.host.show(&self.stage, CoverMode::Window) {
@@ -170,11 +181,30 @@ impl Welcome {
         self.layout();
     }
 
-    /// Leaves the window without adding anything.
+    /// Leaves the window without adding anything. The next launch does not reopen it.
     pub(super) fn close(&self) {
         if !self.done.replace(true) {
+            self.cx.prefs.update(|s| s.welcome.resume = None);
             self.host.close(&self.stage);
         }
+    }
+
+    /// The Essentials to add at the end: those carried over a restart, or those
+    /// picked in this run. Showing the Essentials step drops the carried ones.
+    fn picked(&self) -> Vec<(String, String)> {
+        let mut picked = self.carried.borrow().clone();
+        picked.extend(self.essentials.chosen());
+        picked
+    }
+
+    /// Saves where the welcome is, so a restart picks it up here. Allowing screen
+    /// recording makes macOS quit tandem halfway through.
+    fn remember(&self, step: WelcomeStep) {
+        let resume = WelcomeResume {
+            step: step.key().to_owned(),
+            essentials: self.picked(),
+        };
+        self.cx.prefs.update(|s| s.welcome.resume = Some(resume));
     }
 
     fn body(&self, step: WelcomeStep) -> Option<&NSView> {
@@ -192,12 +222,16 @@ impl Welcome {
     fn set_step(&self, step: WelcomeStep) {
         match step {
             WelcomeStep::Import => self.import.refresh(),
-            WelcomeStep::Essentials => self.essentials.load(self.host.essential_urls()),
+            WelcomeStep::Essentials => {
+                self.carried.borrow_mut().clear();
+                self.essentials.load(self.host.essential_urls());
+            }
             WelcomeStep::Search => self.search.refresh(),
             WelcomeStep::Permissions => self.permissions.refresh(),
             WelcomeStep::DefaultBrowser => self.default_browser.refresh(),
             WelcomeStep::Hello => self.privacy.refresh(),
         }
+        self.remember(step);
         set_text(&self.progress, &step.progress());
         set_text(&self.title, step.title());
         set_text(&self.subtitle, step.subtitle());
@@ -257,7 +291,7 @@ impl Welcome {
         if self.done.get() {
             return;
         }
-        let chosen = self.essentials.chosen();
+        let chosen = self.picked();
         if !chosen.is_empty() {
             let added = self.host.add_essential_pages(&chosen);
             tracing::info!(added, "welcome added essentials");
