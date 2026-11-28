@@ -55,10 +55,10 @@ fi
 # Release build, arm64 only. Official for the optimizations Chrome ships with (LTO,
 # PGO). No symbols and no dSYMs, to save hours and tens of GB. Warnings stay
 # warnings, since this Xcode is newer than the one Chromium tests with.
-# concurrent_links=1: official links use ThinLTO across every core and a lot of RAM.
+# Chromium sizes the link pool from RAM itself, and refuses concurrent_links with ThinLTO.
 gn_defines="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome"
 gn_defines+=" symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 enable_dsyms=false"
-gn_defines+=" treat_warnings_as_errors=false concurrent_links=1"
+gn_defines+=" treat_warnings_as_errors=false"
 gn_defines+="${CEF_CODECS_EXTRA_GN_DEFINES:+ $CEF_CODECS_EXTRA_GN_DEFINES}"
 out_config=Release_GN_arm64
 
@@ -172,8 +172,18 @@ phase_sync() {
   [[ "$head" == "$cef_commit" ]] || die "CEF is at $head, expected $cef_commit"
 }
 
+# DEPOT_TOOLS_UPDATE=0 also skips depot_tools' own Python setup, which gn and
+# autoninja need. Run it once by hand.
+bootstrap_depot_tools() {
+  if [[ ! -f "$depot_tools/python3_bin_reldir.txt" ]]; then
+    log "bootstrapping depot_tools"
+    "$depot_tools/ensure_bootstrap"
+  fi
+}
+
 phase_gen() {
   [[ -d "$src/cef" ]] || die "no checkout at $src. Run the sync phase first."
+  bootstrap_depot_tools
   # gclient_hook.py translates CEF's API, applies CEF's patches (skipping ones already
   # applied) and runs gn gen for each config in GN_OUT_CONFIGS.
   (cd "$src/cef" && python3 tools/gclient_hook.py) 2>&1 | tee "$logs/gen.log"
@@ -184,6 +194,7 @@ phase_gen() {
 
 phase_build() {
   [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
+  bootstrap_depot_tools
   # cefsimple depends on the framework and every helper, which is all the minimal
   # distribution needs. autoninja hands -j to siso or ninja.
   (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" cefsimple) 2>&1 \
