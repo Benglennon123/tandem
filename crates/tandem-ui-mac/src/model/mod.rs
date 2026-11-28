@@ -24,6 +24,8 @@ pub mod page;
 pub mod problem;
 pub mod profile;
 pub mod saved;
+pub mod settings_page;
+pub mod settings_preview;
 pub mod sidebar;
 pub mod site_icons;
 pub mod space;

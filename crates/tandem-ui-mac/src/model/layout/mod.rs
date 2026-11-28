@@ -5,6 +5,7 @@
 //! Hit testing and drag targets use the same rectangles, so what is drawn and
 //! what is clickable never drift apart.
 
+mod chrome;
 mod corners;
 mod essentials;
 mod hold;
@@ -12,6 +13,7 @@ mod page;
 mod pinned;
 mod tray;
 
+pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, ESSENTIAL_MIN, EssentialsGrid, TILE_MARKER,
@@ -24,6 +26,7 @@ pub use self::page::{
 pub use self::pinned::FOLDER_INDENT;
 pub use self::tray::{AGENT_HEADER_HEIGHT, TRAY_PAD};
 
+#[cfg(test)]
 use super::sidebar::Sidebar;
 use crate::tokens::{radius, space};
 
@@ -130,66 +133,6 @@ impl Rect {
     #[must_use]
     pub fn offset(&self, dx: f64, dy: f64) -> Self {
         Self::new(self.x + dx, self.y + dy, self.width, self.height)
-    }
-}
-
-/// Where the window's big pieces go.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ChromeLayout {
-    /// Sidebar frame. Off screen to the left when hidden.
-    pub sidebar: Rect,
-    /// Sidebar corner radius. Zero when it sits flush with the window.
-    pub sidebar_radius: f64,
-    /// True when the sidebar floats over content and casts a shadow.
-    pub sidebar_floats: bool,
-    /// Page content frame.
-    pub content: Rect,
-    /// Page content corner radius.
-    pub content_radius: f64,
-    /// True when content is inset and casts a shadow.
-    pub content_inset: bool,
-    /// True when the window's traffic lights should show.
-    pub traffic_lights: bool,
-}
-
-/// Lays out the window for a size and sidebar state.
-///
-/// The traffic lights live in the sidebar. They show while the sidebar does,
-/// except in native fullscreen, where macOS hides them.
-#[must_use]
-pub fn chrome_layout(width: f64, height: f64, sidebar: &Sidebar, fullscreen: bool) -> ChromeLayout {
-    let w = sidebar.width();
-    if !sidebar.is_compact() {
-        return ChromeLayout {
-            sidebar: Rect::new(0.0, 0.0, w, height),
-            sidebar_radius: 0.0,
-            sidebar_floats: false,
-            content: Rect::new(
-                w,
-                CONTENT_INSET,
-                (width - w - CONTENT_INSET).max(0.0),
-                (height - 2.0 * CONTENT_INSET).max(0.0),
-            ),
-            content_radius: CONTENT_RADIUS,
-            content_inset: true,
-            traffic_lights: !fullscreen,
-        };
-    }
-    // The peek covers the window's full height, flush with its left edge, so it
-    // reads as the sidebar sliding back rather than a panel inside the window.
-    let x = if sidebar.is_peeking() {
-        0.0
-    } else {
-        -w - PEEK_HIDE_GAP
-    };
-    ChromeLayout {
-        sidebar: Rect::new(x, 0.0, w, height),
-        sidebar_radius: 0.0,
-        sidebar_floats: true,
-        content: Rect::new(0.0, 0.0, width, height),
-        content_radius: 0.0,
-        content_inset: false,
-        traffic_lights: sidebar.is_peeking() && !fullscreen,
     }
 }
 
@@ -321,12 +264,24 @@ pub fn new_space_button(width: f64, height: f64) -> Rect {
     )
 }
 
-/// Frame of the brand mark and wordmark at the left of the sidebar's bottom bar.
+/// Frame of the Settings button at the left end of the sidebar's bottom bar.
+#[must_use]
+pub fn settings_button(height: f64) -> Rect {
+    Rect::new(
+        SIDEBAR_PAD,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
+        DOT_TARGET,
+        DOT_TARGET,
+    )
+}
+
+/// Frame of the brand mark and wordmark in the sidebar's bottom bar, after the
+/// Settings button.
 #[must_use]
 pub fn brand_frame(height: f64) -> Rect {
     let h = 20.0;
     Rect::new(
-        SIDEBAR_PAD + 6.0,
+        SIDEBAR_PAD + DOT_TARGET + space::S8,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - h) / 2.0,
         90.0,
         h,
@@ -418,7 +373,19 @@ mod tests {
         assert!(dots[0].max_y() <= 800.0 && dots[0].y >= 800.0 - BOTTOM_BAR_HEIGHT);
         let brand = brand_frame(800.0);
         assert!(brand.y >= 800.0 - BOTTOM_BAR_HEIGHT);
-        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= brand.x + 60.0);
+        let gear = settings_button(800.0);
+        assert!(
+            (gear.y - dots[0].y).abs() < 1e-9,
+            "settings sit in the dots' row"
+        );
+        assert!((gear.x - SIDEBAR_PAD).abs() < 1e-9);
+        assert!(
+            gear.max_x() + space::S4 <= brand.x,
+            "the brand follows settings"
+        );
+        // The wordmark fades in a narrow sidebar, but the dots never reach the gear.
+        assert!(space_dots(240.0, 800.0, 3)[0].x >= brand.x + 60.0);
+        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= gear.max_x() + DOT_GAP);
     }
 
     const MIN_SIDEBAR: f64 = crate::model::sidebar::MIN_WIDTH;

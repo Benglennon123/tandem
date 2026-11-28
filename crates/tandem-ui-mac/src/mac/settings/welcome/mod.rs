@@ -3,13 +3,12 @@
 //!
 //! The steps, their words, the layout and the motion are `model::welcome`. Import,
 //! search and the default browser reuse the settings sections, sharing the settings
-//! window's [`Prefs`], so a choice made here shows in Settings too. The Essentials
-//! step is its own picker. `mac::controller::welcome` hosts the view in the window.
+//! page's [`Prefs`], so a choice made here shows in Settings too. The Essentials
+//! step is its own picker. `mac::controller::cover` hosts the view in the window.
 //!
 //! [`Prefs`]: super::Prefs
 
 mod essentials;
-mod stage;
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
@@ -19,11 +18,11 @@ use objc2::rc::Retained;
 use objc2_app_kit::{NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-use self::stage::{ButtonViews, Stage, StageButton, StageEvent};
+use super::stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
 use super::{Cx, Flipped, Section};
-use crate::mac::WelcomeHost;
 use crate::mac::style::{animate, animate_eased, color, font, ns_rect, reduce_motion, set_text};
 use crate::mac::views::{Fill, Surface};
+use crate::mac::{CoverHost, CoverMode};
 use crate::model::layout::Rect;
 use crate::model::welcome::{
     PROGRESS_HEIGHT, SKIP_LABEL, Transition, WelcomeFlow, WelcomeHeights, WelcomeLayout,
@@ -36,7 +35,7 @@ use crate::tokens::{Color, Face, TypeStyle, Weight, space, text};
 pub(super) struct Welcome {
     /// Holds the targets of the sections' controls, which hold them only weakly.
     _cx: Rc<Cx>,
-    host: WelcomeHost,
+    host: CoverHost,
     stage: Retained<Stage>,
     /// Everything that changes with the step. It fades and slides as one.
     content: Retained<Flipped>,
@@ -56,6 +55,13 @@ pub(super) struct Welcome {
     back: ButtonViews,
     next: ButtonViews,
 }
+
+/// The button that moves on, or finishes on the last step. Return does the same.
+const NEXT: usize = 0;
+/// The quiet button that goes back a step.
+const BACK: usize = 1;
+/// The quiet button that leaves. Escape does the same.
+const SKIP: usize = 2;
 
 /// A label that wraps, in any face.
 fn paragraph(
@@ -78,9 +84,9 @@ fn measure(field: &NSTextField, width: f64) -> f64 {
 }
 
 impl Welcome {
-    pub(super) fn new(cx: Rc<Cx>, host: WelcomeHost) -> Rc<Self> {
+    pub(super) fn new(cx: Rc<Cx>, host: CoverHost) -> Rc<Self> {
         let mtm = cx.mtm;
-        let stage = Stage::new(mtm);
+        let stage = Stage::new(mtm, Fill::Paper);
         let content = Flipped::new(mtm);
         let track = Surface::new(mtm, Fill::Separator, PROGRESS_HEIGHT / 2.0);
         let bar = Surface::new(mtm, Fill::Status(Color::Ink), PROGRESS_HEIGHT / 2.0);
@@ -90,9 +96,9 @@ impl Welcome {
         };
         let this = Rc::new(Self {
             progress: cx.label("", text::CAPTION, Color::Ink2),
-            skip: stage.button(mtm, StageButton::Skip, &stage),
-            back: stage.button(mtm, StageButton::Back, &content),
-            next: stage.button(mtm, StageButton::Next, &content),
+            skip: stage.button(mtm, SKIP, ButtonLook::Quiet, &stage),
+            back: stage.button(mtm, BACK, ButtonLook::Quiet, &content),
+            next: stage.button(mtm, NEXT, ButtonLook::Filled, &content),
             title: paragraph(mtm, text::HERO, Face::Display, Color::Ink),
             subtitle: paragraph(mtm, subtitle_style, Face::Ui, Color::Ink2),
             import: super::import::ImportSection::new(&cx),
@@ -138,9 +144,10 @@ impl Welcome {
             let Some(this) = weak.upgrade() else { return };
             match event {
                 StageEvent::Resized => this.layout(),
-                StageEvent::Pressed(StageButton::Next) => this.go_next(),
-                StageEvent::Pressed(StageButton::Back) => this.go_back(),
-                StageEvent::Pressed(StageButton::Skip) => this.skip(),
+                StageEvent::Pressed(NEXT) | StageEvent::Key(StageKey::Return) => this.go_next(),
+                StageEvent::Pressed(BACK) => this.go_back(),
+                StageEvent::Pressed(SKIP) | StageEvent::Key(StageKey::Escape) => this.skip(),
+                StageEvent::Pressed(_) | StageEvent::Key(_) => {}
             }
         });
         this
@@ -149,7 +156,7 @@ impl Welcome {
     /// Covers the window, on the first step.
     pub(super) fn show(&self) {
         self.set_step(WelcomeStep::Hello);
-        if !self.host.show(&self.stage) {
+        if !self.host.show(&self.stage, CoverMode::Window) {
             tracing::warn!("no window to show the welcome in");
         }
         self.layout();
@@ -158,7 +165,7 @@ impl Welcome {
     /// Leaves the window without adding anything.
     pub(super) fn close(&self) {
         if !self.done.replace(true) {
-            self.host.close();
+            self.host.close(&self.stage);
         }
     }
 

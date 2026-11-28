@@ -201,10 +201,24 @@ pub(crate) fn open_urls(urls: &[String]) {
 }
 
 /// How the welcome reaches the normal window the human used last, if one is open.
-pub(crate) fn welcome_host() -> Option<tandem_ui_mac::mac::WelcomeHost> {
+pub(crate) fn welcome_host() -> Option<tandem_ui_mac::mac::CoverHost> {
     windows()?
         .most_recent_normal()
-        .map(|chrome| chrome.welcome_host())
+        .map(|chrome| chrome.cover_host())
+}
+
+/// How settings reach the window the human used last, private or not. With no
+/// window open, opens a normal one for them.
+pub(crate) fn settings_host() -> Option<tandem_ui_mac::mac::CoverHost> {
+    let windows = windows()?;
+    if let Some(chrome) = windows.most_recent() {
+        chrome.show();
+        return Some(chrome.cover_host());
+    }
+    windows.open_window(WindowKind::Normal, None)?;
+    let chrome = windows.most_recent_normal()?;
+    chrome.show();
+    Some(chrome.cover_host())
 }
 
 /// Runs `f` on every open window, and on every window that opens later.

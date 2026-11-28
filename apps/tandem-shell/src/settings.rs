@@ -1,22 +1,23 @@
-//! Settings, the settings window, and links handed over by other apps.
+//! Settings, the settings page, and links handed over by other apps.
 //!
 //! Loads `<profile>/settings.json`, applies it to the chrome, and keeps the settings
-//! window around for Cmd+Comma. Installs the app delegate, so links from other apps
-//! open as tabs once tandem is the default browser.
+//! page around for Cmd+Comma. It shows in the window the human used last. Installs
+//! the app delegate, so links from other apps open as tabs once tandem is the
+//! default browser.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
-use tandem_ui_mac::mac::{AppHooks, SettingsWindow, apply_theme, install_app_delegate};
+use tandem_ui_mac::mac::{AppHooks, SettingsUi, apply_theme, install_app_delegate};
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
 use crate::chrome::with_every_window;
 
 thread_local! {
-    /// The settings window. Built once, shown on demand.
-    static SETTINGS: RefCell<Option<SettingsWindow>> = const { RefCell::new(None) };
+    /// Settings and the welcome. Built once, shown on demand.
+    static SETTINGS: RefCell<Option<SettingsUi>> = const { RefCell::new(None) };
 }
 
 /// Sets when idle tabs unload and stale tabs archive, in every window open now
@@ -39,7 +40,7 @@ fn apply_appearance(appearance: AppearanceSettings) {
     with_every_window(move |chrome| chrome.set_appearance(appearance));
 }
 
-/// Loads settings, applies them, and installs the settings window and app delegate.
+/// Loads settings, applies them, and installs the settings page and app delegate.
 /// Call on the main thread once the chrome is open.
 pub(crate) fn install(mtm: MainThreadMarker) {
     let profile = tandem_core::paths::default_profile_dir();
@@ -53,7 +54,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    let window = SettingsWindow::new(mtm, store, home, profile, |settings| {
+    let window = SettingsUi::new(mtm, store, home, profile, |settings| {
         apply_search(&settings.search);
         apply_unload(settings.tabs);
         apply_appearance(settings.appearance);
@@ -73,7 +74,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
             show_settings: Box::new(|| {
                 SETTINGS.with(|s| {
                     if let Some(window) = s.borrow().as_ref() {
-                        window.show();
+                        show_settings(window);
                     }
                 });
             }),
@@ -89,10 +90,18 @@ pub(crate) fn install(mtm: MainThreadMarker) {
 }
 
 /// Shows the welcome over the normal window the human used last.
-fn show_welcome(window: &SettingsWindow) {
+fn show_welcome(window: &SettingsUi) {
     match crate::chrome::welcome_host() {
         Some(host) => window.show_welcome(host),
         None => tracing::warn!("no normal window for the welcome"),
+    }
+}
+
+/// Shows settings over the window the human used last, opening one if none is.
+fn show_settings(window: &SettingsUi) {
+    match crate::chrome::settings_host() {
+        Some(host) => window.show(host),
+        None => tracing::warn!("no window for settings"),
     }
 }
 

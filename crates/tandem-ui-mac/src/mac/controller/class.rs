@@ -36,8 +36,8 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
-                // The welcome covers the window. Its keys reach it, not the menu.
-                Some(command) if self.with_state(|s| s.welcome_blocks(command)) == Some(true) => {
+                // A page covers the window. Its keys reach it, not the menu.
+                Some(command) if self.with_state(|s| s.cover_blocks(command)) == Some(true) => {
                     false
                 }
                 Some(
@@ -156,7 +156,7 @@ impl ChromeController {
             toast,
             hover_pill,
             site_icons: site_icons::SiteIconLink::new(&this),
-            welcome: welcome::WelcomeOverlay::default(),
+            cover: cover::Cover::default(),
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -177,11 +177,15 @@ impl ChromeController {
 
     /// Applies a command, as a menu item or shortcut would.
     pub(crate) fn perform(&self, command: Command) {
-        if self.with_state(|s| s.welcome_blocks(command)) == Some(true) {
+        if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
             return;
         }
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();
+            return;
+        }
+        if command == Command::OpenSettings {
+            open_settings(self.mtm());
             return;
         }
         if matches!(command, Command::NewSpace | Command::RenameSpace) {
@@ -210,4 +214,16 @@ pub(super) fn handler(controller: &ChromeController) -> Handler {
         controller.show_tab_menu();
         handled
     })
+}
+
+/// Sends `showSettings:` down the responder chain to the app delegate, as the
+/// Settings menu item does.
+fn open_settings(mtm: MainThreadMarker) {
+    let app = NSApplication::sharedApplication(mtm);
+    // SAFETY: `showSettings:` takes one optional sender, and a nil target sends it
+    // down the responder chain.
+    let sent = unsafe { app.sendAction_to_from(sel!(showSettings:), None, None) };
+    if !sent {
+        tracing::warn!("nothing opened settings");
+    }
 }

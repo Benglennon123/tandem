@@ -113,10 +113,15 @@ impl State {
             .and_then(|item| layout.rect_of(item));
         match row {
             Some(r) => {
-                // Starts under the row's rounded right end and runs to the edge,
-                // where the page sheet begins.
-                let x = r.max_x() - radius::ROW;
-                let bridge = Rect::new(x, r.y, (chrome.sidebar.width - x).max(0.0), r.height);
+                // Starts under the row's rounded end nearest the page and runs to
+                // the sidebar's edge, where the page sheet begins.
+                let bridge = match self.sidebar.side() {
+                    SidebarSide::Left => {
+                        let x = r.max_x() - radius::ROW;
+                        Rect::new(x, r.y, (chrome.sidebar.width - x).max(0.0), r.height)
+                    }
+                    SidebarSide::Right => Rect::new(0.0, r.y, r.x + radius::ROW, r.height),
+                };
                 page.bridge.setFrame(ns_rect(bridge));
                 page.bridge.setHidden(false);
             }

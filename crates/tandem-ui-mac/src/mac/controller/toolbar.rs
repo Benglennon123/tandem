@@ -29,7 +29,8 @@ impl State {
 
     /// Right edge and vertical centre of the traffic lights in sidebar coordinates.
     pub(super) fn traffic_lights(&self, chrome: &ChromeLayout) -> Option<(f64, f64)> {
-        if !chrome.traffic_lights {
+        // On the right, the lights sit over the page, not in the sidebar's top row.
+        if !chrome.traffic_lights || self.sidebar.side() == SidebarSide::Right {
             return None;
         }
         let zoom = self
@@ -88,7 +89,9 @@ impl State {
         let text = active
             .map(crate::model::Tab::address_label)
             .unwrap_or_default();
-        let (shown, tint, icon) = if text.is_empty() {
+        let (shown, tint, icon) = if self.cover_in_page() {
+            ("Settings".to_owned(), Color::Ink, "gearshape")
+        } else if text.is_empty() {
             (
                 "Search or enter address".to_owned(),
                 Color::Ink3,
@@ -119,7 +122,13 @@ impl State {
         let has_tab = self.browser.active_tab().is_some();
         for (button, views) in &self.ui.tools {
             let (name, enabled, tip) = match button {
-                ToolbarButton::Sidebar => ("sidebar.left", true, "Toggle sidebar  \u{2318}S"),
+                ToolbarButton::Sidebar => {
+                    let name = match self.sidebar.side() {
+                        SidebarSide::Left => "sidebar.left",
+                        SidebarSide::Right => "sidebar.right",
+                    };
+                    (name, true, "Toggle sidebar  \u{2318}S")
+                }
                 ToolbarButton::Back => ("chevron.left", nav.can_go_back, "Back  \u{2318}["),
                 ToolbarButton::Forward => {
                     ("chevron.right", nav.can_go_forward, "Forward  \u{2318}]")

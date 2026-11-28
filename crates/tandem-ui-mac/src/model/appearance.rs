@@ -22,6 +22,18 @@ impl From<AppearanceSettings> for Appearance {
     }
 }
 
+/// The token for an accent setting.
+#[must_use]
+pub fn accent_token(accent: AgentAccent) -> Accent {
+    match accent {
+        AgentAccent::InkBlue => Accent::InkBlue,
+        AgentAccent::Graphite => Accent::Graphite,
+        AgentAccent::Moss => Accent::Moss,
+        AgentAccent::Clay => Accent::Clay,
+        AgentAccent::Plum => Accent::Plum,
+    }
+}
+
 /// How an agent group's state shows in the tray.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -43,13 +55,7 @@ impl Appearance {
     /// The accent token for agent activity.
     #[must_use]
     pub fn accent(&self) -> Accent {
-        match self.settings.accent {
-            AgentAccent::InkBlue => Accent::InkBlue,
-            AgentAccent::Graphite => Accent::Graphite,
-            AgentAccent::Moss => Accent::Moss,
-            AgentAccent::Clay => Accent::Clay,
-            AgentAccent::Plum => Accent::Plum,
-        }
+        accent_token(self.settings.accent)
     }
 
     /// How a group in `state` shows. With "Only when it needs me", working
@@ -88,8 +94,8 @@ mod tests {
 
     #[test]
     fn theme_forces_light_or_dark() {
-        assert_eq!(with(|s| s.theme = Theme::Paper).dark(), Some(false));
-        assert_eq!(with(|s| s.theme = Theme::Ink).dark(), Some(true));
+        assert_eq!(with(|s| s.theme = Theme::Light).dark(), Some(false));
+        assert_eq!(with(|s| s.theme = Theme::Dark).dark(), Some(true));
     }
 
     #[test]

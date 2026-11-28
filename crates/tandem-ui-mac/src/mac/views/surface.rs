@@ -12,7 +12,7 @@ use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
 
 use crate::mac::style::{is_dark, resolved, srgb};
-use crate::tokens::{Color, HAIRLINE, shadow};
+use crate::tokens::{Accent, Color, HAIRLINE, shadow};
 
 /// What a [`Surface`] paints. Every fill is a brand token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +80,8 @@ pub(crate) enum Fill {
     Status(Color),
     /// The flat `paper` scrim behind a card that covers the page.
     Scrim,
+    /// One agent accent, whichever is chosen. For the accent picker's previews.
+    Swatch(Accent),
     /// One circle of the brand mark, always in ink.
     Mark {
         /// Filled, or drawn as a ring.
@@ -102,6 +104,7 @@ impl Fill {
     fn token(self) -> Option<(Color, f64)> {
         match self {
             Self::Clear
+            | Self::Swatch(_)
             | Self::Mark { solid: false }
             | Self::Row {
                 selected: false,
@@ -301,7 +304,10 @@ impl Surface {
         let Some(layer) = self.layer() else { return };
         let dark = is_dark(&self.effectiveAppearance());
         let fill = self.ivars().fill.get();
-        let color = fill.token().map(|(c, a)| resolved(c, dark, a));
+        let color = match fill {
+            Fill::Swatch(accent) => Some(srgb(accent.pair().pick(dark), 1.0)),
+            _ => fill.token().map(|(c, a)| resolved(c, dark, a)),
+        };
         layer.setBackgroundColor(color.map(|c| c.CGColor()).as_deref());
         layer.setCornerRadius(self.ivars().radius.get());
 

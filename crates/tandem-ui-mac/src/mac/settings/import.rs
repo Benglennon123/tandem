@@ -352,10 +352,6 @@ impl ImportSection {
 }
 
 impl Section for ImportSection {
-    fn title(&self) -> &'static str {
-        "Import"
-    }
-
     fn view(&self) -> &NSView {
         &self.view
     }
