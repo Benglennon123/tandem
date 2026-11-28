@@ -24,3 +24,9 @@ objc2-core-graphics = { workspace = true, features = ["CGWindow"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-foundation = { workspace = true, features = ["NSDate", "NSRunLoop"] }

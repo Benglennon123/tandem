@@ -2887,6 +2887,7 @@ dependencies = [
  "objc2-user-notifications",
  "tandem-passkeys",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
