@@ -106,6 +106,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+`cargo test` includes the perf budgets in `crates/tandem-ui-mac/tests/perf/`. If one fails, treat it as a regression. Don't raise the budget to make it pass. See `docs/performance.md`.
+
+For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
+
 If you touched `tandem-engine-lite/src/js`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
 ## Docs
