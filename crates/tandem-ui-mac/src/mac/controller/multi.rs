@@ -52,6 +52,7 @@ impl State {
             .setBackgroundColor(Some(&color(Color::PrivatePaper)));
         self.ui.backdrop.set_fill(Fill::PrivatePaper);
         self.ui.sidebar_bg.set_fill(Fill::PrivatePaper);
+        self.ui.shelf_card.set_fill(Fill::PrivatePaper);
         self.ui.corners.set_outline(Some(Outline {
             color: Color::PrivatePaper,
             width: layout::CORNER_BAND,

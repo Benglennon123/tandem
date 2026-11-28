@@ -1,7 +1,10 @@
 //! Sidebar state: expanded, compact, the hover peek in compact mode, and the
-//! window edge it sits on.
+//! window edge it sits on. On `Top` the sidebar is the tab strip across the
+//! top of the window, and it peeks down from the top edge.
 
 pub use tandem_settings::SidebarSide;
+
+use crate::model::layout::STRIP_HEIGHT;
 
 /// How the sidebar sits in the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -99,13 +102,26 @@ impl Sidebar {
         moved
     }
 
-    /// The pointer's distance from the edge the sidebar sits on, from its `x` in
-    /// a window `width` wide. Feed this to [`Sidebar::pointer_moved`].
+    /// The pointer's distance from the edge the sidebar sits on, from its `x`
+    /// and `y` in a window `width` wide, measured from the top left. Feed this
+    /// to [`Sidebar::pointer_moved`].
     #[must_use]
-    pub fn edge_distance(&self, x: f64, width: f64) -> f64 {
+    pub fn edge_distance(&self, x: f64, y: f64, width: f64) -> f64 {
         match self.side {
             SidebarSide::Left => x,
             SidebarSide::Right => width - x,
+            SidebarSide::Top => y,
+        }
+    }
+
+    /// How far the sidebar reaches in from its edge: its width on a side, the
+    /// strip's height on top.
+    #[must_use]
+    pub fn depth(&self) -> f64 {
+        if self.side.is_top() {
+            STRIP_HEIGHT
+        } else {
+            self.width
         }
     }
 
@@ -130,7 +146,7 @@ impl Sidebar {
             return false;
         }
         let peek = if self.peeking {
-            x <= self.width + PEEK_RELEASE
+            x <= self.depth() + PEEK_RELEASE
         } else {
             x <= PEEK_EDGE
         };
@@ -166,11 +182,29 @@ mod tests {
         assert!(s.set_side(SidebarSide::Right));
         assert!(!s.set_side(SidebarSide::Right));
         // Near the right edge of a 1000 point window.
-        assert!(s.pointer_moved(s.edge_distance(997.0, 1000.0)));
+        assert!(s.pointer_moved(s.edge_distance(997.0, 300.0, 1000.0)));
         assert!(s.is_peeking());
         // Leaving past the right edge keeps it.
-        assert!(!s.pointer_left_window(s.edge_distance(1001.0, 1000.0)));
-        assert!(s.pointer_left_window(s.edge_distance(500.0, 1000.0)));
+        assert!(!s.pointer_left_window(s.edge_distance(1001.0, 300.0, 1000.0)));
+        assert!(s.pointer_left_window(s.edge_distance(500.0, 300.0, 1000.0)));
+        assert!(!s.is_peeking());
+    }
+
+    #[test]
+    fn the_strip_peeks_from_the_top_and_hides_below_it() {
+        let mut s = Sidebar::first_run();
+        s.set_side(SidebarSide::Top);
+        // The left edge does nothing on top.
+        assert!(!s.pointer_moved(s.edge_distance(0.0, 300.0, 1000.0)));
+        assert!(s.pointer_moved(s.edge_distance(500.0, 2.0, 1000.0)));
+        assert!(s.is_peeking());
+        // Moving along the strip keeps it, whatever the sidebar's width.
+        assert!(!s.pointer_moved(s.edge_distance(900.0, STRIP_HEIGHT, 1000.0)));
+        assert!((s.depth() - STRIP_HEIGHT).abs() < f64::EPSILON);
+        // Leaving through the top keeps it. Moving down into the page hides it.
+        assert!(!s.pointer_left_window(s.edge_distance(500.0, -2.0, 1000.0)));
+        let below = STRIP_HEIGHT + PEEK_RELEASE + 1.0;
+        assert!(s.pointer_moved(s.edge_distance(500.0, below, 1000.0)));
         assert!(!s.is_peeking());
     }
 

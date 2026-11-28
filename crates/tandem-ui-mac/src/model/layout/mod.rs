@@ -11,6 +11,7 @@ mod essentials;
 mod hold;
 mod page;
 mod pinned;
+mod strip;
 mod tray;
 
 pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
@@ -24,6 +25,11 @@ pub use self::page::{
     CLEAR_WIDTH, DROP_LINE, DropTarget, SidebarHit, SidebarItem, SpaceLayout, layout_space,
 };
 pub use self::pinned::FOLDER_INDENT;
+pub use self::strip::{
+    STRIP_AGENT_WIDTH, STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX,
+    STRIP_TAB_HEIGHT, STRIP_TAB_MAX, STRIP_TAB_MIN, StripBar, layout_strip, strip_bar,
+    strip_page_frame,
+};
 pub use self::tray::{AGENT_HEADER_HEIGHT, TRAY_PAD};
 
 #[cfg(test)]

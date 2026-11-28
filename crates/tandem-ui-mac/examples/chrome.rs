@@ -8,7 +8,8 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `agent` or `site`, the website's hero. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
-//! `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! `--side left|right|top` puts the sidebar on that edge, or across the top as
+//! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
@@ -77,6 +78,24 @@ fn main() -> anyhow::Result<()> {
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);
+    let side = args
+        .iter()
+        .position(|a| a == "--side")
+        .and_then(|i| args.get(i + 1))
+        .map(|s| match s.as_str() {
+            "right" => tandem_settings::SidebarSide::Right,
+            "top" => tandem_settings::SidebarSide::Top,
+            _ => tandem_settings::SidebarSide::Left,
+        });
+    if let Some(side) = side {
+        chrome.set_appearance(
+            tandem_settings::AppearanceSettings {
+                sidebar_side: side,
+                ..Default::default()
+            }
+            .into(),
+        );
+    }
     if snapshot_path.is_none() {
         chrome.show();
         #[allow(deprecated)]

@@ -24,12 +24,18 @@ const NEW_PROFILE: &str = "New profile";
 pub(super) type ViewProfiles = HashMap<TabId, Option<SessionId>>;
 
 impl State {
-    /// Does one action from the space header's menu. The caller renders.
+    /// Does one action from the space header's menu, or the strip's space
+    /// button. The caller renders.
     pub(super) fn space_action(&mut self, space: SpaceId, action: TabAction) {
         tracing::info!(?space, ?action, "space action");
         match action {
             // The name sheet needs the state free, so it runs after this event.
             TabAction::RenameSpace => self.deferred.push(Command::RenameSpace),
+            TabAction::NewSpace => self.deferred.push(Command::NewSpace),
+            // From the strip's space button: show that space.
+            TabAction::MoveToSpace(index) => {
+                self.browser.switch_space(index);
+            }
             TabAction::UseProfile(index) => {
                 let _ = self.browser.pick_profile(space, index);
             }

@@ -148,8 +148,15 @@ pub fn window_scene(scene: &WindowScene) -> PointerScene {
     let sidebar = clip(c.sidebar, window);
     out.push(Layer::clicks(sidebar, chrome(ChromePart::Sidebar)).rounded(c.sidebar_radius));
     if let Some(shelf) = overlays.downloads {
+        // In the sidebar the shelf stays inside it. Under the tab strip it
+        // hangs in its own card over the page.
+        let bound = if c.sidebar.width >= scene.width && c.sidebar.height < scene.height {
+            window
+        } else {
+            sidebar
+        };
         out.push(Layer::clicks(
-            clip(shelf, sidebar),
+            clip(shelf, bound),
             chrome(ChromePart::Downloads),
         ));
     }
@@ -366,7 +373,7 @@ mod tests {
     #[test]
     fn a_peek_reached_from_the_edge_takes_clicks_over_the_page() {
         let mut s = sidebar(Mode::Compact, SidebarSide::Left);
-        assert!(s.pointer_moved(s.edge_distance(PEEK_EDGE / 2.0, W)));
+        assert!(s.pointer_moved(s.edge_distance(PEEK_EDGE / 2.0, 400.0, W)));
         let tab = TabId::new();
         let w = WindowScene {
             width: W,
@@ -385,10 +392,7 @@ mod tests {
         for side in SIDES {
             let (w, tab) = tab_window(Mode::Peek, side);
             let width = w.chrome.sidebar.width;
-            let into = |d: f64| match side {
-                SidebarSide::Left => d,
-                SidebarSide::Right => W - d,
-            };
+            let into = |d: f64| if side == SidebarSide::Right { W - d } else { d };
             assert_eq!(w.target_at(into(0.5), 0.0), SIDEBAR, "{side:?}");
             assert_eq!(w.target_at(into(0.5), H - 0.5), SIDEBAR, "{side:?}");
             assert_eq!(w.target_at(into(width - 0.5), 400.0), SIDEBAR, "{side:?}");
@@ -399,6 +403,20 @@ mod tests {
                 page(tab)
             );
         }
+    }
+
+    #[test]
+    fn the_strip_takes_clicks_across_the_top_and_the_page_has_the_rest() {
+        let (w, tab) = tab_window(Mode::Peek, SidebarSide::Top);
+        let strip = w.chrome.sidebar;
+        assert_eq!(w.target_at(W / 2.0, 1.0), SIDEBAR);
+        assert_eq!(w.target_at(W - 1.0, strip.max_y() - 0.5), SIDEBAR);
+        assert_eq!(w.target_at(W / 2.0, strip.max_y() + 1.0), page(tab));
+        assert_eq!(
+            w.target_at(1.0, 400.0),
+            page(tab),
+            "the left edge is the page's"
+        );
     }
 
     // Native fullscreen of the whole window.

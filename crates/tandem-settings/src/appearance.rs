@@ -112,7 +112,8 @@ impl Choice for Density {
     }
 }
 
-/// Which edge of the window the sidebar sits on.
+/// Which edge of the window the sidebar sits on. `Top` lays your tabs across
+/// the top of the window in a strip instead.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidebarSide {
@@ -121,15 +122,26 @@ pub enum SidebarSide {
     Left,
     /// The right edge.
     Right,
+    /// A strip of tabs across the top of the window.
+    Top,
+}
+
+impl SidebarSide {
+    /// True for the strip across the top.
+    #[must_use]
+    pub fn is_top(self) -> bool {
+        self == Self::Top
+    }
 }
 
 impl Choice for SidebarSide {
-    const ALL: &'static [Self] = &[Self::Left, Self::Right];
+    const ALL: &'static [Self] = &[Self::Left, Self::Right, Self::Top];
 
     fn label(self) -> &'static str {
         match self {
             Self::Left => "Left",
             Self::Right => "Right",
+            Self::Top => "Top",
         }
     }
 }
@@ -215,6 +227,18 @@ mod tests {
         assert_eq!(AgentAccent::InkBlue.label(), "Ink blue");
         assert_eq!(AgentActivity::NeedsMeOnly.label(), "Only when it needs me");
         assert_eq!(AgentAccent::ALL.len(), 5);
+        assert_eq!(SidebarSide::Top.label(), "Top");
+    }
+
+    #[test]
+    fn the_sidebar_can_sit_on_top_and_left_stays_the_default() {
+        assert_eq!(SidebarSide::default(), SidebarSide::Left);
+        assert_eq!(SidebarSide::ALL.last(), Some(&SidebarSide::Top));
+        assert!(SidebarSide::Top.is_top() && !SidebarSide::Left.is_top());
+        assert_eq!(
+            serde_json::to_string(&SidebarSide::Top).ok().as_deref(),
+            Some("\"top\"")
+        );
     }
 
     #[test]

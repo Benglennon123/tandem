@@ -57,11 +57,14 @@ impl MiniWindow {
     /// Lays out a window with its sidebar on `side`.
     #[must_use]
     pub fn new(width: f64, height: f64, side: SidebarSide) -> Self {
+        if side.is_top() {
+            return Self::strip(width, height);
+        }
         let pad = (width * 0.03).round().max(2.0);
         let bar = (width * 0.3).round();
         let sidebar_x = match side {
-            SidebarSide::Left => 0.0,
             SidebarSide::Right => width - bar,
+            SidebarSide::Left | SidebarSide::Top => 0.0,
         };
         let sidebar = Rect::new(sidebar_x, 0.0, bar, height);
         let dot = (height * 0.06).round().max(3.0);
@@ -81,12 +84,12 @@ impl MiniWindow {
             )
         });
         let sheet_top = match side {
-            SidebarSide::Left => pad,
             SidebarSide::Right => address.y,
+            SidebarSide::Left | SidebarSide::Top => pad,
         };
         let sheet_x = match side {
-            SidebarSide::Left => bar,
             SidebarSide::Right => pad,
+            SidebarSide::Left | SidebarSide::Top => bar,
         };
         let sheet = Rect::new(
             sheet_x,
@@ -109,10 +112,55 @@ impl MiniWindow {
             lines,
         }
     }
+
+    /// The tab strip across the top: lights and three tabs in a row, the
+    /// address bar under them, and the sheet below.
+    fn strip(width: f64, height: f64) -> Self {
+        let pad = (width * 0.03).round().max(2.0);
+        let dot = (height * 0.06).round().max(3.0);
+        let line = (height * 0.08).round().max(3.0);
+        let lights_top = (height * 0.1).round();
+        let lights =
+            [0.0, 1.0, 2.0].map(|i| Rect::new(pad + i * (dot + 2.0), lights_top, dot, dot));
+        let tab_x = lights[2].max_x() + 2.0 * pad;
+        let tab_w = (width * 0.2).round();
+        let tab_y = lights_top + (dot - line) / 2.0;
+        let rows =
+            [0.0, 1.0, 2.0].map(|i| Rect::new(tab_x + i * (tab_w + 2.0), tab_y, tab_w, line));
+        let address = Rect::new(
+            pad,
+            rows[0].max_y() + pad,
+            (width - 2.0 * pad).max(0.0),
+            line,
+        );
+        let bar = address.max_y() + pad;
+        let sheet = Rect::new(
+            pad,
+            bar,
+            (width - 2.0 * pad).max(0.0),
+            (height - bar - pad).max(0.0),
+        );
+        let text_x = sheet.x + 2.0 * pad;
+        let text_w = (sheet.width - 4.0 * pad).max(0.0);
+        let lines = [
+            Rect::new(text_x, sheet.y + 2.0 * pad, (text_w * 0.6).round(), line),
+            Rect::new(text_x, sheet.y + 3.0 * pad + line, text_w, line),
+        ];
+        Self {
+            lights,
+            sidebar: Rect::new(0.0, 0.0, width, bar),
+            address,
+            rows,
+            sheet,
+            lines,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use tandem_settings::Choice;
+
     use super::*;
 
     fn inside(inner: Rect, outer: Rect) -> bool {
@@ -141,7 +189,7 @@ mod tests {
     fn the_sidebar_and_page_swap_sides() {
         let (w, h) = (154.0, 96.0);
         let window = Rect::new(0.0, 0.0, w, h);
-        for side in [SidebarSide::Left, SidebarSide::Right] {
+        for side in SidebarSide::ALL.iter().copied() {
             let m = MiniWindow::new(w, h, side);
             for part in [m.sidebar, m.address, m.sheet, m.lines[0], m.lines[1]] {
                 assert!(inside(part, window), "{side:?} {part:?}");
@@ -153,8 +201,18 @@ mod tests {
                 assert!(inside(line, m.sheet), "{side:?} {line:?}");
             }
             // The page never runs under the sidebar.
-            assert!(m.sheet.max_x() <= m.sidebar.x + 1e-9 || m.sheet.x >= m.sidebar.max_x() - 1e-9);
+            assert!(
+                m.sheet.max_x() <= m.sidebar.x + 1e-9
+                    || m.sheet.x >= m.sidebar.max_x() - 1e-9
+                    || m.sheet.y >= m.sidebar.max_y() - 1e-9
+            );
         }
+        // On top the tabs run in a row beside the lights, with the sheet under them.
+        let top = MiniWindow::new(w, h, SidebarSide::Top);
+        assert!(top.rows[0].x > top.lights[2].max_x());
+        assert!((top.rows[0].y - top.rows[2].y).abs() < 1e-9);
+        assert!(top.rows[2].max_x() <= w);
+        assert!(top.sheet.y >= top.address.max_y());
         let left = MiniWindow::new(w, h, SidebarSide::Left);
         let right = MiniWindow::new(w, h, SidebarSide::Right);
         assert!(left.sidebar.x < left.sheet.x);

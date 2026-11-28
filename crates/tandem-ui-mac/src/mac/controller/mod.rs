@@ -78,6 +78,7 @@ mod sidebar_input;
 mod site_icons;
 mod spaces;
 mod split;
+mod strip;
 mod tab_drag;
 mod tab_menu;
 mod takeover;
@@ -394,7 +395,7 @@ impl State {
         let visible = self.sidebar.is_visible();
         let ease = Ease::for_change(self.sidebar_shown, visible);
         self.sidebar_shown = visible;
-        let top = layout::sidebar_chrome(chrome.sidebar.width, self.traffic_lights(&chrome));
+        let top = self.chrome_for(&chrome);
         animate_eased(duration, ease, || self.apply_frames(&chrome, &top));
         if reduce && space_changed {
             // Reduce Motion: no slide. Fade the new space in instead.
