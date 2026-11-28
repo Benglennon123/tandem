@@ -1,4 +1,5 @@
-//! One-time import of bookmarks and history from Safari and Chrome on this Mac.
+//! One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and
+//! Firefox on this Mac.
 //!
 //! This crate reads other browsers' files and writes what it found into the tandem
 //! profile, one versioned JSON file per browser at `<profile>/import/<browser>.json`.
@@ -8,8 +9,10 @@
 //! - Safari keeps its data in `~/Library/Safari`, which macOS protects. Reading it
 //!   needs Full Disk Access. Without it, [`ImportError::NeedsFullDiskAccess`] is
 //!   returned so the UI can explain.
-//! - Chrome keeps one folder per profile under
-//!   `~/Library/Application Support/Google/Chrome`. Every profile is read and merged.
+//! - Chrome, Arc and Brave keep one folder per profile under their `Application Support`
+//!   data folders. Every profile is read and merged. Arc also keeps its sidebar spaces,
+//!   pinned tabs and folders in `StorableSidebar.json` next to `User Data`.
+//! - Zen and Firefox keep `places.sqlite` in each profile folder under `Profiles`.
 //!
 //! History databases are copied before they are read, so a running browser holding a
 //! lock is not a problem and its files are never written to.
@@ -18,7 +21,9 @@
 //! belongs to Chrome, and Safari's are in the same protected folder. Reading another
 //! app's secrets is not something tandem does quietly.
 
+mod arc;
 mod chrome;
+mod firefox;
 mod merge;
 mod safari;
 mod sqlite;
@@ -45,11 +50,26 @@ pub enum Source {
     Safari,
     /// Google Chrome.
     Chrome,
+    /// The Browser Company's Arc.
+    Arc,
+    /// Brave Browser.
+    Brave,
+    /// Zen Browser.
+    Zen,
+    /// Mozilla Firefox.
+    Firefox,
 }
 
 impl Source {
     /// Every source, in the order the UI lists them.
-    pub const ALL: [Self; 2] = [Self::Safari, Self::Chrome];
+    pub const ALL: [Self; 6] = [
+        Self::Safari,
+        Self::Chrome,
+        Self::Arc,
+        Self::Brave,
+        Self::Zen,
+        Self::Firefox,
+    ];
 
     /// The browser's name.
     #[must_use]
@@ -57,6 +77,10 @@ impl Source {
         match self {
             Self::Safari => "Safari",
             Self::Chrome => "Chrome",
+            Self::Arc => "Arc",
+            Self::Brave => "Brave",
+            Self::Zen => "Zen",
+            Self::Firefox => "Firefox",
         }
     }
 
@@ -66,6 +90,10 @@ impl Source {
         match self {
             Self::Safari => "safari",
             Self::Chrome => "chrome",
+            Self::Arc => "arc",
+            Self::Brave => "brave",
+            Self::Zen => "zen",
+            Self::Firefox => "firefox",
         }
     }
 
@@ -75,6 +103,24 @@ impl Source {
         match self {
             Self::Safari => home.join("Library/Safari"),
             Self::Chrome => home.join("Library/Application Support/Google/Chrome"),
+            Self::Arc => home.join("Library/Application Support/Arc/User Data"),
+            Self::Brave => home.join("Library/Application Support/BraveSoftware/Brave-Browser"),
+            Self::Zen => home.join("Library/Application Support/zen/Profiles"),
+            Self::Firefox => home.join("Library/Application Support/Firefox/Profiles"),
+        }
+    }
+
+    /// The folder the human picks to let tandem read this browser: the browser's own
+    /// folder in `Application Support`, which holds its data folder and, for Arc, its
+    /// sidebar. Picking it grants access to everything inside.
+    #[must_use]
+    pub fn folder_dir(self, home: &Path) -> PathBuf {
+        let support = home.join("Library/Application Support");
+        match self {
+            Self::Safari | Self::Chrome | Self::Brave => self.data_dir(home),
+            Self::Arc => support.join("Arc"),
+            Self::Zen => support.join("zen"),
+            Self::Firefox => support.join("Firefox"),
         }
     }
 
@@ -94,7 +140,15 @@ impl Source {
     /// Safari's folder is protected, but its existence can be seen without access.
     #[must_use]
     pub fn is_present(self, home: &Path) -> bool {
-        self.data_dir(home).exists()
+        match self {
+            Self::Arc => {
+                self.data_dir(home).exists()
+                    || home
+                        .join("Library/Application Support/Arc/StorableSidebar.json")
+                        .exists()
+            }
+            _ => self.data_dir(home).exists(),
+        }
     }
 }
 
@@ -222,12 +276,14 @@ impl Source {
 /// a file is damaged.
 pub fn read(source: Source, home: &Path, scratch: &Path) -> Result<Imported, ImportError> {
     let dir = source.data_dir(home);
-    if !dir.exists() {
+    if !source.is_present(home) {
         return Err(ImportError::NotFound(source));
     }
     let mut data = match source {
         Source::Safari => safari::read(&dir, scratch)?,
-        Source::Chrome => chrome::read(&dir, scratch)?,
+        Source::Chrome | Source::Brave => chrome::read(source, &dir, scratch)?,
+        Source::Arc => arc::read(&dir, scratch)?,
+        Source::Zen | Source::Firefox => firefox::read(source, &dir, scratch)?,
     };
     data.bookmarks.retain(|b| is_web_url(&b.url));
     data.history.retain(|h| is_web_url(&h.url));
@@ -370,13 +426,27 @@ mod tests {
     fn the_data_folder_or_a_parent_covers_a_browser() {
         let home = Path::new("/Users/me");
         let chrome = home.join("Library/Application Support/Google/Chrome");
+        let arc = home.join("Library/Application Support/Arc/User Data");
+        let brave = home.join("Library/Application Support/BraveSoftware/Brave-Browser");
+        let zen = home.join("Library/Application Support/zen/Profiles");
+        let firefox = home.join("Library/Application Support/Firefox/Profiles");
         assert!(Source::Chrome.is_covered_by(home, &chrome));
         assert!(Source::Chrome.is_covered_by(home, &home.join("Library/Application Support")));
+        assert!(Source::Arc.is_covered_by(home, &arc));
+        assert!(Source::Arc.is_covered_by(home, &home.join("Library/Application Support/Arc")));
+        assert!(Source::Brave.is_covered_by(home, &brave));
+        assert!(Source::Zen.is_covered_by(home, &zen));
+        assert!(Source::Firefox.is_covered_by(home, &firefox));
         assert!(Source::Safari.is_covered_by(home, &home.join("Library/Safari")));
         assert!(!Source::Chrome.is_covered_by(home, &chrome.join("Default")));
         assert!(!Source::Chrome.is_covered_by(home, &home.join("Library/Safari")));
         assert!(!Source::Safari.is_covered_by(home, &home.join("Documents")));
         assert!(!Source::Safari.is_covered_by(home, Path::new("/")));
+        for source in Source::ALL {
+            let folder = source.folder_dir(home);
+            assert!(source.is_covered_by(home, &folder), "{source}");
+            assert!(source.data_dir(home).starts_with(&folder), "{source}");
+        }
     }
 
     #[test]
