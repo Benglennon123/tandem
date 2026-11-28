@@ -12,7 +12,7 @@ export default defineConfig({
   env: {
     schema: {
       PUBLIC_POSTHOG_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
-      POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://us.i.posthog.com' }),
+      POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://eu.i.posthog.com' }),
       DOWNLOAD_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
