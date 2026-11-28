@@ -147,8 +147,12 @@ pub fn run_browser(
     run_message_loop();
 
     page::set_running(false);
-    tracing::info!("cef message loop ended. shutting down");
+    tracing::info!(
+        elapsed_ms = page::quit_elapsed_ms(),
+        "cef message loop ended. shutting down"
+    );
     shutdown();
+    tracing::info!(elapsed_ms = page::quit_elapsed_ms(), "cef shut down");
     Ok(())
 }
 
@@ -156,6 +160,22 @@ pub fn run_browser(
 /// Safe to call from any thread.
 pub fn request_quit() {
     page::request_close_all();
+}
+
+/// Runs `hook` on the UI thread the moment the app starts quitting, before any
+/// browser is asked to close. Hooks run once, in the order added. Use them to save
+/// what must be kept and to take windows off screen, so quitting looks immediate
+/// while Chromium shuts down behind it. Call on the UI thread, such as from the
+/// ready hook given to [`run_browser`].
+pub fn on_quit(hook: impl FnOnce() + 'static) {
+    page::add_quit_hook(Box::new(hook));
+}
+
+/// Milliseconds since the app started quitting, for logs. `None` before then.
+/// Call on the UI thread.
+#[must_use]
+pub fn quit_elapsed_ms() -> Option<u64> {
+    page::quit_elapsed_ms()
 }
 
 /// Adds the switches from [`crate::switches::ENV`], if any.

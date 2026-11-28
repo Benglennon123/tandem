@@ -123,11 +123,33 @@ pub(crate) fn open(
     app.activateIgnoringOtherApps(true);
     tracing::info!("browser window open");
     crate::settings::install(mtm);
+    install_quit();
     Ok(())
 }
 
-/// Writes any pending session change and queued history. Call after the run loop
-/// ends, before quitting.
+/// Makes Cmd+Q look immediate. The moment quitting starts, before Chromium is
+/// asked to close anything: hide every window, save the session and history, then
+/// close the windows so their pages can go. Chromium shuts down out of sight.
+fn install_quit() {
+    tandem_engine_cef::runtime::on_quit(|| {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        tandem_ui_mac::mac::hide_for_quit(&NSApplication::sharedApplication(mtm));
+        let started = std::time::Instant::now();
+        flush_session();
+        tracing::info!(
+            flush_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "session and history saved for quit"
+        );
+        if let Some(windows) = windows() {
+            windows.close_all_for_quit();
+        }
+    });
+}
+
+/// Writes any pending session change and queued history. Runs when quitting starts,
+/// and again after the run loop ends in case anything changed while pages closed.
 pub(crate) fn flush_session() {
     SAVED.with(|s| {
         if let Some(chrome) = s.borrow().as_ref() {
