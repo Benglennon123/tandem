@@ -9,6 +9,7 @@
 //! Known gaps: Web Audio API sound is not seen, nor media inside closed shadow roots.
 //! A page that replaces `console.debug` before load ends hides its audio from us.
 //! A page can fake its own state, which only changes its own tab's indicator.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher as _, Hasher as _};
@@ -25,7 +26,7 @@ static MARKER: LazyLock<String> = LazyLock::new(|| {
 
 /// The marker for this process.
 #[must_use]
-pub fn marker() -> &'static str {
+pub(crate) fn marker() -> &'static str {
     &MARKER
 }
 
@@ -43,7 +44,7 @@ fn safe_id(id: &str) -> bool {
 /// DOM such as `new Audio()`, and reports `1` when any of them is audible and `0`
 /// when none is. Running it twice in one document only reports again.
 #[must_use]
-pub fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
+pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
     if !safe_id(frame_id) || !safe_id(marker.trim_end_matches(':')) {
         return None;
     }
@@ -84,7 +85,7 @@ pub fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
 /// Reads a watcher message: the frame ID and whether it is audible.
 /// `None` for any other console message.
 #[must_use]
-pub fn parse_message<'a>(message: &'a str, marker: &str) -> Option<(&'a str, bool)> {
+pub(crate) fn parse_message<'a>(message: &'a str, marker: &str) -> Option<(&'a str, bool)> {
     let rest = message.strip_prefix(marker)?;
     let (frame, state) = rest.rsplit_once(':')?;
     let on = match state {
@@ -97,19 +98,19 @@ pub fn parse_message<'a>(message: &'a str, marker: &str) -> Option<(&'a str, boo
 
 /// Which frames of one page are audible.
 #[derive(Debug, Default)]
-pub struct Audible {
+pub(crate) struct Audible {
     frames: HashMap<String, bool>,
 }
 
 impl Audible {
     /// True when any frame plays sound.
     #[must_use]
-    pub fn playing(&self) -> bool {
+    pub(crate) fn playing(&self) -> bool {
         self.frames.values().any(|on| *on)
     }
 
     /// Records one frame's state. Returns the page's new state if it changed.
-    pub fn set(&mut self, frame: &str, on: bool) -> Option<bool> {
+    pub(crate) fn set(&mut self, frame: &str, on: bool) -> Option<bool> {
         let before = self.playing();
         if on {
             self.frames.insert(frame.to_owned(), true);
@@ -122,7 +123,7 @@ impl Audible {
 
     /// Forgets every frame, as when the main frame loads a new page.
     /// Returns `Some(false)` if the page was audible.
-    pub fn clear(&mut self) -> Option<bool> {
+    pub(crate) fn clear(&mut self) -> Option<bool> {
         let was = self.playing();
         self.frames.clear();
         was.then_some(false)
