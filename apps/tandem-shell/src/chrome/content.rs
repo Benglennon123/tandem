@@ -20,7 +20,7 @@ use tandem_engine_cef::embed::{
 };
 use tandem_engine_cef::private::PrivateContext;
 use tandem_session::SessionStore as Cookies;
-use tandem_ui_mac::mac::{ContentSource, page_background};
+use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
 };
@@ -139,6 +139,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.open_tab(&chrome.search_url(&text));
                 }
                 PageEvent::LoadFailed { url, code } => {
+                    crate::veils::lift(tab);
                     crate::launch::page_failed(tab);
                     super::report::load_failed(tab);
                     problems::load_failed(tab, &url, code);
@@ -146,7 +147,8 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
-                PageEvent::LoadStarted => {
+                PageEvent::LoadStarted { url } => {
+                    crate::veils::load_started(tab, &url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                 }
@@ -202,17 +204,21 @@ impl PageStart {
     /// Makes the tab's browser, loading `url`. Returns false if CEF refused.
     fn start(&self, url: &str) -> bool {
         let context = self.private.as_ref().map(|p| &p.context);
-        // The page starts on the sheet behind it, in the current appearance.
-        let background = page_background(&self.view);
+        // Light in every appearance: a page with no background of its own is light.
+        let background = tandem_ui_mac::model::page::CANVAS_ARGB;
         let events = events_for(self.tab);
+        // The page sheet covers the browser until its first page commits.
+        crate::veils::cover(self.tab, &self.view, self.view.mtm());
         let made =
             crate::profiles::create(&self.view, url, background, events, context, self.profile);
         let Some(page) = made else {
             tracing::error!(tab = %self.tab, "cef could not create a browser");
+            crate::veils::detach(self.tab);
             return false;
         };
         let id = self.tab;
         page.with_live(move |live| {
+            crate::veils::browser_arrived(id);
             page_tools::set_tools(id, live.tools());
             problems::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
@@ -278,6 +284,7 @@ impl ContentSource for CefContent {
 
     fn tab_closed(&mut self, tab: TabId) {
         lock(&self.shown).remove(&tab);
+        crate::veils::detach(tab);
         page_tools::detach(tab);
         problems::detach(tab);
         passkeys::untrack(tab);

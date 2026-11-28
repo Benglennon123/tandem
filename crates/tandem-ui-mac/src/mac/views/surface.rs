@@ -11,7 +11,9 @@ use objc2_core_graphics::CGPath;
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::kCACornerCurveContinuous;
 
+use super::hit_answer;
 use crate::mac::style::{is_dark, resolved, srgb};
+use crate::model::pointer::HitRule;
 use crate::tokens::{Accent, Color, HAIRLINE, TILE_REST, shadow};
 
 /// What a [`Surface`] paints. Every fill is a brand token.
@@ -124,7 +126,7 @@ impl Fill {
             Self::Tray => Some((Color::Tray, 1.0)),
             // Paper reads against the tray in both themes.
             Self::TrayRow { hovered: true, .. } => Some((Color::Paper, 1.0)),
-            // The same token CEF fills a page with before it paints.
+            // The page sheet, and the veil over a browser before its first page.
             Self::Page => Some((crate::model::page::BACKGROUND, 1.0)),
             Self::Result { selected: true }
             | Self::Tool { hovered: true }
@@ -178,11 +180,15 @@ define_class!(
 
         #[unsafe(method(hitTest:))]
         fn hit_test(&self, point: NSPoint) -> *mut NSView {
-            if self.ivars().passive.get() {
-                return std::ptr::null_mut();
-            }
+            let rule = if self.ivars().passive.get() {
+                HitRule::Decoration
+            } else {
+                HitRule::Plain
+            };
             // SAFETY: calls NSView's own hitTest: with the same argument.
-            unsafe { msg_send![super(self), hitTest: point] }
+            hit_answer(self, rule.step(true, false), || unsafe {
+                msg_send![super(self), hitTest: point]
+            })
         }
 
         #[unsafe(method(wantsUpdateLayer))]

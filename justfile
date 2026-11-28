@@ -73,6 +73,10 @@ mcp: seed
     source scripts/dev-env.sh
     exec cargo run -q -p tandem-mcp-stdio -- --no-launch
 
+# Run the perf budgets and print what each case measured. `just test` runs them too.
+perf: seed
+    RUST_LOG=perf=info cargo test -q -p tandem-ui-mac --test perf -- --nocapture --test-threads 1
+
 # Print the memory a running tandem uses, by process role. Read only.
 # Pass --app "Google Chrome" to compare, -p for every process, --watch 5 to follow it.
 mem *ARGS:

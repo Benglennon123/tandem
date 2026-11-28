@@ -53,6 +53,19 @@ define_class!(
             (self.ivars().hooks.show_welcome)();
         }
 
+        // AppKit asks for these by selector. They sit here, not in the
+        // NSApplicationDelegate block, because the protocol on some macOS versions
+        // does not declare them, and objc2 then panics at launch in debug builds.
+        #[unsafe(method(application:shouldSaveSecureApplicationState:))]
+        fn should_save_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
+            false
+        }
+
+        #[unsafe(method(application:shouldRestoreSecureApplicationState:))]
+        fn should_restore_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
+            false
+        }
+
         #[unsafe(method(checkForUpdates:))]
         fn check_for_updates(&self, _sender: Option<&AnyObject>) {
             super::updater::check_for_updates();
@@ -76,16 +89,6 @@ define_class!(
         #[unsafe(method(applicationSupportsSecureRestorableState:))]
         fn supports_secure_restorable_state(&self, _application: &NSApplication) -> bool {
             true
-        }
-
-        #[unsafe(method(application:shouldSaveSecureApplicationState:))]
-        fn should_save_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
-            false
-        }
-
-        #[unsafe(method(application:shouldRestoreSecureApplicationState:))]
-        fn should_restore_state(&self, _application: &NSApplication, _coder: &NSCoder) -> bool {
-            false
         }
 
         #[unsafe(method(application:openURLs:))]

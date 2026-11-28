@@ -221,7 +221,7 @@ impl State {
         let Some((mate, view)) = self.ui.split.mate.clone() else {
             return;
         };
-        if self.page_under_pointer(event, &view) && self.browser.activate(mate).is_ok() {
+        if self.pointer_on_page(event, mate, &view) && self.browser.activate(mate).is_ok() {
             self.render(0.0);
         }
     }

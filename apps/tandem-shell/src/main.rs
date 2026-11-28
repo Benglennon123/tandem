@@ -49,6 +49,8 @@ mod telemetry;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod unattended;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod veils;
 
 /// Loaded by the plain CEF window off macOS when no URL is given. The macOS
 /// chrome opens nothing instead: a fresh profile starts on the welcome, then the

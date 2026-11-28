@@ -24,6 +24,7 @@ pub mod link;
 pub mod page;
 pub mod pages;
 pub mod permissions;
+pub mod pointer;
 pub mod problem;
 pub mod profile;
 pub mod saved;

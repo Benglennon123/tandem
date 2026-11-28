@@ -27,7 +27,8 @@ mod card;
 use self::card::build_card;
 pub(crate) use self::card::wrapping;
 use super::style::{FADE_DURATION, animate, is_dark, resolved};
-use super::views::Surface;
+use super::views::{Surface, hit_answer};
+use crate::model::pointer::HitRule;
 use crate::tokens::{Color, prompt, space};
 
 /// What a prompt says and offers.
@@ -144,18 +145,12 @@ define_class!(
                 let frame = field.convertRect_toView(field.bounds(), Some(self));
                 contains(frame, local)
             });
-            if in_field {
-                // SAFETY: NSView's own hitTest: finds the field or its editor.
-                return unsafe { msg_send![super(self), hitTest: point] };
-            }
-            if contains(self.bounds(), local) {
-                // Every other click inside is ours: buttons, or the scrim that blocks
-                // the page while a dialog is open.
-                let me: &NSView = self;
-                std::ptr::from_ref(me).cast_mut()
-            } else {
-                std::ptr::null_mut()
-            }
+            // A field gets NSView's answer, so its editor takes the click. Every
+            // other click inside is ours: buttons, or the scrim that blocks the
+            // page while a dialog is open.
+            let step = HitRule::BlockAround.step(contains(self.bounds(), local), in_field);
+            // SAFETY: NSView's own hitTest: finds the field or its editor.
+            hit_answer(self, step, || unsafe { msg_send![super(self), hitTest: point] })
         }
 
         #[unsafe(method(mouseDown:))]
@@ -278,6 +273,19 @@ impl std::fmt::Debug for TabPrompt {
             .field("open", &self.is_open())
             .finish()
     }
+}
+
+/// The frames of the dialogs among `parent`'s subviews, in `root`'s coordinates.
+pub(crate) fn prompts_in(parent: &NSView, root: &NSView) -> Vec<crate::model::layout::Rect> {
+    parent
+        .subviews()
+        .iter()
+        .filter(|view| view.downcast_ref::<PromptView>().is_some() && !view.isHidden())
+        .map(|view| {
+            let r = view.convertRect_toView(view.bounds(), Some(root));
+            crate::model::layout::Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height)
+        })
+        .collect()
 }
 
 impl TabPrompt {
