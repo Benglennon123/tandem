@@ -36,8 +36,8 @@
 //! - `appearance`: theme, accent and agent activity from the settings.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
-//! - `welcome`: the first-run welcome over the whole window. The model is
-//!   `model::welcome`.
+//! - `cover`: the welcome over the whole window, or settings on the page sheet. The models
+//!   are `model::welcome` and `model::settings_page`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -49,6 +49,7 @@ mod audio;
 mod class;
 mod command;
 mod command_feed;
+mod cover;
 mod downloads;
 mod essentials;
 mod events;
@@ -82,11 +83,12 @@ mod tray;
 mod ui;
 mod unload;
 mod updates;
-mod welcome;
 
 pub(crate) use self::class::ChromeController;
 use self::class::*;
 use self::command::*;
+pub use self::cover::CoverHost;
+pub(crate) use self::cover::CoverMode;
 pub(crate) use self::multi::WindowLink;
 use self::pill::*;
 use self::rows::*;
@@ -95,7 +97,6 @@ use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
 use self::ui::*;
-pub use self::welcome::WelcomeHost;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -133,6 +134,7 @@ use crate::model::layout::{
     COMMAND_ROW_HEIGHT, ChromeHit, ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit,
     SidebarItem, ToolbarButton,
 };
+use crate::model::sidebar::SidebarSide;
 use crate::model::{
     Browser, Command, CommandBar, CommandMode, CommandOutcome, NavState, Section, Sidebar, SpaceId,
 };
@@ -187,8 +189,8 @@ pub(crate) struct State {
     hover_pill: link_hover::HoverPill,
     /// How site icons find their way back to this window.
     site_icons: site_icons::SiteIconLink,
-    /// The first-run welcome, while it covers the window.
-    welcome: welcome::WelcomeOverlay,
+    /// The welcome or settings, while they cover the window.
+    cover: cover::Cover,
     ui: Ui,
 }
 
@@ -210,6 +212,9 @@ impl State {
 
     pub(crate) fn perform(&mut self, command: Command) {
         tracing::debug!(?command, "chrome command");
+        if self.cover_takes(command) {
+            return;
+        }
         // From the key press to the bar on screen.
         let _timed = matches!(
             command,
@@ -297,8 +302,9 @@ impl State {
                 self.command.open(CommandMode::History, &self.browser);
                 0.0
             }
-            // The controller shows a sheet for this before it reaches the state.
-            Command::ClearBrowsingData
+            // The controller handles these before they reach the state.
+            Command::OpenSettings
+            | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace
             | Command::SpaceProfile => return,
@@ -381,7 +387,7 @@ impl State {
             &self.sidebar,
             self.window_fullscreen(),
         );
-        self.welcome_lights(&mut chrome);
+        self.cover_lights(&mut chrome);
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
@@ -389,6 +395,7 @@ impl State {
         self.sync_pages(&chrome);
         self.adopt_split_mate();
         self.mount_active_tab();
+        self.cover_follow();
         self.update_rows();
         self.ask_site_icons();
         self.update_address();

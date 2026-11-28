@@ -1,4 +1,7 @@
-//! Sidebar state: expanded, compact, and the hover peek in compact mode.
+//! Sidebar state: expanded, compact, the hover peek in compact mode, and the
+//! window edge it sits on.
+
+pub use tandem_settings::SidebarSide;
 
 /// How the sidebar sits in the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -27,6 +30,8 @@ pub struct Sidebar {
     mode: SidebarMode,
     peeking: bool,
     width: f64,
+    /// From the appearance settings, not the saved session.
+    side: SidebarSide,
 }
 
 impl Default for Sidebar {
@@ -35,6 +40,7 @@ impl Default for Sidebar {
             mode: SidebarMode::Expanded,
             peeking: false,
             width: DEFAULT_WIDTH,
+            side: SidebarSide::Left,
         }
     }
 }
@@ -80,6 +86,29 @@ impl Sidebar {
         self.width
     }
 
+    /// The window edge it sits on.
+    #[must_use]
+    pub fn side(&self) -> SidebarSide {
+        self.side
+    }
+
+    /// Moves it to the other edge of the window. Returns true if it moved.
+    pub fn set_side(&mut self, side: SidebarSide) -> bool {
+        let moved = side != self.side;
+        self.side = side;
+        moved
+    }
+
+    /// The pointer's distance from the edge the sidebar sits on, from its `x` in
+    /// a window `width` wide. Feed this to [`Sidebar::pointer_moved`].
+    #[must_use]
+    pub fn edge_distance(&self, x: f64, width: f64) -> f64 {
+        match self.side {
+            SidebarSide::Left => x,
+            SidebarSide::Right => width - x,
+        }
+    }
+
     /// Sets the width, clamped to the allowed range.
     pub fn set_width(&mut self, width: f64) {
         self.width = width.clamp(MIN_WIDTH, MAX_WIDTH);
@@ -94,7 +123,8 @@ impl Sidebar {
         self.peeking = false;
     }
 
-    /// Feeds the pointer's distance from the window's left edge. Returns true if the peek changed.
+    /// Feeds the pointer's distance from the sidebar's edge of the window, from
+    /// [`Sidebar::edge_distance`]. Returns true if the peek changed.
     pub fn pointer_moved(&mut self, x: f64) -> bool {
         if !self.is_compact() {
             return false;
@@ -107,7 +137,8 @@ impl Sidebar {
         self.set_peeking(peek)
     }
 
-    /// The pointer left the window. Ends the peek unless it left past the left edge.
+    /// The pointer left the window, at a distance from the sidebar's edge. Ends
+    /// the peek unless it left past that edge.
     pub fn pointer_left_window(&mut self, x: f64) -> bool {
         if x <= 0.0 {
             return false;
@@ -127,6 +158,21 @@ impl Sidebar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_peek_follows_the_side() {
+        let mut s = Sidebar::first_run();
+        assert_eq!(s.side(), SidebarSide::Left);
+        assert!(s.set_side(SidebarSide::Right));
+        assert!(!s.set_side(SidebarSide::Right));
+        // Near the right edge of a 1000 point window.
+        assert!(s.pointer_moved(s.edge_distance(997.0, 1000.0)));
+        assert!(s.is_peeking());
+        // Leaving past the right edge keeps it.
+        assert!(!s.pointer_left_window(s.edge_distance(1001.0, 1000.0)));
+        assert!(s.pointer_left_window(s.edge_distance(500.0, 1000.0)));
+        assert!(!s.is_peeking());
+    }
 
     #[test]
     fn a_fresh_profile_starts_closed() {

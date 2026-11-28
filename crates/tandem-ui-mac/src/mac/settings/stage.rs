@@ -1,10 +1,11 @@
-//! The welcome's root view: it fills the browser window, lays out again when the
-//! window resizes, and owns the welcome's three buttons and its keys.
+//! The root view of a page that fills the browser window: the welcome and the
+//! settings page. It sits on paper, lays out again when the window resizes, and
+//! owns the page's drawn buttons and its keys.
 //!
 //! The buttons are drawn here rather than as native push buttons, so the one
-//! that moves on is ink with `sheet` text, as the brand asks. Return moves on and
-//! Escape skips. Every click inside the stage is the welcome's: nothing reaches
-//! the sidebar or the page under it.
+//! that moves on is ink with `sheet` text, as the brand asks. Any view can be a
+//! target: the stage hit tests it and reports its id. Every click inside the
+//! stage is the page's: nothing reaches the sidebar or the page under it.
 
 use std::cell::{Cell, RefCell};
 
@@ -22,16 +23,16 @@ use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 const KEY_RETURN: u16 = 36;
 const KEY_ENTER: u16 = 76;
 const KEY_ESCAPE: u16 = 53;
+const KEY_DOWN: u16 = 125;
+const KEY_UP: u16 = 126;
 
-/// One of the welcome's buttons.
+/// How a drawn button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StageButton {
-    /// Moves on, or finishes on the last step. Ink.
-    Next,
-    /// Goes back a step. Quiet.
-    Back,
-    /// Leaves the welcome. Quiet.
-    Skip,
+pub(super) enum ButtonLook {
+    /// Ink, with `sheet` words. The one that moves on.
+    Filled,
+    /// Quiet words in `ink-2`.
+    Quiet,
 }
 
 /// A drawn button: its tile and its label.
@@ -41,10 +42,10 @@ pub(super) struct ButtonViews {
 }
 
 impl ButtonViews {
-    fn new(mtm: MainThreadMarker, button: StageButton) -> Self {
-        let (fill, tint) = match button {
-            StageButton::Next => (Fill::Status(Color::Ink), Color::Sheet),
-            StageButton::Back | StageButton::Skip => (Fill::Clear, Color::Ink2),
+    fn new(mtm: MainThreadMarker, look: ButtonLook) -> Self {
+        let (fill, tint) = match look {
+            ButtonLook::Filled => (Fill::Status(Color::Ink), Color::Sheet),
+            ButtonLook::Quiet => (Fill::Clear, Color::Ink2),
         };
         let style = TypeStyle {
             weight: Weight::Medium,
@@ -76,11 +77,26 @@ impl ButtonViews {
     }
 }
 
-/// What the stage tells the welcome.
+/// A key the stage passes on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum StageKey {
+    /// Return or Enter.
+    Return,
+    /// Escape, from the stage or from inside a text field.
+    Escape,
+    /// The up arrow.
+    Up,
+    /// The down arrow.
+    Down,
+}
+
+/// What the stage tells its page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StageEvent {
-    /// A button was clicked, or its key pressed.
-    Pressed(StageButton),
+    /// A target was clicked. Its id.
+    Pressed(usize),
+    /// A key was pressed while the stage had focus.
+    Key(StageKey),
     /// The stage changed size.
     Resized,
 }
@@ -92,8 +108,8 @@ type OnEvent = Box<dyn Fn(StageEvent)>;
 #[derive(Default)]
 pub(super) struct StageIvars {
     on_event: RefCell<Option<OnEvent>>,
-    buttons: RefCell<Vec<(StageButton, Retained<Surface>)>>,
-    pressed: Cell<Option<StageButton>>,
+    targets: RefCell<Vec<(usize, Retained<NSView>)>>,
+    pressed: Cell<Option<usize>>,
 }
 
 define_class!(
@@ -101,7 +117,7 @@ define_class!(
     // signatures, and the class is main thread only.
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "TandemWelcomeStage"]
+    #[name = "TandemPageStage"]
     #[ivars = StageIvars]
     pub(super) struct Stage;
 
@@ -131,7 +147,7 @@ define_class!(
             if !contains(self.bounds(), local) {
                 return std::ptr::null_mut();
             }
-            if self.button_at(local).is_some() {
+            if self.target_at(local).is_some() {
                 let me: &NSView = self;
                 return std::ptr::from_ref(me).cast_mut();
             }
@@ -141,14 +157,18 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            self.ivars().pressed.set(self.button_under(event));
+            self.ivars().pressed.set(self.target_under(event));
+            // Clicking off a text field takes the keys back.
+            if let Some(window) = self.window() {
+                window.makeFirstResponder(Some(self));
+            }
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
             let pressed = self.ivars().pressed.take();
-            if let Some(button) = pressed.filter(|p| self.button_under(event) == Some(*p)) {
-                self.emit(StageEvent::Pressed(button));
+            if let Some(id) = pressed.filter(|p| self.target_under(event) == Some(*p)) {
+                self.emit(StageEvent::Pressed(id));
             }
         }
 
@@ -162,18 +182,21 @@ define_class!(
 
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
-            match event.keyCode() {
-                KEY_RETURN | KEY_ENTER => self.emit(StageEvent::Pressed(StageButton::Next)),
-                KEY_ESCAPE => self.emit(StageEvent::Pressed(StageButton::Skip)),
+            let key = match event.keyCode() {
+                KEY_RETURN | KEY_ENTER => StageKey::Return,
+                KEY_ESCAPE => StageKey::Escape,
+                KEY_UP => StageKey::Up,
+                KEY_DOWN => StageKey::Down,
                 // SAFETY: passes other keys on to NSView's own keyDown:.
-                _ => unsafe { msg_send![super(self), keyDown: event] },
-            }
+                _ => return unsafe { msg_send![super(self), keyDown: event] },
+            };
+            self.emit(StageEvent::Key(key));
         }
 
         /// Escape from inside a section's text field.
         #[unsafe(method(cancelOperation:))]
         fn cancel_operation(&self, _sender: Option<&AnyObject>) {
-            self.emit(StageEvent::Pressed(StageButton::Skip));
+            self.emit(StageEvent::Key(StageKey::Escape));
         }
     }
 
@@ -181,14 +204,15 @@ define_class!(
 );
 
 impl Stage {
-    /// An empty stage on paper.
-    pub(super) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+    /// An empty stage on `fill`: paper over the window, the page sheet in place
+    /// of a page.
+    pub(super) fn new(mtm: MainThreadMarker, fill: Fill) -> Retained<Self> {
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(800.0, 600.0));
         let this = Self::alloc(mtm).set_ivars(StageIvars::default());
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         this.setWantsLayer(true);
-        let paper = Surface::new(mtm, Fill::Paper, 0.0);
+        let paper = Surface::new(mtm, fill, 0.0);
         paper.setFrame(this.bounds());
         paper.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewWidthSizable
@@ -203,20 +227,26 @@ impl Stage {
         *self.ivars().on_event.borrow_mut() = Some(Box::new(f));
     }
 
-    /// Makes a button, adds it to `parent` and lets the stage hit test it.
+    /// Makes a button, adds it to `parent` and lets the stage hit test it as `id`.
     pub(super) fn button(
         &self,
         mtm: MainThreadMarker,
-        button: StageButton,
+        id: usize,
+        look: ButtonLook,
         parent: &NSView,
     ) -> ButtonViews {
-        let views = ButtonViews::new(mtm, button);
+        let views = ButtonViews::new(mtm, look);
         parent.addSubview(&views.tile);
-        self.ivars()
-            .buttons
-            .borrow_mut()
-            .push((button, views.tile.clone()));
+        self.target(id, &views.tile);
         views
+    }
+
+    /// Reports clicks on `view`, already in the stage, as `id`.
+    pub(super) fn target(&self, id: usize, view: &NSView) {
+        self.ivars()
+            .targets
+            .borrow_mut()
+            .push((id, objc2::Message::retain(view)));
     }
 
     fn emit(&self, event: StageEvent) {
@@ -225,20 +255,16 @@ impl Stage {
         }
     }
 
-    fn button_under(&self, event: &NSEvent) -> Option<StageButton> {
+    fn target_under(&self, event: &NSEvent) -> Option<usize> {
         let point = self.convertPoint_fromView(event.locationInWindow(), None);
-        self.button_at(point)
+        self.target_at(point)
     }
 
-    fn button_at(&self, point: NSPoint) -> Option<StageButton> {
-        self.ivars()
-            .buttons
-            .borrow()
-            .iter()
-            .find_map(|(button, tile)| {
-                let frame = tile.convertRect_toView(tile.bounds(), Some(self));
-                (!tile.isHiddenOrHasHiddenAncestor() && contains(frame, point)).then_some(*button)
-            })
+    fn target_at(&self, point: NSPoint) -> Option<usize> {
+        self.ivars().targets.borrow().iter().find_map(|(id, view)| {
+            let frame = view.convertRect_toView(view.bounds(), Some(self));
+            (!view.isHiddenOrHasHiddenAncestor() && contains(frame, point)).then_some(*id)
+        })
     }
 }
 

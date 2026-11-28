@@ -48,7 +48,9 @@ impl State {
             .iter()
             .filter_map(|b| self.ui.window.standardWindowButton(*b))
             .collect();
-        if first || duration <= 0.0 || self.window_fullscreen() {
+        // On the right, the lights stay at the top left instead of riding the sidebar.
+        let riding = self.sidebar.side() == SidebarSide::Left;
+        if first || duration <= 0.0 || !riding || self.window_fullscreen() {
             for b in &buttons {
                 b.setHidden(!want);
             }

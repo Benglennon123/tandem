@@ -25,3 +25,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0017](0017-shift-click-opens-a-glance.md) | Shift-click opens a Glance | Proposed |
 | [0018](0018-space-profiles.md) | Space profiles | Proposed |
 | [0019](0019-chrome-logins-move-to-passwords-during-setup.md) | Chrome logins move to the Passwords app during setup | Proposed |
+| [0020](0020-settings-open-in-the-page.md) | Settings open in the page | Accepted |

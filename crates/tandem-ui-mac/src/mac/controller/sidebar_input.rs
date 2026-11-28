@@ -46,6 +46,10 @@ impl State {
             Pointer::Moved => {
                 let on_plus = layout::new_space_button(width, height).contains(x, y);
                 self.ui.new_space.set_fill(Fill::Tool { hovered: on_plus });
+                let on_gear = layout::settings_button(height).contains(x, y);
+                self.ui.settings.set_fill(Fill::Tool {
+                    hovered: on_gear || self.cover_in_page(),
+                });
                 let hit = if y < height - BOTTOM_BAR_HEIGHT {
                     layout.hit(x, y)
                 } else {
@@ -59,6 +63,9 @@ impl State {
             }
             Pointer::Exited => {
                 self.ui.new_space.set_fill(Fill::Tool { hovered: false });
+                self.ui.settings.set_fill(Fill::Tool {
+                    hovered: self.cover_in_page(),
+                });
                 if self.hover.take().is_some() {
                     self.update_fills();
                 }
@@ -69,6 +76,10 @@ impl State {
             }
             Pointer::Down => {
                 if y >= height - BOTTOM_BAR_HEIGHT {
+                    if layout::settings_button(height).contains(x, y) {
+                        self.deferred.push(Command::OpenSettings);
+                        return true;
+                    }
                     if layout::new_space_button(width, height).contains(x, y) {
                         // The name sheet needs the state free, so it runs after this event.
                         self.deferred.push(Command::NewSpace);

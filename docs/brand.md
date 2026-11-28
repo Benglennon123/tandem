@@ -286,6 +286,23 @@ The first launch opens on a welcome that fills the browser window, over the side
 - A new step fades in over `base` and slides `welcome-shift` the way you went, in the same frame as the press. The bar runs to its new length over 240 ms, ease out. Reduce Motion keeps a `fast` fade and nothing moves.
 - The welcome fades in over `fast` and out over `base`, ease in.
 
+## Settings
+
+Settings show on the page sheet, where a web page would be, with the sidebar beside them. They stay quiet: no serif and no big type.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `settings-nav` | 176 pt | The width of the list of panes on the left |
+| `settings-row` | 32 pt | The height of one row in that list |
+| `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
+
+- The page sits on `sheet`, like any page. "Settings" heads the list and the pane's title sits level with it, both `heading` in `ink`. The line under the title is `body` in `ink-2`.
+- List rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
+- "Done" is a quiet button in `ink-2` at the top right, its words on the body's right edge, `welcome-button` high. Escape does the same. Never the accent.
+- The sidebar's bottom bar has a gear at its left, before the wordmark, in `ink-2` like the "+". It has a `wash` fill on hover and while settings show.
+- While settings show, the address bar reads "Settings" with a gear.
+- Settings fade in over `fast`, and so does each new pane. Nothing slides.
+
 ## Voice
 
 Calm, plain and a little warm. We talk like a good pair programmer.
@@ -309,12 +326,18 @@ tandem ships with one look that works. People can adjust a few things, and nothi
 
 | Setting | Options | Default |
 | --- | --- | --- |
-| Theme | Paper, Ink, Match system | Match system |
+| Theme | Light, Dark, Match system | Match system |
 | Agent accent | Ink blue, Graphite, Moss, Clay, Plum | Ink blue |
 | Density | Comfortable, Compact | Comfortable |
 | Sidebar side | Left, Right | Left |
 | Paper grain | On, Off | Off |
 | Agent activity | Show everything, Only when it needs me | Show everything |
+
+Density and paper grain are not built yet, so settings leave them out. Show an option only once it changes what you see.
+
+Every option that changes how tandem looks is picked from tiles that show it: a small drawing of the window with that option applied, its name underneath. Never a menu of names. The tile picked has a 2 pt `ink` outline and `ink` words. The others have a `rule` hairline and `ink-2` words. Tiles use the 10 pt radius and sit 12 pt apart (`preview-gap`). Rows of up to three share one tile size. Match system draws light on the left half and dark on the right.
+
+On the right, the sidebar takes the window's right edge and peeks from it. The traffic lights stay at the window's top left, over a strip of `paper` above the page sheet, so the sheet's top lines up with the address bar.
 
 We do not offer custom CSS, theme files, free color pickers or layout builders. Add a new setting only when a default fails a real group of people.
 

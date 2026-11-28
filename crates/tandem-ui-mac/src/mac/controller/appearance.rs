@@ -24,6 +24,9 @@ impl State {
         );
         self.appearance = appearance;
         set_accent(appearance.accent());
+        if self.sidebar.set_side(s.sidebar_side) {
+            self.render(COMPACT_DURATION);
+        }
         self.update_rows();
         self.update_fills();
         if let Some(view) = self.ui.window.contentView() {

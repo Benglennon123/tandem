@@ -29,7 +29,7 @@ pub enum SearchEngine {
 }
 
 impl SearchEngine {
-    /// The built-in engines, in the order the settings window lists them.
+    /// The built-in engines, in the order settings list them.
     pub const BUILT_IN: [Self; 4] = [Self::Google, Self::DuckDuckGo, Self::Kagi, Self::Bing];
 
     /// The name shown to the human.

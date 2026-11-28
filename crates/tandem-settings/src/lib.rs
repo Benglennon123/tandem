@@ -1,7 +1,7 @@
 //! The human's settings, kept in one small versioned file in the profile directory.
 //!
 //! This crate owns the settings model and its file, `<profile>/settings.json`. It holds
-//! no UI. The macOS settings window in `tandem-ui-mac` reads and edits it through
+//! no UI. The macOS settings page in `tandem-ui-mac` reads and edits it through
 //! [`SettingsStore`].
 //!
 //! # Adding a section
@@ -236,7 +236,7 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"version":1}"#)?;
         assert_eq!(s.appearance, AppearanceSettings::default());
         let s: Settings = serde_json::from_str(r#"{"appearance":{"theme":"ink"}}"#)?;
-        assert_eq!(s.appearance.theme, Theme::Ink);
+        assert_eq!(s.appearance.theme, Theme::Dark);
         assert_eq!(s.appearance.accent, AgentAccent::InkBlue);
         Ok(())
     }

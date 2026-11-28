@@ -98,10 +98,6 @@ impl TabsSection {
 }
 
 impl Section for TabsSection {
-    fn title(&self) -> &'static str {
-        "Tabs"
-    }
-
     fn view(&self) -> &NSView {
         &self.view
     }

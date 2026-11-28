@@ -78,6 +78,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         "Clear browsing data",
         Needs::Nothing,
     ),
+    (Command::OpenSettings, "Settings", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
     (
@@ -183,6 +184,10 @@ fn words_start(q: &str, title: &str) -> bool {
 /// The shortcut for `command` as the menu shows it, such as "⇧⌘C".
 #[must_use]
 pub fn shortcut_label(command: Command) -> Option<String> {
+    // The app menu's Settings item sits outside the chrome shortcuts.
+    if command == Command::OpenSettings {
+        return Some("⌘,".to_owned());
+    }
     let s = shortcuts().into_iter().find(|s| s.command == command)?;
     let Modifiers {
         command: cmd,
@@ -225,6 +230,24 @@ mod tests {
         assert!(titles("new priv", &b).contains(&"New private window".to_owned()));
         assert!(titles("x", &b).is_empty(), "one letter offers nothing");
         assert!(titles("zzqx", &b).is_empty());
+    }
+
+    #[test]
+    fn settings_are_one_search_away() {
+        let b = Browser::default();
+        let found = match_actions("settings", &b);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].leads);
+        assert_eq!(
+            found[0].item.action,
+            CommandAction::Run(Command::OpenSettings)
+        );
+        assert_eq!(found[0].item.subtitle, "⌘,");
+        assert_eq!(titles("sett", &b), ["Settings"]);
+        assert_eq!(
+            Command::from_tag(Command::OpenSettings.tag()),
+            Some(Command::OpenSettings)
+        );
     }
 
     #[test]
