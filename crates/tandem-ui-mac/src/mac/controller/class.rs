@@ -36,6 +36,10 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
+                // The welcome covers the window. Its keys reach it, not the menu.
+                Some(command) if self.with_state(|s| s.welcome_blocks(command)) == Some(true) => {
+                    false
+                }
                 Some(
                     command @ (Command::Find
                     | Command::FindNext
@@ -152,6 +156,7 @@ impl ChromeController {
             toast,
             hover_pill,
             site_icons: site_icons::SiteIconLink::new(&this),
+            welcome: welcome::WelcomeOverlay::default(),
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -172,6 +177,9 @@ impl ChromeController {
 
     /// Applies a command, as a menu item or shortcut would.
     pub(crate) fn perform(&self, command: Command) {
+        if self.with_state(|s| s.welcome_blocks(command)) == Some(true) {
+            return;
+        }
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();
             return;
