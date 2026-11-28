@@ -4,6 +4,7 @@
 //! also discoverable in a menu. Menu items carry a command as an integer tag.
 
 mod command;
+mod command_name;
 
 pub use self::command::Command;
 
