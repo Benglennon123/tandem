@@ -54,7 +54,7 @@ tandem-history = { workspace = true, optional = true }
 tandem-import = { workspace = true, optional = true }
 tandem-passkeys = { workspace = true, optional = true }
 objc2 = { workspace = true, optional = true }
-objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSRunningApplication"] }
+objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSRunningApplication", "NSWindow"] }
 objc2-foundation = { workspace = true, optional = true, features = ["NSGeometry", "NSBundle", "NSError", "NSString"] }
 block2 = { workspace = true, optional = true }
 objc2-user-notifications = { workspace = true, optional = true, features = [

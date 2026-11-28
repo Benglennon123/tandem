@@ -95,6 +95,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 - `just ci` frees the `target/` of merged or idle worktrees on its own. `just clean-stale` lists them and `just clean-stale --yes` deletes them by hand. Sizes it prints count cloned files in full, so the real disk freed can be less.
 - Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
 - Do not launch a visible window yourself (`just shell`, `just chrome`, `open`). Do not call `escalate`, which opens a visible tab, unless the human said yes.
+- The one exception is `just launch-test`. It times and checks launches on a temp profile without taking focus, so run it without asking. Measure launch with it, not with a script of your own. See `docs/performance.md`.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs. When something needs eyes on the real app, build it and ask the human to check, listing exactly what to look at.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
