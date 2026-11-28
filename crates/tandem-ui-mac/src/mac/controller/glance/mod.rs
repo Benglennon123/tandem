@@ -143,7 +143,8 @@ impl State {
 
         if self.glance.page.as_ref().map(|p| p.0) != Some(glance.tab.id) {
             let mtm = self.mtm;
-            let view = self.content.view_for_tab(&glance.tab, mtm);
+            let profile = self.browser.profile_of(glance.tab.id);
+            let view = self.content.view_for_tab(&glance.tab, profile, mtm);
             view.setFrame(self.glance.card.page.bounds());
             view.setAutoresizingMask(fill_mask());
             self.glance.card.page.addSubview(&view);
