@@ -71,6 +71,11 @@ impl DownloadShelf {
         &self.views.root
     }
 
+    /// The downloads the shelf lists.
+    pub(super) fn model(&self) -> &Downloads {
+        &self.model
+    }
+
     /// Builds the shelf on top of the sidebar background, above the tab list.
     pub(super) fn new(
         mtm: MainThreadMarker,
@@ -94,12 +99,25 @@ impl State {
         }
         let tab = tab.and_then(|t| self.browser.tab(t));
         let agent = agent_for(tab).map(str::to_owned);
-        match self.downloads.model.apply(update, agent.as_deref()) {
+        let before = self.downloads.model.shown().len();
+        let change = self.downloads.model.apply(update, agent.as_deref());
+        // In the strip the shelf hides behind its button. A new download opens it.
+        let after = self.downloads.model.shown().len();
+        if after > before {
+            self.ui.strip.shelf_open.set(true);
+        } else if after == 0 {
+            self.ui.strip.shelf_open.set(false);
+        }
+        match change {
             Change::None => {}
             Change::Progress => {
                 self.sync_shelf();
-                let (w, h) = self.sidebar_size();
-                self.apply_shelf_frames(w, h);
+                if self.on_top() {
+                    self.apply_strip_shelf(&self.chrome_now());
+                } else {
+                    let (w, h) = self.sidebar_size();
+                    self.apply_shelf_frames(w, h);
+                }
             }
             Change::List => self.render(ROWS_DURATION),
         }
@@ -114,15 +132,20 @@ impl State {
     /// Frames the shelf at the bottom of a sidebar `width` by `height`. Returns the
     /// height it takes from the tab list.
     pub(super) fn apply_shelf_frames(&self, width: f64, height: f64) -> f64 {
-        let shelf = &self.downloads;
-        let layout = shelf_layout(&shelf.model, width, height);
-        shelf.views.apply_frames(&layout, &shelf.model);
+        let layout = shelf_layout(&self.downloads.model, width, height);
+        self.apply_shelf_layout(&layout);
         layout.height()
+    }
+
+    /// Frames the shelf's views to match `layout`.
+    pub(super) fn apply_shelf_layout(&self, layout: &ShelfLayout) {
+        let shelf = &self.downloads;
+        shelf.views.apply_frames(layout, &shelf.model);
     }
 
     /// A pointer event on the downloads shelf.
     pub(super) fn shelf_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
-        let (w, h) = self.sidebar_size();
+        let (w, h) = self.shelf_size();
         let layout = shelf_layout(&self.downloads.model, w, h);
         let Some(hit) = self.downloads.views.pointer(kind, x, y, &layout) else {
             return true;

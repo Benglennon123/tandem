@@ -122,10 +122,13 @@ pub struct SpaceLayout {
     pub grid: Option<EssentialsGrid>,
     /// The agent tabs, hairline band included, once an agent has a tab in this space.
     pub agents: Option<Rect>,
-    gaps: Vec<Gap>,
+    pub(super) gaps: Vec<Gap>,
     /// The folder of each pinned tab, by index in the pinned list.
-    pinned_folders: Vec<Option<FolderId>>,
-    inner: f64,
+    pub(super) pinned_folders: Vec<Option<FolderId>>,
+    pub(super) inner: f64,
+    /// In the tab strip: the top and height of the row. Gaps then aim and draw
+    /// along `x`. `None` in the sidebar, where they run along `y`.
+    pub(super) cross: Option<(f64, f64)>,
 }
 
 /// Lays out one space's page for a sidebar width: the window's Essentials, the
@@ -224,10 +227,22 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         gaps,
         pinned_folders: page.pinned().iter().map(|t| page.folder_of(*t)).collect(),
         inner,
+        cross: None,
     }
 }
 
 impl SpaceLayout {
+    /// True for the tab strip, where items run across rather than down.
+    #[must_use]
+    pub fn is_across(&self) -> bool {
+        self.cross.is_some()
+    }
+
+    /// The coordinate drop gaps aim along: `x` in the strip, `y` in the sidebar.
+    fn along(&self, x: f64, y: f64) -> f64 {
+        if self.is_across() { x } else { y }
+    }
+
     /// Frame of an item.
     #[must_use]
     pub fn rect_of(&self, item: SidebarItem) -> Option<Rect> {
@@ -244,14 +259,19 @@ impl SpaceLayout {
         }
         let (item, rect) = self.items.iter().find(|(_, r)| r.contains(x, y))?;
         match item {
-            SidebarItem::Tab(id) if x >= rect.max_x() - CLOSE_SIZE => Some(SidebarHit::Close(*id)),
+            // A tab too narrow for its title, a pinned icon in the strip, has no close.
+            SidebarItem::Tab(id)
+                if x >= rect.max_x() - CLOSE_SIZE && rect.width > 2.0 * CLOSE_SIZE =>
+            {
+                Some(SidebarHit::Close(*id))
+            }
             other => Some(SidebarHit::Item(*other)),
         }
     }
 
     /// Where a tab dragged to `x`, `y` would land. Over the Essentials grid it
-    /// takes the slot under the point. Elsewhere it takes the gap nearest `y`, in
-    /// a section that takes it. Agent tabs land only in the agent group, and the
+    /// takes the slot under the point. Elsewhere it takes the gap nearest `y`, or
+    /// `x` in the strip, in a section that takes it. Agent tabs land only in the agent group, and the
     /// human's tabs only outside it. `from` is where the tab sits now. Dropping it
     /// right back there is no move, so that returns `None`.
     #[must_use]
@@ -276,11 +296,12 @@ impl SpaceLayout {
                 line: grid.line(slot, DROP_LINE),
             });
         }
+        let at = self.along(x, y);
         let gap = self
             .gaps
             .iter()
             .filter(|g| g.section.accepts(agent))
-            .min_by(|a, b| (a.aim - y).abs().total_cmp(&(b.aim - y).abs()))?;
+            .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
         let index = settle(gap.section, gap.index, gap.folder, from, from_folder)?;
         Some(DropTarget {
             section: gap.section,
@@ -291,16 +312,23 @@ impl SpaceLayout {
     }
 
     /// Where a dragged folder would land: the gap between top level entries of
-    /// the Pinned section nearest `y`. The index counts the pinned list without
+    /// the Pinned section nearest `y`, or `x` in the strip. The index counts the pinned list without
     /// the folder's own tabs, for `Browser::move_folder`. `start` and `len` say
     /// where the folder's tabs sit now. Dropping it back in place returns `None`.
     #[must_use]
-    pub fn folder_drop_target(&self, y: f64, start: usize, len: usize) -> Option<DropTarget> {
+    pub fn folder_drop_target(
+        &self,
+        x: f64,
+        y: f64,
+        start: usize,
+        len: usize,
+    ) -> Option<DropTarget> {
+        let at = self.along(x, y);
         let gap = self
             .gaps
             .iter()
             .filter(|g| g.top)
-            .min_by(|a, b| (a.aim - y).abs().total_cmp(&(b.aim - y).abs()))?;
+            .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
         if gap.index == start || gap.index == start + len {
             return None;
         }
@@ -318,6 +346,10 @@ impl SpaceLayout {
     }
 
     fn line(&self, gap: &Gap) -> Rect {
+        if let Some((top, height)) = self.cross {
+            // Upright, between two tabs in the strip.
+            return Rect::new((gap.line - DROP_LINE / 2.0).round(), top, DROP_LINE, height);
+        }
         let inset = space::S8;
         Rect::new(
             SIDEBAR_PAD + inset + gap.indent,
@@ -642,10 +674,10 @@ mod tests {
                 .is_none()
         );
         // The folder itself moves between top level entries only.
-        let up = l.folder_drop_target(0.0, 1, 2).unwrap();
+        let up = l.folder_drop_target(X, 0.0, 1, 2).unwrap();
         assert_eq!(up.index, 0);
         assert!(
-            l.folder_drop_target(head.y, 1, 2).is_none(),
+            l.folder_drop_target(X, head.y, 1, 2).is_none(),
             "already there"
         );
     }

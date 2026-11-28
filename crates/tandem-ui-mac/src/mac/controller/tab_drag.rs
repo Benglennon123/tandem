@@ -68,8 +68,20 @@ impl State {
             return true;
         };
         let tile = drag.item.is_tile();
-        let left = if tile { x - drag.grab.0 } else { rect.x };
-        let frame = Rect::new(left, y - drag.grab.1, rect.width, rect.height);
+        // A row follows the pointer down the sidebar, or along the strip's
+        // row. A tile follows it both ways.
+        let across = layout.is_across();
+        let left = if tile || across {
+            x - drag.grab.0
+        } else {
+            rect.x
+        };
+        let top = if across && !tile {
+            rect.y
+        } else {
+            y - drag.grab.1
+        };
+        let frame = Rect::new(left, top, rect.width, rect.height);
         if let Some((view, _)) = self.lifted_view(drag.item) {
             view.setFrame(ns_rect(frame));
         }
@@ -81,7 +93,7 @@ impl State {
                 let members = space.folder(folder).map(|f| f.tabs().to_vec());
                 members.and_then(|m| {
                     let start = space.pinned().iter().position(|t| m.first() == Some(t))?;
-                    layout.folder_drop_target(cy, start, m.len())
+                    layout.folder_drop_target(cx, cy, start, m.len())
                 })
             }
             item => {
@@ -93,7 +105,7 @@ impl State {
                     Some(tab) => {
                         let from = self.browser.position(tab);
                         let agent = self.browser.tab(tab).is_some_and(|t| t.agent.is_some());
-                        layout.drop_target(if tile { cx } else { x }, cy, agent, from)
+                        layout.drop_target(if tile || across { cx } else { x }, cy, agent, from)
                     }
                     None => None,
                 }
@@ -169,11 +181,12 @@ impl State {
         self.render(ROWS_DURATION);
     }
 
-    /// Index of the space dot under a sidebar point, unless it is the active space.
+    /// Index of the space dot under a page point, unless it is the active space.
     fn space_dot_at(&self, x: f64, y: f64) -> Option<usize> {
-        let (width, height) = self.sidebar_size();
-        let dots = layout::space_dots(width, height, self.browser.spaces().len());
-        dots.iter()
+        let (ox, oy) = self.page_origin();
+        let (x, y) = (x + ox, y + oy);
+        self.dot_targets()
+            .iter()
             .position(|r| r.contains(x, y))
             .filter(|i| *i != self.browser.active_space_index())
     }
@@ -182,7 +195,11 @@ impl State {
     fn show_drop(&self, drag: &Drag) {
         match drag.target {
             Some(target) => {
-                self.ui.drop_line.setFrame(ns_rect(target.line));
+                // The line lives in the sidebar, over the pages.
+                let (ox, oy) = self.page_origin();
+                self.ui
+                    .drop_line
+                    .setFrame(ns_rect(target.line.offset(ox, oy)));
                 self.ui.drop_line.setHidden(false);
             }
             None => self.ui.drop_line.setHidden(true),

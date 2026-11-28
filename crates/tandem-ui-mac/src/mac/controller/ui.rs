@@ -14,6 +14,10 @@ pub(super) struct Ui {
     pub(super) empty: Retained<NSTextField>,
     pub(super) sidebar_host: Retained<Surface>,
     pub(super) sidebar_bg: Retained<Surface>,
+    /// Holds the downloads shelf under the tab strip, where the strip has no room for it.
+    pub(super) shelf_card: Retained<Surface>,
+    /// The tab strip's own buttons: space, downloads and settings.
+    pub(super) strip: strip::StripViews,
     pub(super) sidebar: Retained<EventView>,
     pub(super) pages_clip: Retained<Surface>,
     /// Holds the Essentials tiles above the pages, so they stay put while spaces slide.
@@ -185,6 +189,13 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let brand = build_brand(mtm, &sidebar);
     let new_space = build_bar_button(mtm, &sidebar, "plus", "New space");
     let settings = build_bar_button(mtm, &sidebar, "gearshape", "Settings  \u{2318},");
+    let strip = strip::build_strip(mtm, &sidebar);
+
+    // Floats over the page, so it casts the one shadow.
+    let shelf_card = Surface::new(mtm, Fill::Paper, radius::SHEET);
+    shelf_card.set_shadow(true);
+    shelf_card.setHidden(true);
+    root.addSubview(&shelf_card);
 
     let pill = build_pill(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
@@ -202,6 +213,8 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         empty,
         sidebar_host,
         sidebar_bg,
+        shelf_card,
+        strip,
         sidebar,
         pages_clip,
         essentials,

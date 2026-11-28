@@ -26,15 +26,21 @@ pub enum HoldTarget {
 
 impl SpaceLayout {
     /// The row a dragged `item` would hold over at `x`, `y`: a tab or folder
-    /// row other than its own, with the point in the middle of the row.
+    /// row other than its own, with the point in the middle of the row. In the
+    /// tab strip the dragged tab stays in its row, so only `x` counts.
     #[must_use]
     pub fn hold_target(&self, x: f64, y: f64, dragged: SidebarItem) -> Option<HoldTarget> {
-        let (item, rect) = self
-            .items
-            .iter()
-            .find(|(i, r)| *i != dragged && r.contains(x, y))?;
-        let edge = rect.height * EDGE;
-        if y < rect.y + edge || y > rect.max_y() - edge {
+        let across = self.is_across();
+        let (item, rect) = self.items.iter().find(|(i, r)| {
+            *i != dragged && (r.contains(x, y) || (across && x >= r.x && x < r.max_x()))
+        })?;
+        let (at, start, size) = if across {
+            (x, rect.x, rect.width)
+        } else {
+            (y, rect.y, rect.height)
+        };
+        let edge = size * EDGE;
+        if at < start + edge || at > start + size - edge {
             return None;
         }
         match item {
@@ -113,6 +119,21 @@ mod tests {
             None,
             "not itself"
         );
+    }
+
+    #[test]
+    fn in_the_strip_the_middle_of_a_tab_takes_a_hold_at_any_height() {
+        let mut b = Browser::default();
+        let a = b.open_tab("https://a.test/", "");
+        let c = b.open_tab("https://c.test/", "");
+        let l = crate::model::layout::layout_strip(b.active_space(), b.essentials(), 1000.0, 20.0);
+        let tab = l.rect_of(SidebarItem::Tab(c)).unwrap();
+        let (mid, _) = tab.center();
+        assert_eq!(
+            l.hold_target(mid, tab.max_y() + 30.0, SidebarItem::Tab(a)),
+            Some(HoldTarget::Tab(c))
+        );
+        assert_eq!(l.hold_target(tab.x + 1.0, 20.0, SidebarItem::Tab(a)), None);
     }
 
     #[test]

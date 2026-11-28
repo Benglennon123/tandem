@@ -193,6 +193,29 @@ Tab handling is yours, so it stays in ink.
 - The address bar ends in a copy button: a `doc.on.doc` symbol in `ink-3` on the `control` radius. Under the pointer it takes `wash` and its symbol turns `ink`, while the bar stays at rest. Its tooltip names the shortcut, "Copy URL  ⇧⌘C". It shows only when the tab has a URL, and it is yours, so never the accent.
 - The tab menu uses the native menu, in sentence case: "Duplicate tab", "Move to space", "Back to pinned page".
 
+### Tabs on top
+
+The Top sidebar setting lays your tabs across the top of the window, in a strip, instead of down the side. It keeps the sidebar's rows, fills and agent rows, but gives each row one job.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `strip-height` | 82 pt | The tab row, 40 pt, the toolbar row, 34 pt, and 8 pt under it |
+| `strip-tab` | 32 pt | A tab's height in the strip, and the side of an Essentials tile there |
+| `strip-tab-min` | 96 pt | The narrowest a tab gets. Past that the row runs out of room |
+| `strip-tab-max` | 220 pt | The widest a tab gets when there is room to spare |
+| `strip-icon` | 34 pt | A pinned tab and the new tab button: the row favicon with 8 pt either side |
+| `strip-folder` | 104 pt | A folder header among the pinned icons |
+| `strip-space-max` | 200 pt | The widest the space button gets. Longer names truncate |
+
+- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
+- The toolbar row is what you do with the page. The sidebar toggle, back, forward and reload, the address bar, then downloads and settings.
+- The space button names the space in `body` medium and `ink`, and its profile in `caption` and `ink-3` when it is not Default, then a chevron. It sits on the address bar's fill, so it reads as a control at rest. Its menu lists every space, the one shown greyed, then "New space…", "Rename space…" and the Profile submenu. It takes the place of the space name, the space dots and the new space "+".
+- Your tabs share the room left, between `strip-tab-min` and `strip-tab-max`. A pinned icon has no title and no close button. Its title shows as a tooltip.
+- The active tab is a plain `sheet` tab. The address bar sits between it and the page, so it does not run into the page.
+- Dragging a tab moves it along the row, and the drop line stands upright. Move a tab to another space from its menu.
+- Compact hides the strip above the window. Touching the top edge slides it down over the page with `layout` and `ease-out`, and moving down past it hides it again with `ease-in`. The traffic lights ride with it.
+- The downloads button shows only while there are downloads. It opens the shelf in a `paper` card under it, a sidebar wide, with the one shadow. A new download opens the card. The button stays lit on `wash` while the card is open.
+
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
@@ -330,7 +353,7 @@ tandem ships with one look that works. People can adjust a few things, and nothi
 | Theme | Light, Dark, Match system | Match system |
 | Agent accent | Ink blue, Graphite, Moss, Clay, Plum | Ink blue |
 | Density | Comfortable, Compact | Comfortable |
-| Sidebar side | Left, Right | Left |
+| Sidebar side | Left, Right, Top | Left |
 | Paper grain | On, Off | Off |
 | Agent activity | Show everything, Only when it needs me | Show everything |
 
