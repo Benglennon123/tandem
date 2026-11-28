@@ -35,7 +35,7 @@ impl ZoomBadge {
     /// right corner as `page` resizes.
     #[must_use]
     pub fn new(mtm: MainThreadMarker, page: &NSView) -> Self {
-        let pill = Surface::new(mtm, Fill::Sheet, radius::CONTROL);
+        let pill = Surface::decoration(mtm, Fill::Sheet, radius::CONTROL);
         pill.set_shadow(true);
         pill.setAlphaValue(0.0);
         let text = label(mtm, "", text::SMALL, Face::Ui, Color::Ink2);

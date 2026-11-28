@@ -29,7 +29,7 @@ pub(super) struct Toast {
 impl Toast {
     /// Builds the hidden pill on top of `root`.
     pub(super) fn new(mtm: MainThreadMarker, root: &NSView) -> Self {
-        let pill = Surface::new(mtm, Fill::Sheet, radius::CONTROL);
+        let pill = Surface::decoration(mtm, Fill::Sheet, radius::CONTROL);
         pill.set_shadow(true);
         pill.setAlphaValue(0.0);
         let text = label(mtm, "", text::SMALL, Face::Ui, Color::Ink2);
