@@ -11,7 +11,7 @@
 //! to a space's Pinned section. See ADR 0013.
 
 use serde::{Deserialize, Serialize};
-use tandem_core::TabId;
+use tandem_core::{SessionId, TabId};
 
 use super::browser::{Browser, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
@@ -23,7 +23,8 @@ use super::sidebar::{Sidebar, SidebarMode};
 /// - 2: pinned tabs remember the page they were pinned on, `pinned_url`.
 /// - 3: the window's Essentials, folders in the Pinned section, and an Essential
 ///   as a space's active tab.
-pub const VERSION: u32 = 3;
+/// - 4: named profiles, and the profile each space loads in.
+pub const VERSION: u32 = 4;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -97,6 +98,20 @@ pub struct SavedSpace {
     /// Folders in the Pinned section, in sidebar order. Missing before version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub folders: Vec<SavedFolder>,
+    /// The named profile the space loads in. `None` is Default. Missing before
+    /// version 4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<SessionId>,
+}
+
+/// One named profile. Its session names its cookie jar and Chromium context on
+/// disk, so it must stay the same across launches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedProfile {
+    /// The profile's session.
+    pub session: SessionId,
+    /// Display name.
+    pub name: String,
 }
 
 /// Sidebar state worth keeping: compact or expanded, and width. Not the peek.
@@ -129,6 +144,9 @@ pub struct SavedSession {
     /// The window's Essentials in grid order. Missing before version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub essentials: Vec<SavedTab>,
+    /// Named profiles in order. Missing before version 4.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<SavedProfile>,
     /// Index of the active space.
     #[serde(default)]
     pub active_space: usize,
@@ -146,7 +164,9 @@ impl SavedSession {
     /// Version 1 has no pinned pages, so each pinned tab is taken to be on its
     /// pinned page: the saved URL becomes the pinned URL. Version 2 has no
     /// Essentials or folders; its fields read as empty, so the step to 3 only
-    /// drops folder indexes that point nowhere.
+    /// drops folder indexes that point nowhere. Version 3 has no profiles, so
+    /// every space reads as Default; the step to 4 drops space profiles that
+    /// name no saved profile.
     #[must_use]
     pub fn migrate(mut self) -> Self {
         if self.version < 2 {
@@ -154,7 +174,11 @@ impl SavedSession {
                 tab.pinned_url.get_or_insert_with(|| tab.url.clone());
             }
         }
+        let profiles = &self.profiles;
         for space in &mut self.spaces {
+            space.profile = space
+                .profile
+                .filter(|s| profiles.iter().any(|p| p.session == *s));
             let folders = space.folders.len();
             for tab in &mut space.pinned {
                 tab.folder = tab.folder.filter(|f| *f < folders);
@@ -214,6 +238,7 @@ impl SavedSession {
                             collapsed: f.is_collapsed(),
                         })
                         .collect(),
+                    profile: space.profile(),
                 }
             })
             .collect();
@@ -221,6 +246,15 @@ impl SavedSession {
             version: VERSION,
             spaces,
             essentials: saved_tabs(essentials, None),
+            profiles: browser
+                .profiles()
+                .list()
+                .iter()
+                .map(|p| SavedProfile {
+                    session: p.session(),
+                    name: p.name().to_owned(),
+                })
+                .collect(),
             active_space: browser.active_space_index(),
             sidebar: SavedSidebar {
                 compact: sidebar.is_compact(),
@@ -241,6 +275,9 @@ impl SavedSession {
         let mut browser = Browser::new(first);
         for space in spaces {
             browser.add_space(space.name.clone());
+        }
+        for profile in &self.profiles {
+            browser.restore_profile(profile.session, &profile.name);
         }
         let mut essentials = Vec::with_capacity(self.essentials.len());
         for tab in &self.essentials {
@@ -278,6 +315,7 @@ impl SavedSession {
                     }
                 }
             }
+            let _ = browser.set_space_profile(space_id, saved.profile);
             restore_folders(
                 &mut browser,
                 saved,
@@ -467,8 +505,10 @@ mod tests {
                 active_essential: None,
                 collapsed: SavedCollapsed::default(),
                 folders: vec![],
+                profile: None,
             }],
             essentials: vec![],
+            profiles: vec![],
             active_space: 4,
             sidebar: SavedSidebar::default(),
             typed: vec![],
@@ -578,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn version_two_files_migrate_to_three() {
+    fn version_two_files_migrate_to_the_current_version() {
         let json = r#"{"version":2,"spaces":[{"name":"Home",
             "pinned":[{"url":"https://mail.test/x","title":"Mail","pinned_url":"https://mail.test/"}],
             "tabs":[{"url":"https://x.test/"}],"active":1}],
@@ -587,7 +627,7 @@ mod tests {
         assert!(saved.essentials.is_empty());
         assert!(saved.spaces[0].folders.is_empty());
         let saved = saved.migrate();
-        assert_eq!(saved.version, 3);
+        assert_eq!(saved.version, VERSION);
         let (b, sidebar) = saved.restore();
         assert!(b.essentials().is_empty());
         assert!(b.active_space().folders().is_empty());
@@ -599,7 +639,7 @@ mod tests {
         );
         assert!((sidebar.width() - 260.0).abs() < f64::EPSILON);
         let out = serde_json::to_string(&SavedSession::capture(&b, &sidebar)).unwrap();
-        assert!(out.contains(r#""version":3"#));
+        assert!(out.contains(r#""version":4"#));
         assert!(
             !out.contains("essentials"),
             "empty fields stay out of the file"
@@ -616,6 +656,57 @@ mod tests {
         assert_eq!(saved.spaces[0].pinned[0].folder, None);
         let (b, _) = saved.restore();
         assert!(b.active_space().folders().is_empty());
+    }
+
+    #[test]
+    fn version_three_spaces_migrate_to_default() {
+        let json = r#"{"version":3,"spaces":[{"name":"Home",
+            "tabs":[{"url":"https://x.test/"}]},{"name":"Work"}]}"#;
+        let saved: SavedSession = serde_json::from_str(json).unwrap();
+        assert!(saved.profiles.is_empty());
+        let saved = saved.migrate();
+        assert_eq!(saved.version, 4);
+        assert!(saved.spaces.iter().all(|s| s.profile.is_none()));
+        let (b, _) = saved.restore();
+        assert!(b.profiles().list().is_empty());
+        assert!(b.spaces().iter().all(|s| s.profile().is_none()));
+        let out = serde_json::to_string(&SavedSession::capture(&b, &Sidebar::default())).unwrap();
+        assert!(!out.contains("profile"), "Default stays out of the file");
+    }
+
+    #[test]
+    fn space_profiles_survive_a_round_trip() {
+        let mut b = Browser::new("Personal");
+        let work = b.add_profile("Work").unwrap();
+        b.add_profile("Side project").unwrap();
+        b.new_space_in("Work", Some(work));
+        b.open_tab("https://work.test/", "Work");
+        let saved = SavedSession::capture(&b, &Sidebar::default());
+        let json = serde_json::to_string(&saved).unwrap();
+        let (after, _) = serde_json::from_str::<SavedSession>(&json)
+            .unwrap()
+            .migrate()
+            .restore();
+        assert_eq!(after.profiles(), b.profiles());
+        assert_eq!(after.spaces()[0].profile(), None);
+        assert_eq!(after.spaces()[1].profile(), Some(work));
+        let tab = after.spaces()[1].tabs()[0];
+        assert_eq!(after.profile_of(tab), Some(work));
+        assert_eq!(SavedSession::capture(&after, &Sidebar::default()), saved);
+    }
+
+    #[test]
+    fn space_profiles_naming_no_profile_fall_back_to_default() {
+        let stray = SessionId::new();
+        let json = format!(
+            r#"{{"version":4,"profiles":[],"spaces":[{{"name":"Work","profile":"{stray}"}}]}}"#
+        );
+        let saved = serde_json::from_str::<SavedSession>(&json)
+            .unwrap()
+            .migrate();
+        assert_eq!(saved.spaces[0].profile, None);
+        let (b, _) = saved.restore();
+        assert_eq!(b.active_space().profile(), None);
     }
 
     #[test]

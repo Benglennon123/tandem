@@ -177,7 +177,12 @@ fn update_of(report: DownloadReport) -> DownloadUpdate {
 }
 
 impl ContentSource for CefContent {
-    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView> {
+    fn view_for_tab(
+        &mut self,
+        tab: &Tab,
+        profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
         // The chrome resizes this view to fill the content area. CEF's own view
         // follows it through autoresizing.
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1024.0, 768.0));
@@ -190,13 +195,8 @@ impl ContentSource for CefContent {
         let context = self.private.as_ref().map(|p| &p.context);
         // The page starts on the sheet behind it, in the current appearance.
         let background = page_background(&view);
-        match EmbeddedBrowser::create_in(
-            &view,
-            url_of(tab),
-            background,
-            events_for(tab.id),
-            context,
-        ) {
+        let events = events_for(tab.id);
+        match crate::profiles::create(&view, url_of(tab), background, events, context, profile) {
             Some(page) => {
                 page_tools::attach(tab.id, &view, mtm);
                 problems::attach(tab.id, &view);

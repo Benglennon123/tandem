@@ -74,6 +74,11 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
+    (
+        Command::SpaceProfile,
+        "Change space profile",
+        Needs::Nothing,
+    ),
     (Command::NextSpace, "Next space", Needs::Nothing),
     (Command::PreviousSpace, "Previous space", Needs::Nothing),
     (Command::NextTab, "Next tab", Needs::Nothing),
