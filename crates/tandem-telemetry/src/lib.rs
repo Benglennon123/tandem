@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn nothing_is_recorded_before_start() {
         assert!(!usage_allowed());
-        record(Event::PageCrashed);
+        record(Event::PageUnresponsive);
         shutdown(Duration::from_millis(1));
     }
 }

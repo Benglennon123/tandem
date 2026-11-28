@@ -43,7 +43,8 @@ Sent while "Share anonymous usage" is on.
 | `agent_tool_called` | `tool`, such as `navigate`, and `ok` | An agent called a tool. Not its arguments. |
 | `control_changed` | `to`: `human` or `agent` | You took over a tab or handed it back. |
 | `page_load_failed` | `code`, Chromium's net error number | A tab showed a problem page. |
-| `page_crashed` | none | A tab's page process crashed. |
+| `page_crashed` | `status`, CEF's termination status | A tab's page process ended without being asked to. |
+| `page_unresponsive` | none | A tab's page stopped responding. |
 | `setting_changed` | `section`, such as `appearance` | You changed a setting. Not its new value. |
 | `import_finished` | `browser`, such as `safari` | An import finished. Not what it brought in. |
 

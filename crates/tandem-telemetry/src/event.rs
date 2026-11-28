@@ -73,8 +73,14 @@ pub enum Event {
         /// The net error number.
         code: i32,
     },
-    /// A visible tab's page process crashed.
-    PageCrashed,
+    /// A visible tab's page process ended without being asked to. `status` is
+    /// CEF's termination status: abnormal, killed, crashed, out of memory and so on.
+    PageCrashed {
+        /// CEF's termination status number.
+        status: i32,
+    },
+    /// A visible tab's page stopped responding.
+    PageUnresponsive,
     /// The human changed a setting. `section` is the settings section, such as
     /// `appearance`. The new value is not sent.
     SettingChanged {
@@ -109,7 +115,8 @@ impl Event {
             Self::AgentToolCalled { .. } => "agent_tool_called",
             Self::ControlChanged { .. } => "control_changed",
             Self::PageLoadFailed { .. } => "page_load_failed",
-            Self::PageCrashed => "page_crashed",
+            Self::PageCrashed { .. } => "page_crashed",
+            Self::PageUnresponsive => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
             Self::ImportFinished { .. } => "import_finished",
             Self::ErrorLogged { .. } => "error_logged",
@@ -135,7 +142,8 @@ impl Event {
             Self::AgentToolCalled { tool, ok } => json!({ "tool": short_word(tool), "ok": ok }),
             Self::ControlChanged { to } => json!({ "to": to.as_str() }),
             Self::PageLoadFailed { code } => json!({ "code": code }),
-            Self::PageCrashed => json!({}),
+            Self::PageCrashed { status } => json!({ "status": status }),
+            Self::PageUnresponsive => json!({}),
             Self::SettingChanged { section } => json!({ "section": section }),
             Self::ImportFinished { browser } => json!({ "browser": browser }),
             Self::ErrorLogged { target, at } => json!({ "target": target, "at": at }),
@@ -187,14 +195,14 @@ mod tests {
             at: "b".into(),
         };
         assert!(error.is_diagnostic());
-        assert!(!Event::PageCrashed.is_diagnostic());
+        assert!(!Event::PageUnresponsive.is_diagnostic());
     }
 
     #[test]
     fn every_event_has_an_object_of_properties() {
         let events = [
             Event::AppStarted { first_run: true },
-            Event::PageCrashed,
+            Event::PageCrashed { status: 2 },
             Event::ControlChanged { to: Actor::Agent },
         ];
         for e in events {
