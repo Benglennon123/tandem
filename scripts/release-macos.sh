@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Builds a release: a signed, notarized disk image for first installs, an update
+# archive, deltas from earlier versions, and a signed appcast. See ADR 0021.
+#
+# It stops before anything leaves this Mac. The last lines say what to upload.
+#
+# Usage: scripts/release-macos.sh <version> [--unsigned]
+#   version     such as 0.2.0. Tags the commit v<version>.
+#   --unsigned  ad hoc signing, no notarization and no tag. For trying updates on
+#               this Mac only. Another Mac refuses the result.
+#
+# Needs:
+#   TANDEM_SITE_URL         the site that serves /appcast.xml and /updates/<file>
+#   TANDEM_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)"
+#   TANDEM_NOTARY_PROFILE   a notarytool keychain profile. See docs/releasing.md.
+#   TANDEM_RELEASES_DIR     where every release's archive is kept, for deltas. Optional.
+set -euo pipefail
+
+version="${1:?usage: scripts/release-macos.sh <version> [--unsigned]}"
+unsigned=0
+if [[ "${2:-}" == "--unsigned" ]]; then
+  unsigned=1
+fi
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "use a version such as 0.2.0" >&2
+  exit 1
+fi
+: "${TANDEM_SITE_URL:?set TANDEM_SITE_URL to the site, such as https://example.com}"
+if [[ "$unsigned" == 0 ]]; then
+  : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to a Developer ID Application identity}"
+  : "${TANDEM_NOTARY_PROFILE:?set TANDEM_NOTARY_PROFILE to a notarytool keychain profile}"
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "commit or set aside your changes first. A release builds one commit." >&2
+    exit 1
+  fi
+  if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    echo "v$version is already tagged" >&2
+    exit 1
+  fi
+fi
+
+releases="${TANDEM_RELEASES_DIR:-$HOME/Library/Application Support/tandem-releases}"
+out="target/release-$version"
+rm -rf "$out"
+mkdir -p "$out" "$releases"
+
+sign=1
+if [[ "$unsigned" == 1 ]]; then
+  sign=0
+fi
+dmg="$(TANDEM_VERSION="$version" TANDEM_UPDATES=1 TANDEM_RELEASE_SIGN="$sign" \
+  scripts/make-dmg-macos.sh "$out")"
+app="$out/dmg-app/tandem-shell.app"
+
+if [[ "$unsigned" == 0 ]]; then
+  # The image's ticket covers the app inside, so both can be stapled from one submission.
+  echo "notarizing $dmg. This takes a few minutes." >&2
+  xcrun notarytool submit "$dmg" --keychain-profile "$TANDEM_NOTARY_PROFILE" --wait
+  xcrun stapler staple "$dmg"
+  xcrun stapler staple "$app"
+fi
+
+# The update archive holds tandem.app, the name the image installs, so Sparkle swaps
+# it in place. ditto keeps the symlinks and signatures inside the frameworks.
+stage="$out/stage"
+mkdir -p "$stage"
+ditto "$app" "$stage/tandem.app"
+archive="$releases/tandem-$version.zip"
+rm -f "$archive"
+ditto -c -k --sequesterRsrc --keepParent "$stage/tandem.app" "$archive"
+rm -rf "$stage"
+
+# Writes appcast.xml and deltas from the last few archives. It signs each entry with
+# the private key `just update-keys` put in the login keychain.
+sparkle_dir="$(scripts/sparkle.sh)"
+"$sparkle_dir/bin/generate_appcast" \
+  --download-url-prefix "${TANDEM_SITE_URL%/}/updates/" \
+  --maximum-deltas 3 \
+  "$releases"
+
+if [[ "$unsigned" == 0 ]]; then
+  git tag -a "v$version" -m "tandem $version"
+fi
+
+cp "$dmg" "$out/tandem-$version.dmg"
+echo "release $version is ready in $releases and $out" >&2
+echo "upload: $out/tandem-$version.dmg, $archive, any new .delta in $releases, and $releases/appcast.xml" >&2
+if [[ "$unsigned" == 0 ]]; then
+  echo "then push the tag: git push origin v$version" >&2
+fi
+echo "$releases/appcast.xml"

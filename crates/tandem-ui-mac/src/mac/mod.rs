@@ -24,6 +24,7 @@ mod prompt;
 mod settings;
 mod style;
 mod timing;
+mod updater;
 mod views;
 mod window_frame;
 mod windows;
@@ -46,6 +47,9 @@ pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::settings::SettingsUi;
 pub use self::style::page_background;
+pub use self::updater::{
+    app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
+};
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
 use crate::model::{

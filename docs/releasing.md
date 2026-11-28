@@ -1,0 +1,62 @@
+# Releasing
+
+How a release is built and how copies of tandem update themselves. The reasons are in ADR 0021. A human runs every step here: it needs the Apple account and the keychain.
+
+## How updates work
+
+A release build checks `<site>/appcast.xml` once a day. When it lists a newer version, the app downloads it in the background and installs it the next time tandem quits. The site redirects the feed and the archives to `UPDATES_BASE_URL`, wherever releases are hosted.
+
+Dev builds never update. Settings, Updates says so, and Check for updates is hidden.
+
+## One time setup
+
+1. Join the Apple Developer Program and create a Developer ID Application certificate in Xcode, Settings, Accounts.
+2. Store a notarytool profile in the keychain:
+
+   ```sh
+   xcrun notarytool store-credentials tandem --apple-id <you> --team-id <team>
+   ```
+
+3. Make the update signing key and commit the public half:
+
+   ```sh
+   just update-keys
+   git add apps/tandem-shell/sparkle-public-key
+   ```
+
+   The private key stays in the login keychain. Back it up with `generate_keys -x <file>` from `$(scripts/sparkle.sh)/bin`. If it is lost, every copy out there stops updating.
+
+4. Export these in your shell, for example in `~/.zshrc`:
+
+   ```sh
+   export TANDEM_SITE_URL=https://<site>
+   export TANDEM_SIGN_IDENTITY="Developer ID Application: <Name> (<TEAM>)"
+   export TANDEM_NOTARY_PROFILE=tandem
+   ```
+
+## Making a release
+
+```sh
+just release 0.2.0
+```
+
+It needs a clean tree. It builds the release app with Sparkle, signs it, notarizes and staples the disk image, and zips the app as the update. Then it writes deltas from the last three releases and signs `appcast.xml`. Last, it tags the commit `v0.2.0`.
+
+Every archive and the appcast stay in `~/Library/Application Support/tandem-releases`, or `TANDEM_RELEASES_DIR`. Keep that folder. Deltas are made from it.
+
+Nothing is uploaded. The script prints what to upload: the disk image, the new zip, any new `.delta` files and `appcast.xml`. Then push the tag.
+
+## Trying an update on this Mac
+
+`just release 0.2.0 --unsigned` makes an ad hoc signed release without notarizing or tagging. To check the flow end to end without a host:
+
+1. Install an older unsigned release into `/Applications`.
+2. Point it at the local feed: `defaults write com.tandem.shell SUFeedURL "file://$HOME/Library/Application%20Support/tandem-releases/appcast.xml"`.
+3. Open tandem and choose Check for updates in the tandem menu.
+4. Remove the override afterwards: `defaults delete com.tandem.shell SUFeedURL`.
+
+The appcast's download links still point at the site, so a local test of the download step also needs the archives served there.
+
+## Hosting
+
+Waits for the repo to go public. Then the plan is GitHub Releases, with `UPDATES_BASE_URL` and `DOWNLOAD_URL` set on Vercel. GitHub puts each release's files under its own tag, so `/updates/<file>` will need to map a file to its tag, or every release's files go on one release. Until then `UPDATES_BASE_URL` stays empty, `/appcast.xml` answers 503 and release builds quietly find nothing.
