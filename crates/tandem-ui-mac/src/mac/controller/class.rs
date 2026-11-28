@@ -140,6 +140,8 @@ impl ChromeController {
             lights: lights::Lights::default(),
             sidebar_shown: true,
             idle: crate::model::IdleTabs::default(),
+            stale: crate::model::StaleTabs::default(),
+            appearance: crate::model::Appearance::default(),
             link: None,
             requests: Vec::new(),
             deferred: Vec::new(),

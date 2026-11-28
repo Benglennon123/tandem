@@ -84,6 +84,12 @@ impl IdleTabs {
         }
     }
 
+    /// True while a download started by `tab` is in progress.
+    #[must_use]
+    pub fn is_downloading(&self, tab: TabId) -> bool {
+        self.downloading.contains_key(&tab)
+    }
+
     /// The loaded tabs to unload at `now`, oldest first.
     ///
     /// `loaded` says whether a tab has a page. Tabs that left the model are forgotten.
