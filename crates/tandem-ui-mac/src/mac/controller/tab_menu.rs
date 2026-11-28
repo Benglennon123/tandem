@@ -14,7 +14,7 @@ use objc2_foundation::{NSPoint, NSString};
 use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
-use crate::model::space_menu::space_menu;
+use crate::model::space_menu::{space_menu, switcher_menu};
 use crate::model::tab_menu::{MenuEntry, TabAction, folder_menu, tab_menu};
 use crate::model::{FolderId, SpaceId};
 
@@ -27,6 +27,8 @@ pub(super) enum MenuTarget {
     Folder(FolderId),
     /// The space header. See `profiles`.
     Space(SpaceId),
+    /// The tab strip's space button: every space, then the shown one's menu.
+    Spaces,
 }
 
 /// A context menu asked for, waiting for the state to be free.
@@ -54,6 +56,10 @@ impl State {
             Some(MenuTarget::Tab(tab)) => self.tab_action(tab, action),
             Some(MenuTarget::Folder(folder)) => self.folder_action(folder, action),
             Some(MenuTarget::Space(space)) => self.space_action(space, action),
+            Some(MenuTarget::Spaces) => {
+                let space = self.browser.active_space().id();
+                self.space_action(space, action);
+            }
             None => return,
         }
         self.render(ROWS_DURATION);
@@ -115,6 +121,7 @@ impl State {
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
             | TabAction::RenameSpace
+            | TabAction::NewSpace
             | TabAction::UseProfile(_) => {}
         }
     }
@@ -172,6 +179,7 @@ impl ChromeController {
                     MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
+                    MenuTarget::Spaces => switcher_menu(&s.browser),
                 };
                 if entries.is_empty() {
                     return None;

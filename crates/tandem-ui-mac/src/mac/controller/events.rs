@@ -17,10 +17,10 @@ impl State {
             }
             // A page covers the window. The sidebar waits for it.
             (Source::Root, ViewEvent::Pointer { .. }) if self.cover_open() => true,
-            (Source::Root, ViewEvent::Pointer { kind, x, .. }) => {
+            (Source::Root, ViewEvent::Pointer { kind, x, y, .. }) => {
                 let x = self
                     .sidebar
-                    .edge_distance(x, self.ui.root.bounds().size.width);
+                    .edge_distance(x, y, self.ui.root.bounds().size.width);
                 let changed = match kind {
                     Pointer::Moved => self.sidebar.pointer_moved(x),
                     Pointer::Exited => self.sidebar.pointer_left_window(x),

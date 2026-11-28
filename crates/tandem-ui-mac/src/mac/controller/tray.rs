@@ -109,7 +109,9 @@ impl State {
         }
         let active = space.active().map(SidebarItem::Tab);
         let row = active
-            .filter(|item| Some(*item) != dragged && !chrome.sidebar_floats)
+            // In the strip the address bar sits between the tabs and the page,
+            // so no row joins it.
+            .filter(|item| Some(*item) != dragged && !chrome.sidebar_floats && !layout.is_across())
             .and_then(|item| layout.rect_of(item));
         match row {
             Some(r) => {
@@ -121,6 +123,7 @@ impl State {
                         Rect::new(x, r.y, (chrome.sidebar.width - x).max(0.0), r.height)
                     }
                     SidebarSide::Right => Rect::new(0.0, r.y, r.x + radius::ROW, r.height),
+                    SidebarSide::Top => Rect::default(),
                 };
                 page.bridge.setFrame(ns_rect(bridge));
                 page.bridge.setHidden(false);

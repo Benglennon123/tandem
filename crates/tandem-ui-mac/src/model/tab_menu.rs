@@ -54,6 +54,8 @@ pub enum TabAction {
     DeleteFolderCloseTabs,
     /// Space menu: rename the space.
     RenameSpace,
+    /// Space switcher: make a new space.
+    NewSpace,
     /// Space menu: load the space in the profile at this index of
     /// [`crate::model::Profiles::choices`]. One past the end makes a new one.
     UseProfile(usize),
@@ -90,6 +92,7 @@ impl TabAction {
             Self::DeleteFolderKeepTabs => 21,
             Self::DeleteFolderCloseTabs => 22,
             Self::RenameSpace => 30,
+            Self::NewSpace => 31,
             Self::UseProfile(i) => {
                 PROFILE_TAG + isize::try_from(i).unwrap_or(isize::MAX - PROFILE_TAG)
             }
@@ -123,6 +126,7 @@ impl TabAction {
             21 => Self::DeleteFolderKeepTabs,
             22 => Self::DeleteFolderCloseTabs,
             30 => Self::RenameSpace,
+            31 => Self::NewSpace,
             t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
             t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
             _ => return None,

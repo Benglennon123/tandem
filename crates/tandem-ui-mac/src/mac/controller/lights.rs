@@ -1,5 +1,6 @@
-//! The window's traffic lights. They live in the sidebar, so they slide in and
-//! out with it, over the same distance and time, instead of popping.
+//! The window's traffic lights. They live in the sidebar, or at the left end
+//! of the tab strip, so they slide in and out with it, over the same distance
+//! and time, instead of popping.
 //!
 //! The lights only leave their place while a slide runs. Once a slide out ends
 //! they are hidden and put back, so AppKit's own layout never finds them moved
@@ -49,7 +50,7 @@ impl State {
             .filter_map(|b| self.ui.window.standardWindowButton(*b))
             .collect();
         // On the right, the lights stay at the top left instead of riding the sidebar.
-        let riding = self.sidebar.side() == SidebarSide::Left;
+        let riding = self.sidebar.side() != SidebarSide::Right;
         if first || duration <= 0.0 || !riding || self.window_fullscreen() {
             for b in &buttons {
                 b.setHidden(!want);
@@ -57,14 +58,26 @@ impl State {
             return;
         }
 
-        // The sidebar slides this far left to hide. The lights go with it.
-        let away = -(chrome.sidebar.width + layout::PEEK_HIDE_GAP);
+        // The sidebar slides this far left to hide, or up for the strip. The
+        // lights go with it.
+        let (dx, dy) = if self.on_top() {
+            let up = chrome.sidebar.height + layout::PEEK_HIDE_GAP;
+            // SAFETY: reading the view hierarchy on the main thread.
+            let flipped = buttons
+                .first()
+                .and_then(|b| unsafe { b.superview() })
+                .is_some_and(|p| p.isFlipped());
+            (0.0, if flipped { -up } else { up })
+        } else {
+            (-(chrome.sidebar.width + layout::PEEK_HIDE_GAP), 0.0)
+        };
+        let away = |home: &NSPoint| NSPoint::new(home.x + dx, home.y + dy);
         if want {
             if self.lights.home.len() != buttons.len() {
                 self.lights.home = buttons.iter().map(|b| b.frame().origin).collect();
             }
             for (b, home) in buttons.iter().zip(&self.lights.home) {
-                b.setFrameOrigin(NSPoint::new(home.x + away, home.y));
+                b.setFrameOrigin(away(home));
                 b.setHidden(false);
             }
             let homes = self.lights.home.clone();
@@ -86,8 +99,7 @@ impl State {
                 Ease::In,
                 || {
                     for (b, home) in buttons.iter().zip(&homes) {
-                        b.animator()
-                            .setFrameOrigin(NSPoint::new(home.x + away, home.y));
+                        b.animator().setFrameOrigin(away(home));
                     }
                 },
                 move || {
