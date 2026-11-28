@@ -82,12 +82,15 @@ pub(crate) fn load_started(tab: TabId) {
 pub(crate) fn load_failed(tab: TabId, url: &str, code: i32) {
     let can_go_back = with_tab(tab, |t| t.can_go_back).unwrap_or(false);
     if let Some(problem) = PageProblem::load_failed(url, code, can_go_back) {
+        // Only failures the human sees. Cancelled loads are not problems.
+        tandem_telemetry::record(tandem_telemetry::Event::PageLoadFailed { code });
         show(tab, problem);
     }
 }
 
 /// The tab's page process crashed.
 pub(crate) fn crashed(tab: TabId) {
+    tandem_telemetry::record(tandem_telemetry::Event::PageCrashed);
     let Some(url) = with_tab(tab, |t| t.url.clone()) else {
         return;
     };

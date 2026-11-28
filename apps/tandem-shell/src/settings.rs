@@ -55,6 +55,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         .map(PathBuf::from)
         .unwrap_or_default();
     let window = SettingsUi::new(mtm, store, home, profile, |settings| {
+        crate::telemetry::settings_changed(settings);
         apply_search(&settings.search);
         apply_unload(settings.tabs);
         apply_appearance(settings.appearance);

@@ -64,6 +64,8 @@ This builds a release app and writes `target/bundle/tandem-<version>-<commit>.dm
 
 `TANDEM_VERSION=1.2.3 just dmg` stamps a version into Info.plist and the image name. The default is 0.0.0, and the commit is always part of the file name.
 
+Set `TANDEM_TELEMETRY_KEY` to the PostHog project key for a release that sends usage and crash reports. Without it the app sends nothing. See [telemetry](telemetry.md).
+
 The app has an ad hoc signature, not a Developer ID. On a Mac that downloaded the image, the first open is blocked: open System Settings, Privacy & Security, and choose Open Anyway. A copy carried over on a disk or by `scp` opens normally.
 
 The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it needs the network and `python3`. The app is bundled into `target/bundle/dmg-app`, so a dev build running from `target/bundle` is left alone.

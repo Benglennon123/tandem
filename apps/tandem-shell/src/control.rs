@@ -40,7 +40,14 @@ impl ControlReporter {
             Control::AwaitingHuman { .. } => return,
         };
         match result {
-            Ok(()) => tracing::info!(%tab, ?control, "control change reported to broker"),
+            Ok(()) => {
+                tracing::info!(%tab, ?control, "control change reported to broker");
+                let to = match control {
+                    Control::Agent => tandem_telemetry::Actor::Agent,
+                    _ => tandem_telemetry::Actor::Human,
+                };
+                tandem_telemetry::record(tandem_telemetry::Event::ControlChanged { to });
+            }
             Err(BrokerError::UnknownTab(_)) => {
                 tracing::debug!(%tab, "tab is not a broker tab. control change stays local");
             }
