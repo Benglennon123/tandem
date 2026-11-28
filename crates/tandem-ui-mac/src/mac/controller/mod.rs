@@ -31,6 +31,8 @@
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
+//! - `pages`: closing tabs and letting go of their page views, and the leak check.
+//!   The model is `model::pages`.
 //! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
 //! - `archive`: closing long unused tabs. The model is `model::archive`.
 //! - `appearance`: theme, accent and agent activity from the settings.
@@ -63,6 +65,7 @@ mod imported;
 mod lights;
 mod link_hover;
 mod multi;
+mod pages;
 mod pill;
 mod pinned_marker;
 mod profiles;
@@ -148,7 +151,8 @@ pub(crate) struct State {
     sidebar: Sidebar,
     command: CommandBar,
     content: Box<dyn ContentSource>,
-    tab_views: HashMap<TabId, Retained<NSView>>,
+    /// Every page view the window holds, the Glance's included. See `pages`.
+    tab_views: crate::model::PageViews<Retained<NSView>>,
     /// The profile each page in `tab_views` was made in.
     view_profiles: profiles::ViewProfiles,
     hover: Option<SidebarHit>,
@@ -343,25 +347,6 @@ impl State {
         self.render(duration);
     }
 
-    /// Closes a tab as the human does. A pinned tab stays and only drops its page.
-    fn close_tab(&mut self, tab: TabId) {
-        if let Ok(outcome) = self.browser.close_tab(tab) {
-            tracing::debug!(%tab, ?outcome, "tab closed by you");
-            self.drop_page(tab);
-        }
-    }
-
-    /// Lets go of a tab's page view and tells the content source, after the tab
-    /// closed or unloaded. Showing it again asks for a new view.
-    fn drop_page(&mut self, tab: TabId) {
-        self.tab_views.remove(&tab);
-        self.idle.forget(tab);
-        self.content.tab_closed(tab);
-        if self.hover == Some(SidebarHit::Close(tab)) {
-            self.hover = None;
-        }
-    }
-
     /// Makes the views match the model. Frame changes animate over `duration`.
     pub(crate) fn render(&mut self, duration: f64) {
         tracing::trace!(
@@ -441,7 +426,7 @@ impl State {
             // Tell the old page it is off screen, so Chromium throttles it.
             self.content.tab_hidden(old);
             self.stale.seen(old, Instant::now());
-            if self.tab_views.contains_key(&old) {
+            if self.tab_views.contains(old) {
                 self.idle.hidden(old, Instant::now());
             }
         }
@@ -452,9 +437,7 @@ impl State {
         let content = &mut self.content;
         let view = self
             .tab_views
-            .entry(tab.id)
-            .or_insert_with(|| content.view_for_tab(&tab, profile, mtm))
-            .clone();
+            .view_for(tab.id, || content.view_for_tab(&tab, profile, mtm));
         self.note_view_profile(tab.id);
         view.setFrame(self.ui.clip.bounds());
         view.setAutoresizingMask(

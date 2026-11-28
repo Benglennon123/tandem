@@ -29,6 +29,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
 - `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
+- `crates/tandem-telemetry`: anonymous usage, error and crash reports. Every event is listed in `docs/telemetry.md`. A new event gets a row there, and never carries a URL, title, search, typed text or path.
 - `crates/tandem-memory`: the memory a browser's process tree holds, by process role.
 - `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
 - `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.

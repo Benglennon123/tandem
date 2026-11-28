@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://mail.test/thread/42",
+          "title": "Thread",
+          "pinned_url": "https://mail.test/inbox"
+        },
+        {
+          "url": "https://calendar.test/",
+          "title": "Calendar",
+          "pinned_url": "https://calendar.test/"
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        }
+      ],
+      "active": 0,
+      "collapsed": {
+        "pinned": false,
+        "tabs": true,
+        "agents": false
+      }
+    },
+    {
+      "name": "Reading",
+      "pinned": [],
+      "tabs": [
+        {
+          "url": "https://blog.test/post",
+          "title": "Post"
+        },
+        {
+          "url": "https://wiki.test/Page",
+          "title": "Page"
+        }
+      ],
+      "active": 1,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      }
+    }
+  ],
+  "active_space": 0,
+  "sidebar": {
+    "compact": false,
+    "width": 260.0
+  },
+  "typed": [
+    "https://typed.test/"
+  ]
+}

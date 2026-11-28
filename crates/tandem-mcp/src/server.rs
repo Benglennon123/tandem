@@ -261,6 +261,33 @@ impl TandemServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for TandemServer {
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::CallToolResponse, McpError> {
+        let tool = request.name.to_string();
+        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        let result = self.tool_router.call(tcc).await;
+        let ok = match &result {
+            Ok(rmcp::model::CallToolResponse::Complete(r)) => !r.is_error.unwrap_or(false),
+            Ok(_) => true,
+            Err(_) => false,
+        };
+        tandem_telemetry::record(tandem_telemetry::Event::AgentToolCalled { tool, ok });
+        result
+    }
+
+    async fn on_initialized(&self, context: rmcp::service::NotificationContext<rmcp::RoleServer>) {
+        let client = context
+            .peer
+            .peer_info()
+            .map(|info| info.client_info.name.clone())
+            .unwrap_or_default();
+        tracing::info!(agent = %self.agent, %client, "agent connected");
+        tandem_telemetry::record(tandem_telemetry::Event::AgentConnected { client });
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))

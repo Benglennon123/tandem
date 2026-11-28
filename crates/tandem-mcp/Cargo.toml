@@ -16,6 +16,7 @@ code-mode = ["dep:tandem-codemode", "tandem-codemode/v8"]
 [dependencies]
 tandem-core.workspace = true
 tandem-broker.workspace = true
+tandem-telemetry.workspace = true
 tandem-codemode = { workspace = true, optional = true }
 rmcp.workspace = true
 schemars.workspace = true
