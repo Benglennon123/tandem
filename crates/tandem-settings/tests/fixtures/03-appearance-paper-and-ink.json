@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "search": {
+    "engine": {
+      "kind": "duck_duck_go"
+    },
+    "suggestions": true
+  },
+  "import": {
+    "safari": null,
+    "chrome": null
+  },
+  "tabs": {
+    "unload_idle": true,
+    "unload_after_minutes": 45,
+    "auto_archive": "7d"
+  },
+  "appearance": {
+    "theme": "ink",
+    "accent": "moss",
+    "density": "compact",
+    "sidebar_side": "right",
+    "paper_grain": false,
+    "agent_activity": "needs_me_only"
+  },
+  "welcome": {
+    "shown": true
+  }
+}
