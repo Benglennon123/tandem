@@ -2,6 +2,19 @@
 
 How a release is built and how copies of tandem update themselves. The reasons are in ADR 0022. A human runs every step here: it needs the Apple account and the keychain.
 
+## Before the first public release
+
+Do all of these before anyone outside gets a build. Some can never change once a release ships, because copies already out there would stop updating.
+
+- [ ] Choose the final bundle id. It is `com.tandem.shell` in `scripts/bundle-shell-macos.sh` now. Changing it after a release strands every copy.
+- [ ] Choose the final site domain for `TANDEM_SITE_URL`. The feed URL is baked into every build.
+- [ ] Get a Developer ID Application certificate and a notarytool profile. See one time setup below.
+- [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
+- [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
+- [ ] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
+- [ ] Make the repo public, then set up hosting. See hosting below.
+- [ ] Set `UPDATES_BASE_URL` and `DOWNLOAD_URL` on Vercel, and check `/appcast.xml` answers with the feed.
+
 ## How updates work
 
 A release build checks `<site>/appcast.xml` once a day. When it lists a newer version, the app downloads it in the background and installs it the next time tandem quits. The site redirects the feed and the archives to `UPDATES_BASE_URL`, wherever releases are hosted.
