@@ -62,6 +62,15 @@ chrome *ARGS:
 check-cef:
     cargo clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets -- -D warnings
 
+# Run the website's checks: types, build and the size budget. See site/README.md.
+check-site:
+    pnpm --dir site install --frozen-lockfile
+    pnpm --dir site verify
+
+# Run the website locally at http://localhost:4321.
+site:
+    pnpm --dir site dev
+
 # Build the macOS app bundle for the visible shell.
 bundle-shell *ARGS:
     scripts/bundle-shell-macos.sh {{ARGS}}

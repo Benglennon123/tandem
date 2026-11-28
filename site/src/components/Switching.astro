@@ -1,0 +1,56 @@
+---
+// Three steps from install to an agent browsing alongside you.
+---
+<section id="switch">
+  <div class="wrap">
+    <p class="eyebrow">Switching</p>
+    <h2>Move in over a coffee.</h2>
+    <p class="intro">Three steps, and your agents are browsing with you.</p>
+    <ol class="grid three steps">
+      <li>
+        <h3>Install tandem</h3>
+        <p>Drag it to Applications and make it your default browser.</p>
+      </li>
+      <li>
+        <h3>Bring your history</h3>
+        <p>Import bookmarks and history from Safari or Chrome. Your passwords are already there through macOS.</p>
+      </li>
+      <li>
+        <h3>Connect your agents</h3>
+        <p>One command points your agent at tandem. It opens tandem when it needs it.</p>
+        <pre><span class="hint">$</span> tandem-mcp setup claude-code
+<span class="hint">added tandem to Claude Code for every project</span></pre>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .steps { counter-reset: step; margin: 0; padding: 0; list-style: none; }
+  li { position: relative; padding-left: 48px; }
+  li::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--rule);
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  p { margin: 0; color: var(--ink-2); }
+  pre {
+    margin: 16px 0 0;
+    padding: 16px;
+    background: var(--sheet);
+    border-radius: var(--r-row);
+    overflow-x: auto;
+    font: 400 13px/20px var(--mono);
+  }
+  .hint { color: var(--ink-3); }
+</style>
