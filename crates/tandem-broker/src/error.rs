@@ -43,3 +43,69 @@ pub enum BrokerError {
     #[error(transparent)]
     Engine(#[from] EngineError),
 }
+
+impl BrokerError {
+    /// Every code [`BrokerError::code`] can return.
+    pub const CODES: [&'static str; 9] = [
+        "unknown_tab",
+        "not_owner",
+        "paused",
+        "no_backend",
+        "cannot_escalate",
+        "engine_unsupported",
+        "engine_navigation",
+        "engine_script",
+        "engine_closed",
+    ];
+
+    /// A short fixed code for the kind of error, such as `paused`. Unlike the
+    /// message, it never holds a URL or anything a page said.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownTab(_) => "unknown_tab",
+            Self::NotOwner { .. } => "not_owner",
+            Self::Paused { .. } => "paused",
+            Self::NoBackend(_) => "no_backend",
+            Self::CannotEscalate { .. } => "cannot_escalate",
+            Self::Engine(EngineError::Unsupported { .. }) => "engine_unsupported",
+            Self::Engine(EngineError::Navigation { .. }) => "engine_navigation",
+            Self::Engine(EngineError::Script(_)) => "engine_script",
+            Self::Engine(EngineError::Closed) => "engine_closed",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_code_is_listed() {
+        let tab = TabId::new();
+        let errors = [
+            BrokerError::UnknownTab(tab),
+            BrokerError::NotOwner {
+                tab,
+                owner: AgentId::new(),
+                agent: AgentId::new(),
+            },
+            BrokerError::Paused { tab },
+            BrokerError::NoBackend(EngineKind::Cef),
+            BrokerError::CannotEscalate {
+                tab,
+                source: Box::new(EngineError::Closed),
+            },
+            BrokerError::Engine(EngineError::Unsupported {
+                engine: EngineKind::Lite,
+                what: "x".into(),
+            }),
+            BrokerError::Engine(EngineError::Script("x".into())),
+            BrokerError::Engine(EngineError::Closed),
+        ];
+        for e in &errors {
+            assert!(BrokerError::CODES.contains(&e.code()), "{e}");
+        }
+        assert_eq!(BrokerError::Paused { tab }.code(), "paused");
+    }
+}

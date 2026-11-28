@@ -29,6 +29,20 @@ impl Timed {
     }
 }
 
+impl Timed {
+    /// Runs `f` and logs its length at debug, never as a slow frame. For parts of
+    /// work that a [`Timed`] guard already covers, so one slow frame logs once.
+    pub(crate) fn quiet<R>(what: &'static str, f: impl FnOnce() -> R) -> R {
+        let start = Instant::now();
+        let out = f();
+        // Microseconds fit in u64 for any real duration.
+        #[allow(clippy::cast_possible_truncation)]
+        let elapsed_us = start.elapsed().as_micros() as u64;
+        tracing::debug!(target: "tandem::perf", what, elapsed_us, "timed");
+        out
+    }
+}
+
 impl Drop for Timed {
     fn drop(&mut self) {
         let elapsed = self.start.elapsed();

@@ -25,6 +25,7 @@ mod display;
 mod download;
 mod favicon_fetch;
 mod find;
+mod hang;
 mod life_span;
 mod load;
 mod media;
@@ -81,8 +82,19 @@ pub enum PageEvent {
         /// Certificate errors run from -200 to -299.
         code: i32,
     },
-    /// The page's process crashed or was killed. The page is blank until reloaded.
-    Crashed,
+    /// The page's renderer process ended: it crashed, ran out of memory or was
+    /// killed. The page is blank until it loads again.
+    Crashed {
+        /// CEF's `cef_termination_status_t`, such as 3 for out of memory.
+        status: i32,
+        /// The process's exit code, or the signal that ended it.
+        exit_code: i32,
+    },
+    /// The visible page's renderer stopped answering. It is alive but stuck, such as
+    /// in an endless script. See `embed::hang`.
+    Unresponsive,
+    /// A page that was [`PageEvent::Unresponsive`] answers again.
+    Responsive,
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
     LoadStarted,
@@ -234,6 +246,15 @@ impl EmbeddedBrowser {
     pub fn live(&self) -> Option<LiveBrowser> {
         self.slot.live()
     }
+
+    /// Closes the browser and takes its view out of the parent at once, so a new
+    /// browser can fill the same parent. Replaces a page that stopped responding:
+    /// once its browser is gone, Chromium ends the stuck renderer.
+    pub fn discard(self) {
+        if let Some(live) = self.slot.live() {
+            live.remove_view();
+        }
+    }
 }
 
 impl Drop for EmbeddedBrowser {
@@ -306,6 +327,20 @@ impl LiveBrowser {
         self.browser.reload();
     }
 
+    /// Ends the renderer of a page that stopped responding. The page then reports
+    /// [`PageEvent::Crashed`] as killed, and loads again like any ended page.
+    /// Returns false when Chromium has not called the page hung yet, so it cannot be
+    /// ended this way.
+    #[must_use]
+    pub fn end_unresponsive(&self) -> bool {
+        hang::end_hung(self.id())
+    }
+
+    /// Gives a page that stopped responding more time before it counts as hung again.
+    pub fn wait_unresponsive(&self) {
+        hang::wait_more(self.id());
+    }
+
     /// Stops loading the page.
     pub fn stop(&self) {
         self.browser.stop_load();
@@ -326,6 +361,7 @@ impl LiveBrowser {
         if let Some(host) = self.browser.host() {
             host.was_hidden(i32::from(hidden));
         }
+        hang::set_visible(self.id(), !hidden);
     }
 
     /// Makes the browser's view fill the app view it was made in, and follow it as
@@ -354,6 +390,20 @@ impl LiveBrowser {
                 | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable,
         );
         host.was_resized();
+    }
+
+    /// Takes the browser's view out of the app view it was made in. CEF finishes
+    /// closing only once that view is freed.
+    fn remove_view(&self) {
+        let Some(host) = self.browser.host() else {
+            return;
+        };
+        let handle = host.window_handle().cast::<NSView>();
+        // SAFETY: as in `fill_parent`. The view is alive while the browser is, and
+        // retaining keeps it valid while we use it here, on the main thread.
+        if let Some(view) = unsafe { objc2::rc::Retained::retain(handle) } {
+            view.removeFromSuperview();
+        }
     }
 
     /// Gives the page keyboard focus.

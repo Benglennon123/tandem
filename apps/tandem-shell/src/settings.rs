@@ -10,7 +10,9 @@ use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
-use tandem_ui_mac::mac::{AppHooks, SettingsUi, apply_theme, install_app_delegate};
+use tandem_ui_mac::mac::{
+    AppHooks, SettingsUi, apply_theme, install_app_delegate, set_automatic_updates, start_updater,
+};
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
 use crate::chrome::with_every_window;
@@ -50,14 +52,18 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_unload(store.get().tabs);
     apply_appearance(store.get().appearance);
     crate::chrome::start_unloader();
+    // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
+    start_updater(mtm, store.get().updates.automatic);
 
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     let window = SettingsUi::new(mtm, store, home, profile, |settings| {
+        crate::telemetry::settings_changed(settings);
         apply_search(&settings.search);
         apply_unload(settings.tabs);
         apply_appearance(settings.appearance);
+        set_automatic_updates(settings.updates.automatic);
     });
     window.set_import_hook(crate::imports::apply_import);
     if !window.welcome_shown() {
