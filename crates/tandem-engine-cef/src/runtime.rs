@@ -98,6 +98,7 @@ pub fn run_browser(
     on_ready: impl FnOnce(CefEngine) + Send + 'static,
 ) -> Result<(), CefError> {
     let _framework = load_framework(false)?;
+    crate::profile::set_root(root_cache_path);
 
     #[cfg(target_os = "macos")]
     crate::mac::init_application();

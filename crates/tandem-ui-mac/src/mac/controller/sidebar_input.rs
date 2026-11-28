@@ -157,6 +157,11 @@ impl State {
                     self.request_menu(tab_menu::MenuTarget::Folder(folder), x, y);
                     true
                 }
+                _ if layout.header.contains(x, y) => {
+                    let space = self.browser.active_space().id();
+                    self.request_menu(tab_menu::MenuTarget::Space(space), x, y);
+                    true
+                }
                 _ => false,
             },
             Pointer::Middle => match layout.hit(x, y) {

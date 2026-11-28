@@ -370,7 +370,7 @@ mod tests {
             let command = Command::Split(c);
             assert_eq!(Command::from_tag(command.tag()), Some(command));
         }
-        assert_eq!(SplitCommand::from_tag(32), None);
+        assert_eq!(SplitCommand::from_tag(33), None);
         assert_eq!(
             lookup("s", Modifiers::CMD_OPTION),
             Some(Command::Split(SplitCommand::Toggle))

@@ -12,7 +12,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tandem_core::{Control, TabId};
+use tandem_core::{Control, SessionId, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
@@ -26,7 +26,16 @@ use crate::tokens::{Color, Face, radius, text};
 pub trait ContentSource {
     /// Returns the view for a tab. Called once, when the tab is first shown.
     /// The chrome sets its frame and autoresizing mask.
-    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView>;
+    ///
+    /// `profile` is the named profile the tab's space loads in, or `None` for
+    /// Default. Load the page in that profile's session. When the tab's profile
+    /// changes, the chrome unloads the tab and asks again.
+    fn view_for_tab(
+        &mut self,
+        tab: &Tab,
+        profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView>;
 
     /// The human loaded a new URL in an existing tab from the command bar.
     fn navigate(&mut self, _tab: &Tab) {}
@@ -117,7 +126,12 @@ fn centered(view: &NSView, y: f64, height: f64) {
 }
 
 impl ContentSource for PlaceholderContent {
-    fn view_for_tab(&mut self, tab: &Tab, mtm: MainThreadMarker) -> Retained<NSView> {
+    fn view_for_tab(
+        &mut self,
+        tab: &Tab,
+        _profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
         let page = Surface::new(mtm, Fill::Page, 0.0);
         page.setFrame(NSRect::new(
             NSPoint::new(0.0, 0.0),

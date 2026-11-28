@@ -35,6 +35,8 @@ mod passkeys;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod problems;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod profiles;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;

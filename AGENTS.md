@@ -24,7 +24,13 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools. Thin layer over the broker.
 - `crates/tandem-settings`: the settings file. New settings sections go here.
+- `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
+- `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
+- `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.
+- `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
+- `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
+- `apps/tandemd`: headless daemon for development and CI.
 - `docs/adr/`: one record per significant decision.
 
 ## Crate boundaries
@@ -90,11 +96,12 @@ Run `just ci`, or the same by hand:
 
 ```sh
 cargo fmt --all -- --check
+scripts/check-file-size.sh
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-If you touched `tandem-engine-lite/src/js.rs`, also run `just check-v8`.
+If you touched `tandem-engine-lite/src/js`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`.
 
 ## Docs
 
