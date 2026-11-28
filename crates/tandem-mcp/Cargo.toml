@@ -8,10 +8,16 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# The `execute` tool. Runs agent code on V8, so the first build downloads it.
+code-mode = ["dep:tandem-codemode", "tandem-codemode/v8"]
+
 [dependencies]
 tandem-core.workspace = true
 tandem-broker.workspace = true
 tandem-telemetry.workspace = true
+tandem-codemode = { workspace = true, optional = true }
 rmcp.workspace = true
 schemars.workspace = true
 serde.workspace = true
