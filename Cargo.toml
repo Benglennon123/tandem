@@ -44,6 +44,8 @@ schemars = { version = "1.2.3", features = ["uuid1", "url2"] }
 url = { version = "2.5.9", features = ["serde"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 base64 = "0.22.1"
+# Site icon pixels: decoding to measure contrast, and encoding a tinted or plated icon.
+image = { version = "0.25.10", default-features = false, features = ["png", "ico", "jpeg", "gif", "webp"] }
 
 # Session.
 cookie = "0.18.3"
@@ -108,3 +110,6 @@ print_stderr = "warn"
 
 [profile.dev.package."*"]
 opt-level = 1
+# Dependencies are rarely stepped into, and their debug info was about a fifth of every
+# worktree's target. Our own crates keep full debug info.
+debug = false

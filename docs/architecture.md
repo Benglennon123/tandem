@@ -40,7 +40,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
-| `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. |
+| `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
@@ -367,6 +367,9 @@ An Essential or an imported bookmark has a URL but no page until the human opens
 
 1. After each render, a normal window asks for the icons of its Essentials and pinned tabs that have no favicon. Private windows never ask.
 2. One cache thread reads `<profile>/favicons/<origin>.json` and `.icon` and hands back what it holds at once.
-3. Origins with no entry, or a stale one, go to three fetch threads. Each reads up to 256 KB of the origin's home page, ranks its `<link rel="icon">` and `apple-touch-icon` links by how sharp they will be at 64 px, then tries `/favicon.ico`. It keeps the first answer that is a PNG, ICO, JPEG, GIF or WebP. SVG is skipped. Requests time out after 8 seconds and send no cookies.
+3. Origins with no entry, or a stale one, go to three fetch threads. Each reads up to 256 KB of the origin's home page, ranks its `<link rel="icon">` and `apple-touch-icon` links by how sharp they will be at 64 px, then tries `/favicon.ico`. Icons declared for `(prefers-color-scheme: dark)`, and GitHub's `<data-base-href>-dark.png` sibling, are dark icons. It keeps an icon for light tiles and, when it is a different one, an icon for dark tiles, each the first answer that is a PNG, ICO, JPEG, GIF or WebP and reads on that tile (`variants`). At most six icons are downloaded per site. SVG is skipped. Requests time out after 8 seconds and send no cookies.
 4. A found icon is checked again after a week, a site with none after a day. A refresh that fails keeps the old icon.
-5. A tile or row shows its page's own favicon first, then its site's icon, then the letter.
+5. A tile or row tries its page's own favicon first, then its site's icon for the current appearance, then the other one. `model::icon_fit` shows the first that reads on the tile (`legibility`), else tints a one-color glyph to `ink`, else puts the icon on an `ink` plate (`fix`), else shows the letter. Answers are remembered per icon and appearance, and worked out again when the appearance switches.
+6. Essentials tiles whose icons look the same, by a coarse fingerprint of the shown pixels, show title letters instead.
+
+The pixel work is plain Rust on decoded RGBA, with fixture images in the tests, so none of it needs AppKit or the network.

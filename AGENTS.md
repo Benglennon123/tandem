@@ -26,7 +26,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
-- `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile.
+- `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
 - `crates/tandem-ui-mac`: native macOS browser chrome (`model` is cross-platform plain data, `mac` is AppKit).
 - `crates/tandem-passkeys`: WebAuthn passkeys through the macOS system manager.
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
@@ -86,7 +86,8 @@ The human is almost always working on the same Mac at the same time. Work in the
 - Use the `tandem` MCP tools (`open_tab`, `navigate`, `snapshot`, `click`, `type_text`). Read pages through `snapshot`, not screenshots.
 - For development, run the headless daemon with `just run` and reach it with `just mcp`.
 - Each checkout runs on its own profile and socket (`scripts/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
-- `just clean-stale` lists build output of worktrees nobody uses. `just clean-stale --yes` deletes it.
+- Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
+- `just ci` frees the `target/` of merged or idle worktrees on its own. `just clean-stale` lists them and `just clean-stale --yes` deletes them by hand. Sizes it prints count cloned files in full, so the real disk freed can be less.
 - Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
 - Do not launch a visible window yourself (`just shell`, `just chrome`, `open`). Do not call `escalate`, which opens a visible tab, unless the human said yes.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs. When something needs eyes on the real app, build it and ask the human to check, listing exactly what to look at.
