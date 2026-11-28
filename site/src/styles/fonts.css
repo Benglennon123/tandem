@@ -1,0 +1,36 @@
+/* Brand fonts, subset by scripts/subset-fonts.sh. Self-hosted so the first paint needs no third party. */
+
+@font-face {
+  font-family: "Google Sans Flex";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/google-sans-flex-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Google Sans Flex";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/google-sans-flex-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/newsreader-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/jetbrains-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/jetbrains-mono-500.woff2") format("woff2");
+}

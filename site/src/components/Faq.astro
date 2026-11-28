@@ -1,0 +1,37 @@
+---
+// Common questions. Native <details>, so it needs no script.
+const items = [
+  ['Will my sites work?', 'Yes. The tabs you see run Chromium, the same engine as Chrome, Arc and Edge. Agent work in the background uses a lighter engine and moves to Chromium when a page needs it.'],
+  ['Which agents can use it?', 'Anything that speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and it prints a config for anything else.'],
+  ["Can an agent do something I didn't want?", 'Agents only work in their own tabs. Permission prompts and dialogs always come to you, with a line saying which agent asked. You can take over any tab at any moment, and every action is logged.'],
+  ['Where does my data go?', 'It stays on your Mac. History, cookies and settings live in your profile. Agents connect over a local socket, not the network.'],
+  ['Is it Mac only?', 'Yes, on purpose. tandem is built on AppKit and macOS features like Passwords and passkeys, so it can feel like it belongs there.'],
+];
+---
+<section id="faq">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2>Good questions.</h2>
+    {items.map(([q, a]) => (
+      <details><summary>{q}</summary><p>{a}</p></details>
+    ))}
+  </div>
+</section>
+
+<style>
+  details { border-top: 1px solid var(--rule); padding: 20px 0; }
+  details:last-child { border-bottom: 1px solid var(--rule); }
+  summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: 18px;
+    font-weight: 500;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--ink-3); transition: transform var(--base) var(--ease-out); }
+  details[open] summary::after { transform: rotate(45deg); }
+  p { margin: 12px 0 0; max-width: 680px; color: var(--ink-2); }
+</style>

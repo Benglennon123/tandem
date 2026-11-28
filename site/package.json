@@ -1,0 +1,29 @@
+{
+  "name": "tandem-site",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "budget": "node scripts/check-budget.mjs",
+    "fonts": "scripts/subset-fonts.sh",
+    "astro": "astro",
+    "verify": "astro check && astro build && node scripts/check-budget.mjs"
+  },
+  "dependencies": {
+    "@astrojs/vercel": "^11.0.22",
+    "@fontsource/google-sans-flex": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/newsreader": "^5.3.0",
+    "astro": "^7.4.13"
+  },
+  "private": true,
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
+}

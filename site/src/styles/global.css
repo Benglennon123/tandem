@@ -1,0 +1,178 @@
+/* Tokens and shared pieces. Values mirror docs/brand.md at the repo root. Change them there first. */
+
+:root {
+  --paper: #F4F1EA;
+  --sheet: #FBFAF6;
+  --wash: #ECE8DF;
+  --rule: #E2DDD2;
+  --tray: #ECE8DF;
+  --ink: #22201C;
+  --ink-2: #6B665D;
+  --ink-3: #A09A8E;
+  --accent: #3A5BB8;
+  --needs-you: #B7791F;
+  --shadow: 0 8px 24px rgba(34, 32, 28, 0.08);
+
+  --sans: "Google Sans Flex", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --serif: "Newsreader", Georgia, serif;
+
+  --r-control: 6px;
+  --r-row: 10px;
+  --r-sheet: 14px;
+
+  --fast: 120ms;
+  --base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1A1917;
+    --sheet: #2B2A26;
+    --wash: #252420;
+    --rule: #3A3833;
+    --tray: #131210;
+    --ink: #F2EEE6;
+    --ink-2: #B4AFA5;
+    --ink-3: #7E786F;
+    --accent: #A4B9FF;
+    --needs-you: #F6B95A;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Buttons are yours, so they stay in ink. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 15px/1 var(--sans);
+  text-decoration: none;
+  transition: opacity var(--fast) var(--ease-out);
+}
+
+.button:hover { opacity: 0.88; }
+.button.quiet { background: var(--wash); color: var(--ink); }
+.button.small { height: 36px; padding: 0 16px; font-size: 14px; }
+
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fine {
+  margin-top: 16px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* Sections */
+
+section { padding: 96px 0; }
+section + section { border-top: 1px solid var(--rule); }
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--ink-3);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+h2 {
+  margin: 0 0 16px;
+  max-width: 20ch;
+  font: 400 clamp(32px, 4.4vw, 46px)/1.1 var(--serif);
+}
+
+.intro { max-width: 620px; color: var(--ink-2); margin: 0 0 48px; }
+
+h3 { margin: 0 0 8px; font-size: 18px; font-weight: 500; }
+
+.grid { display: grid; gap: 16px; }
+.grid.three { grid-template-columns: repeat(3, 1fr); }
+.grid.two { grid-template-columns: repeat(2, 1fr); }
+
+.card {
+  padding: 24px;
+  background: var(--sheet);
+  border-radius: var(--r-sheet);
+}
+
+.card p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+/* A plain list of reasons, two columns on wide screens. */
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reasons.single { grid-template-columns: 1fr; }
+.reasons li { padding: 20px 0; border-top: 1px solid var(--rule); }
+.reasons p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+/* The agent's working dot. The only loop on the page. */
+
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.dot.needs { background: var(--needs-you); }
+.dot.breathe { animation: breathe 2.4s ease-in-out infinite; }
+
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 860px) {
+  .grid.three, .grid.two, .reasons { grid-template-columns: 1fr; }
+  section { padding: 72px 0; }
+}
+
+@media (max-width: 480px) {
+  .wrap { padding: 0 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .dot.breathe { animation: none; }
+  * { transition-duration: 1ms !important; }
+}

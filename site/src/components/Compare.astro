@@ -1,0 +1,38 @@
+---
+// tandem against the three kinds of agent browser people use today. Sourced from docs/research.md.
+const columns = ['Chrome with an MCP bridge', 'AI browsers with a built-in chat', 'Cloud browsers', 'tandem'];
+const rows = [
+  ['Uses your logins', 'Only with a copied profile', 'Yes', 'No', 'Yes, shared by every agent'],
+  ['Bring your own agent', 'Yes', 'No, theirs only', 'Yes', 'Any MCP client'],
+  ['Many agents at once', 'Profile lock errors', 'One assistant', 'Yes', 'Yes, each with its own tabs'],
+  ['See and take over', 'Fights you for focus', 'Inside the chat panel', 'Laggy remote view', 'Live, one click'],
+  ['Calm chrome', 'Chrome', 'Chat drawers and prompts', 'Not a daily browser', 'Paper and ink'],
+];
+---
+<section id="compare">
+  <div class="wrap">
+    <p class="eyebrow">Why not just</p>
+    <h2>Why not keep what you have?</h2>
+    <p class="intro">Most agent browsers either put a chatbot in your browser or put your agent in a browser you can't see. tandem lets the agents you already use work in the browser you already live in.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th></th>{columns.map((c) => <th scope="col">{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(([label, ...cells]) => (
+            <tr><th scope="row">{label}</th>{cells.map((c, i) => <td class={i === cells.length - 1 ? 'us' : undefined}>{c}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<style>
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 14px 12px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { color: var(--ink-3); font-weight: 500; font-size: 13px; }
+  tbody th { font-weight: 500; }
+  td { color: var(--ink-2); }
+  td.us { color: var(--ink); }
+</style>
