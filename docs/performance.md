@@ -121,6 +121,17 @@ Measured in a debug build on an Apple silicon MacBook, November 2026, with the m
 
 A release build is many times faster. The budgets are for the debug build `just ci` runs.
 
+The model tests stop where AppKit starts. `just launch-test` checks the rest on a release bundle. Medians of 5 warm runs, November 2026, with other builds loading the Mac:
+
+| Session | `window` | `first page` | `restore` |
+| --- | --- | --- | --- |
+| 30 tabs | 310 ms | 343 ms | 90 ms |
+| 200 tabs | 434 ms | 518 ms | 177 ms |
+
+Both are under the 1 s window budget. Restoring the 200 tab model takes under 1 ms in the perf test, so almost all of `restore` is building the window and its sidebar rows. Look there first if restores get slow.
+
+In one of three launch test runs, four of five quits failed: Chromium's shutdown took 9.4 s or hit its teardown watchdog after `cef message loop ended`. The other two runs quit cleanly every time. It looks load dependent, and is not yet understood.
+
 The sidebar row diff test runs `layout_space` for every space and the same keyed diff the AppKit layer runs on its row views. The views themselves are not created, so the real `sidebar sync` also pays for AppKit. Its log line still covers that.
 
 ### Hung pages
