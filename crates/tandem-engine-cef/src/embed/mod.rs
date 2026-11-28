@@ -97,7 +97,10 @@ pub enum PageEvent {
     Responsive,
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
-    LoadStarted,
+    LoadStarted {
+        /// The document's URL.
+        url: String,
+    },
     /// The link under the pointer changed, from Chromium's status message.
     /// Empty when the pointer left the link.
     LinkHover(String),

@@ -1,20 +1,19 @@
-//! The color a page shows before it first paints.
+//! The color behind web content.
 //!
-//! A new browser fills its view with this color until the page draws. It matches the
-//! page sheet behind the browser, so creating a tab, resizing or switching tabs never
-//! shows Chromium's default white. Private windows use the same sheet: only their
+//! The page sheet behind the browser follows the appearance. The canvas a browser
+//! paints under a document is always the light `sheet`. A document that sets no
+//! background of its own is a light document: its text is dark, so a dark canvas
+//! would hide it. Pages that support dark mode declare `color-scheme` and Chromium
+//! gives them a dark canvas itself. Private windows use the same sheet: only their
 //! paper is deeper.
 
 use crate::tokens::Color;
 
-/// The token behind web content: the page sheet and a browser before it paints.
+/// The token behind web content: the page sheet and the browser canvas.
 pub const BACKGROUND: Color = Color::Sheet;
 
-/// The page background for an appearance, as opaque `0xAARRGGBB` for CEF.
-#[must_use]
-pub const fn background_argb(dark: bool) -> u32 {
-    BACKGROUND.pair().pick(dark).argb()
-}
+/// The browser canvas, as opaque `0xAARRGGBB` for CEF. Light in every appearance.
+pub const CANVAS_ARGB: u32 = BACKGROUND.pair().pick(false).argb();
 
 #[cfg(test)]
 mod tests {
@@ -26,18 +25,13 @@ mod tests {
     }
 
     #[test]
-    fn background_follows_appearance() {
-        assert_eq!(background_argb(false), 0xFFFB_FAF6);
-        assert_eq!(background_argb(true), 0xFF2B_2A26);
+    fn canvas_is_the_light_sheet() {
+        assert_eq!(CANVAS_ARGB, 0xFFFB_FAF6);
     }
 
     #[test]
-    fn background_is_opaque_and_never_pure() {
-        for dark in [false, true] {
-            let argb = background_argb(dark);
-            assert_eq!(argb >> 24, 0xFF, "CEF needs an opaque color");
-            assert_ne!(argb, 0xFFFF_FFFF);
-            assert_ne!(argb, 0xFF00_0000);
-        }
+    fn canvas_is_opaque_and_never_pure() {
+        assert_eq!(CANVAS_ARGB >> 24, 0xFF, "CEF needs an opaque color");
+        assert_ne!(CANVAS_ARGB, 0xFFFF_FFFF);
     }
 }

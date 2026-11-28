@@ -139,6 +139,11 @@ pub(super) struct FindBar {
 }
 
 impl FindBar {
+    /// The bar's view, for working out what a click lands on.
+    pub(super) fn host(&self) -> &NSView {
+        &self.host
+    }
+
     /// Builds the hidden find bar inside `root`, below `above` so the command bar covers it.
     pub(super) fn new(
         mtm: MainThreadMarker,

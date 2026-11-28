@@ -56,7 +56,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | Token | Value | Use |
 | --- | --- | --- |
 | `paper` | `#F4F1EA` | Window and sidebar background |
-| `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards, the page sheet, a page before it paints |
+| `sheet` | `#FBFAF6` | Raised surfaces: command bar, menus, cards, the page sheet, the browser canvas in both modes |
 | `wash` | `#ECE8DF` | Hover rows and controls |
 | `rule` | `#E2DDD2` | Hairlines and dividers |
 | `ink` | `#22201C` | Primary text and icons |
@@ -68,7 +68,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | Token | Value | Use |
 | --- | --- | --- |
 | `paper` | `#1A1917` | Window and sidebar background |
-| `sheet` | `#2B2A26` | Raised surfaces, the page sheet, a page before it paints |
+| `sheet` | `#2B2A26` | Raised surfaces, the page sheet |
 | `wash` | `#252420` | Hover rows and controls |
 | `rule` | `#3A3833` | Hairlines and dividers |
 | `ink` | `#F2EEE6` | Primary text and icons |
@@ -146,7 +146,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 - **Radius:** 6 for controls and pills, 10 for rows and cards, 14 for the page sheet and floating panels.
 - **Lines:** 1 px hairlines in `rule`. Prefer a tone change over a line. Never use both.
 - **Shadow:** one only, for floating surfaces such as the command bar and menus: `0 8 24 rgba(34, 32, 28, 0.08)`. In dark mode, use a `rule` hairline instead.
-- **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk. The sheet is `sheet`, in normal and private windows alike. A new page shows `sheet` until it first paints, never Chromium's white, and follows the appearance it was created in.
+- **Page sheet:** web content sits on a sheet inset 8 pt from the window edge, with the 14 pt radius, like paper on a desk. The sheet is `sheet`, in normal and private windows alike. The browser canvas under a page is the light `sheet` in every appearance, never Chromium's white. A page that sets no background is a light page, so a dark canvas would hide its text. Pages that support dark mode get a dark canvas from Chromium through `color-scheme`. Until a new browser's first page commits, a veil of `sheet` in the current appearance covers it, then fades out over `fast`. A blank tab keeps the veil.
 - **Agent outline:** 2 pt around the page sheet, 1 pt on sidebar rows and the control pill.
 - **Texture:** an optional paper grain on the sidebar at 2 to 3 percent opacity. Off by default.
 
