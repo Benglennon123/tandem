@@ -8,6 +8,7 @@
 #   TANDEM_CEF_CACHE  CEF's own profile, inside TANDEM_DEV_DIR
 #   TANDEM_SOCKET     the MCP socket, in /tmp. Unix socket paths must stay short
 #   TANDEM_APP_NAME   the name the Dock and Cmd+Tab show: "tandem · <branch>"
+#   TANDEM_APP_ICON   the badged dev icon, so a dev build is told apart in the Dock
 #   TANDEM_BUNDLE_ID  a bundle id of its own, so macOS keeps the builds apart
 #
 # Set TANDEM_DEV_SHARED=1 to keep the defaults and use your everyday profile.
@@ -27,6 +28,9 @@ export TANDEM_CEF_CACHE="${TANDEM_CEF_CACHE:-$TANDEM_DEV_DIR/cef}"
 export TANDEM_SOCKET="${TANDEM_SOCKET:-/tmp/tandem-dev-$_tandem_hash.sock}"
 _tandem_branch="$(git rev-parse --abbrev-ref HEAD)"
 export TANDEM_APP_NAME="${TANDEM_APP_NAME:-tandem · ${_tandem_branch#t3/}}"
+# The everyday app keeps the plain icon. A dev build gets the badged one, so the two
+# sit apart in the Dock even before you read the name.
+export TANDEM_APP_ICON="${TANDEM_APP_ICON:-AppIconDev}"
 export TANDEM_BUNDLE_ID="${TANDEM_BUNDLE_ID:-com.tandem.shell.dev.$_tandem_hash}"
 mkdir -p "$TANDEM_DEV_DIR"
 # Lets the cleanup script find the checkout this state belongs to.

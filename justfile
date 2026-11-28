@@ -66,6 +66,11 @@ check-cef:
 bundle-shell *ARGS:
     scripts/bundle-shell-macos.sh {{ARGS}}
 
+# Build the release app and package it as a disk image, ready for another Mac.
+# Pass --debug to try the packaging without a release build. See docs/setup.md.
+dmg *ARGS:
+    scripts/make-dmg-macos.sh {{ARGS}}
+
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
 # Builds the bundle only if it is missing, so it never replaces a running app.
 connect CLIENT:

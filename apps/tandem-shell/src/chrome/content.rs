@@ -1,0 +1,293 @@
+//! Gives every tab in one window a Chromium browser.
+//!
+//! [`CefContent`] implements [`ContentSource`] for one [`BrowserChrome`] window.
+//! All windows share [`Pages`] so a tab dragged to another window keeps its page.
+//! Private windows share one in-memory [`PrivateSession`], which ends when the
+//! last private window closes.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::{Rc, Weak};
+use std::sync::{Arc, Mutex};
+
+use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
+use objc2_app_kit::NSView;
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+use tandem_core::{Control, SessionId, TabId};
+use tandem_engine_cef::download::{DownloadReport, DownloadState};
+use tandem_engine_cef::embed::{
+    EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
+};
+use tandem_engine_cef::private::PrivateContext;
+use tandem_session::SessionStore as Cookies;
+use tandem_ui_mac::mac::{ContentSource, page_background};
+use tandem_ui_mac::model::{
+    Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
+};
+
+use crate::control::ControlReporter;
+use crate::{page_tools, passkeys, problems};
+
+/// One Chromium browser per tab, across every window. A tab's entry exists from
+/// the moment its view is made. The browser itself arrives a moment later, and
+/// work sent through `with_page` before then waits for it.
+pub(super) type Pages = Rc<RefCell<HashMap<TabId, EmbeddedBrowser>>>;
+
+/// The private browsing session every open private window shares.
+///
+/// Dropped when the last private window closes. That releases the in-memory request
+/// context, so Chromium forgets its cookies and cache, and ends the tandem session.
+pub(super) struct PrivateSession {
+    context: PrivateContext,
+    session: SessionId,
+    cookies: Arc<Cookies>,
+}
+
+impl PrivateSession {
+    /// The live private session, or a new one if no private window is open.
+    pub(super) fn shared(
+        slot: &RefCell<Weak<PrivateSession>>,
+        cookies: &Arc<Cookies>,
+    ) -> Option<Rc<Self>> {
+        if let Some(live) = slot.borrow().upgrade() {
+            return Some(live);
+        }
+        let context = PrivateContext::new()?;
+        let session = Rc::new(Self {
+            context,
+            session: cookies.open_private(),
+            cookies: Arc::clone(cookies),
+        });
+        *slot.borrow_mut() = Rc::downgrade(&session);
+        Some(session)
+    }
+}
+
+impl Drop for PrivateSession {
+    fn drop(&mut self) {
+        self.cookies.close_private(self.session);
+        tracing::info!(session = %self.session, "private browsing ended");
+    }
+}
+
+/// Gives every tab in one window a Chromium browser.
+pub(super) struct CefContent {
+    pub(super) pages: Pages,
+    pub(super) reporter: ControlReporter,
+    pub(super) kind: WindowKind,
+    pub(super) private: Option<Rc<PrivateSession>>,
+    /// Tabs this window shows now. Work queued for a browser still being made
+    /// checks it, so a tab hidden before its browser arrived never takes focus.
+    pub(super) shown: Arc<Mutex<HashSet<TabId>>>,
+}
+
+impl CefContent {
+    /// Runs `f` on a tab's browser, if it has one. If the browser is still being
+    /// made, `f` runs when it arrives.
+    fn with_page(&self, tab: TabId, f: impl FnOnce(&LiveBrowser) + Send + 'static) {
+        if let Some(page) = self.pages.borrow().get(&tab) {
+            page.with_live(f);
+        }
+    }
+}
+
+/// Locks a set that only the main thread touches, so poisoning cannot matter.
+fn lock<T>(set: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    set.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// URL for a tab, with a blank page for tabs that have none yet.
+fn url_of(tab: &Tab) -> &str {
+    if tab.url.is_empty() {
+        "about:blank"
+    } else {
+        &tab.url
+    }
+}
+
+/// Sends a page's events to the window that holds its tab, outside the CEF callback
+/// that raised them.
+fn events_for(tab: TabId) -> PageEvents {
+    Arc::new(move |event: PageEvent| {
+        post_to_ui(move || {
+            let Some(windows) = super::windows() else {
+                return;
+            };
+            windows.with_tab(tab, |chrome| match event {
+                PageEvent::Title(title) => chrome.set_tab_title(tab, &title),
+                PageEvent::Address(url) => {
+                    chrome.set_tab_url(tab, &url);
+                    page_tools::address_changed(tab, &url);
+                    problems::address_changed(tab, &url);
+                }
+                PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
+                PageEvent::FindResult { active, total } => {
+                    chrome.set_find_count(tab, active, total);
+                }
+                PageEvent::Fullscreen(on) => chrome.set_tab_fullscreen(tab, on),
+                PageEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
+                PageEvent::OpenTab(url) => {
+                    chrome.open_tab(&url);
+                }
+                PageEvent::Glance(url) => chrome.open_glance(tab, &url),
+                PageEvent::Download(report) => {
+                    chrome.download_changed(Some(tab), update_of(report))
+                }
+                PageEvent::Search(text) => {
+                    chrome.open_tab(&chrome.search_url(&text));
+                }
+                PageEvent::LoadFailed { url, code } => problems::load_failed(tab, &url, code),
+                PageEvent::Crashed => problems::crashed(tab),
+                PageEvent::LoadStarted => problems::load_started(tab),
+                PageEvent::Loading {
+                    loading,
+                    can_go_back,
+                    can_go_forward,
+                } => {
+                    problems::history_changed(tab, can_go_back);
+                    chrome.set_tab_nav(
+                        tab,
+                        NavState {
+                            loading,
+                            can_go_back,
+                            can_go_forward,
+                        },
+                    );
+                }
+            });
+        });
+    })
+}
+
+/// The chrome's view of an engine download report.
+fn update_of(report: DownloadReport) -> DownloadUpdate {
+    DownloadUpdate {
+        id: DownloadId(report.id),
+        path: report.path,
+        received: report.received,
+        total: report.total,
+        status: match report.state {
+            DownloadState::InProgress => DownloadStatus::InProgress,
+            DownloadState::Complete => DownloadStatus::Done,
+            DownloadState::Cancelled => DownloadStatus::Cancelled,
+            DownloadState::Failed => DownloadStatus::Failed,
+        },
+    }
+}
+
+impl ContentSource for CefContent {
+    fn view_for_tab(
+        &mut self,
+        tab: &Tab,
+        profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
+        // The chrome resizes this view to fill the content area. CEF's own view
+        // follows it through autoresizing.
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1024.0, 768.0));
+        let view = NSView::initWithFrame(NSView::alloc(mtm), frame);
+        view.setAutoresizesSubviews(true);
+        if self.kind.is_private() && self.private.is_none() {
+            // Never fall back to the shared profile for a private tab.
+            return view;
+        }
+        let context = self.private.as_ref().map(|p| &p.context);
+        // The page starts on the sheet behind it, in the current appearance.
+        let background = page_background(&view);
+        let events = events_for(tab.id);
+        match crate::profiles::create(&view, url_of(tab), background, events, context, profile) {
+            Some(page) => {
+                page_tools::attach(tab.id, &view, mtm);
+                problems::attach(tab.id, &view);
+                let id = tab.id;
+                page.with_live(move |live| {
+                    page_tools::set_tools(id, live.tools());
+                    problems::set_browser(id, live.clone());
+                    passkeys::track(live.id(), id);
+                });
+                self.pages.borrow_mut().insert(tab.id, page);
+            }
+            None => tracing::error!(tab = %tab.id, "cef could not create a browser"),
+        }
+        view
+    }
+
+    fn navigate(&mut self, tab: &Tab) {
+        let url = url_of(tab).to_owned();
+        self.with_page(tab.id, move |page| page.load(&url));
+    }
+
+    fn tab_closed(&mut self, tab: TabId) {
+        lock(&self.shown).remove(&tab);
+        page_tools::detach(tab);
+        problems::detach(tab);
+        passkeys::untrack(tab);
+        let page = self.pages.borrow_mut().remove(&tab);
+        drop(page);
+    }
+
+    fn tab_shown(&mut self, tab: TabId) {
+        lock(&self.shown).insert(tab);
+        let shown = Arc::clone(&self.shown);
+        self.with_page(tab, move |page| {
+            if !lock(&shown).contains(&tab) {
+                // Hidden again before the browser arrived. Leave focus alone.
+                return;
+            }
+            page.set_hidden(false);
+            // A dialog or permission prompt waiting on this tab takes focus first.
+            if !crate::prompts::focus(page.id()) {
+                page.focus();
+            }
+        });
+    }
+
+    fn tab_hidden(&mut self, tab: TabId) {
+        lock(&self.shown).remove(&tab);
+        self.with_page(tab, |page| page.set_hidden(true));
+    }
+
+    fn find(&mut self, tab: TabId, request: &FindRequest) {
+        let FindRequest {
+            query,
+            forward,
+            find_next,
+        } = request.clone();
+        self.with_page(tab, move |page| page.find(&query, forward, find_next));
+    }
+
+    fn stop_finding(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::stop_finding);
+    }
+
+    fn set_muted(&mut self, tab: TabId, muted: bool) {
+        self.with_page(tab, move |page| page.set_audio_muted(muted));
+    }
+
+    fn exit_fullscreen(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::exit_fullscreen);
+    }
+
+    fn page_command(&mut self, tab: TabId, command: Command) {
+        if !self.pages.borrow().contains_key(&tab) {
+            return;
+        }
+        match command {
+            Command::Back => self.with_page(tab, LiveBrowser::back),
+            Command::Forward => self.with_page(tab, LiveBrowser::forward),
+            Command::Reload => self.with_page(tab, LiveBrowser::reload),
+            Command::Stop => self.with_page(tab, LiveBrowser::stop),
+            // Zoom and the other tools wait for the browser like everything else.
+            other => self.with_page(tab, move |_| page_tools::command(tab, other)),
+        }
+    }
+
+    fn control_changed(&mut self, tab: TabId, control: &Control) {
+        self.reporter.report(tab, control);
+    }
+
+    fn cancel_download(&mut self, id: DownloadId) {
+        cancel_download(id.0);
+    }
+}

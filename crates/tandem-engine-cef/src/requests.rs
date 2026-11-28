@@ -1,5 +1,6 @@
 //! Plain logic behind the request handler: login prompts, certificate exceptions and
 //! links that belong to another app. No CEF types, so it is tested in every build.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
@@ -34,7 +35,7 @@ const QUIET_SCHEMES: &[&str] = &["mailto", "tel", "sms", "facetime", "facetime-a
 /// The scheme of a URL another app should open, such as `mailto` or `zoommtg`.
 /// `None` for web URLs and for text that is not a URL.
 #[must_use]
-pub fn external_scheme(url: &str) -> Option<String> {
+pub(crate) fn external_scheme(url: &str) -> Option<String> {
     let scheme = Url::parse(url).ok()?.scheme().to_ascii_lowercase();
     (!WEB_SCHEMES.contains(&scheme.as_str())).then_some(scheme)
 }
@@ -42,13 +43,13 @@ pub fn external_scheme(url: &str) -> Option<String> {
 /// True when a link to another app may open without asking: a quiet scheme, from
 /// a click. Pages that open apps on their own always ask.
 #[must_use]
-pub fn opens_without_asking(scheme: &str, user_gesture: bool) -> bool {
+pub(crate) fn opens_without_asking(scheme: &str, user_gesture: bool) -> bool {
     user_gesture && QUIET_SCHEMES.contains(&scheme)
 }
 
 /// The prompt before a page opens another app.
 #[must_use]
-pub fn open_app_copy(host: &str, scheme: &str) -> Copy {
+pub(crate) fn open_app_copy(host: &str, scheme: &str) -> Copy {
     Copy {
         title: format!("{host} wants to open another app"),
         message: format!("It asked to open a {scheme} link."),
@@ -61,7 +62,7 @@ pub fn open_app_copy(host: &str, scheme: &str) -> Copy {
 
 /// The prompt for an HTTP login. `realm` is the site's own name for the area.
 #[must_use]
-pub fn login_copy(host: &str, realm: &str, is_proxy: bool) -> Copy {
+pub(crate) fn login_copy(host: &str, realm: &str, is_proxy: bool) -> Copy {
     let title = if is_proxy {
         format!("The proxy {host} needs you to sign in")
     } else {
@@ -95,13 +96,13 @@ pub fn login_copy(host: &str, realm: &str, is_proxy: bool) -> Copy {
 /// Hosts whose broken certificate you chose to accept. Kept until the app quits,
 /// never written to disk, as other browsers do.
 #[derive(Debug, Default)]
-pub struct TrustedHosts {
+pub(crate) struct TrustedHosts {
     hosts: Mutex<HashSet<String>>,
 }
 
 impl TrustedHosts {
     /// Trusts the host of `url`, with its port. Returns false if it has none.
-    pub fn trust(&self, url: &str) -> bool {
+    pub(crate) fn trust(&self, url: &str) -> bool {
         let Some(key) = host_key(url) else {
             return false;
         };
@@ -111,7 +112,7 @@ impl TrustedHosts {
 
     /// True when you accepted the certificate for this URL's host and port.
     #[must_use]
-    pub fn is_trusted(&self, url: &str) -> bool {
+    pub(crate) fn is_trusted(&self, url: &str) -> bool {
         host_key(url).is_some_and(|key| self.lock().contains(&key))
     }
 
@@ -132,13 +133,13 @@ fn host_key(url: &str) -> Option<String> {
 }
 
 /// The hosts trusted in this run of the app.
-pub static TRUSTED: std::sync::LazyLock<TrustedHosts> =
+pub(crate) static TRUSTED: std::sync::LazyLock<TrustedHosts> =
     std::sync::LazyLock::new(TrustedHosts::default);
 
 /// True for the URL Chromium gives its own error page, which it commits after a
 /// failed load.
 #[must_use]
-pub fn is_error_page(url: &str) -> bool {
+pub(crate) fn is_error_page(url: &str) -> bool {
     url.starts_with("chrome-error:")
 }
 

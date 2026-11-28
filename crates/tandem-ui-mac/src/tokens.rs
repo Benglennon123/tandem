@@ -159,8 +159,8 @@ impl Accent {
     }
 }
 
-/// The accent the chrome uses. Swap this one value to change it everywhere,
-/// until the accent becomes a setting.
+/// The default agent accent. The human can pick another in Settings, which
+/// `mac::style` applies at draw time.
 pub const AGENT_ACCENT: Accent = Accent::InkBlue;
 
 /// A font weight from the type scale. The guide allows two in one view.
