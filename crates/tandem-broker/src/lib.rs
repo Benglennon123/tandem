@@ -17,6 +17,11 @@
 
 mod calls;
 mod control;
+#[allow(
+    dead_code,
+    reason = "read_download wires it in once the action contract lands"
+)]
+mod download_text;
 mod error;
 mod log;
 mod page_prompts;
@@ -36,6 +41,7 @@ use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
+pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
