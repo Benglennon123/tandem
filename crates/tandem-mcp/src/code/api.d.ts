@@ -59,6 +59,6 @@ declare const tandem: {
   readDownload(id: string): { text: string; truncated: boolean };
   /** Base64 you cannot see. To look, use the screenshot tool. */
   screenshot(tab: TabId, o?: { ref?: Ref; full_page?: boolean }): { base64: string };
-  /** Runs fn(...args) or an expression in the page. fn sees only args. Returns JSON. */
+  /** Runs fn(...args) or an expression in the page. fn sees only args. For bulk reads. */
   evaluate(tab: TabId, fn: string | Function, ...args: any[]): any;
 };

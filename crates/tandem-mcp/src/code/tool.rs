@@ -18,7 +18,7 @@ use crate::TandemServer;
 pub(crate) struct ExecuteArgs {
     /// The body of an async function, whose calls are synchronous. Actions wait for the
     /// page and return what changed, so chain steps in one run, with no sleeps or fresh
-    /// snapshot between. `return` only what you need, as JSON. A failed call throws and
+    /// snapshot between or after. `return` only what you need, as JSON. A failed call throws and
     /// quotes your line. `console.log` lines come back. No fetch, timers, require or
     /// files. Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.
     ///
