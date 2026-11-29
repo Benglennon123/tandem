@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>People | Kitewing intranet</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Kitewing intranet</span></header>
+<main class="wrap"><h1>People</h1>
+<label for="team">Team</label><select id="team"><option value="">All teams</option></select>
+<p id="loading" class="muted">Loading the directory...</p>
+<table class="hidden" id="table"><thead><tr><th>Name</th><th>Team</th><th>Role</th><th>Contact</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="detail" class="card hidden"></div></main>
+<script>
+(function () {
+  var people = [];
+  function render() {
+    var team = document.getElementById('team').value;
+    var rows = document.getElementById('rows');
+    rows.innerHTML = '';
+    people.filter(function (p) { return !team || p.team === team; }).forEach(function (p) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + p.name + '</td><td>' + p.team + '</td><td>' + p.role + '</td><td><button class="secondary">Show contact</button></td>';
+      tr.querySelector('button').onclick = function () {
+        var d = document.getElementById('detail');
+        d.classList.remove('hidden');
+        d.innerHTML = '<h2>' + p.name + '</h2><p>' + p.role + ', ' + p.team + '</p><p>Email: <a href="mailto:' + p.email + '">' + p.email + '</a></p>';
+      };
+      rows.appendChild(tr);
+    });
+  }
+  // Load after a short delay, as a real API would.
+  setTimeout(function () {
+    fetch('{{BASE}}/spa/fetch/team.json').then(function (r) { return r.json(); }).then(function (data) {
+      people = data.people;
+      var teams = people.map(function (p) { return p.team; }).filter(function (t, i, all) { return all.indexOf(t) === i; });
+      teams.forEach(function (t) { var o = document.createElement('option'); o.textContent = t; document.getElementById('team').appendChild(o); });
+      document.getElementById('loading').remove();
+      document.getElementById('table').classList.remove('hidden');
+      render();
+    });
+  }, 600);
+  document.getElementById('team').onchange = render;
+})();
+</script></body></html>

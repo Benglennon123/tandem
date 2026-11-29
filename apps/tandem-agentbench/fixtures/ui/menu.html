@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Projects | Crewboard</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>.menu{position:relative;display:inline-block}.menu [role=menu]{position:absolute;right:0;top:38px;background:#fff;border:1px solid #c6ccd2;border-radius:6px;min-width:200px;padding:4px 0;z-index:5}.menu [role=menuitem]{display:block;width:100%;text-align:left;background:#fff;color:#1f2328;border:0;border-radius:0;padding:8px 12px}.menu [role=menuitem]:hover{background:#f3f4f6}</style></head>
+<body><header class="bar"><span class="brand">Crewboard</span></header>
+<main class="wrap"><h1>Projects</h1>
+<table><thead><tr><th>Project</th><th>Owner</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p id="note" class="muted" role="status"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+var projects = [['Apollo', 'Grace'], ['Borealis', 'Alan'], ['Cassini', 'Ada'], ['Dawn', 'Linus']];
+var rows = document.getElementById('rows');
+projects.forEach(function (p) {
+  var tr = document.createElement('tr');
+  tr.innerHTML = '<td>' + p[0] + '</td><td>' + p[1] + '</td><td><div class="menu"><button class="secondary" aria-haspopup="menu" aria-expanded="false">Actions</button></div></td>';
+  var wrap = tr.querySelector('.menu'), button = wrap.querySelector('button');
+  button.onclick = function () {
+    var open = wrap.querySelector('[role=menu]');
+    if (open) { open.remove(); button.setAttribute('aria-expanded', 'false'); return; }
+    var menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    ['Rename', 'Duplicate', 'Archive', 'Delete'].forEach(function (action) {
+      var item = document.createElement('button');
+      item.setAttribute('role', 'menuitem'); item.textContent = action;
+      item.onclick = function () {
+        menu.remove(); button.setAttribute('aria-expanded', 'false');
+        document.getElementById('note').textContent = action + ': ' + p[0];
+        bench.push('ui.menu.actions', action.toLowerCase() + ':' + p[0].toLowerCase());
+      };
+      menu.appendChild(item);
+    });
+    wrap.appendChild(menu); button.setAttribute('aria-expanded', 'true');
+  };
+  rows.appendChild(tr);
+});
+</script></body></html>

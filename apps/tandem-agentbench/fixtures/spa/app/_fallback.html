@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbitdesk</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>.layout{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 44px)}.side{background:#f3f4f6;padding:16px}.side a{display:block;padding:6px 8px;text-decoration:none;border-radius:4px}.side a[aria-current=page]{background:#dbe4ff}.tabs{display:flex;gap:6px;border-bottom:1px solid #d0d7de;margin-bottom:12px}.tabs a{padding:8px 12px;text-decoration:none}.tabs a[aria-current=page]{border-bottom:2px solid #1f6feb;font-weight:600}</style></head>
+<body><header class="bar"><span class="brand">Orbitdesk</span></header>
+<div class="layout"><nav class="side" aria-label="App">
+<a href="{{BASE}}/spa/app/" data-link>Dashboard</a><a href="{{BASE}}/spa/app/projects" data-link>Projects</a><a href="{{BASE}}/spa/app/settings" data-link>Settings</a></nav>
+<main class="wrap" id="view" aria-live="polite"></main></div>
+<script>
+(function () {
+  var base = '{{BASE}}/spa/app';
+  var projects = {
+    apollo: { name: 'Apollo', lead: 'Grace Hopper', members: ['Grace Hopper', 'Alan Turing'], files: ['brief.pdf'] },
+    orion: { name: 'Orion', lead: 'Katherine Johnson', members: ['Katherine Johnson', 'Dorothy Vaughan', 'Mary Jackson'], files: ['orbit.xlsx', 'launch-plan.pdf'] },
+    orionx: { name: 'Orion X (archived)', lead: 'Hedy Lamarr', members: ['Hedy Lamarr'], files: [] },
+    vega: { name: 'Vega', lead: 'Ada Lovelace', members: ['Ada Lovelace', 'Charles Babbage'], files: ['notes.md'] }
+  };
+  function link(path, text, current) { return '<a href="' + base + path + '" data-link' + (current ? ' aria-current="page"' : '') + '>' + text + '</a>'; }
+  function view(path) {
+    var parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    if (parts.length === 0) return '<h1>Dashboard</h1><p>3 active projects. Pick one from Projects.</p>';
+    if (parts[0] === 'settings') return '<h1>Settings</h1><p>Workspace: Orbitdesk demo.</p>';
+    if (parts[0] !== 'projects') return '<h1>Not found</h1>';
+    if (parts.length === 1) {
+      return '<h1>Projects</h1><ul>' + Object.keys(projects).map(function (k) { return '<li>' + link('/projects/' + k, projects[k].name) + '</li>'; }).join('') + '</ul>';
+    }
+    var p = projects[parts[1]];
+    if (!p) return '<h1>Not found</h1>';
+    var tab = parts[2] || 'overview';
+    var tabs = ['overview', 'members', 'files'].map(function (t) {
+      return link('/projects/' + parts[1] + (t === 'overview' ? '' : '/' + t), t.charAt(0).toUpperCase() + t.slice(1), t === tab);
+    }).join('');
+    var body = tab === 'members' ? '<ul>' + p.members.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>'
+      : tab === 'files' ? '<ul>' + p.files.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>'
+      : '<p>Lead: ' + p.lead + '</p>';
+    return '<h1>' + p.name + '</h1><nav class="tabs" aria-label="Project">' + tabs + '</nav>' + body;
+  }
+  function render() {
+    var path = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length) : '/';
+    document.getElementById('view').innerHTML = view(path);
+    document.querySelectorAll('.side a').forEach(function (a) {
+      var here = a.getAttribute('href').slice(base.length) || '/';
+      if (here === '/' ? path === '/' || path === '' : path.indexOf(here) === 0) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.title = (document.querySelector('#view h1') || {}).textContent + ' | Orbitdesk';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-link]');
+    if (!a) return;
+    e.preventDefault();
+    history.pushState({}, '', a.getAttribute('href'));
+    render();
+  });
+  window.addEventListener('popstate', render);
+  render();
+})();
+</script></body></html>

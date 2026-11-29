@@ -1,0 +1,9 @@
+id = "ui-iframe"
+tags = ["ui", "iframe"]
+start = "/ui/iframe.html"
+goal = """File a missing parcel claim for tracking number PW-88213-X with a declared value of 129.95. The parcel arrived damaged."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { claim = { tracking = "PW-88213-X", value = "129.95", reason = "damaged" } } }

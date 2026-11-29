@@ -1,0 +1,10 @@
+id = "nav-search-filters"
+tags = ["nav", "filters", "pagination"]
+start = "/shop/"
+goal = """Find the cheapest blue backpack under $80 that is rated at least 3.5 stars, and open its product page."""
+max_steps = 20
+source = "WebArena"
+
+[check]
+kind = "server"
+expect = { shop = { opened = "backpack-145" } }

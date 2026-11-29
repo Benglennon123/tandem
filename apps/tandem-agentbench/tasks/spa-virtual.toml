@@ -1,0 +1,10 @@
+id = "spa-virtual"
+tags = ["spa", "virtualized", "scroll"]
+start = "/spa/orders/"
+goal = """Flag order A-4721 in the orders list."""
+max_steps = 25
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { spa = { virtual = { flagged = { "$unordered" = ["A-4721"] } } } }

@@ -1,0 +1,10 @@
+id = "read-table"
+tags = ["read", "table"]
+start = "/read/table.html"
+goal = """In the 2026 results, which region had the highest revenue in Q3? Answer with the region name."""
+max_steps = 6
+
+[check]
+kind = "answer"
+expect = ["Nordics"]
+reject = ["Iberia", "Benelux", "Asia Pacific", "North America"]

@@ -1,0 +1,9 @@
+id = "flow-cart"
+tags = ["flow", "cart", "long"]
+start = "/shop/"
+goal = """Add a Harbor mug and a Quarry shirt in size L to the cart. Then check out with standard delivery as Ada Lovelace, 12 St James's Square, London."""
+max_steps = 30
+
+[check]
+kind = "server"
+expect = { shop = { order = { items = { "$unordered" = ["mug-227", "shirt-110/L"] }, name = "Ada Lovelace", address = { "$contains" = "12 st james" }, delivery = "standard" } } }

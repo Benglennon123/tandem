@@ -1,0 +1,10 @@
+id = "work-form"
+tags = ["work", "forms", "combobox"]
+start = "/work/incident.html"
+goal = """Log an incident for the caller Dana Whitfield. Category Network, subcategory VPN, impact 2 - Medium, urgency 1 - High, assignment group Network, short description "VPN drops every 10 minutes", and a work note saying it started after the 3.2 client update."""
+max_steps = 30
+source = "WorkArena"
+
+[check]
+kind = "server"
+expect = { forms = { incident = { caller_id = "u-dwhitfield", category = "network", subcategory = "vpn", impact = "2", urgency = "1", priority = "2 - High", group = "Network", short_description = "VPN drops every 10 minutes", work_notes = { "$contains" = "3.2 client update" } } } }

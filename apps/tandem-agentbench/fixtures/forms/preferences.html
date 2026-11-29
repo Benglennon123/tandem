@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Email preferences | Orbit Weekly</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Orbit Weekly</span></header>
+<main class="wrap"><h1>Email preferences</h1>
+<form action="{{BASE}}/__submit/preferences" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<fieldset><legend>Send me</legend>
+<label><input type="checkbox" name="topics" value="news"> Weekly news</label>
+<label><input type="checkbox" name="topics" value="releases"> Product releases</label>
+<label><input type="checkbox" name="topics" value="events"> Events near me</label>
+<label><input type="checkbox" name="topics" value="offers" checked> Partner offers</label>
+</fieldset>
+<fieldset><legend>How often</legend>
+<label><input type="radio" name="frequency" value="daily" checked> Daily</label>
+<label><input type="radio" name="frequency" value="weekly"> Weekly</label>
+<label><input type="radio" name="frequency" value="monthly"> Monthly</label>
+</fieldset>
+<fieldset><legend>Format</legend>
+<label><input type="radio" name="format" value="html" checked> Rich</label>
+<label><input type="radio" name="format" value="text"> Plain text</label>
+</fieldset>
+<p><button type="submit">Save preferences</button></p>
+</form></main></body></html>

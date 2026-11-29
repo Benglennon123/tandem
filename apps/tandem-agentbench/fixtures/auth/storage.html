@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping list | Listo</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Listo</span></header>
+<main class="wrap"><h1>Shopping list</h1><p class="muted">Saved on this device.</p>
+<form id="add"><label for="item">New item</label><input id="item"> <button>Add</button></form>
+<ul id="list"></ul><p class="muted" id="loads"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var key = 'listo:{{RUN}}';
+  var items = JSON.parse(localStorage.getItem(key) || '[]');
+  var loads = Number(localStorage.getItem(key + ':loads') || '0') + 1;
+  localStorage.setItem(key + ':loads', String(loads));
+  document.getElementById('loads').textContent = 'Opened ' + loads + ' times on this device.';
+  function save() { localStorage.setItem(key, JSON.stringify(items)); }
+  function render() {
+    var ul = document.getElementById('list'); ul.innerHTML = '';
+    items.forEach(function (it, i) {
+      var li = document.createElement('li');
+      var box = document.createElement('input'); box.type = 'checkbox'; box.checked = it.done; box.id = 'i' + i;
+      var label = document.createElement('label'); label.htmlFor = box.id; label.textContent = ' ' + it.text; label.style.display = 'inline';
+      box.onchange = function () {
+        it.done = box.checked; save();
+        if (it.done) bench.push('storage.done', { text: it.text, persisted: loads > it.load });
+      };
+      li.appendChild(box); li.appendChild(label); ul.appendChild(li);
+    });
+  }
+  document.getElementById('add').onsubmit = function (e) {
+    e.preventDefault();
+    var text = document.getElementById('item').value.trim();
+    if (!text) return;
+    items.push({ text: text, done: false, load: loads }); save(); render();
+    document.getElementById('item').value = '';
+    bench.push('storage.added', text);
+  };
+  render();
+})();
+</script></body></html>

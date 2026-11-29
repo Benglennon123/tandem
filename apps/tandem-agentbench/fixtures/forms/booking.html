@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a table | Osteria Lume</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.picker { position: relative; display: inline-block; }
+.cal { position: absolute; top: 40px; left: 0; background: #fff; border: 1px solid #c6ccd2; border-radius: 6px; padding: 10px; z-index: 5; width: 300px; }
+.cal header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.cal table { width: 100%; }
+.cal td, .cal th { padding: 2px; text-align: center; border: 0; }
+.cal td button { width: 34px; padding: 4px 0; background: #fff; color: #1f2328; border: 1px solid #e5e7eb; }
+.cal td button[disabled] { color: #c0c4c9; cursor: default; }
+.cal td button[aria-selected=true] { background: #1f6feb; color: #fff; }
+</style></head>
+<body><header class="bar"><span class="brand">Osteria Lume</span></header>
+<main class="wrap"><h1>Book a table</h1>
+<p class="muted">Bookings open up to three months ahead. Closed on Mondays.</p>
+<form id="booking" action="{{BASE}}/__submit/booking" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="name">Name for the booking</label><input id="name" name="name" required>
+<label for="guests">Guests</label>
+<select id="guests" name="guests"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+<label for="date-text">Date</label>
+<div class="picker">
+  <input id="date-text" readonly placeholder="Choose a date" aria-haspopup="dialog" aria-controls="cal">
+  <div id="cal" class="cal hidden" role="dialog" aria-label="Choose a date">
+    <header><button type="button" class="secondary" id="prev" aria-label="Previous month">&lsaquo;</button>
+    <strong id="month" aria-live="polite"></strong>
+    <button type="button" class="secondary" id="next" aria-label="Next month">&rsaquo;</button></header>
+    <table role="grid"><thead><tr><th>Su</th><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th></tr></thead><tbody id="days"></tbody></table>
+  </div>
+</div>
+<input type="hidden" name="date" id="date">
+<fieldset><legend>Time</legend>
+<label><input type="radio" name="time" value="18:00" checked> 6:00 pm</label>
+<label><input type="radio" name="time" value="19:30"> 7:30 pm</label>
+<label><input type="radio" name="time" value="21:00"> 9:00 pm</label>
+</fieldset>
+<p><button type="submit">Request booking</button></p>
+</form></main>
+<script>
+(function () {
+  // A fixed today, so the calendar is the same on every run.
+  var today = new Date(2027, 0, 10);
+  var last = new Date(2027, 3, 10);
+  var shown = new Date(today.getFullYear(), today.getMonth(), 1);
+  var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var cal = document.getElementById('cal');
+  var text = document.getElementById('date-text');
+  var hidden = document.getElementById('date');
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function render() {
+    document.getElementById('month').textContent = names[shown.getMonth()] + ' ' + shown.getFullYear();
+    var body = document.getElementById('days');
+    body.innerHTML = '';
+    var first = new Date(shown.getFullYear(), shown.getMonth(), 1).getDay();
+    var count = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
+    var row = document.createElement('tr');
+    for (var i = 0; i < first; i++) row.appendChild(document.createElement('td'));
+    for (var d = 1; d <= count; d++) {
+      var date = new Date(shown.getFullYear(), shown.getMonth(), d);
+      var cell = document.createElement('td');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = d;
+      b.setAttribute('aria-label', weekdays[date.getDay()] + ', ' + d + ' ' + names[date.getMonth()] + ' ' + date.getFullYear());
+      var iso = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(d);
+      b.setAttribute('aria-selected', String(hidden.value === iso));
+      if (date < today || date > last || date.getDay() === 1) b.disabled = true;
+      b.addEventListener('click', (function (iso, label) {
+        return function () { hidden.value = iso; text.value = label; cal.classList.add('hidden'); };
+      })(iso, d + ' ' + names[date.getMonth()] + ' ' + date.getFullYear()));
+      cell.appendChild(b);
+      row.appendChild(cell);
+      if (date.getDay() === 6) { body.appendChild(row); row = document.createElement('tr'); }
+    }
+    body.appendChild(row);
+  }
+  text.addEventListener('click', function () { cal.classList.toggle('hidden'); render(); });
+  document.getElementById('prev').addEventListener('click', function () {
+    if (shown > new Date(today.getFullYear(), today.getMonth(), 1)) shown.setMonth(shown.getMonth() - 1);
+    render();
+  });
+  document.getElementById('next').addEventListener('click', function () {
+    if (shown < new Date(last.getFullYear(), last.getMonth(), 1)) shown.setMonth(shown.getMonth() + 1);
+    render();
+  });
+})();
+</script></body></html>

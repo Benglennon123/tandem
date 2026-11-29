@@ -1,0 +1,10 @@
+id = "ui-scroll-terms"
+tags = ["ui", "scroll"]
+start = "/ui/terms.html"
+goal = """Accept the terms of service and continue."""
+max_steps = 12
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { ui = { terms = { scrolled = true, accepted = true } } }
