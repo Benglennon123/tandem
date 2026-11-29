@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    Action, ActionResult, EngineKind, HumanTab, PointMap, Screenshot, ScreenshotOptions, Snapshot,
     SnapshotOptions,
 };
 use tandem_engine::{
@@ -26,6 +26,7 @@ pub(crate) struct Recorder {
     calls: Calls,
     prompt_on_open: Option<String>,
     owners: Arc<Mutex<Vec<PageOwner>>>,
+    human: Arc<Mutex<Vec<HumanTab>>>,
 }
 
 impl Recorder {
@@ -65,7 +66,24 @@ impl Recorder {
         (self.owner(i).report)(PageReport::Download(news));
     }
 
+    /// The human has these tabs open, for `take_tab`.
+    pub(crate) fn set_human_tabs(&self, tabs: &[tandem_core::TabId]) {
+        *self.human.lock().unwrap_or_else(PoisonError::into_inner) = tabs
+            .iter()
+            .map(|&id| HumanTab {
+                id,
+                url: "https://human.test/".to_owned(),
+                title: "Human".to_owned(),
+                active: false,
+            })
+            .collect();
+    }
+
     fn page(&self, owner: PageOwner) -> Box<dyn Page> {
+        self.page_of(owner, false)
+    }
+
+    fn page_of(&self, owner: PageOwner, taken: bool) -> Box<dyn Page> {
         self.owners
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -73,6 +91,7 @@ impl Recorder {
         Box::new(RecordedPage {
             calls: Arc::clone(&self.calls),
             url: None,
+            taken,
         })
     }
 }
@@ -99,16 +118,39 @@ impl EngineBackend for Recorder {
         }
         Ok(self.page(request.owner))
     }
+
+    async fn human_tabs(&self) -> Vec<HumanTab> {
+        self.human
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    async fn take_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        let known = self
+            .human
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(|t| t.id == request.tab);
+        if !known {
+            return Err(EngineError::Refused("no such tab".to_owned()));
+        }
+        push(&self.calls, format!("take {}", request.owner.agent));
+        Ok(self.page_of(request.owner, true))
+    }
 }
 
 struct RecordedPage {
     calls: Calls,
     url: Option<Url>,
+    taken: bool,
 }
 
 impl Drop for RecordedPage {
     fn drop(&mut self) {
-        push(&self.calls, "drop".to_owned());
+        let call = if self.taken { "release" } else { "drop" };
+        push(&self.calls, call.to_owned());
     }
 }
 

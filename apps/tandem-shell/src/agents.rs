@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use tandem_broker::{Broker, UploadPolicy};
+use tandem_engine_cef::embed::post_to_ui;
 use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
@@ -88,7 +89,11 @@ fn serve(
         let broker = Arc::new(
             Broker::new(sessions)
                 .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
-                .with_uploads(upload_policy()),
+                .with_uploads(upload_policy())
+                .with_control_hook(Arc::new(|tab, control| {
+                    // The chrome shows what the broker enforces, whoever changed it.
+                    post_to_ui(move || crate::chrome::set_control(tab, control));
+                })),
         );
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)

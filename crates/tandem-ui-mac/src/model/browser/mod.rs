@@ -30,6 +30,7 @@ mod pinned;
 mod profiles;
 mod recent;
 mod split;
+mod taken;
 
 use std::collections::HashMap;
 
@@ -333,6 +334,7 @@ impl Browser {
         tab.agent = Some(AgentTab {
             name: agent.into(),
             control: Control::Agent,
+            taken: false,
         });
         let id = tab.id;
         // An agent's tabs sit together in the sidebar.

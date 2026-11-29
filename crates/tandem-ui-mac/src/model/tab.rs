@@ -22,6 +22,9 @@ pub struct AgentTab {
     pub name: String,
     /// Who controls the tab, as the broker reports it.
     pub control: Control,
+    /// The agent took this tab from the human. It keeps its place, and goes back to
+    /// the human when the agent lets go, instead of closing.
+    pub taken: bool,
 }
 
 /// Whether a tab makes sound, as the page reports it, and whether the human muted it.
@@ -63,6 +66,13 @@ pub struct Tab {
 }
 
 impl Tab {
+    /// True for a tab an agent opened, which sits in the agent group. A tab an agent
+    /// took from the human stays where the human had it.
+    #[must_use]
+    pub fn in_agent_group(&self) -> bool {
+        self.agent.as_ref().is_some_and(|a| !a.taken)
+    }
+
     /// Creates a tab with a fresh ID.
     #[must_use]
     pub fn new(url: impl Into<String>, title: impl Into<String>) -> Self {

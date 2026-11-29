@@ -25,8 +25,13 @@ impl Broker {
     /// Closes one of the agent's tabs. Dropping its page closes the page.
     ///
     /// # Errors
-    /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`] or [`BrokerError::Paused`].
+    /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`], [`BrokerError::Paused`],
+    /// or [`BrokerError::HumansTab`] for a tab taken from the human.
     pub fn close_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
+        self.authorize(agent, tab)?;
+        if self.state().tabs.get(&tab).is_some_and(|t| t.taken) {
+            return Err(BrokerError::HumansTab(tab));
+        }
         self.record(agent, tab, LogEntry::CloseTab)?;
         let page = remove(&self.state, tab);
         tracing::info!(%agent, %tab, "tab closed by agent");

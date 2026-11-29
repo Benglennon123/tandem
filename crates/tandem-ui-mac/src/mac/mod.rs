@@ -203,6 +203,26 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.close_agent_tab(tab));
     }
 
+    /// The tabs in this window no agent holds, for an agent to take.
+    #[must_use]
+    pub fn human_tabs(&self) -> Vec<tandem_core::HumanTab> {
+        self.controller
+            .with_state(|s| s.browser().human_tabs())
+            .unwrap_or_default()
+    }
+
+    /// Hands one of the human's tabs to an agent. False if no such tab is free.
+    pub fn take_for_agent(&self, tab: TabId, agent: &str) -> bool {
+        self.controller
+            .with_state(|s| s.take_for_agent(tab, agent))
+            .unwrap_or(false)
+    }
+
+    /// The agent let go of a tab it took. It goes back to the human, still open.
+    pub fn give_back(&self, tab: TabId) {
+        self.controller.with_state(|s| s.give_back(tab));
+    }
+
     /// Sets who controls an agent's tab, as the broker reports it.
     pub fn set_agent_control(&self, tab: TabId, control: Control) {
         self.controller.with_state(|s| s.set_control(tab, control));

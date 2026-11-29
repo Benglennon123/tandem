@@ -49,8 +49,7 @@ impl Browser {
             .tabs
             .get(&tab)
             .ok_or(UiMacError::UnknownTab(tab))?
-            .agent
-            .is_some();
+            .in_agent_group();
         if !section.accepts(is_agent) {
             return Ok(());
         }

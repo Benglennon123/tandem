@@ -1,4 +1,4 @@
-//! Tools for waiting, closing tabs and reading downloads.
+//! Tools for waiting, closing tabs, taking the human's tabs and reading downloads.
 
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
@@ -64,7 +64,50 @@ impl TandemServer {
         self.act(tab, action).await
     }
 
-    #[tool(description = "Close one of your tabs, such as a popup you are done with.")]
+    #[tool(
+        description = "List the human's own tabs that no agent holds, with their URL and \
+                       title. `active` is the tab they are looking at. Pass an ID to \
+                       take_tab to work in it."
+    )]
+    async fn list_human_tabs(&self) -> Result<CallToolResult, McpError> {
+        json_result(&self.broker().human_tabs().await)
+    }
+
+    #[tool(
+        description = "Take one of the human's tabs from list_human_tabs, with its page and \
+                       logins as they are. Drive it like your own tabs. If the human clicks \
+                       or types in it, they take it over and you must wait. Give it back \
+                       with release_tab when you are done."
+    )]
+    async fn take_tab(
+        &self,
+        Parameters(args): Parameters<TabArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        self.broker()
+            .take_tab(self.agent(), args.tab)
+            .await
+            .map_err(to_mcp)?;
+        json_result(&serde_json::json!({ "ok": true }))
+    }
+
+    #[tool(
+        description = "Give a tab you took with take_tab back to the human. The tab stays \
+                       open where it is."
+    )]
+    async fn release_tab(
+        &self,
+        Parameters(args): Parameters<TabArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        self.broker()
+            .release_tab(self.agent(), args.tab)
+            .map_err(to_mcp)?;
+        json_result(&serde_json::json!({ "ok": true }))
+    }
+
+    #[tool(
+        description = "Close one of your tabs, such as a popup you are done with. A tab you \
+                       took from the human cannot be closed. Give it back with release_tab."
+    )]
     async fn close_tab(
         &self,
         Parameters(args): Parameters<TabArgs>,
