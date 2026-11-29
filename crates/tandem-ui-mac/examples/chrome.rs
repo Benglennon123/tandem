@@ -6,7 +6,8 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent` or `site`, the website's hero. `--icons <dir>`
+//! `command`, `edit`, `space`, `agent`, `site`, the website's hero, or `notice` and
+//! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
@@ -74,7 +75,9 @@ fn main() -> anyhow::Result<()> {
         let driving = browser.active_space().section(Section::Agents)[0];
         browser.activate(driving)?;
     }
-    let chrome = BrowserChrome::new(mtm, browser, Box::new(PlaceholderContent::new()));
+    let content = PlaceholderContent::new();
+    let browsers = content.browsers();
+    let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);
@@ -114,7 +117,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent" | "site") => {}
+        Some("agent" | "site" | "notice" | "notice-more") => {}
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }
@@ -122,6 +125,18 @@ fn main() -> anyhow::Result<()> {
         tracing::info!(window = window.windowNumber(), "chrome window open");
     }
 
+    let notice = match demo.as_deref() {
+        Some(which @ ("notice" | "notice-more")) => {
+            let window = chrome.window().context("the chrome has no window")?;
+            Some(show_notice(
+                mtm,
+                &window,
+                &browsers,
+                which == "notice-more",
+            )?)
+        }
+        _ => None,
+    };
     if let Some(path) = snapshot_path {
         let window = chrome.window().context("the chrome has no window")?;
         // Let deferred layout, appearance changes and animations settle first.
@@ -132,8 +147,46 @@ fn main() -> anyhow::Result<()> {
     }
 
     app.run();
+    drop(notice);
     drop(chrome);
     return Ok(());
+
+    // Draws the protected media notice, or its explanation, over the active page.
+    fn show_notice(
+        mtm: MainThreadMarker,
+        window: &objc2_app_kit::NSWindow,
+        browsers: &tandem_ui_mac::mac::PlaceholderBrowsers,
+        more: bool,
+    ) -> anyhow::Result<tandem_ui_mac::mac::TabPrompt> {
+        use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
+        use tandem_ui_mac::model::protected_media::{explanation, notice};
+
+        if let Some(root) = window.contentView() {
+            root.layoutSubtreeIfNeeded();
+        }
+        let over = browsers
+            .borrow()
+            .iter()
+            .find(|v| v.window().is_some() && !v.isHiddenOrHasHiddenAncestor())
+            .cloned()
+            .context("no placeholder page on screen")?;
+        let copy = if more {
+            explanation()
+        } else {
+            notice("open.spotify.com")
+        };
+        let spec = PromptSpec {
+            agent: None,
+            title: copy.title,
+            message: copy.message,
+            fields: Vec::new(),
+            accept: copy.accept.to_owned(),
+            decline: copy.decline.map(str::to_owned),
+            modal: false,
+            takes_focus: false,
+        };
+        Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
+    }
 
     // Runs the main run loop for a while, so queued work and animations finish.
     fn settle(time: std::time::Duration) {

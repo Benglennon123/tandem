@@ -6,7 +6,9 @@
 //! loads its page again when the human selects it.
 //!
 //! Never unloaded: the active tab, agent tabs, tabs playing sound and tabs with a
-//! download in progress.
+//! download in progress. A tab's time off screen counts from when it was last
+//! shown or last stopped playing sound, so music in a background tab is never
+//! unloaded in the moment between two songs.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -64,6 +66,14 @@ impl IdleTabs {
     /// A loaded tab left the screen at `now`.
     pub fn hidden(&mut self, tab: TabId, now: Instant) {
         self.hidden_at.insert(tab, now);
+    }
+
+    /// A tab's page stopped playing sound at `now`. If it is off screen, its idle
+    /// time starts again from `now`: a player between two songs is not idle.
+    pub fn sound_stopped(&mut self, tab: TabId, now: Instant) {
+        if let Some(at) = self.hidden_at.get_mut(&tab) {
+            *at = now;
+        }
     }
 
     /// The tab closed, moved away or unloaded. Forget it.
@@ -191,6 +201,25 @@ mod tests {
         assert!(idle.due(&b, |_| true, start + 60 * MIN).is_empty());
         assert!(b.set_audio_playing(old, false).is_ok());
         assert_eq!(idle.due(&b, |_| true, start + 60 * MIN), vec![old]);
+    }
+
+    #[test]
+    fn idle_time_starts_again_when_sound_stops() {
+        let (mut b, mut idle, old, _, start) = setup();
+        // Music plays in the background for an hour, then pauses between songs.
+        assert!(b.set_audio_playing(old, true).is_ok());
+        assert!(b.set_audio_playing(old, false).is_ok());
+        idle.sound_stopped(old, start + 60 * MIN);
+        assert!(idle.due(&b, |_| true, start + 61 * MIN).is_empty());
+        assert!(idle.due(&b, |_| true, start + 89 * MIN).is_empty());
+        assert_eq!(idle.due(&b, |_| true, start + 90 * MIN), vec![old]);
+    }
+
+    #[test]
+    fn sound_stopping_on_screen_starts_no_clock() {
+        let (_, mut idle, _, active, start) = setup();
+        idle.sound_stopped(active, start);
+        assert!(!idle.hidden_at.contains_key(&active));
     }
 
     #[test]

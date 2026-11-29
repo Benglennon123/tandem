@@ -79,6 +79,7 @@ impl PromptHost for Host {
             accept: copy.accept,
             decline: copy.decline,
             modal: kind.blocks_page(),
+            takes_focus: true,
         };
         let on_answer = Box::new(move |accepted: bool, fields: Vec<String>| {
             let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
