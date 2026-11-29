@@ -34,10 +34,16 @@ pub struct NavigateArgs {
 }
 
 impl NavigateArgs {
-    /// The action these arguments ask for, with relative URLs read against `base`.
-    /// Exactly one of `url` and `to` must be set.
+    /// The action these arguments ask for, with a relative URL read against `base`,
+    /// the tab's page. Exactly one of `url` and `to` must be set.
     pub(crate) fn action(&self, base: Option<&url::Url>) -> Result<Action, String> {
-        tandem_core::nav::action(self.url.as_deref(), self.to, base).map_err(|e| e.to_string())
+        let resolved = self
+            .url
+            .as_deref()
+            .zip(base)
+            .and_then(|(url, base)| tandem_recipes::site::resolve(base.as_str(), url));
+        let url = resolved.as_deref().or(self.url.as_deref());
+        tandem_core::nav::action(url, self.to).map_err(|e| e.to_string())
     }
 }
 
@@ -120,6 +126,12 @@ impl TandemServer {
             + Self::see_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
+        #[cfg(feature = "code-mode")]
+        let tool_router = if broker.recipes().is_some() {
+            tool_router + Self::recipes_router()
+        } else {
+            tool_router
+        };
         Self {
             broker,
             agent: AgentId::new(),
@@ -285,7 +297,7 @@ impl ServerHandler for TandemServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(instructions(self.broker.recipes().is_some()))
     }
 }
 
@@ -346,9 +358,32 @@ const INSTRUCTIONS: &str = concat!(
     code_mode_hint!(),
 );
 
+/// What a build with recipes on adds to the instructions.
+const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \
+     site and run_recipe one that fits, which costs one call. After a task that worked \
+     in one execute call, keep it with save_recipe so it can run again without you.";
+
+/// The instructions, with recipes when they are on and code mode is built.
+fn instructions(recipes: bool) -> String {
+    let mut out = INSTRUCTIONS.to_owned();
+    if recipes && cfg!(feature = "code-mode") {
+        out.push_str(RECIPES_HINT);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instructions_mention_recipes_only_when_on() {
+        assert!(!instructions(false).contains("recipe"));
+        assert_eq!(
+            instructions(true).contains("list_recipes"),
+            cfg!(feature = "code-mode")
+        );
+    }
 
     #[test]
     fn instructions_mention_execute_only_when_it_exists() {
@@ -372,6 +407,33 @@ mod tests {
         assert_eq!(
             error_kind(&McpError::invalid_params("bad", None)),
             "invalid_params"
+        );
+    }
+
+    #[test]
+    fn a_relative_url_is_read_against_the_page() {
+        let args = |url: &str| NavigateArgs {
+            tab: TabId::new(),
+            url: Some(url.to_owned()),
+            to: None,
+        };
+        let page = url::Url::parse("http://127.0.0.1:9/r/x/shop/search?category=mugs").unwrap();
+        let nav = |url: &str| {
+            Ok(Action::Navigate {
+                url: url::Url::parse(url).unwrap(),
+            })
+        };
+        assert_eq!(
+            args("/r/x/shop/item/mug-258").action(Some(&page)),
+            nav("http://127.0.0.1:9/r/x/shop/item/mug-258")
+        );
+        assert_eq!(
+            args("?category=mugs&page=2").action(Some(&page)),
+            nav("http://127.0.0.1:9/r/x/shop/search?category=mugs&page=2")
+        );
+        assert_eq!(
+            args("example.com/a").action(Some(&page)),
+            nav("https://example.com/a")
         );
     }
 

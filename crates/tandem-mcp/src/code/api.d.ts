@@ -37,8 +37,8 @@ declare const tandem: {
   openTab(): TabId;
   /** Your tabs. Act on one only while `control.state` is "agent". */
   listTabs(): Tab[];
-  /** Load a URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. A URL that
-   *  starts with `/` or `?` is relative to the tab's page. */
+  /** Load a URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. A path that
+   *  starts with `/`, `./`, `../` or `?` is relative to the tab's page. */
   navigate(tab: TabId, target: string | { to: "back" | "forward" | "reload" }): ActionResult;
   /** Read the page. Nodes you can act on carry a `ref`. */
   snapshot(tab: TabId, options?: SnapshotOptions): Snapshot;
@@ -46,6 +46,12 @@ declare const tandem: {
    *  with their children, so a row's buttons are in `row.children`. `name` matches a
    *  case-insensitive substring. Runs in the sandbox, with no call to the page. */
   find(tree: Snapshot | SnapshotNode, query: { role?: string; name?: string }): SnapshotNode[];
+  /** The one node with this role and name, read fresh from the page. `name` matches
+   *  exactly, ignoring case, or else as the one name that contains it. `near` is text
+   *  of a row, group, form or dialog around it, or of the heading before it. Throws
+   *  when none or several match, listing what is there. Use it, not refs, in scripts
+   *  you may save as a recipe. */
+  locate(tab: TabId, locator: { role?: string; name?: string; near?: string }): SnapshotNode & { ref: Ref; line: string };
   /** Click a node by its `ref`, or at `{ x, y }` in viewport CSS pixels. Throws
    *  `obscured` if something covers the node. */
   click(

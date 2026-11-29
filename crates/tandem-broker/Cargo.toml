@@ -12,6 +12,7 @@ publish.workspace = true
 tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-session.workspace = true
+tandem-recipes.workspace = true
 serde.workspace = true
 schemars.workspace = true
 thiserror.workspace = true

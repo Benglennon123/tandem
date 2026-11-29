@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use tandem_broker::Broker;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotOptions, TabId,
+    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    SnapshotOptions, TabId,
 };
 
 /// Every op `api.js` sends.
@@ -18,6 +19,7 @@ pub const OPS: &[&str] = &[
     "listTabs",
     "navigate",
     "snapshot",
+    "locate",
     "click",
     "hover",
     "drag",
@@ -73,7 +75,6 @@ fn list(value: Option<&Value>) -> Value {
     }
 }
 
-/// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
 /// The point in `click(tab, { x, y })`, rounded to whole CSS pixels.
 fn point(target: &Value) -> Option<Value> {
     let at = |key: &str| {
@@ -83,7 +84,8 @@ fn point(target: &Value) -> Option<Value> {
     Some(json!({ "x": at("x")?, "y": at("y")? }))
 }
 
-fn navigation(op: &str, target: &Value, base: Option<&url::Url>) -> Result<Action, String> {
+/// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
+fn navigation(op: &str, target: &Value) -> Result<Action, String> {
     let (url, to) = match target {
         Value::String(url) => (Some(url.as_str()), None),
         Value::Object(map) => {
@@ -96,7 +98,7 @@ fn navigation(op: &str, target: &Value, base: Option<&url::Url>) -> Result<Actio
         }
         _ => return Err(format!("{op}: bad target: expected a URL or {{ to }}")),
     };
-    tandem_core::nav::action(url, to, base).map_err(|e| format!("{op}: {e}"))
+    tandem_core::nav::action(url, to).map_err(|e| format!("{op}: {e}"))
 }
 
 /// The action `waitFor(tab, condition)` asks for.
@@ -114,6 +116,64 @@ fn wait(op: &str, condition: Value) -> Result<Action, String> {
     WaitFor::new(c.text, c.gone, c.target, c.timeout_ms)
         .map(WaitFor::into_action)
         .map_err(|e| format!("{op}: {e}"))
+}
+
+/// The navigate target, with a path such as `./page-2.html` resolved against the tab's
+/// page, so a script need not hold an ID it saw in a URL.
+fn relative(broker: &Broker, agent: AgentId, args: &[Value]) -> Option<Value> {
+    let target = args.get(1)?;
+    let Value::String(path) = target else {
+        return Some(target.clone());
+    };
+    let tab = serde_json::from_value::<TabId>(args.first()?.clone()).ok();
+    let base = tab.and_then(|tab| crate::server::page_url(broker, agent, tab));
+    let resolved = base.and_then(|base| tandem_recipes::site::resolve(base.as_str(), path));
+    Some(resolved.map_or_else(|| target.clone(), Value::String))
+}
+
+/// `locate(tab, locator)`: the one node with that role, name and context, from the
+/// tab's outline. Reads the interactive outline first and the full one if that finds
+/// nothing. `seen` is the line the proving run matched, for the message on a miss.
+///
+/// # Errors
+/// The message a script sees: bad arguments, a broker error, or the miss with what is
+/// on the page now.
+pub async fn locate(
+    broker: &Broker,
+    agent: AgentId,
+    args: &[Value],
+    seen: Option<&str>,
+) -> Result<Value, String> {
+    let op = "locate";
+    let tab = arg::<TabId>(op, args, 0, "tab")?;
+    let locator = arg::<tandem_recipes::Locator>(op, args, 1, "locator")?;
+    locator.check().map_err(|e| format!("{op}: {e}"))?;
+    let mut miss = None;
+    for mode in [SnapshotMode::Interactive, SnapshotMode::Full] {
+        let options = SnapshotOptions {
+            mode,
+            ..SnapshotOptions::default()
+        };
+        let snapshot = broker
+            .snapshot(agent, tab, options)
+            .await
+            .map_err(|e| format!("{op}: {e}"))?;
+        match tandem_recipes::locate(&snapshot.nodes, &locator) {
+            Ok(found) => {
+                let mut node = json!(found.node);
+                node["line"] = json!(found.line);
+                return Ok(node);
+            }
+            // Several matches will not get fewer in the full outline.
+            Err(m @ tandem_recipes::Miss::Ambiguous { .. }) => {
+                miss = Some(m);
+                break;
+            }
+            Err(m) => miss = Some(m),
+        }
+    }
+    let message = miss.map_or_else(String::new, |m| m.message(&locator, seen));
+    Err(format!("{op}: {message}"))
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -139,10 +199,10 @@ pub async fn dispatch(
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
         "navigate" => {
-            let base = crate::server::page_url(broker, agent, tab()?);
-            let target = args.get(1).unwrap_or(&Value::Null);
-            act(navigation(op, target, base.as_ref())?).await
+            let target = relative(broker, agent, args);
+            act(navigation(op, target.as_ref().unwrap_or(&Value::Null))?).await
         }
+        "locate" => locate(broker, agent, args, None).await,
         "snapshot" => {
             let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
                 .map_err(|e| format!("{op}: bad options: {e}"))?;
@@ -276,10 +336,10 @@ mod tests {
         );
         assert!(action("scroll", "scroll", json!({}), &[json!("tab")], 1).is_err());
         assert_eq!(
-            navigation("navigate", &json!({ "to": "back" }), None),
+            navigation("navigate", &json!({ "to": "back" })),
             Ok(Action::Back)
         );
-        assert!(navigation("navigate", &json!(5), None).is_err());
+        assert!(navigation("navigate", &json!(5)).is_err());
         let at = point(&json!({ "x": 10.6, "y": 4 })).unwrap();
         let click = action("click", "click_at", at, &[], 2).unwrap();
         assert!(
@@ -288,8 +348,8 @@ mod tests {
         );
         assert!(point(&json!({ "x": 1 })).is_none());
         assert!(point(&json!({ "x": -1, "y": 1 })).is_none());
-        assert!(navigation("navigate", &json!({ "to": "up" }), None).is_err());
-        assert!(navigation("navigate", &json!("javascript:alert(1)"), None).is_err());
+        assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
+        assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
         assert!(matches!(
             wait("waitFor", json!({ "gone": "Loading", "timeout_ms": 800 })),
             Ok(Action::Wait {
