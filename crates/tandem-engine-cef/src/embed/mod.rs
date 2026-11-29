@@ -30,6 +30,7 @@ mod find;
 mod hang;
 pub(crate) mod jsdialog;
 mod keyboard;
+mod license_watch;
 mod life_span;
 mod live;
 mod load;
@@ -119,9 +120,15 @@ pub enum PageEvent {
         /// How many matches the page has.
         total: u32,
     },
+    /// The page's protected media will not play: a license server refused this
+    /// browser, or the CDM would not use a key. Sent each time, so the app decides
+    /// how often to say so. See [`crate::drm`].
+    ProtectedMediaRefused,
 }
 
-/// Receives [`PageEvent`]s. Called on the CEF UI thread.
+/// Receives [`PageEvent`]s. Most come on the CEF UI thread, and
+/// [`PageEvent::ProtectedMediaRefused`] can come on the IO thread, so a receiver
+/// must move work to the thread it needs.
 pub type PageEvents = Arc<dyn Fn(PageEvent) + Send + Sync>;
 
 /// Set once the app starts quitting. Embedded browsers then let CEF close normally.

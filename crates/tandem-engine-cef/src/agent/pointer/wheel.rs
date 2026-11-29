@@ -19,6 +19,9 @@ pub(crate) struct ScrollMetrics {
     pub height: f64,
     /// Height of the visible part.
     pub client: f64,
+    /// Whether the page is hidden, as in a covered window. A hidden page draws no
+    /// frames, and Chromium holds wheel input until the next frame.
+    pub hidden: bool,
 }
 
 /// Share of the visible height one page scrolls.
@@ -28,13 +31,15 @@ const PAGE_SHARE: f64 = 0.9;
 pub(crate) const MAX_PAGES: u32 = 20;
 
 impl ScrollMetrics {
-    /// Reads `[top, height, client]`, as the scroller script returns it.
+    /// Reads `[top, height, client, hidden]`, as the scroller script returns it. A
+    /// missing `hidden` reads as visible.
     pub(crate) fn from_value(value: &Value) -> Option<ScrollMetrics> {
         let n = |i: usize| value.get(i)?.as_f64().filter(|v| v.is_finite());
         Some(ScrollMetrics {
             top: n(0)?,
             height: n(1)?,
             client: n(2)?,
+            hidden: value.get(3).and_then(Value::as_bool).unwrap_or(false),
         })
     }
 
@@ -129,6 +134,27 @@ pub(crate) fn next_turn(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
     (turn.abs() >= 1.0).then_some(turn)
 }
 
+/// One step of a scroll.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Step {
+    /// A wheel turn of this many CSS pixels down.
+    Wheel(f64),
+    /// Set `scrollTop` to this, on a hidden page, where a wheel turn would wait for a
+    /// frame that never comes. The scroller script fires the scroll event itself.
+    Set(f64),
+}
+
+/// The next step from where the box is now, as far as [`next_turn`] goes: a wheel
+/// turn on a page that draws, or the same distance set directly on a hidden one.
+pub(crate) fn next_step(to: ScrollTo, m: ScrollMetrics) -> Option<Step> {
+    let turn = next_turn(to, m)?;
+    Some(if m.hidden {
+        Step::Set(m.top + turn)
+    } else {
+        Step::Wheel(turn)
+    })
+}
+
 /// Whether a wheel turn of `turn` pixels from `before` has landed in full at `now`.
 /// Most turns land in one frame, so the scroll moves on at once instead of waiting
 /// to see the box hold still.
@@ -144,6 +170,7 @@ mod tests {
         top: 500.0,
         height: 3000.0,
         client: 1000.0,
+        hidden: false,
     };
 
     #[test]
@@ -173,6 +200,7 @@ mod tests {
             top: 0.0,
             height: 400.0,
             client: 600.0,
+            hidden: false,
         };
         assert_eq!(delta(ScrollTo::Down, 3, fits), 0.0);
         assert_eq!(delta(ScrollTo::Bottom, 1, fits), 0.0);
@@ -196,6 +224,14 @@ mod tests {
     fn metrics_read_from_the_script_result() {
         let m = ScrollMetrics::from_value(&serde_json::json!([500, 3000.0, 1000]));
         assert_eq!(m, Some(MID));
+        let hidden = ScrollMetrics::from_value(&serde_json::json!([500, 3000, 1000, true]));
+        assert_eq!(
+            hidden,
+            Some(ScrollMetrics {
+                hidden: true,
+                ..MID
+            })
+        );
         assert_eq!(ScrollMetrics::from_value(&serde_json::json!([1, 2])), None);
         assert_eq!(ScrollMetrics::from_value(&serde_json::json!(null)), None);
     }
@@ -212,6 +248,7 @@ mod tests {
             top: 0.0,
             height: 900.0,
             client: 0.0,
+            hidden: false,
         };
         assert_eq!(next_turn(ScrollTo::Bottom, tiny), Some(100.0));
     }
@@ -233,6 +270,7 @@ mod tests {
             top: 0.0,
             height: 400.0,
             client: 600.0,
+            hidden: false,
         };
         assert!(place_note(fits, true).contains("pass its ref"));
         assert_eq!(place_note(fits, false), "nothing to scroll here");
@@ -267,5 +305,21 @@ mod tests {
         assert!(landed(MID, -500.0, after(0.5)));
         assert!(!landed(MID, 900.0, after(500.0)));
         assert!(!landed(MID, 900.0, after(1100.0)));
+    }
+
+    #[test]
+    fn a_hidden_page_sets_the_box_instead_of_turning_the_wheel() {
+        assert_eq!(next_step(ScrollTo::Down, MID), Some(Step::Wheel(900.0)));
+        let hidden = ScrollMetrics {
+            hidden: true,
+            ..MID
+        };
+        assert_eq!(next_step(ScrollTo::Down, hidden), Some(Step::Set(1400.0)));
+        assert_eq!(next_step(ScrollTo::Top, hidden), Some(Step::Set(0.0)));
+        let end = ScrollMetrics {
+            top: 2000.0,
+            ..hidden
+        };
+        assert_eq!(next_step(ScrollTo::Bottom, end), None);
     }
 }
