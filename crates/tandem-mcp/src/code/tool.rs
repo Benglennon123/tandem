@@ -71,7 +71,9 @@ impl TandemServer {
             params: args.params,
             tab: args.tab,
         };
-        let (outcome, trace) = run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
+        let code_bytes = args.code.len();
+        let (outcome, trace, bytes) =
+            run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
         let calls = trace.calls();
         let ok = outcome.result.is_ok();
         tracing::info!(%agent, calls, ok, "code mode run");
@@ -80,8 +82,25 @@ impl TandemServer {
             self.broker()
                 .set_proven(agent, trace.proven(args.code, names));
         }
-        Ok(render(outcome, Map::new()))
+        let result = render(outcome, Map::new());
+        super::bytes::log(
+            "execute",
+            agent,
+            code_bytes,
+            &bytes.attribute(&text(&result)),
+        );
+        Ok(result)
     }
+}
+
+/// The text a tool result sends the agent.
+pub(crate) fn text(result: &CallToolResult) -> String {
+    result
+        .content
+        .iter()
+        .filter_map(|c| c.as_text().map(|t| t.text.as_str()))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The tool result for one run: the value and logs, or the error and logs, plus any

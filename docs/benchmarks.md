@@ -167,7 +167,7 @@ Each task run records:
 - why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
 - where the tokens went, below
 
-A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's raw stream (`stream.jsonl`), and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`. Read the stream to see what the agent wrote and what each tool answered. A code mode error counts by its message, such as `click: stale ref e4`, not by its JSON.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's raw stream (`stream.jsonl`), and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`. Read the stream to see what the agent wrote and what each tool answered. The stream and the log are kept so old runs can be measured again: `just agentbench-reanalyse <file>` recomputes every figure below from them, without calling the model. It keeps each run's verdict, wall time and stop reason. `--out` writes to a new file. A code mode error counts by its message, such as `click: stale ref e4`, not by its JSON.
 
 ### Where tokens go
 
@@ -180,7 +180,7 @@ Each run records:
 - `split.fixed_context`: the first turn's input.
 - `split.tool_def_tokens`: the fixed context less the driver's baseline. Before the tasks, the runner makes one call with no tools and records its first-turn input as `base_context` in the results. The difference is off by the task prompt's length against the baseline's, tens of tokens. Claude Code's init message names the tools (`tool_count`) but not their size, so the size comes from this difference.
 - `split.fixed_tokens` and `split.history_tokens`: turns times the fixed context, and the rest of the input. `split.fixed_share` is the first over all input.
-- `split.tool_result_tokens`: an estimate of what the tool results added, each counted once. Each turn's growth, less the previous turn's output.
+- `split.tool_result_tokens`: what the tool results added, each counted once. Each turn's input growth, less what the turn before it wrote, from `output_split` below. The stream's per-turn output runs low, so subtracting it counted part of each script as tool result. Schema 3 fixed that.
 - `split.tokens_per_turn`: input plus output, over the turns.
 - `screenshots`: images among the tool results. The stream gives no image token count. `split.image_turn_tokens`, the growth of the turns that read an image, bounds it from above.
 - `cost_split`: the main model's cost by kind of token, from the prices in `src/run/cost.rs`. It matches the driver's `cost_usd` for that model. A model with no prices there gets none.
@@ -188,7 +188,31 @@ Each run records:
 
 Each summary has a `tokens` block: medians of each figure, and the cost split summed over its runs. The command line prints the main ones per harness.
 
-Results files carry `schema: 2`. Schema 1 files have no `schema` field and none of these figures. Every schema 1 field kept its name and meaning.
+- `output_split`: the run's output by what the model wrote. `thinking` is exact where the driver reports it (`thinking_reported`). Claude Code shows that a turn thought but not for how long, so each turn that thought gets an even share. `tool_input` (the scripts) and `text` split the rest by their bytes in the stream, so they are estimates that add up exactly. `tokens_per_byte` is that rest over those bytes.
+
+### Where the money goes, by call
+
+Each run's `calls` lists every tool call with:
+
+- `result_bytes` and `result_tokens`: what it returned. Tokens come from the next turn's input growth, less what the turn wrote (`tokens_from: usage`). Results that arrived together split the growth by bytes, an image counting as 4,000 bytes. A result no later turn read is estimated from its bytes at the run's measured tokens per byte, else 2.5 bytes per token (`tokens_from: estimate`). Bytes are a poor stand-in: escaped JSON and refs tokenize far worse than prose.
+- `input_bytes` and `input_tokens`: the call's input, the script in code mode, at the run's output tokens per byte.
+- `result_usd`: one cache write, then a cache read on each later turn, at the rates the run paid.
+- `input_usd`: the same, plus the input's price as output.
+- `ops`: for `execute` and `run_recipe`, which API calls inside the run produced the bytes of the result. See below.
+
+What no call accounts for is the fixed context on every turn, thinking and the final answer.
+
+### Inside execute
+
+One `execute` call can run many API calls, and the model sees only the returned value. tandem measures which call produced which bytes of it, without changing what the model sees. `tandem_mcp::code::bytes` keeps the strings each API call returned to the script. When the run ends, each string in the result counts for the latest call that returned it, whole, or else line by line, so a filtered snapshot still counts as `snapshot`. Strings under 12 bytes are left out, since they match by chance. Bytes count as they appear in the result's JSON, escapes included. `other` is the rest: keys, numbers and text the script made itself.
+
+The app logs it as one `code mode bytes` event per run, with `tool`, `code_bytes` and a `stats` JSON last on the line. The runner reads the events from the run's `app.log` and joins them to the calls in order, checking the script's size. Each op records `calls`, `returned_bytes` (what the script received) and `result_bytes` (what reached the model).
+
+### Report
+
+`just agentbench-report` leads with the median dollars per task. It adds the cost split per harness (fresh input, cache read, cache write, output), the output split, a table by call type (calls, median result bytes and tokens, median input tokens, result and input dollars, share of cost), and, for code mode, a table by API call inside `execute`.
+
+Results files carry `schema: 3`. Schema 2 added the token figures above, schema 3 the calls, the output split and the fixed tool result estimate. Schema 1 files have no `schema` field. Every older field kept its name and meaning, and new fields load empty from old files. Reanalyse fills them where the streams are kept.
 
 ## Replay
 
@@ -258,7 +282,7 @@ To compare two builds, run both on the same tasks and compare the files.
 A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` deletes. A run worth keeping, such as a baseline, goes in `docs/baselines/`:
 
 - `<time>.json`: the results file, minified.
-- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median tokens.
+- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median cost (median tokens for a model without prices).
 
 | Baseline | Model | Build | Harnesses | Runs per task |
 |---|---|---|---|---|
@@ -276,6 +300,7 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
 - `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
+- `just agentbench-reanalyse <file>`: recompute a results file from its runs' kept streams and logs.
 - `docs/baselines/`: the baselines we keep. See [Results](#results).
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.

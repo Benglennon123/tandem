@@ -5,7 +5,9 @@
 //! evaluates the task's checks against what the server recorded. It reaches a browser
 //! only through the harness's MCP tools.
 
+pub mod analyse;
 pub mod app;
+pub mod calls;
 pub mod cost;
 pub mod driver;
 pub mod harness;
@@ -28,12 +30,10 @@ use crate::server::{self, AppState};
 use crate::state::RunId;
 use crate::task::Task;
 use app::App;
-use cost::CostSplit;
 use driver::{Driver, Job};
 use harness::{Harness, RunEnv};
 use replay::Phase;
 use results::{HarnessInfo, Results, TaskRun};
-use usage::Split;
 
 /// What one suite run covers.
 #[derive(Debug, Clone)]
@@ -207,13 +207,7 @@ impl Attempt<'_> {
         self.state
             .runs
             .with(run_id, |r| r.set("task", json!(task.id)));
-        let suffix = phase.name().map(|p| format!("-{p}")).unwrap_or_default();
-        let dir = self.work.join(format!(
-            "{}-{}-{}{suffix}",
-            harness.name(),
-            task.id,
-            out.attempt
-        ));
+        let dir = analyse::run_dir(self.work, out);
         let workdir = dir.join("cwd");
         let scratch = dir.join("scratch");
         for d in [&workdir, &scratch] {
@@ -245,7 +239,7 @@ impl Attempt<'_> {
         let mcp_config = dir.join("mcp.json");
         write(&mcp_config, &harness.mcp_config(&env))?;
 
-        let stream_log = dir.join("stream.jsonl");
+        let stream_log = dir.join(analyse::STREAM);
         let replaying = phase == Phase::Replay;
         let mut prompt = driver::prompt(
             &task.render_goal(&self.state.files, replaying),
@@ -277,39 +271,15 @@ impl Attempt<'_> {
             }
         }
         if let Some(app) = app {
-            let log = dir.join("app.log");
+            let log = dir.join(analyse::APP_LOG);
             if let Err(err) = app.quit(Some(&log)) {
                 out.failures.push(err.to_string());
             }
         }
         let transcript = transcript?;
-
-        let (bytes, max) = transcript.snapshot_bytes();
-        out.tokens_in = transcript.tokens_in;
-        out.tokens_out = transcript.tokens_out;
-        out.tool_calls = transcript.calls.len() as u32;
-        out.steps = transcript.turns;
-        out.snapshot_bytes = bytes;
-        out.snapshot_bytes_max = max;
-        out.tool_errors = transcript.errors();
-        out.tools = transcript.calls.iter().map(|c| c.name.clone()).collect();
         out.stop = transcript.stop.clone();
-        out.answer = transcript.final_text.clone();
-        out.cost_usd = transcript.cost_usd;
-        out.usage = transcript.usage;
-        out.split = Split::of(&transcript.turn_usage, self.base_context);
-        out.cost_split = transcript
-            .model
-            .as_deref()
-            .and_then(|model| CostSplit::of(&transcript.usage, model));
-        out.tool_count = transcript.tool_count;
-        out.screenshots = transcript.screenshots();
-        out.side_tokens = transcript.side_tokens;
-        out.recipe_ran = transcript
-            .calls
-            .iter()
-            .any(|c| c.name.ends_with("run_recipe") && c.error.is_none());
-        out.turn_usage = transcript.turn_usage;
+        let log = std::fs::read_to_string(dir.join(analyse::APP_LOG)).ok();
+        analyse::measure(out, &transcript, log.as_deref(), self.base_context);
 
         let snap = self.state.runs.with(run_id, |r| r.clone());
         out.final_url = snap.last_location();

@@ -266,7 +266,8 @@ impl TandemServer {
             params: Some(args.params),
             tab: Some(args.tab),
         };
-        let (outcome, trace) = run(self.broker(), agent, &recipe.code, globals, mode).await?;
+        let (outcome, trace, bytes) =
+            run(self.broker(), agent, &recipe.code, globals, mode).await?;
         let calls = trace.calls();
         let stop = outcome.result.as_ref().err().cloned();
         tracing::info!(%agent, recipe = %recipe.name, calls, ok = stop.is_none(), "recipe run");
@@ -295,7 +296,14 @@ impl TandemServer {
                 }),
             );
         }
-        Ok(render(outcome, extra))
+        let result = render(outcome, extra);
+        super::bytes::log(
+            "run_recipe",
+            agent,
+            0,
+            &bytes.attribute(&super::tool::text(&result)),
+        );
+        Ok(result)
     }
 }
 

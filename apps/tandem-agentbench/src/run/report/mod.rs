@@ -1,9 +1,11 @@
 //! A results file as a short Markdown summary, the form a baseline is kept in under
 //! `docs/baselines/`.
 //!
-//! It gives the versions, the pass rate and medians by harness and by area (a task's first
-//! tag), each task's passes per harness, and the tasks where tandem does worse than the
-//! best baseline.
+//! It gives the versions, the cost per task, the pass rate and medians by harness and by
+//! area (a task's first tag), each task's passes per harness, the tasks where tandem does
+//! worse than the best baseline, and where the money went, in [`money`].
+
+mod money;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -13,9 +15,9 @@ use super::results::{Results, Summary, TaskRun};
 /// The harness the others are compared with, when it ran.
 const MEASURED: &str = "tandem";
 
-/// How many percent more median tokens than the cheapest baseline counts as a loss. Less
-/// is within run to run noise.
-const TOKEN_MARGIN: u64 = 10;
+/// How many percent more median cost than the cheapest baseline counts as a loss. Less
+/// is within run to run noise. Tokens stand in for cost on a model without prices.
+const COST_MARGIN: f64 = 10.0;
 
 /// Renders the summary. `raw` names where the full results file is kept.
 pub fn markdown(results: &Results, raw: &str) -> String {
@@ -37,13 +39,14 @@ pub fn markdown(results: &Results, raw: &str) -> String {
 
     let _ = writeln!(
         out,
-        "\n## By harness\n\n| Harness | Passed | Pass rate | Skipped | Median tokens | Median steps | Median result bytes | Median wall time |\n|---|---|---|---|---|---|---|---|"
+        "\n## By harness\n\n| Harness | Median $ per task | Passed | Pass rate | Skipped | Median tokens | Median steps | Median result bytes | Median wall time |\n|---|---|---|---|---|---|---|---|---|"
     );
     for name in &harnesses {
         let s = results.by_harness.get(*name).cloned().unwrap_or_default();
         let _ = writeln!(
             out,
-            "| {name} | {}/{} | {} | {} | {} | {} | {} | {} |",
+            "| {name} | {} | {}/{} | {} | {} | {} | {} | {} | {} |",
+            dollars(s.tokens.median_cost_usd),
             s.passed,
             s.runs,
             percent(&s),
@@ -64,11 +67,7 @@ pub fn markdown(results: &Results, raw: &str) -> String {
         let _ = write!(h, "\n|---|{}", "---|".repeat(harnesses.len()));
         h
     };
-    let _ = writeln!(
-        out,
-        "{}",
-        header("By area: pass rate and median tokens", "Area")
-    );
+    let _ = writeln!(out, "{}", header("By area: passes and median cost", "Area"));
     for a in &areas {
         let _ = write!(out, "| {a} |");
         for name in &harnesses {
@@ -84,11 +83,7 @@ pub fn markdown(results: &Results, raw: &str) -> String {
     }
 
     let tasks: BTreeSet<&str> = results.runs.iter().map(|r| r.task.as_str()).collect();
-    let _ = writeln!(
-        out,
-        "{}",
-        header("By task: passes and median tokens", "Task")
-    );
+    let _ = writeln!(out, "{}", header("By task: passes and median cost", "Task"));
     for t in &tasks {
         let _ = write!(out, "| `{t}` |");
         for name in &harnesses {
@@ -111,13 +106,14 @@ pub fn markdown(results: &Results, raw: &str) -> String {
         } else {
             let _ = writeln!(
                 out,
-                "Fewer passes than the best baseline, or as many passes for over {TOKEN_MARGIN}% more median tokens.\n"
+                "Fewer passes than the best baseline, or as many passes for over {COST_MARGIN}% more median cost.\n"
             );
             for line in losses {
                 let _ = writeln!(out, "- {line}");
             }
         }
     }
+    money::sections(&mut out, results, &harnesses);
     out
 }
 
@@ -156,24 +152,47 @@ fn loss(results: &Results, task: &str, harnesses: &[&str]) -> Option<String> {
             mine.passed, mine.runs, top.passed, top.runs
         ));
     }
+    let priced = mine.tokens.median_cost_usd > 0.0;
+    let price = |s: &Summary| {
+        if priced {
+            s.tokens.median_cost_usd
+        } else {
+            s.median_tokens as f64
+        }
+    };
     let (cheap, low) = others
         .iter()
         .filter(|(_, s)| s.pass_rate >= mine.pass_rate && s.passed > 0)
-        .min_by_key(|(_, s)| s.median_tokens)?;
-    (low.median_tokens * (100 + TOKEN_MARGIN) < mine.median_tokens * 100).then(|| {
-        format!(
-            "`{task}`: {} median tokens, {cheap} {}.",
-            thousands(mine.median_tokens),
-            thousands(low.median_tokens)
-        )
-    })
+        .min_by(|a, b| price(&a.1).total_cmp(&price(&b.1)))?;
+    let show = |s: &Summary| {
+        if priced {
+            format!("{} median", dollars(s.tokens.median_cost_usd))
+        } else {
+            format!("{} median tokens", thousands(s.median_tokens))
+        }
+    };
+    (price(low) * (100.0 + COST_MARGIN) < price(&mine) * 100.0)
+        .then(|| format!("`{task}`: {}, {cheap} {}.", show(&mine), show(low)))
 }
 
 fn cell(s: &Summary) -> String {
     if s.runs == 0 {
         return if s.skipped > 0 { "skipped" } else { "" }.to_owned();
     }
+    if s.tokens.median_cost_usd > 0.0 {
+        return format!(
+            "{}/{} · {}",
+            s.passed,
+            s.runs,
+            dollars(s.tokens.median_cost_usd)
+        );
+    }
     format!("{}/{} · {}", s.passed, s.runs, thousands(s.median_tokens))
+}
+
+/// `0.04213` as `$0.042`.
+fn dollars(usd: f64) -> String {
+    format!("${usd:.3}")
 }
 
 fn percent(s: &Summary) -> String {
@@ -206,6 +225,7 @@ mod tests {
             attempt: 1,
             passed,
             tokens_in: tokens,
+            cost_usd: tokens as f64 / 100_000.0,
             ..TaskRun::default()
         }
     }
@@ -245,9 +265,10 @@ mod tests {
         ]);
         let md = markdown(&r, "docs/baselines/x.json");
         assert!(md.contains("- `nav-links`: passed 0/1, playwright 1/1."));
-        assert!(md.contains("- `nav-back`: 9.0k median tokens, playwright 2.0k."));
+        assert!(md.contains("- `nav-back`: $0.090 median, playwright $0.020 median."));
         assert!(!md.contains("- `nav-pagination`"));
-        assert!(md.contains("| nav | 2/3 · 100 | 3/3 · 200 |"));
+        assert!(md.contains("| nav | 2/3 · $0.001 | 3/3 · $0.002 |"));
+        assert!(md.contains("| tandem | $0.001 | 2/3 |"));
         assert!(md.contains("Raw results: `docs/baselines/x.json`"));
     }
 
@@ -258,6 +279,20 @@ mod tests {
         let md = markdown(&results(vec![skipped]), "x");
         assert!(md.contains("| `human-tabs` | skipped |  |"));
         assert!(md.contains("Nowhere"));
+    }
+
+    #[test]
+    fn unpriced_runs_compare_tokens() {
+        let mut runs = vec![
+            run("tandem", "nav-back", true, 9000),
+            run("playwright", "nav-back", true, 2000),
+        ];
+        for r in &mut runs {
+            r.cost_usd = 0.0;
+        }
+        let md = markdown(&results(runs), "x");
+        assert!(md.contains("- `nav-back`: 9.0k median tokens, playwright 2.0k median tokens."));
+        assert!(md.contains("| `nav-back` | 1/1 · 9.0k |"));
     }
 
     #[test]

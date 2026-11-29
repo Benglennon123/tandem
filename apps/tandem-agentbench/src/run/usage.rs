@@ -64,6 +64,12 @@ pub struct Turn {
     pub result_bytes: usize,
     /// Images, such as screenshots, among the tool results since the previous turn.
     pub images: u32,
+    /// Bytes of the tool inputs this call wrote, as JSON.
+    pub tool_input_bytes: usize,
+    /// Bytes of the text this call wrote.
+    pub text_bytes: usize,
+    /// Whether this call thought. The stream shows that it did, not for how long.
+    pub thinking: bool,
     /// The stream's message ID, to join the events of one call.
     #[serde(skip)]
     pub id: Option<String>,
@@ -85,8 +91,8 @@ pub struct Split {
     pub history_tokens: u64,
     /// `fixed_tokens` over all input, from 0 to 1.
     pub fixed_share: f64,
-    /// Tokens the tool results added to the context, each counted once. An
-    /// estimate: each turn's growth less the previous turn's reported output.
+    /// Tokens the tool results added to the context, each counted once. Each turn's
+    /// growth less what the turn before it wrote. See [`added`].
     pub tool_result_tokens: u64,
     /// The growth of the turns that read an image. An upper bound on image tokens,
     /// since the stream does not count them apart.
@@ -96,8 +102,9 @@ pub struct Split {
 }
 
 impl Split {
-    /// Splits these turns. `base` is the driver's context with no tools.
-    pub fn of(turns: &[Turn], base: Option<u64>) -> Self {
+    /// Splits these turns. `base` is the driver's context with no tools. `out` is the
+    /// run's output split, which says what each turn wrote.
+    pub fn of(turns: &[Turn], base: Option<u64>, out: &OutputSplit) -> Self {
         let Some(first) = turns.first() else {
             return Self::default();
         };
@@ -105,16 +112,11 @@ impl Split {
         let input: u64 = turns.iter().map(|t| t.usage.input()).sum();
         let output: u64 = turns.iter().map(|t| t.usage.output).sum();
         let fixed_tokens = fixed * turns.len() as u64;
-        let mut tool_result_tokens = 0;
-        let mut image_turn_tokens = 0;
-        for pair in turns.windows(2) {
-            let [before, after] = pair else { continue };
-            let grew = after.usage.input().saturating_sub(before.usage.input());
-            tool_result_tokens += grew.saturating_sub(before.usage.output);
-            if after.images > 0 {
-                image_turn_tokens += grew;
-            }
-        }
+        let image_turn_tokens = turns
+            .windows(2)
+            .filter(|pair| pair[1].images > 0)
+            .map(|pair| pair[1].usage.input().saturating_sub(pair[0].usage.input()))
+            .sum();
         Self {
             fixed_context: fixed,
             tool_def_tokens: base.map(|b| fixed.saturating_sub(b)),
@@ -125,10 +127,96 @@ impl Split {
             } else {
                 fixed_tokens as f64 / input as f64
             },
-            tool_result_tokens,
+            tool_result_tokens: added(turns, out).iter().sum(),
             image_turn_tokens,
             tokens_per_turn: (input + output) / turns.len() as u64,
         }
+    }
+}
+
+/// The tokens the tool results of each turn added to the next turn's input: entry `i`
+/// is turn `i + 1`'s input less turn `i`'s, less what turn `i` wrote. One entry fewer
+/// than there are turns.
+///
+/// What a turn wrote comes from `out`, not from the turn's streamed `output`, which the
+/// stream reports before the call ends and so runs low. Taking that low figure would
+/// count part of each script as tool result.
+pub fn added(turns: &[Turn], out: &OutputSplit) -> Vec<u64> {
+    let thought = turns.iter().filter(|t| t.thinking).count() as u64;
+    turns
+        .windows(2)
+        .map(|pair| {
+            let grew = pair[1].usage.input().saturating_sub(pair[0].usage.input());
+            grew.saturating_sub(out.written(&pair[0], thought))
+        })
+        .collect()
+}
+
+/// A run's output tokens by what the model wrote: thinking, tool inputs (the scripts,
+/// in code mode) and text.
+///
+/// The total is exact, from the final result. Thinking is exact when the driver reports
+/// it. The rest splits between tool inputs and text by their bytes in the stream, so
+/// those two are estimates that add up exactly.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutputSplit {
+    /// Thinking tokens. 0 when not reported.
+    pub thinking: u64,
+    /// Whether the driver reported `thinking`.
+    pub thinking_reported: bool,
+    /// Tool input tokens, an estimate.
+    pub tool_input: u64,
+    /// Text tokens, an estimate.
+    pub text: u64,
+    /// Output tokens per byte of tool input and text, measured on this run.
+    pub tokens_per_byte: f64,
+}
+
+impl OutputSplit {
+    /// Splits `output`, the run's exact total, of which `thinking` was thinking.
+    pub fn of(turns: &[Turn], output: u64, thinking: Option<u64>) -> Self {
+        let think = thinking.unwrap_or(0).min(output);
+        let rest = output - think;
+        let tool_bytes: usize = turns.iter().map(|t| t.tool_input_bytes).sum();
+        let text_bytes: usize = turns.iter().map(|t| t.text_bytes).sum();
+        let bytes = (tool_bytes + text_bytes) as f64;
+        let tool_input = if bytes == 0.0 {
+            0
+        } else {
+            (rest as f64 * tool_bytes as f64 / bytes).round() as u64
+        };
+        Self {
+            thinking: think,
+            thinking_reported: thinking.is_some(),
+            tool_input,
+            text: rest - tool_input,
+            tokens_per_byte: if bytes == 0.0 {
+                0.0
+            } else {
+                rest as f64 / bytes
+            },
+        }
+    }
+
+    /// The tokens `turn` wrote that later turns read back: its tool inputs and text,
+    /// and an even share of the thinking over the `thought` turns that thought.
+    pub fn written(&self, turn: &Turn, thought: u64) -> u64 {
+        let bytes = (turn.tool_input_bytes + turn.text_bytes) as f64;
+        let thinking = if turn.thinking && thought > 0 {
+            self.thinking / thought
+        } else {
+            0
+        };
+        (bytes * self.tokens_per_byte).round() as u64 + thinking
+    }
+
+    /// Adds another split to this one. `tokens_per_byte` is left as it is.
+    pub fn add(&mut self, other: &Self) {
+        self.thinking += other.thinking;
+        self.thinking_reported |= other.thinking_reported;
+        self.tool_input += other.tool_input;
+        self.text += other.text;
     }
 }
 
@@ -166,12 +254,18 @@ mod tests {
     #[test]
     fn splits_fixed_context_from_history() {
         // 1000 fixed, then 550 more (50 reply, 500 result), then 350 (50 reply, 300 screenshot).
-        let turns = [
+        let mut turns = [
             turn(2, 0, 998, 50, 0),
             turn(2, 1000, 548, 50, 0),
             turn(2, 1550, 348, 10, 1),
         ];
-        let s = Split::of(&turns, Some(400));
+        for t in &mut turns {
+            t.tool_input_bytes = 100;
+        }
+        turns[2].tool_input_bytes = 20;
+        // 110 output tokens over 220 bytes: 50 tokens a turn for the first two.
+        let out = OutputSplit::of(&turns, 110, None);
+        let s = Split::of(&turns, Some(400), &out);
         assert_eq!(s.fixed_context, 1000);
         assert_eq!(s.tool_def_tokens, Some(600));
         assert_eq!(s.fixed_tokens, 3000);
@@ -184,10 +278,37 @@ mod tests {
 
     #[test]
     fn an_empty_run_splits_to_nothing() {
-        assert_eq!(Split::of(&[], Some(1)), Split::default());
+        let out = OutputSplit::default();
+        assert_eq!(Split::of(&[], Some(1), &out), Split::default());
         assert_eq!(
-            Split::of(&[turn(0, 0, 5, 1, 0)], None).tool_def_tokens,
+            Split::of(&[turn(0, 0, 5, 1, 0)], None, &out).tool_def_tokens,
             None
         );
+    }
+
+    #[test]
+    fn a_script_is_not_counted_as_tool_result() {
+        // The first turn writes a 900 byte script, 300 tokens, but the stream reports
+        // its output as 8. Its 100 token result arrives with it in the next turn's input.
+        let mut first = turn(2, 0, 998, 8, 0);
+        first.tool_input_bytes = 900;
+        first.thinking = true;
+        let mut last = turn(2, 1000, 448, 40, 0);
+        last.text_bytes = 120;
+        let turns = [first, last];
+        // 390 tokens in all: 50 thinking, 340 over 1020 bytes.
+        let out = OutputSplit::of(&turns, 390, Some(50));
+        assert_eq!((out.thinking, out.tool_input, out.text), (50, 300, 40));
+        assert!(out.thinking_reported);
+        // 450 growth less 300 script and 50 thinking.
+        assert_eq!(added(&turns, &out), [100]);
+        assert_eq!(Split::of(&turns, None, &out).tool_result_tokens, 100);
+    }
+
+    #[test]
+    fn output_without_bytes_or_thinking_splits_to_text() {
+        let out = OutputSplit::of(&[turn(0, 0, 5, 7, 0)], 7, None);
+        assert_eq!((out.thinking, out.tool_input, out.text), (0, 0, 7));
+        assert!(!out.thinking_reported);
     }
 }
