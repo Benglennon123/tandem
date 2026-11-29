@@ -1,6 +1,6 @@
 # Agent benchmarks
 
-How we measure how well agents use tandem. The fixture server, the local tasks and their checks are built. The runner is next.
+How we measure how well agents use tandem. The fixture server, the local tasks, their checks and the runner are built.
 
 The goal is a fixed bar that any engine must clear. We set the tasks now, then build the engine to pass them.
 
@@ -141,7 +141,7 @@ expect = { shop = { last_search = { category = "shirts", color = "red", size = "
 ```
 
 - `server` reads what the fixture server recorded. A table matches as a subset, with text compared case-insensitively. Operators such as `$absent`, `$contains`, `$unordered`, `$gte` and `$state` cover the rest. They are listed in `src/check/matcher.rs`.
-- `url` matches the tab's final path below the run, by `path`, `path_prefix` and `query`.
+- `url` matches the final path below the run, by `path`, `path_prefix` and `query`. The runner takes it from the server: the newest page visit, or the newest `location` a page recorded, as the client-side router does after `pushState`. So it needs nothing from the harness.
 - `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
 - A task with several `[[check]]` tables passes only if all of them pass.
 - `{files}` in a goal stands for `apps/tandem-agentbench/files/`, for uploads.
@@ -151,15 +151,16 @@ expect = { shop = { last_search = { category = "shirts", color = "red", size = "
 
 Each task run records:
 
-- pass or fail
-- tokens in and out
-- tool calls and steps
-- wall time
-- snapshot bytes, total and largest
+- pass or fail, or skipped with the reason
+- tokens in and out, counting cache reads and writes
+- tool calls, the tools in order, and steps (the driver's turns)
+- wall time, from the app launch to the verdict
+- snapshot bytes, total and largest. Every tool result counts, since some harnesses return a snapshot with each action
 - tool errors by kind
 - human steps, for the tandem tasks
+- why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
 
-A suite run reports the pass rate and the medians, by tag. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the build and the machine.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`.
 
 ## Driver and models
 
@@ -167,8 +168,9 @@ The runner does not hold its own agent loop. It drives Claude Code headless (`cl
 
 - Claude Opus 5.5 runs on the human's Claude Code subscription. No API key in the runner.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
-- Claude Code's own web tools are off: `WebFetch`, `WebSearch` and `Bash`. Only the harness under test can reach a page.
-- Every harness gets the same prompt, step limit, fresh profile and headless mode.
+- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
+- Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
+- A run that prints nothing for 2 minutes counts as `stalled`, and one past 10 minutes as `timeout`. Both fail.
 - The model, driver version and harness version go in the results.
 
 ## Baselines
@@ -186,6 +188,13 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
+The runner has `tandem` and `playwright` so far. Playwright MCP is pinned (`harness::PLAYWRIGHT_MCP`) and runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots.
+
+### How the harnesses run
+
+- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
+- The tandem tasks need a human channel. A harness without one skips them.
+
 Runs add up: 53 tasks, 3 runs and 5 harnesses is about 795 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
@@ -197,14 +206,14 @@ To compare two builds, run both on the same tasks and compare the files.
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the local suite against the app, launched in the background on a temp profile and socket as `scripts/launch-test.sh` does. Not built yet.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright`, `--task nav-links`, `--tag forms`, `--runs 1` and `--model claude-opus-5-5`. Each tandem run shows a window for a few seconds.
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 
 ## Plan
 
 1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
-2. Add the runner: the Claude Code driver, one MCP config per harness, metrics and the results file. Prove the loop by hand on `nav-links`, `form-text`, `form-select`, `spa-fetch` and `read-table`.
+2. Done: the runner, with the Claude Code driver, one MCP config per harness, metrics and the results file.
 3. Done in step 1: the rest of the local tasks.
 4. Record the first baseline with Opus 5.5: tandem today, Playwright MCP, Chrome DevTools MCP and browser-use.
 5. Repeat the baseline with DeepSeek V4.1 Flash.

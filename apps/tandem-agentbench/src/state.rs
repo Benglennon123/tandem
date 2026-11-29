@@ -157,6 +157,23 @@ impl RunState {
         };
     }
 
+    /// Where the run's pages last were: the newest page visit, or the newest `location`
+    /// a page recorded, such as after a `pushState`. A path below the run's base.
+    pub fn last_location(&self) -> Option<String> {
+        self.events.iter().rev().find_map(|event| {
+            let detail = &event.detail;
+            match event.kind.as_str() {
+                "visit" => detail.get("path"),
+                "record" if detail.get("key").and_then(Value::as_str) == Some("location") => {
+                    detail.get("value")
+                }
+                _ => None,
+            }
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        })
+    }
+
     /// Adds an event to the log.
     pub fn log(&mut self, kind: &str, detail: Value) {
         if self.events.len() >= MAX_EVENTS {
@@ -315,5 +332,29 @@ mod tests {
         assert_eq!(store.snapshot(&b).unwrap().events().len(), 1);
         assert!(store.remove(&a));
         assert!(store.snapshot(&a).is_none());
+    }
+
+    #[test]
+    fn last_location_takes_the_newest_visit_or_recorded_location() {
+        let store = RunStore::new();
+        let id = run();
+        store.visit(&id, "/spa/app/");
+        store.with(&id, |r| {
+            r.log("record", json!({ "key": "other", "value": "/x" }))
+        });
+        assert_eq!(
+            store.snapshot(&id).unwrap().last_location().as_deref(),
+            Some("/spa/app/")
+        );
+        store.with(&id, |r| {
+            r.log(
+                "record",
+                json!({ "key": "location", "value": "/spa/app/projects" }),
+            )
+        });
+        assert_eq!(
+            store.snapshot(&id).unwrap().last_location().as_deref(),
+            Some("/spa/app/projects")
+        );
     }
 }

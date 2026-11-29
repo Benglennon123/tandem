@@ -1,15 +1,18 @@
 //! `tandem-agentbench`: the agent benchmark's command line.
 //!
 //! `serve` starts the fixture server on `127.0.0.1`. `tasks` checks every task file and
-//! lists them. The runner and its model driver come later, see `docs/benchmarks.md`.
+//! lists them. `run` drives an agent through each harness and writes the results. See
+//! `docs/benchmarks.md`.
 
 use std::io::Write as _;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
+use tandem_agentbench::run::{self, Suite, driver::Driver, harness::Harness};
 use tandem_agentbench::server::{self, AppState};
 use tandem_agentbench::task;
 use tracing_subscriber::EnvFilter;
@@ -29,6 +32,36 @@ enum Command {
         /// Port to listen on. 0 picks a free one.
         #[arg(long, default_value_t = server::DEFAULT_PORT)]
         port: u16,
+        /// Task directory. Defaults to the crate's `tasks/`.
+        #[arg(long)]
+        tasks: Option<PathBuf>,
+    },
+    /// Run tasks through harnesses and write `target/agentbench/<time>.json`.
+    Run {
+        /// A harness to score. Repeat for several.
+        #[arg(long = "harness", value_enum, default_values_t = [Harness::Tandem])]
+        harnesses: Vec<Harness>,
+        /// A task ID to run. Repeat for several. All tasks by default.
+        #[arg(long = "task")]
+        task_ids: Vec<String>,
+        /// Only tasks with this tag. Repeat for any of several.
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        /// Runs per task.
+        #[arg(long, default_value_t = 3)]
+        runs: u32,
+        /// The model, such as `claude-opus-5-5`. The driver's default otherwise.
+        #[arg(long)]
+        model: Option<String>,
+        /// The `claude` executable.
+        #[arg(long, default_value = "claude")]
+        claude: PathBuf,
+        /// The tandem app bundle.
+        #[arg(long, default_value = "target/bundle/tandem-shell.app")]
+        app: PathBuf,
+        /// The longest one task run may take, in seconds.
+        #[arg(long, default_value_t = 600)]
+        timeout: u64,
         /// Task directory. Defaults to the crate's `tasks/`.
         #[arg(long)]
         tasks: Option<PathBuf>,
@@ -60,6 +93,64 @@ async fn main() -> anyhow::Result<()> {
                 _ = tokio::signal::ctrl_c() => tracing::info!("shutting down"),
             }
         }
+        Command::Run {
+            harnesses,
+            task_ids,
+            tags,
+            runs,
+            model,
+            claude,
+            app,
+            timeout,
+            tasks,
+        } => {
+            let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
+            let all = task::load_dir(&dir).context("loading tasks")?;
+            for id in &task_ids {
+                anyhow::ensure!(all.iter().any(|t| &t.id == id), "no task {id}");
+            }
+            let chosen: Vec<_> = all
+                .iter()
+                .filter(|t| task_ids.is_empty() || task_ids.contains(&t.id))
+                .filter(|t| tags.is_empty() || t.tags.iter().any(|tag| tags.contains(tag)))
+                .cloned()
+                .collect();
+            anyhow::ensure!(!chosen.is_empty(), "no task matches");
+            let root = workspace_root()?;
+            let app = std::path::absolute(&app).context("resolving the app path")?;
+            let suite = Suite {
+                harnesses,
+                tasks: chosen,
+                repeats: runs.max(1),
+                driver: Driver {
+                    claude,
+                    model,
+                    timeout: Duration::from_secs(timeout),
+                },
+                app,
+                out: root.join("target/agentbench"),
+                build: git_build(&root),
+            };
+            let state = Arc::new(AppState::from_crate(all));
+            let results = run::run_suite(suite, state)
+                .await
+                .context("running the suite")?;
+            let mut out = std::io::stdout().lock();
+            for (harness, s) in &results.by_harness {
+                writeln!(
+                    out,
+                    "{harness:<12} passed {}/{} ({:.0}%), skipped {}, median tokens {}, steps {}, snapshot bytes {}",
+                    s.passed,
+                    s.runs,
+                    s.pass_rate * 100.0,
+                    s.skipped,
+                    s.median_tokens,
+                    s.median_steps,
+                    s.median_snapshot_bytes
+                )
+                .context("writing the summary")?;
+            }
+        }
         Command::Tasks { tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
             let tasks = task::load_dir(&dir).context("loading tasks")?;
@@ -78,4 +169,25 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// The workspace root, two levels above this crate.
+fn workspace_root() -> anyhow::Result<PathBuf> {
+    let dir = tandem_agentbench::crate_dir();
+    dir.ancestors()
+        .nth(2)
+        .map(PathBuf::from)
+        .context("finding the workspace root")
+}
+
+/// The commit at `root`, with `-dirty` for local changes.
+fn git_build(root: &std::path::Path) -> String {
+    std::process::Command::new("git")
+        .args(["describe", "--always", "--dirty"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_else(|| "unknown".to_owned())
 }
