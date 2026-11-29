@@ -119,7 +119,19 @@ fn a_long_page_is_read_by_query_or_cut_at_the_cap() {
     let (none, _, _) = snap("read-long", &query("zzzz"));
     assert_eq!(
         none.text,
-        "nothing matches \"zzzz\". Try a shorter query or mode full.\n"
+        "nothing matches \"zzzz\". Try a shorter query.\n"
+    );
+
+    // The default mode leaves prose out, so a query there reads the text as well.
+    let interactive = SnapshotOptions {
+        query: Some("x200 carries 5 years".to_owned()),
+        ..SnapshotOptions::default()
+    };
+    let (found, _, _) = snap("read-long", &interactive);
+    assert!(
+        found.text.contains("the Aurora X200 carries 5 years"),
+        "{}",
+        found.text
     );
 }
 
