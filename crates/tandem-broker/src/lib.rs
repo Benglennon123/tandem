@@ -8,6 +8,10 @@
 //!   calls [`Broker::hand_back`].
 //! - **Takeover.** The shell calls [`Broker::human_takeover`] when the human clicks into an
 //!   agent tab. The agent is paused the same way.
+//! - **One record of control.** Every change of who controls a tab, whoever made it,
+//!   goes to the [`ControlHook`], so the chrome always shows what the broker enforces.
+//! - **Taken tabs.** An agent may take one of the human's own tabs with
+//!   [`Broker::take_tab`]. Letting go, or disconnecting, gives it back. It is never closed.
 //! - **Page prompts.** When a page an agent drives opens a JavaScript dialog or a
 //!   permission prompt, the engine reports it through the tab's [`PageOwner`]. The tab
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
@@ -27,6 +31,7 @@ mod page_prompts;
 mod pages;
 mod screenshot;
 mod tab;
+mod taken;
 #[cfg(test)]
 mod test_engine;
 mod upload;
@@ -43,6 +48,7 @@ use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
+pub use control::ControlHook;
 pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
@@ -58,6 +64,7 @@ struct State {
     tabs: HashMap<TabId, TabEntry>,
     pages: HashMap<TabId, PageHandle>,
     downloads: downloads::Downloads,
+    on_control: Option<ControlHook>,
 }
 
 /// The broker. Share it as `Arc<Broker>`.

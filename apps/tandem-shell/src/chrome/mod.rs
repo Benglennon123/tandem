@@ -282,6 +282,60 @@ pub(crate) fn open_agent_tab(
     browser
 }
 
+/// The human's tabs no agent holds, in normal windows only. A private window's tabs
+/// are never offered.
+pub(crate) fn human_tabs() -> Vec<tandem_core::HumanTab> {
+    let mut tabs = Vec::new();
+    if let Some(windows) = windows() {
+        windows.each(|chrome| {
+            if !chrome.kind().is_private() {
+                tabs.extend(chrome.human_tabs());
+            }
+        });
+    }
+    tabs
+}
+
+/// Hands one of the human's tabs in a normal window to an agent, and returns its
+/// browser for the agent to drive. `None` if it is not a free tab in a normal window.
+pub(crate) fn take_human_tab(
+    tab: TabId,
+    agent: &str,
+) -> Option<tandem_engine_cef::embed::BrowserHandle> {
+    let windows = windows()?;
+    if windows.kind_of_tab(tab)?.is_private() {
+        tracing::info!(%tab, "private tabs are never taken");
+        return None;
+    }
+    if !windows.with_tab(tab, |chrome| chrome.take_for_agent(tab, agent))? {
+        return None;
+    }
+    let browser = PAGES.with(|p| {
+        let pages = p.borrow();
+        pages.as_ref()?.borrow().get(&tab).map(|page| page.handle())
+    });
+    if browser.is_none() {
+        tracing::warn!(%tab, "the taken tab has no page. giving it back");
+        windows.with_tab(tab, |chrome| chrome.give_back(tab));
+    }
+    browser
+}
+
+/// Gives a tab an agent took back to the human, in whichever window holds it.
+pub(crate) fn give_back(tab: TabId) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.give_back(tab));
+    }
+}
+
+/// Shows who controls an agent's tab, as the broker reports it, in whichever window
+/// holds it.
+pub(crate) fn set_control(tab: TabId, control: tandem_core::Control) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.set_agent_control(tab, control));
+    }
+}
+
 /// Closes an agent's tab in whichever window holds it.
 pub(crate) fn close_agent_tab(tab: TabId) {
     if let Some(windows) = windows() {

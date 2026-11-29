@@ -42,10 +42,19 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 15. **Find in page.** On the same page, press Cmd+F and type `wheel`. Correct: matches highlight and the count shows. Return moves to the next match. Esc closes find.
 16. **Zoom.** Still there, press Cmd+= twice, then Cmd+-. Correct: the page grows, then shrinks one step. Open another Wikipedia page. It has the same zoom. Press Cmd+0 to reset.
 
+## Agents
+
+These need an agent connected to tandem over MCP, such as Claude Code.
+
+17. **Agent tab and takeover.** Ask the agent to open a tab and load any page. Correct: a row appears in the agent group and your view stays where it was. Click in its page. The pill says "You have control" and the agent's next step waits. Choose Hand back. The agent carries on.
+18. **Agent asks for you.** Ask the agent to call `request_human` with a reason. Correct: the pill says the agent needs you, with the reason, in the needs-you color. Choose Hand back. The pill goes back to the agent working.
+19. **Shared sign-in.** In your own tab, sign in to a site, such as `https://github.com`. Ask the agent to open that site in its tab. Correct: the agent's tab is signed in as you, without signing in again.
+20. **Agent takes your tab.** With a page of yours shown, ask the agent to take your current tab (`list_human_tabs`, then `take_tab`) and scroll it. Correct: the tab stays where it was in the sidebar, the pill says the agent is working, and the page scrolls. Click in it to take over, hand back, then ask the agent to release it. The pill goes and the tab is yours, still open. Private window tabs are never offered.
+
 ## Recovery
 
-17. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
-18. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. Sign-ins from the first items still hold.
+21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
+22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
 
 ## After
 

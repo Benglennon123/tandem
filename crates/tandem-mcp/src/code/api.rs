@@ -31,6 +31,9 @@ pub const OPS: &[&str] = &[
     "handBack",
     "waitFor",
     "closeTab",
+    "listHumanTabs",
+    "takeTab",
+    "releaseTab",
     "readDownload",
     "handleDialog",
     "screenshot",
@@ -211,6 +214,15 @@ pub async fn dispatch(
         "waitFor" => act(wait(op, options(args, 1))?).await,
         "closeTab" => {
             broker.close_tab(agent, tab()?).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "listHumanTabs" => Ok(json!(broker.human_tabs().await)),
+        "takeTab" => {
+            broker.take_tab(agent, tab()?).await.map_err(err)?;
+            Ok(Value::Null)
+        }
+        "releaseTab" => {
+            broker.release_tab(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
         }
         "readDownload" => {

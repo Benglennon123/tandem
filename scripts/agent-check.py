@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Calls tandem's agent tools against a background-launched app, for quick checks.
 
-    scripts/agent-check.py [--app PATH] [--keep] [--early] CALL...
+    scripts/agent-check.py [--app PATH] [--keep] [--early] [--url URL] CALL...
 
 Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
 first `open_tab` returned, `$new` the last tab named in a result's `new_tabs`, and
 `$dl` the last download named in a result's `downloads` and `$file` its file name,
-`$profile` the app's temp profile, and `${role name}` the ref of
+`$profile` the app's temp profile, `$human` the first tab `list_human_tabs` returned,
+and `${role name}` the ref of
 the first node in the latest snapshot text with that role whose name starts with
 `name`, such as `${button Accept}`. Example:
 
@@ -17,7 +18,8 @@ The app runs on a temp profile, socket and CEF cache, launched with `open -g` an
 TANDEM_LAUNCH_BACKGROUND=1 as scripts/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
 benchmark runner does. A CALL written `!tool` must fail, and the run fails if it
-doesn't. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
+doesn't. --url opens a tab of the human's at launch, as a link from another app
+would. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
 characters. The app log is printed when a call fails or times out.
 """
 
@@ -36,7 +38,7 @@ import time
 CALL_TIMEOUT = 30
 
 
-def launch(app, dir_, early):
+def launch(app, dir_, early, urls=()):
     shell = os.path.join(app, "Contents/MacOS/tandem-shell")
     log = os.path.join(dir_, "app.log")
     env = {
@@ -53,6 +55,8 @@ def launch(app, dir_, early):
     args = ["open", "-g", "-n", "-a", app, "--stdout", log, "--stderr", log]
     for k, v in env.items():
         args += ["--env", f"{k}={v}"]
+    if urls:
+        args += ["--args", *urls]
     before = newest_pid(shell)
     subprocess.run(args, check=True)
     pid = None
@@ -141,11 +145,12 @@ def main():
     p.add_argument("--app", default="target/bundle/tandem-shell.app")
     p.add_argument("--keep", action="store_true")
     p.add_argument("--early", action="store_true")
+    p.add_argument("--url", action="append", default=[])
     p.add_argument("calls", nargs="+")
     a = p.parse_args()
     app = os.path.abspath(a.app)
     dir_ = tempfile.mkdtemp(prefix="tandem-check.", dir="/tmp")
-    pid, log, sock = launch(app, dir_, a.early)
+    pid, log, sock = launch(app, dir_, a.early, a.url)
     ok = True
     tab = None
     seen = {}
@@ -186,6 +191,8 @@ def main():
                 parsed = None
             if name == "snapshot":
                 last_text = text
+            if name == "list_human_tabs" and isinstance(parsed, list) and parsed:
+                seen["$human"] = parsed[0]["id"]
             if isinstance(parsed, dict):
                 if isinstance(parsed.get("snapshot"), dict):
                     last_text = parsed["snapshot"].get("text", "") + "\n" + last_text

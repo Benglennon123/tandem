@@ -328,7 +328,7 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 1. The agent hits a CAPTCHA or 2FA and calls the `request_human` tool.
 2. The broker sets the tab to `AwaitingHuman` and logs the request.
 3. The shell shows the tab and the reason to the human.
-4. The human solves it. Cookies land in `tandem-session`.
+4. The human solves it. Cookies land in the profile's Chromium cookie store, which agent tabs and the human's tabs share.
 5. The human hands back. The broker sets the tab to `Agent`.
 6. The agent's next call succeeds and it carries on.
 
@@ -343,7 +343,18 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 
 Agent input never counts as a takeover. CEF sends injected input straight to the renderer, so it never passes through `NSApplication` and the monitor never sees it.
 
-The chrome reports with its own tab IDs. Agent tabs in the chrome must use the broker's `TabId` once broker tabs show in the chrome. Until then the broker answers `UnknownTab` and the change stays local.
+Agent tabs in the chrome use the broker's `TabId`, so takeover and hand back reach the right tab. A chrome tab the broker does not know answers `UnknownTab`, and the change stays local.
+
+The broker's record of control is the only one. Every change, from the agent (`request_human`, its own `hand_back`), the human, or a page prompt, goes to the broker's `ControlHook`. The shell posts it to the chrome's `set_agent_control`, so the pill always shows what the broker enforces.
+
+## Taking the human's tabs
+
+An agent may work in a tab the human already has open. See [ADR 0028](adr/0028-agents-take-the-humans-tabs.md).
+
+1. `list_human_tabs` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
+2. `take_tab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::taken`.
+3. The usual rules apply. Only that agent may act. The human's click or key takes it over. `close_tab` is refused with `humans_tab`.
+4. `release_tab`, or the agent disconnecting, gives it back. `AgentPage` clears the page's agent owner, turns off what it turned on (focus emulation, drag interception, the DevTools domains) and removes its DevTools observer. The chrome removes the agent and leaves the tab open.
 
 ## Page prompt flow
 

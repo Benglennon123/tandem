@@ -29,6 +29,8 @@ pub(crate) struct TabEntry {
     pub(crate) new_tabs: Vec<TabId>,
     /// Downloads this page started that no action result has named yet.
     pub(crate) downloads: Vec<Download>,
+    /// The agent took this tab from the human. Letting go gives it back, never closes it.
+    pub(crate) taken: bool,
 }
 
 impl TabEntry {
@@ -44,6 +46,7 @@ impl TabEntry {
             opener: None,
             new_tabs: Vec::new(),
             downloads: Vec::new(),
+            taken: false,
         }
     }
 
@@ -74,6 +77,7 @@ impl TabEntry {
             control: self.control.clone(),
             url: self.url.clone(),
             opener: self.opener,
+            taken: self.taken,
         }
     }
 }
@@ -94,4 +98,7 @@ pub struct TabInfo {
     /// The tab whose page opened this one, such as a popup's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opener: Option<TabId>,
+    /// The tab is the human's, taken with `take_tab`. `release_tab` gives it back.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub taken: bool,
 }
