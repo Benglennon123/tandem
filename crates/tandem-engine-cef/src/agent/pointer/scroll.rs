@@ -12,9 +12,10 @@ use tandem_core::{ActionResult, NodeRef};
 use tandem_engine::EngineError;
 
 use super::act::{join, layout_viewport, point_on, resolve};
+use super::geometry::Point;
 use super::mouse::MouseEvent;
 use super::reply::{self, SCROLL_BOX_FN, SCROLLER_FN};
-use super::wheel::{self, ScrollMetrics};
+use super::wheel::{self, ScrollMetrics, Step};
 use crate::agent::AgentPage;
 use crate::embed::devtools::DevTools;
 
@@ -30,6 +31,10 @@ const SCROLL_HELD: Duration = Duration::from_millis(50);
 /// How often a scroll reads the box after a turn: about once a frame, since most
 /// turns land in one.
 const SCROLL_POLL: Duration = Duration::from_millis(16);
+
+/// How often a wheel turn that Chromium has not taken yet checks that the page is
+/// still drawing. A turn on a page that draws is taken within a frame or two.
+const HIDDEN_POLL: Duration = Duration::from_millis(100);
 
 fn script(message: impl Into<String>) -> EngineError {
     EngineError::Script(message.into())
@@ -90,23 +95,28 @@ impl AgentPage {
             now = scroller(&devtools, object.as_deref(), top).await?;
         }
         for _ in 0..wheel::turn_count(to, pages) {
-            let Some(turn) = wheel::next_turn(to, now) else {
-                break;
-            };
-            let event = MouseEvent::wheel(point, turn);
-            devtools
-                .call("Input.dispatchMouseEvent", event.params())
-                .await?;
             let before = now;
-            now = still(&devtools, object.as_deref(), before, turn).await?;
-            if (now.top - before.top).abs() < 1.0 {
-                // The wheel landed on something that does not scroll, such as a fixed
-                // banner. Move the box itself, which still fires its scroll events.
-                let top = Some(before.top + turn);
-                now = scroller(&devtools, object.as_deref(), top).await?;
-                if (now.top - before.top).abs() < 1.0 {
-                    break;
+            let top = match wheel::next_step(to, now) {
+                None => break,
+                // A hidden page draws no frames, and Chromium holds wheel input for
+                // the next one. Move the box itself, one turn at a time.
+                Some(Step::Set(top)) => top,
+                Some(Step::Wheel(turn)) => {
+                    if wheel_turn(&devtools, object.as_deref(), point, turn).await? {
+                        now = still(&devtools, object.as_deref(), before, turn).await?;
+                        if (now.top - before.top).abs() >= 1.0 {
+                            continue;
+                        }
+                    }
+                    // The wheel landed on something that does not scroll, such as a
+                    // fixed banner, or the page was hidden while the turn waited.
+                    before.top + turn
                 }
+            };
+            // Setting `scrollTop` fires the box's scroll event, with no frame needed.
+            now = scroller(&devtools, object.as_deref(), Some(top)).await?;
+            if (now.top - before.top).abs() < 1.0 {
+                break;
             }
         }
         if let Some(top) = wheel::rest_of_the_way(to, now) {
@@ -161,6 +171,32 @@ async fn scroller(
     let value: Value = reply::returned(&reply).map_err(script)?;
     ScrollMetrics::from_value(&value)
         .ok_or_else(|| script("the page did not say how far it scrolled"))
+}
+
+/// Sends one wheel turn at `point`. Returns `false` if the page was hidden before
+/// Chromium took it, as when its window is covered mid-turn: the turn would then wait
+/// for a frame that never comes. Chromium keeps the turn and runs it once the page
+/// draws again.
+async fn wheel_turn(
+    devtools: &DevTools,
+    object: Option<&str>,
+    point: Point,
+    turn: f64,
+) -> Result<bool, EngineError> {
+    let event = MouseEvent::wheel(point, turn);
+    let sent = devtools.call("Input.dispatchMouseEvent", event.params());
+    tokio::pin!(sent);
+    loop {
+        tokio::select! {
+            done = &mut sent => return done.map(|_| true),
+            () = tokio::time::sleep(HIDDEN_POLL) => {
+                if scroller(devtools, object, None).await?.hidden {
+                    tracing::debug!("page hidden during a wheel turn");
+                    return Ok(false);
+                }
+            }
+        }
+    }
 }
 
 /// Waits for a wheel turn to finish. Returns once the box has moved the whole turn,
