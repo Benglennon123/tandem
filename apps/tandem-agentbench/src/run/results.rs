@@ -5,10 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// One task run.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TaskRun {
     /// The task ID.
     pub task: String,
@@ -57,7 +58,7 @@ pub struct TaskRun {
 }
 
 /// Pass rate and medians for a group of runs.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Summary {
     /// Runs that were not skipped.
     pub runs: usize,
@@ -115,7 +116,7 @@ pub fn median(mut values: Vec<u64>) -> u64 {
 }
 
 /// A harness and its version.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HarnessInfo {
     /// The harness's name.
     pub name: String,
@@ -124,7 +125,7 @@ pub struct HarnessInfo {
 }
 
 /// The whole results file.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Results {
     /// When the suite started, UTC, as `YYYYMMDDTHHMMSSZ`.
     pub started: String,

@@ -11,14 +11,34 @@ use serde_json::{Value, json};
 /// The pinned Playwright MCP release, so baselines stay comparable.
 pub const PLAYWRIGHT_MCP: &str = "@playwright/mcp@0.0.86";
 
+/// The pinned Chrome DevTools MCP release.
+pub const CHROME_DEVTOOLS_MCP: &str = "chrome-devtools-mcp@1.14.0";
+
+/// The pinned browser-use release, run through `uvx`.
+pub const BROWSER_USE: &str = "browser-use[cli]==1.0.9";
+
+/// Starts browser-use's MCP server on a Chromium of its own, headless, on the run's fresh
+/// profile. Its CLI has no headless flag and shows a window when a display exists, and
+/// `--cli-mcp` would attach to the human's Chrome. Its one argument is the profile folder.
+const BROWSER_USE_LAUNCH: &str = "import sys; from browser_use.cli import _run_mcp_stdio_server as run; \
+run('browser_use.mcp.cli_mcp', own_browser=True, headless=True, user_data_dir=sys.argv[1])";
+
+/// The browser-use tools an agent may call. `browser_login` opens the human's browser and
+/// `browser_feedback` writes to browser-use's team, so both stay off.
+const BROWSER_USE_TOOLS: [&str; 2] = ["browser_exec", "browser_screenshot"];
+
 /// A browser harness under test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, clap::ValueEnum)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Harness {
     /// tandem: the app launched in the background, reached through `tandem-mcp`.
     Tandem,
-    /// Playwright MCP on headless Chrome with an in-memory profile. The ceiling.
+    /// Playwright MCP on headless Chrome with an in-memory profile.
     Playwright,
+    /// Chrome DevTools MCP on headless Chrome with a temp profile.
+    ChromeDevtools,
+    /// browser-use's MCP server on a headless Chromium of its own with a fresh profile.
+    BrowserUse,
 }
 
 /// What a harness's MCP config needs from the run.
@@ -30,6 +50,8 @@ pub struct RunEnv {
     pub socket: Option<PathBuf>,
     /// A directory the harness may write to, such as for downloads.
     pub scratch: PathBuf,
+    /// The fixtures' files folder, which uploads read from.
+    pub files: PathBuf,
 }
 
 impl Harness {
@@ -38,6 +60,8 @@ impl Harness {
         match self {
             Self::Tandem => "tandem",
             Self::Playwright => "playwright",
+            Self::ChromeDevtools => "chrome-devtools",
+            Self::BrowserUse => "browser-use",
         }
     }
 
@@ -54,7 +78,12 @@ impl Harness {
 
     /// The tool pattern the driver allows: every tool of this harness's MCP server.
     pub fn allowed_tools(self) -> String {
-        format!("mcp__{}", self.name())
+        match self {
+            Self::BrowserUse => BROWSER_USE_TOOLS
+                .map(|tool| format!("mcp__{}__{tool}", self.name()))
+                .join(","),
+            _ => format!("mcp__{}", self.name()),
+        }
     }
 
     /// The version that goes in the results.
@@ -62,6 +91,8 @@ impl Harness {
         match self {
             Self::Tandem => app_version(app),
             Self::Playwright => PLAYWRIGHT_MCP.to_owned(),
+            Self::ChromeDevtools => CHROME_DEVTOOLS_MCP.to_owned(),
+            Self::BrowserUse => BROWSER_USE.to_owned(),
         }
     }
 
@@ -81,6 +112,28 @@ impl Harness {
                     // Uploads read from the fixtures' files folder, outside any MCP root.
                     "--allow-unrestricted-file-access",
                 ],
+            }),
+            Self::ChromeDevtools => json!({
+                "command": "npx",
+                "args": [
+                    "-y", CHROME_DEVTOOLS_MCP, "--headless", "--isolated",
+                    // Its file tools reach only these folders: uploads and its own output.
+                    "--workspace", env.files, "--workspace", env.scratch,
+                    // The suite is offline: no usage reports and no CrUX lookups.
+                    "--no-usage-statistics", "--no-performance-crux",
+                ],
+            }),
+            Self::BrowserUse => json!({
+                "command": "uvx",
+                "args": [
+                    "--from", BROWSER_USE, "python", "-c", BROWSER_USE_LAUNCH,
+                    env.scratch.join("profile"),
+                ],
+                "env": {
+                    "ANONYMIZED_TELEMETRY": "false",
+                    "BROWSER_USE_NO_UPDATE_CHECK": "1",
+                    "BROWSER_USE_AUTO_LOGIN": "false",
+                },
             }),
         };
         json!({ "mcpServers": { self.name(): server } })
@@ -115,7 +168,15 @@ mod tests {
             app: PathBuf::from("/A/tandem-shell.app"),
             socket: Some(PathBuf::from("/tmp/t/tandem.sock")),
             scratch: PathBuf::from("/tmp/t/out"),
+            files: PathBuf::from("/A/files"),
         }
+    }
+
+    fn args(harness: Harness) -> Vec<Value> {
+        harness.mcp_config(&env())["mcpServers"][harness.name()]["args"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
     }
 
     #[test]
@@ -142,5 +203,59 @@ mod tests {
             assert!(args.iter().any(|a| a == want), "{want} missing");
         }
         assert!(!Harness::Playwright.needs_app());
+    }
+
+    #[test]
+    fn chrome_devtools_is_pinned_headless_isolated_and_reaches_uploads() {
+        let args = args(Harness::ChromeDevtools);
+        for want in [CHROME_DEVTOOLS_MCP, "--headless", "--isolated"] {
+            assert!(args.iter().any(|a| a == want), "{want} missing");
+        }
+        let roots: Vec<_> = args
+            .windows(2)
+            .filter(|w| w[0] == "--workspace")
+            .map(|w| w[1].clone())
+            .collect();
+        assert_eq!(roots, [json!("/A/files"), json!("/tmp/t/out")]);
+        assert_eq!(
+            Harness::ChromeDevtools.allowed_tools(),
+            "mcp__chrome-devtools"
+        );
+        assert!(!Harness::ChromeDevtools.needs_app());
+    }
+
+    #[test]
+    fn browser_use_is_pinned_headless_on_a_fresh_profile() {
+        let config = Harness::BrowserUse.mcp_config(&env());
+        let server = &config["mcpServers"]["browser-use"];
+        assert_eq!(server["command"], "uvx");
+        let args = args(Harness::BrowserUse);
+        assert_eq!(args[..2], [json!("--from"), json!(BROWSER_USE)]);
+        let code = args
+            .iter()
+            .find_map(|a| a.as_str().filter(|a| a.contains("run(")));
+        let code = code.unwrap_or_default();
+        assert!(code.contains("own_browser=True") && code.contains("headless=True"));
+        assert_eq!(args.last(), Some(&json!("/tmp/t/out/profile")));
+        assert_eq!(server["env"]["ANONYMIZED_TELEMETRY"], "false");
+    }
+
+    #[test]
+    fn browser_use_allows_only_its_browser_tools() {
+        assert_eq!(
+            Harness::BrowserUse.allowed_tools(),
+            "mcp__browser-use__browser_exec,mcp__browser-use__browser_screenshot"
+        );
+    }
+
+    #[test]
+    fn no_baseline_has_a_human_channel() {
+        for harness in [
+            Harness::Playwright,
+            Harness::ChromeDevtools,
+            Harness::BrowserUse,
+        ] {
+            assert!(!harness.has_human_channel());
+        }
     }
 }
