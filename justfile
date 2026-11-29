@@ -94,6 +94,13 @@ mem-bench *ARGS:
 launch-test *ARGS:
     scripts/launch-test.sh {{ARGS}}
 
+# Check which audio and video formats the visible tabs play, on a temp profile,
+# muted, without taking focus. A window shows while it runs. Build first with
+# `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,
+# --require codecs, --app PATH. See docs/media.md.
+media-test *ARGS:
+    scripts/media-test.sh {{ARGS}}
+
 # Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
