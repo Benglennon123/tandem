@@ -78,6 +78,10 @@ agentbench *ARGS: seed
 agentbench-report FILE:
     cargo run -q -p tandem-agentbench -- report {{FILE}}
 
+# Recompute an agentbench results file from its runs' kept streams, without the model.
+agentbench-reanalyse FILE *ARGS:
+    cargo run -q -p tandem-agentbench -- reanalyse {{FILE}} {{ARGS}}
+
 # Run the perf budgets and print what each case measured. `just test` runs them too.
 perf: seed
     RUST_LOG=perf=info cargo test -q -p tandem-ui-mac --test perf -- --nocapture --test-threads 1

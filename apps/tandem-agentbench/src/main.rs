@@ -78,6 +78,18 @@ enum Command {
         #[arg(long)]
         raw: Option<String>,
     },
+    /// Recompute a results file's figures from the runs' kept streams and app logs,
+    /// without calling the model. Verdicts and wall times stay.
+    Reanalyse {
+        /// The results file. Its runs' folders sit next to it, under its stamp.
+        file: PathBuf,
+        /// Where to write the new file. The input file by default.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// The runs' folders. `<file without .json>/` by default.
+        #[arg(long)]
+        work: Option<PathBuf>,
+    },
     /// Check every task file and list the tasks.
     Tasks {
         /// Task directory. Defaults to the crate's `tasks/`.
@@ -204,6 +216,18 @@ async fn main() -> anyhow::Result<()> {
                 .lock()
                 .write_all(run::report::markdown(&results, &raw).as_bytes())
                 .context("writing the report")?;
+        }
+        Command::Reanalyse { file, out, work } => {
+            let text = std::fs::read_to_string(&file)
+                .with_context(|| format!("reading {}", file.display()))?;
+            let mut results: run::results::Results =
+                serde_json::from_str(&text).context("parsing the results file")?;
+            let work = work.unwrap_or_else(|| file.with_extension(""));
+            let redone = run::analyse::reanalyse(&mut results, &work);
+            let out = out.unwrap_or(file);
+            let text = serde_json::to_string_pretty(&results).context("encoding the results")?;
+            std::fs::write(&out, text).with_context(|| format!("writing {}", out.display()))?;
+            tracing::info!(redone, runs = results.runs.len(), file = %out.display(), "reanalysed");
         }
         Command::Tasks { tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));

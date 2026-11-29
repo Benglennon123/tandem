@@ -14,6 +14,8 @@
 
 pub mod api;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
+mod bytes;
+#[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod progress;
 #[cfg(feature = "code-mode")]
 pub(crate) mod recipes;
