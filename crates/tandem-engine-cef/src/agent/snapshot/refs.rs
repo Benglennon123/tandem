@@ -55,6 +55,16 @@ impl Refs {
         self.frames.len() - 1
     }
 
+    /// The ref a node in `frame` has, if a snapshot has numbered that frame. An empty
+    /// frame ID means the main frame.
+    pub(crate) fn ref_in(&self, frame: &str, backend: i64) -> Option<NodeRef> {
+        if frame.is_empty() {
+            return Some(self.make(0, backend));
+        }
+        let i = self.frames.iter().position(|f| f == frame)?;
+        Some(self.make(i, backend))
+    }
+
     /// The ref of a node in frame number `frame`.
     pub(crate) fn make(&self, frame: usize, backend: i64) -> NodeRef {
         if frame == 0 {
@@ -148,6 +158,9 @@ mod tests {
         let mut refs = Refs::default();
         assert_eq!(refs.frame_index("main", true), 0);
         assert_eq!(refs.frame_index("child", false), 1);
+        assert_eq!(refs.ref_in("", 7), Some(NodeRef("e7".into())));
+        assert_eq!(refs.ref_in("child", 7), Some(NodeRef("f1e7".into())));
+        assert_eq!(refs.ref_in("unseen", 7), None);
         assert_eq!(refs.frame_index("other", false), 2);
         assert_eq!(refs.frame_index("child", false), 1);
         assert_eq!(refs.make(0, 45), NodeRef::from("e45"));

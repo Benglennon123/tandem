@@ -149,6 +149,8 @@ mod tests {
             BrokerError::Engine(EngineError::Obscured {
                 by: "dialog".into(),
                 name: "Cookies".into(),
+                at: Some("e4".into()),
+                controls: vec!["button \"Accept\" [ref=e5]".into()],
             }),
             BrokerError::Engine(EngineError::Timeout("text".into())),
             BrokerError::Engine(EngineError::Refused("no".into())),

@@ -48,12 +48,20 @@ pub enum EngineError {
     #[error("ref {0} is gone. Take a new snapshot.")]
     StaleRef(NodeRef),
     /// Something covers the target, so a click would land on it instead.
-    #[error("the target is covered by {by} \"{name}\". Close or scroll past it first.")]
+    #[error(
+        "the target is covered by {by} \"{name}\"{}, so a click would land there.{} Close it or act on it first, then try again.",
+        .at.as_ref().map(|r| format!(" [ref={r}]")).unwrap_or_default(),
+        if .controls.is_empty() { String::new() } else { format!(" It holds {}.", .controls.join(", ")) }
+    )]
     Obscured {
         /// Role of the covering node.
         by: String,
         /// Name of the covering node.
         name: String,
+        /// The covering node's ref, when a snapshot would list it.
+        at: Option<NodeRef>,
+        /// Buttons and links inside it, as snapshot lines, so the agent can close it.
+        controls: Vec<String>,
     },
     /// The page cannot take this action now, with why, in one line.
     #[error("{0}")]

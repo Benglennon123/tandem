@@ -16,7 +16,7 @@ use super::drag::{Drag, DragStep, drag_params, intercepted_data};
 use super::geometry::{Point, Rect, target_point};
 use super::hit::{self, Relation};
 use super::mouse::{self, MouseEvent, MouseKind, modifier_mask};
-use super::reply::{self, RELATION_FN, SCROLLER_FN};
+use super::reply::{self, CENTRE_FN, RELATION_FN, SCROLLER_FN};
 use super::wheel::{self, ScrollMetrics};
 use crate::agent::AgentPage;
 use crate::agent::snapshot::refs::Located;
@@ -208,14 +208,28 @@ impl AgentPage {
                 tracing::debug!(%error, "scroll into view failed");
             }
         }
+        let no_box = |_| {
+            script(format!(
+                "{target} has no visible box. Take a new snapshot, or scroll to it first."
+            ))
+        };
         let point = self
             .point_on(&devtools, located.backend)
             .await
-            .map_err(|_| {
-                script(format!(
-                    "{target} has no visible box. Take a new snapshot, or scroll to it first."
-                ))
-            })?;
+            .map_err(no_box)?;
+        match self.check_hit(&devtools, &located, point).await {
+            Err(EngineError::Obscured { .. }) if reveal => {}
+            checked => return checked.map(|()| Aim { located, point }),
+        }
+        // Something is on top. A sticky header or a bar at the edge of the view is
+        // cleared by bringing the target to the middle, so try once more from there.
+        let object = resolve(&devtools, located.backend).await?;
+        let params = json!({ "functionDeclaration": CENTRE_FN, "objectId": object });
+        devtools.call("Runtime.callFunctionOn", params).await?;
+        let point = self
+            .point_on(&devtools, located.backend)
+            .await
+            .map_err(no_box)?;
         self.check_hit(&devtools, &located, point).await?;
         Ok(Aim { located, point })
     }
@@ -242,15 +256,14 @@ impl AgentPage {
         located: &Located,
         point: Point,
     ) -> Result<(), EngineError> {
-        // `getNodeForLocation` takes whole pixels.
-        let at = json!({ "x": point.x.round(), "y": point.y.round() });
-        let Some(hit) = devtools
-            .call("DOM.getNodeForLocation", at)
-            .await
-            .ok()
-            .as_ref()
-            .and_then(reply::hit_node)
-        else {
+        // `getNodeForLocation` takes a point on the document, in whole pixels, while
+        // the aim is a point in the viewport. Off by the scroll, it tests the wrong
+        // node on any scrolled page.
+        let metrics = devtools.call("Page.getLayoutMetrics", Value::Null).await?;
+        let on_page = reply::document_point(&metrics, point);
+        let at = json!({ "x": on_page.x.round(), "y": on_page.y.round() });
+        let found = devtools.call("DOM.getNodeForLocation", at).await.ok();
+        let Some(hit) = found.as_ref().and_then(reply::hit_node) else {
             // Nothing to compare with. The click goes ahead.
             return Ok(());
         };
@@ -285,9 +298,25 @@ impl AgentPage {
         } else {
             Vec::new()
         };
-        hit::check(relation, &chain, &dialogs).map_err(|c| EngineError::Obscured {
+        let frame = found.as_ref().map(reply::hit_frame).unwrap_or_default();
+        let Err(c) = hit::check(relation, &chain, &dialogs) else {
+            return Ok(());
+        };
+        let at = c.backend.and_then(|b| self.refs.ref_in(&frame, b));
+        let mut controls = Vec::new();
+        if let (Some(backend), true) = (c.backend, hit::holds_controls(&c.by)) {
+            for role in hit::WAYS_OUT {
+                let query = json!({ "backendNodeId": backend, "role": role });
+                if let Ok(found) = devtools.call("Accessibility.queryAXTree", query).await {
+                    controls.extend(reply::ax_labels(&found));
+                }
+            }
+        }
+        Err(EngineError::Obscured {
             by: c.by,
             name: c.name,
+            at,
+            controls: hit::control_lines(&controls, |b| self.refs.ref_in(&frame, b)),
         })
     }
 

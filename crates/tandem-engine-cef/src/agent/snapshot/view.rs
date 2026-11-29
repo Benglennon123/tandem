@@ -4,6 +4,7 @@
 use tandem_core::{NodeRef, SnapshotMode};
 
 use super::Item;
+use super::lookalike::{self, Lookalikes};
 
 /// A node with more children than this shows only the first [`COLLAPSE_KEEP`].
 const COLLAPSE_AT: usize = 60;
@@ -50,22 +51,38 @@ pub(crate) fn subtree(items: &[Item], node_ref: &NodeRef) -> Option<Item> {
     None
 }
 
-/// Keeps what `mode` asks for.
+/// Keeps what `mode` asks for. Interactive mode keeps the text in front of each
+/// lookalike control, so the agent can tell which row it is in.
 pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
     match mode {
         SnapshotMode::Full => items,
-        SnapshotMode::Interactive => items.into_iter().flat_map(interactive).collect(),
+        SnapshotMode::Interactive => {
+            let lookalikes = Lookalikes::find(&items);
+            interactive_list(items, &lookalikes)
+        }
     }
 }
 
-fn interactive(mut item: Item) -> Vec<Item> {
-    if item.is_text() {
-        return Vec::new();
+/// One list of siblings in interactive mode.
+fn interactive_list(items: Vec<Item>, lookalikes: &Lookalikes) -> Vec<Item> {
+    let mut out = Vec::new();
+    let mut last_text = None;
+    for item in items {
+        if item.is_text() {
+            last_text = Some(item);
+            continue;
+        }
+        let text = last_text.take();
+        if lookalikes.has(&item) {
+            out.extend(text.map(lookalike::context));
+        }
+        out.extend(interactive(item, lookalikes));
     }
-    let children: Vec<Item> = std::mem::take(&mut item.children)
-        .into_iter()
-        .flat_map(interactive)
-        .collect();
+    out
+}
+
+fn interactive(mut item: Item, lookalikes: &Lookalikes) -> Vec<Item> {
+    let children = interactive_list(std::mem::take(&mut item.children), lookalikes);
     let keep = item.actionable
         || item.role == "heading"
         || (!children.is_empty()

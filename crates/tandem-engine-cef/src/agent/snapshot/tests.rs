@@ -297,3 +297,47 @@ fn an_action_reports_only_what_changed() {
         )
     );
 }
+
+#[test]
+fn lookalike_controls_keep_the_text_that_tells_them_apart() {
+    let button = |name: &str, n: i64| Item {
+        role: "button".to_owned(),
+        name: name.to_owned(),
+        node_ref: Some(NodeRef(format!("e{n}"))),
+        actionable: true,
+        ..Item::default()
+    };
+    let text = |t: &str| Item::text(t.to_owned());
+    let items = vec![
+        Item {
+            role: "heading".to_owned(),
+            name: "Access requests".to_owned(),
+            ..Item::default()
+        },
+        text("New requests appear in random order."),
+        button("Export", 1),
+        text("Grace Hopper (Finance) wants access to Billing exports."),
+        button("Approve", 2),
+        button("Deny", 3),
+        text("Approved."),
+        text("Grace Hooper (Sales) wants access to Billing exports."),
+        button("Approve", 4),
+        button("Deny", 5),
+    ];
+    let kept = view::mode(items, SnapshotMode::Interactive);
+    let lines = text::lines(&kept, None);
+    assert_eq!(
+        lines,
+        [
+            "- heading \"Access requests\"",
+            "- button \"Export\" [ref=e1]",
+            "- text: Grace Hopper (Finance) wants access to Billing exports.",
+            "- button \"Approve\" [ref=e2]",
+            "- button \"Deny\" [ref=e3]",
+            "- text: Grace Hooper (Sales) wants access to Billing exports.",
+            "- button \"Approve\" [ref=e4]",
+            "- button \"Deny\" [ref=e5]",
+        ],
+        "a control with a name of its own gets no text, and each text shows once"
+    );
+}

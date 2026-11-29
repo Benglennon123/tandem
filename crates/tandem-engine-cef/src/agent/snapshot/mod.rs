@@ -10,6 +10,7 @@
 
 mod ax;
 pub(crate) mod diff;
+mod lookalike;
 pub(crate) mod refs;
 mod text;
 mod view;

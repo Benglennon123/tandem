@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::geometry::Rect;
+use super::geometry::{Point, Rect};
 use super::hit::{AxLabel, Relation};
 
 /// Runs on the target with the node under the point as its argument. Says how the two
@@ -17,6 +17,13 @@ pub(crate) const RELATION_FN: &str = r"function (hit) {
   for (let n = hit; n; n = n.parentNode || n.host) if (n === t) return 'inside';
   if (t.labels) for (const l of t.labels) if (l.contains(hit)) return 'label';
   return 'elsewhere';
+}";
+
+/// Runs on the target. Scrolls it to the middle of its scroll boxes, clear of the
+/// sticky headers and bars at their edges, with no smooth scrolling.
+pub(crate) const CENTRE_FN: &str = r"function () {
+  const t = this.nodeType === 3 ? this.parentElement : this;
+  t.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
 }";
 
 /// Runs on a node, or the document element for the page. Finds the box that scrolls
@@ -62,9 +69,32 @@ pub(crate) fn viewport(reply: &Value) -> Option<Rect> {
     })
 }
 
+/// A viewport point moved onto the document, by the layout viewport's scroll in a
+/// `Page.getLayoutMetrics` result. `DOM.getNodeForLocation` takes document points.
+pub(crate) fn document_point(metrics: &Value, point: Point) -> Point {
+    let view = metrics.get("cssLayoutViewport");
+    let n = |key: &str| {
+        view.and_then(|v| v.get(key))
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.0)
+    };
+    Point {
+        x: point.x + n("pageX"),
+        y: point.y + n("pageY"),
+    }
+}
+
 /// The node in a `DOM.getNodeForLocation` result.
 pub(crate) fn hit_node(reply: &Value) -> Option<i64> {
     reply.get("backendNodeId")?.as_i64()
+}
+
+/// The frame of the node in a `DOM.getNodeForLocation` result, empty when it does
+/// not say.
+pub(crate) fn hit_frame(reply: &Value) -> String {
+    let frame = reply.get("frameId").and_then(Value::as_str);
+    frame.unwrap_or_default().to_owned()
 }
 
 /// The remote object in a `DOM.resolveNode` result.
@@ -131,6 +161,7 @@ pub(crate) fn ax_chain(reply: &Value, backend: i64) -> Vec<AxLabel> {
         chain.push(AxLabel {
             role: field(n, "role"),
             name: field(n, "name"),
+            backend: n.get("backendDOMNodeId").and_then(Value::as_i64),
         });
         node = n.get("parentId").and_then(Value::as_str).and_then(by_id);
     }
@@ -155,6 +186,7 @@ pub(crate) fn ax_labels(reply: &Value) -> Vec<AxLabel> {
         .map(|n| AxLabel {
             role: field(n, "role"),
             name: field(n, "name"),
+            backend: n.get("backendDOMNodeId").and_then(Value::as_i64),
         })
         .collect()
 }
@@ -202,11 +234,32 @@ mod tests {
     }
 
     #[test]
+    fn a_hit_test_point_is_moved_by_the_scroll() {
+        let metrics = json!({ "cssLayoutViewport": { "pageX": 12.5, "pageY": 275.5,
+            "clientWidth": 1280, "clientHeight": 720 } });
+        let p = Point {
+            x: 596.75,
+            y: 555.0,
+        };
+        assert_eq!(
+            document_point(&metrics, p),
+            Point {
+                x: 609.25,
+                y: 830.5
+            }
+        );
+        // An unscrolled page, or metrics without a scroll, leave the point alone.
+        assert_eq!(document_point(&json!({}), p), p);
+    }
+
+    #[test]
     fn hit_nodes_objects_and_returns_are_read() {
         assert_eq!(
             hit_node(&json!({ "backendNodeId": 42, "frameId": "F" })),
             Some(42)
         );
+        assert_eq!(hit_frame(&json!({ "frameId": "F" })), "F");
+        assert_eq!(hit_frame(&json!({})), "");
         assert_eq!(
             object_id(&json!({ "object": { "objectId": "o1" } })).as_deref(),
             Some("o1")
