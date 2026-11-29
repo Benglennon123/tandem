@@ -35,6 +35,11 @@ pub(crate) fn register_browser(browser: Browser) {
     BROWSERS.with(|b| b.borrow_mut().insert(browser.identifier(), browser));
 }
 
+/// One live browser, any of them. Call on the UI thread.
+pub(crate) fn any_browser() -> Option<Browser> {
+    BROWSERS.with(|b| b.borrow().values().next().cloned())
+}
+
 /// Forgets a browser. Ends the message loop if it was the last and `quit_if_empty`.
 pub(crate) fn unregister_browser(id: i32, quit_if_empty: bool) {
     let empty = BROWSERS.with(|b| {

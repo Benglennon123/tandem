@@ -354,6 +354,8 @@ Keep in mind:
 - Fixtures have no ads to block, so content blocking needs live pages to measure.
 - A difference smaller than the range between runs is noise. Add runs before you trust it.
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
+- At the default 30 s settle, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--settle 75` or more, or the app page's swing hides it.
+- A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
 
 ### Release builds
 
@@ -465,6 +467,44 @@ First readings with `just mem`, November 2026.
 | Dev bundle, no pages loaded | 183 MB | 4 | Browser 118 MB, GPU 25 MB, network and storage 41 MB. |
 
 The GPU peak and the browser process's 118 MB with nothing loaded are the first things to look at.
+
+### Memory findings
+
+Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 on a 24 GB Apple silicon Mac. Every row is 3 runs against a baseline in the same batch, at the default 30 s settle unless it says otherwise. Baselines read 1536 to 1545 MB in total: browser 192 MB, renderers 750 MB, GPU 570 MB, utility 44 MB.
+
+| Change | Total | What moved | Verdict |
+| --- | --- | --- | --- |
+| Free caches once tandem has been in the background for two minute checks | -124 MB (-10%), 150 s settle | Browser 224 to 135 MB, GPU 544 to 519 MB | On. See below. |
+| `--disable-features=SkiaGraphite` | -99 MB, peak -420 MB | GPU 568 to 275 MB, but every renderer grew 20 to 90 MB | Off. Memory moves into renderers, likely as raster on the CPU instead of the GPU. Chrome ships Graphite for speed. |
+| `--js-flags=--max-semi-space-size=4` | -157 MB | All in the app page's renderer, 285 to 120 MB, and only while that tab is hidden | Off. A node run of an allocation heavy loop took 880 to 1340 ms instead of 450 to 530 ms. 8 and 16 MB fall in between. |
+| `--js-flags=--optimize-for-size` | -136 MB | The app page's renderer | Off. It trades V8 speed for size everywhere. |
+| `--enable-low-end-device-mode` | -202 MB | Renderers, one fewer process | Off. It turns off features and costs speed. It is a ceiling, not a candidate. |
+| `--force-gpu-mem-discardable-limit-mb=64` | -8 MB | Nothing | Noise. |
+| `--gpu-rasterization-msaa-sample-count=0` | -14 MB | Nothing | Noise. |
+| `--num-raster-threads=1` | -4 MB | Nothing | Noise. |
+| `--disable-features=UseDMSAAForTiles` | -7 MB | Nothing | Noise. |
+| `--enable-features=ReclaimPrepaintTilesWhenIdle,ReclaimOldPrepaintTiles` | -10 MB | Nothing | Noise. |
+| `--enable-features=MemoryPurgeInBackground` | -4 MB | Nothing | Noise. |
+| `GrCacheLimitsFeature` with both Graphite image provider limits at 16 MB | -39 MB | Renderers, from the app page's swing. GPU unchanged | Noise. |
+| `--disable-features=SpareRendererForSitePerProcess` | 0 MB | Nothing | Noise, measured earlier. |
+
+What the numbers show:
+
+- The browser process grows with decoded images. With the app page alone it holds 72 MB, with the photos page alone 141 MB, with all six 192 MB. Renderers keep decoded images in discardable shared memory, which the browser process allocates, so macOS counts it toward the browser. `vmmap` shows it as App-Specific Tag 14, 160 MB of the 192 MB footprint. Chromium lets it go only under memory pressure, and has no switch for its limit. `malloc_zone_pressure_relief` frees none of it.
+- A moderate memory pressure notification, sent by hand over DevTools, cut the browser process from 192 to 100 MB in every run, renderers by about 70 MB and the GPU by about 25 MB. A critical one freed less, and never the browser's share.
+- The GPU process holds about 540 MB, nearly all for the photos and map pages. No GPU switch that costs nothing moved it.
+- Chromium feature names in the framework's strings start with `k`, as in `kSkiaGraphite`. The name to pass drops the `k`. A misspelled feature is ignored without a word, so a variant that changes nothing may be a typo.
+
+#### Freeing caches in the background
+
+Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends once per time away. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
+
+Measured against the build before it, with a 150 s settle so the notification falls inside the run: 1137 MB against 1261 MB, ranges 1117 to 1158 MB and 1255 to 1271 MB.
+
+Not yet done:
+
+- Confirm on live sites with `just mem-bench --settle 150`. tandem starts in the background there and frees caches about two minutes in, after the default 90 s settle ends. The saving holds only while tandem is in the background, so say so wherever the number is shown.
+- While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
 
 ### Idle tabs
 
