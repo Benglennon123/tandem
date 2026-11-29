@@ -2938,6 +2938,7 @@ name = "tandem-engine"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "serde_json",
  "tandem-core",
  "thiserror",
  "url",
@@ -3136,6 +3137,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-user-notifications",
  "plist",
+ "serde_json",
  "tandem-broker",
  "tandem-core",
  "tandem-engine",

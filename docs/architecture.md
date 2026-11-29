@@ -103,6 +103,20 @@ Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or
 2. Each `tandem.*` call sends a `HostCall` to the MCP task and blocks until the answer comes back. `code/api.rs` runs it on the broker with the agent's ID, so ownership and control apply.
 3. The tool returns `{"result": ..., "logs": [...]}`, or `{"error": ..., "logs": [...]}` as a tool error. A result over 64 KB is refused with a hint to return less.
 4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
+5. The agent's code runs in the isolate, not in the page. `tandem.evaluate` is the one call that runs JavaScript in the page. See [page JavaScript](#page-javascript).
+
+### Page JavaScript
+
+`tandem.evaluate(tab, fn, ...args)` runs a function, or a string expression, in the tab's main frame, through `Runtime.evaluate` in the page's own world (`agent/evaluate.rs` in the engine). It returns JSON, at most 256 KB, within 10 s. It fails while a dialog is open. Recipes cannot use it: a replay refuses it, and a run that used it cannot be saved.
+
+**To do: guard rails.** It has none yet, and needs them before release. It works on every tab an agent holds, the human's taken tabs included, and agent tabs share the human's logins. A script, or a prompt injection that writes one, can read tokens and readable cookies and send them out. Checking the script's text for `fetch` or `document.cookie` is not a guard, since it is easy to get around. The plan:
+
+- Ask the human per site the first time, as for camera or location: allow once, always or never, kept in settings.
+- Refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them.
+- Keep the script's source in the action log, which now records only `evaluate`.
+- Show in the tab, as agent activity, that a script ran.
+
+Write an ADR with the guard rails. Until then, this section is the record.
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 

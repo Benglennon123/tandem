@@ -7,8 +7,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
+use serde_json::Value;
 use tandem_core::{
-    Action, ActionResult, HumanTab, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    Action, ActionResult, Evaluate, HumanTab, PointMap, Screenshot, ScreenshotOptions, Snapshot,
     SnapshotOptions,
 };
 use tandem_engine::{
@@ -186,5 +187,11 @@ impl Page for RecordedPage {
             },
             cut: None,
         })
+    }
+
+    async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError> {
+        let expression = script.expression();
+        push(&self.calls, format!("evaluate {expression}"));
+        Ok(Value::String(expression))
     }
 }

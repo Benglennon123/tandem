@@ -28,6 +28,7 @@ mod control;
 mod download_text;
 mod downloads;
 mod error;
+mod evaluate;
 mod log;
 mod page_prompts;
 mod pages;

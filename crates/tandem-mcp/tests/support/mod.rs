@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use tandem_broker::Broker;
 use tandem_core::{
-    Action, ActionResult, PointMap, Screenshot, ScreenshotOptions, Snapshot, SnapshotNode,
-    SnapshotOptions,
+    Action, ActionResult, Evaluate, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotNode, SnapshotOptions,
 };
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use url::Url;
@@ -113,5 +113,9 @@ impl Page for ScriptedPage {
             },
             cut: None,
         })
+    }
+
+    async fn evaluate(&mut self, script: Evaluate) -> Result<serde_json::Value, EngineError> {
+        Ok(serde_json::json!({ "ran": script.expression() }))
     }
 }

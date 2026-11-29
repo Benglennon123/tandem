@@ -7,6 +7,7 @@
 pub mod action;
 pub mod control;
 pub mod dialog;
+pub mod evaluate;
 pub mod form;
 pub mod ids;
 pub mod live;
@@ -20,6 +21,7 @@ pub mod wait;
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};
 pub use control::{Control, HumanTab};
 pub use dialog::{DialogAnswer, DialogKind, OpenDialog};
+pub use evaluate::{Evaluate, Script};
 pub use ids::{ActionId, AgentId, SessionId, TabId};
 pub use live::LiveCount;
 pub use nav::HistoryStep;
