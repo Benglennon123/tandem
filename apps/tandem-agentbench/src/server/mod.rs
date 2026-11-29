@@ -92,6 +92,14 @@ pub async fn serve(addr: SocketAddr, state: Shared) -> Result<(), AgentbenchErro
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(AgentbenchError::Server)?;
+    serve_on(listener, state).await
+}
+
+/// Serves on a bound listener until the future is dropped or the listener fails.
+pub async fn serve_on(
+    listener: tokio::net::TcpListener,
+    state: Shared,
+) -> Result<(), AgentbenchError> {
     let local = listener.local_addr().map_err(AgentbenchError::Server)?;
     tracing::info!(addr = %local, tasks = state.tasks.len(), "fixture server listening");
     axum::serve(listener, router(state))

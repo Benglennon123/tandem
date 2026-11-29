@@ -146,7 +146,7 @@ pub async fn delete_run(State(state): State<Shared>, Path(run): Path<String>) ->
 /// The query of a check request.
 #[derive(Debug, Deserialize)]
 pub struct CheckQuery {
-    /// The tab's final URL.
+    /// The tab's final URL. Without it, where the run's pages last were.
     #[serde(default)]
     url: Option<String>,
     /// The agent's final text.
@@ -169,9 +169,10 @@ pub async fn check(
     };
     let snap = state.runs.with(&run, |r| r.clone());
     let base = run.base();
+    let final_url = query.url.or_else(|| snap.last_location());
     let outcome = Outcome {
         base: &base,
-        final_url: query.url.as_deref(),
+        final_url: final_url.as_deref(),
         answer: query.answer.as_deref(),
         state: snap.facts(),
     };
