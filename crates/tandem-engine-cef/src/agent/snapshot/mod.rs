@@ -12,6 +12,7 @@ mod ax;
 mod cells;
 pub(crate) mod diff;
 pub(crate) mod live;
+mod near;
 pub(crate) mod node;
 pub(crate) mod refs;
 mod text;
@@ -90,6 +91,10 @@ pub(crate) struct Item {
     pub(crate) actionable: bool,
     /// A row whose children are its cells, which its name already says.
     pub(crate) cells: bool,
+    /// Text just before a control whose role and name repeat, in interactive mode.
+    pub(crate) near: Option<String>,
+    /// Text from a paragraph of its own, never joined to the text around it.
+    pub(crate) block: bool,
     pub(crate) children: Vec<Item>,
 }
 
@@ -299,3 +304,5 @@ fn walk_frames(node: &Value, child: bool, out: &mut Vec<(String, String, bool)>)
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_blocks;

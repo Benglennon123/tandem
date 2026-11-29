@@ -69,6 +69,9 @@ fn push(out: &mut Vec<String>, item: &Item, depth: usize, origin: Option<&str>) 
         if let Some(value) = &item.value {
             line.push_str(&format!(" value=\"{}\"", quoted(&short(value))));
         }
+        if let Some(near) = &item.near {
+            line.push_str(&format!(" near=\"{}\"", quoted(near)));
+        }
         if let Some(url) = &item.url {
             line.push_str(&format!(" url={}", relative(url, origin)));
         }
