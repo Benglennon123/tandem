@@ -237,7 +237,8 @@ Each run records `phase`, `recipes_saved` and `recipe_ran`. The summary groups t
 
 The runner does not hold its own agent loop. It drives Claude Code headless (`claude -p --output-format stream-json`) with one MCP config per harness under test. The loop is then the same for every harness, and the stream gives tokens and tool calls.
 
-- Claude Opus 5.5 runs on the human's Claude Code subscription. No API key in the runner.
+- Claude Sonnet 5.5 runs by default, on the human's Claude Code subscription. No API key in the runner. Opus 5.5 used the subscription up too fast for routine runs, so pass `--model claude-opus-5-5` only for a baseline you mean to record.
+- Compare runs only on the same model. The Opus baselines below are not a before for a Sonnet run.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
 - Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
 - Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
@@ -308,7 +309,7 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` (Sonnet 5.5 otherwise) and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
 - `just agentbench-reanalyse <file>`: recompute a results file from its runs' kept streams and logs.
 - `docs/baselines/`: the baselines we keep. See [Results](#results).
