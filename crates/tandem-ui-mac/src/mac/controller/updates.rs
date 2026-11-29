@@ -132,4 +132,12 @@ impl State {
         }
         self.render(ROWS_DURATION);
     }
+
+    /// Closes an agent's tab because the agent closed it, or its page went away.
+    pub(crate) fn close_agent_tab(&mut self, tab: TabId) {
+        if self.browser.tab(tab).is_some_and(|t| t.agent.is_some()) {
+            self.close_tab(tab);
+            self.render(ROWS_DURATION);
+        }
+    }
 }

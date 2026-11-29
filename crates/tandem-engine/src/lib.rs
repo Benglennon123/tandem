@@ -9,6 +9,7 @@
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
 //! - Protocol details, such as DevTools JSON, stay inside the engine crate.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -73,6 +74,63 @@ pub enum Attention {
 /// Receives [`Attention`] reports. Engines may call it from any thread.
 pub type AttentionHook = Arc<dyn Fn(Attention) + Send + Sync>;
 
+/// Makes the [`Page`] for a page another page opened, once the broker has given it an
+/// owner. Engines call it at once, on the thread that reported it.
+pub type NewPage = Box<dyn FnOnce(PageOwner) -> Box<dyn Page> + Send>;
+
+/// Something a page did on its own that the broker keeps track of.
+pub enum PageReport {
+    /// The page opened another page, such as a `window.open` popup or a
+    /// `target=_blank` link. It keeps its opener. The broker registers it as a tab of
+    /// the same agent.
+    Opened {
+        /// Where the new page is going, if known.
+        url: Option<Url>,
+        /// Makes its [`Page`].
+        page: NewPage,
+    },
+    /// The page closed, as `window.close()` or the human closing its tab does.
+    Closed,
+    /// A download from the page started, moved on or ended.
+    Download(DownloadNews),
+}
+
+impl std::fmt::Debug for PageReport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Opened { url, .. } => f.debug_struct("Opened").field("url", url).finish(),
+            Self::Closed => f.write_str("Closed"),
+            Self::Download(news) => f.debug_tuple("Download").field(news).finish(),
+        }
+    }
+}
+
+/// One update on an agent's download. The file is in the profile's agent downloads
+/// folder, see [`tandem_core::paths::agent_downloads_dir`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadNews {
+    /// The engine's ID for the download. Unique while the app runs.
+    pub key: u32,
+    /// Where the file is saved.
+    pub path: PathBuf,
+    /// Where it stands.
+    pub progress: DownloadProgress,
+}
+
+/// Where an agent's download stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DownloadProgress {
+    /// Bytes are still arriving.
+    Running,
+    /// The file is complete on disk.
+    Done,
+    /// It was cancelled, or the network or disk failed.
+    Failed,
+}
+
+/// Receives [`PageReport`]s. Engines may call it from any thread, and it never blocks.
+pub type ReportHook = Arc<dyn Fn(PageReport) + Send + Sync>;
+
 /// The agent driving a page. The broker hands it to the page when the tab opens.
 #[derive(Clone)]
 pub struct PageOwner {
@@ -80,6 +138,8 @@ pub struct PageOwner {
     pub agent: String,
     /// Pauses the agent while the human answers a prompt.
     pub attention: AttentionHook,
+    /// Tells the broker about popups, closing and downloads.
+    pub report: ReportHook,
 }
 
 impl std::fmt::Debug for PageOwner {

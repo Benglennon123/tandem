@@ -1,17 +1,18 @@
 //! The CEF side of an agent's page.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions};
+use tandem_core::wait::{WAIT_POLL, WaitFor};
+use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotMode, SnapshotOptions};
 use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
 use url::Url;
 
 use super::navigation::{self, Started};
-use crate::embed::BrowserHandle;
-use crate::embed::devtools::DevTools;
+use crate::embed::devtools::{DevTools, Event};
+use crate::embed::{BrowserHandle, EmbeddedBrowser, post_to_ui};
 
 /// How long a navigation may take before the agent hears it timed out.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
@@ -23,13 +24,35 @@ fn unsupported(what: &str) -> EngineError {
     }
 }
 
-/// An agent's page in the chrome.
+/// Waits for the first event `done` accepts, for up to [`LOAD_TIMEOUT`].
+async fn until(
+    events: &mut broadcast::Receiver<Event>,
+    what: &str,
+    mut done: impl FnMut(&str, &Value) -> bool,
+) -> Result<(), EngineError> {
+    let wait = async {
+        loop {
+            match events.recv().await {
+                Ok(event) if done(&event.method, &event.params) => return Ok(()),
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => return Err(EngineError::Closed),
+            }
+        }
+    };
+    tokio::time::timeout(LOAD_TIMEOUT, wait)
+        .await
+        .map_err(|_| EngineError::Timeout(what.to_owned()))?
+}
+
+/// An agent's page: a tab in the chrome, or a popup another agent page opened.
 #[derive(Debug)]
 pub struct AgentPage {
     browser: BrowserHandle,
     devtools: Option<DevTools>,
     /// `Page.enable` and lifecycle events are on.
     page_events_on: bool,
+    /// A popup's browser, which this page owns. The chrome owns a tab's.
+    popup: Option<EmbeddedBrowser>,
 }
 
 impl AgentPage {
@@ -42,7 +65,15 @@ impl AgentPage {
             browser,
             devtools: None,
             page_events_on: false,
+            popup: None,
         }
+    }
+
+    /// Wraps a popup an agent's page opened. Dropping the page closes the popup.
+    pub(crate) fn popup(browser: EmbeddedBrowser, owner: PageOwner) -> Self {
+        let mut page = Self::new(browser.handle(), owner);
+        page.popup = Some(browser);
+        page
     }
 
     /// The page's DevTools, attached on first use.
@@ -80,32 +111,70 @@ impl AgentPage {
             Started::Failed(reason) => return Err(EngineError::Navigation { url, reason }),
             Started::Done => {}
             Started::Document { frame, loader } => {
-                let loaded = async {
-                    loop {
-                        match events.recv().await {
-                            Ok(event)
-                                if navigation::is_load(
-                                    &event.method,
-                                    &event.params,
-                                    &frame,
-                                    &loader,
-                                ) =>
-                            {
-                                return Ok(());
-                            }
-                            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
-                            Err(broadcast::error::RecvError::Closed) => {
-                                return Err(EngineError::Closed);
-                            }
-                        }
-                    }
-                };
-                tokio::time::timeout(LOAD_TIMEOUT, loaded)
-                    .await
-                    .map_err(|_| EngineError::Timeout(format!("{url} to load")))??;
+                let what = format!("{url} to load");
+                until(&mut events, &what, |method, params| {
+                    navigation::is_load(method, params, &frame, &loader)
+                })
+                .await?;
             }
         }
         self.result().await
+    }
+
+    /// Goes one step back or forward in history, or reloads, and waits until the page
+    /// settles.
+    async fn step(&mut self, action: &Action) -> Result<ActionResult, EngineError> {
+        let devtools = self.page_events().await?;
+        let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
+        let frame = navigation::main_frame(&tree).ok_or(EngineError::Closed)?;
+        let mut events = devtools.events()?;
+        match action {
+            Action::Reload => {
+                devtools.call("Page.reload", Value::Null).await?;
+            }
+            _ => {
+                let forward = matches!(action, Action::Forward);
+                let history = devtools
+                    .call("Page.getNavigationHistory", Value::Null)
+                    .await?;
+                let Some(entry) = navigation::step_entry(&history, forward) else {
+                    let (url, _) = navigation::current_entry(&history);
+                    let url = url.ok_or(EngineError::Closed)?;
+                    return Err(EngineError::Navigation {
+                        url,
+                        reason: format!("there is no page to go {} to", action.name()),
+                    });
+                };
+                devtools
+                    .call("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
+                    .await?;
+            }
+        }
+        let what = format!("the page to {}", action.name());
+        until(&mut events, &what, |method, params| {
+            navigation::is_settled(method, params, &frame)
+        })
+        .await?;
+        self.result().await
+    }
+
+    /// Polls the page until `wait` is met, or its timeout passes.
+    async fn wait(&mut self, wait: WaitFor) -> Result<ActionResult, EngineError> {
+        let deadline = Instant::now() + wait.timeout();
+        let options = SnapshotOptions {
+            mode: SnapshotMode::Full,
+            ..SnapshotOptions::default()
+        };
+        loop {
+            let snapshot = self.snapshot(options.clone()).await?;
+            if wait.is_met(&snapshot.nodes) {
+                return self.result().await;
+            }
+            if Instant::now() + WAIT_POLL > deadline {
+                return Err(EngineError::Timeout(wait.describe()));
+            }
+            tokio::time::sleep(WAIT_POLL).await;
+        }
     }
 
     /// Where the page is now, from its history's current entry.
@@ -120,11 +189,26 @@ impl AgentPage {
     }
 }
 
+impl Drop for AgentPage {
+    fn drop(&mut self) {
+        if let Some(browser) = self.popup.take() {
+            // Closing a browser is UI thread work.
+            post_to_ui(move || drop(browser));
+        }
+    }
+}
+
 #[async_trait]
 impl Page for AgentPage {
     async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
         match action {
             Action::Navigate { url } => self.navigate(url).await,
+            Action::Back | Action::Forward | Action::Reload => self.step(&action).await,
+            Action::Wait { .. } => match WaitFor::of(&action) {
+                Some(Ok(wait)) => self.wait(wait).await,
+                Some(Err(e)) => Err(EngineError::Script(e.to_string())),
+                None => Err(unsupported("wait")),
+            },
             other => Err(unsupported(other.name())),
         }
     }

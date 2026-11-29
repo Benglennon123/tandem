@@ -1,44 +1,32 @@
 //! What `wait_for` waits for, and whether a snapshot meets it.
 //!
-//! The engine polls the accessibility tree and asks [`WaitFor::is_met`] after each
-//! poll. The matcher works on any tree through [`WaitNode`], so it does not depend on
-//! the snapshot's exact shape.
+//! The engine polls the page's snapshot and asks [`WaitFor::is_met`] after each poll.
 
 use std::time::Duration;
 
-/// Longest `wait_for` an agent may ask for, in milliseconds.
-pub const MAX_WAIT_MS: u64 = 10_000;
+use crate::action::{Action, WAIT_MAX_MS};
+use crate::snapshot::{NodeRef, SnapshotNode};
 
 /// `wait_for`'s timeout when the agent gives none, in milliseconds.
-pub const DEFAULT_WAIT_MS: u64 = 5_000;
+pub const DEFAULT_WAIT_MS: u32 = 5_000;
 
-/// How often the engine polls the tree while it waits.
+/// How often the engine polls the page while it waits.
 pub const WAIT_POLL: Duration = Duration::from_millis(100);
-
-/// A node the matcher can read. Implemented by the snapshot's node type.
-pub trait WaitNode: Sized {
-    /// True if this node's ref is `node_ref`.
-    fn has_ref(&self, node_ref: &str) -> bool;
-    /// The text this node shows on its own, such as its name and value.
-    fn own_text(&self) -> impl Iterator<Item = &str>;
-    /// Child nodes in document order.
-    fn child_nodes(&self) -> &[Self];
-}
 
 /// A checked `wait_for` condition.
 ///
 /// - `text`: wait until the text shows.
 /// - `gone`: wait until the text no longer shows.
-/// - `node_ref` alone: wait until that node is gone, such as a spinner.
-/// - `node_ref` with `text` or `gone`: look only inside that node.
+/// - `ref` alone: wait until that node is gone, such as a spinner.
+/// - `ref` with `text` or `gone`: look only inside that node.
 ///
 /// Text matches ignore case and runs of whitespace, and may span several nodes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitFor {
     text: Option<String>,
     gone: Option<String>,
-    node_ref: Option<String>,
-    timeout: Duration,
+    target: Option<NodeRef>,
+    timeout_ms: u32,
 }
 
 /// Why `wait_for`'s arguments were refused. Each message says what to pass instead.
@@ -46,8 +34,8 @@ pub struct WaitFor {
 pub enum WaitArgError {
     /// No `text`, `gone` or `ref` was given.
     Missing,
-    /// `timeout_ms` is above [`MAX_WAIT_MS`] or zero.
-    Timeout(u64),
+    /// `timeout_ms` is above [`WAIT_MAX_MS`] or zero.
+    Timeout(u32),
 }
 
 impl std::fmt::Display for WaitArgError {
@@ -56,7 +44,7 @@ impl std::fmt::Display for WaitArgError {
             Self::Missing => f.write_str("pass text, gone or ref"),
             Self::Timeout(ms) => write!(
                 f,
-                "timeout_ms {ms} is out of range. Pass 1 to {MAX_WAIT_MS}, then call wait_for again"
+                "timeout_ms {ms} is out of range. Pass 1 to {WAIT_MAX_MS}, and call wait_for again to wait longer"
             ),
         }
     }
@@ -73,101 +61,134 @@ impl WaitFor {
     pub fn new(
         text: Option<String>,
         gone: Option<String>,
-        node_ref: Option<String>,
-        timeout_ms: Option<u64>,
+        target: Option<NodeRef>,
+        timeout_ms: Option<u32>,
     ) -> Result<Self, WaitArgError> {
-        let text = text.map(|t| normalize(&t)).filter(|t| !t.is_empty());
-        let gone = gone.map(|t| normalize(&t)).filter(|t| !t.is_empty());
-        let node_ref = node_ref
-            .map(|r| r.trim().to_owned())
-            .filter(|r| !r.is_empty());
-        if text.is_none() && gone.is_none() && node_ref.is_none() {
+        let keep = |t: Option<String>| t.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+        let (text, gone) = (keep(text), keep(gone));
+        let target = keep(target.map(|r| r.0)).map(NodeRef);
+        if text.is_none() && gone.is_none() && target.is_none() {
             return Err(WaitArgError::Missing);
         }
-        let ms = timeout_ms.unwrap_or(DEFAULT_WAIT_MS);
-        if ms == 0 || ms > MAX_WAIT_MS {
-            return Err(WaitArgError::Timeout(ms));
+        let timeout_ms = timeout_ms.unwrap_or(DEFAULT_WAIT_MS);
+        if timeout_ms == 0 || timeout_ms > WAIT_MAX_MS {
+            return Err(WaitArgError::Timeout(timeout_ms));
         }
         Ok(Self {
             text,
             gone,
-            node_ref,
-            timeout: Duration::from_millis(ms),
+            target,
+            timeout_ms,
         })
+    }
+
+    /// The condition an [`Action::Wait`] holds, or `None` for any other action.
+    ///
+    /// # Errors
+    ///
+    /// [`WaitArgError`], as [`WaitFor::new`] gives.
+    pub fn of(action: &Action) -> Option<Result<Self, WaitArgError>> {
+        match action {
+            Action::Wait {
+                text,
+                gone,
+                target,
+                timeout_ms,
+            } => Some(Self::new(
+                text.clone(),
+                gone.clone(),
+                target.clone(),
+                Some(*timeout_ms),
+            )),
+            _ => None,
+        }
+    }
+
+    /// The action that waits for this.
+    #[must_use]
+    pub fn into_action(self) -> Action {
+        Action::Wait {
+            text: self.text,
+            gone: self.gone,
+            target: self.target,
+            timeout_ms: self.timeout_ms,
+        }
     }
 
     /// How long to wait before giving up.
     #[must_use]
     pub fn timeout(&self) -> Duration {
-        self.timeout
+        Duration::from_millis(u64::from(self.timeout_ms))
     }
 
-    /// The node ref this condition looks inside, or waits to go.
+    /// True once the snapshot `nodes` meet every part of the condition.
     #[must_use]
-    pub fn node_ref(&self) -> Option<&str> {
-        self.node_ref.as_deref()
-    }
-
-    /// True once the tree under `root` meets every part of the condition.
-    #[must_use]
-    pub fn is_met<N: WaitNode>(&self, root: &N) -> bool {
-        let scope = match &self.node_ref {
-            Some(r) => find(root, r),
-            None => Some(root),
-        };
-        let Some(scope) = scope else {
-            // The node is gone: that is what a ref alone waits for, and nothing
-            // shows inside a node that is not there.
-            return self.text.is_none();
+    pub fn is_met(&self, nodes: &[SnapshotNode]) -> bool {
+        let scope: &[SnapshotNode] = match &self.target {
+            Some(r) => match find(nodes, r) {
+                Some(node) => std::slice::from_ref(node),
+                // The node is gone: that is what a ref alone waits for, and nothing
+                // shows inside a node that is not there.
+                None => return self.text.is_none(),
+            },
+            None => nodes,
         };
         if self.text.is_none() && self.gone.is_none() {
             return false;
         }
-        let shown = normalize(&subtree_text(scope));
-        let text_ok = self.text.as_ref().is_none_or(|t| shown.contains(t));
-        let gone_ok = self.gone.as_ref().is_none_or(|g| !shown.contains(g));
-        text_ok && gone_ok
+        let shown = normalize(&text_of(scope));
+        let has = |t: &String| shown.contains(&normalize(t));
+        self.text.as_ref().is_none_or(has) && !self.gone.as_ref().is_some_and(has)
     }
 
-    /// One line for the agent when the wait times out, saying what never happened.
+    /// What never happened, to follow "timed out waiting for" in the engine's error.
     #[must_use]
-    pub fn timed_out(&self) -> String {
-        let ms = self.timeout.as_millis();
+    pub fn describe(&self) -> String {
         let mut parts = Vec::new();
         if let Some(t) = &self.text {
-            parts.push(format!("\"{t}\" never showed"));
+            parts.push(format!("\"{t}\" to show"));
         }
         if let Some(g) = &self.gone {
-            parts.push(format!("\"{g}\" never went away"));
+            parts.push(format!("\"{g}\" to go"));
         }
-        let what = match (&self.node_ref, parts.is_empty()) {
-            (Some(r), true) => format!("{r} never went away"),
+        let what = match (&self.target, parts.is_empty()) {
+            (Some(r), true) => format!("{r} to go"),
             (Some(r), false) => format!("{} inside {r}", parts.join(" and ")),
             (None, _) => parts.join(" and "),
         };
-        format!("timed out after {ms} ms: {what}. Take a snapshot to see the page")
+        format!(
+            "{what} for {} ms. Take a snapshot to see the page",
+            self.timeout_ms
+        )
     }
 }
 
-fn find<'a, N: WaitNode>(node: &'a N, node_ref: &str) -> Option<&'a N> {
-    if node.has_ref(node_ref) {
-        return Some(node);
-    }
-    node.child_nodes().iter().find_map(|c| find(c, node_ref))
-}
-
-fn subtree_text<N: WaitNode>(node: &N) -> String {
-    fn walk<N: WaitNode>(node: &N, out: &mut String) {
-        for t in node.own_text() {
-            out.push(' ');
-            out.push_str(t);
+fn find<'a>(nodes: &'a [SnapshotNode], target: &NodeRef) -> Option<&'a SnapshotNode> {
+    nodes.iter().find_map(|node| {
+        if node.node_ref.as_ref() == Some(target) {
+            Some(node)
+        } else {
+            find(&node.children, target)
         }
-        for c in node.child_nodes() {
-            walk(c, out);
+    })
+}
+
+/// Every name and value under `nodes`, in document order.
+fn text_of(nodes: &[SnapshotNode]) -> String {
+    fn walk(nodes: &[SnapshotNode], out: &mut String) {
+        for node in nodes {
+            for t in [Some(&node.name), node.value.as_ref()]
+                .into_iter()
+                .flatten()
+            {
+                out.push(' ');
+                out.push_str(t);
+            }
+            walk(&node.children, out);
         }
     }
     let mut out = String::new();
-    walk(node, &mut out);
+    walk(nodes, &mut out);
     out
 }
 
@@ -183,55 +204,36 @@ fn normalize(text: &str) -> String {
 mod tests {
     use super::*;
 
-    struct Node {
-        r: &'static str,
-        text: Vec<&'static str>,
-        children: Vec<Node>,
-    }
-
-    impl WaitNode for Node {
-        fn has_ref(&self, node_ref: &str) -> bool {
-            self.r == node_ref
-        }
-        fn own_text(&self) -> impl Iterator<Item = &str> {
-            self.text.iter().copied()
-        }
-        fn child_nodes(&self) -> &[Self] {
-            &self.children
-        }
-    }
-
-    fn n(r: &'static str, text: &[&'static str], children: Vec<Node>) -> Node {
-        Node {
-            r,
-            text: text.to_vec(),
+    fn n(r: &str, name: &str, children: Vec<SnapshotNode>) -> SnapshotNode {
+        SnapshotNode {
+            node_ref: (!r.is_empty()).then(|| NodeRef::from(r)),
+            role: "generic".into(),
+            name: name.into(),
             children,
+            ..SnapshotNode::default()
         }
     }
 
-    fn page() -> Node {
-        n(
-            "e1",
-            &["Orders"],
-            vec![
-                n("e2", &["Loading…"], vec![]),
-                n(
-                    "e3",
-                    &[],
-                    vec![
-                        n("e4", &["Showing"], vec![]),
-                        n("e5", &["3  results"], vec![]),
-                    ],
-                ),
-            ],
-        )
+    fn page() -> Vec<SnapshotNode> {
+        let mut field = n("e6", "Search", vec![]);
+        field.value = Some("blue mugs".into());
+        vec![
+            n("e1", "Orders", vec![]),
+            n("e2", "Loading…", vec![]),
+            n(
+                "e3",
+                "",
+                vec![n("", "Showing", vec![]), n("e5", "3  results", vec![])],
+            ),
+            field,
+        ]
     }
 
     fn wait(text: Option<&str>, gone: Option<&str>, r: Option<&str>) -> WaitFor {
         WaitFor::new(
             text.map(Into::into),
             gone.map(Into::into),
-            r.map(Into::into),
+            r.map(NodeRef::from),
             None,
         )
         .unwrap()
@@ -241,6 +243,7 @@ mod tests {
     fn text_matches_ignoring_case_and_spacing() {
         assert!(wait(Some("orders"), None, None).is_met(&page()));
         assert!(wait(Some("showing 3 RESULTS"), None, None).is_met(&page()));
+        assert!(wait(Some("blue mugs"), None, None).is_met(&page()));
         assert!(!wait(Some("Saved"), None, None).is_met(&page()));
     }
 
@@ -274,21 +277,36 @@ mod tests {
 
     #[test]
     fn something_to_wait_for_is_required() {
-        let err = WaitFor::new(Some("  ".into()), None, Some(String::new()), None);
+        let err = WaitFor::new(Some("  ".into()), None, Some(NodeRef::from("")), None);
         assert_eq!(err, Err(WaitArgError::Missing));
     }
 
     #[test]
     fn the_timeout_is_capped() {
-        let ok = WaitFor::new(Some("a".into()), None, None, Some(MAX_WAIT_MS)).unwrap();
-        assert_eq!(ok.timeout(), Duration::from_millis(MAX_WAIT_MS));
+        let ok = WaitFor::new(Some("a".into()), None, None, Some(WAIT_MAX_MS)).unwrap();
+        assert_eq!(ok.timeout(), Duration::from_millis(10_000));
         let default = WaitFor::new(Some("a".into()), None, None, None).unwrap();
-        assert_eq!(default.timeout(), Duration::from_millis(DEFAULT_WAIT_MS));
-        for ms in [0, MAX_WAIT_MS + 1] {
+        assert_eq!(default.timeout(), Duration::from_millis(5_000));
+        for ms in [0, WAIT_MAX_MS + 1] {
             let err = WaitFor::new(Some("a".into()), None, None, Some(ms)).unwrap_err();
             assert_eq!(err, WaitArgError::Timeout(ms));
             assert!(err.to_string().contains("1 to 10000"));
         }
+    }
+
+    #[test]
+    fn it_round_trips_through_the_action() {
+        let w = wait(Some("Done"), None, Some("e3"));
+        let action = w.clone().into_action();
+        assert!(matches!(
+            action,
+            Action::Wait {
+                timeout_ms: 5_000,
+                ..
+            }
+        ));
+        assert_eq!(WaitFor::of(&action), Some(Ok(w)));
+        assert_eq!(WaitFor::of(&Action::Back), None);
     }
 
     #[test]
@@ -300,18 +318,18 @@ mod tests {
             Some(2000),
         );
         assert_eq!(
-            w.unwrap().timed_out(),
-            "timed out after 2000 ms: \"saved\" never showed and \"saving\" never went away. \
-             Take a snapshot to see the page"
+            w.unwrap().describe(),
+            "\"Saved\" to show and \"Saving\" to go for 2000 ms. Take a snapshot to see the page"
         );
-        assert_eq!(
-            wait(None, None, Some("e2")).timed_out(),
-            "timed out after 5000 ms: e2 never went away. Take a snapshot to see the page"
+        assert!(
+            wait(None, None, Some("e2"))
+                .describe()
+                .starts_with("e2 to go for 5000 ms")
         );
         assert!(
             wait(Some("x"), None, Some("e3"))
-                .timed_out()
-                .contains("\"x\" never showed inside e3")
+                .describe()
+                .starts_with("\"x\" to show inside e3")
         );
     }
 }

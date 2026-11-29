@@ -1,4 +1,5 @@
-//! Reading DevTools navigation results: did it start, when did it load, where is it.
+//! Reading DevTools navigation results: did it start, when did it load, where is it,
+//! and which history entry is one step back or forward.
 
 use serde_json::Value;
 use url::Url;
@@ -62,6 +63,44 @@ pub(crate) fn current_entry(history: &Value) -> (Option<Url>, String) {
     (Url::parse(&text("url")).ok(), text("title"))
 }
 
+/// The ID of the history entry one step back, or forward, from the current one in
+/// a `Page.getNavigationHistory` result. `None` at the end of history.
+pub(crate) fn step_entry(history: &Value, forward: bool) -> Option<i64> {
+    let current = history.get("currentIndex")?.as_i64()?;
+    let index = if forward { current + 1 } else { current - 1 };
+    history
+        .get("entries")?
+        .get(usize::try_from(index).ok()?)?
+        .get("id")?
+        .as_i64()
+}
+
+/// The main frame's ID from a `Page.getFrameTree` result.
+pub(crate) fn main_frame(tree: &Value) -> Option<String> {
+    let id = tree.get("frameTree")?.get("frame")?.get("id")?.as_str()?;
+    Some(id.to_owned())
+}
+
+/// True for the event that ends a history step or reload of the main frame: a new
+/// document's `load`, a move within the document, or a page restored from the
+/// back-forward cache.
+pub(crate) fn is_settled(method: &str, params: &Value, frame: &str) -> bool {
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_owned);
+    match method {
+        "Page.lifecycleEvent" => {
+            text(params, "name").as_deref() == Some("load")
+                && text(params, "frameId").as_deref() == Some(frame)
+        }
+        "Page.navigatedWithinDocument" => text(params, "frameId").as_deref() == Some(frame),
+        "Page.frameNavigated" => {
+            let navigated = params.get("frame").unwrap_or(&Value::Null);
+            text(navigated, "id").as_deref() == Some(frame)
+                && text(params, "type").as_deref() == Some("BackForwardCacheRestore")
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -118,5 +157,40 @@ mod tests {
         );
         assert_eq!(title, "Orders");
         assert_eq!(current_entry(&json!({})), (None, String::new()));
+    }
+
+    #[test]
+    fn a_step_finds_the_entry_next_to_the_current_one() {
+        let history = json!({
+            "currentIndex": 1,
+            "entries": [{ "id": 10 }, { "id": 11 }, { "id": 12 }],
+        });
+        assert_eq!(step_entry(&history, false), Some(10));
+        assert_eq!(step_entry(&history, true), Some(12));
+        let start = json!({ "currentIndex": 0, "entries": [{ "id": 3 }] });
+        assert_eq!(step_entry(&start, false), None);
+        assert_eq!(step_entry(&start, true), None);
+    }
+
+    #[test]
+    fn the_main_frame_comes_from_the_tree() {
+        let tree = json!({ "frameTree": { "frame": { "id": "M" }, "childFrames": [] } });
+        assert_eq!(main_frame(&tree).as_deref(), Some("M"));
+        assert_eq!(main_frame(&json!({})), None);
+    }
+
+    #[test]
+    fn a_step_settles_on_load_same_document_moves_and_cache_restores() {
+        let load = json!({ "frameId": "M", "loaderId": "any", "name": "load" });
+        assert!(is_settled("Page.lifecycleEvent", &load, "M"));
+        assert!(!is_settled("Page.lifecycleEvent", &load, "child"));
+        let dom = json!({ "frameId": "M", "name": "DOMContentLoaded" });
+        assert!(!is_settled("Page.lifecycleEvent", &dom, "M"));
+        let spa = json!({ "frameId": "M", "url": "http://a.test/#b" });
+        assert!(is_settled("Page.navigatedWithinDocument", &spa, "M"));
+        let restored = json!({ "frame": { "id": "M" }, "type": "BackForwardCacheRestore" });
+        assert!(is_settled("Page.frameNavigated", &restored, "M"));
+        let fresh = json!({ "frame": { "id": "M" }, "type": "Navigation" });
+        assert!(!is_settled("Page.frameNavigated", &fresh, "M"));
     }
 }

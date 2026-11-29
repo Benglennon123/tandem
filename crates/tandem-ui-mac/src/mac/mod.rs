@@ -198,6 +198,11 @@ impl BrowserChrome {
             .is_some()
     }
 
+    /// Closes an agent's tab, once the agent closed it. Does nothing to the human's tabs.
+    pub fn close_agent_tab(&self, tab: TabId) {
+        self.controller.with_state(|s| s.close_agent_tab(tab));
+    }
+
     /// Sets who controls an agent's tab, as the broker reports it.
     pub fn set_agent_control(&self, tab: TabId, control: Control) {
         self.controller.with_state(|s| s.set_control(tab, control));
