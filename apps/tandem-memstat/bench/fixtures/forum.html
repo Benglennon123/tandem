@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forum</title>
+<style>
+  body { font: 13px Verdana, sans-serif; max-width: 900px; margin: 0 auto; }
+  .c { margin: 6px 0 6px 0; }
+  .c .c { margin-left: 24px; }
+  .meta { color: #888; font-size: 11px; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<h1>Discussion</h1>
+<div id="thread"></div>
+<script>
+  // Like a plain discussion page: nested comments, little script. The light end.
+  const rand = seeded(6);
+  function comment(depth) {
+    let html = `<div class="c"><div class="meta">${words(rand, 1)} ${Math.floor(rand() * 9) + 1} hours ago</div><p>${paragraph(rand, 1 + Math.floor(rand() * 4))}</p>`;
+    const replies = depth < 4 ? Math.floor(rand() * 3) : 0;
+    for (let i = 0; i < replies; i++) html += comment(depth + 1);
+    return html + '</div>';
+  }
+  let html = '';
+  for (let i = 0; i < 120; i++) html += comment(0);
+  document.getElementById('thread').innerHTML = html;
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 //! The browsers the benchmark knows, and how to start each on a fresh profile.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail};
@@ -28,6 +28,18 @@ pub(crate) struct Browser {
     pub(crate) app: PathBuf,
     /// Its version from the bundle, or `?`.
     pub(crate) version: String,
+    /// Extra Chromium switches for a tandem variant, passed as
+    /// `TANDEM_CHROMIUM_SWITCHES`. `None` runs tandem as it ships.
+    pub(crate) switches: Option<String>,
+}
+
+/// What to start a browser with: its environment and its arguments.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Launch {
+    /// Environment variables, as `NAME=value`.
+    pub(crate) env: Vec<String>,
+    /// Command-line arguments.
+    pub(crate) args: Vec<String>,
 }
 
 /// Names the benchmark knows, with their bundle in /Applications.
@@ -87,11 +99,19 @@ impl Browser {
             };
             bail!("{spec}: {} not found{hint}", app.display());
         }
+        // A bundle given by path goes by its file name, such as `tandem-shell`.
+        let name = if spec.ends_with(".app") {
+            app.file_stem()
+                .map_or(lower, |s| s.to_string_lossy().to_lowercase())
+        } else {
+            lower
+        };
         Ok(Browser {
-            name: lower,
+            name,
             kind,
             version: plist_value(&app, "CFBundleShortVersionString").unwrap_or_else(|| "?".into()),
             app,
+            switches: None,
         })
     }
 
@@ -102,18 +122,26 @@ impl Browser {
         Ok(self.app.join("Contents/MacOS").join(name))
     }
 
-    /// A command that starts the browser on a fresh profile in `dir` with one tab
-    /// per URL. Its own process is the root of the tree to measure. Each tab is to
-    /// be on screen for `dwell`: tandem paces its launch tabs itself, and a
-    /// Chromium browser opens DevTools on `devtools` for [`crate::visit`].
-    pub(crate) fn command(
+    /// The main process's name, as the process list shows it.
+    pub(crate) fn process_name(&self) -> anyhow::Result<String> {
+        let exe = self.executable()?;
+        exe.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .with_context(|| format!("{} has no name", exe.display()))
+    }
+
+    /// How to start the browser on a fresh profile in `dir` with one tab per URL.
+    /// Each tab is to be on screen for `dwell`: tandem paces its launch tabs
+    /// itself, and a Chromium browser opens DevTools on `devtools` for
+    /// [`crate::visit`].
+    pub(crate) fn launch(
         &self,
         dir: &Path,
         urls: &[String],
         dwell: Duration,
         devtools: Option<u16>,
-    ) -> anyhow::Result<Command> {
-        let mut cmd = Command::new(self.executable()?);
+    ) -> anyhow::Result<Launch> {
+        let mut launch = Launch::default();
         match self.kind {
             Kind::Tandem => {
                 let profile = dir.join("profile");
@@ -124,32 +152,46 @@ impl Browser {
                     r#"{"version":1,"welcome":{"shown":true}}"#,
                 )
                 .context("writing tandem settings")?;
-                cmd.env("TANDEM_PROFILE", &profile)
-                    .env("TANDEM_CEF_CACHE", dir.join("cef"))
-                    .env("TANDEM_SOCKET", dir.join("t.sock"))
-                    .env("TANDEM_LAUNCH_TAB_GAP_MS", dwell.as_millis().to_string())
-                    .env_remove("TANDEM_CHROMIUM_SWITCHES")
-                    .env_remove("TANDEM_DEV_SHARED");
+                launch.env = vec![
+                    format!("TANDEM_PROFILE={}", profile.display()),
+                    format!("TANDEM_CEF_CACHE={}", dir.join("cef").display()),
+                    format!("TANDEM_SOCKET={}", dir.join("t.sock").display()),
+                    format!("TANDEM_LAUNCH_TAB_GAP_MS={}", dwell.as_millis()),
+                    // Show the window without taking focus from the human.
+                    "TANDEM_LAUNCH_BACKGROUND=1".into(),
+                    "TANDEM_TELEMETRY=off".into(),
+                ];
+                // Launch Services starts the app with a clean environment, so the
+                // switches are only there when a variant sets them.
+                if let Some(switches) = &self.switches {
+                    launch
+                        .env
+                        .push(format!("TANDEM_CHROMIUM_SWITCHES={switches}"));
+                }
             }
             Kind::Chromium => {
-                cmd.arg(format!("--user-data-dir={}", dir.display()))
-                    .args(["--no-first-run", "--no-default-browser-check"])
+                launch.args = vec![
+                    format!("--user-data-dir={}", dir.display()),
+                    "--no-first-run".into(),
+                    "--no-default-browser-check".into(),
                     // tandem sets this too, so neither asks for the keychain.
-                    .arg("--use-mock-keychain");
+                    "--use-mock-keychain".into(),
+                ];
                 if let Some(port) = devtools {
-                    cmd.arg(format!("--remote-debugging-port={port}"));
+                    launch.args.push(format!("--remote-debugging-port={port}"));
                 }
             }
             Kind::Gecko => {
                 std::fs::write(dir.join("user.js"), GECKO_PREFS).context("writing user.js")?;
-                cmd.arg("-no-remote").arg("-profile").arg(dir);
+                launch.args = vec![
+                    "-no-remote".into(),
+                    "-profile".into(),
+                    dir.display().to_string(),
+                ];
             }
         }
-        cmd.args(urls)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        Ok(cmd)
+        launch.args.extend(urls.iter().cloned());
+        Ok(launch)
     }
 }
 
@@ -162,9 +204,12 @@ user_pref("datareporting.policy.firstRunURL", "");
 user_pref("browser.tabs.warnOnClose", false);
 "#;
 
-/// Gecko bundles carry `plugin-container.app`. Everything else is Chromium.
+/// tandem bundles carry `tandem-mcp` and Gecko bundles `plugin-container.app`.
+/// Everything else is Chromium.
 fn detect(app: &Path) -> Kind {
-    if app.join("Contents/MacOS/plugin-container.app").exists() {
+    if app.join("Contents/MacOS/tandem-mcp").exists() {
+        Kind::Tandem
+    } else if app.join("Contents/MacOS/plugin-container.app").exists() {
         Kind::Gecko
     } else {
         Kind::Chromium
@@ -196,6 +241,53 @@ mod tests {
     fn unknown_names_list_the_presets() {
         let err = Browser::resolve("netscape", Path::new("/nowhere")).err();
         assert!(err.is_some_and(|e| e.to_string().contains("chrome, brave")));
+    }
+
+    #[test]
+    fn a_tandem_bundle_by_path_is_tandem() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let app = dir.path().join("old-tandem.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS"))?;
+        std::fs::write(app.join("Contents/MacOS/tandem-mcp"), "")?;
+        let browser = Browser::resolve(&app.display().to_string(), Path::new("/nowhere"))?;
+        assert_eq!(
+            (browser.kind, browser.name.as_str()),
+            (Kind::Tandem, "old-tandem")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn variants_pass_their_switches_and_never_the_shells() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut browser = Browser {
+            name: "lean".into(),
+            kind: Kind::Tandem,
+            app: "/t.app".into(),
+            version: "1".into(),
+            switches: None,
+        };
+        let urls = ["http://a.localhost:1/".to_owned()];
+        let plain = browser.launch(dir.path(), &urls, Duration::from_millis(500), None)?;
+        assert!(
+            !plain
+                .env
+                .iter()
+                .any(|e| e.starts_with("TANDEM_CHROMIUM_SWITCHES"))
+        );
+        assert!(
+            plain
+                .env
+                .contains(&"TANDEM_LAUNCH_TAB_GAP_MS=500".to_owned())
+        );
+        assert_eq!(plain.args, urls);
+        browser.switches = Some("--a --b=c".into());
+        let lean = browser.launch(dir.path(), &urls, Duration::from_millis(500), None)?;
+        assert!(
+            lean.env
+                .contains(&"TANDEM_CHROMIUM_SWITCHES=--a --b=c".to_owned())
+        );
+        Ok(())
     }
 
     #[test]

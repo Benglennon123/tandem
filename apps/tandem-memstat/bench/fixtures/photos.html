@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photos</title>
+<style>
+  body { margin: 0; background: #222; }
+  .grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+  .grid img { width: 360px; height: 240px; object-fit: cover; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script>
+  // Like a photo gallery: many large decoded images. Mostly image memory.
+  const rand = seeded(4);
+  const grid = document.getElementById('grid');
+  for (let i = 0; i < 60; i++) grid.appendChild(pictureImage(rand, 1200, 800));
+</script>
+</body>
+</html>
