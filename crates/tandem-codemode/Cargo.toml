@@ -10,7 +10,7 @@ publish.workspace = true
 
 [features]
 default = []
-# Embed V8. Off by default, like the light engine, so `cargo test --workspace` never downloads it.
+# Embed V8. Off by default, so `cargo test --workspace` never downloads it.
 v8 = ["tandem-v8/v8"]
 
 [dependencies]

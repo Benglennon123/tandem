@@ -62,5 +62,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p tandem-engine-lite --features v8 --all-targets -- -D warnings
-      - run: cargo test -p tandem-engine-lite --features v8
+      - run: cargo clippy -p tandem-codemode --features v8 --all-targets -- -D warnings
+      - run: cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
+      - run: cargo test -p tandem-codemode --features v8
+      - run: cargo test -p tandem-mcp --features code-mode

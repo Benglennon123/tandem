@@ -65,6 +65,8 @@ A major complaint on `playwright-mcp` (#889) and HN evaluations is token burn fr
 
 ## The light engine risk and priority order
 
+We later removed the light engine and went Chromium only. See [ADR 0026](adr/0026-chromium-only.md). The findings below are why.
+
 Independent benchmarks and post-mortems on layout-less engines like Lightpanda show a clear trade-off:
 
 - A layout-less V8 + DOM engine uses less memory than Chromium and loads simple pages faster.

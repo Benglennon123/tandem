@@ -190,11 +190,11 @@ To run a test build next to the human's tandem, give it its own `TANDEM_PROFILE`
 
 ### Memory
 
-tandem is a tree of processes: the browser process, which holds the chrome, the broker and the light engine, and Chromium's helpers below it. `tandem-memory` reads each one's physical footprint, the number Activity Monitor shows as Memory, and groups them by role. A megabyte is 1024 * 1024 bytes, as in Activity Monitor.
+tandem is a tree of processes: the browser process, which holds the chrome and the broker, and Chromium's helpers below it. `tandem-memory` reads each one's physical footprint, the number Activity Monitor shows as Memory, and groups them by role. A megabyte is 1024 * 1024 bytes, as in Activity Monitor.
 
 | Role | What it is |
 | --- | --- |
-| `browser` | The `tandem-shell` or `tandemd` process. |
+| `browser` | The `tandem-shell` process. |
 | `renderer` | One Chromium renderer, roughly one per site in loaded tabs. |
 | `gpu` | Chromium's GPU process. |
 | `utility` | Network, storage, audio and other Chromium services, each named. |
@@ -214,7 +214,7 @@ just mem --json > before.json    # for scripts and comparisons
 
 `--app` takes the main executable's name: `Google Chrome`, `Arc`, `Brave Browser`. Firefox and Zen run one unnamed executable for every helper, so their helpers all show as `other`. Safari's pages run in WebKit services that launchd starts, not Safari, so its tree is incomplete.
 
-The shell and `tandemd` also sample themselves once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
+The shell also samples itself once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
 
 ### Live counts
 
@@ -414,7 +414,6 @@ First readings with `just mem`, November 2026.
 | --- | --- | --- | --- |
 | Installed app, about an hour of use | 1088 MB | 11 | 5 renderers held 563 MB, the largest 318 MB. GPU 282 MB, after a peak of 1090 MB. Browser 138 MB. |
 | Dev bundle, no pages loaded | 183 MB | 4 | Browser 118 MB, GPU 25 MB, network and storage 41 MB. |
-| `tandemd`, idle | 4 MB | 1 | |
 
 The GPU peak and the browser process's 118 MB with nothing loaded are the first things to look at.
 

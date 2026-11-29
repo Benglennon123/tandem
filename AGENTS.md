@@ -18,9 +18,9 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 
 - `crates/` holds libraries. `apps/` holds binaries.
 - `crates/tandem-core`: shared plain-data types. No I/O, no async.
-- `crates/tandem-engine`: engine traits only.
-- `crates/tandem-engine-lite`, `crates/tandem-engine-cef`: engine implementations.
-- `crates/tandem-session`: cookies and storage, shared by engines.
+- `crates/tandem-engine`: engine traits only, plus a fake engine for tests behind the `fake` feature.
+- `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. See `docs/adr/0026-chromium-only.md`.
+- `crates/tandem-session`: cookies and storage, kept outside the engine.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools. Thin layer over the broker. `code/` holds the code mode API.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
@@ -37,17 +37,16 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it.
-- `apps/tandemd`: headless daemon for development and CI.
 - `apps/tandem-agentbench`: the agent benchmark. Fixture sites on 127.0.0.1, task files and checks. See `docs/benchmarks.md`.
 - `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.
 
 ## Crate boundaries
 
-- Engines never depend on the broker. The broker never depends on a concrete engine.
-- Only apps wire concrete engines into the broker.
+- The engine never depends on the broker. The broker never depends on the concrete engine.
+- Only apps wire the CEF engine into the broker. Broker and MCP tests use `tandem_engine::fake`.
 - MCP tools hold no state. Put logic in the broker and call it.
-- Cookies and storage belong in `tandem-session`, never inside an engine.
+- Cookies and storage belong in `tandem-session`, never inside the engine.
 - New shared types go in `tandem-core` only if two or more crates need them.
 - Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate.
 
@@ -65,7 +64,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Libraries: one `thiserror` enum per crate, named `<Crate>Error`. No `anyhow` in libraries.
 - Apps: `anyhow::Result` with `.context(...)` on fallible calls.
 - No `unwrap` or `expect` outside tests. Clippy enforces this.
-- An engine returns `EngineError::Unsupported` for things it cannot do. That signals escalation.
+- The engine returns `EngineError::Unsupported` for things it cannot do yet.
 
 ## Logging
 
@@ -91,13 +90,13 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 The human is almost always working on the same Mac at the same time. Work in the background and leave their screen alone.
 
 - Use the `tandem` MCP tools (`open_tab`, `navigate`, `snapshot`, `click`, `type_text`). Read pages through `snapshot`, not screenshots.
-- For development, run the headless daemon with `just run` and reach it with `just mcp`.
+- For development, run the app in the background as described below and reach it over MCP on its socket. There is no headless daemon.
 - Each checkout runs on its own profile and socket (`scripts/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
 - Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
 - `just ci` frees the `target/` of merged or idle worktrees on its own. `just clean-stale` lists them and `just clean-stale --yes` deletes them by hand. Sizes it prints count cloned files in full, so the real disk freed can be less.
 - Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
 - You may run the real app without asking, as long as it launches in the background. Launch it through Launch Services without activating (`open -g`), with `TANDEM_LAUNCH_BACKGROUND=1` and a temp profile, socket and CEF cache passed by `--env`, as `scripts/launch-test.sh` does. Reach it over MCP on that socket. Quit it with SIGTERM when you are done, never by killing it. Its window still shows in front of the human's work while it runs, so keep each run short.
-- Never launch the app in a way that takes focus. That means no `just shell`, no `just chrome` and no plain `open`. Do not call `escalate`, which opens a visible tab, unless the human said yes.
+- Never launch the app in a way that takes focus. That means no `just shell`, no `just chrome` and no plain `open`.
 - `just launch-test` times and checks launches this way. Measure launch with it, not with a script of your own. See `docs/performance.md`.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs, plus a background run when the change needs the real app. When something needs a human eye, such as a look or a feel, build it and ask the human to check, listing exactly what to look at.
 - To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
@@ -118,7 +117,7 @@ cargo test --workspace
 
 For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
-If you touched `tandem-engine-lite/src/js`, `tandem-codemode`, `tandem-v8` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
+If you touched `tandem-codemode`, `tandem-v8` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
 ## Docs
 

@@ -11,7 +11,6 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use tandem_broker::Broker;
 use tandem_engine_cef::CefEngine;
-use tandem_engine_lite::LiteEngine;
 use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
@@ -88,11 +87,7 @@ fn serve(
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker = Arc::new(
-            Broker::new(Arc::clone(&sessions))
-                .with_backend(Arc::new(LiteEngine::new(sessions)))
-                .with_backend(Arc::new(cef)),
-        );
+        let broker = Arc::new(Broker::new(sessions).with_backend(Arc::new(cef)));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await

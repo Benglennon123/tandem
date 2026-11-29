@@ -28,17 +28,6 @@ pub enum BrokerError {
     /// The requested engine is not registered.
     #[error("no {0:?} engine registered")]
     NoBackend(EngineKind),
-    /// The light engine cannot do this, and there is no CEF engine to escalate to.
-    #[error(
-        "tab {tab} needs the CEF engine, but no CEF engine is registered in this process \
-         (light engine said: {source})"
-    )]
-    CannotEscalate {
-        /// Tab in question.
-        tab: TabId,
-        /// The light engine's refusal.
-        source: Box<EngineError>,
-    },
     /// The engine failed.
     #[error(transparent)]
     Engine(#[from] EngineError),
@@ -46,12 +35,11 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 9] = [
+    pub const CODES: [&'static str; 8] = [
         "unknown_tab",
         "not_owner",
         "paused",
         "no_backend",
-        "cannot_escalate",
         "engine_unsupported",
         "engine_navigation",
         "engine_script",
@@ -67,7 +55,6 @@ impl BrokerError {
             Self::NotOwner { .. } => "not_owner",
             Self::Paused { .. } => "paused",
             Self::NoBackend(_) => "no_backend",
-            Self::CannotEscalate { .. } => "cannot_escalate",
             Self::Engine(EngineError::Unsupported { .. }) => "engine_unsupported",
             Self::Engine(EngineError::Navigation { .. }) => "engine_navigation",
             Self::Engine(EngineError::Script(_)) => "engine_script",
@@ -92,12 +79,8 @@ mod tests {
             },
             BrokerError::Paused { tab },
             BrokerError::NoBackend(EngineKind::Cef),
-            BrokerError::CannotEscalate {
-                tab,
-                source: Box::new(EngineError::Closed),
-            },
             BrokerError::Engine(EngineError::Unsupported {
-                engine: EngineKind::Lite,
+                engine: EngineKind::Cef,
                 what: "x".into(),
             }),
             BrokerError::Engine(EngineError::Script("x".into())),
