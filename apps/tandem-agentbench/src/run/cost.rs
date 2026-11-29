@@ -94,6 +94,46 @@ impl CostSplit {
     }
 }
 
+/// What one more token of each kind cost on a run, in USD: its cost split over its
+/// usage. A cache write blends the two lifetimes as the run used them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Rates {
+    /// Per token written to the cache.
+    pub cache_write: f64,
+    /// Per token read from the cache.
+    pub cache_read: f64,
+    /// Per output token.
+    pub output: f64,
+}
+
+impl Rates {
+    /// The rates a run paid. A kind the run never used costs 0.
+    pub fn of(usage: &Usage, split: &CostSplit) -> Self {
+        let per = |usd: f64, tokens: u64| {
+            if tokens == 0 {
+                0.0
+            } else {
+                usd / tokens as f64
+            }
+        };
+        Self {
+            cache_write: per(split.cache_write, usage.cache_write),
+            cache_read: per(split.cache_read, usage.cache_read),
+            output: per(split.output, usage.output),
+        }
+    }
+
+    /// What `tokens` of new context cost when first sent in turn `sent` of `turns`: one
+    /// cache write, then a cache read on every later turn. 0 when never sent.
+    pub fn context(&self, tokens: u64, sent: usize, turns: usize) -> f64 {
+        if sent >= turns {
+            return 0.0;
+        }
+        let later = (turns - 1 - sent) as f64;
+        tokens as f64 * (self.cache_write + self.cache_read * later)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,6 +151,31 @@ mod tests {
         let split = CostSplit::of(&usage, "claude-opus-5-5").unwrap_or_default();
         assert!((split.total() - 0.090_443_6).abs() < 1e-9);
         assert!(split.cache_write > split.cache_read);
+    }
+
+    #[test]
+    fn rates_price_new_context_once_then_per_read() {
+        let usage = Usage {
+            cache_read: 1000,
+            cache_write: 100,
+            output: 10,
+            ..Usage::default()
+        };
+        let split = CostSplit {
+            cache_read: 0.2,
+            cache_write: 0.8,
+            output: 0.2,
+            ..CostSplit::default()
+        };
+        let r = Rates::of(&usage, &split);
+        assert_eq!(
+            (r.cache_read, r.cache_write, r.output),
+            (0.0002, 0.008, 0.02)
+        );
+        // Written in turn 1 of 4, read in turns 2 and 3.
+        assert!((r.context(10, 1, 4) - 10.0 * (0.008 + 2.0 * 0.0002)).abs() < 1e-12);
+        assert_eq!(r.context(10, 4, 4), 0.0);
+        assert_eq!(Rates::of(&Usage::default(), &split).output, 0.0);
     }
 
     #[test]
