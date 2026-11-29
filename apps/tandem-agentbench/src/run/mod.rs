@@ -226,7 +226,7 @@ impl Attempt<'_> {
             if phase.recipes() {
                 env.push((tandem_recipes::FLAG.to_owned(), "1".to_owned()));
             }
-            Some(App::launch(&self.suite.app, &env, recipes)?)
+            Some(App::launch(&self.suite.app, &env, recipes).await?)
         } else {
             None
         };
@@ -272,7 +272,7 @@ impl Attempt<'_> {
         }
         if let Some(app) = app {
             let log = dir.join(analyse::APP_LOG);
-            if let Err(err) = app.quit(Some(&log)) {
+            if let Err(err) = app.shutdown(Some(&log)).await {
                 out.failures.push(err.to_string());
             }
         }
