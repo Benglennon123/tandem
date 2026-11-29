@@ -29,6 +29,12 @@ pub struct TaskRun {
     pub harness: String,
     /// Which repeat this is, from 1.
     pub attempt: u32,
+    /// `first` or `replay` in a replay pair. None for a plain run.
+    pub phase: Option<String>,
+    /// Recipes the run left saved, in a first run.
+    pub recipes_saved: usize,
+    /// Whether a `run_recipe` call returned without an error.
+    pub recipe_ran: bool,
     /// The fixture server's run ID.
     pub run: String,
     /// Whether every check passed.
@@ -142,6 +148,16 @@ impl TokenSummary {
     }
 }
 
+impl TaskRun {
+    /// The group it is summed in: the harness, plus the phase of a replay pair.
+    pub fn group(&self) -> String {
+        match &self.phase {
+            Some(phase) => format!("{}/{phase}", self.harness),
+            None => self.harness.clone(),
+        }
+    }
+}
+
 /// Pass rate and medians for a group of runs.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Summary {
@@ -244,7 +260,7 @@ pub struct Results {
     pub base_context: Option<u64>,
     /// Every task run, in order.
     pub runs: Vec<TaskRun>,
-    /// Per harness.
+    /// Per harness, with `/first` or `/replay` for the runs of replay pairs.
     pub by_harness: BTreeMap<String, Summary>,
     /// Per harness, then per tag.
     pub by_tag: BTreeMap<String, BTreeMap<String, Summary>>,
@@ -255,10 +271,10 @@ impl Results {
     pub fn summarise(&mut self) {
         self.by_harness.clear();
         self.by_tag.clear();
-        let harnesses: std::collections::BTreeSet<&str> =
-            self.runs.iter().map(|r| r.harness.as_str()).collect();
+        let harnesses: std::collections::BTreeSet<String> =
+            self.runs.iter().map(TaskRun::group).collect();
         for harness in harnesses {
-            let mine: Vec<&TaskRun> = self.runs.iter().filter(|r| r.harness == harness).collect();
+            let mine: Vec<&TaskRun> = self.runs.iter().filter(|r| r.group() == harness).collect();
             self.by_harness
                 .insert(harness.to_owned(), Summary::of(mine.iter().copied()));
             let mut tags: Vec<&str> = mine
@@ -356,6 +372,13 @@ mod tests {
         assert_eq!(results.by_harness["playwright"].passed, 1);
         assert_eq!(results.by_harness["tandem"].passed, 0);
         assert_eq!(results.by_tag["playwright"]["forms"].runs, 1);
+
+        let mut replay = run("tandem", &["forms"], true, 5);
+        replay.phase = Some("replay".to_owned());
+        results.runs.push(replay);
+        results.summarise();
+        assert_eq!(results.by_harness["tandem/replay"].median_tokens, 5);
+        assert_eq!(results.by_harness["tandem"].runs, 1);
     }
 
     #[test]

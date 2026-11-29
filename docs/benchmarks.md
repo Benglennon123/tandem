@@ -190,6 +190,25 @@ Each summary has a `tokens` block: medians of each figure, and the cost split su
 
 Results files carry `schema: 2`. Schema 1 files have no `schema` field and none of these figures. Every schema 1 field kept its name and meaning.
 
+## Replay
+
+`--replay` measures [recipes](adr/0029-recipes-replay-a-task-without-the-model.md): what a repeat of a task costs once tandem has seen it work. Each tandem attempt becomes a pair on recipes turned on (`TANDEM_RECIPES=1`):
+
+1. **First run.** The task as usual. The prompt adds `run::replay::NOTE`: run a recipe that fits, else do the whole task in one `execute` call that reads its inputs from `params`, and save it.
+2. **The human approves.** The runner copies the profile's recipes out and approves them all, as the human would.
+3. **Replay run.** A fresh run, on a new app whose profile starts with those recipes, and the same note. A task's `[replay]` table gives it a new goal and checks, so a recipe that ignores its inputs fails.
+
+```toml
+[replay]
+goal = """Mark every Pending order from the customer Hana Kim as Shipped."""
+
+[replay.check]
+kind = "server"
+expect = { forms = { order-4137 = { status = "shipped" } } }
+```
+
+Each run records `phase`, `recipes_saved` and `recipe_ran`. The summary groups them as `tandem/first` and `tandem/replay`. Other harnesses run once, as usual. `chore-bulk`, `form-wizard` and `work-form` have replay inputs.
+
 ## Driver and models
 
 The runner does not hold its own agent loop. It drives Claude Code headless (`claude -p --output-format stream-json`) with one MCP config per harness under test. The loop is then the same for every harness, and the stream gives tokens and tool calls.
@@ -234,7 +253,7 @@ To compare two builds, run both on the same tasks and compare the files.
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright`, `--task nav-links`, `--tag forms`, `--runs 1` and `--model claude-opus-5-5`. Each tandem run shows a window for a few seconds.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds.
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 

@@ -157,6 +157,73 @@ fn frames_are_inlined_with_their_own_refs() {
     assert_eq!((&located.frame, located.backend), (child, 1045));
 }
 
+/// A tree of `(nodeId, role, name, children)`, with `backendDOMNodeId` the node ID.
+fn tree(nodes: &[(&str, &str, &str, &[&str])]) -> Vec<Value> {
+    let mut out: Vec<Value> = nodes
+        .iter()
+        .map(|(id, role, name, kids)| {
+            serde_json::json!({
+                "nodeId": id, "backendDOMNodeId": id.parse::<i64>().unwrap(),
+                "role": { "value": role }, "name": { "value": name }, "childIds": kids,
+            })
+        })
+        .collect();
+    for (i, n) in out.iter_mut().enumerate().skip(1) {
+        let parent = nodes
+            .iter()
+            .find(|(_, _, _, kids)| kids.contains(&nodes[i].0))
+            .map_or("1", |p| p.0);
+        n["parentId"] = parent.into();
+    }
+    out
+}
+
+#[test]
+fn out_of_process_frames_are_inlined_and_keep_their_session() {
+    // The cross-site frame's renderer numbers its nodes on its own, so its nested
+    // `iframe` has the same ID as the page's. Each must find only its own frame.
+    let main = tree(&[
+        ("1", "RootWebArea", "Returns", &["7"]),
+        ("7", "Iframe", "Return request", &[]),
+    ]);
+    let partner = tree(&[
+        ("1", "RootWebArea", "Return request", &["5", "7"]),
+        ("5", "textbox", "Order number", &[]),
+        ("7", "Iframe", "Ads", &[]),
+    ]);
+    let raw = RawPage {
+        url: "http://a.test/".into(),
+        frames: vec![
+            RawFrame {
+                id: "main".into(),
+                nodes: main,
+                ..RawFrame::default()
+            },
+            RawFrame {
+                id: "partner".into(),
+                owner: Some(7),
+                session: Some("S1".into()),
+                owner_session: None,
+                nodes: partner,
+                ..RawFrame::default()
+            },
+        ],
+    };
+    let mut refs = Refs::default();
+    let read = read(&raw, &mut refs);
+    let snapshot = read.snapshot(&refs, &SnapshotOptions::default()).unwrap();
+    assert_eq!(
+        snapshot.text,
+        "- iframe \"Return request\" [ref=e7]:\n  \
+           - textbox \"Order number\" [ref=f1e5]\n"
+    );
+    let located = refs.locate(&read.entries, &"f1e5".into()).unwrap();
+    assert_eq!(located.frame, "partner");
+    assert_eq!(located.session.as_deref(), Some("S1"));
+    let page = refs.locate(&read.entries, &"e7".into()).unwrap();
+    assert_eq!(page.session, None);
+}
+
 #[test]
 fn shadow_dom_reads_like_the_rest_of_the_page() {
     let (snapshot, _, _) = snap("ui-shadow", &SnapshotOptions::default());
@@ -219,6 +286,7 @@ fn hidden_subtrees_and_hidden_inputs_are_left_out() {
             owner: None,
             nodes,
             draggable: Vec::new(),
+            ..RawFrame::default()
         }],
     };
     let mut refs = Refs::default();
@@ -270,6 +338,7 @@ fn draggable_elements_get_a_ref_named_by_their_text() {
             owner: None,
             nodes,
             draggable: vec![2],
+            ..RawFrame::default()
         }],
     };
     let mut refs = Refs::default();

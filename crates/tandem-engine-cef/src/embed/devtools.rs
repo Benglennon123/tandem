@@ -7,6 +7,10 @@
 //! (see [`release`]). Everything is keyed by CEF browser ID, and forgotten when the
 //! browser closes, which fails any call still waiting.
 //!
+//! A page's cross-site frames run in their own processes. Once auto-attach is on,
+//! each attaches as a child session on the same observer, and [`crate::targets`]
+//! keeps track of them. A [`DevTools`] for a frame sends its calls to that session.
+//!
 //! Only this crate sees protocol JSON. The wire format is in [`crate::cdp`].
 
 use std::collections::HashMap;
@@ -21,6 +25,7 @@ use tokio::sync::{broadcast, oneshot};
 
 use super::{BrowserHandle, post_to_ui};
 use crate::cdp::{self, Incoming};
+use crate::targets::{self, FrameTarget, Targets};
 
 pub(crate) use crate::cdp::Event;
 
@@ -36,6 +41,8 @@ struct Session {
     _registration: Registration,
     pending: HashMap<i32, oneshot::Sender<Result<Value, String>>>,
     events: broadcast::Sender<Event>,
+    /// The page's out-of-process frames.
+    targets: Targets,
 }
 
 /// Every page with an observer, by browser ID.
@@ -48,11 +55,14 @@ fn sessions() -> MutexGuard<'static, HashMap<i32, Session>> {
     SESSIONS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// DevTools for one page. Cheap to clone. Any thread may call it.
+/// DevTools for one page, or for one of its out-of-process frames. Cheap to clone.
+/// Any thread may call it.
 #[derive(Debug, Clone)]
 pub(crate) struct DevTools {
     browser: BrowserHandle,
     id: i32,
+    /// The frame's child session. `None` for the page.
+    session: Option<String>,
 }
 
 impl DevTools {
@@ -74,6 +84,7 @@ impl DevTools {
                         _registration: registration,
                         pending: HashMap::new(),
                         events: broadcast::channel(EVENT_BACKLOG).0,
+                        targets: Targets::default(),
                     },
                 );
                 tracing::debug!(browser = id, "devtools attached");
@@ -81,22 +92,39 @@ impl DevTools {
             })
             .await?
             .ok_or(EngineError::Closed)?;
-        Ok(Self { browser, id })
+        Ok(Self {
+            browser,
+            id,
+            session: None,
+        })
     }
 
-    /// Calls `method` on the page and waits for its result.
+    /// The same page's DevTools, aimed at a frame's child session, or at the page for
+    /// `None`.
+    pub(crate) fn at(&self, session: Option<String>) -> Self {
+        Self {
+            session,
+            ..self.clone()
+        }
+    }
+
+    /// The child session this calls, if it is a frame's.
+    pub(crate) fn session(&self) -> Option<&str> {
+        self.session.as_deref()
+    }
+
+    /// The page's out-of-process frames attached so far, parents first.
+    pub(crate) fn frames(&self) -> Vec<FrameTarget> {
+        sessions()
+            .get(&self.id)
+            .map(|s| s.targets.all())
+            .unwrap_or_default()
+    }
+
+    /// Calls `method` and waits for its result. Input goes to the page, anything else
+    /// to this frame's session (see [`cdp::session_for`]).
     pub(crate) async fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
-        self.call_in(None, method, params).await
-    }
-
-    /// Calls `method` on an attached target, such as an out-of-process frame, or on
-    /// the page for `None`.
-    pub(crate) async fn call_in(
-        &self,
-        session: Option<&str>,
-        method: &str,
-        params: Value,
-    ) -> Result<Value, EngineError> {
+        let session = cdp::session_for(method, self.session.as_deref());
         let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         sessions()
@@ -156,6 +184,26 @@ const RELEASE: &[(&str, &str)] = &[
     ("Page.disable", "null"),
 ];
 
+/// Turns off auto-attach and detaches the page's frame sessions, children first, so
+/// their domains go with them. Runs on the UI thread with the page's host.
+fn detach_frames(id: i32, host: &BrowserHost) {
+    let children = sessions()
+        .get(&id)
+        .map(|s| s.targets.sessions())
+        .unwrap_or_default();
+    let mut calls = vec![("Target.setAutoAttach", targets::auto_attach(false))];
+    calls.extend(children.into_iter().map(|s| {
+        (
+            "Target.detachFromTarget",
+            serde_json::json!({ "sessionId": s }),
+        )
+    }));
+    for (method, params) in calls {
+        let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        host.send_dev_tools_message(Some(&cdp::encode(call, method, params, None)));
+    }
+}
+
 /// Gives a page an agent took back to the human: it names no agent any more, and
 /// what the agent turned on is turned off before its observer goes. Safe from any
 /// thread. The replies are not awaited.
@@ -166,6 +214,7 @@ pub(crate) fn release(browser: &BrowserHandle) {
         slot.run(|live| {
             let id = live.id();
             if let Some(host) = live.browser.host() {
+                detach_frames(id, &host);
                 for (method, params) in RELEASE {
                     let params = serde_json::from_str(params).unwrap_or(Value::Null);
                     let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -202,6 +251,7 @@ fn deliver(browser: i32, message: &[u8]) {
             }
         }
         Incoming::Event(event) => {
+            session.targets.apply(&event);
             // No subscribers is fine: nobody is waiting for this kind of event.
             let _ = session.events.send(event);
         }
