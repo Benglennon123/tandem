@@ -162,6 +162,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | `ease-in` | 0.3, 0.0, 0.8, 0.15 | Leaving: the sidebar hiding or collapsing, the traffic lights with it |
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
+- Page fullscreen grows the page out of its sheet as the window grows to the screen, over `layout` (380 ms) with `ease-out`. Leaving shrinks it back over `layout` (240 ms) with `ease-in`. It never slides to a new Space. Inside a native fullscreen window, and with Reduce Motion, it dips out and back in over `fast` twice.
 
 ## Tabs in the sidebar
 

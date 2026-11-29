@@ -7,6 +7,7 @@ impl State {
     pub(super) fn handle(&mut self, source: Source, event: ViewEvent) -> bool {
         match (source, event) {
             (Source::Root, ViewEvent::Resized) => {
+                self.follow_fullscreen();
                 self.render(0.0);
                 true
             }

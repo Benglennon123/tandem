@@ -91,16 +91,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         | NSWindowStyleMask::Resizable
         | NSWindowStyleMask::FullSizeContentView;
     let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1280.0, 820.0));
-    // SAFETY: standard window initializer with valid arguments.
-    let window = unsafe {
-        NSWindow::initWithContentRect_styleMask_backing_defer(
-            NSWindow::alloc(mtm),
-            frame,
-            style,
-            NSBackingStoreType::Buffered,
-            false,
-        )
-    };
+    let window = crate::mac::views::BrowserWindow::create(mtm, frame, style);
     // SAFETY: we keep our own strong reference, so AppKit must not release it on close.
     unsafe { window.setReleasedWhenClosed(false) };
     window.setTitle(&NSString::from_str("tandem"));
