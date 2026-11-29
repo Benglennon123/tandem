@@ -8,6 +8,7 @@
 pub mod app;
 pub mod driver;
 pub mod harness;
+pub mod report;
 pub mod results;
 pub mod transcript;
 
@@ -181,6 +182,7 @@ impl Attempt<'_> {
             app: self.suite.app.clone(),
             socket: app.as_ref().map(App::socket),
             scratch,
+            files: self.state.files.clone(),
         };
         let mcp_config = dir.join("mcp.json");
         write(&mcp_config, &harness.mcp_config(&env))?;
