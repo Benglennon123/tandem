@@ -101,7 +101,8 @@ spec = {
     "title": "tandem",
     "icon": icon,
     "background": background,
-    "format": "UDZO",
+    # LZMA. A quarter smaller than zlib's UDZO, and every macOS we support opens it.
+    "format": "ULMO",
     "filesystem": "HFS+",
     "icon-size": 128,
     "text-size": 13,
