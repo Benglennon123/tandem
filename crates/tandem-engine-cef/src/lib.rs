@@ -35,6 +35,7 @@ mod cdp;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 pub mod download;
+pub(crate) mod drm;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
 pub(crate) mod favicon;

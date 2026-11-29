@@ -58,6 +58,7 @@ wrap_client! {
             Some(EmbedLoadHandler::new(
                 self.events.clone(),
                 self.favicon.clone(),
+                self.audible.clone(),
             ))
         }
         // An agent's tab keeps its dialogs for the agent. The human's tabs show them.

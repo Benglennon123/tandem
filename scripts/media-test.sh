@@ -93,4 +93,12 @@ if ! curl -sf "http://127.0.0.1:$port/json/version" >/dev/null 2>&1; then
   exit 2
 fi
 
+# Widevine reads a Verified Media Path signature from a .sig file next to the
+# framework. Without one, license servers see the app as unverified, and some
+# refuse it. See docs/media.md.
+if [[ -n "$(find "$app/Contents/Frameworks" -maxdepth 4 -name '*.sig' 2>/dev/null)" ]]; then
+  echo "widevine vmp signature: present"
+else
+  echo "widevine vmp signature: none, so some DRM licenses may be refused"
+fi
 node "$here/media-test/run.mjs" --port "$port" ${pass[@]+"${pass[@]}"}
