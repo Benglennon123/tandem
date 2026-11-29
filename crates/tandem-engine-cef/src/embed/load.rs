@@ -1,6 +1,42 @@
-//! Load handler: loading state and history.
+//! Load handler: loading state and history, and how long each load takes.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::Instant;
 
 use super::*;
+use crate::load_timing::LoadClock;
+
+thread_local! {
+    /// Each browser's load clock, by browser ID. UI thread only.
+    static CLOCKS: RefCell<HashMap<i32, LoadClock>> = RefCell::new(HashMap::new());
+}
+
+fn clock<R>(id: i32, f: impl FnOnce(&mut LoadClock) -> R) -> R {
+    CLOCKS.with(|c| f(c.borrow_mut().entry(id).or_default()))
+}
+
+/// Forgets a closed browser's load clock.
+pub(super) fn forget(id: i32) {
+    CLOCKS.with(|c| c.borrow_mut().remove(&id));
+}
+
+/// Logs a finished load under `tandem::perf` as `what=page load`.
+fn ended(id: i32) {
+    let Some(time) = clock(id, |c| c.ended(Instant::now())) else {
+        return;
+    };
+    let us = |d: std::time::Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
+    let commit_us = time.commit.map(us);
+    tracing::debug!(
+        target: "tandem::perf",
+        what = "page load",
+        browser = id,
+        commit_us,
+        elapsed_us = us(time.done),
+        "timed"
+    );
+}
 
 wrap_load_handler! {
     pub(super) struct EmbedLoadHandler {
@@ -53,6 +89,7 @@ wrap_load_handler! {
             // Any committed document, error pages too, has a live renderer to ping.
             if let Some(browser) = browser {
                 hang::committed(browser.identifier());
+                clock(browser.identifier(), |c| c.committed(Instant::now()));
             }
             // After a failed load Chromium commits its own error page. It is not a
             // new page, so the app keeps showing why the load failed.
@@ -87,11 +124,19 @@ wrap_load_handler! {
 
         fn on_loading_state_change(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             is_loading: i32,
             can_go_back: i32,
             can_go_forward: i32,
         ) {
+            if let Some(browser) = browser {
+                let id = browser.identifier();
+                if is_loading != 0 {
+                    clock(id, |c| c.started(Instant::now()));
+                } else {
+                    ended(id);
+                }
+            }
             (self.events)(PageEvent::Loading {
                 loading: is_loading != 0,
                 can_go_back: can_go_back != 0,
