@@ -99,6 +99,10 @@ impl AgentPage {
                 }
             }
         }
+        if let Some(top) = wheel::rest_of_the_way(to, now) {
+            // The turns ran out on a long box. Top and bottom still mean the end.
+            now = scroller(&devtools, object.as_deref(), Some(top)).await?;
+        }
         let after = now;
         self.settled(watch).await?;
         let place = if after.scrollable() {
