@@ -12,7 +12,10 @@
 use std::collections::VecDeque;
 
 use super::geometry::Point;
-use super::mouse::{Button, MouseEvent};
+use serde_json::{Value, json};
+use tandem_core::action::MouseButton;
+
+use super::mouse::{MouseEvent, button_mask};
 
 /// Moves from source to target after the first nudge. Enough for pages that track the
 /// pointer to see it travel.
@@ -44,6 +47,17 @@ impl DragKind {
     }
 }
 
+/// The `Input.dispatchDragEvent` parameters for a drag event at `at`, with the drag
+/// data from `Input.dragIntercepted`.
+pub(crate) fn drag_params(kind: DragKind, at: Point, data: &Value) -> Value {
+    json!({ "type": kind.cdp_name(), "x": at.x, "y": at.y, "data": data, "modifiers": 0 })
+}
+
+/// The drag data in an `Input.dragIntercepted` event.
+pub(crate) fn intercepted_data(method: &str, params: &Value) -> Option<Value> {
+    (method == "Input.dragIntercepted").then(|| params.get("data").cloned())?
+}
+
 /// One thing for the driver to send.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum DragStep {
@@ -67,8 +81,8 @@ pub(crate) struct Drag {
 impl Drag {
     /// Plans a drag from `from` to `to`.
     pub(crate) fn new(from: Point, to: Point) -> Drag {
-        let left = Button::Left;
-        let held = left.mask();
+        let left = MouseButton::Left;
+        let held = button_mask(left);
         let mut steps = VecDeque::new();
         steps.push_back(DragStep::Intercept(true));
         steps.push_back(DragStep::Mouse(MouseEvent::moved(from, 0, 0)));
@@ -109,7 +123,7 @@ impl Drag {
         for kind in [DragKind::Enter, DragKind::Over, DragKind::Drop] {
             self.steps.push_back(DragStep::Drag(kind, to));
         }
-        let up = MouseEvent::released(to, Button::Left, 1, 0);
+        let up = MouseEvent::released(to, MouseButton::Left, 1, 0);
         self.steps.push_back(DragStep::Mouse(up));
         self.steps.push_back(DragStep::Intercept(false));
     }
@@ -127,7 +141,7 @@ fn nudge(from: Point, to: Point) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pointer::mouse::MouseKind;
+    use crate::agent::pointer::mouse::MouseKind;
 
     const FROM: Point = Point { x: 0.0, y: 0.0 };
     const TO: Point = Point { x: 100.0, y: 0.0 };
@@ -183,6 +197,18 @@ mod tests {
         assert_eq!(nudge(FROM, near), near);
         let far = Point { x: 0.0, y: 80.0 };
         assert_eq!(nudge(FROM, far), Point { x: 0.0, y: 8.0 });
+    }
+
+    #[test]
+    fn drag_events_carry_the_intercepted_data() {
+        let event = json!({ "data": { "items": [], "dragOperationsMask": 1 } });
+        let data = intercepted_data("Input.dragIntercepted", &event).unwrap();
+        assert_eq!(intercepted_data("Input.other", &event), None);
+        assert_eq!(intercepted_data("Input.dragIntercepted", &json!({})), None);
+        let params = drag_params(DragKind::Drop, TO, &data);
+        assert_eq!(params["type"], "drop");
+        assert_eq!(params["x"], 100.0);
+        assert_eq!(params["data"]["dragOperationsMask"], 1);
     }
 
     #[test]

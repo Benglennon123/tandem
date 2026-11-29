@@ -78,6 +78,9 @@ async fn agent_can_open_tab_and_snapshot() {
         "snapshot",
         "request_human",
         "click",
+        "hover",
+        "drag",
+        "scroll",
         "type_text",
         "hand_back",
     ] {

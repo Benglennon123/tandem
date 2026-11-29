@@ -16,6 +16,9 @@ pub const OPS: &[&str] = &[
     "navigate",
     "snapshot",
     "click",
+    "hover",
+    "drag",
+    "scroll",
     "typeText",
     "requestHuman",
     "handBack",
@@ -112,6 +115,13 @@ pub async fn dispatch(
             Ok(json!({ "nodes": snapshot.nodes, "truncated": snapshot.truncated }))
         }
         "click" => act(action(op, "click", json!({ "ref": node()? }), args, 2)?).await,
+        "hover" => act(action(op, "hover", json!({ "ref": node()? }), args, 2)?).await,
+        "drag" => {
+            let to = arg::<String>(op, args, 2, "to")?;
+            let fields = json!({ "from": node()?, "to": to });
+            act(action(op, "drag", fields, args, 3)?).await
+        }
+        "scroll" => act(action(op, "scroll", json!({}), args, 1)?).await,
         "typeText" => {
             let text = arg::<String>(op, args, 2, "text")?;
             let fields = json!({ "ref": node()?, "text": text });
@@ -166,6 +176,13 @@ mod tests {
         assert!(matches!(click, Action::Click { count: 2, .. }), "{click:?}");
         let err = action("click", "click", json!({}), &[], 2).unwrap_err();
         assert!(err.starts_with("click: bad arguments: "), "{err}");
+        let args = [json!("tab"), json!({ "to": "bottom", "ref": "e9" })];
+        let scroll = action("scroll", "scroll", json!({}), &args, 1).unwrap();
+        assert!(
+            matches!(scroll, Action::Scroll { pages: None, .. }),
+            "{scroll:?}"
+        );
+        assert!(action("scroll", "scroll", json!({}), &[json!("tab")], 1).is_err());
         assert_eq!(
             navigation("navigate", &json!({ "to": "back" })),
             Ok(Action::Back)

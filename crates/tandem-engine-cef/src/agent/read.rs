@@ -10,9 +10,42 @@ use tandem_engine::EngineError;
 use super::page::AgentPage;
 use super::snapshot::refs::Located;
 use super::snapshot::{self, RawFrame, RawPage, Read, diff};
+use crate::embed::devtools::DevTools;
 
 /// Where raw trees are logged at trace level, to capture test fixtures.
 const RAW_TARGET: &str = "tandem::ax_raw";
+
+/// The main frame's `draggable` elements, by `backendDOMNodeId`. Empty if they cannot
+/// be read: a snapshot without them only lacks refs for drag sources.
+async fn draggable(devtools: &DevTools) -> Vec<i64> {
+    let list = json!({ "expression": snapshot::DRAGGABLE_EXPR, "returnByValue": false });
+    let Ok(reply) = devtools.call("Runtime.evaluate", list).await else {
+        return Vec::new();
+    };
+    let Some(array) = reply.pointer("/result/objectId").and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    let props = json!({ "objectId": array, "ownProperties": true });
+    let elements = devtools.call("Runtime.getProperties", props).await;
+    let mut out = Vec::new();
+    for object in elements
+        .as_ref()
+        .map(snapshot::element_objects)
+        .unwrap_or_default()
+    {
+        let node = devtools
+            .call("DOM.describeNode", json!({ "objectId": object }))
+            .await;
+        out.extend(
+            node.ok()
+                .and_then(|n| n.pointer("/node/backendNodeId")?.as_i64()),
+        );
+    }
+    let _ = devtools
+        .call("Runtime.releaseObject", json!({ "objectId": array }))
+        .await;
+    out
+}
 
 impl AgentPage {
     /// Every frame's raw tree.
@@ -55,7 +88,17 @@ impl AgentPage {
                 }
                 Err(error) => return Err(error),
             };
-            raw.frames.push(RawFrame { id, owner, nodes });
+            let draggable = if child {
+                Vec::new()
+            } else {
+                draggable(&devtools).await
+            };
+            raw.frames.push(RawFrame {
+                id,
+                owner,
+                nodes,
+                draggable,
+            });
         }
         if tracing::enabled!(target: RAW_TARGET, tracing::Level::TRACE) {
             let json = serde_json::to_string(&raw).unwrap_or_default();
@@ -107,7 +150,6 @@ impl AgentPage {
 
     /// Where a ref points now, for actions. A gone node fails with `StaleRef`, or
     /// moves to the one node with its role and name, with a note that says so.
-    #[allow(dead_code)] // The pointer and form actions are its callers.
     pub(crate) async fn locate(&mut self, node_ref: &NodeRef) -> Result<Located, EngineError> {
         let read = self.read().await?;
         self.refs.locate(&read.entries, node_ref)
