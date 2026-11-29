@@ -129,6 +129,13 @@ pub(crate) fn next_turn(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
     (turn.abs() >= 1.0).then_some(turn)
 }
 
+/// Whether a wheel turn of `turn` pixels from `before` has landed in full at `now`.
+/// Most turns land in one frame, so the scroll moves on at once instead of waiting
+/// to see the box hold still.
+pub(crate) fn landed(before: ScrollMetrics, turn: f64, now: ScrollMetrics) -> bool {
+    (now.top - (before.top + turn)).abs() < 1.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,5 +258,14 @@ mod tests {
             ..MID
         };
         assert_eq!(at.percent(), 74.41);
+    }
+
+    #[test]
+    fn a_turn_has_landed_once_the_box_reaches_it() {
+        let after = |top| ScrollMetrics { top, ..MID };
+        assert!(landed(MID, 900.0, after(1400.0)));
+        assert!(landed(MID, -500.0, after(0.5)));
+        assert!(!landed(MID, 900.0, after(500.0)));
+        assert!(!landed(MID, 900.0, after(1100.0)));
     }
 }
