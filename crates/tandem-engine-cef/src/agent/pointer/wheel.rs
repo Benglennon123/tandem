@@ -3,7 +3,8 @@
 //! A scroll is mouse wheel turns over a node's box, or over the page, one at a time.
 //! Each turn moves at most one viewport, so pages that load more on scroll, or unlock a
 //! button at the end, see the scroll events they expect. A page is 90 percent of the visible
-//! height, so one line stays in view between pages. A `percent` scroll jumps instead.
+//! height, so one line stays in view between pages. A `percent` scroll jumps instead, and
+//! `top` or `bottom` jumps the rest of the way when the turns run out.
 
 use serde_json::Value;
 use tandem_core::action::ScrollTo;
@@ -88,6 +89,18 @@ pub(crate) fn turn_count(to: ScrollTo, pages: Option<u32>) -> u32 {
         ScrollTo::Top | ScrollTo::Bottom => MAX_PAGES,
         ScrollTo::IntoView | ScrollTo::Percent => 0,
     }
+}
+
+/// Where `top` and `bottom` jump once their wheel turns run out short of the end, as
+/// on a list longer than [`MAX_PAGES`] views. `None` when the box is at that end, or
+/// for any other scroll.
+pub(crate) fn rest_of_the_way(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
+    let end = match to {
+        ScrollTo::Top => 0.0,
+        ScrollTo::Bottom => m.range(),
+        _ => return None,
+    };
+    ((end - m.top).abs() >= 1.0).then_some(end)
 }
 
 /// The `scrollTop` that is `percent` of the way down the box, held between 0 and 100.
@@ -189,6 +202,15 @@ mod tests {
         assert_eq!(turn_count(ScrollTo::Bottom, Some(1)), MAX_PAGES);
         assert_eq!(turn_count(ScrollTo::IntoView, None), 0);
         assert_eq!(turn_count(ScrollTo::Percent, Some(5)), 0);
+    }
+
+    #[test]
+    fn top_and_bottom_finish_what_the_turns_left() {
+        assert_eq!(rest_of_the_way(ScrollTo::Bottom, MID), Some(2000.0));
+        assert_eq!(rest_of_the_way(ScrollTo::Top, MID), Some(0.0));
+        let end = ScrollMetrics { top: 2000.0, ..MID };
+        assert_eq!(rest_of_the_way(ScrollTo::Bottom, end), None);
+        assert_eq!(rest_of_the_way(ScrollTo::Down, MID), None);
     }
 
     #[test]
