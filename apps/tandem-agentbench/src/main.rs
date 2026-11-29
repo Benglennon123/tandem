@@ -65,6 +65,10 @@ enum Command {
         /// Task directory. Defaults to the crate's `tasks/`.
         #[arg(long)]
         tasks: Option<PathBuf>,
+        /// Run each tandem task twice with recipes on: a first run that may save one,
+        /// then a replay with new inputs after the runner approves it.
+        #[arg(long)]
+        replay: bool,
     },
     /// Check every task file and list the tasks.
     Tasks {
@@ -103,6 +107,7 @@ async fn main() -> anyhow::Result<()> {
             app,
             timeout,
             tasks,
+            replay,
         } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
             let all = task::load_dir(&dir).context("loading tasks")?;
@@ -130,6 +135,7 @@ async fn main() -> anyhow::Result<()> {
                 app,
                 out: root.join("target/agentbench"),
                 build: git_build(&root),
+                replay,
             };
             let state = Arc::new(AppState::from_crate(all));
             let results = run::run_suite(suite, state)

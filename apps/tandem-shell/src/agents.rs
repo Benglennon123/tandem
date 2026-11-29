@@ -86,20 +86,30 @@ fn serve(
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker = Arc::new(
-            Broker::new(sessions)
-                .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
-                .with_uploads(upload_policy())
-                .with_control_hook(Arc::new(|tab, control| {
-                    // The chrome shows what the broker enforces, whoever changed it.
-                    post_to_ui(move || crate::chrome::set_control(tab, control));
-                })),
-        );
+        let broker = Broker::new(sessions)
+            .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
+            .with_uploads(upload_policy())
+            .with_control_hook(Arc::new(|tab, control| {
+                // The chrome shows what the broker enforces, whoever changed it.
+                post_to_ui(move || crate::chrome::set_control(tab, control));
+            }));
+        let broker = Arc::new(with_recipes(broker));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await
             .context("mcp server")
     })
+}
+
+/// Recipes, when `TANDEM_RECIPES` turns them on, kept in the profile. See
+/// `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+fn with_recipes(broker: Broker) -> Broker {
+    if !tandem_recipes::enabled_by_env() {
+        return broker;
+    }
+    let store = tandem_recipes::RecipeStore::open(&tandem_core::paths::default_profile_dir());
+    tracing::info!(dir = %store.dir().display(), "recipes on");
+    broker.with_recipes(Arc::new(store))
 }
 
 /// The folders agents may upload from: the agent downloads folder, the uploads
