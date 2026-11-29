@@ -59,10 +59,12 @@ Measured on an M4 Pro with 12 cores and 24 GB, 8 jobs, on a Thunderbolt SSD:
 | --- | --- |
 | sync | 15 min |
 | gen | under 1 min |
-| build | TODO |
-| distrib and install | TODO |
+| build | 2.5 h |
+| distrib and install | 1 min |
 
-Disk: TODO GB in the work dir. That covers the Chromium source with no history, the git cache, depot_tools, the build output and the caches. A first build needs about 150 GB free. The script keeps depot_tools, vpython, CIPD, git and siso caches and logs in the work dir, off the home disk.
+A first build takes about 3 hours. The build was 149 and 152 minutes in two full runs.
+
+Disk: 73 GB in the work dir. That is 44 GB of Chromium source with no history, 12 GB of build output and 27 GB of caches, mostly the git cache that speeds up later syncs. The installed distribution is 340 MB, the same as the official one. The script keeps depot_tools, vpython, CIPD, git and siso caches and logs in the work dir, off the home disk. Give a first build 150 GB free.
 
 ## Use an APFS work dir for rebuilds
 
