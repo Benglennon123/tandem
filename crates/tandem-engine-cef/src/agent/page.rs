@@ -16,6 +16,7 @@ use url::Url;
 
 use super::navigation::{self, Started};
 use super::requests;
+use super::snapshot::Entry;
 use super::snapshot::refs::Refs;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
@@ -90,6 +91,8 @@ pub struct AgentPage {
     pub(super) refs: Refs,
     /// The last snapshot's mode and lines, which action results diff against.
     pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
+    /// Every node with a ref at the last read, so an action on one skips a read.
+    pub(super) known: Vec<Entry>,
 }
 
 impl AgentPage {
@@ -111,6 +114,7 @@ impl AgentPage {
             prepared: HashSet::new(),
             refs: Refs::default(),
             baseline: None,
+            known: Vec::new(),
         }
     }
 
@@ -156,6 +160,8 @@ impl AgentPage {
 
     /// Loads `url` and waits for its document's `load`.
     async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
+        // A new document, maybe in a new process, numbers its nodes afresh.
+        self.known.clear();
         let devtools = self.page_events().await?;
         // Subscribe first: the load can fire before the reply is read.
         let mut events = devtools.events()?;
@@ -184,6 +190,7 @@ impl AgentPage {
     /// Goes one step back or forward in history, or reloads, and waits until the page
     /// settles.
     async fn step(&mut self, action: &Action) -> Result<ActionResult, EngineError> {
+        self.known.clear();
         let devtools = self.page_events().await?;
         let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
         let frame = navigation::main_frame(&tree).ok_or(EngineError::Closed)?;

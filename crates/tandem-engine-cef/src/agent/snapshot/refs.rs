@@ -106,7 +106,8 @@ impl Refs {
 }
 
 impl Entry {
-    fn located(&self, note: Option<String>) -> Located {
+    /// Where this entry points, with `note` if the ref moved here.
+    pub(crate) fn located(&self, note: Option<String>) -> Located {
         Located {
             node_ref: self.node_ref.clone(),
             frame: self.frame.clone(),
