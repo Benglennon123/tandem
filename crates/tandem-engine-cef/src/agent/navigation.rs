@@ -14,8 +14,10 @@ pub(crate) enum Started {
         /// The loader to wait for.
         loader: String,
     },
-    /// Nothing to wait for: a same-document move, or a download took over.
+    /// Nothing to wait for: a same-document move.
     Done,
+    /// A download, or a response with no body, took the navigation over.
+    Aborted,
     /// It failed at once, with Chromium's error, such as `net::ERR_CONNECTION_REFUSED`.
     Failed(String),
 }
@@ -26,7 +28,7 @@ pub(crate) fn started(reply: &Value) -> Started {
     match text("errorText") {
         "" => {}
         // A download, or a response with no body, took the navigation over.
-        "net::ERR_ABORTED" => return Started::Done,
+        "net::ERR_ABORTED" => return Started::Aborted,
         error => return Started::Failed(error.to_owned()),
     }
     match (text("frameId"), text("loaderId")) {
@@ -101,6 +103,14 @@ pub(crate) fn is_settled(method: &str, params: &Value, frame: &str) -> bool {
     }
 }
 
+/// True for the event that says the page began a download.
+pub(crate) fn is_download_start(method: &str) -> bool {
+    matches!(
+        method,
+        "Page.downloadWillBegin" | "Browser.downloadWillBegin"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -125,7 +135,7 @@ mod tests {
         );
         assert_eq!(
             started(&json!({ "frameId": "F", "errorText": "net::ERR_ABORTED" })),
-            Started::Done
+            Started::Aborted
         );
         // A fragment change keeps the document, so there is no loader.
         assert_eq!(started(&json!({ "frameId": "F" })), Started::Done);
@@ -192,5 +202,12 @@ mod tests {
         assert!(is_settled("Page.frameNavigated", &restored, "M"));
         let fresh = json!({ "frame": { "id": "M" }, "type": "Navigation" });
         assert!(!is_settled("Page.frameNavigated", &fresh, "M"));
+    }
+
+    #[test]
+    fn a_download_start_is_either_domains_event() {
+        assert!(is_download_start("Page.downloadWillBegin"));
+        assert!(is_download_start("Browser.downloadWillBegin"));
+        assert!(!is_download_start("Page.downloadProgress"));
     }
 }

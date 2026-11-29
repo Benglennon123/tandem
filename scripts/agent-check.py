@@ -4,7 +4,8 @@
     scripts/agent-check.py [--app PATH] [--keep] [--early] CALL...
 
 Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
-first `open_tab` returned. Example:
+first `open_tab` returned, `$new` the last tab named in a result's `new_tabs`, and
+`$dl` the last download named in a result's `downloads`. Example:
 
     scripts/agent-check.py open_tab 'navigate:{"tab":"$tab","url":"http://127.0.0.1:8765/read/table.html"}' \
         'snapshot:{"tab":"$tab"}'
@@ -131,12 +132,15 @@ def main():
     pid, log, sock = launch(app, dir_, a.early)
     ok = True
     tab = None
+    seen = {}
     try:
         client = Client(os.path.join(app, "Contents/MacOS/tandem-mcp"), sock)
         for call in a.calls:
             name, _, raw = call.partition(":")
             if tab:
                 raw = raw.replace("$tab", tab)
+            for key, value in seen.items():
+                raw = raw.replace(key, value)
             args = json.loads(raw) if raw else {}
             began = time.time()
             try:
@@ -152,6 +156,15 @@ def main():
                 ok = False
                 text = text or json.dumps(msg.get("error"))
             print(f"{name} ({ms} ms, {len(text)} chars): {text[:2000]}")
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict):
+                if parsed.get("new_tabs"):
+                    seen["$new"] = parsed["new_tabs"][-1]
+                if parsed.get("downloads"):
+                    seen["$dl"] = parsed["downloads"][-1]["id"]
             if name == "open_tab" and tab is None:
                 try:
                     tab = json.loads(text)["tab"]

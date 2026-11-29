@@ -12,7 +12,10 @@ use url::Url;
 
 use super::navigation::{self, Started};
 use crate::embed::devtools::{DevTools, Event};
-use crate::embed::{BrowserHandle, EmbeddedBrowser, post_to_ui};
+use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
+
+/// How long an action that began a download waits for the download to start.
+const DOWNLOAD_START: Duration = Duration::from_secs(2);
 
 /// How long a navigation may take before the agent hears it timed out.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
@@ -44,6 +47,18 @@ async fn until(
         .map_err(|_| EngineError::Timeout(what.to_owned()))?
 }
 
+/// Waits until `deadline` for the first event `done` accepts. False if none came.
+async fn until_by(
+    events: &mut broadcast::Receiver<Event>,
+    deadline: Instant,
+    done: impl FnMut(&str, &Value) -> bool,
+) -> bool {
+    let left = deadline.saturating_duration_since(Instant::now());
+    tokio::time::timeout(left, until(events, "", done))
+        .await
+        .is_ok_and(|r| r.is_ok())
+}
+
 /// An agent's page: a tab in the chrome, or a popup another agent page opened.
 #[derive(Debug)]
 pub struct AgentPage {
@@ -53,6 +68,8 @@ pub struct AgentPage {
     page_events_on: bool,
     /// A popup's browser, which this page owns. The chrome owns a tab's.
     popup: Option<EmbeddedBrowser>,
+    /// The last action's navigation was taken over, most likely by a download.
+    maybe_download: bool,
 }
 
 impl AgentPage {
@@ -66,6 +83,7 @@ impl AgentPage {
             devtools: None,
             page_events_on: false,
             popup: None,
+            maybe_download: false,
         }
     }
 
@@ -110,6 +128,8 @@ impl AgentPage {
         match navigation::started(&reply) {
             Started::Failed(reason) => return Err(EngineError::Navigation { url, reason }),
             Started::Done => {}
+            // Most likely a download. Its start event follows the reply.
+            Started::Aborted => self.maybe_download = true,
             Started::Document { frame, loader } => {
                 let what = format!("{url} to load");
                 until(&mut events, &what, |method, params| {
@@ -198,9 +218,35 @@ impl Drop for AgentPage {
     }
 }
 
-#[async_trait]
-impl Page for AgentPage {
-    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+impl AgentPage {
+    /// Runs one action. If it started a download, waits until the download handler
+    /// has it, so this action's result names it.
+    async fn run(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        let mut events = self.page_events().await?.events()?;
+        let id = self.browser.call(LiveBrowser::id).await?;
+        let before = self.browser.call(move |_| started_in(id)).await?;
+        self.maybe_download = false;
+        let result = self.dispatch(action).await?;
+        let mut began = std::iter::from_fn(|| events.try_recv().ok())
+            .any(|e| navigation::is_download_start(&e.method));
+        let deadline = Instant::now() + DOWNLOAD_START;
+        if !began && self.maybe_download {
+            began = until_by(&mut events, deadline, |method, _| {
+                navigation::is_download_start(method)
+            })
+            .await;
+        }
+        if began {
+            while self.browser.call(move |_| started_in(id)).await? == before
+                && Instant::now() < deadline
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        Ok(result)
+    }
+
+    async fn dispatch(&mut self, action: Action) -> Result<ActionResult, EngineError> {
         match action {
             Action::Navigate { url } => self.navigate(url).await,
             Action::Back | Action::Forward | Action::Reload => self.step(&action).await,
@@ -211,6 +257,13 @@ impl Page for AgentPage {
             },
             other => Err(unsupported(other.name())),
         }
+    }
+}
+
+#[async_trait]
+impl Page for AgentPage {
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        self.run(action).await
     }
 
     async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {

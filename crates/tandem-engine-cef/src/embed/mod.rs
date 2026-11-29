@@ -45,6 +45,7 @@ use crate::browser_slot::{Arrival, Slot};
 use crate::prompts::OwnerSlot;
 
 pub use self::download::cancel_download;
+pub(crate) use self::download::started_in;
 pub use self::live::{BrowserHandle, LiveBrowser};
 
 /// What an embedded page tells the app.

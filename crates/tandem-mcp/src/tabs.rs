@@ -87,6 +87,7 @@ impl TandemServer {
         let text = self
             .broker()
             .read_download(self.agent(), &args.id)
+            .await
             .map_err(to_mcp)?;
         json_result(&text)
     }

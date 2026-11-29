@@ -133,7 +133,7 @@ pub async fn dispatch(
         }
         "readDownload" => {
             let id = arg::<String>(op, args, 0, "id")?;
-            Ok(json!(broker.read_download(agent, &id).map_err(err)?))
+            Ok(json!(broker.read_download(agent, &id).await.map_err(err)?))
         }
         other => Err(format!("unknown op `{other}`")),
     }
