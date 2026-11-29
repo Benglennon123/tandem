@@ -66,6 +66,7 @@
     editor.style.width = el.offsetWidth + 'px'; editor.style.height = el.offsetHeight + 'px';
     grid.appendChild(editor); editor.focus();
     editor.onkeydown = function (e) {
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') e.stopPropagation();
       if (e.key === 'Enter') { e.preventDefault(); close(true); if (sel.row < 299) sel.row++; mark(); grid.focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); close(false); grid.focus(); }
       else if (e.key === 'Tab') { e.preventDefault(); close(true); sel.col = Math.min(5, sel.col + 1); mark(); grid.focus(); }
@@ -95,7 +96,7 @@
     if (editor && e.target === editor) return;
     close(true);
     sel = { row: Number(el.getAttribute('data-r')), col: Number(el.getAttribute('data-c')) };
-    mark(); setTimeout(function () { grid.focus(); }, 0);
+    mark(); setTimeout(function () { if (!editor) grid.focus(); }, 0);
   });
   grid.addEventListener('dblclick', function (e) { if (e.target.closest('[data-r]')) open(); });
   grid.addEventListener('keydown', function (e) {
