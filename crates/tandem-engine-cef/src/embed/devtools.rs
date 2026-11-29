@@ -11,12 +11,14 @@
 //! each attaches as a child session on the same observer, and [`crate::targets`]
 //! keeps track of them. A [`DevTools`] for a frame sends its calls to that session.
 //!
-//! Only this crate sees protocol JSON. The wire format is in [`crate::cdp`].
+//! Messages are parsed on a thread of their own, in the order they came, so a large
+//! reply never holds up the UI thread. Only this crate sees protocol JSON. The wire
+//! format is in [`crate::cdp`].
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError, mpsc};
+use std::time::{Duration, Instant};
 
 use cef::*;
 use serde_json::Value;
@@ -146,8 +148,19 @@ impl DevTools {
             return Err(sent.err().unwrap_or(EngineError::Closed));
         }
         tracing::debug!(browser = self.id, call, method, "devtools call sent");
+        let sent_at = Instant::now();
         match tokio::time::timeout(CALL_TIMEOUT, rx).await {
-            Ok(Ok(Ok(result))) => Ok(result),
+            Ok(Ok(Ok(result))) => {
+                let elapsed_us = u64::try_from(sent_at.elapsed().as_micros()).unwrap_or(u64::MAX);
+                tracing::debug!(
+                    browser = self.id,
+                    call,
+                    method,
+                    elapsed_us,
+                    "devtools call answered"
+                );
+                Ok(result)
+            }
             Ok(Ok(Err(message))) => Err(EngineError::Script(format!("{method}: {message}"))),
             Ok(Err(_)) => Err(EngineError::Closed),
             Err(_) => {
@@ -235,11 +248,65 @@ pub(crate) fn forget(browser: i32) {
     }
 }
 
+/// Messages over this size log how long they took to parse.
+const LARGE_MESSAGE: usize = 1 << 20;
+
+/// The parse thread's queue. Messages wait here in the order Chromium sent them.
+static QUEUE: LazyLock<Option<Queue>> = LazyLock::new(start_parser);
+
+/// Sends a browser's message to the parse thread.
+type Queue = mpsc::Sender<(i32, Vec<u8>)>;
+
+/// Starts the thread that parses messages and hands them out. A snapshot of a long
+/// page is a reply of tens of megabytes, and parsing it on the UI thread would hold
+/// up the human's frames. One thread keeps every page's messages in order.
+fn start_parser() -> Option<Queue> {
+    let (tx, rx) = mpsc::channel::<(i32, Vec<u8>)>();
+    let spawned = std::thread::Builder::new()
+        .name("tandem-devtools".to_owned())
+        .spawn(move || {
+            for (browser, message) in rx {
+                deliver(browser, &message);
+            }
+        });
+    match spawned {
+        Ok(_) => Some(tx),
+        Err(error) => {
+            tracing::warn!(%error, "devtools parse thread not started. parsing on the UI thread");
+            None
+        }
+    }
+}
+
+/// Queues one message from the page for the parse thread. Runs on the UI thread,
+/// which only copies it.
+fn queue(browser: i32, message: &[u8]) {
+    let Some(tx) = QUEUE.as_ref() else {
+        deliver(browser, message);
+        return;
+    };
+    if let Err(mpsc::SendError((browser, message))) = tx.send((browser, message.to_vec())) {
+        deliver(browser, &message);
+    }
+}
+
 /// Hands one message from the page to whoever waits for it.
 fn deliver(browser: i32, message: &[u8]) {
+    let started = Instant::now();
     let Some(incoming) = cdp::parse(message) else {
         return;
     };
+    if message.len() > LARGE_MESSAGE {
+        let parse_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        tracing::debug!(
+            target: "tandem::perf",
+            what = "devtools parse",
+            browser,
+            bytes = message.len(),
+            elapsed_us = parse_us,
+            "timed"
+        );
+    }
     let mut all = sessions();
     let Some(session) = all.get_mut(&browser) else {
         return;
@@ -268,7 +335,7 @@ wrap_dev_tools_message_observer! {
             message: Option<&[u8]>,
         ) -> ::std::os::raw::c_int {
             if let (Some(browser), Some(message)) = (browser, message) {
-                deliver(browser.identifier(), message);
+                queue(browser.identifier(), message);
             }
             // Handled here, so CEF does not split it into the narrower callbacks.
             1
