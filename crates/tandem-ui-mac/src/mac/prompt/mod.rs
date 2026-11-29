@@ -48,6 +48,9 @@ pub struct PromptSpec {
     pub decline: Option<String>,
     /// Blocks the page with a scrim until answered.
     pub modal: bool,
+    /// Takes keyboard focus when shown, so Return and Escape answer it. A notice
+    /// the page did not ask for leaves focus with the page.
+    pub takes_focus: bool,
 }
 
 /// One text field on a prompt.
@@ -326,7 +329,9 @@ impl TabPrompt {
         animate(FADE_DURATION, || view.setAlphaValue(1.0));
 
         let prompt = Self { view };
-        prompt.focus();
+        if spec.takes_focus {
+            prompt.focus();
+        }
         prompt
     }
 

@@ -78,6 +78,29 @@ pub(crate) struct Event<'a> {
     pub detail: String,
 }
 
+impl Event<'_> {
+    /// True when the event means the media will not play: the page's license was
+    /// rejected, or the CDM refused a key it was given.
+    #[must_use]
+    pub(crate) fn blocks_playback(&self) -> bool {
+        match self.kind {
+            "update" => self.detail != "ok",
+            "keys" => self
+                .detail
+                .split(' ')
+                .any(|s| matches!(s, "internal-error" | "output-restricted")),
+            _ => false,
+        }
+    }
+}
+
+/// True for an HTTP status that refuses a license request. 0, a request that
+/// never got an answer, is a network problem rather than a refusal.
+#[must_use]
+pub(crate) fn refuses(http: i32) -> bool {
+    http >= 400
+}
+
 /// The kinds [`WATCHER_PART`] sends.
 const KINDS: &[&str] = &[
     "session",
@@ -184,6 +207,26 @@ mod tests {
         let detail = e.map(|e| e.detail).unwrap_or_default();
         assert!(!detail.contains('/') && !detail.contains(':') && !detail.contains('?'));
         assert!(clean(&"a".repeat(500)).len() <= MAX_DETAIL);
+    }
+
+    #[test]
+    fn knows_what_blocks_playback() {
+        let blocks = |m: &str| parse_event(m, M).is_some_and(|e| e.blocks_playback());
+        assert!(blocks("tandem-media-1:1:drm:update:NotSupportedError"));
+        assert!(blocks("tandem-media-1:1:drm:keys:internal-error"));
+        assert!(blocks("tandem-media-1:1:drm:keys:output-restricted usable"));
+        assert!(!blocks("tandem-media-1:1:drm:update:ok"));
+        assert!(!blocks("tandem-media-1:1:drm:keys:usable"));
+        assert!(!blocks("tandem-media-1:1:drm:keys:expired"));
+        assert!(!blocks("tandem-media-1:1:drm:pause:10s of 269s"));
+    }
+
+    #[test]
+    fn only_an_answer_can_refuse() {
+        assert!(refuses(403));
+        assert!(refuses(500));
+        assert!(!refuses(200));
+        assert!(!refuses(0));
     }
 
     #[test]
