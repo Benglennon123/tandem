@@ -16,9 +16,9 @@ use tandem_engine::EngineError;
 
 use super::drag::{Drag, DragStep, drag_params, intercepted_data};
 use super::geometry::{Point, Rect, shift, target_point};
-use super::hit::{self, Relation};
+use super::hit;
 use super::mouse::{self, MouseEvent, MouseKind, modifier_mask};
-use super::reply::{self, RELATION_FN};
+use super::reply::{self, HIT_FN};
 use crate::agent::AgentPage;
 use crate::agent::snapshot::refs::Located;
 use crate::embed::devtools::DevTools;
@@ -46,7 +46,11 @@ impl AgentPage {
         count: u8,
         modifiers: &[Modifier],
     ) -> Result<ActionResult, EngineError> {
-        let aim = self.aim(target, true).await?;
+        let aim = match self.aim(target, true).await {
+            Ok(aim) => aim,
+            // An option of a dropdown select has no box. Choose it instead.
+            Err(error) => return self.click_option(target).await?.ok_or(error),
+        };
         let events = mouse::click(aim.point, button, count, modifier_mask(modifiers));
         self.send(events, aim.located.note).await
     }
@@ -152,70 +156,59 @@ impl AgentPage {
         Ok(Aim { located, point })
     }
 
-    /// Checks that the node under `point` is the target, inside it or its label.
-    /// `devtools` and `point` are the target frame's.
+    /// Checks that a click at `point` reaches the target: the element on top there is
+    /// the target, inside it or its label. `devtools` and `point` are the target
+    /// frame's.
     async fn check_hit(
         &self,
         devtools: &DevTools,
         located: &Located,
         point: Point,
     ) -> Result<(), EngineError> {
-        // `getNodeForLocation` takes whole pixels.
-        let at = json!({ "x": point.x.round(), "y": point.y.round() });
-        let Some(hit) = devtools
-            .call("DOM.getNodeForLocation", at)
+        let target = resolve(devtools, located.backend).await?;
+        let params = json!({
+            "functionDeclaration": HIT_FN,
+            "objectId": target,
+            "arguments": [{ "value": point.x }, { "value": point.y }],
+        });
+        // No answer means nothing to compare with, so the click goes ahead.
+        let Some(other) = devtools
+            .call("Runtime.callFunctionOn", params)
             .await
             .ok()
             .as_ref()
-            .and_then(reply::hit_node)
+            .and_then(reply::returned_object)
         else {
-            // Nothing to compare with. The click goes ahead.
             return Ok(());
         };
-        if hit == located.backend || self.is_frame_owner(devtools, located, hit).await {
-            return Ok(());
-        }
-        let target = resolve(devtools, located.backend).await?;
-        let other = resolve(devtools, hit).await?;
-        let params = json!({
-            "functionDeclaration": RELATION_FN,
-            "objectId": target,
-            "arguments": [{ "objectId": other }],
-            "returnByValue": true,
-        });
-        let reply = devtools.call("Runtime.callFunctionOn", params).await?;
-        let relation = reply::returned(&reply)
-            .map(|v| reply::relation(&v))
-            .unwrap_or(Relation::Elsewhere);
-        if relation != Relation::Elsewhere {
-            return Ok(());
-        }
-        let tree = devtools
-            .call(
-                "Accessibility.getPartialAXTree",
-                json!({ "backendNodeId": hit, "fetchRelatives": true }),
-            )
+        let hit = devtools
+            .call("DOM.describeNode", json!({ "objectId": other }))
             .await
-            .unwrap_or(Value::Null);
-        let chain = reply::ax_chain(&tree, hit);
+            .ok()
+            .and_then(|n| n.pointer("/node/backendNodeId")?.as_i64());
+        let chain = match hit {
+            Some(hit) => {
+                let tree = devtools
+                    .call(
+                        "Accessibility.getPartialAXTree",
+                        json!({ "backendNodeId": hit, "fetchRelatives": true }),
+                    )
+                    .await
+                    .unwrap_or(Value::Null);
+                reply::ax_chain(&tree, hit)
+            }
+            None => Vec::new(),
+        };
         let dialogs = if hit::is_vague(&chain) {
             open_dialogs(devtools).await
         } else {
             Vec::new()
         };
-        hit::check(relation, &chain, &dialogs).map_err(|c| EngineError::Obscured {
+        let c = hit::covering(&chain, &dialogs);
+        Err(EngineError::Obscured {
             by: c.by,
             name: c.name,
         })
-    }
-
-    /// Whether `hit` is the frame element that holds the target's frame. The hit test
-    /// may stop there, and the click still reaches the frame's content.
-    async fn is_frame_owner(&self, devtools: &DevTools, located: &Located, hit: i64) -> bool {
-        let owner = devtools
-            .call("DOM.getFrameOwner", json!({ "frameId": located.frame }))
-            .await;
-        owner.ok().and_then(|o| o.get("backendNodeId")?.as_i64()) == Some(hit)
     }
 
     /// Sends mouse events, waits for the page to settle, and returns the result.

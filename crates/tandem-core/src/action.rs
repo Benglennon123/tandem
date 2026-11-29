@@ -40,8 +40,10 @@ pub enum Action {
     /// Click a point in the viewport, for canvas and other things outside the tree.
     ClickAt {
         /// CSS pixels from the viewport's left edge.
+        #[serde(deserialize_with = "whole::u32")]
         x: u32,
         /// CSS pixels from the viewport's top edge.
+        #[serde(deserialize_with = "whole::u32")]
         y: u32,
         /// Which button. Left by default.
         #[serde(default)]
@@ -117,11 +119,16 @@ pub enum Action {
         /// Where to scroll.
         to: ScrollTo,
         /// How many pages, for `down` and `up`. 1 by default.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "whole::opt_u32",
+            skip_serializing_if = "Option::is_none"
+        )]
         pages: Option<u32>,
         /// How far down to go, from 0 to 100, for `percent`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        percent: Option<u8>,
+        #[schemars(with = "Option<f64>")]
+        percent: Option<Percent>,
     },
     /// Set the files of a file input.
     Upload {
@@ -351,9 +358,95 @@ pub struct ActionRecord {
     pub at: SystemTime,
 }
 
+/// How far down a box is, from 0 to 100, fraction and all. A long list needs the
+/// fraction: on 5,000 rows, 1 percent is 50 of them.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize)]
+#[serde(transparent)]
+pub struct Percent(f64);
+
+// Never NaN, so equality is total.
+impl Eq for Percent {}
+
+impl Percent {
+    /// `value` held between 0 and 100, or `None` if it is not a number.
+    #[must_use]
+    pub fn new(value: f64) -> Option<Self> {
+        value.is_finite().then(|| Self(value.clamp(0.0, 100.0)))
+    }
+
+    /// The value, from 0 to 100.
+    #[must_use]
+    pub fn get(self) -> f64 {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for Percent {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let n = f64::deserialize(d)?;
+        Self::new(n).ok_or_else(|| serde::de::Error::custom("expected a number from 0 to 100"))
+    }
+}
+
+/// Whole numbers an agent may write with a fraction, such as `pages: 2.5`. Models
+/// compute these, so a fraction is rounded rather than refused.
+mod whole {
+    use serde::{Deserialize, Deserializer, de::Error};
+
+    /// A `u32`, rounded.
+    pub(super) fn u32<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+        let n = f64::deserialize(d)?;
+        if n.is_finite() && n >= 0.0 {
+            // Held in range first, so the cast cannot truncate.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let whole = n.round().min(f64::from(u32::MAX)) as u32;
+            Ok(whole)
+        } else {
+            Err(D::Error::custom(format!(
+                "expected a number from 0, got {n}"
+            )))
+        }
+    }
+
+    /// An optional `u32`, rounded.
+    pub(super) fn opt_u32<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+        u32(d).map(Some)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn percents_keep_their_fraction_and_whole_numbers_are_rounded() {
+        let scroll: Action =
+            serde_json::from_str(r#"{"kind":"scroll","to":"percent","percent":74.41}"#).unwrap();
+        assert!(
+            matches!(scroll, Action::Scroll { percent: Some(p), .. } if p.get() == 74.41),
+            "{scroll:?}"
+        );
+        let scroll: Action =
+            serde_json::from_str(r#"{"kind":"scroll","to":"down","pages":36.18}"#).unwrap();
+        assert!(
+            matches!(
+                scroll,
+                Action::Scroll {
+                    pages: Some(36),
+                    ..
+                }
+            ),
+            "{scroll:?}"
+        );
+        let over: Action =
+            serde_json::from_str(r#"{"kind":"scroll","to":"percent","percent":140}"#).unwrap();
+        assert!(matches!(over, Action::Scroll { percent: Some(p), .. } if p.get() == 100.0));
+        assert_eq!(Percent::new(f64::NAN), None);
+        let at: Action = serde_json::from_str(r#"{"kind":"click_at","x":10.4,"y":20.6}"#).unwrap();
+        assert!(matches!(at, Action::ClickAt { x: 10, y: 21, .. }), "{at:?}");
+        let bad = serde_json::from_str::<Action>(r#"{"kind":"click_at","x":-3,"y":1}"#);
+        assert!(bad.is_err());
+    }
 
     #[test]
     fn actions_read_like_the_tools() {
