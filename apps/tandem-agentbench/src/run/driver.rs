@@ -44,6 +44,8 @@ pub struct Driver {
 pub struct Job<'a> {
     /// The task as the agent reads it.
     pub prompt: String,
+    /// The system prompt. [`SYSTEM_PROMPT`] for an agent run.
+    pub system_prompt: &'a str,
     /// The MCP config file.
     pub mcp_config: &'a Path,
     /// The tool pattern to allow, such as `mcp__tandem`.
@@ -77,7 +79,7 @@ impl Driver {
             "stream-json",
             "--verbose",
             "--system-prompt",
-            SYSTEM_PROMPT,
+            job.system_prompt,
             "--tools",
             "",
             "--strict-mcp-config",
@@ -193,6 +195,7 @@ impl Driver {
         }
         let log = dir.join("stream.jsonl");
         let job = Job {
+            system_prompt: SYSTEM_PROMPT,
             // A task it can do with no tools. Asked to open a page it cannot reach, the
             // model can think for minutes before it replies.
             prompt: "Reply with the word ok.".to_owned(),
@@ -233,6 +236,7 @@ mod tests {
             timeout: Duration::from_secs(1),
         };
         let job = Job {
+            system_prompt: SYSTEM_PROMPT,
             prompt: prompt("Find it.", "http://127.0.0.1:1/r/x/nav/"),
             mcp_config: Path::new("/tmp/mcp.json"),
             allowed_tools: "mcp__tandem".to_owned(),

@@ -1,0 +1,10 @@
+id = "wv-apple-17"
+tags = ["online", "webvoyager", "apple"]
+start = "https://www.apple.com/"
+goal = """Search Apple for the accessory Smart Folio for iPad and check the closest pickup availability next to zip code 90038."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """Apple Tower Theatre"""

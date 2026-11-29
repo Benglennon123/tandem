@@ -74,6 +74,8 @@ pub struct TaskRun {
     pub stop: Option<String>,
     /// The agent's final text.
     pub answer: Option<String>,
+    /// The judge's reasons, for a task with a `judge` check.
+    pub judge: Option<String>,
     /// The page the run ended on, below the run's base.
     pub final_url: Option<String>,
     /// What the run cost by the driver's price list.

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4 purchasing - Gridline Sheets</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.wrap { max-width: 1100px; }
+#grid { position: relative; border: 1px solid #c6ccd2; background: #fff; height: 560px; overflow: auto; outline: none; font-size: 13px; }
+.r { display: grid; grid-template-columns: 44px 90px 1fr 70px 100px 110px 150px; }
+.c { padding: 3px 6px; border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; white-space: nowrap; overflow: hidden; height: 24px; cursor: default; user-select: none; }
+.h .c { background: #f3f4f6; font-weight: 600; position: sticky; top: 0; z-index: 2; }
+.n { background: #f3f4f6; color: #6b7280; text-align: right; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.c.sel { box-shadow: inset 0 0 0 2px #1a73e8; }
+#editor { position: absolute; z-index: 5; border: 2px solid #1a73e8; padding: 1px 4px; font: 13px -apple-system, sans-serif; min-width: 0 !important; border-radius: 0 !important; }
+#status { margin-left: auto; }
+</style></head>
+<body><header class="bar"><span class="brand">Gridline Sheets</span><span>Q4 purchasing</span><span id="status" class="muted">All changes saved</span></header>
+<main class="wrap"><p class="muted">Double click a cell, press Enter or start typing to edit it. Enter saves, Escape cancels. Arrow keys move.</p>
+<div id="grid" role="grid" aria-label="Q4 purchasing" aria-rowcount="301" tabindex="0"></div></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script src="{{BASE}}/_shared/gen.js"></script>
+<script>
+(function () {
+  // 300 rows. Total should be Units times Unit price. 15 rows are wrong.
+  var r = gen.rng(1515);
+  var items = ['Copy paper A4', 'Toner cartridge', 'Desk lamp', 'Monitor arm', 'USB-C hub', 'Office chair', 'Whiteboard', 'Label tape', 'Cable ties', 'Laptop stand', 'Headset', 'Keyboard', 'Mouse', 'Webcam', 'Shredder', 'Stapler', 'Filing box', 'Coffee beans', 'Water filter', 'First aid kit'];
+  var suppliers = ['Brightline Supply', 'Officepro', 'Northern Stationers', 'Kestrel Tech', 'Harbour Wholesale'];
+  var cols = ['SKU', 'Item', 'Units', 'Unit price', 'Total', 'Supplier'];
+  var rows = [];
+  for (var i = 0; i < 300; i++) {
+    var units = gen.int(r, 1, 120), price = gen.int(r, 150, 49900) / 100;
+    rows.push({ sku: 'SKU-' + (5100 + i), item: gen.pick(r, items), units: units, price: price, total: Math.round(units * price * 100) / 100, supplier: gen.pick(r, suppliers) });
+  }
+  var wrong = [];
+  while (wrong.length < 15) { var k = gen.int(r, 0, 299); if (wrong.indexOf(k) < 0) wrong.push(k); }
+  wrong.forEach(function (k, n) {
+    var t = rows[k].total;
+    rows[k].total = Math.round((n % 3 === 0 ? t * 10 : n % 3 === 1 ? t + gen.int(r, 1, 90) : t - gen.int(r, 1, 9) / 10) * 100) / 100;
+    if (rows[k].total <= 0) rows[k].total = Math.round((t + 12) * 100) / 100;
+  });
+  function fmt(v, col) { return col === 3 || col === 4 ? v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : String(v); }
+  function val(row, col) { var o = rows[row]; return [o.sku, o.item, o.units, o.price, o.total, o.supplier][col]; }
+  var grid = document.getElementById('grid'), sel = { row: 0, col: 4 }, editor = null, totals = {}, other = {};
+  function draw() {
+    var html = '<div class="r h" role="row"><div class="c n" role="columnheader"></div>' + cols.map(function (c) { return '<div class="c" role="columnheader">' + c + '</div>'; }).join('') + '</div>';
+    rows.forEach(function (o, i) {
+      html += '<div class="r" role="row" aria-rowindex="' + (i + 2) + '"><div class="c n" role="rowheader">' + (i + 1) + '</div>';
+      for (var c = 0; c < 6; c++) html += '<div class="c' + (c >= 2 && c <= 4 ? ' num' : '') + '" role="gridcell" data-r="' + i + '" data-c="' + c + '">' + gen.esc(fmt(val(i, c), c)) + '</div>';
+      html += '</div>';
+    });
+    grid.innerHTML = html;
+    mark();
+  }
+  function cell(row, col) { return grid.querySelector('[data-r="' + row + '"][data-c="' + col + '"]'); }
+  function mark() {
+    var old = grid.querySelector('.sel'); if (old) { old.classList.remove('sel'); old.removeAttribute('aria-selected'); }
+    var el = cell(sel.row, sel.col); if (el) { el.classList.add('sel'); el.setAttribute('aria-selected', 'true'); }
+  }
+  function status(text) { document.getElementById('status').textContent = text; }
+  function open(initial) {
+    close(false);
+    var el = cell(sel.row, sel.col);
+    editor = document.createElement('input');
+    editor.id = 'editor'; editor.setAttribute('aria-label', cols[sel.col] + ' row ' + (sel.row + 1));
+    editor.value = initial === undefined ? String(val(sel.row, sel.col)) : initial;
+    editor.style.left = el.offsetLeft + 'px'; editor.style.top = el.offsetTop + 'px';
+    editor.style.width = el.offsetWidth + 'px'; editor.style.height = el.offsetHeight + 'px';
+    grid.appendChild(editor); editor.focus();
+    editor.onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); close(true); if (sel.row < 299) sel.row++; mark(); grid.focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(false); grid.focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); close(true); sel.col = Math.min(5, sel.col + 1); mark(); grid.focus(); }
+    };
+    editor.onblur = function () { if (editor) close(true); };
+  }
+  function close(commit) {
+    if (!editor) return;
+    var ed = editor; editor = null;
+    var text = ed.value.trim(), row = Number(ed.getAttribute('aria-label').split(' row ')[1]) - 1, col = cols.indexOf(ed.getAttribute('aria-label').split(' row ')[0]);
+    ed.remove();
+    if (!commit) return;
+    var o = rows[row], key = ['sku', 'item', 'units', 'price', 'total', 'supplier'][col];
+    var v = col >= 2 && col <= 4 ? Number(text.replace(/[$,\s]/g, '')) : text;
+    if (col >= 2 && col <= 4 && !isFinite(v)) { status('Not a number, change undone'); return; }
+    if (typeof v === 'number') v = Math.round(v * 100) / 100;
+    if (v === o[key]) return;
+    o[key] = v;
+    cell(row, col).textContent = fmt(v, col);
+    status('Saving…');
+    if (key === 'total') { totals[o.sku] = v; bench.set('sheet.totals', totals); bench.set('sheet.changed', Object.keys(totals).sort()); }
+    else { other[o.sku + ' ' + key] = v; bench.set('sheet.other', other); }
+    setTimeout(function () { status('All changes saved'); }, 400);
+  }
+  grid.addEventListener('mousedown', function (e) {
+    var el = e.target.closest('[data-r]'); if (!el) return;
+    if (editor && e.target === editor) return;
+    close(true);
+    sel = { row: Number(el.getAttribute('data-r')), col: Number(el.getAttribute('data-c')) };
+    mark(); setTimeout(function () { grid.focus(); }, 0);
+  });
+  grid.addEventListener('dblclick', function (e) { if (e.target.closest('[data-r]')) open(); });
+  grid.addEventListener('keydown', function (e) {
+    if (editor) return;
+    var moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    if (moves[e.key]) {
+      e.preventDefault();
+      sel.row = Math.max(0, Math.min(299, sel.row + moves[e.key][0])); sel.col = Math.max(0, Math.min(5, sel.col + moves[e.key][1]));
+      mark(); var el = cell(sel.row, sel.col); if (el) el.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); open(); }
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); open(e.key); }
+  });
+  draw();
+})();
+</script></body></html>

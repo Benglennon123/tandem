@@ -1,0 +1,10 @@
+id = "wv-wolfram-alpha-0"
+tags = ["online", "webvoyager", "wolfram-alpha"]
+start = "https://www.wolframalpha.com/"
+goal = """derivative of x^2 when x=5.6"""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """11.2"""

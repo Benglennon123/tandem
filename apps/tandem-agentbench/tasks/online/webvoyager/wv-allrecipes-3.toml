@@ -1,0 +1,10 @@
+id = "wv-allrecipes-3"
+tags = ["online", "webvoyager", "allrecipes"]
+start = "https://www.allrecipes.com/"
+goal = """Locate a recipe for vegan chocolate chip cookies with over 60 reviews and a rating of at least 4.5 stars on Allrecipes."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """'Vegan Chocolate Chip, Oatmeal, and Nut Cookies', 4.9 star, 67 viewers (> 60)"""

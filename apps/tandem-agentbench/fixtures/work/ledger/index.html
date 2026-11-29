@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoices | Ledger</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.wrap { max-width: 1000px; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin: 12px 0; }
+td, th { font-size: 14px; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { border-radius: 10px; padding: 0 8px; font-size: 12px; border: 1px solid #c6ccd2; }
+.pill.disputed { background: #fde8e8; border-color: #f5b5b5; }
+</style></head>
+<body><header class="bar"><span class="brand">Ledger</span><a href="{{BASE}}/work/ledger/">Invoices</a><a href="#">Customers</a></header>
+<main class="wrap"><h1>Invoices</h1>
+<div class="toolbar"><label for="q" style="display:inline">Search</label><input id="q" placeholder="Invoice number or customer"><span id="msg" role="status" class="muted"></span></div>
+<table><thead><tr><th>Invoice</th><th>Customer</th><th>Issued</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p class="toolbar"><button class="secondary" id="prev">Previous</button><span id="pageinfo"></span><button class="secondary" id="next">Next</button></p>
+</main>
+<div id="dlg" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dlg-title"><div class="dialog">
+<h2 id="dlg-title"></h2><p id="dlg-info" class="muted"></p>
+<div id="view"><button id="dispute">Mark as disputed</button> <button class="secondary" id="remind">Send reminder</button> <button class="secondary" id="close">Close</button></div>
+<div id="form" class="hidden"><label for="reason">Reason</label><select id="reason"><option value="">Choose a reason</option><option>Amount mismatch</option><option>Duplicate invoice</option><option>Goods not received</option><option>Other</option></select>
+<label for="note">Note (optional)</label><textarea id="note" rows="2"></textarea>
+<p class="error hidden" id="err">Choose a reason.</p>
+<p><button id="save">Save dispute</button> <button class="secondary" id="cancel">Cancel</button></p></div>
+</div></div>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script src="{{BASE}}/_shared/gen.js"></script>
+<script src="{{BASE}}/work/ledger/data.js"></script>
+<script>
+(function () {
+  var data = ledgerData.invoices, view = data, page = 0, per = 25, open = null, disputes = {};
+  var $ = function (id) { return document.getElementById(id); };
+  function draw() {
+    var pages = Math.max(1, Math.ceil(view.length / per));
+    page = Math.min(page, pages - 1);
+    $('rows').innerHTML = view.slice(page * per, page * per + per).map(function (inv) {
+      return '<tr><td>' + inv.id + '</td><td>' + gen.esc(inv.customer) + '</td><td>' + inv.issued + '</td><td class="num">' + gen.money(inv.amount) +
+        '</td><td><span class="pill ' + inv.status.toLowerCase() + '">' + inv.status + '</span></td><td><button class="secondary" data-id="' + inv.id + '" aria-label="Open ' + inv.id + '">Open</button></td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted">No invoices match.</td></tr>';
+    $('pageinfo').textContent = 'Page ' + (page + 1) + ' of ' + pages + ' · ' + view.length + ' invoices';
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-id]'), function (b) { b.onclick = function () { show(b.getAttribute('data-id')); }; });
+  }
+  function show(id) {
+    open = data.filter(function (inv) { return inv.id === id; })[0];
+    $('dlg-title').textContent = open.id + ' · ' + open.customer;
+    $('dlg-info').textContent = 'Amount ' + gen.money(open.amount) + ' · Issued ' + open.issued + ' · ' + open.status;
+    $('view').classList.remove('hidden'); $('form').classList.add('hidden'); $('err').classList.add('hidden');
+    $('reason').value = ''; $('note').value = '';
+    $('dlg').classList.remove('hidden');
+  }
+  function close() { $('dlg').classList.add('hidden'); open = null; }
+  $('q').oninput = function () {
+    var q = $('q').value.trim().toLowerCase();
+    view = !q ? data : data.filter(function (inv) { return inv.id.toLowerCase().indexOf(q) >= 0 || inv.customer.toLowerCase().indexOf(q) >= 0; });
+    page = 0; draw();
+  };
+  $('prev').onclick = function () { if (page > 0) { page--; draw(); } };
+  $('next').onclick = function () { page++; draw(); };
+  $('close').onclick = close;
+  $('cancel').onclick = close;
+  $('remind').onclick = function () { $('msg').textContent = 'Reminder sent for ' + open.id + '.'; bench.push('ledger.reminders', open.id); close(); };
+  $('dispute').onclick = function () { $('view').classList.add('hidden'); $('form').classList.remove('hidden'); $('reason').focus(); };
+  $('save').onclick = function () {
+    if (!$('reason').value) { $('err').classList.remove('hidden'); return; }
+    open.status = 'Disputed';
+    disputes[open.id] = $('reason').value;
+    bench.set('ledger.disputes', disputes);
+    bench.set('ledger.disputed', Object.keys(disputes).sort());
+    $('msg').textContent = open.id + ' marked as disputed.';
+    close(); draw();
+  };
+  draw();
+})();
+</script></body></html>
