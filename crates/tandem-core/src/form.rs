@@ -65,7 +65,7 @@ fn kind(role: &str) -> Option<Kind> {
 pub fn field_input(role: &str, value: &str) -> Result<FieldInput, FieldError> {
     let Some(kind) = kind(role) else {
         return Err(FieldError(format!(
-            "fill_form can't fill a {role}. It fills textboxes, checkboxes, radios, selects and sliders"
+            "fillForm can't fill a {role}. It fills textboxes, checkboxes, radios, selects and sliders"
         )));
     };
     match kind {
@@ -204,7 +204,7 @@ mod tests {
         assert_eq!(
             err.as_deref(),
             Some(
-                "fill_form can't fill a button. It fills textboxes, checkboxes, radios, selects and sliders"
+                "fillForm can't fill a button. It fills textboxes, checkboxes, radios, selects and sliders"
             )
         );
     }

@@ -32,7 +32,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
-| `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
+| `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
@@ -88,7 +88,7 @@ Then every browser is force closed, so no "Leave site?" prompt can wait on a win
 
 ## Code mode
 
-An agent can send a whole task as JavaScript to the `execute` tool instead of calling one tool per step. See [ADR 0022](adr/0022-code-mode-next-to-mcp-tools.md).
+Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or a loop over rows in one call. It is the only way in. The one other tool, `screenshot`, exists because a script cannot show the model an image. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md).
 
 ```text
   agent --execute(code)--> tandem-mcp --spawn--> tandem-codemode thread (fresh isolate)
@@ -100,11 +100,11 @@ An agent can send a whole task as JavaScript to the `execute` tool instead of ca
 ```
 
 1. `execute` starts a thread with a new isolate. It installs `console`, then `code/api.js`, which defines `tandem`.
-2. Each `tandem.*` call sends a `HostCall` to the MCP task and blocks until the answer comes back. `code/api.rs` runs it on the broker with the agent's ID, so ownership and control apply as for the tools.
+2. Each `tandem.*` call sends a `HostCall` to the MCP task and blocks until the answer comes back. `code/api.rs` runs it on the broker with the agent's ID, so ownership and control apply.
 3. The tool returns `{"result": ..., "logs": [...]}`, or `{"error": ..., "logs": [...]}` as a tool error. A result over 64 KB is refused with a hint to return less.
 4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
 
-The app always has the tool. Tests that need it run with the feature: `cargo test -p tandem-mcp --features code-mode`.
+The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 
 `execute` also takes `params` and `tab`, which the code reads as globals of those names. `tandem.locate(tab, { role, name, near })` finds one node by its role, its name and the text of a node around it, on a fresh outline, and throws with what is there when none or several match. `navigate` takes paths relative to the tab's page, such as `./page-2.html`.
 
@@ -143,7 +143,7 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
 4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
 5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
-6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `read_download` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
+6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `tandem.readDownload` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
 
 ## Browser session
 
@@ -275,22 +275,22 @@ The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` own
 Each tab has one owner agent and one control state.
 
 ```text
-          request_human(reason)
+          requestHuman(reason)
   Agent ------------------------> AwaitingHuman
     ^  \                               |
     |   \ human input on tab           | human input
     |    v                             v
     +---------------------------- Human
-              hand_back
+              handBack
 ```
 
 The agent may act only in `Agent`. In any other state the broker returns `Paused`.
 
-The human hands back through the shell. The agent can also call `hand_back`, but only to undo its own `request_human`, for example when the human solved a CAPTCHA in a setup with no shell. A tab the human took over stays paused until the human hands it back.
+The human hands back through the shell. The agent can also call `tandem.handBack`, but only to undo its own `tandem.requestHuman`, for example when the human solved a CAPTCHA in a setup with no shell. A tab the human took over stays paused until the human hands it back.
 
 ## Action flow
 
-1. The agent calls a tool, such as `click` with a `ref` from a `snapshot`. The MCP layer turns it into one `tandem_core::Action`.
+1. The agent's script calls the `tandem` API, such as `tandem.click(tab, ref)` with a `ref` from a snapshot. `code/api.rs` turns it into one `tandem_core::Action`.
 2. The broker checks that the agent owns the tab and that the tab is in `Agent`. If not, it returns `NotOwner` or `Paused` and nothing is logged.
 3. The broker logs the action and calls `Page::act`. Every action returns the same `ActionResult`: `{engine, url, title, new_tabs, downloads, snapshot}`.
 4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet. `StaleRef`, `Obscured` and `Timeout` say what to do next.
@@ -299,9 +299,9 @@ See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
 
 ### Agent tabs in the chrome
 
-An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `wait_for` polls the snapshot every 100 ms. Nothing takes focus. Dropping the page, as `close_tab` does, closes its tab.
+An agent's `tandem.openTab()` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `waitFor` polls the snapshot every 100 ms. Nothing takes focus. Dropping the page, as `closeTab` does, closes its tab.
 
-A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `list_tabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
+A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `listTabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
 
 ### Pointer actions
 
@@ -315,14 +315,14 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 
 ### Keyboard and form actions
 
-`type_text`, `press_key`, `fill_form`, `select_option` and `upload_file` live in `tandem-engine-cef/src/agent/forms/`. The key table, chords, page functions and option picking are pure and tested without CEF. `act.rs` and `fill.rs` send them.
+`typeText`, `pressKey`, `fillForm`, `selectOption` and `uploadFile` live in `tandem-engine-cef/src/agent/forms/`. The key table, chords, page functions and option picking are pure and tested without CEF. `act.rs` and `fill.rs` send them.
 
 - Text goes in through `Input.insertText`, and keys through `Input.dispatchKeyEvent` with their `key`, `code` and virtual key code. `Emulation.setFocusEmulationEnabled` lets a page in a background window take them. `DOM.focus` focuses the node inside the page only, so the window and app keep their focus, and the takeover monitor never sees it.
 - Before typing, a page function selects the field's text for `replace`, or puts the caret at the end for `append`. Date, time, color and range inputs take no typing, so it sets their value and fires `input` and `change`.
 - On macOS, shortcuts such as Command or Control with A, C, V or Z name their editing command (`selectAll`, `paste`), since synthetic keys skip the system key bindings.
-- `select_option` sets a native `<select>` by value or label and fires `input` and `change`. A custom combobox gets the value typed or a click to open it, then the matching `option` from `Accessibility.queryAXTree` is clicked. A listbox or radio group is searched inside itself.
-- `fill_form` reads each field's role: text for textboxes, a click only if a checkbox or radio must change, the option for selects, and a number for sliders. An ARIA slider gets arrow keys until it reaches the number.
-- `upload_file` sets the input's files with `DOM.setFileInputFiles`. The broker checks each path first (`UploadPolicy`): it must be a file inside the agent downloads folder, a folder in the uploads settings, or one in `$TANDEM_UPLOAD_DIRS`. Paths are resolved, so `..` and symlinks can't leave a folder. Any other path fails with `upload_refused`, naming the allowed folders.
+- `selectOption` sets a native `<select>` by value or label and fires `input` and `change`. A custom combobox gets the value typed or a click to open it, then the matching `option` from `Accessibility.queryAXTree` is clicked. A listbox or radio group is searched inside itself.
+- `fillForm` reads each field's role: text for textboxes, a click only if a checkbox or radio must change, the option for selects, and a number for sliders. An ARIA slider gets arrow keys until it reaches the number.
+- `uploadFile` sets the input's files with `DOM.setFileInputFiles`. The broker checks each path first (`UploadPolicy`): it must be a file inside the agent downloads folder, a folder in the uploads settings, or one in `$TANDEM_UPLOAD_DIRS`. Paths are resolved, so `..` and symlinks can't leave a folder. Any other path fails with `upload_refused`, naming the allowed folders.
 
 ### Snapshots
 
@@ -339,7 +339,7 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 
 ## Handoff flow
 
-1. The agent hits a CAPTCHA or 2FA and calls the `request_human` tool.
+1. The agent hits a CAPTCHA or 2FA and calls `tandem.requestHuman`.
 2. The broker sets the tab to `AwaitingHuman` and logs the request.
 3. The shell shows the tab and the reason to the human.
 4. The human solves it. Cookies land in the profile's Chromium cookie store, which agent tabs and the human's tabs share.
@@ -352,23 +352,23 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 2. The chrome sees it through an app-local `NSEvent` monitor. A mouse-down counts if the topmost view under the pointer is inside the tab's page. A key-down counts if the page has keyboard focus and Command is not held. Scrolling does not count.
 3. The chrome sets the tab to `Human` in its model, so the sidebar and pill update, and tells the shell through `ContentSource::control_changed`.
 4. The shell reports it to the broker with `human_takeover`.
-5. The broker sets the tab to `Human`. Agent calls return `Paused`, and the agent's own `hand_back` is refused.
+5. The broker sets the tab to `Human`. Agent calls return `Paused`, and the agent's own `handBack` is refused.
 6. The human hands back from the pill. The shell calls the broker's `hand_back`.
 
 Agent input never counts as a takeover. CEF sends injected input straight to the renderer, so it never passes through `NSApplication` and the monitor never sees it.
 
 Agent tabs in the chrome use the broker's `TabId`, so takeover and hand back reach the right tab. A chrome tab the broker does not know answers `UnknownTab`, and the change stays local.
 
-The broker's record of control is the only one. Every change, from the agent (`request_human`, its own `hand_back`), the human, or a page prompt, goes to the broker's `ControlHook`. The shell posts it to the chrome's `set_agent_control`, so the pill always shows what the broker enforces.
+The broker's record of control is the only one. Every change, from the agent (`requestHuman`, its own `handBack`), the human, or a page prompt, goes to the broker's `ControlHook`. The shell posts it to the chrome's `set_agent_control`, so the pill always shows what the broker enforces.
 
 ## Taking the human's tabs
 
 An agent may work in a tab the human already has open. See [ADR 0028](adr/0028-agents-take-the-humans-tabs.md).
 
-1. `list_human_tabs` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
-2. `take_tab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::taken`.
-3. The usual rules apply. Only that agent may act. The human's click or key takes it over. `close_tab` is refused with `humans_tab`.
-4. `release_tab`, or the agent disconnecting, gives it back. `AgentPage` clears the page's agent owner, turns off what it turned on (focus emulation, drag interception, the DevTools domains) and removes its DevTools observer. The chrome removes the agent and leaves the tab open.
+1. `tandem.listHumanTabs()` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
+2. `takeTab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::taken`.
+3. The usual rules apply. Only that agent may act. The human's click or key takes it over. `closeTab` is refused with `humans_tab`.
+4. `releaseTab`, or the agent disconnecting, gives it back. `AgentPage` clears the page's agent owner, turns off what it turned on (focus emulation, drag interception, the DevTools domains) and removes its DevTools observer. The chrome removes the agent and leaves the tab open.
 
 ## Page prompt flow
 
@@ -401,7 +401,7 @@ Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-pas
 
 1. A page in a chrome tab calls `navigator.credentials.create` or `get` with `publicKey`.
 2. A renderer shim sends the options to the browser process. The browser adds the frame's URL itself.
-3. The shell refuses if an agent controls the tab. The agent calls `request_human` instead.
+3. The shell refuses if an agent controls the tab. The agent calls `tandem.requestHuman` instead.
 4. `tandem-passkeys` checks the origin and RP ID, then runs the request in the system passkey sheet.
 5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
 

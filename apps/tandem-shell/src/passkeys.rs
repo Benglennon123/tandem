@@ -61,7 +61,7 @@ pub(crate) fn untrack(tab: TabId) {
 
 /// True when the human may run a passkey ceremony in this browser: a tab with no
 /// agent, or one the human controls now. Agents ask for the human with
-/// `request_human` instead.
+/// `tandem.requestHuman` instead.
 fn human_may_sign_in(tab: TabId) -> bool {
     chrome::with_tab(tab, |chrome| {
         chrome
@@ -94,7 +94,7 @@ impl PasskeyHost for Host {
                 "passkey refused. an agent drives this tab"
             );
             let error = PasskeysError::NotAllowed(
-                "agents cannot use passkeys. Ask the human with request_human".into(),
+                "agents cannot use passkeys. Ask the human with tandem.requestHuman".into(),
             );
             return fail(&key, &error);
         };

@@ -3,7 +3,7 @@
 - Status: proposed
 - Date: 2026-11-29
 
-Builds on [0026](0026-chromium-only.md).
+Builds on [0026](0026-chromium-only.md). Its tools are now calls of code mode's `tandem` API, with `execute` and `screenshot` the only tools. See [0031](0031-code-mode-is-the-only-way-in.md).
 
 ## Context
 
@@ -20,32 +20,34 @@ Playwright MCP's `browser_evaluate` lets an agent run page JavaScript. It works 
 - `Page::act(Action)` replaces `click` and `type_text`. `Action` is one enum in `tandem-core/src/action.rs`: click, type, fill, select, hover, drag, press key, scroll, upload, navigate, back, forward, reload and wait.
 - `Page::snapshot(SnapshotOptions)` replaces `accessibility_tree`.
 - Every action returns the same `ActionResult`: `{engine, url, title, new_tabs, downloads, snapshot}`. By default `snapshot` holds only what changed.
-- DevTools protocol details stay inside `tandem-engine-cef`. The broker and the MCP tools see only `tandem-core` types.
+- DevTools protocol details stay inside `tandem-engine-cef`. The broker and the MCP server sees only `tandem-core` types.
 
-### The tools
+### The actions
 
-Kept: `open_tab`, `list_tabs` (it gains `opener`), `request_human`, `hand_back` and `execute`. Every tool is mirrored in code mode.
+This first shipped as one MCP tool per action. Since [0031](0031-code-mode-is-the-only-way-in.md) they are calls of the `tandem` API that `execute` runs, and `screenshot` is the only other tool.
 
-| Tool | Arguments |
+Kept: `openTab`, `listTabs` (it gains `opener`), `requestHuman` and `handBack`.
+
+| Call | Arguments |
 | --- | --- |
-| `snapshot` | `tab, mode: interactive or full, ref?, query?, max_bytes?` |
-| `click` | `tab, ref, button?, count?, modifiers?` |
-| `type_text` | `tab, ref, text, mode: replace or append, submit?` |
-| `fill_form` | `tab, fields: [{ref, value}]`. What a value means depends on the field's role |
-| `select_option` | `tab, ref, values` |
+| `snapshot` | `tab, { mode: interactive or full, ref?, query? }` |
+| `click` | `tab, ref, { button?, count?, modifiers? }` |
+| `typeText` | `tab, ref, text, { mode: replace or append, submit? }` |
+| `fillForm` | `tab, [{ ref, value }]`. What a value means depends on the field's role |
+| `selectOption` | `tab, ref, values` |
 | `hover` | `tab, ref` |
 | `drag` | `tab, from, to`. Real HTML5 drag and drop |
-| `press_key` | `tab, key, ref?` |
-| `scroll` | `tab, ref?, to: down, up, top, bottom or into_view, pages?` |
-| `upload_file` | `tab, ref, paths` |
-| `navigate` | `tab, url`, or `to: back, forward or reload` |
-| `wait_for` | `tab, text?, gone?, ref?, timeout_ms` of at most 10000 |
-| `read_download` | `id`. Returns text, up to 64 KB |
-| `close_tab` | `tab` |
+| `pressKey` | `tab, key, { ref? }` |
+| `scroll` | `tab, { ref?, to: down, up, top, bottom or into_view, pages? }` |
+| `uploadFile` | `tab, ref, paths` |
+| `navigate` | `tab, url`, or `{ to: back, forward or reload }` |
+| `waitFor` | `tab, { text?, gone?, ref?, timeout_ms }` of at most 10000 |
+| `readDownload` | `id`. Returns text, up to 64 KB |
+| `closeTab` | `tab` |
 
-There is no tool that runs page JavaScript. Code mode (`execute`) stays, since it calls the same tools.
+There is no call that runs page JavaScript. The agent's script runs in a sandbox, not in the page.
 
-`upload_file` reads only from allowed folders. The profile's agent downloads folder is allowed by default, so a download can be uploaded again. A settings list in `tandem-settings` adds more. Any other path is refused with an error that names the allowed folders.
+`uploadFile` reads only from allowed folders. The profile's agent downloads folder is allowed by default, so a download can be uploaded again. A settings list in `tandem-settings` adds more. Any other path is refused with an error that names the allowed folders.
 
 ### Snapshots
 
@@ -62,7 +64,7 @@ There is no tool that runs page JavaScript. Code mode (`execute`) stays, since i
 - The DevTools protocol runs inside the process, through `SendDevToolsMessage` and a message observer, in `embed/devtools.rs`. The observer is added the first time an agent drives a page, so the human's tabs never get one.
 - Navigation goes through `Page.navigate` and waits for the lifecycle `load` event of its loader. A `load_url` sent while a new browser was still loading `about:blank` was dropped.
 - Clicks scroll the node into view, take the centre of its box, check what is under that point, then send trusted mouse events. If an overlay covers the target, the click fails with `Obscured {by, name}`.
-- Keys and text use Chromium's key and text input calls. `select_option` sets the value on the node and fires `input` and `change`. `drag` uses Chromium's drag interception. Uploads set the file input's files. `scroll` sends a mouse wheel event over the box. `wait_for` polls the accessibility tree.
+- Keys and text use Chromium's key and text input calls. `selectOption` sets the value on the node and fires `input` and `change`. `drag` uses Chromium's drag interception. Uploads set the file input's files. `scroll` sends a mouse wheel event over the box. `waitFor` polls the accessibility tree.
 - After each action the page settles before the result returns, without fixed sleeps.
 - A `window.open` from an agent tab registers as an agent tab with the same owner, and keeps `opener`.
 - Agent downloads go to a folder per profile that the broker knows, never `~/Downloads`.
@@ -75,8 +77,8 @@ Some pages need more than the accessibility tree. These close the gaps.
 - `screenshot`: `tab, ref?, full_page?`. It captures the viewport, one element or the whole page through `Page.captureScreenshot`, and returns an MCP image. Images are JPEG at quality 60. Image pixels are viewport CSS pixels unless the region is wider than 1568, the most Claude reads at full size, when it is scaled down. A full page is cut at 3200 CSS pixels. The result says how a point in the image maps to a click. Code mode gets the bytes.
 - `click` also takes `x, y` in viewport CSS pixels instead of `ref`, for canvas and other things outside the tree. It uses the same pointer path as a click by ref, with the same check of what is under the point.
 - JavaScript dialogs in an agent tab never show to the human and never block the agent. The dialog handler keeps Chromium's callback. Each `ActionResult` and snapshot shows the open dialog as one line, and `handle_dialog` (`tab, accept, text?`) answers it. Any other action on that tab fails with a one-line error until it does. `beforeunload` counts as a dialog. Dialogs in the human's tabs show as before.
-- An HTTP login in an agent tab fails the navigation at once, with an error that says to put the user and password in the URL or call `request_human`. Chromium sends credentials from the URL when the site asks, so no credentials tool is needed.
-- A certificate error in an agent tab fails the load with an error that names it and says to call `request_human`. Agents never accept a certificate. One the human accepted earlier in the session is trusted, as in the human's tabs.
+- An HTTP login in an agent tab fails the navigation at once, with an error that says to put the user and password in the URL or call `tandem.requestHuman`. Chromium sends credentials from the URL when the site asks, so no credentials tool is needed.
+- A certificate error in an agent tab fails the load with an error that names it and says to call `tandem.requestHuman`. Agents never accept a certificate. One the human accepted earlier in the session is trusted, as in the human's tabs.
 
 Both failures are a line of text, not a prompt, because a prompt the agent cannot see is a hang. Credentials in the URL are the simpler of the two ways through: nothing new to store and no new tool.
 
@@ -88,7 +90,7 @@ The `human-*` benchmark tasks need someone to act as the human. A development-on
 
 - One action path and one result shape. A new kind of input is a new `Action` variant, not a new trait method.
 - Agents see what changed after each action, so most tasks need fewer snapshots.
-- Without a page JavaScript tool, a task tandem cannot do shows as a failed task. That points at the missing tool.
+- Without a page JavaScript call, a task tandem cannot do shows as a failed task. That points at the missing call.
 - Uploads cannot read arbitrary files, so an agent cannot send a file it was not given.
 - The engine trait changes. The shared fake engine is gone: the broker and MCP tests each keep a small recording engine that loads nothing, so they test rules, and page behaviour is tested in the engine's pure modules and a background run.
 - A page an agent cannot read from the tree can still be seen and clicked, at a cost in context. Screenshots stay opt in.

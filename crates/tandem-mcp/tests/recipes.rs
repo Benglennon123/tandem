@@ -112,13 +112,12 @@ impl Client {
     }
 
     async fn tab_on(&mut self, url: &str) -> Value {
-        let (_, opened) = self.call("open_tab", json!({})).await;
-        let tab = opened["tab"].clone();
-        let (failed, _) = self
-            .call("navigate", json!({ "tab": tab, "url": url }))
+        let code = "const t = tandem.openTab(); tandem.navigate(t, params.url); return t;";
+        let (failed, out) = self
+            .call("execute", json!({ "code": code, "params": { "url": url } }))
             .await;
-        assert!(!failed);
-        tab
+        assert!(!failed, "{out}");
+        out["result"].clone()
     }
 }
 
@@ -269,13 +268,12 @@ async fn saves_refuse_refs_and_secret_fields_and_runs_stay_on_their_site() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(RecipeStore::open(dir.path()));
     let mut agent = Client::connect(support::sign_in(), Some(Arc::clone(&store))).await;
-    let tab = agent.tab_on("https://example.com/login").await;
-
     let (failed, err) = agent
         .call("save_recipe", json!({ "name": "x", "description": "d" }))
         .await;
     assert!(failed);
     assert!(err.as_str().unwrap().contains("execute first"), "{err}");
+    let tab = agent.tab_on("https://example.com/login").await;
 
     let code = "tandem.click(tab, 'e3'); return 1;";
     let (failed, _) = agent
@@ -322,8 +320,10 @@ async fn saves_refuse_refs_and_secret_fields_and_runs_stay_on_their_site() {
         .await;
     assert!(!failed);
     store.approve_all(1).unwrap();
-    let back = json!({ "tab": tab, "url": "https://example.com/login" });
-    agent.call("navigate", back).await;
+    let back = "tandem.navigate(tab, 'https://example.com/login');";
+    agent
+        .call("execute", json!({ "code": back, "tab": tab }))
+        .await;
     let (failed, out) = agent
         .call("run_recipe", json!({ "name": "away", "tab": tab }))
         .await;

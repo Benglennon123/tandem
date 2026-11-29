@@ -155,7 +155,7 @@ impl AgentPage {
         values: &[String],
     ) -> Result<ActionResult, EngineError> {
         if values.is_empty() {
-            return Err(script("select_option needs at least one value"));
+            return Err(script("selectOption needs at least one value"));
         }
         let located = self.locate(target).await?;
         let devtools = self.input_devtools().await?.at(located.session.clone());

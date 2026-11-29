@@ -1,10 +1,10 @@
 //! The broker's engine: agent tabs open in the chrome.
 //!
-//! An agent's `open_tab` becomes a tab in the agent group of the normal window the
+//! An agent's `tandem.openTab()` becomes a tab in the agent group of the normal window the
 //! human used last, under the broker's tab ID, so takeover and hand back reach the
 //! right tab. Its page loads at once, shown or not, and the agent drives it through
 //! [`AgentPage`]. Opening a tab never takes focus. Dropping the page, as
-//! `close_tab` does, closes the tab.
+//! `tandem.closeTab` does, closes the tab.
 //!
 //! An agent may also take one of the human's tabs in a normal window. It stays where
 //! it is, with its page and logins as they are, and dropping the page gives it back.
@@ -81,7 +81,7 @@ impl EngineBackend for AgentTabs {
         }
         let browser = rx.await.ok().flatten().ok_or_else(|| {
             EngineError::Refused(
-                "that tab is not one of the human's free tabs. See list_human_tabs".to_owned(),
+                "that tab is not one of the human's free tabs. See tandem.listHumanTabs".to_owned(),
             )
         })?;
         tracing::info!(%tab, "agent took a human tab");
