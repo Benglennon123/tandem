@@ -58,8 +58,9 @@ declare const tandem: {
   drag(tab: TabId, from: Ref, to: Ref): ActionResult;
   /** Scroll the page, or the box holding `ref`. `pages` is 1 by default, at most 20.
    *  `to: "percent"` jumps straight to `percent` (0 to 100) of the way down, in one
-   *  step: use it to find a row in a long or virtual list. `note` says where it
-   *  ended, as a percentage. */
+   *  step: use it to find a row in a long or virtual list. For a list, pass the ref of
+   *  the list or grid itself: a virtual list replaces its rows as it scrolls. `note`
+   *  says where it ended, as a percentage. */
   scroll(
     tab: TabId,
     options: {
