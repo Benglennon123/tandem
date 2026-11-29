@@ -59,12 +59,14 @@ impl Measured {
 
 /// Runs every script in `dir` on a fresh app from the bundle at `app`. Each script
 /// gets its own fixture run, so none sees another's changes. Results and the app's log
-/// go to `keep`.
+/// go to `keep`. A script that fails stops the run, unless `keep_errors`, which keeps
+/// its error as its result.
 pub async fn measure(
     app: &Path,
     dir: &Path,
     keep: &Path,
     state: Arc<AppState>,
+    keep_errors: bool,
 ) -> Result<Vec<Measured>, AgentbenchError> {
     let scripts = budget::scripts(dir)?;
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
@@ -90,7 +92,7 @@ pub async fn measure(
     for script in &scripts {
         let answer = run_one(&mut client, script, &origin, &state).await?;
         let text = canonical_refs(&answer.text.replace(&origin, ORIGIN));
-        if answer.is_error || text.starts_with("{\"error\"") {
+        if !keep_errors && (answer.is_error || text.starts_with("{\"error\"")) {
             return Err(AgentbenchError::Runner(format!(
                 "size script {} failed: {text}",
                 script.name

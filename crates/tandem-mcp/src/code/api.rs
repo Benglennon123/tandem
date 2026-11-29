@@ -75,13 +75,9 @@ fn list(value: Option<&Value>) -> Value {
     }
 }
 
-/// The point in `click(tab, { x, y })`, rounded to whole CSS pixels.
+/// The point in `click(tab, { x, y })`. `Action` rounds it to whole CSS pixels.
 fn point(target: &Value) -> Option<Value> {
-    let at = |key: &str| {
-        let v = target.get(key)?.as_f64()?;
-        (v.is_finite() && v >= 0.0).then(|| json!(v.round() as u32))
-    };
-    Some(json!({ "x": at("x")?, "y": at("y")? }))
+    Some(json!({ "x": target.get("x")?, "y": target.get("y")? }))
 }
 
 /// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
@@ -356,7 +352,8 @@ mod tests {
             "{click:?}"
         );
         assert!(point(&json!({ "x": 1 })).is_none());
-        assert!(point(&json!({ "x": -1, "y": 1 })).is_none());
+        let below = point(&json!({ "x": -1, "y": 1 })).unwrap();
+        assert!(action("click", "click_at", below, &[], 2).is_err());
         assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
         assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
         assert!(matches!(

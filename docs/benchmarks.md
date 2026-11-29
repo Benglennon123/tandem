@@ -26,6 +26,7 @@ The full suite is never the way to check that something works, or that a change 
 - `size/budgets.toml` holds each script's bytes. The check fails when a result grows past its budget by more than 2%, or 16 bytes for a small one. When a result shrinks it shows the before and after. Lower the budget then with `just bench-size --update`. Raise one only when the growth is meant, in the same spirit as the perf budgets in `crates/tandem-ui-mac/tests/perf/`.
 - The numbers are the same every run. Refs are renumbered by first appearance before counting, since Chromium's node numbers shift between launches. The fixture server's origin is counted as port 8740. The size check seeds the pages' `Math.random`, so `ui-random-ids` lays out the same.
 - Each result and the app's log are kept in `target/agentbench/size/`, so a change shows as a diff.
+- `just bench-size --probe <folder>` runs the scripts in that folder instead, in the same way, and prints each result, errors included, with no budgets. Use it to reproduce what an agent hit in a gap run, and to check a fix, without a model. Results and the log go to `target/agentbench/probe/`.
 
 It stands alone rather than inside `just check-cef`. It launches a window, and `check-cef` is a lint that never does. Its job also differs: it fails when what the agent reads grows, which a change to `tandem-mcp` code mode can do without touching the engine.
 

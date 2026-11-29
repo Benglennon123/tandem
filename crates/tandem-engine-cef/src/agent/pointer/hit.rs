@@ -1,24 +1,10 @@
-//! Whether a click at a point reaches its target, and if not, what covers it.
+//! What covers a click's target, named so the agent can deal with it.
 //!
-//! Before a click, `DOM.getNodeForLocation` says which node is under the point. The
-//! click goes ahead when that node is the target, sits inside it, or is a label for
-//! it. Anything else covers the target, so the click fails with the covering node's
-//! role and name. The agent can then close the overlay, which is usually a dialog
-//! or a banner, and try again.
-
-/// How the node under the point relates to the target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Relation {
-    /// It is the target.
-    Same,
-    /// It is a descendant of the target, such as the text inside a button.
-    Inside,
-    /// It is a `<label>` for the target, which forwards the click.
-    LabelFor,
-    /// It is some other node: an overlay, a sibling on top, or an ancestor because the
-    /// target ignores pointer events.
-    Elsewhere,
-}
+//! Before a click, `reply::HIT_FN` finds the element on top at the point. The click
+//! goes ahead when that is the target, sits inside it, or is a label for it. Anything
+//! else covers the target, so the click fails with the covering node's role and name.
+//! The agent can then close the overlay, which is usually a dialog or a banner, and
+//! try again.
 
 /// A node's role and name in the accessibility tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,21 +52,6 @@ const LANDMARK_ROLES: &[&str] = &["banner", "region", "complementary", "contenti
 /// Roles of the page itself, never worth naming as what covers a target.
 const PAGE_ROLES: &[&str] = &["RootWebArea", "WebArea", "document", "main"];
 
-/// Checks a hit test. `chain` holds the role and name of the node under the point,
-/// then each of its ancestors, nearest first. `dialogs` are the dialogs open on the
-/// page. When the node on top says nothing about itself, such as a modal's backdrop,
-/// the open dialog is what the agent must close.
-pub(crate) fn check(
-    relation: Relation,
-    chain: &[AxLabel],
-    dialogs: &[AxLabel],
-) -> Result<(), Covering> {
-    match relation {
-        Relation::Same | Relation::Inside | Relation::LabelFor => Ok(()),
-        Relation::Elsewhere => Err(covering(chain, dialogs)),
-    }
-}
-
 /// Whether the covering node needs the page's dialogs to explain it.
 pub(crate) fn is_vague(chain: &[AxLabel]) -> bool {
     !chain.iter().any(|n| {
@@ -94,8 +65,11 @@ fn specific(n: &AxLabel) -> bool {
     !VAGUE_ROLES.contains(&n.role.as_str()) && !PAGE_ROLES.contains(&n.role.as_str())
 }
 
-/// The node to report as covering, from the chain under the point.
-fn covering(chain: &[AxLabel], dialogs: &[AxLabel]) -> Covering {
+/// The node to report as covering. `chain` holds the role and name of the node on top,
+/// then each of its ancestors, nearest first. `dialogs` are the dialogs open on the
+/// page. When the node on top says nothing about itself, such as a modal's backdrop,
+/// the open dialog is what the agent must close.
+pub(crate) fn covering(chain: &[AxLabel], dialogs: &[AxLabel]) -> Covering {
     let dialog = chain
         .iter()
         .find(|n| DIALOG_ROLES.contains(&n.role.as_str()));
@@ -132,13 +106,6 @@ mod tests {
     }
 
     #[test]
-    fn the_target_its_children_and_its_label_take_the_click() {
-        for r in [Relation::Same, Relation::Inside, Relation::LabelFor] {
-            assert_eq!(check(r, &[], &[]), Ok(()));
-        }
-    }
-
-    #[test]
     fn a_dialog_above_the_hit_node_is_named() {
         let chain = [
             n("StaticText", "We use cookies"),
@@ -146,53 +113,49 @@ mod tests {
             n("dialog", "Cookie preferences"),
             n("RootWebArea", "Shop"),
         ];
-        let err = check(Relation::Elsewhere, &chain, &[]);
+        let err = covering(&chain, &[]);
         assert_eq!(
             err,
-            Err(Covering {
+            Covering {
                 by: "dialog".into(),
                 name: "Cookie preferences".into()
-            })
+            }
         );
     }
 
     #[test]
     fn a_dialog_wins_over_a_nearer_landmark() {
         let chain = [n("region", "Promo"), n("alertdialog", "Session ending")];
-        let err = check(Relation::Elsewhere, &chain, &[]).err();
-        assert_eq!(err.map(|c| c.by), Some("alertdialog".into()));
+        let err = covering(&chain, &[]);
+        assert_eq!(Some(err).map(|c| c.by), Some("alertdialog".into()));
     }
 
     #[test]
     fn a_banner_is_named_when_there_is_no_dialog() {
         let chain = [n("button", "Accept"), n("banner", "Cookies")];
-        let err = check(Relation::Elsewhere, &chain, &[]).err();
-        assert_eq!(err.map(|c| c.by), Some("banner".into()));
+        let err = covering(&chain, &[]);
+        assert_eq!(Some(err).map(|c| c.by), Some("banner".into()));
     }
 
     #[test]
     fn otherwise_the_nearest_specific_role_is_named() {
         let chain = [n("generic", ""), n("button", "Chat with us"), n("main", "")];
-        let err = check(Relation::Elsewhere, &chain, &[]);
+        let err = covering(&chain, &[]);
         assert_eq!(
             err,
-            Err(Covering {
+            Covering {
                 by: "button".into(),
                 name: "Chat with us".into()
-            })
+            }
         );
     }
 
     #[test]
     fn vague_chains_fall_back_to_the_hit_node_or_generic() {
-        let err = check(
-            Relation::Elsewhere,
-            &[n("generic", "x"), n("none", "")],
-            &[],
-        );
-        assert_eq!(err.err().map(|c| c.name), Some("x".into()));
-        let err = check(Relation::Elsewhere, &[], &[]);
-        assert_eq!(err.err().map(|c| c.by), Some("generic".into()));
+        let err = covering(&[n("generic", "x"), n("none", "")], &[]);
+        assert_eq!(Some(err).map(|c| c.name), Some("x".into()));
+        let err = covering(&[], &[]);
+        assert_eq!(Some(err).map(|c| c.by), Some("generic".into()));
     }
 
     #[test]
@@ -200,13 +163,13 @@ mod tests {
         let chain = [n("generic", ""), n("RootWebArea", "The Daily Tide")];
         assert!(is_vague(&chain));
         let dialogs = [n("dialog", "Cookie consent")];
-        let err = check(Relation::Elsewhere, &chain, &dialogs);
+        let err = covering(&chain, &dialogs);
         assert_eq!(
             err,
-            Err(Covering {
+            Covering {
                 by: "dialog".into(),
                 name: "Cookie consent".into()
-            })
+            }
         );
         assert!(!is_vague(&[n("button", "Chat")]));
     }
@@ -214,7 +177,7 @@ mod tests {
     #[test]
     fn long_names_are_cut() {
         let long = "é".repeat(200);
-        let err = check(Relation::Elsewhere, &[n("dialog", &long)], &[]).err();
-        assert_eq!(err.map(|c| c.name.chars().count()), Some(MAX_NAME));
+        let err = covering(&[n("dialog", &long)], &[]);
+        assert_eq!(Some(err).map(|c| c.name.chars().count()), Some(MAX_NAME));
     }
 }

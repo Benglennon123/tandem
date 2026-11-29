@@ -117,17 +117,33 @@ pub(crate) async fn gap(
 }
 
 /// Runs the size check, prints its report, and fails on a result past its budget.
-pub(crate) async fn size(app: &std::path::Path, update: bool) -> anyhow::Result<()> {
+pub(crate) async fn size(
+    app: &std::path::Path,
+    update: bool,
+    probe: Option<&std::path::Path>,
+) -> anyhow::Result<()> {
     use tandem_agentbench::size;
     let dir = tandem_agentbench::crate_dir();
     let all = task::load_dir(&dir.join("tasks")).context("loading tasks")?;
     let state = Arc::new(AppState::from_crate(all));
     let app = std::path::absolute(app).context("resolving the app path")?;
+    if let Some(dir) = probe {
+        let keep = workspace_root()?.join("target/agentbench/probe");
+        let measured = size::measure(&app, dir, &keep, state, true)
+            .await
+            .context("running the probe scripts")?;
+        let mut out = std::io::stdout().lock();
+        for m in &measured {
+            writeln!(out, "== {} ({} bytes)\n{}\n", m.name, m.bytes, m.text)
+                .context("writing the results")?;
+        }
+        return Ok(());
+    }
     let scripts = size::default_dir();
     let keep = workspace_root()?.join("target/agentbench/size");
     let budgets_file = scripts.join(size::budget::FILE);
     let budgets = size::budget::read(&budgets_file).context("reading the budgets")?;
-    let measured = size::measure(&app, &scripts, &keep, state)
+    let measured = size::measure(&app, &scripts, &keep, state, false)
         .await
         .context("running the size scripts")?;
     let (report, failed) = size::report(&measured, &budgets);

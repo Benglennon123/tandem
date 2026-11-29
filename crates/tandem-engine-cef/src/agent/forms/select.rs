@@ -3,6 +3,9 @@
 //!
 //! A node that is not a `<select>` comes back as [`Selected::NotSelect`], and the
 //! caller drives it as a custom combobox with clicks and keys instead.
+//!
+//! A click on an option of a dropdown `<select>` comes here too. Chromium draws that
+//! list outside the page, so the option has no box for a click to reach.
 
 use serde_json::{Value, json};
 
@@ -42,7 +45,40 @@ pub(crate) fn select(object_id: &str, values: &[String]) -> Value {
     })
 }
 
-/// What [`SELECT`] did.
+/// The page function that chooses the option `this` when it belongs to a dropdown
+/// `<select>`, as a person clicking it in the list would, and closes the list if it is
+/// open, so it never shows on the human's screen. A list box draws its options
+/// in the page, so a click reaches them and they come back as `not_select`.
+pub(crate) const CLICK_OPTION: &str = r"function() {
+  const o = this;
+  const el = o instanceof HTMLOptionElement ? o.closest('select') : null;
+  if (!el || el.multiple || el.size > 1) return { kind: 'not_select' };
+  if (el.disabled) return { kind: 'disabled' };
+  if (o.disabled) return { kind: 'disabled_option', value: o.label };
+  if (!o.selected) {
+    o.selected = true;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // A person's choice closes the list. Moving focus off and back closes it too.
+  let open = false;
+  try { open = el.matches(':open'); } catch (_) {}
+  if (open) { el.blur(); el.focus(); }
+  return { kind: 'ok', selected: [o.label] };
+}";
+
+/// The `Runtime.callFunctionOn` parameters that run [`CLICK_OPTION`] on a node.
+#[must_use]
+pub(crate) fn click_option(object_id: &str) -> Value {
+    json!({
+        "objectId": object_id,
+        "functionDeclaration": CLICK_OPTION,
+        "returnByValue": true,
+        "awaitPromise": false,
+    })
+}
+
+/// What [`SELECT`] or [`CLICK_OPTION`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Selected {
     /// These options are now selected, by label.
@@ -105,6 +141,19 @@ mod tests {
         assert_eq!(p["objectId"], "obj-2");
         assert_eq!(p["arguments"], json!([{ "value": ["red", "Blue"] }]));
         assert_eq!(p["returnByValue"], true);
+    }
+
+    #[test]
+    fn a_clicked_option_runs_on_itself_with_no_arguments() {
+        let p = click_option("opt-7");
+        assert_eq!(p["objectId"], "opt-7");
+        assert_eq!(p["functionDeclaration"], CLICK_OPTION);
+        assert!(p.get("arguments").is_none());
+        let refused = Selected::read(&json!({ "kind": "disabled_option", "value": "March" }));
+        assert_eq!(
+            refused,
+            Selected::Refused("option \"March\" is disabled".into())
+        );
     }
 
     #[test]

@@ -7,7 +7,7 @@
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tandem_core::action::ScrollTo;
+use tandem_core::action::{Percent, ScrollTo};
 use tandem_core::{ActionResult, NodeRef};
 use tandem_engine::EngineError;
 
@@ -38,13 +38,13 @@ impl AgentPage {
         target: Option<&NodeRef>,
         to: ScrollTo,
         pages: Option<u32>,
-        percent: Option<u8>,
+        percent: Option<Percent>,
     ) -> Result<ActionResult, EngineError> {
         // Calls about the node go to its frame. The viewport and the aim are the page's.
         let page = self.devtools().await?;
         let mut devtools = page.clone();
         let jump = match (to, percent) {
-            (ScrollTo::Percent, Some(p)) if p <= 100 => Some(p),
+            (ScrollTo::Percent, Some(p)) => Some(p),
             (ScrollTo::Percent, _) => {
                 return Err(script("to percent needs percent, from 0 to 100"));
             }
