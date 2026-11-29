@@ -12,6 +12,7 @@ The goal is the cheapest, fastest browser agent tools there are. Check a change 
 |---|---|---|---|---|---|
 | 1. Output size | `just bench-size` | After every change to agent tools | 0 | Free | About 5 seconds, plus the bundle build |
 | 2. Gap check | `just bench-gap` | When a change may alter what agents do, such as their turns | 4 Sonnet runs | About $0.30 | About 2 minutes |
+| 3. Hard tier | `just bench-hard` | When a change may alter how agents cope with big pages or long jobs | 12 Sonnet runs | A few dollars | About 15 minutes |
 | Full suite | `just agentbench` | Release benchmarks only, when the human asks | Up to hundreds | Dollars to tens of dollars | Hours |
 
 The full suite is never the way to check that something works, or that a change is faster or cheaper. Opus runs, many harnesses or `--runs` above 1 use up the human's subscription. One 198-run Opus comparison hit the 5-hour limit after 53 runs.
@@ -125,6 +126,21 @@ These follow patterns from public benchmarks, where agents and engines struggle 
 | `work-list` | Filter a list, then bulk assign the matches | WorkArena |
 | `chore-count` | Count matches across 8 pages of orders | WebChoreArena |
 | `chore-bulk` | Change 11 orders spread over 8 pages | WebChoreArena |
+
+### Hard tier
+
+Every tool passes every task above, so they cannot show which one copes better. These six are built to tell them apart. Each has a page too big to read whole, or a long job where state must carry across many steps, as real work does. All have the `hard` tag. `just bench-hard` runs them once each on tandem and browser-use.
+
+| ID | What it takes | Size |
+|---|---|---|
+| `read-thread` | Find the final decision in an issue thread, behind six rounds of "Load more", past an early vote, a non-maintainer's approval and a lookalike username | 421 comments, about 100 KB of text |
+| `read-reference` | Find which release changed a setting's default, and the old value, across a config reference and a changelog, past three lookalike settings | About 2,400 settings, 1 MB of HTML |
+| `work-reconcile` | Match a bank statement against invoices in a second app, with split and double payments, and dispute the 3 that do not add up | 330 statement lines, 260 invoices |
+| `spa-triage` | Label 22 invoice emails, archive 34 newsletters and reply to one, past quotes, a phishing lookalike and a person asking to be unsubscribed | 200 emails over 4 pages |
+| `ui-sheet` | Fix 15 wrong totals in a spreadsheet grid whose cells are not inputs. Edit by double click or typing | 300 rows by 6 columns |
+| `nav-compare` | Find the cheapest delivered price across three shops that show price, stock, VAT and delivery each their own way | 3 shops of 60 products |
+
+The pages build their content in script from a fixed seed (`fixtures/_shared/gen.js`), so the planted facts and the checks never drift. The checks were confirmed by solving each task through its UI in a headless browser, and by wrong answers failing.
 
 ### tandem tasks
 

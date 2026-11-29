@@ -198,3 +198,10 @@ bench-size *ARGS: seed
 bench-gap *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- gap {{ARGS}}
+
+# The hard tier: the six `hard` tasks, with large pages and long jobs, one Sonnet run each
+# on tandem and browser-use. 12 model runs, a few dollars. Run it when a change may alter
+# how agents cope with big pages or many steps. See docs/benchmarks.md.
+bench-hard *ARGS: seed
+    scripts/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- run --tag hard --runs 1 --harness tandem --harness browser-use {{ARGS}}

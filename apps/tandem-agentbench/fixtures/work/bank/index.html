@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statement October 2026 | Corva Bank Business</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.wrap { max-width: 1080px; }
+td, th { font-size: 13px; padding: 4px 8px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+</style></head>
+<body><header class="bar"><span class="brand">Corva Bank Business</span><a href="#">Accounts</a><a href="#">Payments</a><a href="{{BASE}}/work/ledger/">Ledger</a></header>
+<main class="wrap">
+<h1>Statement, October 2026</h1>
+<p class="muted">Business current account ending 4471 · Sort code 40-11-62 · Opening balance $48,210.37</p>
+<p class="muted">FPI is a faster payment in, FPO a faster payment out, DD a direct debit.</p>
+<table aria-label="Statement lines"><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Paid out</th><th class="num">Paid in</th><th class="num">Balance</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="muted">End of statement.</p>
+</main>
+<script src="{{BASE}}/_shared/gen.js"></script>
+<script src="{{BASE}}/work/ledger/data.js"></script>
+<script>
+(function () {
+  document.getElementById('rows').innerHTML = ledgerData.lines.map(function (l) {
+    return '<tr><td>' + l.date + '</td><td>' + gen.esc(l.desc) + '</td><td>' + gen.esc(l.memo) + '</td><td class="num">' +
+      (l.debit ? gen.money(l.debit) : '') + '</td><td class="num">' + (l.credit ? gen.money(l.credit) : '') + '</td><td class="num">' + gen.money(l.balance) + '</td></tr>';
+  }).join('');
+})();
+</script></body></html>

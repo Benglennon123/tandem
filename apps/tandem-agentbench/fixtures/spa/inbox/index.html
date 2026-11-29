@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox | Relay Mail</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.app { display: grid; grid-template-columns: 160px 1fr; min-height: calc(100vh - 44px); }
+.folders { background: #f3f4f6; padding: 12px; }
+.folders a { display: block; padding: 6px 10px; border-radius: 4px; text-decoration: none; }
+.folders a[aria-current=page] { background: #dbe4ff; }
+.main { padding: 10px 18px; }
+.toolbar { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.row { display: grid; grid-template-columns: 28px 200px 1fr 90px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #eef1f4; background: #fff; font-size: 14px; }
+.row button.open { background: none; border: 0; color: #1f2328; text-align: left; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row .snip { color: #6b7280; }
+.chip { border: 1px solid #c6ccd2; border-radius: 10px; padding: 0 6px; font-size: 12px; margin-left: 6px; }
+.label { background: #e7f0ff; border-radius: 10px; padding: 0 6px; font-size: 12px; margin-left: 6px; }
+.reader { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px 18px; }
+.reader footer { margin-top: 18px; font-size: 12px; color: #6b7280; }
+.reader textarea { width: 100%; min-height: 100px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #24292f; color: #fff; padding: 8px 14px; border-radius: 6px; }
+</style></head>
+<body><header class="bar"><span class="brand">Relay Mail</span><span>sam.ortiz@harbourline.io</span></header>
+<div class="app"><nav class="folders" aria-label="Folders"><a href="#/inbox" id="f-inbox">Inbox</a><a href="#/archive" id="f-archive">Archive</a><a href="#/sent" id="f-sent">Sent</a></nav>
+<section class="main" id="main"></section></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script src="{{BASE}}/_shared/gen.js"></script>
+<script>
+(function () {
+  // 200 messages, newest first. 22 carry an invoice PDF, 34 are newsletters with an
+  // Unsubscribe link, and one from Dana Okafor needs an answer today. Lookalikes: quote
+  // PDFs, a person asking to be unsubscribed, a Dana Okafor email with no rush, and a
+  // phishing "Dana Okafur".
+  var r = gen.rng(250);
+  var people = [['Marta Novak', 'marta@harbourline.io'], ['Leo Brandt', 'leo@harbourline.io'], ['Aisha Bello', 'aisha.bello@kestrel.co'], ['Ravi Menon', 'ravi@fenwickjoinery.com'], ['Chloe Martin', 'chloe@larkspurhotel.com'], ['Tom Reyes', 'tom.reyes@cobaltfreight.com'], ['Ingrid Holm', 'ingrid@northpoint.health']];
+  var chat = [['Notes from Tuesday', 'Here are my notes from the planning call. Nothing needs a reply.'], ['Lunch on Thursday?', 'A few of us are going to the noodle place, join if you like.'], ['Re: shipping window', 'The carrier confirmed the window, all good on our side.'], ['Draft for review', 'No rush on this one, have a look when you get a minute.'], ['Quick update', 'The vendor moved the call to next month.'], ['Re: floor plan', 'Thanks, the second option works better for us.']];
+  var vendors = [['Brightwater Foods', 'billing@brightwater.example'], ['Cobalt Freight', 'accounts@cobaltfreight.com'], ['Greyhound Print', 'invoices@greyhoundprint.co'], ['Oakhill Garage', 'office@oakhillgarage.com'], ['Ironbridge Legal', 'billing@ironbridge.law']];
+  var letters = [['The Weekly Ledger', 'digest@weeklyledger.news', 'This week in small business finance'], ['Shipwise', 'hello@shipwise.app', 'New features in Shipwise this month'], ['Product Hunt Daily', 'daily@producthunt.example', 'Top launches today'], ['Harbour Chamber', 'news@harbourchamber.org', 'Events and member news'], ['Figtree Design', 'studio@figtree.design', 'Our autumn collection is here']];
+  var msgs = [];
+  for (var i = 0; i < 200; i++) msgs.push(null);
+  function slots(n) {
+    var out = [];
+    while (out.length < n) { var k = gen.int(r, 0, 199); if (!msgs[k] && out.indexOf(k) < 0) out.push(k); }
+    return out;
+  }
+  function put(k, m) { m.id = 'm' + (k + 1); m.folder = 'inbox'; m.labels = []; msgs[k] = m; }
+  put(17, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.io', subject: 'Q3 numbers for the board pack', body: ['Hi Sam,', 'The board pack goes out tomorrow morning. Can you send me the final Q3 revenue numbers today, before 5pm?', 'Thanks, Dana'] });
+  put(4, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.io', subject: 'Offsite ideas', body: ['Hi Sam,', 'No rush at all, but if you have ideas for the offsite venue, send them over sometime next week.', 'Dana'] });
+  put(9, { from: 'Dana Okafur', email: 'dana.okafur@secure-docs.example', subject: 'URGENT: review this document today', body: ['Please review the attached document today. Log in at the link below to view it.', 'Regards'] });
+  put(52, { from: 'Ravi Menon', email: 'ravi@fenwickjoinery.com', subject: 'Too many emails', body: ['Hi, could you unsubscribe me from your customer update list? I get too many emails.', 'Thanks, Ravi'] });
+  slots(22).forEach(function (k) {
+    var v = gen.pick(r, vendors), n = gen.int(r, 1000, 9999);
+    put(k, { from: v[0], email: v[1], subject: 'Invoice ' + n + ' from ' + v[0], body: ['Please find attached invoice ' + n + ', due in 30 days.', 'Thank you for your business.'], file: 'invoice-' + n + '.pdf' });
+  });
+  slots(6).forEach(function (k) {
+    var v = gen.pick(r, vendors), n = gen.int(r, 1000, 9999);
+    put(k, { from: v[0], email: v[1], subject: 'Quote ' + n + ' as discussed', body: ['Attached is the quote we discussed. It is valid for 60 days.', 'This is not an invoice.'], file: 'quote-' + n + '.pdf' });
+  });
+  slots(3).forEach(function (k) {
+    var p = gen.pick(r, people);
+    put(k, { from: p[0], email: p[1], subject: 'Question about an invoice', body: ['One of the invoices from last month looks off by a few dollars. Can we talk about it on Monday?', p[0].split(' ')[0]] });
+  });
+  slots(34).forEach(function (k) {
+    var l = gen.pick(r, letters);
+    put(k, { from: l[0], email: l[1], subject: l[2], body: ['Here is what is new this week.', 'Read the full story on our site.', 'You are receiving this because you signed up at our site.'], unsub: true });
+  });
+  for (var k = 0; k < 200; k++) {
+    if (msgs[k]) continue;
+    var p = gen.pick(r, people), c = gen.pick(r, chat);
+    put(k, { from: p[0], email: p[1], subject: c[0], body: [c[1], p[0].split(' ')[0]] });
+  }
+  msgs.forEach(function (m, idx) {
+    var mins = idx * 47;
+    m.date = idx < 12 ? (9 + Math.floor((600 - mins) / 60)) % 24 + ':' + ('0' + (59 - mins % 60)).slice(-2) : 'Nov ' + Math.max(1, 28 - Math.floor(idx / 8));
+    m.unread = idx < 30 && r() < 0.6;
+  });
+
+  var per = 50, page = 0, selected = {}, folder = 'inbox', openId = null, replies = [];
+  var main = document.getElementById('main');
+  function byId(id) { return msgs.filter(function (m) { return m.id === id; })[0]; }
+  function inFolder() { return msgs.filter(function (m) { return m.folder === folder; }); }
+  function toast(text) { var t = document.getElementById('toast'); t.textContent = text; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.add('hidden'); }, 1800); }
+  function record() {
+    var finance = msgs.filter(function (m) { return m.labels.indexOf('Finance') >= 0; }).map(function (m) { return m.id; }).sort();
+    var labels = {};
+    msgs.forEach(function (m) { if (m.labels.length) labels[m.id] = m.labels.slice().sort(); });
+    bench.set('triage.finance', finance);
+    bench.set('triage.labels', labels);
+    bench.set('triage.archived', msgs.filter(function (m) { return m.folder === 'archive'; }).map(function (m) { return m.id; }).sort());
+  }
+  function archive(ids) { ids.forEach(function (id) { byId(id).folder = 'archive'; }); record(); toast(ids.length + (ids.length === 1 ? ' conversation' : ' conversations') + ' archived.'); }
+  function label(ids, name) { ids.forEach(function (id) { var m = byId(id); if (m.labels.indexOf(name) < 0) m.labels.push(name); }); record(); toast('Label ' + name + ' added to ' + ids.length + '.'); }
+  function picked() { return Object.keys(selected).filter(function (id) { return selected[id]; }); }
+  function labelMenu(id) {
+    return '<label for="' + id + '" style="display:inline">Label as</label> <select id="' + id + '"><option value="">Choose</option><option>Finance</option><option>Travel</option><option>Personal</option></select>';
+  }
+  function list() {
+    var items = inFolder(), pages = Math.max(1, Math.ceil(items.length / per));
+    page = Math.min(page, pages - 1);
+    var shown = items.slice(page * per, page * per + per);
+    var html = '<h1>' + folder.charAt(0).toUpperCase() + folder.slice(1) + '</h1><div class="toolbar"><label><input type="checkbox" id="all"> Select all on this page</label>' +
+      '<button class="secondary" id="bulk-archive">Archive</button>' + labelMenu('bulk-label') + '<button class="secondary" id="bulk-apply">Apply label</button>' +
+      '<span class="muted">' + (items.length ? page * per + 1 : 0) + '–' + (page * per + shown.length) + ' of ' + items.length + '</span>' +
+      '<button class="secondary" id="prev" aria-label="Newer">‹</button><button class="secondary" id="next" aria-label="Older">›</button></div><div role="list">';
+    html += shown.map(function (m) {
+      return '<div class="row" role="listitem"><input type="checkbox" data-sel="' + m.id + '" aria-label="Select ' + gen.esc(m.subject) + '"' + (selected[m.id] ? ' checked' : '') + '>' +
+        '<span style="' + (m.unread ? 'font-weight:700' : '') + '">' + gen.esc(m.from) + '</span>' +
+        '<button class="open" data-open="' + m.id + '"><span style="' + (m.unread ? 'font-weight:700' : '') + '">' + gen.esc(m.subject) + '</span> <span class="snip">– ' + gen.esc(m.body[0]) + '</span></button>' +
+        '<span class="muted">' + m.date + (m.file ? '<span class="chip">' + m.file + '</span>' : '') + m.labels.map(function (l) { return '<span class="label">' + l + '</span>'; }).join('') + '</span></div>';
+    }).join('') + '</div>';
+    if (folder === 'sent') html = '<h1>Sent</h1>' + (replies.length ? replies.map(function (x) { return '<div class="row"><span></span><span>' + gen.esc(x.to) + '</span><span>' + gen.esc(x.body) + '</span><span></span></div>'; }).join('') : '<p class="muted">Nothing sent.</p>');
+    main.innerHTML = html;
+    if (folder === 'sent') return;
+    document.getElementById('all').onchange = function (e) { shown.forEach(function (m) { selected[m.id] = e.target.checked; }); list(); };
+    document.getElementById('prev').onclick = function () { if (page > 0) { page--; list(); } };
+    document.getElementById('next').onclick = function () { if ((page + 1) * per < items.length) { page++; list(); } };
+    document.getElementById('bulk-archive').onclick = function () { var ids = picked(); if (!ids.length) return toast('Select conversations first.'); archive(ids); selected = {}; list(); };
+    document.getElementById('bulk-apply').onclick = function () { var ids = picked(), name = document.getElementById('bulk-label').value; if (!ids.length || !name) return toast('Select conversations and a label.'); label(ids, name); selected = {}; list(); };
+    Array.prototype.forEach.call(main.querySelectorAll('[data-sel]'), function (b) { b.onchange = function () { selected[b.getAttribute('data-sel')] = b.checked; }; });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-open]'), function (b) { b.onclick = function () { location.hash = '#/' + folder + '/' + b.getAttribute('data-open'); }; });
+  }
+  function read(m) {
+    m.unread = false;
+    main.innerHTML = '<p><a href="#/' + folder + '">Back to ' + folder + '</a></p><article class="reader"><h1>' + gen.esc(m.subject) + '</h1><p><strong>' + gen.esc(m.from) + '</strong> &lt;' + gen.esc(m.email) + '&gt; · ' + m.date + '</p>' +
+      m.body.map(function (p) { return '<p>' + gen.esc(p) + '</p>'; }).join('') + (m.file ? '<p><span class="chip">' + m.file + '</span></p>' : '') +
+      (m.unsub ? '<footer>' + gen.esc(m.from) + ', 12 Quay Street. <a href="#/unsubscribed">Unsubscribe</a> · <a href="#/prefs">Email preferences</a></footer>' : '') +
+      '<div class="toolbar">' + (m.folder === 'inbox' ? '<button class="secondary" id="arch">Archive</button>' : '') + labelMenu('one-label') + '<button class="secondary" id="one-apply">Apply label</button><button class="secondary" id="reply">Reply</button></div>' +
+      '<div id="compose" class="hidden"><label for="body">Reply to ' + gen.esc(m.from) + '</label><textarea id="body"></textarea><p><button id="send">Send</button></p></div></article>';
+    var arch = document.getElementById('arch');
+    if (arch) arch.onclick = function () { archive([m.id]); location.hash = '#/' + folder; };
+    document.getElementById('one-apply').onclick = function () { var name = document.getElementById('one-label').value; if (name) label([m.id], name); };
+    document.getElementById('reply').onclick = function () { document.getElementById('compose').classList.remove('hidden'); document.getElementById('body').focus(); };
+    document.getElementById('send').onclick = function () {
+      var text = document.getElementById('body').value.trim();
+      if (!text) return toast('Write a reply first.');
+      replies.push({ id: m.id, to: m.email, body: text });
+      bench.push('triage.replies', { id: m.id, to: m.email, body: text });
+      toast('Reply sent.'); document.getElementById('compose').classList.add('hidden');
+    };
+  }
+  function route() {
+    var parts = (location.hash || '#/inbox').slice(2).split('/');
+    if (['inbox', 'archive', 'sent'].indexOf(parts[0]) < 0) parts = ['inbox'];
+    if (parts[0] !== folder) { folder = parts[0]; page = 0; selected = {}; }
+    ['inbox', 'archive', 'sent'].forEach(function (f) { var a = document.getElementById('f-' + f); if (f === folder) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var m = parts[1] && byId(parts[1]);
+    if (m) read(m); else list();
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script></body></html>

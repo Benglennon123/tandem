@@ -1,0 +1,10 @@
+id = "work-reconcile"
+tags = ["work", "hard", "two-apps", "large-table"]
+start = "/work/bank/"
+goal = """Reconcile October. Each payment in on this bank statement names an invoice in its reference. In the Ledger app (linked in the bank's header), mark as disputed, with the reason Amount mismatch, every invoice whose October payments do not add up to its amount. An invoice may be paid in parts. Change nothing else."""
+max_steps = 60
+source = "WorkArena"
+
+[check]
+kind = "server"
+expect = { ledger = { disputed = { "$unordered" = ["INV-30047", "INV-30112", "INV-30198"] }, disputes = { INV-30047 = "Amount mismatch", INV-30112 = "Amount mismatch", INV-30198 = "Amount mismatch" }, reminders = { "$absent" = true } } }
