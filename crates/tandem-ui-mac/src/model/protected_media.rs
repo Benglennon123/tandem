@@ -27,29 +27,28 @@ pub struct NoticeCopy {
     pub decline: Option<&'static str>,
 }
 
-/// The first card: what happened, and that the rest of the page is fine.
+/// The first card: what happened, and where to play it for now.
 #[must_use]
 pub fn notice(site: &str) -> NoticeCopy {
     NoticeCopy {
         title: format!("{site} won't play here yet"),
-        message: "Its music and video are protected, and the site turned down tandem's \
-                  request to unlock them. The rest of the page keeps working."
+        message: "We're working on it. For now, play it in the site's own app or in a \
+                  browser like Safari."
             .to_owned(),
         accept: "More information",
         decline: Some("Dismiss"),
     }
 }
 
-/// The card "More information" opens: why, and what to do meanwhile.
+/// The card "More information" opens: why it happens.
 #[must_use]
 pub fn explanation() -> NoticeCopy {
     NoticeCopy {
         title: "Why this happens".to_owned(),
         message: "Sites like Spotify and Netflix lock their music and video with Widevine. \
                   They unlock it only for browsers Google has verified, and tandem is not \
-                  verified yet. Until it is, use the site's own app or another browser to play \
-                  it."
-        .to_owned(),
+                  verified yet."
+            .to_owned(),
         accept: "OK",
         decline: None,
     }
