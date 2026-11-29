@@ -8,6 +8,7 @@
 pub mod app;
 pub mod driver;
 pub mod harness;
+pub mod replay;
 pub mod results;
 pub mod transcript;
 
@@ -26,6 +27,7 @@ use crate::task::Task;
 use app::App;
 use driver::{Driver, Job};
 use harness::{Harness, RunEnv};
+use replay::Phase;
 use results::{HarnessInfo, Results, TaskRun};
 
 /// What one suite run covers.
@@ -45,6 +47,8 @@ pub struct Suite {
     pub out: PathBuf,
     /// The repo's commit, for the results.
     pub build: String,
+    /// Run each tandem task twice, the second time with the recipes the first saved.
+    pub replay: bool,
 }
 
 /// Runs the suite and returns the results. The file is written after every task run.
@@ -96,15 +100,26 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
                     origin: &origin,
                     work: &work,
                 };
-                let run = ctx.run(harness, task, attempt).await;
-                tracing::info!(
-                    harness = harness.name(), task = %task.id, attempt, passed = run.passed,
-                    skipped = run.skipped.is_some(), steps = run.steps, failures = ?run.failures,
-                    "task run done"
-                );
-                results.runs.push(run);
-                results.summarise();
-                write(&file, &results)?;
+                let runs = if suite.replay && harness.needs_app() {
+                    let (first, kept) = ctx.run(harness, task, attempt, Phase::First, None).await;
+                    let (second, _) = ctx
+                        .run(harness, task, attempt, Phase::Replay, kept.as_deref())
+                        .await;
+                    vec![first, second]
+                } else {
+                    vec![ctx.run(harness, task, attempt, Phase::Only, None).await.0]
+                };
+                for run in runs {
+                    tracing::info!(
+                        harness = harness.name(), task = %task.id, attempt, phase = ?run.phase,
+                        passed = run.passed, skipped = run.skipped.is_some(), steps = run.steps,
+                        tokens = run.tokens_in + run.tokens_out, recipe_ran = run.recipe_ran,
+                        failures = ?run.failures, "task run done"
+                    );
+                    results.runs.push(run);
+                    results.summarise();
+                    write(&file, &results)?;
+                }
             }
         }
     }
@@ -122,42 +137,72 @@ struct Attempt<'a> {
 }
 
 impl Attempt<'_> {
-    async fn run(&self, harness: Harness, task: &Task, attempt: u32) -> TaskRun {
+    /// One run of a task. In the first run of a replay pair it also returns the folder
+    /// its approved recipes were kept in, for the replay run.
+    async fn run(
+        &self,
+        harness: Harness,
+        task: &Task,
+        attempt: u32,
+        phase: Phase,
+        recipes: Option<&Path>,
+    ) -> (TaskRun, Option<PathBuf>) {
         let run_id = RunId::random();
         let mut out = TaskRun {
             task: task.id.clone(),
             tags: task.tags.clone(),
             harness: harness.name().to_owned(),
             attempt,
+            phase: phase.name().map(str::to_owned),
             run: run_id.as_str().to_owned(),
             ..TaskRun::default()
         };
         if task.human.is_some() && !harness.has_human_channel() {
             out.skipped = Some("the harness has no human channel".to_owned());
-            return out;
+            return (out, None);
         }
         let started = Instant::now();
-        if let Err(err) = self.drive(harness, task, &run_id, &mut out).await {
-            out.failures.push(err.to_string());
-        }
+        let ctx = Drive {
+            harness,
+            task,
+            run_id: &run_id,
+            phase,
+            recipes,
+        };
+        let kept = match self.drive(&ctx, &mut out).await {
+            Ok(kept) => kept,
+            Err(err) => {
+                out.failures.push(err.to_string());
+                None
+            }
+        };
         out.wall_ms = started.elapsed().as_millis() as u64;
         self.state.runs.remove(&run_id);
-        out
+        (out, kept)
     }
 
     async fn drive(
         &self,
-        harness: Harness,
-        task: &Task,
-        run_id: &RunId,
+        ctx: &Drive<'_>,
         out: &mut TaskRun,
-    ) -> Result<(), AgentbenchError> {
+    ) -> Result<Option<PathBuf>, AgentbenchError> {
+        let Drive {
+            harness,
+            task,
+            run_id,
+            phase,
+            recipes,
+        } = *ctx;
         self.state
             .runs
             .with(run_id, |r| r.set("task", json!(task.id)));
-        let dir = self
-            .work
-            .join(format!("{}-{}-{}", harness.name(), task.id, out.attempt));
+        let suffix = phase.name().map(|p| format!("-{p}")).unwrap_or_default();
+        let dir = self.work.join(format!(
+            "{}-{}-{}{suffix}",
+            harness.name(),
+            task.id,
+            out.attempt
+        ));
         let workdir = dir.join("cwd");
         let scratch = dir.join("scratch");
         for d in [&workdir, &scratch] {
@@ -169,11 +214,14 @@ impl Attempt<'_> {
 
         let app = if harness.needs_app() {
             // upload_file reads only from allowed folders. The fixtures' files are one.
-            let uploads = (
+            let mut env = vec![(
                 "TANDEM_UPLOAD_DIRS".to_owned(),
                 self.state.files.display().to_string(),
-            );
-            Some(App::launch(&self.suite.app, &[uploads])?)
+            )];
+            if phase.recipes() {
+                env.push((tandem_recipes::FLAG.to_owned(), "1".to_owned()));
+            }
+            Some(App::launch(&self.suite.app, &env, recipes)?)
         } else {
             None
         };
@@ -185,17 +233,35 @@ impl Attempt<'_> {
         let mcp_config = dir.join("mcp.json");
         write(&mcp_config, &harness.mcp_config(&env))?;
 
+        let replaying = phase == Phase::Replay;
+        let mut prompt = driver::prompt(
+            &task.render_goal(&self.state.files, replaying),
+            &task.start_url(self.origin, run_id),
+        );
+        if phase.recipes() {
+            prompt.push_str("\n\n");
+            prompt.push_str(replay::NOTE);
+        }
         let job = Job {
-            prompt: driver::prompt(
-                &task.render_goal(&self.state.files),
-                &task.start_url(self.origin, run_id),
-            ),
+            prompt,
             mcp_config: &mcp_config,
             allowed_tools: harness.allowed_tools(),
             max_turns: task.max_steps + 1,
             workdir: &workdir,
         };
         let transcript = self.suite.driver.run(&job, |_tool| {}).await;
+        let mut kept = None;
+        if let (Some(app), Phase::First) = (&app, phase) {
+            // The scripted human approves what the first run saved.
+            let keep = dir.join(tandem_recipes::store::DIR);
+            match replay::keep_and_approve(&app.profile(), &keep) {
+                Ok(n) => {
+                    out.recipes_saved = n;
+                    kept = (n > 0).then_some(keep);
+                }
+                Err(err) => out.failures.push(err.to_string()),
+            }
+        }
         if let Some(app) = app {
             let log = dir.join("app.log");
             if let Err(err) = app.quit(Some(&log)) {
@@ -216,12 +282,16 @@ impl Attempt<'_> {
         out.stop = transcript.stop.clone();
         out.answer = transcript.final_text.clone();
         out.cost_usd = transcript.cost_usd;
+        out.recipe_ran = transcript
+            .calls
+            .iter()
+            .any(|c| c.name.ends_with("run_recipe") && c.error.is_none());
 
         let snap = self.state.runs.with(run_id, |r| r.clone());
         out.final_url = snap.last_location();
         let base = run_id.base();
         let verdict = check::evaluate(
-            &task.check,
+            task.checks(replaying),
             &Outcome {
                 base: &base,
                 final_url: out.final_url.as_deref(),
@@ -231,8 +301,18 @@ impl Attempt<'_> {
         );
         out.passed = verdict.passed && out.failures.is_empty();
         out.failures.extend(verdict.failures);
-        Ok(())
+        Ok(kept)
     }
+}
+
+/// What one run drives.
+#[derive(Clone, Copy)]
+struct Drive<'a> {
+    harness: Harness,
+    task: &'a Task,
+    run_id: &'a RunId,
+    phase: Phase,
+    recipes: Option<&'a Path>,
 }
 
 fn write(path: &Path, value: &impl serde::Serialize) -> Result<(), AgentbenchError> {
