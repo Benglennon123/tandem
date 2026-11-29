@@ -23,6 +23,11 @@ pub(crate) fn lines(items: &[Item], origin: Option<&str>) -> Vec<String> {
     out
 }
 
+/// The bytes `lines` take once joined.
+pub(crate) fn bytes(lines: &[String]) -> usize {
+    lines.iter().map(|l| l.len() + 1).sum()
+}
+
 /// Joins lines, stopping before `max_bytes`. True when it had to stop.
 pub(crate) fn capped(lines: &[String], max_bytes: usize) -> (String, bool) {
     let mut text = String::new();
