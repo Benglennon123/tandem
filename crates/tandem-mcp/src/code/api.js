@@ -34,6 +34,9 @@
       typeText: (tab, ref, text, options) => call('typeText', tab, ref, text, options),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),
       handBack: (tab) => call('handBack', tab),
+      waitFor: (tab, condition) => call('waitFor', tab, condition),
+      closeTab: (tab) => call('closeTab', tab),
+      readDownload: (id) => call('readDownload', id),
     }),
   });
 })();

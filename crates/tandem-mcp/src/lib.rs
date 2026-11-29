@@ -4,7 +4,7 @@
 //! [`AgentId`] and forwards tool calls to the broker. Agents that only speak stdio use the
 //! `tandem-mcp-stdio` bridge, which pipes stdio to this socket.
 //!
-//! Tools live in [`server`]. The socket listener lives in [`serve_unix`]. Only one server
+//! Tools live in [`server`], with tabs, waiting and downloads in [`tabs`]. The socket listener lives in [`serve_unix`]. Only one server
 //! may own a socket path. [`server_running`] tells a second process to stand down.
 //!
 //! With the `code-mode` feature there is one more tool, `execute`, which runs an agent's
@@ -12,6 +12,7 @@
 
 pub mod code;
 pub mod server;
+pub mod tabs;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;

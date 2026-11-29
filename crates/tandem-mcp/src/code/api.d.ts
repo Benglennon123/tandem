@@ -5,7 +5,11 @@ type Control =
   | { state: "agent" }
   | { state: "awaiting_human"; reason: string }
   | { state: "human" };
-interface Tab { id: TabId; owner: string; engine: Engine; control: Control; url?: string }
+interface Tab {
+  id: TabId; owner: string; engine: Engine; control: Control; url?: string;
+  /** The tab whose page opened this one, such as a popup's. */
+  opener?: TabId;
+}
 interface SnapshotNode {
   ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
   children?: SnapshotNode[];
@@ -24,7 +28,7 @@ declare const tandem: {
   openTab(): TabId;
   /** Your tabs. Act on one only while `control.state` is "agent". */
   listTabs(): Tab[];
-  /** Load an absolute URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. */
+  /** Load a URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. */
   navigate(tab: TabId, target: string | { to: "back" | "forward" | "reload" }): ActionResult;
   /** Read the page. Nodes you can act on carry a `ref`. */
   snapshot(tab: TabId, options?: SnapshotOptions): Snapshot;
@@ -45,4 +49,14 @@ declare const tandem: {
   requestHuman(tab: TabId, reason: string): void;
   /** Take control back after `requestHuman`. */
   handBack(tab: TabId): void;
+  /** Wait until `text` shows, `gone` goes, or the node `ref` goes. With `ref` and
+   *  text, looks only inside that node. `timeout_ms` is 5000 by default, at most 10000. */
+  waitFor(
+    tab: TabId,
+    condition: { text?: string; gone?: string; ref?: Ref; timeout_ms?: number },
+  ): ActionResult;
+  /** Close one of your tabs, such as a popup you are done with. */
+  closeTab(tab: TabId): void;
+  /** A download's text, up to 64 KB. Its ID comes in an action's `downloads`. */
+  readDownload(id: string): { text: string; bytes: number; truncated: boolean };
 };

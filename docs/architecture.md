@@ -126,11 +126,12 @@ Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cook
 
 Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles them.
 
-1. Every download goes to `~/Downloads` with no dialog. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
+1. Every download goes to `~/Downloads` with no dialog, except an agent's. A download from a page an agent drives goes to the profile's agent downloads folder, `tandem_core::paths::agent_downloads_dir`. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
 2. Progress reaches the chrome as `PageEvent::Download`. The shell turns it into a `DownloadUpdate` for the chrome model in `tandem-ui-mac::model::downloads`.
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
 4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
 5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
+6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `read_download` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
 
 ## Browser session
 
@@ -286,7 +287,9 @@ See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
 
 ### Agent tabs in the chrome
 
-An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. Nothing takes focus.
+An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `wait_for` polls the snapshot every 100 ms. Nothing takes focus. Dropping the page, as `close_tab` does, closes its tab.
+
+A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `list_tabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
 
 ## Handoff flow
 

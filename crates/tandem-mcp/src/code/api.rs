@@ -6,7 +6,8 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
-use tandem_core::{Action, AgentId, EngineKind, SnapshotOptions, TabId};
+use tandem_core::wait::WaitFor;
+use tandem_core::{Action, AgentId, EngineKind, HistoryStep, NodeRef, SnapshotOptions, TabId};
 
 /// Every op `api.js` sends.
 pub const OPS: &[&str] = &[
@@ -18,6 +19,9 @@ pub const OPS: &[&str] = &[
     "typeText",
     "requestHuman",
     "handBack",
+    "waitFor",
+    "closeTab",
+    "readDownload",
 ];
 
 /// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
@@ -46,19 +50,36 @@ fn action(op: &str, kind: &str, fields: Value, args: &[Value], i: usize) -> Resu
 
 /// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
 fn navigation(op: &str, target: &Value) -> Result<Action, String> {
-    match target {
-        Value::String(url) => {
-            let url = url::Url::parse(url).map_err(|e| format!("{op}: bad url: {e}"))?;
-            Ok(Action::Navigate { url })
+    let (url, to) = match target {
+        Value::String(url) => (Some(url.as_str()), None),
+        Value::Object(map) => {
+            let to = map
+                .get("to")
+                .map(|to| serde_json::from_value::<HistoryStep>(to.clone()))
+                .transpose()
+                .map_err(|_| format!("{op}: bad to: expected back, forward or reload"))?;
+            (map.get("url").and_then(Value::as_str), to)
         }
-        Value::Object(map) => match map.get("to").and_then(Value::as_str) {
-            Some("back") => Ok(Action::Back),
-            Some("forward") => Ok(Action::Forward),
-            Some("reload") => Ok(Action::Reload),
-            _ => Err(format!("{op}: bad to: expected back, forward or reload")),
-        },
-        _ => Err(format!("{op}: bad url: expected a URL or {{ to }}")),
+        _ => return Err(format!("{op}: bad target: expected a URL or {{ to }}")),
+    };
+    tandem_core::nav::action(url, to).map_err(|e| format!("{op}: {e}"))
+}
+
+/// The action `waitFor(tab, condition)` asks for.
+fn wait(op: &str, condition: Value) -> Result<Action, String> {
+    #[derive(serde::Deserialize)]
+    struct Condition {
+        text: Option<String>,
+        gone: Option<String>,
+        #[serde(rename = "ref")]
+        target: Option<NodeRef>,
+        timeout_ms: Option<u32>,
     }
+    let c: Condition =
+        serde_json::from_value(condition).map_err(|e| format!("{op}: bad condition: {e}"))?;
+    WaitFor::new(c.text, c.gone, c.target, c.timeout_ms)
+        .map(WaitFor::into_action)
+        .map_err(|e| format!("{op}: {e}"))
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -105,6 +126,15 @@ pub async fn dispatch(
             broker.agent_hand_back(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
         }
+        "waitFor" => act(wait(op, options(args, 1))?).await,
+        "closeTab" => {
+            broker.close_tab(agent, tab()?).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "readDownload" => {
+            let id = arg::<String>(op, args, 0, "id")?;
+            Ok(json!(broker.read_download(agent, &id).await.map_err(err)?))
+        }
         other => Err(format!("unknown op `{other}`")),
     }
 }
@@ -141,5 +171,16 @@ mod tests {
             Ok(Action::Back)
         );
         assert!(navigation("navigate", &json!(5)).is_err());
+        assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
+        assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
+        assert!(matches!(
+            wait("waitFor", json!({ "gone": "Loading", "timeout_ms": 800 })),
+            Ok(Action::Wait {
+                timeout_ms: 800,
+                ..
+            })
+        ));
+        let err = wait("waitFor", json!({})).unwrap_err();
+        assert_eq!(err, "waitFor: pass text, gone or ref");
     }
 }

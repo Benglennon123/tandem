@@ -282,6 +282,13 @@ pub(crate) fn open_agent_tab(
     browser
 }
 
+/// Closes an agent's tab in whichever window holds it.
+pub(crate) fn close_agent_tab(tab: TabId) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.close_agent_tab(tab));
+    }
+}
+
 /// Opens URLs from other apps as tabs in the normal window the human used last, or
 /// in a new normal window. Never in a private window.
 pub(crate) fn open_urls(urls: &[String]) {

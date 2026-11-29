@@ -11,7 +11,7 @@ use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router
 use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
 use tandem_core::action::{Modifier, MouseButton, TypeMode};
-use tandem_core::{Action, AgentId, EngineKind, NodeRef, SnapshotOptions, TabId};
+use tandem_core::{Action, AgentId, EngineKind, HistoryStep, NodeRef, SnapshotOptions, TabId};
 
 /// Arguments that name a tab.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -25,7 +25,7 @@ pub struct TabArgs {
 pub struct NavigateArgs {
     /// Tab ID.
     pub tab: TabId,
-    /// Absolute URL to load.
+    /// URL to load. One with no scheme gets `https://`.
     #[serde(default)]
     pub url: Option<String>,
     /// Instead of a URL: `back`, `forward` or `reload`.
@@ -33,31 +33,10 @@ pub struct NavigateArgs {
     pub to: Option<HistoryStep>,
 }
 
-/// A step through a tab's history, for `navigate`.
-#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum HistoryStep {
-    /// Go back.
-    Back,
-    /// Go forward.
-    Forward,
-    /// Load the page again.
-    Reload,
-}
-
 impl NavigateArgs {
     /// The action these arguments ask for. Exactly one of `url` and `to` must be set.
     pub(crate) fn action(&self) -> Result<Action, String> {
-        match (&self.url, self.to) {
-            (Some(url), None) => {
-                let url = url::Url::parse(url).map_err(|e| format!("bad url: {e}"))?;
-                Ok(Action::Navigate { url })
-            }
-            (None, Some(HistoryStep::Back)) => Ok(Action::Back),
-            (None, Some(HistoryStep::Forward)) => Ok(Action::Forward),
-            (None, Some(HistoryStep::Reload)) => Ok(Action::Reload),
-            _ => Err("give either url or to".to_owned()),
-        }
+        tandem_core::nav::action(self.url.as_deref(), self.to).map_err(|e| e.to_string())
     }
 }
 
@@ -131,19 +110,23 @@ pub struct TandemServer {
 
 /// The broker's error for the agent. `data.kind` carries [`BrokerError::code`], so
 /// the agent and telemetry can tell kinds apart without reading the message.
-fn to_mcp(e: BrokerError) -> McpError {
+pub(crate) fn to_mcp(e: BrokerError) -> McpError {
     let data = Some(serde_json::json!({ "kind": e.code() }));
     match e {
-        BrokerError::UnknownTab(_) | BrokerError::NotOwner { .. } | BrokerError::NoBackend(_) => {
-            McpError::invalid_params(e.to_string(), data)
-        }
-        BrokerError::Paused { .. } | BrokerError::Engine(_) => {
-            McpError::internal_error(e.to_string(), data)
-        }
+        BrokerError::UnknownTab(_)
+        | BrokerError::NotOwner { .. }
+        | BrokerError::NoBackend(_)
+        | BrokerError::UnknownDownload(_)
+        | BrokerError::NotText { .. } => McpError::invalid_params(e.to_string(), data),
+        BrokerError::Paused { .. }
+        | BrokerError::Engine(_)
+        | BrokerError::DownloadPending(_)
+        | BrokerError::DownloadFailed(_)
+        | BrokerError::DownloadIo { .. } => McpError::internal_error(e.to_string(), data),
     }
 }
 
-fn json_result(value: &impl serde::Serialize) -> Result<CallToolResult, McpError> {
+pub(crate) fn json_result(value: &impl serde::Serialize) -> Result<CallToolResult, McpError> {
     let text =
         serde_json::to_string(value).map_err(|e| McpError::internal_error(e.to_string(), None))?;
     Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
@@ -154,7 +137,7 @@ impl TandemServer {
     /// Creates a handler for a new agent.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
-        let tool_router = Self::tool_router();
+        let tool_router = Self::tool_router() + Self::tabs_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
         Self {
@@ -167,7 +150,6 @@ impl TandemServer {
     }
 
     /// The broker this connection drives.
-    #[cfg(feature = "code-mode")]
     pub(crate) fn broker(&self) -> &Broker {
         &self.broker
     }
@@ -179,7 +161,7 @@ impl TandemServer {
     }
 
     /// Runs an action as this agent and returns its result as JSON.
-    async fn act(&self, tab: TabId, action: Action) -> Result<CallToolResult, McpError> {
+    pub(crate) async fn act(&self, tab: TabId, action: Action) -> Result<CallToolResult, McpError> {
         let result = self
             .broker
             .act(self.agent, tab, action)
@@ -200,7 +182,7 @@ impl TandemServer {
 
     #[tool(
         description = "List the tabs in your workspace. Each tab has its ID, engine, its \
-                       last URL, and `control`. You may act on a tab only when `control.state` is `agent`. \
+                       last URL, `opener` for a tab a page opened, and `control`. You may act on a tab only when `control.state` is `agent`. \
                        `awaiting_human` means you asked for help and are waiting. `human` means \
                        the human took over and you must wait for them to hand back."
     )]
