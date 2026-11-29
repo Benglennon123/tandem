@@ -8,17 +8,21 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions};
-use tandem_engine::{Attention, EngineBackend, EngineError, OpenPage, Page};
+use tandem_engine::{
+    Attention, DownloadNews, EngineBackend, EngineError, NewPage, OpenPage, Page, PageOwner,
+    PageReport,
+};
 use url::Url;
 
 /// What every page of one [`Recorder`] was asked, in order.
 pub(crate) type Calls = Arc<Mutex<Vec<String>>>;
 
 /// Records calls instead of loading pages.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Recorder {
     calls: Calls,
     prompt_on_open: Option<String>,
+    owners: Arc<Mutex<Vec<PageOwner>>>,
 }
 
 impl Recorder {
@@ -34,6 +38,39 @@ impl Recorder {
     /// and `snapshot`.
     pub(crate) fn calls(&self) -> Calls {
         Arc::clone(&self.calls)
+    }
+
+    /// The owner of the `i`th page opened, popups included.
+    pub(crate) fn owner(&self, i: usize) -> PageOwner {
+        self.owners.lock().unwrap_or_else(PoisonError::into_inner)[i].clone()
+    }
+
+    /// The `i`th page opens a popup going to `url`.
+    pub(crate) fn open_popup(&self, i: usize, url: Option<Url>) {
+        let me = self.clone();
+        let page: NewPage = Box::new(move |owner| me.page(owner));
+        (self.owner(i).report)(PageReport::Opened { url, page });
+    }
+
+    /// The `i`th page closes itself.
+    pub(crate) fn close_page(&self, i: usize) {
+        (self.owner(i).report)(PageReport::Closed);
+    }
+
+    /// The `i`th page reports a download.
+    pub(crate) fn download(&self, i: usize, news: DownloadNews) {
+        (self.owner(i).report)(PageReport::Download(news));
+    }
+
+    fn page(&self, owner: PageOwner) -> Box<dyn Page> {
+        self.owners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(owner);
+        Box::new(RecordedPage {
+            calls: Arc::clone(&self.calls),
+            url: None,
+        })
     }
 }
 
@@ -57,16 +94,19 @@ impl EngineBackend for Recorder {
                 reason: reason.clone(),
             });
         }
-        Ok(Box::new(RecordedPage {
-            calls: Arc::clone(&self.calls),
-            url: None,
-        }))
+        Ok(self.page(request.owner))
     }
 }
 
 struct RecordedPage {
     calls: Calls,
     url: Option<Url>,
+}
+
+impl Drop for RecordedPage {
+    fn drop(&mut self) {
+        push(&self.calls, "drop".to_owned());
+    }
 }
 
 #[async_trait]

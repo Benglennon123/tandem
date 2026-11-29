@@ -24,10 +24,7 @@ pub struct DownloadText {
 #[derive(Debug)]
 pub(crate) enum TextError {
     /// The file holds binary data, such as a PDF or an image.
-    Binary {
-        /// The file's size in bytes.
-        bytes: u64,
-    },
+    Binary,
     /// The file could not be opened or read.
     Io(std::io::Error),
 }
@@ -57,7 +54,7 @@ pub(crate) fn decode(head: &[u8], bytes: u64) -> Result<DownloadText, TextError>
     };
     let head = &head[bom..];
     if head[..head.len().min(SNIFF_BYTES)].contains(&0) {
-        return Err(TextError::Binary { bytes });
+        return Err(TextError::Binary);
     }
     let cut = &head[..head.len().min(MAX_TEXT_BYTES)];
     let mut used = cut.len();
@@ -75,7 +72,7 @@ pub(crate) fn decode(head: &[u8], bytes: u64) -> Result<DownloadText, TextError>
                 .filter(|&c| c == char::REPLACEMENT_CHARACTER)
                 .count();
             if bad * 100 > text.chars().count() {
-                return Err(TextError::Binary { bytes });
+                return Err(TextError::Binary);
             }
             text.into_owned()
         }
@@ -134,13 +131,13 @@ mod tests {
     #[test]
     fn a_nul_byte_means_binary() {
         let err = decode(b"%PDF-1.7\n\0\x01\x02", 120_000).unwrap_err();
-        assert!(matches!(err, TextError::Binary { bytes: 120_000 }));
+        assert!(matches!(err, TextError::Binary));
     }
 
     #[test]
     fn mostly_invalid_utf8_means_binary() {
         let png = [0x89, b'P', b'N', b'G', 0xFF, 0xFE, 0xFA, 0xC3, 0x28, 0xA0];
-        assert!(matches!(decode(&png, 10), Err(TextError::Binary { .. })));
+        assert!(matches!(decode(&png, 10), Err(TextError::Binary)));
     }
 
     #[test]

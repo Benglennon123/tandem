@@ -1,5 +1,7 @@
 //! Broker errors.
 
+use std::path::PathBuf;
+
 use tandem_core::{AgentId, EngineKind, TabId};
 use tandem_engine::EngineError;
 
@@ -31,11 +33,36 @@ pub enum BrokerError {
     /// The engine failed.
     #[error(transparent)]
     Engine(#[from] EngineError),
+    /// No download of this agent has this ID.
+    #[error("no download {0}. Download IDs come back in an action's `downloads`")]
+    UnknownDownload(String),
+    /// The download has not finished.
+    #[error("download {0} is still running. Try again in a moment")]
+    DownloadPending(String),
+    /// The download was cancelled or failed.
+    #[error("download {0} failed. Start it again")]
+    DownloadFailed(String),
+    /// The download is not text.
+    #[error("download {id} is not text, so it cannot be read. Pass {} to upload_file to send it on", path.display())]
+    NotText {
+        /// The download's ID.
+        id: String,
+        /// Where the file is.
+        path: PathBuf,
+    },
+    /// The download could not be read from disk.
+    #[error("download {id} could not be read: {source}")]
+    DownloadIo {
+        /// The download's ID.
+        id: String,
+        /// Why.
+        source: std::io::Error,
+    },
 }
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 11] = [
+    pub const CODES: [&'static str; 16] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -47,6 +74,11 @@ impl BrokerError {
         "stale_ref",
         "obscured",
         "timeout",
+        "unknown_download",
+        "download_pending",
+        "download_failed",
+        "not_text",
+        "download_io",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -65,6 +97,11 @@ impl BrokerError {
             Self::Engine(EngineError::StaleRef(_)) => "stale_ref",
             Self::Engine(EngineError::Obscured { .. }) => "obscured",
             Self::Engine(EngineError::Timeout(_)) => "timeout",
+            Self::UnknownDownload(_) => "unknown_download",
+            Self::DownloadPending(_) => "download_pending",
+            Self::DownloadFailed(_) => "download_failed",
+            Self::NotText { .. } => "not_text",
+            Self::DownloadIo { .. } => "download_io",
         }
     }
 }

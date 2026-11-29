@@ -20,6 +20,7 @@ use objc2_app_kit::NSView;
 
 use crate::browsers;
 
+mod agent_popup;
 mod client;
 pub(crate) mod devtools;
 mod display;
