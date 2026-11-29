@@ -433,6 +433,10 @@ fn push_merging_text(out: &mut Vec<Item>, item: Item) {
 /// The states worth showing, such as `checked` or `level=2`.
 fn states(node: &AxNode, role: &str) -> Vec<String> {
     let mut out = Vec::new();
+    // A combobox you type in, unlike a select.
+    if role == "combobox" && node.prop("editable").is_some() {
+        out.push("editable".to_owned());
+    }
     let tristate = |name: &str, out: &mut Vec<String>| match node.prop(name) {
         Some(Value::String(s)) if s == "true" => out.push(name.to_owned()),
         Some(Value::String(s)) if s == "mixed" => out.push(format!("{name}=mixed")),
