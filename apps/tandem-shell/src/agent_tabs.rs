@@ -7,7 +7,10 @@
 //! `close_tab` does, closes the tab.
 
 use async_trait::async_trait;
-use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions, TabId};
+use tandem_core::{
+    Action, ActionResult, EngineKind, Screenshot, ScreenshotOptions, Snapshot, SnapshotOptions,
+    TabId,
+};
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use tandem_engine_cef::agent::AgentPage;
 use tandem_engine_cef::embed::post_to_ui;
@@ -61,6 +64,10 @@ impl Page for ChromeAgentPage {
 
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
         self.page.snapshot(options).await
+    }
+
+    async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
+        self.page.screenshot(options).await
     }
 }
 

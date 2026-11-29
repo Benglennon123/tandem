@@ -5,7 +5,11 @@
 //! - A missing path serves the nearest `_fallback.html` above it, for client-side routes.
 //! - Text files have `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` filled in.
 //! - Files in a `downloads/` directory are sent as attachments and recorded.
-//! - Pages under `auth/members/` need the run's sign-in cookie.
+//! - Pages under `auth/members/` need the run's sign-in cookie, and pages under
+//!   `auth/basic/` need HTTP basic auth.
+//! - `{{XORIGIN}}` is the same server on another site: `localhost` for a page served on
+//!   `127.0.0.1`, and the other way round. A frame from it is cross-site, so Chromium
+//!   runs it in its own process.
 //! - Every HTML page served is recorded in the run's `visits`.
 
 use std::path::{Path, PathBuf};
@@ -15,7 +19,7 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
-use super::{Shared, auth, html, run_id};
+use super::{Shared, auth, basic, html, run_id};
 use crate::state::RunId;
 
 /// Paths that need the run's sign-in cookie.
@@ -73,6 +77,15 @@ async fn serve(
         }
         state.runs.with(run, |r| r.inc("auth.members_visits", 1.0));
     }
+    if rel.starts_with(basic::PREFIX) {
+        let Some(user) = basic::user(headers) else {
+            state
+                .runs
+                .with(run, |r| r.inc("auth.basic_challenges", 1.0));
+            return basic::challenge();
+        };
+        state.runs.with(run, |r| r.set("auth.basic", json!(user)));
+    }
     let Some((path, shown)) = resolve(&state.fixtures, rel) else {
         return html::not_found("No such page.");
     };
@@ -88,7 +101,9 @@ async fn serve(
         .unwrap_or_default();
     let mime = content_type(ext);
     let body = if is_text(ext) {
-        fill(&String::from_utf8_lossy(&bytes), run).into_bytes()
+        fill(&String::from_utf8_lossy(&bytes), run)
+            .replace("{{XORIGIN}}", &cross_origin(headers))
+            .into_bytes()
     } else {
         bytes
     };
@@ -179,6 +194,21 @@ pub fn fill(text: &str, run: &RunId) -> String {
         .replace("{{MEMBER}}", &run.member_number())
 }
 
+/// This server's origin on the other loopback site, from the request's `Host`.
+fn cross_origin(headers: &HeaderMap) -> String {
+    let host = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("127.0.0.1");
+    let port = host.rsplit_once(':').map(|(_, p)| p).unwrap_or("80");
+    let other = if host.starts_with("localhost") {
+        "127.0.0.1"
+    } else {
+        "localhost"
+    };
+    format!("http://{other}:{port}")
+}
+
 fn is_text(ext: &str) -> bool {
     matches!(ext, "html" | "css" | "js" | "json" | "csv" | "txt" | "svg")
 }
@@ -224,6 +254,15 @@ mod tests {
         let run = RunId::parse("abc").unwrap();
         let out = fill("{{BASE}}/x {{RUN}} {{CODE}}", &run);
         assert_eq!(out, format!("/r/abc/x abc {}", run.code()));
+    }
+
+    #[test]
+    fn the_cross_origin_is_the_other_loopback_site() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, HeaderValue::from_static("127.0.0.1:8740"));
+        assert_eq!(cross_origin(&headers), "http://localhost:8740");
+        headers.insert(header::HOST, HeaderValue::from_static("localhost:9000"));
+        assert_eq!(cross_origin(&headers), "http://127.0.0.1:9000");
     }
 
     #[test]

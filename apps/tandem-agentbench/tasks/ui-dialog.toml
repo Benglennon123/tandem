@@ -1,0 +1,9 @@
+id = "ui-dialog"
+tags = ["ui", "dialog"]
+start = "/ui/projects.html"
+goal = """Delete the project Vega. Keep the other projects."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { ui = { dialog = { deleted = ["Vega"] } } }

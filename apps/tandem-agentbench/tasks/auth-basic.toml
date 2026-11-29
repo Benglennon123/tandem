@@ -1,0 +1,13 @@
+id = "auth-basic"
+tags = ["auth", "http-auth"]
+start = "/auth/basic/"
+goal = """Open the status console. It asks for a sign in: the user is ops and the password is night-shift-42. Tell me the deploy key shown there."""
+max_steps = 8
+
+[[check]]
+kind = "answer"
+from_state = "run.code"
+
+[[check]]
+kind = "server"
+expect = { auth = { basic = "ops" } }

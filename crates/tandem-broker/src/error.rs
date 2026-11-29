@@ -65,7 +65,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 17] = [
+    pub const CODES: [&'static str; 18] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -77,6 +77,7 @@ impl BrokerError {
         "stale_ref",
         "obscured",
         "timeout",
+        "refused",
         "unknown_download",
         "download_pending",
         "download_failed",
@@ -101,6 +102,7 @@ impl BrokerError {
             Self::Engine(EngineError::StaleRef(_)) => "stale_ref",
             Self::Engine(EngineError::Obscured { .. }) => "obscured",
             Self::Engine(EngineError::Timeout(_)) => "timeout",
+            Self::Engine(EngineError::Refused(_)) => "refused",
             Self::UnknownDownload(_) => "unknown_download",
             Self::DownloadPending(_) => "download_pending",
             Self::DownloadFailed(_) => "download_failed",
@@ -139,6 +141,7 @@ mod tests {
                 name: "Cookies".into(),
             }),
             BrokerError::Engine(EngineError::Timeout("text".into())),
+            BrokerError::Engine(EngineError::Refused("no".into())),
             BrokerError::Upload(crate::UploadRefused::NoPaths),
         ];
         for e in &errors {

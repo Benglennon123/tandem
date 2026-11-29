@@ -56,9 +56,9 @@ wrap_client! {
                 self.favicon.clone(),
             ))
         }
-        // An agent's tab names the agent on its prompts. The human's tabs have none.
+        // An agent's tab keeps its dialogs for the agent. The human's tabs show them.
         fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
-            Some(crate::prompts::dialog_handler(self.owner.clone()))
+            Some(jsdialog::handler(self.owner.clone()))
         }
 
         fn permission_handler(&self) -> Option<PermissionHandler> {

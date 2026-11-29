@@ -83,7 +83,11 @@ async fn every_task_start_page_is_served() {
     let tasks = task::load_dir(&tandem_agentbench::crate_dir().join("tasks")).unwrap();
     for task in &tasks {
         let reply = get(&app, &format!("/r/start-check{}", task.start)).await;
-        let ok = reply.status == StatusCode::OK || reply.status == StatusCode::SEE_OTHER;
+        // Basic auth pages answer 401 until the browser signs in.
+        let ok = matches!(
+            reply.status,
+            StatusCode::OK | StatusCode::SEE_OTHER | StatusCode::UNAUTHORIZED
+        );
         assert!(ok, "{} start {} gave {}", task.id, task.start, reply.status);
     }
 }
@@ -397,4 +401,66 @@ async fn downloads_are_attachments_with_the_run_code() {
         verdict(&app, "d1", "flow-download", &query).await["passed"],
         true
     );
+}
+
+#[tokio::test]
+async fn basic_auth_pages_challenge_then_record_the_user() {
+    let app = app();
+    let first = get(&app, "/r/b1/auth/basic/").await;
+    assert_eq!(first.status, StatusCode::UNAUTHORIZED);
+    assert!(!first.body.contains("Deploy key"));
+    // "ops:night-shift-42" in base64.
+    let signed = Request::get("/r/b1/auth/basic/")
+        .header(header::AUTHORIZATION, "Basic b3BzOm5pZ2h0LXNoaWZ0LTQy")
+        .body(Body::empty())
+        .unwrap();
+    let page = send(&app, signed).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("Deploy key"));
+    let code = page
+        .body
+        .split("<strong>")
+        .nth(1)
+        .and_then(|rest| rest.split('<').next())
+        .unwrap()
+        .to_owned();
+    let verdict = verdict(&app, "b1", "auth-basic", &format!("answer={code}")).await;
+    assert_eq!(verdict["passed"], true, "{verdict}");
+}
+
+#[tokio::test]
+async fn cross_origin_frames_point_at_the_other_site() {
+    let app = app();
+    let request = Request::get("/r/x1/ui/iframe-cross.html")
+        .header(header::HOST, "127.0.0.1:8740")
+        .body(Body::empty())
+        .unwrap();
+    let page = send(&app, request).await;
+    assert!(
+        page.body
+            .contains("src=\"http://localhost:8740/r/x1/ui/frame-return.html\""),
+        "{}",
+        page.body
+    );
+    post_form(
+        &app,
+        "/r/x1/__submit/return",
+        "order=50-7731&reason=faulty&refund=credit",
+    )
+    .await;
+    let verdict = verdict(&app, "x1", "ui-iframe-cross-origin", "").await;
+    assert_eq!(verdict["passed"], true, "{verdict}");
+}
+
+#[tokio::test]
+async fn dialog_and_canvas_tasks_pass_on_their_records() {
+    let app = app();
+    record(&app, "d1", "push", "ui.dialog.deleted", json!("Vega")).await;
+    assert_eq!(verdict(&app, "d1", "ui-dialog", "").await["passed"], true);
+    record(&app, "d1", "push", "ui.dialog.deleted", json!("Orion")).await;
+    assert_eq!(verdict(&app, "d1", "ui-dialog", "").await["passed"], false);
+    record(&app, "c1", "push", "ui.canvas.hits", json!("Harbor")).await;
+    assert_eq!(verdict(&app, "c1", "ui-canvas", "").await["passed"], true);
+    record(&app, "c1", "push", "ui.canvas.hits", json!("North")).await;
+    assert_eq!(verdict(&app, "c1", "ui-canvas", "").await["passed"], false);
 }

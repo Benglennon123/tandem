@@ -45,11 +45,15 @@ Each task targets one capability, so a failure names what broke. Every task has 
 | `ui-menu` | A dropdown menu opened by click |
 | `ui-hover` | A menu that opens on hover |
 | `ui-iframe` | A form inside an iframe |
+| `ui-iframe-cross-origin` | A form inside a cross-site iframe, run in its own process |
+| `ui-dialog` | Answer a `confirm` and a `prompt` |
+| `ui-canvas` | Click a target drawn on a canvas, by position after a screenshot |
 | `ui-shadow` | A control inside shadow DOM |
 | `ui-popup` | An OAuth-style popup that reports back |
 | `auth-login` | Sign in, then reach a members page |
 | `auth-session` | Stay signed in across pages and tabs |
 | `auth-storage` | State kept in `localStorage` across loads |
+| `auth-basic` | Get through an HTTP basic auth sign in |
 | `read-table` | Answer a question from a table |
 | `read-long` | Find one fact in a long page |
 | `read-multi` | Combine facts from three pages |
@@ -102,6 +106,8 @@ No public benchmark covers working beside a human. These use a scripted human on
 - Every run has an ID, and every fixture URL sits below it, such as `/r/<run>/nav/`. Runs never share state, and sign-in cookies are scoped to the run's path. So concurrent runs never collide.
 - Fixtures are plain HTML, CSS and JS in `fixtures/`, with no external requests. Some are script-heavy single page apps on purpose.
 - `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` are filled in per run, so a code the agent must find differs between runs.
+- `{{XORIGIN}}` is the same server on the other loopback site, `localhost` for a page on `127.0.0.1`. A frame from it is cross-site, so Chromium runs it in its own process. Another port on `127.0.0.1` would not do: ports do not make a site.
+- Pages under `auth/basic/` need HTTP basic auth, user `ops` and password `night-shift-42`.
 - The shop is rendered by the server, so its tasks need no script support.
 - Pages record what matters with `POST /r/<run>/__record` or a form post to `/r/<run>/__submit/<form>`. The server also records every page visit and download.
 
@@ -195,7 +201,7 @@ The runner has `tandem` and `playwright` so far. Playwright MCP is pinned (`harn
 - tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
 - The tandem tasks need a human channel. A harness without one skips them.
 
-Runs add up: 53 tasks, 3 runs and 5 harnesses is about 795 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
+Runs add up: 57 tasks, 3 runs and 5 harnesses is about 855 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
 
@@ -223,6 +229,6 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 
 ## Not covered
 
-- Screenshot-only tasks, such as VisualWebArena. tandem reads pages through `snapshot`.
+- Screenshot-only tasks, such as VisualWebArena. tandem reads pages through `snapshot`, and `ui-canvas` is the one local task that needs a screenshot.
 - Desktop tasks, such as OSWorld.
 - Page load speed and memory. See [performance](performance.md).

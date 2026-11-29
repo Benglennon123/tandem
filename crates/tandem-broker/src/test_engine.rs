@@ -7,7 +7,10 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
-use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions};
+use tandem_core::{
+    Action, ActionResult, EngineKind, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotOptions,
+};
 use tandem_engine::{
     Attention, DownloadNews, EngineBackend, EngineError, NewPage, OpenPage, Page, PageOwner,
     PageReport,
@@ -129,5 +132,21 @@ impl Page for RecordedPage {
     async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {
         push(&self.calls, "snapshot".to_owned());
         Ok(Snapshot::default())
+    }
+
+    async fn screenshot(&mut self, _options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
+        push(&self.calls, "screenshot".to_owned());
+        Ok(Screenshot {
+            mime: "image/jpeg".to_owned(),
+            bytes: vec![0xff, 0xd8],
+            width: 1,
+            height: 1,
+            map: PointMap {
+                left: 0.0,
+                top: 0.0,
+                css_per_px: 1.0,
+            },
+            cut: None,
+        })
     }
 }

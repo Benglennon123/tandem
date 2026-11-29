@@ -7,6 +7,7 @@
 //! `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` filled in per run.
 
 pub mod auth;
+pub mod basic;
 pub mod bench;
 pub mod files;
 pub mod forms;
