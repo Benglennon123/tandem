@@ -37,7 +37,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-access`: the macOS permissions sites need through tandem (camera, microphone, location, Bluetooth and more), read and asked for up front.
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
-- `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it.
+- `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it. `just mem-quick` compares tandem with variants of itself on local fixture pages, in the background, so agents may run it.
 - `apps/tandem-agentbench`: the agent benchmark. Fixture sites on 127.0.0.1, task files and checks. See `docs/benchmarks.md`.
 - `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feed</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0 auto; max-width: 1100px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 16px; }
+  .card img { width: 100%; height: auto; display: block; }
+  iframe { border: 0; width: 300px; height: 250px; display: block; margin: 16px auto; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<h1>News</h1>
+<div class="grid" id="grid"></div>
+<script>
+  // Like a news front page: cards with pictures, and ads in cross-site frames,
+  // each in a renderer of its own as on a real news site.
+  const rand = seeded(3);
+  const grid = document.getElementById('grid');
+  for (let i = 0; i < 48; i++) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.appendChild(pictureImage(rand, 480, 270));
+    card.insertAdjacentHTML('beforeend', `<h3>${sentence(rand)}</h3><p>${paragraph(rand, 2)}</p>`);
+    grid.appendChild(card);
+    if (i % 12 === 5) {
+      const ad = document.createElement('iframe');
+      ad.src = crossSite(i % 24 === 5 ? 'ads' : 'tracker', `ad.html?slot=${i}`);
+      grid.after(ad);
+    }
+  }
+</script>
+</body>
+</html>

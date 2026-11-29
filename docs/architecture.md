@@ -47,7 +47,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. Its `agent_tabs` backend opens agent tabs in the chrome. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
-| `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
+| `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. `just mem-quick` compares tandem with variants of itself on local fixture pages. |
 | `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
 
 ## Dependency rules

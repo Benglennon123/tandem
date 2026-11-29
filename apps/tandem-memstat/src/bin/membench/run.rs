@@ -1,7 +1,8 @@
 //! One run: start a browser on a fresh profile, sample its memory while the pages
 //! settle, then quit it and wait until every process it started is gone.
 
-use std::process::{Child, Command};
+use std::path::Path;
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
@@ -77,18 +78,18 @@ pub(crate) fn run_once(
         Kind::Chromium => Some(crate::visit::free_port()?),
         Kind::Tandem | Kind::Gecko => None,
     };
-    let mut child = browser
-        .command(dir.path(), urls, timing.dwell, devtools)?
-        .spawn()
+    let name = browser.process_name()?;
+    let launch = browser.launch(dir.path(), urls, timing.dwell, devtools)?;
+    let log = dir.path().join("browser.log");
+    let pid = crate::launch::start(browser, &launch, &log)
         .with_context(|| format!("starting {}", browser.name))?;
-    let pid = i32::try_from(child.id()).context("pid out of range")?;
     tracing::info!(browser = %browser.name, run, pid, "started");
 
     // Visits run beside the sampling, so their peak is measured too.
     let (pages, dwell) = (urls.len(), timing.dwell);
     let visits =
         devtools.map(|port| std::thread::spawn(move || crate::visit::chromium(port, pages, dwell)));
-    let mut result = sample(browser, run, pid, &mut child, timing, out);
+    let mut result = sample(browser, run, (pid, &name), &log, timing, out);
     if let Some(visits) = visits {
         let visited = visits
             .join()
@@ -108,7 +109,7 @@ pub(crate) fn run_once(
                 .collect()
         })
         .unwrap_or_default();
-    quit(&mut child, pid, &tree);
+    quit(pid, &name, &tree);
     // The profile dir goes once the browser is gone.
     drop(dir);
     result
@@ -117,8 +118,8 @@ pub(crate) fn run_once(
 fn sample(
     browser: &Browser,
     run: usize,
-    pid: i32,
-    child: &mut Child,
+    (pid, name): (i32, &str),
+    log: &Path,
     timing: Timing,
     out: &mut impl std::io::Write,
 ) -> anyhow::Result<RunResult> {
@@ -126,8 +127,12 @@ fn sample(
     let mut samples = Vec::new();
     let last = loop {
         std::thread::sleep(timing.interval);
-        if let Some(status) = child.try_wait().context("checking the browser")? {
-            bail!("{} exited early with {status}", browser.name);
+        if !crate::launch::alive(pid, name) {
+            bail!(
+                "{} exited early{}",
+                browser.name,
+                crate::launch::log_tail(log)
+            );
         }
         let report = tandem_memory::measure(pid).context("measuring")?;
         let secs = start.elapsed().as_secs();
@@ -158,32 +163,31 @@ fn sample(
 /// Asks the browser to quit, kills it if it does not, then waits for its helpers.
 /// `tree` holds each helper's pid and name, so a pid reused by another process
 /// is never touched.
-fn quit(child: &mut Child, pid: i32, tree: &[(i32, String)]) {
+fn quit(pid: i32, name: &str, tree: &[(i32, String)]) {
     signal("-TERM", &[pid]);
-    let deadline = Instant::now() + QUIT_WAIT;
-    while Instant::now() < deadline {
-        if matches!(child.try_wait(), Ok(Some(_))) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    if !matches!(child.try_wait(), Ok(Some(_))) {
+    if !wait_gone(&[(pid, name.to_owned())]) {
         tracing::warn!(pid, "browser did not quit, killing it");
-        let _ = child.kill();
-        let _ = child.wait();
+        signal("-KILL", &[pid]);
     }
     // Helpers exit soon after their browser. Kill any that linger, so they do not
     // count against the next run.
+    if !wait_gone(tree) {
+        let alive = lingering(tree);
+        tracing::warn!(?alive, "helpers lingered, killing them");
+        signal("-KILL", &alive);
+    }
+}
+
+/// Waits up to [`QUIT_WAIT`] for every process in `tree` to exit. False if some
+/// are still running.
+fn wait_gone(tree: &[(i32, String)]) -> bool {
     let deadline = Instant::now() + QUIT_WAIT;
     loop {
-        let alive = lingering(tree);
-        if alive.is_empty() {
-            return;
+        if lingering(tree).is_empty() {
+            return true;
         }
         if Instant::now() >= deadline {
-            tracing::warn!(?alive, "helpers lingered, killing them");
-            signal("-KILL", &alive);
-            return;
+            return false;
         }
         std::thread::sleep(Duration::from_millis(250));
     }
