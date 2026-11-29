@@ -32,7 +32,6 @@ url.workspace = true
 [dev-dependencies]
 tandem-engine.workspace = true
 async-trait.workspace = true
-tandem-session.workspace = true
 tempfile.workspace = true
 
 [lints]

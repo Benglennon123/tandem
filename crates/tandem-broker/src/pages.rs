@@ -88,7 +88,7 @@ fn opened(state: &Arc<Mutex<State>>, name: &str, opener: TabId, url: Option<Url>
             return;
         };
         parent.new_tabs.push(tab);
-        let mut entry = TabEntry::new(parent.owner, parent.engine);
+        let mut entry = TabEntry::new(parent.owner);
         entry.opener = Some(opener);
         entry.url = url;
         tracing::info!(%opener, %tab, owner = %entry.owner, "page opened a tab");
@@ -111,14 +111,14 @@ fn remove(state: &Mutex<State>, tab: TabId) -> Option<crate::PageHandle> {
 
 #[cfg(test)]
 mod tests {
-    use tandem_core::{Action, EngineKind};
+    use tandem_core::Action;
 
     use super::*;
     use crate::test_engine::Recorder;
 
     fn broker() -> (Broker, Recorder) {
         let recorder = Recorder::default();
-        let broker = Broker::new(Arc::default()).with_backend(Arc::new(recorder.clone()));
+        let broker = Broker::new().with_backend(Arc::new(recorder.clone()));
         (broker, recorder)
     }
 
@@ -126,7 +126,7 @@ mod tests {
     async fn a_popup_becomes_a_tab_of_the_same_agent() {
         let (b, recorder) = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         let url = Url::parse("http://127.0.0.1/ui/oauth.html").unwrap();
         recorder.open_popup(0, Some(url.clone()));
 
@@ -154,7 +154,7 @@ mod tests {
     async fn a_page_that_closes_leaves_the_broker() {
         let (b, recorder) = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         recorder.close_page(0);
         assert!(b.tabs(agent).is_empty());
         assert!(matches!(
@@ -167,7 +167,7 @@ mod tests {
     async fn close_tab_takes_only_the_agents_own_tab() {
         let (b, recorder) = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         assert!(matches!(
             b.close_tab(AgentId::new(), tab),
             Err(BrokerError::NotOwner { .. })

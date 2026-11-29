@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use tandem_core::{AgentId, EngineKind, TabId};
+use tandem_core::{AgentId, TabId};
 use tandem_engine::EngineError;
 
 /// Errors returned by the broker.
@@ -27,9 +27,9 @@ pub enum BrokerError {
         /// Tab in question.
         tab: TabId,
     },
-    /// The requested engine is not registered.
-    #[error("no {0:?} engine registered")]
-    NoBackend(EngineKind),
+    /// No engine is registered.
+    #[error("no engine registered")]
+    NoBackend,
     /// The engine failed.
     #[error(transparent)]
     Engine(#[from] EngineError),
@@ -102,7 +102,7 @@ impl BrokerError {
             Self::UnknownTab(_) => "unknown_tab",
             Self::NotOwner { .. } => "not_owner",
             Self::Paused { .. } => "paused",
-            Self::NoBackend(_) => "no_backend",
+            Self::NoBackend => "no_backend",
             Self::Engine(EngineError::Unsupported { .. }) => "engine_unsupported",
             Self::Engine(EngineError::Navigation { .. }) => "engine_navigation",
             Self::Engine(EngineError::Script(_)) => "engine_script",
@@ -138,11 +138,8 @@ mod tests {
                 agent: AgentId::new(),
             },
             BrokerError::Paused { tab },
-            BrokerError::NoBackend(EngineKind::Cef),
-            BrokerError::Engine(EngineError::Unsupported {
-                engine: EngineKind::Cef,
-                what: "x".into(),
-            }),
+            BrokerError::NoBackend,
+            BrokerError::Engine(EngineError::Unsupported { what: "x".into() }),
             BrokerError::Engine(EngineError::Script("x".into())),
             BrokerError::Engine(EngineError::Closed),
             BrokerError::Engine(EngineError::StaleRef("e1".into())),

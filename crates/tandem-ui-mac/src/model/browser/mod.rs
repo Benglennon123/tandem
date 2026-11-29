@@ -205,13 +205,6 @@ impl Browser {
         self.essentials.contains(&tab) || self.spaces[index].position(tab).is_some()
     }
 
-    /// True when the tab sits in the pinned group.
-    #[must_use]
-    pub fn is_pinned(&self, tab: TabId) -> bool {
-        self.position(tab)
-            .is_some_and(|(s, _)| s == Section::Pinned)
-    }
-
     /// Keeps a tab's pinned page in step with the section it just landed in.
     /// A tab entering a keeping section remembers its page, unless it already
     /// has one. A tab anywhere else forgets it.

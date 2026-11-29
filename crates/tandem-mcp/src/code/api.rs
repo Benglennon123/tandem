@@ -9,8 +9,7 @@ use serde_json::{Value, json};
 use tandem_broker::Broker;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
-    SnapshotOptions, TabId,
+    Action, AgentId, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode, SnapshotOptions, TabId,
 };
 
 /// Every op `api.js` sends.
@@ -199,7 +198,7 @@ pub async fn dispatch(
     };
     match op {
         "openTab" => {
-            let tab = broker.open_tab(agent, EngineKind::Cef).await.map_err(err)?;
+            let tab = broker.open_tab(agent).await.map_err(err)?;
             Ok(json!(tab))
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
@@ -312,8 +311,8 @@ mod tests {
 
     #[test]
     fn every_op_is_bound_and_declared() {
-        let bindings = include_str!("api.js");
-        let declarations = include_str!("api.d.ts");
+        let bindings = super::super::BINDINGS;
+        let declarations = super::super::DECLARATIONS;
         for op in OPS {
             assert!(bindings.contains(&format!("call('{op}'")), "{op} not bound");
             assert!(

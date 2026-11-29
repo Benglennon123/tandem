@@ -1,6 +1,6 @@
 # 0003. Cookie store and persistence
 
-- Status: proposed
+- Status: superseded by [0026](0026-chromium-only.md)
 - Date: 2026-11-25
 
 ## Context

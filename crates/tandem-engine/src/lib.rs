@@ -5,7 +5,6 @@
 //! [`Page::snapshot`], with plain `tandem-core` types. See ADR 0027.
 //!
 //! Rules for implementors:
-//! - Cookies and storage live in `tandem-session`, never inside the engine.
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
 //! - Protocol details, such as DevTools JSON, stay inside the engine crate.
 
@@ -14,8 +13,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, HumanTab, NodeRef, Screenshot, ScreenshotOptions, SessionId,
-    Snapshot, SnapshotOptions, TabId,
+    Action, ActionResult, HumanTab, NodeRef, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotOptions, TabId,
 };
 use url::Url;
 
@@ -23,10 +22,8 @@ use url::Url;
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
     /// The engine cannot handle this page or action yet.
-    #[error("unsupported by {engine:?} engine: {what}")]
+    #[error("unsupported by the engine: {what}")]
     Unsupported {
-        /// Engine that refused.
-        engine: EngineKind,
         /// What it could not do.
         what: String,
     },
@@ -159,19 +156,14 @@ impl std::fmt::Debug for PageOwner {
 pub struct OpenPage {
     /// The broker's ID for the tab. The app shows the page under it.
     pub tab: TabId,
-    /// The session whose cookies and storage the page uses.
-    pub session: SessionId,
     /// The agent driving the page. Dialogs and permission prompts name it, and report
     /// [`Attention`] while the human answers.
     pub owner: PageOwner,
 }
 
-/// A factory for pages. One instance per engine, shared by the broker.
+/// A factory for pages. One instance, shared by the broker.
 #[async_trait]
 pub trait EngineBackend: Send + Sync {
-    /// Which engine this is.
-    fn kind(&self) -> EngineKind;
-
     /// Opens a blank page for an agent. Dropping the page closes it.
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError>;
 
@@ -185,7 +177,6 @@ pub trait EngineBackend: Send + Sync {
     async fn take_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
         let _ = request;
         Err(EngineError::Unsupported {
-            engine: self.kind(),
             what: "take_tab".to_owned(),
         })
     }

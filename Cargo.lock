@@ -2904,7 +2904,6 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
- "tandem-session",
  "tempfile",
  "thiserror",
  "tokio",
@@ -3021,7 +3020,6 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
- "tandem-session",
  "tandem-telemetry",
  "tempfile",
  "thiserror",
@@ -3106,16 +3104,12 @@ dependencies = [
 name = "tandem-session"
 version = "0.0.0"
 dependencies = [
- "cookie",
- "psl",
  "serde",
  "serde_json",
  "tandem-core",
  "tempfile",
  "thiserror",
- "tracing",
  "url",
- "uuid",
 ]
 
 [[package]]

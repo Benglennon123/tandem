@@ -1,14 +1,6 @@
-//! Who is driving a tab, and which engine renders it.
+//! Who is driving a tab.
 
 use serde::{Deserialize, Serialize};
-
-/// The engine a tab runs in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum EngineKind {
-    /// Visible Chromium tab via CEF.
-    Cef,
-}
 
 /// Who currently controls a tab.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
