@@ -12,11 +12,16 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
+use commands::{drive, stopped};
 use tandem_agentbench::run::{self, Suite, driver::Driver, harness::Harness};
 use tandem_agentbench::server::{self, AppState};
 use tandem_agentbench::task;
-use tokio::signal::unix::{Signal, SignalKind, signal};
 use tracing_subscriber::EnvFilter;
+
+mod commands;
+
+/// The model runs use unless told otherwise.
+pub(crate) const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 
 /// The tandem agent benchmark.
 #[derive(Debug, Parser)]
@@ -55,7 +60,7 @@ enum Command {
         #[arg(long, default_value_t = 3)]
         runs: u32,
         /// The model. Sonnet 5.5 by default, since Opus uses up a subscription fast.
-        #[arg(long, default_value = "claude-sonnet-5-5")]
+        #[arg(long, default_value = DEFAULT_MODEL)]
         model: Option<String>,
         /// The `claude` executable.
         #[arg(long, default_value = "claude")]
@@ -93,6 +98,35 @@ enum Command {
         /// The runs' folders. `<file without .json>/` by default.
         #[arg(long)]
         work: Option<PathBuf>,
+    },
+    /// Tier 1: run the size scripts on a background app and check their result bytes
+    /// against `size/budgets.toml`. No model.
+    Size {
+        /// The tandem app bundle.
+        #[arg(long, default_value = "target/bundle/tandem-shell.app")]
+        app: PathBuf,
+        /// Write the measured bytes as the new budgets.
+        #[arg(long)]
+        update: bool,
+    },
+    /// Tier 2: four gap tasks, one run each on tandem, set against the kept browser-use
+    /// reference and tandem's last accepted run in `docs/baselines/gap/`.
+    Gap {
+        /// Run browser-use instead, and keep it as the new reference.
+        #[arg(long, conflicts_with_all = ["accept", "from"])]
+        reference: bool,
+        /// Keep this tandem run as the accepted one.
+        #[arg(long)]
+        accept: bool,
+        /// Report on a tandem results file already made, without running the model.
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// The `claude` executable.
+        #[arg(long, default_value = "claude")]
+        claude: PathBuf,
+        /// The tandem app bundle.
+        #[arg(long, default_value = "target/bundle/tandem-shell.app")]
+        app: PathBuf,
     },
     /// Check every task file and list the tasks.
     Tasks {
@@ -172,20 +206,7 @@ async fn main() -> anyhow::Result<()> {
                 build: git_build(&root),
                 replay,
             };
-            let state = Arc::new(AppState::from_crate(all));
-            let mut stop = StopSignals::new().context("listening for stop signals")?;
-            let mut suite = Box::pin(run::run_suite(suite, state));
-            let results = tokio::select! {
-                res = &mut suite => res.context("running the suite")?,
-                (name, number) = stop.recv() => {
-                    // Dropping the suite drops its app guard, which quits the app and
-                    // removes its run folder before this returns.
-                    drop(suite);
-                    let cleaned = run::app::quit_on_drop();
-                    tracing::warn!(signal = name, cleaned, "runner stopped, bench apps cleaned up");
-                    std::process::exit(128 + number);
-                }
-            };
+            let results = drive(suite, AppState::from_crate(all)).await?;
             let mut out = std::io::stdout().lock();
             for (harness, s) in &results.by_harness {
                 writeln!(
@@ -230,6 +251,7 @@ async fn main() -> anyhow::Result<()> {
                 writeln!(out, "driver baseline with no tools: {base} tokens")
                     .context("writing the summary")?;
             }
+            stopped(&results)?;
         }
         Command::Report { file, raw } => {
             let text = std::fs::read_to_string(&file)
@@ -254,6 +276,14 @@ async fn main() -> anyhow::Result<()> {
             std::fs::write(&out, text).with_context(|| format!("writing {}", out.display()))?;
             tracing::info!(redone, runs = results.runs.len(), file = %out.display(), "reanalysed");
         }
+        Command::Size { app, update } => commands::size(&app, update).await?,
+        Command::Gap {
+            reference,
+            accept,
+            from,
+            claude,
+            app,
+        } => commands::gap(reference, accept, from, claude, &app).await?,
         Command::Tasks { tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
             let tasks = task::load_dir(&dir).context("loading tasks")?;
@@ -274,35 +304,8 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// SIGTERM, SIGINT and SIGHUP, the signals that stop a run.
-struct StopSignals {
-    term: Signal,
-    int: Signal,
-    hup: Signal,
-}
-
-impl StopSignals {
-    /// Starts listening. From here these signals no longer end the process on their own.
-    fn new() -> std::io::Result<Self> {
-        Ok(Self {
-            term: signal(SignalKind::terminate())?,
-            int: signal(SignalKind::interrupt())?,
-            hup: signal(SignalKind::hangup())?,
-        })
-    }
-
-    /// The first stop signal, by name and number.
-    async fn recv(&mut self) -> (&'static str, i32) {
-        tokio::select! {
-            _ = self.term.recv() => ("SIGTERM", 15),
-            _ = self.int.recv() => ("SIGINT", 2),
-            _ = self.hup.recv() => ("SIGHUP", 1),
-        }
-    }
-}
-
 /// The workspace root, two levels above this crate.
-fn workspace_root() -> anyhow::Result<PathBuf> {
+pub(crate) fn workspace_root() -> anyhow::Result<PathBuf> {
     let dir = tandem_agentbench::crate_dir();
     dir.ancestors()
         .nth(2)
@@ -311,7 +314,7 @@ fn workspace_root() -> anyhow::Result<PathBuf> {
 }
 
 /// The commit at `root`, with `-dirty` for local changes.
-fn git_build(root: &std::path::Path) -> String {
+pub(crate) fn git_build(root: &std::path::Path) -> String {
     std::process::Command::new("git")
         .args(["describe", "--always", "--dirty"])
         .current_dir(root)

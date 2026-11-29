@@ -10,7 +10,9 @@ pub mod app;
 pub mod calls;
 pub mod cost;
 pub mod driver;
+pub mod gap;
 pub mod harness;
+pub mod limit;
 pub mod replay;
 pub mod report;
 pub mod results;
@@ -95,12 +97,13 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
                 version: h.version(&suite.app),
             })
             .collect(),
+        stopped: None,
         runs: Vec::new(),
         by_harness: Default::default(),
         by_tag: Default::default(),
     };
 
-    for &harness in &suite.harnesses {
+    'suite: for &harness in &suite.harnesses {
         for task in &suite.tasks {
             for attempt in 1..=suite.repeats {
                 let ctx = Attempt {
@@ -112,14 +115,29 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
                 };
                 let runs = if suite.replay && harness.needs_app() {
                     let (first, kept) = ctx.run(harness, task, attempt, Phase::First, None).await;
-                    let (second, _) = ctx
-                        .run(harness, task, attempt, Phase::Replay, kept.as_deref())
-                        .await;
-                    vec![first, second]
+                    if hit_limit(&first) {
+                        vec![first]
+                    } else {
+                        let (second, _) = ctx
+                            .run(harness, task, attempt, Phase::Replay, kept.as_deref())
+                            .await;
+                        vec![first, second]
+                    }
                 } else {
                     vec![ctx.run(harness, task, attempt, Phase::Only, None).await.0]
                 };
                 for run in runs {
+                    if hit_limit(&run) {
+                        // Not a fail: the model refused the run. Keep what is done.
+                        let reason = run.answer.clone().unwrap_or_default();
+                        tracing::error!(
+                            harness = harness.name(), task = %task.id, attempt, %reason,
+                            done = results.runs.len(), "usage limit hit, stopping the suite"
+                        );
+                        results.stopped = Some(reason);
+                        write(&file, &results)?;
+                        break 'suite;
+                    }
                     tracing::info!(
                         harness = harness.name(), task = %task.id, attempt, phase = ?run.phase,
                         passed = run.passed, skipped = run.skipped.is_some(), steps = run.steps,
@@ -136,6 +154,11 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
     server.abort();
     tracing::info!(file = %file.display(), "results written");
     Ok(results)
+}
+
+/// Whether a run was refused for a usage limit, so it says nothing about the harness.
+fn hit_limit(run: &TaskRun) -> bool {
+    run.stop.as_deref() == Some(limit::STOP)
 }
 
 /// One task attempt's shared context.

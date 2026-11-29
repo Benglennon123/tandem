@@ -104,6 +104,13 @@ The human is almost always working on the same Mac at the same time. Work in the
 - To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
+## Benchmarks
+
+- After every change to agent tools, run `just bench-size`. It needs no model and takes seconds.
+- When a change may alter what agents do, such as their number of turns, also run `just bench-gap`. It is four Sonnet runs, under $1.
+- The full agentbench suite is for release benchmarks only: `just agentbench` on many tasks, several harnesses, Opus, or `--runs` above 1. Never run it unless the human asks for it by name. It is not for checking that something works, or that a change is faster or cheaper.
+- See `docs/benchmarks.md`.
+
 ## Before you finish
 
 Run `just ci`, or the same by hand:
@@ -119,7 +126,7 @@ cargo test --workspace
 
 For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
-If you touched `tandem-codemode`, `tandem-v8`, `tandem-recipes` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
+If you touched `tandem-codemode`, `tandem-v8`, `tandem-recipes` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`. If you touched agent tools, run `just bench-size`.
 
 ## Docs
 
