@@ -14,7 +14,7 @@
 # public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #
 # Usage: scripts/bundle-shell-macos.sh [--release] [output-dir]
-# Needs CEF_PATH. cef-dll-sys downloads CEF there on the first build.
+# Needs CEF_PATH. The justfile points it at our codec build (docs/cef-codecs.md).
 set -euo pipefail
 
 profile=debug
@@ -26,7 +26,17 @@ if [[ "${1:-}" == "--release" ]]; then
 fi
 out_dir="${1:-target/bundle}"
 
-: "${CEF_PATH:?set CEF_PATH, for example to \$HOME/.local/share/cef}"
+: "${CEF_PATH:?set CEF_PATH, for example to \$HOME/.local/share/cef-codecs}"
+# cef-dll-sys downloads the official CEF into an empty CEF_PATH, and that build has no
+# H.264 or AAC. Our build carries tandem-codecs.txt. Only the official path,
+# ~/.local/share/cef, may hold a build without it.
+if [[ "$CEF_PATH" != "$HOME/.local/share/cef" ]] \
+  && [[ -z "$(find "$CEF_PATH" -maxdepth 3 -name tandem-codecs.txt 2>/dev/null)" ]]; then
+  echo "no CEF build in $CEF_PATH. Run just build-cef-codecs (about 3 hours, see" >&2
+  echo "docs/cef-codecs.md), or set CEF_PATH=\$HOME/.local/share/cef for the official" >&2
+  echo "download without H.264 and AAC." >&2
+  exit 1
+fi
 
 name="tandem-shell"
 helper_bin="tandem-shell-helper"
