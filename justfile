@@ -181,3 +181,20 @@ shell URL="": seed
     open -n ${envs[@]+"${envs[@]}"} --stdout "$log" --stderr "$log" \
       target/bundle/tandem-shell.app ${args[@]+"${args[@]}"}
     echo "opened ${TANDEM_APP_NAME:-tandem-shell}. Log: $log" >&2
+
+# Tier 1 of the quick benchmark: what tandem's tools return, in bytes, with no model.
+# Builds the bundle, runs the scripts in apps/tandem-agentbench/size/ on a background
+# app and checks them against its budgets.toml. Pass --update to set the budgets.
+# Run it after every change to agent tools. See docs/benchmarks.md.
+bench-size *ARGS: seed
+    scripts/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- size {{ARGS}}
+
+# Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
+# the kept browser-use reference and tandem's last accepted run in docs/baselines/gap/.
+# A few minutes and well under $1. Pass --accept to keep this run as the accepted one,
+# --reference to re-measure browser-use after its pinned version changes, or
+# --from FILE to report on a results file without the model. See docs/benchmarks.md.
+bench-gap *ARGS: seed
+    scripts/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- gap {{ARGS}}

@@ -4,6 +4,42 @@ How we measure how well agents use tandem. The fixture server, the local tasks, 
 
 The goal is a fixed bar that any engine must clear. We set the tasks now, then build the engine to pass them.
 
+## Which check to run
+
+The goal is the cheapest, fastest browser agent tools there are. Check a change with the cheapest tier that can see it.
+
+| Tier | Command | When | Model runs | Cost | Time |
+|---|---|---|---|---|---|
+| 1. Output size | `just bench-size` | After every change to agent tools | 0 | Free | About 5 seconds, plus the bundle build |
+| 2. Gap check | `just bench-gap` | When a change may alter what agents do, such as their turns | 4 Sonnet runs | About $0.30 | About 2 minutes |
+| Full suite | `just agentbench` | Release benchmarks only, when the human asks | Up to hundreds | Dollars to tens of dollars | Hours |
+
+The full suite is never the way to check that something works, or that a change is faster or cheaper. Opus runs, many harnesses or `--runs` above 1 use up the human's subscription. One 198-run Opus comparison hit the 5-hour limit after 53 runs.
+
+### Tier 1: output size
+
+`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows.
+
+- A script's first line names its task, `// task: chore-bulk`. It gets the task's start page as `params.url`, on a fresh fixture run of its own.
+- Scripts find nodes by role and name, with `tandem.find` and `tandem.locate`, never by a ref written in the script. So they survive a change to the snapshot format.
+- Each result is counted as the model would read it, in bytes, with tokens estimated at 2.5 bytes per token, as for a call no turn measured. Below each script, `inside execute` gives the bytes each API call produced, from the app's `code mode bytes` events.
+- `size/budgets.toml` holds each script's bytes. The check fails when a result grows past its budget by more than 2%, or 16 bytes for a small one. When a result shrinks it shows the before and after. Lower the budget then with `just bench-size --update`. Raise one only when the growth is meant, in the same spirit as the perf budgets in `crates/tandem-ui-mac/tests/perf/`.
+- The numbers are the same every run. Refs are renumbered by first appearance before counting, since Chromium's node numbers shift between launches. The fixture server's origin is counted as port 8740. The size check seeds the pages' `Math.random`, so `ui-random-ids` lays out the same.
+- Each result and the app's log are kept in `target/agentbench/size/`, so a change shows as a diff.
+
+It stands alone rather than inside `just check-cef`. It launches a window, and `check-cef` is a lint that never does. Its job also differs: it fails when what the agent reads grows, which a change to `tandem-mcp` code mode can do without touching the engine.
+
+### Tier 2: the gap check
+
+`just bench-gap` runs `ui-random-ids`, `spa-virtual` and `chore-bulk`, where tandem costs most against browser-use, and `form-combobox`, where it is even. One run each on tandem, on Sonnet 5.5. It prints the number of model runs and the last run's cost and time before it starts. A usage limit stops it, as below.
+
+The report sets the run against two kept results in `docs/baselines/gap/`:
+
+- `browser-use.json`: browser-use on the same four tasks, one Sonnet run each. Measure it again with `just bench-gap --reference` only when the pinned version in `src/run/harness.rs` changes. The report warns when it does not match.
+- `tandem.json`: tandem's last accepted gap run. Keep a new one with `just bench-gap --accept` once a change is in.
+
+It leads with dollars per task, with turns and the verdict, and the change against both. Then the cost split by kind of token, the output split, and the cost by call type and by API call inside `execute`, as in the report below. `just bench-gap --from <file>` reports on a results file already made, without the model.
+
 ## The rule
 
 The runner reaches tandem only through the MCP tools. It never calls an engine or the broker.
@@ -106,6 +142,7 @@ No public benchmark covers working beside a human. These use a scripted human on
 - Every run has an ID, and every fixture URL sits below it, such as `/r/<run>/nav/`. Runs never share state, and sign-in cookies are scoped to the run's path. So concurrent runs never collide.
 - Fixtures are plain HTML, CSS and JS in `fixtures/`, with no external requests. Some are script-heavy single page apps on purpose.
 - `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` are filled in per run, so a code the agent must find differs between runs.
+- `{{SEED}}` is the run's `seed` fact, or empty. `bench.js` seeds `Math.random` with it. Only the size check sets it.
 - `{{XORIGIN}}` is the same server on the other loopback site, `localhost` for a page on `127.0.0.1`. A frame from it is cross-site, so Chromium runs it in its own process. Another port on `127.0.0.1` would not do: ports do not make a site.
 - Pages under `auth/basic/` need HTTP basic auth, user `ops` and password `night-shift-42`.
 - The shop is rendered by the server, so its tasks need no script support.
@@ -278,6 +315,7 @@ The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each
 
 Stop a runner with SIGTERM, SIGINT (Ctrl-C) or SIGHUP. It quits the app of the current task run with SIGTERM, waits up to 15 seconds, then kills it if it is still there. It removes that run's folder, logs what it cleaned, and exits with 128 plus the signal's number.
 
+- When the driver answers with a usage limit message, such as "You've hit your 5-hour limit", the runner stops the whole run. It keeps the runs done so far in the results file, with the message as `stopped`, and exits non-zero. That run and the ones after it are not scored as fails.
 - Each task run's app and folder, `/tmp/tandem-bench-<id>/`, belong to one guard in `src/run/app/`. It is the only way to launch. A finished run, a timeout, an error and a panic all quit the app and remove the folder the same way.
 - The app is launched by `open -g`, so its parent is launchd and killing the runner's process group never reaches it. The runner finds its PID by the run's socket, from the `TANDEM_SOCKET` in the main `tandem-shell` process's environment. It never signals a tandem without a bench socket, so the human's tandem is never touched.
 - Each run folder holds `runner.pid`, the runner that launched it.
@@ -313,6 +351,10 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
 - `just agentbench-reanalyse <file>`: recompute a results file from its runs' kept streams and logs.
 - `docs/baselines/`: the baselines we keep. See [Results](#results).
+
+- `apps/tandem-agentbench/size/`: the tier 1 scripts and their budgets.
+- `just bench-size` and `just bench-gap`: the two quick tiers. See [Which check to run](#which-check-to-run).
+- `docs/baselines/gap/`: the gap check's kept browser-use reference and accepted tandem run.
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 
