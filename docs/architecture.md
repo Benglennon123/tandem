@@ -1,6 +1,6 @@
 # Architecture
 
-tandem is one browser shared by a human and their agents. One engine, Chromium through CEF, sits behind one broker. Agents reach the broker over MCP. See [ADR 0026](adr/0026-chromium-only.md).
+tandem is one browser shared by a human and their agents. One engine, Chromium through CEF, sits behind one broker. Agents reach the broker over MCP. See [ADR 0030](adr/0026-chromium-only.md).
 
 ## Components
 
