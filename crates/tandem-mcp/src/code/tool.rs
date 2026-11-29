@@ -16,7 +16,12 @@ use crate::TandemServer;
 /// Arguments for `execute`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct ExecuteArgs {
-    /// JavaScript. The body of an async function: `return` the value you want back.
+    /// JavaScript, as the body of an async function. Do many steps, or a loop, in one
+    /// run: actions wait for the page, so no sleeps. `return` only what you need, as
+    /// JSON. To look at a page, return `snapshot(tab).text`. `console.log` lines come
+    /// back, even on failure. Calls are synchronous. A failed one throws and quotes your
+    /// line. No fetch, timers, require or files. Limits: 60 s, 128 MB of heap, 64 KB of
+    /// returned JSON.
     pub code: String,
     /// Inputs the code reads as `params`, such as `{ "customer": "Hana Kim" }`.
     #[serde(default)]
@@ -29,19 +34,8 @@ pub(crate) struct ExecuteArgs {
 #[tool_router(router = code_router, vis = "pub(crate)")]
 impl TandemServer {
     #[tool(description = concat!(
-        "Run JavaScript against the `tandem` API in a sandbox. Use it for work that takes \
-         several steps, such as open, navigate, snapshot, find and click, in one call. The \
-         code is the body of an async function. `return` a JSON value to get it back, and \
-         `console.log` lines come back too. Nothing else leaves the sandbox, so filter large \
-         results such as snapshots in code, for example with `tandem.find`, and return only \
-         what you need. To look at a page first, return `snapshot(tab).text`. For many \
-         pages or rows, loop in one run: each action waits for the page to settle, so no \
-         sleeps are needed. API calls are synchronous and `await` works on them. A failed \
-         call throws an Error that says why. When a run fails, its error quotes your line \
-         and counts the calls that ran first, and logs still come back, so log progress in \
-         long loops. There is no fetch, timers, require or file system, and each run \
-         starts fresh. Pass `params` and `tab` to read them as globals of those names. \
-         Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.\n\n```ts\n",
+        "Run JavaScript against the `tandem` browser API below. Tabs persist between \
+         runs, nothing else does.\n\n```ts\n",
         include_str!("api.d.ts"),
         "```"
     ))]
@@ -157,10 +151,24 @@ mod tests {
     fn the_description_states_the_real_limits() {
         let limits = tandem_codemode::Limits::default();
         let tools = TandemServer::code_router().list_all();
-        let description = tools[0].description.as_deref().unwrap();
+        let schema = serde_json::to_string(&tools[0].input_schema).unwrap();
+        let description = format!("{}{schema}", tools[0].description.as_deref().unwrap());
         assert!(description.contains(&format!("{} s", limits.time.as_secs())));
         assert!(description.contains(&format!("{} MB", limits.heap_bytes / (1024 * 1024))));
         assert!(description.contains(&format!("{} KB", MAX_RESULT_BYTES / 1024)));
         assert!(description.contains("declare const tandem"));
+    }
+
+    #[test]
+    fn the_description_fits_what_clients_show() {
+        // Claude Code cuts a tool description after 4096 characters, so an API past that
+        // is never seen.
+        let tools = TandemServer::code_router().list_all();
+        let description = tools[0].description.as_deref().unwrap();
+        assert!(
+            description.chars().count() <= 4096,
+            "{} characters",
+            description.chars().count()
+        );
     }
 }
