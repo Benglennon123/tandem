@@ -1,0 +1,10 @@
+id = "wv-espn-11"
+tags = ["online", "webvoyager", "espn"]
+start = "https://www.espn.com/"
+goal = """How many NBA teams are there and list all the teams with 'New' in their name."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """30; New York Knicks; New Orleans Pelicans"""

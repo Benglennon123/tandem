@@ -1,0 +1,10 @@
+id = "wv-wolfram-alpha-2"
+tags = ["online", "webvoyager", "wolfram-alpha"]
+start = "https://www.wolframalpha.com/"
+goal = """Calculate 3^71 and retain 5 significant figures in scientific notation."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """7.5095 * 10^33"""

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog | Fernwood docs</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; } h2 { margin-top: 28px; }</style></head>
+<body><header class="bar"><span class="brand">Fernwood docs</span><a href="{{BASE}}/read/reference/">Configuration reference</a><a href="{{BASE}}/read/reference/changelog.html">Changelog</a></header>
+<main class="wrap" id="main"><h1>Changelog</h1><p>Every release, newest first.</p></main>
+<script src="{{BASE}}/_shared/gen.js"></script>
+<script src="{{BASE}}/read/reference/data.js"></script>
+<script>
+(function () {
+  document.getElementById('main').insertAdjacentHTML('beforeend', docs.releases.map(function (rel) {
+    return '<section><h2 id="v' + rel.v + '">' + rel.v + '</h2><ul>' + rel.items.map(function (it) {
+      return '<li>' + gen.esc(it).replace(/`([^`]+)`/g, '<code>$1</code>') + '</li>';
+    }).join('') + '</ul></section>';
+  }).join(''));
+})();
+</script></body></html>

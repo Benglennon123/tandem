@@ -1,0 +1,16 @@
+id = "nav-compare"
+tags = ["nav", "hard", "multi-site", "compare"]
+start = "/nav/shops/"
+goal = """Find the cheapest way to buy the Halden 2 tent in green right now from the shops linked on this page, counting UK delivery and VAT. End with a line `answer: <shop>, <total price>`."""
+max_steps = 40
+source = "WebVoyager"
+
+[[check]]
+kind = "answer"
+expect = ["Peakline"]
+reject = ["Trailhead", "Northwind"]
+
+[[check]]
+kind = "answer"
+expect = ["286.50"]
+mode = "number"

@@ -1,0 +1,10 @@
+id = "wv-coursera-39"
+tags = ["online", "webvoyager", "coursera"]
+start = "https://www.coursera.org/"
+goal = """Find the Space Safety course offered by TUM on Coursera. How many videos are there in module 2? What is the name of each video?"""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """6 videos; Introduction; Space Debris; Mitigation; Measurements; Protection; Atmospheric Re-entry"""

@@ -10,21 +10,23 @@ The goal is the cheapest, fastest browser agent tools there are. Check a change 
 
 | Tier | Command | When | Model runs | Cost | Time |
 |---|---|---|---|---|---|
-| 1. Output size | `just bench-size` | After every change to agent tools | 0 | Free | About 5 seconds, plus the bundle build |
+| 1. Output size and time | `just bench-size` | After every change to agent tools | 0 | Free | About 20 seconds, plus the bundle build |
 | 2. Gap check | `just bench-gap` | When a change may alter what agents do, such as their turns | 4 Sonnet runs | About $0.30 | About 2 minutes |
+| 3. Hard tier | `just bench-hard` | When a change may alter how agents cope with big pages or long jobs | 12 Sonnet runs | A few dollars | About 15 minutes |
 | Full suite | `just agentbench` | Release benchmarks only, when the human asks | Up to hundreds | Dollars to tens of dollars | Hours |
 
 The full suite is never the way to check that something works, or that a change is faster or cheaper. Opus runs, many harnesses or `--runs` above 1 use up the human's subscription. One 198-run Opus comparison hit the 5-hour limit after 53 runs.
 
 ### Tier 1: output size
 
-`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows.
+`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows. Others do the costly part of a hard tier task: a first look at the 1 MB `read-reference` page and a query on it, every "Load more" of `read-thread`, reading 20 emails of `spa-triage`, and the `ui-sheet` grid.
 
 - A script's first line names its task, `// task: chore-bulk`. It gets the task's start page as `params.url`, on a fresh fixture run of its own.
 - Scripts find nodes by role and name, with `tandem.find` and `tandem.locate`, never by a ref written in the script. So they survive a change to the snapshot format.
 - Each result is counted as the model would read it, in bytes, with tokens estimated at 2.5 bytes per token, as for a call no turn measured. Below each script, `inside execute` gives the bytes each API call produced, from the app's `code mode bytes` events.
 - `size/budgets.toml` holds each script's bytes. The check fails when a result grows past its budget by more than 2%, or 16 bytes for a small one. When a result shrinks it shows the before and after. Lower the budget then with `just bench-size --update`. Raise one only when the growth is meant, in the same spirit as the perf budgets in `crates/tandem-ui-mac/tests/perf/`.
 - The numbers are the same every run. Refs are renumbered by first appearance before counting, since Chromium's node numbers shift between launches. The fixture server's origin is counted as port 8740. The size check seeds the pages' `Math.random`, so `ui-random-ids` lays out the same.
+- Each script's time inside the app shows in the `ms` column. It has no budget, since it varies run to run, but a slow action shows up here in seconds, with no model. Use it as the first check on speed, before the gap check or the hard tier.
 - Each result and the app's log are kept in `target/agentbench/size/`, so a change shows as a diff.
 - `just bench-size --probe <folder>` runs the scripts in that folder instead, in the same way, and prints each result, errors included, with no budgets. Use it to reproduce what an agent hit in a gap run, and to check a fix, without a model. Results and the log go to `target/agentbench/probe/`.
 
@@ -126,6 +128,21 @@ These follow patterns from public benchmarks, where agents and engines struggle 
 | `chore-count` | Count matches across 8 pages of orders | WebChoreArena |
 | `chore-bulk` | Change 11 orders spread over 8 pages | WebChoreArena |
 
+### Hard tier
+
+Every tool passes every task above, so they cannot show which one copes better. These six are built to tell them apart. Each has a page too big to read whole, or a long job where state must carry across many steps, as real work does. All have the `hard` tag. `just bench-hard` runs them once each on tandem and browser-use.
+
+| ID | What it takes | Size |
+|---|---|---|
+| `read-thread` | Find the final decision in an issue thread, behind six rounds of "Load more", past an early vote, a non-maintainer's approval and a lookalike username | 421 comments, about 100 KB of text |
+| `read-reference` | Find which release changed a setting's default, and the old value, across a config reference and a changelog, past three lookalike settings | About 2,400 settings, 1 MB of HTML |
+| `work-reconcile` | Match a bank statement against invoices in a second app, with split and double payments, and dispute the 3 that do not add up | 330 statement lines, 260 invoices |
+| `spa-triage` | Label 22 invoice emails, archive 34 newsletters and reply to one, past quotes, a phishing lookalike and a person asking to be unsubscribed | 200 emails over 4 pages |
+| `ui-sheet` | Fix 15 wrong totals in a spreadsheet grid whose cells are not inputs. Edit by double click or typing | 300 rows by 6 columns |
+| `nav-compare` | Find the cheapest delivered price across three shops that show price, stock, VAT and delivery each their own way | 3 shops of 60 products |
+
+The pages build their content in script from a fixed seed (`fixtures/_shared/gen.js`), so the planted facts and the checks never drift. The checks were confirmed by solving each task through its UI in a headless browser, and by wrong answers failing.
+
 ### tandem tasks
 
 No public benchmark covers working beside a human. These use a scripted human on the runner's side. A task's `[human]` table names what the human does, and the runner does it through the fixture server.
@@ -161,12 +178,21 @@ The runner's endpoints:
 
 ## Online validation
 
-| Benchmark | Tasks | When |
-|---|---|---|
-| WebArena-Verified | Fixed subset of about 100, self-hosted in Docker | Nightly or by hand |
-| Online-Mind2Web | Fixed subset of about 50, live web | Before a release |
+These are the public benchmarks people quote to say how good a browser agent is. Their tasks run on the real sites, so they show whether local wins carry over, and they give numbers that compare with published ones.
 
-The subsets are listed by task ID in the repo, so every run uses the same tasks. Online-Mind2Web is noisy, so compare it over several runs, never one.
+| Benchmark | Tasks | State | Published numbers |
+|---|---|---|---|
+| [WebVoyager](https://github.com/MinorJerry/WebVoyager) | 22 of 643, live web | In `tasks/online/webvoyager/` | Leading agents report close to 90% |
+| [Online-Mind2Web](https://huggingface.co/datasets/osunlp/Online-Mind2Web) | 40 of 300, live web | Importer ready. The data is gated, so the human downloads it | Harder. Leading agents report about 60%, many under 40% |
+| WebArena-Verified | About 100, self-hosted in Docker | Not built | |
+
+`just bench-online webvoyager` runs a subset once on tandem and browser-use. Like the full suite, run it only when the human asks.
+
+- `scripts/import-online-tasks.py` writes the task files. The subsets are picked by rule, so the same command always writes the same tasks. WebVoyager comes from a pinned commit. It takes two tasks per site, golden answers first, and skips Booking and Google Flights, whose dates have passed, and Google's other sites, which put automated browsers behind a captcha. For Online-Mind2Web, accept its terms on Hugging Face, download `Online_Mind2Web.json`, then run `scripts/import-online-tasks.py mind2web --file Online_Mind2Web.json`. It takes 10 easy, 15 medium and 15 hard tasks.
+- An online task's `start` is a full URL, and its first tag is `online`. Online tasks live in `tasks/online/<benchmark>/`, so the local suite never loads them. Pass `--tasks` to run them.
+- They are scored by a `judge` check. After the run, a separate Sonnet 5.5 call (`run::judge`) reads the task, the benchmark's reference answer if it has one, every tool call's input and the text it returned, and the final reply. It passes the run only if the tool results show the task done. The reasons are kept as the run's `judge`, and in `<run>/judge/`. The judge model is fixed, whatever model ran the task, so verdicts compare.
+- The judge reads text, not screenshots, so its numbers are close to the published ones but not the same. Compare tandem with the baseline run beside it, not with a paper.
+- Live sites change and sometimes block automated browsers. Read a failure's judge reason before blaming the tools, and compare over several runs, never one.
 
 ## Task format
 
@@ -180,12 +206,13 @@ goal = """Show only red shirts in size M, then open the first result."""
 max_steps = 15
 
 [check]
-kind = "server"        # server, url or answer
+kind = "server"        # server, url, answer or judge
 expect = { shop = { last_search = { category = "shirts", color = "red", size = "M" }, opened = "shirt-110" } }
 ```
 
 - `server` reads what the fixture server recorded. A table matches as a subset, with text compared case-insensitively. Operators such as `$absent`, `$contains`, `$unordered`, `$gte` and `$state` cover the rest. They are listed in `src/check/matcher.rs`.
 - `url` matches the final path below the run, by `path`, `path_prefix` and `query`. The runner takes it from the server: the newest page visit, or the newest `location` a page recorded, as the client-side router does after `pushState`. So it needs nothing from the harness.
+- `judge` asks a model whether the run did the task. It is for tasks on the live web, which keep no server record. See [Online validation](#online-validation).
 - `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
 - A task with several `[[check]]` tables passes only if all of them pass.
 - `{files}` in a goal stands for `apps/tandem-agentbench/files/`, for uploads.
@@ -367,7 +394,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.
-7. Add the Online-Mind2Web subset with its judge.
+7. Done: the WebVoyager subset and the judge. The Online-Mind2Web importer is ready, waiting on the gated data.
 8. Use the local suite to judge the new engine as it lands.
 
 ## Not covered

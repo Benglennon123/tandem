@@ -48,6 +48,9 @@ pub struct Measured {
     pub ops: Vec<OpBytes>,
     /// The result itself.
     pub text: String,
+    /// How long the script took inside the app, in milliseconds. Not budgeted, since
+    /// it varies run to run, but shown so a slow action shows up without a model.
+    pub ms: u64,
 }
 
 impl Measured {
@@ -90,7 +93,9 @@ pub async fn measure(
     let mut client = mcp::Client::connect(app, &launched.socket()).await?;
     let mut out = Vec::new();
     for script in &scripts {
+        let started = std::time::Instant::now();
         let answer = run_one(&mut client, script, &origin, &state).await?;
+        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let text = canonical_refs(&answer.text.replace(&origin, ORIGIN));
         if !keep_errors && (answer.is_error || text.starts_with("{\"error\"")) {
             return Err(AgentbenchError::Runner(format!(
@@ -99,13 +104,14 @@ pub async fn measure(
             )));
         }
         write(&keep.join(format!("{}.txt", script.name)), &text)?;
-        tracing::info!(script = %script.name, bytes = text.len(), "size script done");
+        tracing::info!(script = %script.name, bytes = text.len(), ms, "size script done");
         out.push(Measured {
             name: script.name.clone(),
             task: script.task.clone(),
             bytes: text.len(),
             ops: Vec::new(),
             text,
+            ms,
         });
     }
     client.close().await;
@@ -158,16 +164,18 @@ pub fn report(measured: &[Measured], budgets: &BTreeMap<String, usize>) -> (Stri
     let mut failed = false;
     let _ = writeln!(
         out,
-        "{:<26} {:<15} {:>8} {:>8} {:>8}  verdict",
-        "script", "task", "bytes", "tokens", "budget"
+        "{:<26} {:<15} {:>8} {:>8} {:>8} {:>7}  verdict",
+        "script", "task", "bytes", "tokens", "budget", "ms"
     );
     let mut total = (0, 0);
+    let mut ms = 0;
     for m in measured {
         let budget = budgets.get(&m.name).copied();
         let v = budget::verdict(m.bytes, budget);
         failed |= v.fails();
         total.0 += m.bytes;
         total.1 += budget.unwrap_or(0);
+        ms += m.ms;
         let note = match v {
             Verdict::New => "no budget. Add one with --update".to_owned(),
             Verdict::Same => "same".to_owned(),
@@ -186,12 +194,13 @@ pub fn report(measured: &[Measured], budgets: &BTreeMap<String, usize>) -> (Stri
         };
         let _ = writeln!(
             out,
-            "{:<26} {:<15} {:>8} {:>8} {:>8}  {note}",
+            "{:<26} {:<15} {:>8} {:>8} {:>8} {:>7}  {note}",
             m.name,
             m.task,
             m.bytes,
             m.tokens(),
             budget.map_or_else(|| "-".to_owned(), |b| b.to_string()),
+            m.ms,
         );
         let ops: Vec<String> = m
             .ops
@@ -206,8 +215,8 @@ pub fn report(measured: &[Measured], budgets: &BTreeMap<String, usize>) -> (Stri
     let tokens = (total.0 as f64 / BYTES_PER_TOKEN).round() as u64;
     let _ = writeln!(
         out,
-        "{:<26} {:<15} {:>8} {:>8} {:>8}",
-        "total", "", total.0, tokens, total.1
+        "{:<26} {:<15} {:>8} {:>8} {:>8} {:>7}",
+        "total", "", total.0, tokens, total.1, ms
     );
     for name in budgets.keys() {
         if !measured.iter().any(|m| &m.name == name) {
@@ -290,6 +299,7 @@ mod tests {
                 result_bytes: bytes - 10,
             }],
             text: String::new(),
+            ms: 5,
         }
     }
 

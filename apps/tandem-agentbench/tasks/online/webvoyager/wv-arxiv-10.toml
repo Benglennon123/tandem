@@ -1,0 +1,10 @@
+id = "wv-arxiv-10"
+tags = ["online", "webvoyager", "arxiv"]
+start = "https://arxiv.org/"
+goal = """Visit ArXiv Help on how to withdraw an article if the submission is not yet announced."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """If your submission has not yet become publicly available you may delete or delay it. To do either of these things go to your user page and select either the Delete or Unsubmit icon."""

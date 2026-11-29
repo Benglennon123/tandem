@@ -1,0 +1,10 @@
+id = "wv-apple-12"
+tags = ["online", "webvoyager", "apple"]
+start = "https://www.apple.com/"
+goal = """What Apple Repair ways are mentioned on apple website, answer 2 of them."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """Any 2 of 'Send your product to Apple', 'Find an Apple Authorized Service Provider', 'Visit a Genius at an Apple Store', 'Independent Repair Providers', 'Self Service Repair'"""

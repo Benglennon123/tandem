@@ -6,6 +6,8 @@
 //! - `server` matches what the fixture server recorded, with [`matcher`] rules.
 //! - `url` matches the tab's final URL, below the run's base.
 //! - `answer` matches the agent's final text.
+//! - `judge` asks a model whether the run did the task, for live sites with no server
+//!   record. The runner evaluates it, in `run::judge`. Here it always passes.
 
 pub mod answer;
 pub mod matcher;
@@ -54,6 +56,13 @@ pub enum Check {
         #[serde(default)]
         reject: Vec<String>,
     },
+    /// Ask a judge model whether the run did the task, from its actions and reply.
+    Judge {
+        /// The benchmark's reference answer, if it has one. Live sites change, so the
+        /// judge treats it as a guide.
+        #[serde(default)]
+        reference: Option<String>,
+    },
 }
 
 /// What a run produced, for checks to read.
@@ -85,12 +94,15 @@ impl Check {
             Self::Server { .. } => "server",
             Self::Url { .. } => "url",
             Self::Answer { .. } => "answer",
+            Self::Judge { .. } => "judge",
         }
     }
 
-    /// Evaluates this check. Returns why it failed, or nothing if it passed.
+    /// Evaluates this check. Returns why it failed, or nothing if it passed. A judge
+    /// check needs a model, so it passes here and the runner evaluates it.
     pub fn failures(&self, outcome: &Outcome<'_>) -> Vec<String> {
         match self {
+            Self::Judge { .. } => Vec::new(),
             Self::Server { expect } => matcher::failures(expect, outcome.state),
             Self::Url {
                 path,
