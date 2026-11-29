@@ -22,7 +22,7 @@ fn fixture(name: &str) -> RawPage {
 
 fn snap(name: &str, options: &SnapshotOptions) -> (Snapshot, Refs, Read) {
     let mut refs = Refs::default();
-    let read = read(&fixture(name), &mut refs);
+    let read = read(fixture(name), &mut refs);
     let snapshot = read.snapshot(&refs, options).unwrap();
     (snapshot, refs, read)
 }
@@ -82,7 +82,7 @@ fn a_ref_reads_one_subtree() {
     assert_eq!(snapshot.nodes[0].children.len(), 6);
 
     let mut refs = Refs::default();
-    let read = read(&fixture("read-table"), &mut refs);
+    let read = read(fixture("read-table"), &mut refs);
     let gone = SnapshotOptions {
         root: Some("e999999".into()),
         ..SnapshotOptions::default()
@@ -210,7 +210,7 @@ fn out_of_process_frames_are_inlined_and_keep_their_session() {
         ],
     };
     let mut refs = Refs::default();
-    let read = read(&raw, &mut refs);
+    let read = read(raw, &mut refs);
     let snapshot = read.snapshot(&refs, &SnapshotOptions::default()).unwrap();
     assert_eq!(
         snapshot.text,
@@ -290,7 +290,7 @@ fn hidden_subtrees_and_hidden_inputs_are_left_out() {
         }],
     };
     let mut refs = Refs::default();
-    let snapshot = read(&raw, &mut refs)
+    let snapshot = read(raw.clone(), &mut refs)
         .snapshot(&refs, &SnapshotOptions::default())
         .unwrap();
     assert_eq!(
@@ -342,7 +342,9 @@ fn draggable_elements_get_a_ref_named_by_their_text() {
         }],
     };
     let mut refs = Refs::default();
-    let snapshot = read(&raw, &mut refs).snapshot(&refs, &full()).unwrap();
+    let snapshot = read(raw.clone(), &mut refs)
+        .snapshot(&refs, &full())
+        .unwrap();
     assert_eq!(
         snapshot.text,
         "- generic \"Fix login bug\" [draggable] [ref=e2]\n- text: Plain text\n"
@@ -352,7 +354,7 @@ fn draggable_elements_get_a_ref_named_by_their_text() {
 #[test]
 fn an_action_reports_only_what_changed() {
     let mut refs = Refs::default();
-    let before = read(&fixture("read-table"), &mut refs).lines(SnapshotMode::Full);
+    let before = read(fixture("read-table"), &mut refs).lines(SnapshotMode::Full);
     let mut after = before.clone();
     after[8] = "    - row \"Iberia | 470 | 488 | 512 | 999\" [ref=e31]".to_owned();
     let text = diff::diff(&before, &after).unwrap();
@@ -385,7 +387,7 @@ fn a_combobox_you_type_in_says_so() {
         }],
     };
     let mut refs = Refs::default();
-    let snapshot = read(&raw, &mut refs)
+    let snapshot = read(raw.clone(), &mut refs)
         .snapshot(&refs, &SnapshotOptions::default())
         .unwrap();
     assert_eq!(

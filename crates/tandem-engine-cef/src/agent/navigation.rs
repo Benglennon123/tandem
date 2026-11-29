@@ -83,6 +83,14 @@ pub(crate) fn main_frame(tree: &Value) -> Option<String> {
     Some(id.to_owned())
 }
 
+/// The main frame's ID and its document's loader ID, from a `Page.getFrameTree`
+/// result. The loader changes with each new document, and not on a move within one.
+pub(crate) fn main_document(tree: &Value) -> Option<(String, String)> {
+    let frame = tree.get("frameTree")?.get("frame")?;
+    let text = |key: &str| frame.get(key)?.as_str().map(str::to_owned);
+    Some((text("id")?, text("loaderId")?))
+}
+
 /// True for the event that ends a history step or reload of the main frame: a new
 /// document's `load`, a move within the document, or a page restored from the
 /// back-forward cache.
@@ -187,6 +195,12 @@ mod tests {
         let tree = json!({ "frameTree": { "frame": { "id": "M" }, "childFrames": [] } });
         assert_eq!(main_frame(&tree).as_deref(), Some("M"));
         assert_eq!(main_frame(&json!({})), None);
+        assert_eq!(main_document(&tree), None, "no loader");
+        let tree = json!({ "frameTree": { "frame": { "id": "M", "loaderId": "L1" } } });
+        assert_eq!(
+            main_document(&tree),
+            Some(("M".to_owned(), "L1".to_owned()))
+        );
     }
 
     #[test]

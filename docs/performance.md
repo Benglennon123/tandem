@@ -486,11 +486,29 @@ Measured November 29 2026 on a release bundle, on the quick loop's fixture pages
 - Opening an agent's tab is already fast. The tab is about:blank, and DevTools attach on first use for about 45 ms of `Page.enable` and `DOM.enable`.
 - `Accessibility.getFullAXTree` is almost all of a snapshot. On the long article it took 1.3 s of the 1.5 s. Every other call in a snapshot was under 30 ms.
 - Its reply was 19 MB of JSON for 47,356 nodes. 19,402 of them are `InlineTextBox`, which the snapshot drops (`snapshot::ax::DROPPED`). Name sources are another 22% of the bytes, and the snapshot reads none of them. Chromium has no option to leave either out: DevTools always reads the tree at `kAXModeComplete` (`inspector_accessibility_agent.cc`).
-- An agent pays it on every action, not only on `snapshot`. Once a snapshot is the baseline, each action's result reads the whole tree again to say what changed (`AgentPage::changes`). So on a long page each click, scroll or type costs about 1.5 s more than on a short one.
+- An agent used to pay it on every action, not only on `snapshot`. Once a snapshot was the baseline, each action's result read the whole tree again to say what changed (`AgentPage::changes`), and a click read it twice, once more to find its ref. So on a long page each click, scroll or type cost 1.5 to 3 s more than on a short one.
 - A visible tab the agent took was no faster, 1.55 s, so this is not hidden tab throttling.
 - The reply used to be parsed on the UI thread, 85 ms per snapshot, while the human was using the chrome. It now parses on `tandem-devtools`. A `sample` of the browser's main thread over 12 snapshots went from about 160 ms busy per snapshot to about 95 ms. What is left is Chromium's own work on the reply before tandem gets it.
 
-Next: read less of the tree. Options to measure, cheapest first: an action's result reads only what it can change, such as the subtree near its target, and a full read only when the page navigated. Or keep the tree and apply `Accessibility.nodesUpdated` events. Or build the outline from `DOMSnapshot.captureSnapshot` and ask for accessibility names only for the nodes it shows. Each changes what agents see, so check it with `just bench-size` and `just bench-gap`.
+#### An action reads only what it changed
+
+Since November 29 2026 an action's result reads only the parts of the page that changed, and the whole tree only after a new document (`agent/update.rs`, see [architecture](architecture.md#snapshots)). Measured the same day on a release bundle, with the fixtures served by `python3 -m http.server` on 127.0.0.1, in one `scripts/agent-check.py` call, two runs each. Times are from inside the `execute` script.
+
+| Step on `article.html`, after a snapshot | Before | After |
+| --- | --- | --- |
+| `scroll`, two pages | 1,667 to 1,693 ms | 237 to 247 ms |
+| `click` on a link | 3,137 to 3,140 ms | 251 to 254 ms |
+| `navigate` to `feed.html` | 147 to 157 ms | 152 to 156 ms |
+| `navigate` to `article.html`, from `forum.html` | 1,707 to 1,745 ms | 1,640 to 1,691 ms |
+| `snapshot` | 1,559 to 1,586 ms | 1,500 to 1,503 ms |
+
+- A scroll on the long article now costs what it costs on `forum.html`, about 235 ms. Nearly all of that is the scroll itself.
+- Each step reads its changes with a few calls of under 1 ms each: the tracker's answer, then `getPartialAXTree` and `getChildAXNodes` for each changed subtree. A test page with 6,000 nodes went from about 1.2 s to about 200 ms for each of clicking, typing, hovering a CSS menu, checking a box and changing shadow DOM.
+- `Accessibility.nodesUpdated` was tried first and does not work. Chromium sends it only for nodes read with the partial calls, so after `getFullAXTree` it sent only the root. `queryAXTree` reads a subtree in one call, but it waits for a frame, so on a hidden agent tab it hung until the 15 s timeout.
+- Checked by reading each patched tree whole as well and comparing every node: the same in all 21 steps on the test page, on a visible and on a hidden tab, and in all 66 incremental reads of the `just bench-size` scripts.
+- A navigation still reads the new page whole, so its cost follows the new page's size. So does `snapshot`, which the agent can always trust. A `wait` polls the same way as an action's result.
+
+Next: a snapshot of a long page is still 1.5 s, and so is a `navigate` to one. Building the outline from `DOMSnapshot.captureSnapshot`, and asking for accessibility names only for the nodes it shows, may cut that. It changes what agents see, so check it with `just bench-size` and `just bench-gap`.
 
 ### Scrolling
 
