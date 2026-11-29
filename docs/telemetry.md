@@ -41,7 +41,7 @@ Sent while "Share anonymous usage" is on.
 | `command_used` | `command`, such as `new_tab` or `split_toggle` | A shortcut, menu item or command bar command ran. Names are in `model/keys/command_name.rs`. |
 | `command_bar_picked` | `outcome`: `switch_tab`, `open_tab`, `navigate` or `run` | You picked a result in the command bar. Not what you typed or where it went. |
 | `agent_connected` | `client`, such as `claude-code`, and `agent_session` | An agent connected over MCP. The name its MCP client gives. |
-| `agent_tool_called` | `tool`, such as `navigate`, `ok`, `error`, `duration_ms`, `agent_session` and `call` | An agent called a tool. Not its arguments or its answer. See [agent sessions](#agent-sessions). |
+| `agent_tool_called` | `tool`, such as `execute` or `screenshot`, `ok`, `error`, `duration_ms`, `agent_session` and `call` | An agent called a tool. Not its arguments or its answer. See [agent sessions](#agent-sessions). |
 | `control_changed` | `to`: `human` or `agent`, and on a takeover `last_tool` and `last_tool_ago_ms` | You took over a tab or handed it back. On a takeover, the name of the agent's last tool call on that tab and the milliseconds since it began. Left out if the agent made none. |
 | `page_load_failed` | `code`, Chromium's net error number | A tab showed a problem page. |
 | `page_crashed` | `status`, CEF's termination status | A tab's page process ended without being asked to. |

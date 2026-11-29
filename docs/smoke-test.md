@@ -47,9 +47,9 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 These need an agent connected to tandem over MCP, such as Claude Code.
 
 17. **Agent tab and takeover.** Ask the agent to open a tab and load any page. Correct: a row appears in the agent group and your view stays where it was. Click in its page. The pill says "You have control" and the agent's next step waits. Choose Hand back. The agent carries on.
-18. **Agent asks for you.** Ask the agent to call `request_human` with a reason. Correct: the pill says the agent needs you, with the reason, in the needs-you color. Choose Hand back. The pill goes back to the agent working.
+18. **Agent asks for you.** Ask the agent to call `tandem.requestHuman` with a reason. Correct: the pill says the agent needs you, with the reason, in the needs-you color. Choose Hand back. The pill goes back to the agent working.
 19. **Shared sign-in.** In your own tab, sign in to a site, such as `https://github.com`. Ask the agent to open that site in its tab. Correct: the agent's tab is signed in as you, without signing in again.
-20. **Agent takes your tab.** With a page of yours shown, ask the agent to take your current tab (`list_human_tabs`, then `take_tab`) and scroll it. Correct: the tab stays where it was in the sidebar, the pill says the agent is working, and the page scrolls. Click in it to take over, hand back, then ask the agent to release it. The pill goes and the tab is yours, still open. Private window tabs are never offered.
+20. **Agent takes your tab.** With a page of yours shown, ask the agent to take your current tab (`tandem.listHumanTabs`, then `tandem.takeTab`) and scroll it. Correct: the tab stays where it was in the sidebar, the pill says the agent is working, and the page scrolls. Click in it to take over, hand back, then ask the agent to release it. The pill goes and the tab is yours, still open. Private window tabs are never offered.
 
 ## Recovery
 

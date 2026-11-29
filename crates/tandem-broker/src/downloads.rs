@@ -203,7 +203,7 @@ mod tests {
         recorder.download(0, report(1, &path, DownloadProgress::Done));
         let err = b.read_download(agent, "d1").await.unwrap_err();
         assert!(matches!(err, BrokerError::NotText { .. }));
-        assert!(err.to_string().contains("upload_file"), "{err}");
+        assert!(err.to_string().contains("uploadFile"), "{err}");
         recorder.download(0, report(2, &path, DownloadProgress::Failed));
         assert!(matches!(
             b.read_download(agent, "d2").await,

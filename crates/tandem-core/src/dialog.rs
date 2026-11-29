@@ -59,7 +59,7 @@ impl OpenDialog {
         if let Some(text) = self.default_text.as_deref().filter(|t| !t.is_empty()) {
             line.push_str(&format!(" default={:?}", clip(text)));
         }
-        line.push_str(" [answer with handle_dialog]");
+        line.push_str(" [answer with handleDialog]");
         line
     }
 
@@ -67,7 +67,7 @@ impl OpenDialog {
     #[must_use]
     pub fn blocks(&self) -> String {
         format!(
-            "the page has an open {} dialog. Answer it with handle_dialog first",
+            "the page has an open {} dialog. Answer it with tandem.handleDialog first",
             self.kind.name()
         )
     }
@@ -112,14 +112,14 @@ mod tests {
         );
         assert_eq!(
             confirm.line(),
-            "- dialog confirm \"Delete Vega? This cannot be undone.\" [answer with handle_dialog]"
+            "- dialog confirm \"Delete Vega? This cannot be undone.\" [answer with handleDialog]"
         );
         let prompt = dialog(DialogKind::Prompt, "Name?", Some("Ada"));
         assert!(prompt.line().contains("prompt \"Name?\" default=\"Ada\""));
         let leave = dialog(DialogKind::BeforeUnload, "", None);
         assert_eq!(
             leave.line(),
-            "- dialog beforeunload [answer with handle_dialog]"
+            "- dialog beforeunload [answer with handleDialog]"
         );
     }
 
@@ -135,7 +135,7 @@ mod tests {
         let alert = dialog(DialogKind::Alert, "Hi", None);
         assert_eq!(
             alert.blocks(),
-            "the page has an open alert dialog. Answer it with handle_dialog first"
+            "the page has an open alert dialog. Answer it with tandem.handleDialog first"
         );
     }
 
