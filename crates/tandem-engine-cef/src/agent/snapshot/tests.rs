@@ -218,6 +218,7 @@ fn hidden_subtrees_and_hidden_inputs_are_left_out() {
             id: "main".into(),
             owner: None,
             nodes,
+            draggable: Vec::new(),
         }],
     };
     let mut refs = Refs::default();
@@ -227,6 +228,55 @@ fn hidden_subtrees_and_hidden_inputs_are_left_out() {
     assert_eq!(
         snapshot.text,
         "- button \"Buy\" [ref=e2]\n- link \"Help\" [ref=e7]\n"
+    );
+}
+
+#[test]
+fn array_elements_are_read_by_index() {
+    let reply = serde_json::json!({ "result": [
+        { "name": "0", "value": { "objectId": "a" } },
+        { "name": "1", "value": { "objectId": "b" } },
+        { "name": "length", "value": { "value": 2 } },
+        { "name": "__proto__", "value": { "objectId": "p" } },
+    ] });
+    assert_eq!(element_objects(&reply), ["a", "b"]);
+}
+
+#[test]
+fn draggable_elements_get_a_ref_named_by_their_text() {
+    let node = |id: &str, role: &str, name: &str, kids: &[&str]| {
+        serde_json::json!({
+            "nodeId": id, "backendDOMNodeId": id.parse::<i64>().unwrap(), "parentId": "1",
+            "role": { "value": role }, "name": { "value": name }, "childIds": kids,
+        })
+    };
+    let mut root = node("1", "RootWebArea", "Board", &["2", "4"]);
+    root.as_object_mut().unwrap().remove("parentId");
+    let mut card = node("2", "generic", "", &["3"]);
+    card["ignored"] = true.into();
+    let mut other = node("4", "generic", "", &["5"]);
+    other["ignored"] = true.into();
+    let nodes = vec![
+        root,
+        card,
+        node("3", "StaticText", "Fix login bug", &[]),
+        other,
+        node("5", "StaticText", "Plain text", &[]),
+    ];
+    let raw = RawPage {
+        url: "https://board.test/".into(),
+        frames: vec![RawFrame {
+            id: "main".into(),
+            owner: None,
+            nodes,
+            draggable: vec![2],
+        }],
+    };
+    let mut refs = Refs::default();
+    let snapshot = read(&raw, &mut refs).snapshot(&refs, &full()).unwrap();
+    assert_eq!(
+        snapshot.text,
+        "- generic \"Fix login bug\" [draggable] [ref=e2]\n- text: Plain text\n"
     );
 }
 

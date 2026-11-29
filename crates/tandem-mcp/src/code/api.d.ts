@@ -35,10 +35,20 @@ declare const tandem: {
   /** Nodes in a snapshot or subtree that match every given field, in document
    *  order, without their children. `name` matches a case-insensitive substring. */
   find(tree: Snapshot | SnapshotNode, query: { role?: string; name?: string }): SnapshotNode[];
-  /** Click a node by its `ref`. */
+  /** Click a node by its `ref`. Throws `obscured` if something covers it. */
   click(
     tab: TabId, ref: Ref,
     options?: { button?: "left" | "middle" | "right"; count?: number; modifiers?: Modifier[] },
+  ): ActionResult;
+  /** Move the pointer over a node, to open hover menus. */
+  hover(tab: TabId, ref: Ref): ActionResult;
+  /** Drag the node `from` and drop it on the node `to`. */
+  drag(tab: TabId, from: Ref, to: Ref): ActionResult;
+  /** Scroll the page, or the box holding `ref`. `pages` is 1 by default. `note` says
+   *  where it ended, as a percentage. */
+  scroll(
+    tab: TabId,
+    options: { to: "down" | "up" | "top" | "bottom" | "into_view"; ref?: Ref; pages?: number },
   ): ActionResult;
   /** Type into a field by its `ref`. Replaces its text unless `mode` is "append". */
   typeText(

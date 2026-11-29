@@ -5,7 +5,9 @@
 
 Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
 first `open_tab` returned, `$new` the last tab named in a result's `new_tabs`, and
-`$dl` the last download named in a result's `downloads`. Example:
+`$dl` the last download named in a result's `downloads`, and `${role name}` the ref of
+the first node in the latest snapshot text with that role whose name starts with
+`name`, such as `${button Accept}`. Example:
 
     scripts/agent-check.py open_tab 'navigate:{"tab":"$tab","url":"http://127.0.0.1:8765/read/table.html"}' \
         'snapshot:{"tab":"$tab"}'
@@ -20,6 +22,7 @@ characters. The app log is printed when a call fails or times out.
 import argparse
 import json
 import os
+import re
 import select
 import shutil
 import signal
@@ -120,6 +123,15 @@ class Client:
         raise TimeoutError(f"{method} did not answer in {timeout} s")
 
 
+def find_ref(text, role, name):
+    """The ref of the first line in `text` with `role` and a name starting with `name`."""
+    for line in text.splitlines():
+        m = re.search(r"- " + re.escape(role) + r' "' + re.escape(name) + r'.*\[ref=(\w+)\]', line)
+        if m:
+            return m[1]
+    return f"no-{role}-{name}"
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--app", default="target/bundle/tandem-shell.app")
@@ -133,6 +145,7 @@ def main():
     ok = True
     tab = None
     seen = {}
+    last_text = ""
     try:
         client = Client(os.path.join(app, "Contents/MacOS/tandem-mcp"), sock)
         for call in a.calls:
@@ -141,6 +154,7 @@ def main():
                 raw = raw.replace("$tab", tab)
             for key, value in seen.items():
                 raw = raw.replace(key, value)
+            raw = re.sub(r"\$\{(\S+) ([^}]*)\}", lambda m: find_ref(last_text, m[1], m[2]), raw)
             args = json.loads(raw) if raw else {}
             began = time.time()
             try:
@@ -160,7 +174,11 @@ def main():
                 parsed = json.loads(text)
             except ValueError:
                 parsed = None
+            if name == "snapshot":
+                last_text = text
             if isinstance(parsed, dict):
+                if isinstance(parsed.get("snapshot"), dict):
+                    last_text = parsed["snapshot"].get("text", "") + "\n" + last_text
                 if parsed.get("new_tabs"):
                     seen["$new"] = parsed["new_tabs"][-1]
                 if parsed.get("downloads"):
