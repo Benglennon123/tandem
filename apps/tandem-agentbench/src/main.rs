@@ -54,8 +54,8 @@ enum Command {
         /// Runs per task.
         #[arg(long, default_value_t = 3)]
         runs: u32,
-        /// The model, such as `claude-opus-5-5`. The driver's default otherwise.
-        #[arg(long)]
+        /// The model. Sonnet 5.5 by default, since Opus uses up a subscription fast.
+        #[arg(long, default_value = "claude-sonnet-5-5")]
         model: Option<String>,
         /// The `claude` executable.
         #[arg(long, default_value = "claude")]
