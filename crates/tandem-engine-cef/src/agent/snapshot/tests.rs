@@ -15,6 +15,7 @@ fn fixture(name: &str) -> RawPage {
         "ui-iframe" => include_str!("../../../tests/fixtures/ax/ui-iframe.json"),
         "ui-shadow" => include_str!("../../../tests/fixtures/ax/ui-shadow.json"),
         "spa-virtual" => include_str!("../../../tests/fixtures/ax/spa-virtual.json"),
+        "ui-sheet" => include_str!("../../../tests/fixtures/ax/ui-sheet.json"),
         other => panic!("no fixture {other}"),
     };
     serde_json::from_str(json).unwrap()
@@ -392,4 +393,33 @@ fn a_combobox_you_type_in_says_so() {
         snapshot.text,
         "- combobox \"To\" [editable] [ref=e2]\n- combobox \"Depart\" [ref=e3]\n"
     );
+}
+
+#[test]
+fn a_grid_shows_its_rows_and_gives_each_cell_a_ref() {
+    // The ui-sheet page, cut to its first 10 rows. Its cells are divs, not inputs.
+    let (snapshot, refs, read) = snap("ui-sheet", &SnapshotOptions::default());
+    let text = &snapshot.text;
+    assert!(text.contains("- grid \"Q4 purchasing\""), "{text}");
+    assert!(
+        text.contains("  - row \"1 | SKU-5100 | "),
+        "rows show in interactive mode: {text}"
+    );
+    assert!(
+        !text.contains("gridcell"),
+        "cells stay in the row's name: {text}"
+    );
+
+    let grid = &snapshot.nodes[0];
+    assert_eq!(grid.role, "grid", "only the grid has controls");
+    let header = &grid.children[0];
+    let row = &grid.children[1];
+    let names: Vec<_> = row.children.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, row.name.split(" | ").collect::<Vec<_>>());
+    assert_eq!(header.children.len(), row.children.len(), "columns line up");
+    assert_eq!(header.children[5].name, "Total");
+    let total = &row.children[5];
+    assert_eq!(total.role, "gridcell");
+    let total_ref = total.node_ref.clone().expect("a cell has a ref");
+    assert!(refs.locate(&read.entries, &total_ref).is_ok());
 }

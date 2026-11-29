@@ -110,13 +110,22 @@ pub(crate) fn collapse(items: Vec<Item>) -> Vec<Item> {
         })
         .collect();
     if items.len() > COLLAPSE_AT {
-        let left: Vec<Item> = items.split_off(COLLAPSE_KEEP);
+        // What has focus stays, such as an editor a grid adds after its rows.
+        let (focused, left): (Vec<Item>, Vec<Item>) = items
+            .split_off(COLLAPSE_KEEP)
+            .into_iter()
+            .partition(Item::has_focus);
         items.push(Item::more(&left));
+        items.extend(focused);
     }
     items
 }
 
 impl Item {
+    fn has_focus(&self) -> bool {
+        self.states.iter().any(|s| s == "focused") || self.children.iter().any(Item::has_focus)
+    }
+
     fn matches(&self, query: &str) -> bool {
         let has = |s: &str| s.to_lowercase().contains(query);
         has(&self.name)
@@ -220,6 +229,24 @@ mod tests {
         assert_eq!(table.children.len(), COLLAPSE_KEEP + 1);
         assert_eq!(table.children[COLLAPSE_KEEP].name, "… 4,980 more rows");
         assert_eq!(thousands(999), "999");
+
+        let mut rows: Vec<Item> = (0..100)
+            .map(|i| node("row", &i.to_string(), vec![]))
+            .collect();
+        rows.push(Item {
+            states: vec!["focused".into()],
+            ..node("textbox", "Editor", vec![])
+        });
+        let kept = collapse(vec![node("grid", "Sheet", rows)]);
+        let names: Vec<_> = kept[0].children[COLLAPSE_KEEP..]
+            .iter()
+            .map(|i| i.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            ["… 60 more rows", "Editor"],
+            "focus survives the cut"
+        );
         assert_eq!(thousands(1_234_567), "1,234,567");
     }
 }
