@@ -42,7 +42,8 @@ fn safe_id(id: &str) -> bool {
 ///
 /// It records every media element that plays, including ones never added to the
 /// DOM such as `new Audio()`, and reports `1` when any of them is audible and `0`
-/// when none is. Running it twice in one document only reports again.
+/// when none is. Running it twice in one document only reports again. It also
+/// reports DRM events, through [`crate::drm::WATCHER_PART`].
 #[must_use]
 pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
     if !safe_id(frame_id) || !safe_id(marker.trim_end_matches(':')) {
@@ -53,6 +54,7 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
   if (window.__tandemMedia) {{ window.__tandemMedia(); return; }}
   const log = console.debug.bind(console);
   const tag = '{marker}{frame_id}:';
+{drm}
   const kinds = ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied'];
   const seen = new Set();
   let last = null;
@@ -65,6 +67,7 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
   const watch = (m) => {{
     if (!(m instanceof HTMLMediaElement) || seen.has(m)) return;
     seen.add(m);
+    drmWatch(m);
     for (const k of kinds) m.addEventListener(k, report);
   }};
   const play = HTMLMediaElement.prototype.play;
@@ -78,7 +81,8 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
   document.querySelectorAll('audio, video').forEach(watch);
   window.__tandemMedia = report;
   report();
-}})();"
+}})();",
+        drm = crate::drm::WATCHER_PART,
     ))
 }
 
