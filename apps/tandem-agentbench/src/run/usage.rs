@@ -6,11 +6,12 @@
 //! input is `turns × fixed context`, plus the history: earlier replies and tool results,
 //! re-sent on every turn after they arrive.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Token counts as the API reports them for one call, or summed over many.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Usage {
     /// Input tokens that were neither read from nor written to the cache.
     pub fresh: u64,
@@ -52,7 +53,8 @@ impl Usage {
 }
 
 /// One model call.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Turn {
     /// What the call used. The stream reports output before the call ends, so a
     /// turn's `output` can be low. The run's total output, from the final result, is
@@ -68,7 +70,8 @@ pub struct Turn {
 }
 
 /// A run's input, split into the fixed context and the history.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Split {
     /// The first turn's input: system prompt, tool definitions and task.
     pub fixed_context: u64,
