@@ -279,6 +279,10 @@ pub struct Results {
     /// Each run's tool definitions are its fixed context less this. `None` when the
     /// baseline run failed.
     pub base_context: Option<u64>,
+    /// Why the suite stopped early, such as the driver's usage limit message. `None`
+    /// when every chosen run ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<String>,
     /// Every task run, in order.
     pub runs: Vec<TaskRun>,
     /// Per harness, with `/first` or `/replay` for the runs of replay pairs.
@@ -382,6 +386,7 @@ mod tests {
             build: String::new(),
             machine: String::new(),
             harnesses: Vec::new(),
+            stopped: None,
             runs: vec![
                 run("tandem", &["nav"], false, 1),
                 run("playwright", &["nav", "forms"], true, 1),

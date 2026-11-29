@@ -10,6 +10,7 @@ pub mod check;
 pub mod error;
 pub mod run;
 pub mod server;
+pub mod size;
 pub mod state;
 pub mod task;
 
