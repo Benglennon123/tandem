@@ -229,6 +229,7 @@ impl Attempt<'_> {
                 "TANDEM_UPLOAD_DIRS".to_owned(),
                 self.state.files.display().to_string(),
             )];
+            env.extend(harness.app_env());
             if phase.recipes() {
                 env.push((tandem_recipes::FLAG.to_owned(), "1".to_owned()));
             }
