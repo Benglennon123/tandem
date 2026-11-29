@@ -6,6 +6,7 @@ wrap_load_handler! {
     pub(super) struct EmbedLoadHandler {
         events: PageEvents,
         favicon: FaviconRequest,
+        audible: PageAudio,
     }
 
     impl LoadHandler {
@@ -54,6 +55,10 @@ wrap_load_handler! {
             if let Some(browser) = browser {
                 hang::committed(browser.identifier());
             }
+            // A new document: the last one's sound stopped with it. Load start comes
+            // only for a new document, never for a same-page URL change such as
+            // `history.pushState`, which leaves the sound playing.
+            page_changed(&self.audible, &self.events);
             // After a failed load Chromium commits its own error page. It is not a
             // new page, so the app keeps showing why the load failed.
             let url = CefString::from(&frame.url()).to_string();

@@ -40,25 +40,40 @@ The prebuilt CEF distribution is built without proprietary codecs, so tandem can
 
 The fix is our own CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome`. With a codec build of the same branch swapped in, every site above plays.
 
-## DRM video: Netflix and Spotify
+## DRM: Spotify and Netflix
 
-Widevine works. The codecs these sites use do not. Checked in the running app on CEF 156:
+Widevine works, and so do the codecs, in a build on our codec CEF. What is left is signing, which code cannot fix.
 
-- The prebuilt CEF distribution has Widevine built in. Chromium's component updater downloads the Widevine CDM into the CEF cache, under `WidevineCdm/`, about a minute after the first launch on a new profile. Chrome does the same.
-- Before the CDM arrives, `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`. Once it is there, the call succeeds. No restart is needed.
-- `MediaSource.isTypeSupported` is false for H.264 and AAC. VP9, AV1, Opus and FLAC work.
+### What works
 
-The prebuilt distribution is built without proprietary codecs, so it cannot decode H.264 or AAC. Spotify's web player offers Widevine with AAC, plus FLAC and Opus only behind its own flags, so most tracks will not play. Netflix was not checked this far, since it needs an account, but it is expected to need AAC too.
+Checked on open.spotify.com in a background run on CEF 156 with the codec build, November 2026:
 
-To play them, we would need:
+- Chromium's component updater downloads the Widevine CDM into the CEF cache, under `WidevineCdm/`, about a minute after the first launch on a new profile. It is the same CDM Chrome uses, 4.10.3112.0. Before it arrives, `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`. Once it is there, the call succeeds. No restart is needed.
+- Spotify asks Widevine for FLAC with hardware robustness, then AAC, HE-AAC and Opus with `SW_SECURE_CRYPTO`, temporary sessions, and distinctive identifier and persistent state optional. tandem grants AAC, HE-AAC, Opus and software FLAC, as Chrome on a Mac does. Hardware robustness and persistent licenses are refused, as in Chrome.
+- `MediaSource.isTypeSupported` is true for AAC and FLAC in MP4.
 
-1. A CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome` that we build ourselves. It raises H.264 and AAC patent licensing questions.
+So the browser side matches Chrome. When Spotify still says "Spotify can't play this right now", the license server has refused the track.
 
-   As a test, tandem was built against a third-party codec build of branch 8078 (github.com/obs-rust/cef, release `8078`). Its headers match 156.0.31 apart from comments, and it plays Google's Widevine H.264 and AAC Shaka demo stream. So a codec build is the whole fix for this part. Do not ship that build: one person built its macOS archives on their own Mac, and it lags our Chromium patch level. obs-rust's recipe, `recipes/cef/macos` in obs-rust/obs-studio-libs, is a starting point for our own.
-2. A Widevine agreement with Google, to ship a product that uses the CDM.
-3. Verified Media Path signing of the app on macOS, for example through castLabs' EVS service. Netflix refuses playback without it, even with the codecs.
+### Verified Media Path
 
-Until then, these sites show their "browser not supported" or playback error message.
+Chrome ships a Verified Media Path (VMP) signature next to its framework and its CDM, as `.sig` files. The CDM reads them and reports to the license server that the browser is unmodified. tandem has no `.sig` files, so every license request says the browser is unverified. A license server decides per title what an unverified browser gets. That fits "some songs" failing: their labels require VMP. Netflix refuses all playback without it.
+
+This needs, outside the code:
+
+1. VMP signing of each build through castLabs' EVS service (`python3 -m castlabs_evs.vmp sign-pkg tandem.app`), in the release script, in the order castLabs documents next to `codesign`. Any change to a binary after VMP signing breaks its signature. EVS gives development signatures for free, which needs an EVS account. Some services accept only production ones.
+2. A Widevine agreement with Google to ship a product that uses the CDM, which production VMP signing needs.
+3. A Developer ID signed and notarized release, which the agreement and production signing expect.
+
+`just media-test --suite drm` prints whether the bundle has a VMP signature.
+
+### Music that stops in a background tab
+
+Two bugs let tandem unload a tab while it played music. Both are fixed:
+
+- A same-page URL change, such as Spotify's `history.pushState` while you browse, cleared the tab's sound. The tab then looked silent, so idle tab unloading could unload it after 30 minutes off screen. Sound is now forgotten only when a new document loads.
+- Between two songs a player is silent for a moment. A tab off screen for longer than the unload time could be unloaded in that moment. Its idle time now starts again when its sound stops.
+
+Chromium itself does not pause audible media in a hidden tab or an occluded window, and the Alloy runtime has none of Chrome's tab freezing.
 
 ## Testing media
 
