@@ -49,6 +49,7 @@ pub(crate) mod menu_items;
 mod notify;
 #[cfg(feature = "cef")]
 pub mod passkeys;
+pub(crate) mod pointer;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
