@@ -61,6 +61,12 @@ Every archive and the appcast stay in `~/Library/Application Support/tandem-rele
 
 Nothing is uploaded. The script prints what to upload: the disk image, the new zip, any new `.delta` files and `appcast.xml`. Then push the tag.
 
+## Download size
+
+The disk image is about 123 MB, nearly all of it Chromium. Two things keep it there. The image is LZMA compressed (`ULMO`), a quarter smaller than zlib. The app ships only CEF's `en.lproj`, which saves about 10 MB, so Chromium's own text is in English. Pages still see the languages set in macOS, from `tandem-engine-cef/src/languages.rs`. When tandem gets another language, keep its `.lproj` in `scripts/bundle-shell-macos.sh`.
+
+`tandem-shell` keeps its symbols, because crash reports name frames from them. Link-time optimization saved about 1 MB of the image, so the release profile does without it.
+
 ## Trying an update on this Mac
 
 `just release 0.2.0 --unsigned` makes an ad hoc signed release without notarizing or tagging. To check the flow end to end without a host:
