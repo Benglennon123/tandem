@@ -48,11 +48,10 @@ pub(crate) fn image_result(shot: &Screenshot) -> CallToolResult {
 #[tool_router(router = see_router, vis = "pub(crate)")]
 impl TandemServer {
     #[tool(
-        description = "Capture a tab as a small JPEG, for what a snapshot cannot read, such \
-                       as a canvas, a chart or an image. The viewport by default, or \
-                       `full_page`, or one element by `ref`. Image pixels are viewport CSS \
-                       pixels unless the result says otherwise, so `click` can take `x, y` \
-                       from it. Prefer `snapshot`: images cost more context."
+        description = "See a tab as a small JPEG, for what a snapshot cannot read, such as \
+                       a canvas or a chart. The viewport, `full_page`, or one element by \
+                       `ref`. Its pixels are viewport CSS pixels unless it says otherwise, so \
+                       `click` takes `x, y` from it. Prefer a snapshot: images cost more."
     )]
     async fn screenshot(
         &self,
