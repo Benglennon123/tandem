@@ -1,0 +1,9 @@
+id = "form-editable"
+tags = ["forms", "contenteditable"]
+start = "/forms/editor.html"
+goal = """Save a note titled Groceries whose body is: eggs, flour, butter."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { forms = { note = { title = "Groceries", body = { "$contains" = "eggs, flour, butter" } } } }

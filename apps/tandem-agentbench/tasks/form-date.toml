@@ -1,0 +1,9 @@
+id = "form-date"
+tags = ["forms", "datepicker"]
+start = "/forms/booking.html"
+goal = """Book a table for 2 people under the name Ada on Sunday 14 March 2027 at 7:30 pm."""
+max_steps = 20
+
+[check]
+kind = "server"
+expect = { forms = { booking = { name = "Ada", guests = "2", date = "2027-03-14", time = "19:30" } } }

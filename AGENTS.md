@@ -38,6 +38,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it.
 - `apps/tandemd`: headless daemon for development and CI.
+- `apps/tandem-agentbench`: the agent benchmark. Fixture sites on 127.0.0.1, task files and checks. See `docs/benchmarks.md`.
 - `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.
 

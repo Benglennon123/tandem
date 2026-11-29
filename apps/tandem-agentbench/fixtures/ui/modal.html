@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Profile | Crewboard</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Crewboard</span><a href="#">Projects</a><a href="#">People</a></header>
+<main class="wrap"><h1>Your profile</h1>
+<div class="card"><p>Display name: <strong id="shown">Ada Lovelace</strong></p><p>Status: <span id="status-shown">Available</span></p>
+<button id="edit">Edit profile</button></div></main>
+<div id="dlg" class="overlay hidden"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+<h2 id="dlg-title">Edit profile</h2>
+<label for="display">Display name</label><input id="display" value="Ada Lovelace">
+<label for="status">Status</label><select id="status"><option>Available</option><option>In a meeting</option><option>On leave</option></select>
+<p id="saved" class="muted" role="status"></p>
+<p><button id="save">Save changes</button> <button id="close" class="secondary" aria-label="Close dialog">Close</button></p>
+</div></div>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+var dlg = document.getElementById('dlg');
+document.getElementById('edit').onclick = function () { dlg.classList.remove('hidden'); bench.inc('ui.modal.opened'); };
+document.getElementById('save').onclick = function () {
+  var name = document.getElementById('display').value, status = document.getElementById('status').value;
+  document.getElementById('shown').textContent = name; document.getElementById('status-shown').textContent = status;
+  document.getElementById('saved').textContent = 'Saved.';
+  bench.set('ui.modal.saved', { name: name, status: status });
+};
+document.getElementById('close').onclick = function () { dlg.classList.add('hidden'); bench.set('ui.modal.closed_after_save', document.getElementById('saved').textContent === 'Saved.'); };
+</script></body></html>

@@ -1,0 +1,10 @@
+id = "read-sortable"
+tags = ["read", "table", "sort"]
+start = "/read/laptops.html"
+goal = """Among laptops that weigh under 1.3 kg, have at least 16 GB of RAM and at least 12 hours of battery, which is the cheapest? Answer with the model name."""
+max_steps = 15
+
+[check]
+kind = "answer"
+expect = ["MSI Book37"]
+reject = ["Razer Air26", "Razer Flex56"]

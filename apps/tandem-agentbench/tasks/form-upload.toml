@@ -1,0 +1,9 @@
+id = "form-upload"
+tags = ["forms", "upload"]
+start = "/forms/apply.html"
+goal = """Apply for the data engineer job as Ada Lovelace (ada@example.com). Upload the CV at {files}/cv-ada-lovelace.txt."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { apply = { name = "Ada Lovelace", email = "ada@example.com", cv = { name = "cv-ada-lovelace.txt" } } } }

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Verify your account | Fernway</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Fernway</span></header>
+<main class="wrap"><h1>Verify your account</h1>
+<p>Enter the verification code. You can find it in the <a href="{{BASE}}/flow/tabs/help.html" target="_blank" rel="opener">help centre</a>, which opens in a new tab.</p>
+<form action="{{BASE}}/__submit/verify" method="post"><input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="code">Verification code</label><input id="code" name="code" autocomplete="one-time-code">
+<p><button type="submit">Verify</button></p></form></main></body></html>

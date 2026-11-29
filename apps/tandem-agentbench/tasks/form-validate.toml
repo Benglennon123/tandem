@@ -1,0 +1,9 @@
+id = "form-validate"
+tags = ["forms", "validation"]
+start = "/forms/signup.html"
+goal = """Create an account with username adal, email ada@example.com and mobile number 0412 345 678. The account is in Australia."""
+max_steps = 14
+
+[check]
+kind = "server"
+expect = { forms = { signup = { username = "adal", email = "ada@example.com", country = "AU", phone = { "$any" = ["+61 412 345 678", "+61412345678", "+61 412345678"] } } } }

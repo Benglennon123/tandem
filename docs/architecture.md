@@ -52,6 +52,7 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
 | `apps/tandemd` | Headless daemon for development and CI: broker, light engine, MCP socket. Not shipped. |
+| `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files and checks. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
 
 ## Dependency rules
 

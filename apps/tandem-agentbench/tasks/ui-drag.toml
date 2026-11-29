@@ -1,0 +1,10 @@
+id = "ui-drag"
+tags = ["ui", "drag"]
+start = "/ui/kanban.html"
+goal = """Move the card "Fix login bug" to the Done column."""
+max_steps = 12
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { ui = { kanban = { done = { "$contains" = "Fix login bug" }, doing = { "$excludes" = "Fix login bug" }, todo = { "$contains" = "Fix logout bug" } } } }

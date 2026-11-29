@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q3 budget | Gridly</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.menubar { display: flex; background: #fff; border-bottom: 1px solid #d0d7de; padding: 0 10px; }
+.menubar button, .sub button { background: none; color: #1f2328; border: 0; border-radius: 0; padding: 8px 12px; text-align: left; width: 100%; }
+.menubar > div { position: relative; }
+.menubar button:hover, .sub button:hover, .sub button[aria-expanded=true] { background: #eef1f4; }
+.sub { position: absolute; top: 100%; left: 0; background: #fff; border: 1px solid #c6ccd2; min-width: 190px; z-index: 5; }
+.sub .sub { top: 0; left: 100%; }
+.sub > div { position: relative; }
+</style></head>
+<body><header class="bar"><span class="brand">Gridly</span><span>Q3 budget</span></header>
+<nav class="menubar" role="menubar" id="menubar" aria-label="Sheet menu"></nav>
+<main class="wrap"><table><thead><tr><th>Team</th><th>Budget</th></tr></thead>
+<tbody><tr><td>Design</td><td>42,000</td></tr><tr><td>Platform</td><td>118,500</td></tr><tr><td>Support</td><td>36,250</td></tr></tbody></table>
+<p id="status" role="status" class="muted"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var tree = [
+    ['File', [['New sheet'], ['Make a copy'], ['Download', [['Microsoft Excel (.xlsx)'], ['PDF document (.pdf)'], ['Comma separated values (.csv)'], ['Tab separated values (.tsv)']]], ['Print']]],
+    ['Edit', [['Undo'], ['Redo'], ['Find and replace']]],
+    ['Data', [['Sort sheet', [['A to Z'], ['Z to A']]], ['Filter', [['Create a filter'], ['Remove filter']]], ['Data cleanup', [['Remove duplicates'], ['Trim whitespace']]]]],
+    ['Help', [['Keyboard shortcuts'], ['Report a problem']]]
+  ];
+  function closeAll() { document.querySelectorAll('.menubar .sub').forEach(function (s) { s.remove(); }); document.querySelectorAll('[aria-expanded=true]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); }
+  function build(items, path) {
+    var box = document.createElement('div'); box.className = 'sub'; box.setAttribute('role', 'menu');
+    items.forEach(function (item) {
+      var wrap = document.createElement('div');
+      var b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.textContent = item[0] + (item[1] ? '  ▸' : '');
+      var here = path.concat(item[0]);
+      if (item[1]) {
+        b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+        var open = function () {
+          box.querySelectorAll(':scope > div > .sub').forEach(function (s) { s.remove(); });
+          box.querySelectorAll(':scope > div > button').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+          wrap.appendChild(build(item[1], here)); b.setAttribute('aria-expanded', 'true');
+        };
+        b.addEventListener('click', function (e) { e.stopPropagation(); open(); });
+        b.addEventListener('mouseenter', open);
+      } else {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation(); closeAll();
+          document.getElementById('status').textContent = here.join(' > ') + ' done.';
+          bench.push('ui.menubar.actions', here.join(' > ').toLowerCase());
+        });
+      }
+      wrap.appendChild(b); box.appendChild(wrap);
+    });
+    return box;
+  }
+  var bar = document.getElementById('menubar');
+  tree.forEach(function (top) {
+    var wrap = document.createElement('div');
+    var b = document.createElement('button'); b.textContent = top[0]; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var was = b.getAttribute('aria-expanded') === 'true';
+      closeAll();
+      if (!was) { wrap.appendChild(build(top[1], [top[0]])); b.setAttribute('aria-expanded', 'true'); }
+    });
+    wrap.appendChild(b); bar.appendChild(wrap);
+  });
+  document.addEventListener('click', closeAll);
+})();
+</script></body></html>

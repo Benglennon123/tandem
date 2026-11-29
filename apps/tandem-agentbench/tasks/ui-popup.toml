@@ -1,0 +1,9 @@
+id = "ui-popup"
+tags = ["ui", "popup", "multi-window"]
+start = "/ui/popup.html"
+goal = """Connect your Acme Calendar to Plannery with permission to see and edit your events."""
+max_steps = 14
+
+[check]
+kind = "server"
+expect = { ui = { popup = { connected = true, scope = "write" } } }

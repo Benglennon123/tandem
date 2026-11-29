@@ -1,0 +1,9 @@
+id = "ui-menu"
+tags = ["ui", "menu"]
+start = "/ui/menu.html"
+goal = """Archive the Cassini project using its Actions menu."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { ui = { menu = { actions = { "$unordered" = ["archive:cassini"] } } } }

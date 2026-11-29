@@ -1,0 +1,9 @@
+id = "flow-multitab"
+tags = ["flow", "tabs"]
+start = "/flow/tabs/"
+goal = """Verify the account with the code from the help centre."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { verify = { code = { "$state" = "run.code" } } } }

@@ -103,6 +103,10 @@ libc = "0.2.191"
 
 # Apps.
 clap = { version = "4.6.9", features = ["derive"] }
+# Agent benchmark fixture server (tandem-agentbench). Only HTTP/1 on localhost.
+axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json", "form", "query", "multipart"] }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+toml = "1.2.3"
 
 [workspace.lints.rust]
 missing_docs = "warn"
