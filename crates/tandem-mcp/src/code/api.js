@@ -50,6 +50,8 @@
       readDownload: (id) => call('readDownload', id),
       handleDialog: (tab, accept, text) => call('handleDialog', tab, accept, text),
       screenshot: (tab, options) => call('screenshot', tab, options),
+      evaluate: (tab, script, ...args) =>
+        call('evaluate', tab, typeof script === 'function' ? { function: String(script) } : { expression: script }, args),
     }),
   });
 })();

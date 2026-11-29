@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tandem_broker::Broker;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    Action, AgentId, EngineKind, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
     SnapshotOptions, TabId,
 };
 
@@ -39,6 +39,7 @@ pub const OPS: &[&str] = &[
     "readDownload",
     "handleDialog",
     "screenshot",
+    "evaluate",
 ];
 
 /// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
@@ -297,6 +298,12 @@ pub async fn dispatch(
         "releaseTab" => {
             broker.release_tab(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
+        }
+        "evaluate" => {
+            let script = arg::<tandem_core::Script>(op, args, 1, "script")?;
+            let rest = arg::<Option<Vec<Value>>>(op, args, 2, "args")?.unwrap_or_default();
+            let script = Evaluate::new(script, rest).map_err(|e| format!("{op}: {e}"))?;
+            broker.evaluate(agent, tab()?, script).await.map_err(err)
         }
         "readDownload" => {
             let id = arg::<String>(op, args, 0, "id")?;

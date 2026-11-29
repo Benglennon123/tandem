@@ -45,7 +45,7 @@ Kept: `openTab`, `listTabs` (it gains `opener`), `requestHuman` and `handBack`.
 | `readDownload` | `id`. Returns text, up to 64 KB |
 | `closeTab` | `tab` |
 
-There is no call that runs page JavaScript. The agent's script runs in a sandbox, not in the page.
+There is no call that runs page JavaScript. The agent's script runs in a sandbox, not in the page. `tandem.evaluate` later added one, still without guard rails. See [page JavaScript](../architecture.md#page-javascript).
 
 `uploadFile` reads only from allowed folders. The profile's agent downloads folder is allowed by default, so a download can be uploaded again. A settings list in `tandem-settings` adds more. Any other path is refused with an error that names the allowed folders.
 

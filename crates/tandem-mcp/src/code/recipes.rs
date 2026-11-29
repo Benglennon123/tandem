@@ -157,6 +157,11 @@ impl TandemServer {
                 "the run typed into \"{field}\". Recipes never sign in: start the recipe after the sign-in"
             )));
         }
+        if proven.as_ref().is_some_and(|p| p.ran_page_script) {
+            return Err(bad(
+                "the run used tandem.evaluate. Recipes cannot run page JavaScript: use the tandem actions",
+            ));
+        }
         let site = match (&args.site, &proven) {
             (Some(url), _) => {
                 site::of(url).ok_or_else(|| bad(format!("{url} is not an http or https URL")))?

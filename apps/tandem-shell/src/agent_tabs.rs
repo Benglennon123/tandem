@@ -14,7 +14,7 @@
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, HumanTab, Screenshot, ScreenshotOptions, Snapshot,
+    Action, ActionResult, EngineKind, Evaluate, HumanTab, Screenshot, ScreenshotOptions, Snapshot,
     SnapshotOptions, TabId,
 };
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
@@ -113,6 +113,10 @@ impl Page for ChromeAgentPage {
 
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
         self.page.screenshot(options).await
+    }
+
+    async fn evaluate(&mut self, script: Evaluate) -> Result<serde_json::Value, EngineError> {
+        self.page.evaluate(script).await
     }
 }
 

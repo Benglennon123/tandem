@@ -17,6 +17,10 @@ const MAX_TARGETS: usize = 200;
 /// Ops a recipe may not call: they reach the human's tabs or hand control around.
 const NOT_IN_RECIPES: &[&str] = &["listHumanTabs", "takeTab", "releaseTab", "handBack"];
 
+/// Page JavaScript, which could leave the site or type a secret without the replay's
+/// checks seeing it.
+const PAGE_SCRIPT: &str = "evaluate";
+
 /// Ops whose first argument is not a tab.
 const NO_TAB: &[&str] = &["openTab", "listTabs", "listHumanTabs", "readDownload"];
 
@@ -49,6 +53,8 @@ pub struct Proven {
     pub targets: Vec<Target>,
     /// The name of a secret field it typed into, if any.
     pub typed_secret: Option<String>,
+    /// It ran page JavaScript.
+    pub ran_page_script: bool,
 }
 
 /// One run's record.
@@ -58,6 +64,7 @@ pub struct Trace {
     names: HashMap<String, (String, String)>,
     targets: Vec<Target>,
     typed_secret: Option<String>,
+    ran_page_script: bool,
     first_tab: Option<Value>,
     first_url: Option<String>,
     calls: usize,
@@ -73,6 +80,7 @@ impl Trace {
             names: HashMap::new(),
             targets: Vec::new(),
             typed_secret: None,
+            ran_page_script: false,
             first_tab: tab,
             first_url: url,
             calls: 0,
@@ -99,6 +107,12 @@ impl Trace {
             return Err(format!(
                 "{op}: recipes cannot reach the human's tabs or hand control around"
             ));
+        }
+        if op == PAGE_SCRIPT {
+            if replay {
+                return Err(format!("{op}: recipes cannot run page JavaScript"));
+            }
+            self.ran_page_script = true;
         }
         for r in typed_refs(op, args) {
             if let Some((_, name)) = self.names.get(&r).filter(|(_, n)| secret_like(n)) {
@@ -198,6 +212,7 @@ impl Trace {
             starts_at,
             targets: self.targets,
             typed_secret: self.typed_secret,
+            ran_page_script: self.ran_page_script,
         }
     }
 
@@ -271,8 +286,11 @@ mod tests {
         t.after("locate", &[tab.clone(), locator.clone()], &found);
         t.after("locate", &[tab, locator], &found);
         assert_eq!(t.calls(), 3);
+        t.before("evaluate", &[json!("t1"), json!({ "expression": "1" })])
+            .unwrap();
         let proven = t.proven("return 1".to_owned(), vec!["who".to_owned()]);
         assert_eq!(proven.typed_secret.as_deref(), Some("Password"));
+        assert!(proven.ran_page_script);
         assert_eq!(proven.site.as_deref(), Some(SITE));
         assert_eq!(proven.starts_at.as_deref(), Some("/r/x/login"));
         assert_eq!(proven.targets.len(), 1, "the same locator is kept once");
@@ -301,6 +319,10 @@ mod tests {
         t.before("typeText", &[tab.clone(), json!("e2"), json!("x")])
             .unwrap();
         assert!(t.before("takeTab", std::slice::from_ref(&tab)).is_err());
+        let err = t
+            .before("evaluate", &[tab.clone(), json!({ "expression": "1" })])
+            .unwrap_err();
+        assert!(err.contains("cannot run page JavaScript"), "{err}");
         assert!(
             t.before("navigate", &[tab.clone(), json!("https://evil.com/")])
                 .is_err()
