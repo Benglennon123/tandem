@@ -213,20 +213,50 @@ impl Read {
         let nodes = items.iter().map(Item::node).collect();
         let items = view::collapse(items);
         let mut lines = text::lines(&items, self.origin.as_deref());
+        let outlined = options.mode == SnapshotMode::Interactive
+            && query.is_none()
+            && text::bytes(&lines) > options.max_bytes();
+        if outlined {
+            lines = self.outline(&items, lines.len(), options.max_bytes());
+        }
         if let Some(q) = query.filter(|_| items.is_empty()) {
             lines.push(format!("nothing matches \"{q}\". Try a shorter query."));
         }
         if let Some(note) = note {
             lines.insert(0, note);
         }
-        let (text, truncated) = text::capped(&lines, options.max_bytes());
+        let (text, cut) = text::capped(&lines, options.max_bytes());
         Ok(Snapshot {
             text,
             nodes,
-            truncated,
+            truncated: cut || outlined,
         })
     }
 }
+
+impl Read {
+    /// A first look at a page too big to show whole: as many levels as fit in
+    /// [`OUTLINE_BYTES`], under a line that says so. The cut text if none fit.
+    fn outline(&self, items: &[Item], total: usize, max_bytes: usize) -> Vec<String> {
+        let cap = max_bytes.min(OUTLINE_BYTES);
+        for depth in (0..view::depth(items).saturating_sub(1)).rev() {
+            let lines = text::lines(&view::outline(items, depth), self.origin.as_deref());
+            if text::bytes(&lines) <= cap {
+                let mut out = vec![format!(
+                    "page too big to show whole: {} lines, so this is its outline. Pass ref \
+                     to read a part, or query.",
+                    view::thousands(total)
+                )];
+                out.extend(lines);
+                return out;
+            }
+        }
+        text::lines(items, self.origin.as_deref())
+    }
+}
+
+/// Most bytes of an outline, so a big page's first look stays small.
+const OUTLINE_BYTES: usize = 8 * 1024;
 
 /// The frames in a `Page.getFrameTree` result, main frame first: ID, URL, and
 /// whether it has a parent.

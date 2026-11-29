@@ -333,7 +333,7 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 - `draggable` elements get a ref and a `draggable` state, named by their text, so a drag has a source. The tree often ignores them. An unnamed focusable wrapper is named by its text.
 - Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
 - `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.
-- `interactive` keeps controls, headings, and the named containers around controls. `query` keeps matches with their ancestors. Lists over 60 items show 40 and a count. Text stops at `max_bytes`, 24 KB by default, with a marker.
+- `interactive` keeps controls, headings, and the named containers around controls. `query` keeps matches with their ancestors and the heading before each, and searches page text too when no control matches. Lists over 60 items show 40, any node with focus, and a count. A first look in `interactive` mode that is over `max_bytes`, 24 KB by default, shows an outline of up to 8 KB instead, with a count under each node it leaves out. Other text stops at `max_bytes` with a marker.
 - After each action the result's `snapshot` holds what changed since the agent's last snapshot of the tab, at most 8 KB. A new page shows only its new lines. With no snapshot taken yet, there is none.
 - To capture a new fixture, run the app with `RUST_LOG=tandem::ax_raw=trace` and take a snapshot. The raw trees are in the log.
 
