@@ -366,3 +366,30 @@ fn an_action_reports_only_what_changed() {
         )
     );
 }
+
+#[test]
+fn a_combobox_you_type_in_says_so() {
+    let mut nodes = tree(&[
+        ("1", "RootWebArea", "Flights", &["2", "3"]),
+        ("2", "combobox", "To", &[]),
+        ("3", "combobox", "Depart", &[]),
+    ]);
+    nodes[0].as_object_mut().unwrap().remove("parentId");
+    nodes[1]["properties"] = serde_json::json!([{ "name": "editable", "value": { "type": "token", "value": "plaintext" } }]);
+    let raw = RawPage {
+        url: "https://flights.test/".into(),
+        frames: vec![RawFrame {
+            id: "main".into(),
+            nodes,
+            ..RawFrame::default()
+        }],
+    };
+    let mut refs = Refs::default();
+    let snapshot = read(&raw, &mut refs)
+        .snapshot(&refs, &SnapshotOptions::default())
+        .unwrap();
+    assert_eq!(
+        snapshot.text,
+        "- combobox \"To\" [editable] [ref=e2]\n- combobox \"Depart\" [ref=e3]\n"
+    );
+}
