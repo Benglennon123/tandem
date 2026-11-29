@@ -17,6 +17,9 @@ pub const PLAYWRIGHT_MCP: &str = "@playwright/mcp@0.0.86";
 pub enum Harness {
     /// tandem: the app launched in the background, reached through `tandem-mcp`.
     Tandem,
+    /// tandem with only `execute` and `screenshot`, through `TANDEM_MCP_TOOLS=code`.
+    #[serde(rename = "tandem-code")]
+    TandemCode,
     /// Playwright MCP on headless Chrome with an in-memory profile. The ceiling.
     Playwright,
 }
@@ -37,13 +40,22 @@ impl Harness {
     pub fn name(self) -> &'static str {
         match self {
             Self::Tandem => "tandem",
+            Self::TandemCode => "tandem-code",
             Self::Playwright => "playwright",
         }
     }
 
     /// Whether the harness needs the tandem app running.
     pub fn needs_app(self) -> bool {
-        matches!(self, Self::Tandem)
+        matches!(self, Self::Tandem | Self::TandemCode)
+    }
+
+    /// Variables the app is launched with for this harness, such as its tool profile.
+    pub fn app_env(self) -> Vec<(String, String)> {
+        match self {
+            Self::TandemCode => vec![("TANDEM_MCP_TOOLS".to_owned(), "code".to_owned())],
+            Self::Tandem | Self::Playwright => Vec::new(),
+        }
     }
 
     /// Whether the runner can play the human beside this harness. The tandem tasks need
@@ -60,7 +72,7 @@ impl Harness {
     /// The version that goes in the results.
     pub fn version(self, app: &Path) -> String {
         match self {
-            Self::Tandem => app_version(app),
+            Self::Tandem | Self::TandemCode => app_version(app),
             Self::Playwright => PLAYWRIGHT_MCP.to_owned(),
         }
     }
@@ -68,7 +80,7 @@ impl Harness {
     /// The `--mcp-config` JSON for one run.
     pub fn mcp_config(self, env: &RunEnv) -> Value {
         let server = match self {
-            Self::Tandem => json!({
+            Self::Tandem | Self::TandemCode => json!({
                 "command": env.app.join("Contents/MacOS/tandem-mcp"),
                 "args": ["--no-launch"],
                 "env": { "TANDEM_SOCKET": env.socket.clone().unwrap_or_default() },
@@ -129,6 +141,21 @@ mod tests {
         assert_eq!(server["args"], json!(["--no-launch"]));
         assert_eq!(server["env"]["TANDEM_SOCKET"], "/tmp/t/tandem.sock");
         assert_eq!(Harness::Tandem.allowed_tools(), "mcp__tandem");
+    }
+
+    #[test]
+    fn tandem_code_is_tandem_with_the_code_profile() {
+        let config = Harness::TandemCode.mcp_config(&env());
+        assert_eq!(
+            config["mcpServers"]["tandem-code"],
+            Harness::Tandem.mcp_config(&env())["mcpServers"]["tandem"]
+        );
+        assert_eq!(Harness::TandemCode.allowed_tools(), "mcp__tandem-code");
+        assert_eq!(
+            Harness::TandemCode.app_env(),
+            [("TANDEM_MCP_TOOLS".to_owned(), "code".to_owned())]
+        );
+        assert!(Harness::Tandem.app_env().is_empty());
     }
 
     #[test]
