@@ -205,3 +205,11 @@ bench-gap *ARGS: seed
 bench-hard *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- run --tag hard --runs 1 --harness tandem --harness browser-use {{ARGS}}
+
+# Public benchmarks on the live web, scored by a judge model. BENCH is webvoyager (22
+# tasks) or mind2web (40, after scripts/import-online-tasks.py mind2web). One Sonnet run
+# each on tandem and browser-use, plus a judge call per run: tens of dollars for both.
+# Only when the human asks. See docs/benchmarks.md.
+bench-online BENCH *ARGS: seed
+    scripts/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}

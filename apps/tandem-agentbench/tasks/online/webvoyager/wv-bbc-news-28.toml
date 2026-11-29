@@ -1,0 +1,10 @@
+id = "wv-bbc-news-28"
+tags = ["online", "webvoyager", "bbc-news"]
+start = "https://www.bbc.com/news/"
+goal = """Find the Market Data section on BBC News and tell me which company the data comes from."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """Business - Market Data, Source: Morningstar"""

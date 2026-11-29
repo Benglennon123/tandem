@@ -1,0 +1,10 @@
+id = "wv-arxiv-6"
+tags = ["online", "webvoyager", "arxiv"]
+start = "https://arxiv.org/"
+goal = """How many figures and tables are in the paper "On the Sentence Embeddings from Pre-trained Language Models"?"""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """2 Figures, 8 Tables."""

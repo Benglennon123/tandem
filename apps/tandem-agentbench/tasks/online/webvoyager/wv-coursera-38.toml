@@ -1,0 +1,10 @@
+id = "wv-coursera-38"
+tags = ["online", "webvoyager", "coursera"]
+start = "https://www.coursera.org/"
+goal = """Browse Coursera, which universities and companies from Australia are partners of Coursera? List all of them."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """Macquarie University; The University of Melbourne; The University of Sydney; University of Western Australia; UNSW Sydney (The University of New South Wales)"""

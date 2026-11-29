@@ -1,0 +1,10 @@
+id = "wv-amazon-0"
+tags = ["online", "webvoyager", "amazon", "possible"]
+start = "https://www.amazon.com/"
+goal = """Search an Xbox Wireless controller with green color and rated above 4 stars."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """Xbox Core Wireless Gaming Controller - Velocity Green; 4.7-star"""
