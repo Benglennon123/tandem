@@ -10,6 +10,8 @@
 
 mod ax;
 pub(crate) mod diff;
+pub(crate) mod live;
+pub(crate) mod node;
 pub(crate) mod refs;
 mod text;
 mod view;
@@ -19,6 +21,7 @@ use serde_json::Value;
 use tandem_core::{NodeRef, Snapshot, SnapshotMode, SnapshotNode, SnapshotOptions};
 use tandem_engine::EngineError;
 
+use self::node::Frame;
 use self::refs::Refs;
 
 /// Every frame's raw tree. The main frame comes first.
@@ -136,9 +139,16 @@ pub(crate) struct Read {
 }
 
 /// Reads a page's raw trees. New refs are noted in `refs`.
-pub(crate) fn read(raw: &RawPage, refs: &mut Refs) -> Read {
-    let (items, entries) = ax::build(raw, refs);
-    let origin = url::Url::parse(&raw.url)
+#[cfg(test)]
+pub(crate) fn read(raw: RawPage, refs: &mut Refs) -> Read {
+    let frames: Vec<Frame> = raw.frames.into_iter().map(Frame::parse).collect();
+    read_frames(&raw.url, &frames.iter().collect::<Vec<_>>(), refs)
+}
+
+/// Reads a page's parsed frames, main frame first. New refs are noted in `refs`.
+pub(crate) fn read_frames(url: &str, frames: &[&Frame], refs: &mut Refs) -> Read {
+    let (items, entries) = ax::build(frames, refs);
+    let origin = url::Url::parse(url)
         .ok()
         .map(|u| u.origin().ascii_serialization())
         .filter(|o| o != "null");

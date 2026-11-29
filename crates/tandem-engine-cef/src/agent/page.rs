@@ -17,6 +17,7 @@ use url::Url;
 use super::navigation::{self, Started};
 use super::requests;
 use super::snapshot::refs::Refs;
+use super::update::Kept;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
 
@@ -90,6 +91,8 @@ pub struct AgentPage {
     pub(super) refs: Refs,
     /// The last snapshot's mode and lines, which action results diff against.
     pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
+    /// The main frame's tree from the last read, for reading only what changed.
+    pub(super) kept: Option<Kept>,
 }
 
 impl AgentPage {
@@ -111,6 +114,7 @@ impl AgentPage {
             prepared: HashSet::new(),
             refs: Refs::default(),
             baseline: None,
+            kept: None,
         }
     }
 

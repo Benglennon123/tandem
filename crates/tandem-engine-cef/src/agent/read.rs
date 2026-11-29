@@ -2,15 +2,19 @@
 //!
 //! Same-process frames are read from the page's own DevTools session, and each
 //! out-of-process frame from its own (see `frames`). A frame that cannot be read
-//! shows as an empty `iframe`.
+//! shows as an empty `iframe`. After a whole read, actions read again only what
+//! changed (see `update`).
 
 use serde_json::{Value, json};
 use tandem_core::{NodeRef, Snapshot, SnapshotMode, SnapshotOptions};
 use tandem_engine::EngineError;
 
 use super::page::AgentPage;
+use super::snapshot::live::Live;
+use super::snapshot::node::Frame;
 use super::snapshot::refs::Located;
 use super::snapshot::{self, RawFrame, RawPage, Read, diff};
+use super::update;
 use crate::embed::devtools::DevTools;
 use crate::targets::FrameTarget;
 
@@ -19,7 +23,7 @@ const RAW_TARGET: &str = "tandem::ax_raw";
 
 /// The `draggable` elements of a session's root frame, by `backendDOMNodeId`. Empty
 /// if they cannot be read: a snapshot without them only lacks refs for drag sources.
-async fn draggable(devtools: &DevTools) -> Vec<i64> {
+pub(super) async fn draggable(devtools: &DevTools) -> Vec<i64> {
     let list = json!({ "expression": snapshot::DRAGGABLE_EXPR, "returnByValue": false });
     let Ok(reply) = devtools.call("Runtime.evaluate", list).await else {
         return Vec::new();
@@ -52,11 +56,13 @@ async fn draggable(devtools: &DevTools) -> Vec<i64> {
 /// Reads the frames one session holds into `raw`: the page's for `None`, or an
 /// out-of-process frame's and the same-process frames inside it. A frame that cannot
 /// be read is left out, and shows as an empty `iframe`. Only the page's main frame
-/// failing is an error.
+/// failing is an error. With `main` false the main frame's tree is not read, only
+/// its URL.
 async fn read_frames(
     devtools: &DevTools,
     target: Option<&FrameTarget>,
     raw: &mut RawPage,
+    main: bool,
 ) -> Result<(), EngineError> {
     let session = devtools.session().map(str::to_owned);
     let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
@@ -66,6 +72,9 @@ async fn read_frames(
         let (owner_in, owner_session) = match (child, target) {
             (false, None) => {
                 raw.url = url;
+                if !main {
+                    continue;
+                }
                 (None, None)
             }
             (false, Some(t)) => (Some(devtools.at(t.parent.clone())), t.parent.clone()),
@@ -120,8 +129,8 @@ async fn read_frames(
 
 impl AgentPage {
     /// Every frame's raw tree: the page's own frames, then each out-of-process frame
-    /// through its session.
-    async fn raw_page(&mut self) -> Result<RawPage, EngineError> {
+    /// through its session. With `main` false the main frame's tree is left out.
+    async fn raw_page(&mut self, main: bool) -> Result<RawPage, EngineError> {
         let devtools = self.devtools().await?;
         if !self.ax_on {
             devtools.call("DOM.enable", Value::Null).await?;
@@ -130,40 +139,72 @@ impl AgentPage {
         }
         let targets = self.frame_targets().await?;
         let mut raw = RawPage::default();
-        read_frames(&devtools, None, &mut raw).await?;
+        read_frames(&devtools, None, &mut raw, main).await?;
         for target in &targets {
             let frame = devtools.at(Some(target.session.clone()));
-            if let Err(error) = read_frames(&frame, Some(target), &mut raw).await {
+            if let Err(error) = read_frames(&frame, Some(target), &mut raw, true).await {
                 tracing::debug!(%error, "frame session not read");
             }
         }
-        if tracing::enabled!(target: RAW_TARGET, tracing::Level::TRACE) {
+        if main && tracing::enabled!(target: RAW_TARGET, tracing::Level::TRACE) {
             let json = serde_json::to_string(&raw).unwrap_or_default();
             tracing::trace!(target: RAW_TARGET, raw = %json, "raw accessibility trees");
         }
         Ok(raw)
     }
 
-    /// The page as it is now.
-    async fn read(&mut self) -> Result<Read, EngineError> {
-        let raw = self.raw_page().await?;
-        Ok(snapshot::read(&raw, &mut self.refs))
+    /// The page as it is now, read whole. The main frame's tree is kept, so that
+    /// later reads take only what changed.
+    async fn read_whole(&mut self) -> Result<Read, EngineError> {
+        let devtools = self.devtools().await?;
+        // The tracker starts first, so what changes during the read is noted.
+        let kept = update::track(&devtools).await;
+        let raw = self.raw_page(true).await?;
+        let url = raw.url;
+        let mut frames: Vec<Frame> = raw.frames.into_iter().map(Frame::parse).collect();
+        let read = snapshot::read_frames(&url, &frames.iter().collect::<Vec<_>>(), &mut self.refs);
+        self.kept = kept.filter(|_| !frames.is_empty()).map(|mut kept| {
+            kept.live = Live::new(frames.swap_remove(0));
+            kept
+        });
+        Ok(read)
+    }
+
+    /// The page as it is now, reading again only what changed since the last read.
+    async fn read_changed(&mut self) -> Result<Read, EngineError> {
+        if let Some(kept) = self.kept.take() {
+            match self.update(kept).await {
+                Ok(Some(kept)) => {
+                    let raw = self.raw_page(false).await?;
+                    let others: Vec<Frame> = raw.frames.into_iter().map(Frame::parse).collect();
+                    let frames: Vec<&Frame> =
+                        std::iter::once(&kept.live.frame).chain(&others).collect();
+                    let read = snapshot::read_frames(&raw.url, &frames, &mut self.refs);
+                    drop(frames);
+                    self.kept = Some(kept);
+                    return Ok(read);
+                }
+                Ok(None) => {}
+                Err(error) => tracing::debug!(%error, "changes not read. reading the page whole"),
+            }
+        }
+        self.read_whole().await
     }
 
     /// A snapshot, as `options` asks. It becomes the baseline that later actions
-    /// report changes against.
+    /// report changes against. Always read whole.
     pub(super) async fn take_snapshot(
         &mut self,
         options: &SnapshotOptions,
     ) -> Result<Snapshot, EngineError> {
-        let read = self.read().await?;
+        let read = self.read_whole().await?;
         self.baseline = Some((options.mode, read.lines(options.mode)));
         read.snapshot(&self.refs, options)
     }
 
     /// Every node in `mode`, uncut, for polling. Leaves the diff baseline alone.
     pub(super) async fn peek(&mut self, mode: SnapshotMode) -> Result<Snapshot, EngineError> {
-        let read = self.read().await?;
+        let read = self.read_changed().await?;
         Ok(Snapshot {
             nodes: read.all_nodes(mode),
             ..Snapshot::default()
@@ -175,7 +216,7 @@ impl AgentPage {
         let Some((mode, old)) = self.baseline.take() else {
             return Ok(None);
         };
-        let read = self.read().await?;
+        let read = self.read_changed().await?;
         let new = read.lines(mode);
         let text = diff::diff(&old, &new).unwrap_or_else(|| "nothing changed\n".to_owned());
         self.baseline = Some((mode, new));
@@ -188,7 +229,14 @@ impl AgentPage {
     /// Where a ref points now, for actions. A gone node fails with `StaleRef`, or
     /// moves to the one node with its role and name, with a note that says so.
     pub(crate) async fn locate(&mut self, node_ref: &NodeRef) -> Result<Located, EngineError> {
-        let read = self.read().await?;
-        self.refs.locate(&read.entries, node_ref)
+        let read = self.read_changed().await?;
+        match self.refs.locate(&read.entries, node_ref) {
+            Ok(located) if located.note.is_none() => Ok(located),
+            // Before calling a ref gone, make sure with a whole read.
+            _ => {
+                let read = self.read_whole().await?;
+                self.refs.locate(&read.entries, node_ref)
+            }
+        }
     }
 }
