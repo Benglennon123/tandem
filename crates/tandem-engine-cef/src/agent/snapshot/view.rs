@@ -54,7 +54,11 @@ pub(crate) fn subtree(items: &[Item], node_ref: &NodeRef) -> Option<Item> {
 pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
     match mode {
         SnapshotMode::Full => items,
-        SnapshotMode::Interactive => items.into_iter().flat_map(interactive).collect(),
+        SnapshotMode::Interactive => {
+            let mut items = items;
+            super::near::annotate(&mut items);
+            items.into_iter().flat_map(interactive).collect()
+        }
     }
 }
 
@@ -95,12 +99,30 @@ pub(crate) fn query(items: Vec<Item>, query: &str) -> Vec<Item> {
     matching_children(items, &query.to_lowercase())
 }
 
+/// Roles that are one record, such as a comment. A match inside also keeps the
+/// record's first part, which is most often who wrote it.
+const RECORDS: &[&str] = &["article", "listitem", "row", "comment"];
+
 fn matching(mut item: Item, query: &str) -> Option<Item> {
     if item.matches(query) {
         return Some(item);
     }
+    if RECORDS.contains(&item.role.as_str()) {
+        let mut children = std::mem::take(&mut item.children).into_iter();
+        let first = children.next();
+        let rest = matching_children(children.collect(), query);
+        if rest.is_empty() && !first.as_ref().is_some_and(|f| has_match(f, query)) {
+            return None;
+        }
+        item.children = first.into_iter().chain(rest).collect();
+        return Some(item);
+    }
     item.children = matching_children(std::mem::take(&mut item.children), query);
     (!item.children.is_empty()).then_some(item)
+}
+
+fn has_match(item: &Item, query: &str) -> bool {
+    item.matches(query) || item.children.iter().any(|c| has_match(c, query))
 }
 
 /// The children that match, each after the nearest heading before it, so a match
@@ -265,6 +287,30 @@ mod tests {
         assert_eq!(roles, ["heading", "row", "link"]);
         assert_eq!(kept[1].children.len(), 1);
         assert_eq!(kept[1].children[0].name, "Flag");
+    }
+
+    #[test]
+    fn a_match_in_a_record_keeps_who_wrote_it() {
+        let comment = |who: &str, said: &str| {
+            node(
+                "article",
+                "",
+                vec![
+                    Item::text(who.into()),
+                    Item::text("Some numbers.".into()),
+                    Item::text(said.into()),
+                ],
+            )
+        };
+        let page = vec![
+            comment("tomas-v wrote", "Decision: LMDB."),
+            comment("ana wrote", "+1"),
+        ];
+        let kept = query(page, "decision");
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].children.len(), 2);
+        assert_eq!(kept[0].children[0].name, "tomas-v wrote");
+        assert_eq!(kept[0].children[1].name, "Decision: LMDB.");
     }
 
     #[test]
