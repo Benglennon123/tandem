@@ -30,7 +30,15 @@ pub fn markdown(results: &Results, raw: &str) -> String {
     let _ = writeln!(out, "- Build: `{}`", results.build);
     let _ = writeln!(out, "- Machine: {}", results.machine);
     let _ = writeln!(out, "- Runs per task: {repeats}");
-    let _ = writeln!(out, "- Raw results: `{raw}`\n");
+    let _ = writeln!(out, "- Raw results: `{raw}`");
+    if let Some(reason) = &results.stopped {
+        let _ = writeln!(
+            out,
+            "- Stopped early after {} runs: {reason}",
+            results.runs.len()
+        );
+    }
+    out.push('\n');
 
     let _ = writeln!(out, "## Harnesses\n\n| Harness | Version |\n|---|---|");
     for h in &results.harnesses {
@@ -118,6 +126,14 @@ pub fn markdown(results: &Results, raw: &str) -> String {
 }
 
 /// A task's area: its first tag.
+/// The money sections alone for these harnesses: the cost split, the output split, and
+/// the cost by call type and by API call inside `execute`.
+pub fn money_sections(results: &Results, harnesses: &[&str]) -> String {
+    let mut out = String::new();
+    money::sections(&mut out, results, harnesses);
+    out
+}
+
 fn area(run: &TaskRun) -> Option<&str> {
     run.tags.first().map(String::as_str)
 }
@@ -239,6 +255,7 @@ mod tests {
             driver: "claude-code 2".to_owned(),
             build: "abc123".to_owned(),
             machine: "macos aarch64".to_owned(),
+            stopped: None,
             harnesses: ["tandem", "playwright"]
                 .map(|name| HarnessInfo {
                     name: name.to_owned(),

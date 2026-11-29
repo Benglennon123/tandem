@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::limit;
 use super::usage::{Turn, Usage};
 
 /// One tool call and what it returned.
@@ -63,8 +64,11 @@ pub struct Transcript {
     pub duration_ms: u64,
     /// What the run cost by the driver's price list.
     pub cost_usd: f64,
-    /// Why the run ended, such as `success` or `error_max_turns`.
+    /// Why the run ended, such as `success` or `error_max_turns`, or
+    /// [`limit::STOP`] when the driver hit a usage limit.
     pub stop: Option<String>,
+    /// The driver's usage limit message, when it refused the run for one.
+    pub usage_limit: Option<String>,
     /// How many messages the agent and its tools have sent. Status lines, such as rate
     /// limit notices, do not count, so a hung tool call stops this from growing.
     #[serde(skip)]
@@ -92,6 +96,9 @@ impl Transcript {
         let kind = event.get("type").and_then(Value::as_str);
         if matches!(kind, Some("assistant" | "user" | "result")) {
             self.messages += 1;
+        }
+        if let Some(limit) = limit::message(event) {
+            self.usage_limit.get_or_insert(limit);
         }
         match kind {
             Some("system") if event.get("subtype").and_then(Value::as_str) == Some("init") => {
@@ -160,6 +167,9 @@ impl Transcript {
                 }
                 self.side_tokens = self.side_tokens(event);
                 self.thinking = self.thinking(event);
+                if self.usage_limit.is_some() {
+                    self.stop = Some(limit::STOP.to_owned());
+                }
             }
             _ => {}
         }

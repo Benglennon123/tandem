@@ -2,6 +2,17 @@
 // Pages call bench.set, bench.push and bench.inc with a dotted key.
 (function () {
   var base = '{{BASE}}';
+  // The size check seeds Math.random, so a shuffled page lays out the same each run.
+  var seed = '{{SEED}}';
+  if (/^[0-9]+$/.test(seed)) {
+    var s = Number(seed) >>> 0;
+    Math.random = function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(s ^ (s >>> 15), s | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   function record(op, key, value) {
     return fetch(base + '/__record', {
       method: 'POST',
