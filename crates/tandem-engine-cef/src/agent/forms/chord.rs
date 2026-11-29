@@ -17,7 +17,7 @@ pub(crate) struct Chord {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ChordError {
     /// Nothing was given.
-    #[error("press_key needs a key, such as Enter or Control+A")]
+    #[error("pressKey needs a key, such as Enter or Control+A")]
     Empty,
     /// The key or a modifier has no entry in the key table.
     #[error("unknown key {0:?}. Use DOM key names such as Enter, Escape, ArrowDown, a or F5")]

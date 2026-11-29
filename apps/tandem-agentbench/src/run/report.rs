@@ -3,7 +3,7 @@
 //!
 //! It gives the versions, the pass rate and medians by harness and by area (a task's first
 //! tag), where each harness's money goes, each task's passes per harness, and the tasks
-//! where a tandem profile does worse than the best baseline.
+//! where tandem does worse than the best baseline.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -11,10 +11,8 @@ use std::fmt::Write as _;
 use super::cost::CostSplit;
 use super::results::{Results, Summary, TaskRun, median_f64};
 
-/// The harnesses the baselines are compared with: tandem's tool profiles.
-fn measured(harness: &str) -> bool {
-    harness == "tandem" || harness.starts_with("tandem-")
-}
+/// The harness the others are compared with, when it ran.
+const MEASURED: &str = "tandem";
 
 /// How many percent more median tokens than the cheapest baseline counts as a loss. Less
 /// is within run to run noise.
@@ -103,15 +101,11 @@ pub fn markdown(results: &Results, raw: &str) -> String {
         let _ = writeln!(out);
     }
 
-    let baselines: Vec<&str> = harnesses.iter().copied().filter(|h| !measured(h)).collect();
-    for mine in harnesses.iter().copied().filter(|h| measured(h)) {
-        if baselines.is_empty() {
-            break;
-        }
-        let _ = writeln!(out, "\n## Where {mine} loses\n");
+    if harnesses.contains(&MEASURED) && harnesses.len() > 1 {
+        let _ = writeln!(out, "\n## Where {MEASURED} loses\n");
         let losses: Vec<String> = tasks
             .iter()
-            .filter_map(|t| loss(results, t, mine, &baselines))
+            .filter_map(|t| loss(results, t, &harnesses))
             .collect();
         if losses.is_empty() {
             let _ = writeln!(
@@ -185,14 +179,15 @@ fn money(out: &mut String, results: &Results, harnesses: &[&str]) {
     }
 }
 
-/// Why `measured` loses on this task to a baseline, or `None` when it does not.
-fn loss(results: &Results, task: &str, measured: &str, baselines: &[&str]) -> Option<String> {
-    let mine = task_summary(results, task, measured);
+/// Why tandem loses on this task, or `None` when it does not.
+fn loss(results: &Results, task: &str, harnesses: &[&str]) -> Option<String> {
+    let mine = task_summary(results, task, MEASURED);
     if mine.runs == 0 {
         return None;
     }
-    let others: Vec<(&str, Summary)> = baselines
+    let others: Vec<(&str, Summary)> = harnesses
         .iter()
+        .filter(|h| **h != MEASURED)
         .map(|h| (*h, task_summary(results, task, h)))
         .filter(|(_, s)| s.runs > 0)
         .collect();
@@ -333,10 +328,10 @@ mod tests {
     }
 
     #[test]
-    fn money_splits_by_kind_and_each_profile_is_measured() {
+    fn money_splits_by_kind_of_token() {
         let mut runs = Vec::new();
         for (harness, tokens, read, output) in [
-            ("tandem-code", 9000, 0.10, 0.30),
+            ("tandem", 9000, 0.10, 0.30),
             ("playwright", 2000, 0.05, 0.10),
         ] {
             let mut r = run(harness, "nav-back", true, tokens);
@@ -348,13 +343,11 @@ mod tests {
             });
             runs.push(r);
         }
-        let mut r = results(runs);
-        r.harnesses[0].name = "tandem-code".to_owned();
+        let r = results(runs);
         let md = markdown(&r, "x");
         assert!(md.contains(
-            "| tandem-code | $0.400 | $0.000 · 0% | $0.100 · 25% | $0.000 · 0% | $0.300 · 75% |"
+            "| tandem | $0.400 | $0.000 · 0% | $0.100 · 25% | $0.000 · 0% | $0.300 · 75% |"
         ));
-        assert!(md.contains("## Where tandem-code loses"));
         assert!(
             md.contains("- `nav-back`: 9.0k median tokens ($0.400), playwright 2.0k ($0.150).")
         );

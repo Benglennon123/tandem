@@ -43,7 +43,7 @@ pub enum BrokerError {
     #[error("download {0} failed. Start it again")]
     DownloadFailed(String),
     /// The download is not text.
-    #[error("download {id} is not text, so it cannot be read. Pass {} to upload_file to send it on", path.display())]
+    #[error("download {id} is not text, so it cannot be read. Pass {} to uploadFile to send it on", path.display())]
     NotText {
         /// The download's ID.
         id: String,
@@ -51,10 +51,10 @@ pub enum BrokerError {
         path: PathBuf,
     },
     /// The tab is the human's, taken by the agent. It can be given back, never closed.
-    #[error("tab {0} is the human's tab. Give it back with release_tab. It cannot be closed")]
+    #[error("tab {0} is the human's tab. Give it back with releaseTab. It cannot be closed")]
     HumansTab(TabId),
     /// The agent tried to give back a tab it never took from the human.
-    #[error("tab {0} was not taken from the human. Close it with close_tab")]
+    #[error("tab {0} was not taken from the human. Close it with closeTab")]
     NotTaken(TabId),
     /// An upload named a file outside the allowed folders, or no file.
     #[error(transparent)]

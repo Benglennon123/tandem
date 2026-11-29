@@ -16,7 +16,7 @@ pub struct UploadPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UploadRefused {
     /// No paths were given.
-    #[error("upload_file needs at least one path")]
+    #[error("uploadFile needs at least one path")]
     NoPaths,
     /// The path is relative.
     #[error("{0} is not an absolute path")]

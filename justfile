@@ -1,5 +1,7 @@
-# Where cef-dll-sys downloads and finds the CEF binary distribution.
-export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef")
+# Where cef-dll-sys finds the CEF binary distribution: our build with H.264 and AAC,
+# from `just build-cef-codecs`. See docs/cef-codecs.md. Releases use the official
+# download instead, set in scripts/release-macos.sh.
+export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef-codecs")
 
 # List recipes.
 default:
@@ -132,6 +134,10 @@ site:
 # Build the macOS app bundle for the visible shell.
 bundle-shell *ARGS: seed
     scripts/bundle-shell-macos.sh {{ARGS}}
+
+# Build CEF from source with H.264 and AAC, in the background for hours. Takes --work DIR, --jobs N, --from PHASE. See docs/cef-codecs.md.
+build-cef-codecs *ARGS:
+    scripts/build-cef-codecs.sh {{ARGS}}
 
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.

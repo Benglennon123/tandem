@@ -104,7 +104,7 @@ impl Prepared {
                 "a {kind} input did not take that value. Use the format it expects, such as 2024-05-31 for a date"
             )),
             Some("not_editable") => Self::Refused(format!(
-                "a {kind} takes no text. Use click, select_option or fill_form"
+                "a {kind} takes no text. Use click, selectOption or fillForm"
             )),
             _ => Self::Refused("the field could not be read".into()),
         }
@@ -180,7 +180,7 @@ mod tests {
         };
         assert_eq!(
             why,
-            "a checkbox takes no text. Use click, select_option or fill_form"
+            "a checkbox takes no text. Use click, selectOption or fillForm"
         );
         assert!(matches!(Prepared::read(&Value::Null), Prepared::Refused(_)));
     }

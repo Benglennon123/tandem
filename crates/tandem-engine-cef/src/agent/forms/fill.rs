@@ -40,7 +40,7 @@ impl AgentPage {
         fields: &[FieldValue],
     ) -> Result<ActionResult, EngineError> {
         if fields.is_empty() {
-            return Err(script("fill_form needs at least one field"));
+            return Err(script("fillForm needs at least one field"));
         }
         let mut plan = Vec::with_capacity(fields.len());
         for field in fields {
@@ -111,7 +111,7 @@ impl AgentPage {
         }
         let target: f64 = n.parse().map_err(|_| script("a slider takes a number"))?;
         let mut now = start.now.ok_or_else(|| {
-            script("the slider says no value. Use press_key with arrow keys on it")
+            script("the slider says no value. Use pressKey with arrow keys on it")
         })?;
         focus(devtools, located.backend).await?;
         for _ in 0..SLIDER_MAX_STEPS {

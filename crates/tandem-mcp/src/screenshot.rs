@@ -1,12 +1,13 @@
-//! Tools for when the snapshot is not enough: `screenshot` and `handle_dialog`. The
-//! `x, y` form of `click` is in [`crate::pointer`]. See ADR 0027.
+//! The `screenshot` tool, for when a snapshot is not enough. It is the one tool besides
+//! `execute`, because a script gets an image only as base64 text, which the model cannot
+//! see. See ADR 0031.
 
 use base64::Engine as _;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{ErrorData as McpError, tool, tool_router};
 use serde::Deserialize;
-use tandem_core::{Action, Screenshot, ScreenshotOptions, TabId};
+use tandem_core::{Screenshot, ScreenshotOptions, TabId};
 
 use crate::server::{TandemServer, to_mcp};
 
@@ -18,18 +19,6 @@ pub struct ScreenshotArgs {
     /// What to capture. The viewport by default.
     #[serde(flatten)]
     pub options: ScreenshotOptions,
-}
-
-/// Arguments for `handle_dialog`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct HandleDialogArgs {
-    /// Tab ID.
-    pub tab: TabId,
-    /// OK, or leave the page, when true. Cancel, or stay, when false.
-    pub accept: bool,
-    /// Text to enter in a prompt before OK. Only for a prompt.
-    #[serde(default)]
-    pub text: Option<String>,
 }
 
 /// The image, then one line on how to click what it shows.
@@ -45,13 +34,14 @@ pub(crate) fn image_result(shot: &Screenshot) -> CallToolResult {
     ])
 }
 
-#[tool_router(router = see_router, vis = "pub(crate)")]
+#[tool_router(router = screenshot_router, vis = "pub(crate)")]
 impl TandemServer {
     #[tool(
         description = "See a tab as a small JPEG, for what a snapshot cannot read, such as \
                        a canvas or a chart. The viewport, `full_page`, or one element by \
                        `ref`. Its pixels are viewport CSS pixels unless it says otherwise, so \
-                       `click` takes `x, y` from it. Prefer a snapshot: images cost more."
+                       `tandem.click(tab, { x, y })` takes them as they are. Prefer a \
+                       snapshot: images cost more."
     )]
     async fn screenshot(
         &self,
@@ -63,23 +53,6 @@ impl TandemServer {
             .await
             .map_err(to_mcp)?;
         Ok(image_result(&shot))
-    }
-
-    #[tool(
-        description = "Answer the alert, confirm, prompt or leave-page dialog open in a tab. \
-                       `accept` true is OK or leave, false is Cancel or stay. `text` fills a \
-                       prompt. Results and snapshots show a `dialog` while one is open, and \
-                       other actions on the tab fail until it is answered."
-    )]
-    async fn handle_dialog(
-        &self,
-        Parameters(args): Parameters<HandleDialogArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let action = Action::HandleDialog {
-            accept: args.accept,
-            text: args.text,
-        };
-        self.act(args.tab, action).await
     }
 }
 

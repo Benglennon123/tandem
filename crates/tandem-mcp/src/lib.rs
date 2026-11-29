@@ -4,21 +4,22 @@
 //! [`AgentId`] and forwards tool calls to the broker. Agents that only speak stdio use the
 //! `tandem-mcp-stdio` bridge, which pipes stdio to this socket.
 //!
-//! Tools live in [`server`], with tabs, waiting and downloads in [`tabs`] and
-//! click, hover, drag and scroll in [`pointer`]. The socket listener lives in [`serve_unix`]. Only one server
-//! may own a socket path. [`server_running`] tells a second process to stand down.
+//! Agents drive tandem with one tool, `execute`, which runs their JavaScript against the
+//! `tandem` API. See [`code`]. The only other tool is `screenshot`, in [`screenshot`],
+//! because a script cannot show the model an image. With recipes on there are also
+//! `list_recipes`, `run_recipe` and `save_recipe`. See ADR 0031.
 //!
-//! With the `code-mode` feature there is one more tool, `execute`, which runs an agent's
-//! JavaScript against the same actions. See [`code`]. `TANDEM_MCP_TOOLS=code` cuts the
-//! tools down to `execute` and `screenshot`. See [`profile`].
+//! `execute` and the recipe tools need V8, so they are built only with the `code-mode`
+//! feature. The app always turns it on. Without it the crate still builds and tests the
+//! API mapping in [`code::api`], and the server offers only `screenshot`.
+//!
+//! The connection handler lives in [`server`] and the socket listener in [`serve_unix`].
+//! Only one server may own a socket path. [`server_running`] tells a second process to
+//! stand down.
 
 pub mod code;
-pub mod forms;
-pub mod pointer;
-pub mod profile;
-pub mod see;
+pub mod screenshot;
 pub mod server;
-pub mod tabs;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -28,7 +29,6 @@ use rmcp::ServiceExt;
 use tandem_broker::Broker;
 use tokio::net::UnixListener;
 
-pub use profile::ToolProfile;
 pub use server::TandemServer;
 
 /// Errors from the MCP listener.
@@ -97,13 +97,12 @@ pub async fn serve_unix_then(
     let listener = UnixListener::bind(path).map_err(socket_err)?;
     // Any local process that can open the socket can drive the browser. Keep it to us.
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(socket_err)?;
-    let profile = ToolProfile::from_env();
-    tracing::info!(path = %path.display(), tools = profile.name(), "mcp listening");
+    tracing::info!(path = %path.display(), "mcp listening");
     on_listening();
 
     loop {
         let (stream, _) = listener.accept().await.map_err(socket_err)?;
-        let server = TandemServer::with_profile(Arc::clone(&broker), profile);
+        let server = TandemServer::new(Arc::clone(&broker));
         let agent = server.agent();
         let names = Arc::clone(&broker);
         tokio::spawn(async move {

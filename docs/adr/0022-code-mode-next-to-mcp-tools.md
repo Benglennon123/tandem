@@ -1,6 +1,6 @@
 # 0022. Code mode next to the MCP tools
 
-- Status: proposed
+- Status: superseded by [0031](0031-code-mode-is-the-only-way-in.md)
 - Date: 2026-11-28
 
 ## Context
