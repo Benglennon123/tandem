@@ -91,6 +91,19 @@ pub(crate) fn turn_count(to: ScrollTo, pages: Option<u32>) -> u32 {
     }
 }
 
+/// The note a scroll ends with: how far down it is, or why nothing moved. A page that
+/// does not scroll usually holds its list in a box of its own, so the note says to pass
+/// that box.
+pub(crate) fn place_note(m: ScrollMetrics, page: bool) -> String {
+    if m.scrollable() {
+        format!("scrolled to {}%", m.percent())
+    } else if page {
+        "the page does not scroll. To scroll a list or box inside it, pass its ref".to_owned()
+    } else {
+        "nothing to scroll here".to_owned()
+    }
+}
+
 /// Where `top` and `bottom` jump once their wheel turns run out short of the end, as
 /// on a list longer than [`MAX_PAGES`] views. `None` when the box is at that end, or
 /// for any other scroll.
@@ -202,6 +215,18 @@ mod tests {
         assert_eq!(turn_count(ScrollTo::Bottom, Some(1)), MAX_PAGES);
         assert_eq!(turn_count(ScrollTo::IntoView, None), 0);
         assert_eq!(turn_count(ScrollTo::Percent, Some(5)), 0);
+    }
+
+    #[test]
+    fn the_note_says_where_it_is_or_what_to_scroll_instead() {
+        assert_eq!(place_note(MID, true), "scrolled to 25%");
+        let fits = ScrollMetrics {
+            top: 0.0,
+            height: 400.0,
+            client: 600.0,
+        };
+        assert!(place_note(fits, true).contains("pass its ref"));
+        assert_eq!(place_note(fits, false), "nothing to scroll here");
     }
 
     #[test]

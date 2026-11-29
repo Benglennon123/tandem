@@ -105,11 +105,7 @@ impl AgentPage {
         }
         let after = now;
         self.settled(watch).await?;
-        let place = if after.scrollable() {
-            format!("scrolled to {}%", after.percent())
-        } else {
-            "nothing to scroll here".to_owned()
-        };
+        let place = wheel::place_note(after, object.is_none());
         self.noted(join(note, Some(place))).await
     }
 }
