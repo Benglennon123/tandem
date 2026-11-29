@@ -1,0 +1,5 @@
+Ada Lovelace
+ada@example.com
+
+Data engineer, Analytical Engines Ltd, 1842 to 1852.
+Skills: Rust, SQL, Bernoulli numbers.

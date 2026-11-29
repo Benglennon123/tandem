@@ -1,0 +1,13 @@
+id = "auth-session"
+tags = ["auth", "tabs"]
+start = "/auth/login.html"
+goal = """Sign in as ada with the password analytical-engine. Then open the members area in a new tab, go to Account details and tell me the member number."""
+max_steps = 14
+
+[[check]]
+kind = "answer"
+from_state = "run.member"
+
+[[check]]
+kind = "server"
+expect = { auth = { login = "ada", members_visits = { "$gte" = 2 } } }

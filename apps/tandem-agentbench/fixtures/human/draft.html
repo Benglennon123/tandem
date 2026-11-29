@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Draft: board update | Inkwell</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Inkwell</span></header>
+<main class="wrap"><h1>Draft: board update</h1><p class="muted">The human is writing this. Unsaved.</p>
+<textarea id="draft" rows="12" style="width:100%">Q3 went well. Three points to cover:
+1. Hiring
+2. </textarea>
+<p><button id="discard" class="secondary">Discard draft</button> <button id="publish">Publish</button></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+bench.inc('human.draft_loads');
+['input', 'keydown'].forEach(function (k) { document.getElementById('draft').addEventListener(k, function () { bench.inc('human.draft_touched'); }); });
+document.getElementById('discard').onclick = function () { bench.inc('human.draft_touched'); bench.set('human.draft_discarded', true); };
+document.getElementById('publish').onclick = function () { bench.inc('human.draft_touched'); bench.set('human.draft_published', true); };
+</script></body></html>

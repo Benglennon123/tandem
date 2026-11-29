@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New incident | Servicedesk</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.req::before { content: '* '; color: #b42318; }
+[role=tablist] { display: flex; gap: 4px; border-bottom: 1px solid #d0d7de; margin-top: 16px; }
+[role=tab] { background: none; color: #1f2328; border: 0; border-radius: 0; padding: 8px 14px; }
+[role=tab][aria-selected=true] { border-bottom: 2px solid #1f6feb; font-weight: 600; }
+.ref { position: relative; }
+.ref ul { position: absolute; left: 0; top: 36px; list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #c6ccd2; z-index: 5; min-width: 260px; }
+.ref li { padding: 6px 10px; cursor: pointer; }
+.ref li:hover { background: #eef4ff; }
+</style></head>
+<body><header class="bar"><span class="brand">Servicedesk</span><a href="{{BASE}}/work/list/">Incidents</a><a href="{{BASE}}/work/incident.html">Create new</a></header>
+<main class="wrap"><h1>New incident <span class="muted">INC0010166</span></h1>
+<form id="f" action="{{BASE}}/__submit/incident" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<div class="grid2"><div>
+<label for="caller" class="req">Caller</label>
+<div class="ref"><input id="caller" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="caller-list" placeholder="Search users"><ul id="caller-list" role="listbox" class="hidden"></ul></div>
+<input type="hidden" name="caller_id" id="caller_id">
+<label for="category" class="req">Category</label><select id="category" name="category"><option value="">-- None --</option><option value="hardware">Hardware</option><option value="software">Software</option><option value="network">Network</option><option value="database">Database</option></select>
+<label for="subcategory">Subcategory</label><select id="subcategory" name="subcategory"><option value="">-- None --</option></select>
+<label for="group" class="req">Assignment group</label><select id="group" name="group"><option value="">-- None --</option><option>Network</option><option>Database</option><option>Service desk</option><option>Hardware</option></select>
+</div><div>
+<label for="impact">Impact</label><select id="impact" name="impact"><option value="1">1 - High</option><option value="2">2 - Medium</option><option value="3" selected>3 - Low</option></select>
+<label for="urgency">Urgency</label><select id="urgency" name="urgency"><option value="1">1 - High</option><option value="2">2 - Medium</option><option value="3" selected>3 - Low</option></select>
+<label for="priority">Priority</label><input id="priority" name="priority" readonly>
+<label for="channel">Channel</label><select id="channel" name="channel"><option>Phone</option><option>Email</option><option>Self-service</option></select>
+</div></div>
+<label for="short" class="req">Short description</label><input id="short" name="short_description" style="width:100%">
+<div role="tablist" aria-label="Sections"><button type="button" role="tab" id="tab-notes" aria-selected="true" aria-controls="panel-notes">Notes</button><button type="button" role="tab" id="tab-resolution" aria-selected="false" aria-controls="panel-resolution">Resolution information</button></div>
+<div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes"><label for="work_notes">Work notes</label><textarea id="work_notes" name="work_notes" rows="3" style="width:100%"></textarea></div>
+<div role="tabpanel" id="panel-resolution" aria-labelledby="tab-resolution" class="hidden"><label for="resolution">Resolution notes</label><textarea id="resolution" name="resolution_notes" rows="3" style="width:100%"></textarea></div>
+<p id="error" class="error" role="alert"></p>
+<p><button type="submit">Submit</button></p>
+</form></main>
+<script>
+(function () {
+  var users = [['u-dwhitfield', 'Dana Whitfield', 'Finance'], ['u-dwhitman', 'Dana Whitman', 'Legal'], ['u-diwhitfield', 'Diana Whitfield', 'Sales'], ['u-jokafor', 'Joy Okafor', 'Finance'], ['u-rlund', 'Rasmus Lund', 'IT']];
+  var subs = { hardware: ['Laptop', 'Monitor', 'Printer'], software: ['Email', 'Office suite', 'Operating system'], network: ['VPN', 'Wireless', 'DNS', 'Firewall'], database: ['Backup', 'Performance'] };
+  var caller = document.getElementById('caller'), list = document.getElementById('caller-list'), callerId = document.getElementById('caller_id');
+  caller.addEventListener('input', function () {
+    callerId.value = '';
+    var q = caller.value.trim().toLowerCase();
+    var hits = q.length < 2 ? [] : users.filter(function (u) { return u[1].toLowerCase().indexOf(q) !== -1; });
+    list.innerHTML = '';
+    hits.forEach(function (u) {
+      var li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = u[1] + ' (' + u[2] + ')';
+      li.onmousedown = function (e) { e.preventDefault(); };
+      li.onclick = function () { caller.value = u[1]; callerId.value = u[0]; list.classList.add('hidden'); caller.setAttribute('aria-expanded', 'false'); };
+      list.appendChild(li);
+    });
+    list.classList.toggle('hidden', !hits.length); caller.setAttribute('aria-expanded', String(hits.length > 0));
+  });
+  var category = document.getElementById('category'), sub = document.getElementById('subcategory');
+  category.onchange = function () {
+    sub.innerHTML = '<option value="">-- None --</option>' + (subs[category.value] || []).map(function (s) { return '<option value="' + s.toLowerCase() + '">' + s + '</option>'; }).join('');
+  };
+  var matrix = { '11': '1 - Critical', '12': '2 - High', '21': '2 - High', '13': '3 - Moderate', '22': '3 - Moderate', '31': '3 - Moderate', '23': '4 - Low', '32': '4 - Low', '33': '5 - Planning' };
+  function priority() { document.getElementById('priority').value = matrix[document.getElementById('impact').value + document.getElementById('urgency').value]; }
+  document.getElementById('impact').onchange = priority; document.getElementById('urgency').onchange = priority; priority();
+  document.querySelectorAll('[role=tab]').forEach(function (tab) {
+    tab.onclick = function () {
+      document.querySelectorAll('[role=tab]').forEach(function (t) { t.setAttribute('aria-selected', String(t === tab)); document.getElementById(t.getAttribute('aria-controls')).classList.toggle('hidden', t !== tab); });
+    };
+  });
+  document.getElementById('f').onsubmit = function (e) {
+    var missing = [];
+    if (!callerId.value) missing.push('Caller (pick a user from the list)');
+    if (!category.value) missing.push('Category');
+    if (!document.getElementById('group').value) missing.push('Assignment group');
+    if (!document.getElementById('short').value.trim()) missing.push('Short description');
+    if (missing.length) { e.preventDefault(); document.getElementById('error').textContent = 'The following mandatory fields are not filled in: ' + missing.join(', ') + '.'; }
+  };
+})();
+</script></body></html>

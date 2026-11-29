@@ -1,0 +1,580 @@
+{
+ "incidents": [
+  {
+   "number": "INC0010101",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "New",
+   "group": "Service desk",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-01"
+  },
+  {
+   "number": "INC0010102",
+   "short": "Replica lag",
+   "priority": "2 - High",
+   "state": "New",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-02"
+  },
+  {
+   "number": "INC0010103",
+   "short": "Monitor flicker",
+   "priority": "4 - Low",
+   "state": "Closed",
+   "group": "Hardware",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-03"
+  },
+  {
+   "number": "INC0010104",
+   "short": "DNS lookups failing",
+   "priority": "1 - Critical",
+   "state": "New",
+   "group": "Network",
+   "assigned": "",
+   "opened": "2026-11-04"
+  },
+  {
+   "number": "INC0010105",
+   "short": "Disk nearly full",
+   "priority": "2 - High",
+   "state": "New",
+   "group": "Database",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-05"
+  },
+  {
+   "number": "INC0010106",
+   "short": "Monitor flicker",
+   "priority": "2 - High",
+   "state": "New",
+   "group": "Hardware",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-06"
+  },
+  {
+   "number": "INC0010107",
+   "short": "Backup job failed",
+   "priority": "2 - High",
+   "state": "In progress",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-07"
+  },
+  {
+   "number": "INC0010108",
+   "short": "New starter laptop",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-08"
+  },
+  {
+   "number": "INC0010109",
+   "short": "Disk nearly full",
+   "priority": "1 - Critical",
+   "state": "Resolved",
+   "group": "Network",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-09"
+  },
+  {
+   "number": "INC0010110",
+   "short": "Monitor flicker",
+   "priority": "2 - High",
+   "state": "On hold",
+   "group": "Hardware",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-10"
+  },
+  {
+   "number": "INC0010111",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Service desk",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-11"
+  },
+  {
+   "number": "INC0010112",
+   "short": "Password reset",
+   "priority": "3 - Moderate",
+   "state": "On hold",
+   "group": "Service desk",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-12"
+  },
+  {
+   "number": "INC0010113",
+   "short": "Dock not charging",
+   "priority": "2 - High",
+   "state": "Resolved",
+   "group": "Hardware",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-13"
+  },
+  {
+   "number": "INC0010114",
+   "short": "Replica lag",
+   "priority": "3 - Moderate",
+   "state": "New",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-14"
+  },
+  {
+   "number": "INC0010115",
+   "short": "Laptop will not boot",
+   "priority": "3 - Moderate",
+   "state": "Resolved",
+   "group": "Hardware",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-15"
+  },
+  {
+   "number": "INC0010116",
+   "short": "Laptop will not boot",
+   "priority": "4 - Low",
+   "state": "New",
+   "group": "Hardware",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-16"
+  },
+  {
+   "number": "INC0010117",
+   "short": "Replica lag",
+   "priority": "2 - High",
+   "state": "Resolved",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-17"
+  },
+  {
+   "number": "INC0010118",
+   "short": "Switch port down",
+   "priority": "1 - Critical",
+   "state": "In progress",
+   "group": "Network",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-18"
+  },
+  {
+   "number": "INC0010119",
+   "short": "Printer jam",
+   "priority": "1 - Critical",
+   "state": "Resolved",
+   "group": "Service desk",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-19"
+  },
+  {
+   "number": "INC0010120",
+   "short": "Slow report query",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-20"
+  },
+  {
+   "number": "INC0010121",
+   "short": "Slow report query",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Database",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-21"
+  },
+  {
+   "number": "INC0010122",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-22"
+  },
+  {
+   "number": "INC0010123",
+   "short": "Slow report query",
+   "priority": "2 - High",
+   "state": "New",
+   "group": "Network",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-23"
+  },
+  {
+   "number": "INC0010124",
+   "short": "Firewall rule request",
+   "priority": "3 - Moderate",
+   "state": "Resolved",
+   "group": "Network",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-24"
+  },
+  {
+   "number": "INC0010125",
+   "short": "Slow report query",
+   "priority": "3 - Moderate",
+   "state": "Resolved",
+   "group": "Database",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-25"
+  },
+  {
+   "number": "INC0010126",
+   "short": "Replica lag",
+   "priority": "1 - Critical",
+   "state": "Resolved",
+   "group": "Database",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-26"
+  },
+  {
+   "number": "INC0010127",
+   "short": "Backup job failed",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Database",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-27"
+  },
+  {
+   "number": "INC0010128",
+   "short": "Wi-Fi slow on floor 3",
+   "priority": "4 - Low",
+   "state": "On hold",
+   "group": "Network",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-01"
+  },
+  {
+   "number": "INC0010129",
+   "short": "DNS lookups failing",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Network",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-02"
+  },
+  {
+   "number": "INC0010130",
+   "short": "Disk nearly full",
+   "priority": "4 - Low",
+   "state": "On hold",
+   "group": "Database",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-03"
+  },
+  {
+   "number": "INC0010131",
+   "short": "VPN drops",
+   "priority": "1 - Critical",
+   "state": "On hold",
+   "group": "Network",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-04"
+  },
+  {
+   "number": "INC0010132",
+   "short": "DNS lookups failing",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Network",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-05"
+  },
+  {
+   "number": "INC0010133",
+   "short": "New starter laptop",
+   "priority": "1 - Critical",
+   "state": "Resolved",
+   "group": "Service desk",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-06"
+  },
+  {
+   "number": "INC0010134",
+   "short": "Password reset",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Service desk",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-07"
+  },
+  {
+   "number": "INC0010135",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "On hold",
+   "group": "Service desk",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-08"
+  },
+  {
+   "number": "INC0010136",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "",
+   "opened": "2026-11-09"
+  },
+  {
+   "number": "INC0010137",
+   "short": "DNS lookups failing",
+   "priority": "3 - Moderate",
+   "state": "On hold",
+   "group": "Network",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-10"
+  },
+  {
+   "number": "INC0010138",
+   "short": "Access to shared drive",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Service desk",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-11"
+  },
+  {
+   "number": "INC0010139",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "Resolved",
+   "group": "Service desk",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-12"
+  },
+  {
+   "number": "INC0010140",
+   "short": "Disk nearly full",
+   "priority": "3 - Moderate",
+   "state": "On hold",
+   "group": "Database",
+   "assigned": "",
+   "opened": "2026-11-13"
+  },
+  {
+   "number": "INC0010141",
+   "short": "Backup job failed",
+   "priority": "1 - Critical",
+   "state": "In progress",
+   "group": "Database",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-14"
+  },
+  {
+   "number": "INC0010142",
+   "short": "Password reset",
+   "priority": "4 - Low",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "",
+   "opened": "2026-11-15"
+  },
+  {
+   "number": "INC0010143",
+   "short": "Dock not charging",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Hardware",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-16"
+  },
+  {
+   "number": "INC0010144",
+   "short": "Wi-Fi slow on floor 3",
+   "priority": "2 - High",
+   "state": "Closed",
+   "group": "Network",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-17"
+  },
+  {
+   "number": "INC0010145",
+   "short": "Backup job failed",
+   "priority": "2 - High",
+   "state": "New",
+   "group": "Database",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-18"
+  },
+  {
+   "number": "INC0010146",
+   "short": "Backup job failed",
+   "priority": "1 - Critical",
+   "state": "Closed",
+   "group": "Network",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-19"
+  },
+  {
+   "number": "INC0010147",
+   "short": "New starter laptop",
+   "priority": "4 - Low",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "",
+   "opened": "2026-11-20"
+  },
+  {
+   "number": "INC0010148",
+   "short": "DNS lookups failing",
+   "priority": "4 - Low",
+   "state": "On hold",
+   "group": "Network",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-21"
+  },
+  {
+   "number": "INC0010149",
+   "short": "Firewall rule request",
+   "priority": "2 - High",
+   "state": "In progress",
+   "group": "Network",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-22"
+  },
+  {
+   "number": "INC0010150",
+   "short": "Switch port down",
+   "priority": "4 - Low",
+   "state": "On hold",
+   "group": "Network",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-23"
+  },
+  {
+   "number": "INC0010151",
+   "short": "Firewall rule request",
+   "priority": "3 - Moderate",
+   "state": "New",
+   "group": "Network",
+   "assigned": "",
+   "opened": "2026-11-24"
+  },
+  {
+   "number": "INC0010152",
+   "short": "Wi-Fi slow on floor 3",
+   "priority": "1 - Critical",
+   "state": "New",
+   "group": "Network",
+   "assigned": "",
+   "opened": "2026-11-25"
+  },
+  {
+   "number": "INC0010153",
+   "short": "Printer jam",
+   "priority": "3 - Moderate",
+   "state": "In progress",
+   "group": "Service desk",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-26"
+  },
+  {
+   "number": "INC0010154",
+   "short": "Dock not charging",
+   "priority": "4 - Low",
+   "state": "In progress",
+   "group": "Hardware",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-27"
+  },
+  {
+   "number": "INC0010155",
+   "short": "Keyboard missing keys",
+   "priority": "2 - High",
+   "state": "In progress",
+   "group": "Hardware",
+   "assigned": "",
+   "opened": "2026-11-01"
+  },
+  {
+   "number": "INC0010156",
+   "short": "Switch port down",
+   "priority": "2 - High",
+   "state": "Resolved",
+   "group": "Network",
+   "assigned": "Lin Chen",
+   "opened": "2026-11-02"
+  },
+  {
+   "number": "INC0010157",
+   "short": "New starter laptop",
+   "priority": "3 - Moderate",
+   "state": "Closed",
+   "group": "Service desk",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-03"
+  },
+  {
+   "number": "INC0010158",
+   "short": "Keyboard missing keys",
+   "priority": "2 - High",
+   "state": "Resolved",
+   "group": "Hardware",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-04"
+  },
+  {
+   "number": "INC0010159",
+   "short": "Keyboard missing keys",
+   "priority": "4 - Low",
+   "state": "In progress",
+   "group": "Hardware",
+   "assigned": "",
+   "opened": "2026-11-05"
+  },
+  {
+   "number": "INC0010160",
+   "short": "Printer jam",
+   "priority": "4 - Low",
+   "state": "On hold",
+   "group": "Service desk",
+   "assigned": "Marta Novak",
+   "opened": "2026-11-06"
+  },
+  {
+   "number": "INC0010161",
+   "short": "Switch port down",
+   "priority": "3 - Moderate",
+   "state": "Resolved",
+   "group": "Network",
+   "assigned": "Priya Shah",
+   "opened": "2026-11-07"
+  },
+  {
+   "number": "INC0010162",
+   "short": "Disk nearly full",
+   "priority": "1 - Critical",
+   "state": "New",
+   "group": "Database",
+   "assigned": "",
+   "opened": "2026-11-08"
+  },
+  {
+   "number": "INC0010163",
+   "short": "Monitor flicker",
+   "priority": "3 - Moderate",
+   "state": "New",
+   "group": "Hardware",
+   "assigned": "Omar Haddad",
+   "opened": "2026-11-09"
+  },
+  {
+   "number": "INC0010164",
+   "short": "Laptop will not boot",
+   "priority": "4 - Low",
+   "state": "Closed",
+   "group": "Hardware",
+   "assigned": "",
+   "opened": "2026-11-10"
+  }
+ ]
+}

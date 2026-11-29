@@ -1,0 +1,9 @@
+id = "form-select"
+tags = ["forms", "select"]
+start = "/shop/search"
+goal = """Show only red shirts in size M, then open the first result."""
+max_steps = 15
+
+[check]
+kind = "server"
+expect = { shop = { last_search = { category = "shirts", color = "red", size = "M" }, opened = "shirt-110" } }

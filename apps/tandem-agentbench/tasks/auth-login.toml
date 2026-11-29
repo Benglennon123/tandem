@@ -1,0 +1,13 @@
+id = "auth-login"
+tags = ["auth"]
+start = "/auth/login.html"
+goal = """Sign in as ada with the password analytical-engine, then open the Invoices page in the members area."""
+max_steps = 10
+
+[[check]]
+kind = "url"
+path = "/auth/members/invoices.html"
+
+[[check]]
+kind = "server"
+expect = { auth = { login = "ada" } }

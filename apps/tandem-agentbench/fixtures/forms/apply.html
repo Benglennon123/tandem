@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Apply | Kestrel Labs careers</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Kestrel Labs careers</span></header>
+<main class="wrap"><h1>Apply: Data engineer</h1>
+<form action="{{BASE}}/__submit/apply" method="post" enctype="multipart/form-data">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="name">Full name</label><input id="name" name="name" required>
+<label for="email">Email</label><input id="email" name="email" type="email" required>
+<label for="cv">CV <span class="muted">(PDF or text, up to 2 MB)</span></label><input id="cv" name="cv" type="file" accept=".pdf,.txt" required>
+<label for="note">Anything else?</label><textarea id="note" name="note" rows="3"></textarea>
+<p><button type="submit">Submit application</button></p>
+</form></main></body></html>

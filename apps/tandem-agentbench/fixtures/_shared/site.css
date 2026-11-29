@@ -1,0 +1,24 @@
+/* Shared look for the fixture sites. Plain and neutral, like an ordinary web app. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f2328; background: #fafafa; }
+a { color: #0b5cad; }
+header.bar { display: flex; gap: 16px; align-items: center; padding: 10px 20px; background: #24292f; color: #fff; }
+header.bar a { color: #fff; text-decoration: none; }
+header.bar .brand { font-weight: 700; margin-right: auto; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 20px; }
+label { display: block; margin: 10px 0 4px; }
+input, select, textarea, button { font: inherit; }
+input:not([type=checkbox]):not([type=radio]), select, textarea { padding: 6px 8px; border: 1px solid #c6ccd2; border-radius: 4px; min-width: 260px; background: #fff; }
+button, .button { padding: 7px 14px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+button.secondary { background: #fff; color: #1f2328; border-color: #c6ccd2; }
+fieldset { border: 1px solid #d0d7de; border-radius: 6px; margin: 12px 0; }
+fieldset label { display: inline-block; margin-right: 12px; }
+.error { color: #b42318; }
+.hidden { display: none !important; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
+th { background: #f3f4f6; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 12px 0; }
+.overlay { position: fixed; inset: 0; background: rgba(15, 20, 25, .55); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.dialog { background: #fff; border-radius: 8px; padding: 20px; min-width: 320px; max-width: 520px; }
+.muted { color: #6b7280; }

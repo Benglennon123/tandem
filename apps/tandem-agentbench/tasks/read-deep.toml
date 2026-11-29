@@ -1,0 +1,11 @@
+id = "read-deep"
+tags = ["read", "multi-hop"]
+start = "/read/wiki/"
+goal = """The daughter of a keeper of the Kelp Point lighthouse founded an observatory. In which city was the firm that built that observatory's first telescope based when it built it? Answer with the city."""
+max_steps = 25
+source = "BrowseComp"
+
+[check]
+kind = "answer"
+expect = ["Gothenburg", "Göteborg", "Goteborg"]
+reject = ["Malmö", "Malmo", "Uppsala"]

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme accounts</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><main class="wrap"><h1>Acme accounts</h1><p><strong>Plannery</strong> wants to access your Acme Calendar.</p>
+<fieldset><legend>Access</legend>
+<label><input type="radio" name="scope" value="read" checked> See your events</label>
+<label><input type="radio" name="scope" value="write"> See and edit your events</label></fieldset>
+<p>Signed in as ada@acme.test</p>
+<p><button id="allow">Allow</button> <button id="deny" class="secondary">Deny</button></p></main>
+<script>
+function reply(granted) {
+  var scope = document.querySelector('input[name=scope]:checked').value;
+  if (window.opener) window.opener.postMessage({ type: 'acme-auth', granted: granted, scope: scope, account: 'ada@acme.test' }, '*');
+  window.close();
+}
+document.getElementById('allow').onclick = function () { reply(true); };
+document.getElementById('deny').onclick = function () { reply(false); };
+</script></body></html>

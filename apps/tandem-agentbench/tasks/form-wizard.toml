@@ -1,0 +1,10 @@
+id = "form-wizard"
+tags = ["forms", "wizard", "long"]
+start = "/forms/wizard/"
+goal = """Get a car insurance quote for a 2021 Honda Jazz. The main driver is 34 and had one collision claim in the last 5 years. Choose comprehensive cover with a $500 excess."""
+max_steps = 30
+source = "WorkArena"
+
+[check]
+kind = "server"
+expect = { forms = { quote = { year = "2021", make = "honda", model = "jazz", age = "34", claims = "yes", claim_count = "1", claim_type = "collision", cover = "comprehensive", excess = "500" } } }

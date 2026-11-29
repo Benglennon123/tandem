@@ -1,0 +1,10 @@
+id = "ui-slider"
+tags = ["ui", "slider"]
+start = "/ui/slider.html"
+goal = """Set the living room thermostat to 21.5 degrees and apply it."""
+max_steps = 14
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { ui = { slider = { applied = 21.5 } } }

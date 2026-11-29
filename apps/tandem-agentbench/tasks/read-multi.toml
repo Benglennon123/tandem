@@ -1,0 +1,10 @@
+id = "read-multi"
+tags = ["read", "multi-page"]
+start = "/read/multi/"
+goal = """Using the Copperleaf site, what is the total cost in dollars of one order of 3 Model K kettles shipped to zone C, after any discount and with shipping? End with the total."""
+max_steps = 15
+
+[check]
+kind = "answer"
+expect = ["188.30"]
+mode = "number"

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>New expense | Spendly</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Spendly</span></header>
+<main class="wrap"><h1>New expense</h1>
+<form action="{{BASE}}/__submit/expense" method="post"><input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="what">Description</label><input id="what" name="description">
+<label for="amount">Amount ($)</label><input id="amount" name="amount" inputmode="decimal">
+<label for="category">Category</label><select id="category" name="category"><option value="travel">Travel</option><option value="meals">Meals</option><option value="office">Office</option></select>
+<p><button type="submit">Submit expense</button></p></form></main></body></html>

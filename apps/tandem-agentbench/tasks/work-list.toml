@@ -1,0 +1,10 @@
+id = "work-list"
+tags = ["work", "filters", "bulk"]
+start = "/work/list/"
+goal = """In Servicedesk, assign every open priority 1 incident in the Network group to Lin Chen. Open means New, In progress or On hold. Change nothing else."""
+max_steps = 40
+source = "WorkArena"
+
+[check]
+kind = "server"
+expect = { work = { changed = { "$unordered" = ["INC0010104", "INC0010118", "INC0010131", "INC0010152"] }, changes = { INC0010104 = "Lin Chen", INC0010118 = "Lin Chen", INC0010131 = "Lin Chen", INC0010152 = "Lin Chen" } } }

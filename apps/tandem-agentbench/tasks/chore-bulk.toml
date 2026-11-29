@@ -1,0 +1,10 @@
+id = "chore-bulk"
+tags = ["chore", "bulk", "pagination"]
+start = "/chore/orders/page-1.html"
+goal = """Mark every Pending order from the customer Kofi Mensah as Shipped. Change nothing else."""
+max_steps = 90
+source = "WebChoreArena"
+
+[check]
+kind = "server"
+expect = { forms = { order-4014 = { status = "shipped" }, order-4045 = { status = "shipped" }, order-4049 = { status = "shipped" }, order-4052 = { status = "shipped" }, order-4083 = { status = "shipped" }, order-4096 = { status = "shipped" }, order-4103 = { status = "shipped" }, order-4110 = { status = "shipped" }, order-4121 = { status = "shipped" }, order-4122 = { status = "shipped" }, order-4151 = { status = "shipped" }, order-4017 = { "$absent" = true }, order-4018 = { "$absent" = true }, order-4021 = { "$absent" = true }, order-4030 = { "$absent" = true }, order-4046 = { "$absent" = true }, order-4061 = { "$absent" = true }, order-4066 = { "$absent" = true }, order-4093 = { "$absent" = true }, order-4111 = { "$absent" = true }, order-4112 = { "$absent" = true } } }
