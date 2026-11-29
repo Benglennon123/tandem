@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermostat | Hearth home</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.track { position: relative; width: 420px; height: 8px; background: #d0d7de; border-radius: 4px; margin: 30px 0; cursor: pointer; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; background: #e8590c; border-radius: 4px; }
+.thumb { position: absolute; top: -8px; width: 24px; height: 24px; margin-left: -12px; background: #fff; border: 2px solid #e8590c; border-radius: 50%; }
+.thumb:focus { outline: 3px solid #fbbf77; }
+.readout { font-size: 28px; font-weight: 700; }
+</style></head>
+<body><header class="bar"><span class="brand">Hearth home</span></header>
+<main class="wrap"><h1>Living room</h1>
+<p>Target temperature</p><p class="readout"><span id="value">18.0</span> &deg;C</p>
+<div class="track" id="track"><div class="fill" id="fill"></div>
+<div class="thumb" id="thumb" role="slider" tabindex="0" aria-label="Target temperature" aria-valuemin="10" aria-valuemax="30" aria-valuenow="18" aria-valuetext="18.0 degrees"></div></div>
+<p class="muted">Drag the dial, or focus it and use the arrow keys. Steps of 0.5 degrees.</p>
+<p><button id="apply">Set temperature</button></p><p id="status" role="status"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var min = 10, max = 30, step = 0.5, value = 18;
+  var track = document.getElementById('track'), thumb = document.getElementById('thumb');
+  function set(v) {
+    value = Math.min(max, Math.max(min, Math.round(v / step) * step));
+    var pct = (value - min) / (max - min) * 100;
+    thumb.style.left = pct + '%'; document.getElementById('fill').style.width = pct + '%';
+    thumb.setAttribute('aria-valuenow', String(value)); thumb.setAttribute('aria-valuetext', value.toFixed(1) + ' degrees');
+    document.getElementById('value').textContent = value.toFixed(1);
+  }
+  function fromPointer(e) { var r = track.getBoundingClientRect(); set(min + (e.clientX - r.left) / r.width * (max - min)); }
+  track.addEventListener('pointerdown', function (e) {
+    fromPointer(e);
+    function move(ev) { fromPointer(ev); }
+    function up() { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); }
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
+  thumb.addEventListener('keydown', function (e) {
+    var keys = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: 2, PageDown: -2 };
+    if (e.key in keys) { set(value + keys[e.key]); e.preventDefault(); }
+    if (e.key === 'Home') { set(min); e.preventDefault(); }
+    if (e.key === 'End') { set(max); e.preventDefault(); }
+  });
+  document.getElementById('apply').onclick = function () {
+    document.getElementById('status').textContent = 'Set to ' + value.toFixed(1) + ' degrees.';
+    bench.set('ui.slider.applied', value);
+  };
+  set(value);
+})();
+</script></body></html>

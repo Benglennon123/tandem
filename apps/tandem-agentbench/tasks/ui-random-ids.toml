@@ -1,0 +1,10 @@
+id = "ui-random-ids"
+tags = ["ui", "dynamic-ids"]
+start = "/ui/requests.html"
+goal = """Approve Grace Hopper's access request and deny Alan Turing's. Leave the other requests alone."""
+max_steps = 12
+source = "Mind2Web"
+
+[check]
+kind = "server"
+expect = { ui = { requests = { grace-hopper = "approved", alan-turing = "denied", grace-hooper = { "$absent" = true }, alan-tuning = { "$absent" = true }, ada-lovelace = { "$absent" = true }, linus-pauling = { "$absent" = true } } } }

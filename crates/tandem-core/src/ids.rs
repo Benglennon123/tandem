@@ -54,7 +54,7 @@ define_id!(
     AgentId
 );
 define_id!(
-    /// A tab, in either engine. Stable across escalation from the light engine to CEF.
+    /// A tab an agent drives.
     TabId
 );
 define_id!(

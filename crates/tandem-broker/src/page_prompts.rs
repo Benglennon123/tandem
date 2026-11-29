@@ -1,16 +1,16 @@
 //! Page prompts: a page an agent drives waits on the human.
 //!
 //! When a page opens a JavaScript dialog or a permission prompt, the engine reports
-//! [`Attention`] through the tab's [`PageOwner`]. The tab moves to `AwaitingHuman`
+//! [`Attention`] through the tab's [`tandem_engine::PageOwner`]. The tab moves to `AwaitingHuman`
 //! until the human answers, then goes back to the agent. Agent names live here too,
 //! so the prompt can say who is asking.
 
 use std::sync::{Mutex, PoisonError};
 
 use tandem_core::{AgentId, Control, TabId};
-use tandem_engine::{Attention, AttentionHook, PageOwner};
+use tandem_engine::Attention;
 
-use crate::{Arc, Broker, BrokerError, State, lock_state};
+use crate::{Broker, BrokerError, State, lock_state};
 
 impl Broker {
     /// Names an agent, as its MCP client introduced itself. Shown on page prompts.
@@ -36,25 +36,10 @@ impl Broker {
             .unwrap_or_else(|| "An agent".to_owned())
     }
 
-    /// The owner handed to a tab's page: the agent's name, and a hook that pauses the
-    /// agent while the page waits on the human.
-    pub(crate) fn page_owner(&self, agent: AgentId, tab: TabId) -> PageOwner {
-        let state = Arc::downgrade(&self.state);
-        let attention: AttentionHook = Arc::new(move |attention| {
-            if let Some(state) = state.upgrade() {
-                page_attention(&state, tab, attention);
-            }
-        });
-        PageOwner {
-            agent: self.agent_name(agent),
-            attention,
-        }
-    }
-
     /// The page shows a prompt only the human may answer. If the agent has control,
     /// the tab moves to `AwaitingHuman` with `reason` until [`Broker::page_resolved`].
     ///
-    /// Engines report this through the tab's [`PageOwner`]. It is public for tests and
+    /// Engines report this through the tab's [`tandem_engine::PageOwner`]. It is public for tests and
     /// for shells that see prompts themselves.
     ///
     /// # Errors
@@ -92,7 +77,7 @@ impl Broker {
 }
 
 /// Applies a page's [`Attention`] report to its tab. See [`Broker::page_needs_human`].
-fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attention) {
+pub(crate) fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attention) {
     let mut state = lock_state(state);
     let Some(entry) = state.tabs.get_mut(&tab) else {
         return;
@@ -106,6 +91,7 @@ fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attention) {
                 };
                 entry.paused_by_page = true;
                 tracing::info!(%tab, owner = %entry.owner, %reason, "page needs the human");
+                crate::control::notify(&state, tab);
             }
         }
         Attention::Resolved => {
@@ -117,6 +103,7 @@ fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attention) {
             if matches!(entry.control, Control::AwaitingHuman { .. }) {
                 entry.control = Control::Agent;
                 tracing::info!(%tab, owner = %entry.owner, "page prompt answered, back to agent");
+                crate::control::notify(&state, tab);
             }
         }
     }

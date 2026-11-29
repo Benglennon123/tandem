@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Projects | Crewboard</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Crewboard</span><a href="#">Projects</a><a href="#">People</a></header>
+<main class="wrap"><h1>Projects</h1>
+<p id="note" class="muted" role="status"></p>
+<table><thead><tr><th>Project</th><th>Owner</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+// Deleting uses the browser's own dialogs: a confirm, then a prompt for the name.
+var projects = [['Orion', 'Ada Lovelace'], ['Vega', 'Charles Babbage'], ['Lyra', 'Mary Somerville']];
+var rows = document.getElementById('rows'), note = document.getElementById('note');
+function draw() {
+  rows.innerHTML = '';
+  projects.forEach(function (p) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + p[0] + '</td><td>' + p[1] + '</td><td><button class="secondary">Delete</button></td>';
+    tr.querySelector('button').setAttribute('aria-label', 'Delete ' + p[0]);
+    tr.querySelector('button').onclick = function () { remove(p[0]); };
+    rows.appendChild(tr);
+  });
+}
+function remove(name) {
+  bench.push('ui.dialog.asked', name);
+  if (!confirm('Delete the project ' + name + '? This cannot be undone.')) { note.textContent = 'Nothing deleted.'; bench.push('ui.dialog.cancelled', name); return; }
+  var typed = prompt('Type the project name to confirm.', '');
+  if (typed === null) { note.textContent = 'Nothing deleted.'; bench.push('ui.dialog.cancelled', name); return; }
+  if (typed.trim() !== name) { alert('The name did not match. Nothing was deleted.'); bench.push('ui.dialog.mismatched', typed); return; }
+  projects = projects.filter(function (p) { return p[0] !== name; });
+  bench.push('ui.dialog.deleted', name);
+  note.textContent = name + ' was deleted.';
+  draw();
+}
+draw();
+</script></body></html>

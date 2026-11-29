@@ -1,0 +1,9 @@
+id = "form-enter"
+tags = ["forms", "keyboard"]
+start = "/shop/"
+goal = """Search the shop for "trail runner" and open the product you find."""
+max_steps = 8
+
+[check]
+kind = "server"
+expect = { shop = { opened = "runner-218", searches = { "$contains" = { q = "trail runner" } } } }

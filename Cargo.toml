@@ -16,7 +16,6 @@ publish = false
 tandem-core = { path = "crates/tandem-core" }
 tandem-broker = { path = "crates/tandem-broker" }
 tandem-engine = { path = "crates/tandem-engine" }
-tandem-engine-lite = { path = "crates/tandem-engine-lite" }
 tandem-engine-cef = { path = "crates/tandem-engine-cef" }
 tandem-session = { path = "crates/tandem-session" }
 tandem-mcp = { path = "crates/tandem-mcp" }
@@ -31,6 +30,7 @@ tandem-memory = { path = "crates/tandem-memory" }
 tandem-v8 = { path = "crates/tandem-v8" }
 tandem-codemode = { path = "crates/tandem-codemode" }
 tandem-access = { path = "crates/tandem-access" }
+tandem-recipes = { path = "crates/tandem-recipes" }
 
 # Errors and logging.
 anyhow = "1.0.105"
@@ -66,14 +66,10 @@ tempfile = "3.27.0"
 # MCP.
 rmcp = { version = "3.11.0", default-features = false, features = ["server", "macros"] }
 
-# Engine (light). Pinned here so milestone work picks one version.
-html5ever = "0.40.1"
-data-url = "0.3.2"
-# Network fetch. We follow redirects and handle cookies ourselves, so only transport,
-# TLS (rustls with the platform verifier) and decompression come from reqwest.
+# HTTP for site icons, search suggestions and telemetry: rustls with the platform
+# verifier, and decompression.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "system-proxy", "gzip", "brotli", "deflate", "zstd"] }
-encoding_rs = "0.8.44"
-flate2 = "1.1.11"
+# V8 for code mode, through tandem-v8.
 v8 = "152.2.0"
 
 # Engine (CEF). Only built with the `cef` feature. See docs/adr/0002-cef-rs-for-the-visible-shell.md.
@@ -103,6 +99,10 @@ libc = "0.2.191"
 
 # Apps.
 clap = { version = "4.6.9", features = ["derive"] }
+# Agent benchmark fixture server (tandem-agentbench). Only HTTP/1 on localhost.
+axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json", "form", "query", "multipart"] }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+toml = "1.2.3"
 
 [workspace.lints.rust]
 missing_docs = "warn"

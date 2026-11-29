@@ -1,0 +1,9 @@
+id = "spa-scroll"
+tags = ["spa", "scroll"]
+start = "/spa/feed/"
+goal = """Like the post by @marina about the tidepools she found at low tide. Do not like anything else."""
+max_steps = 25
+
+[check]
+kind = "server"
+expect = { spa = { feed = { liked = { "$unordered" = ["p37"] } } } }

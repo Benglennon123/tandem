@@ -1,0 +1,10 @@
+id = "form-combobox"
+tags = ["forms", "combobox"]
+start = "/forms/travel.html"
+goal = """Search for flights from Boston to Portland, Maine, departing in March."""
+max_steps = 14
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { forms = { travel = { destination = "PWM", month = "March" } } }

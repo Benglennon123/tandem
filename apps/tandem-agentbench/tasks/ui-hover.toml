@@ -1,0 +1,9 @@
+id = "ui-hover"
+tags = ["ui", "hover"]
+start = "/ui/hover.html"
+goal = """Open the Enterprise page from the Pricing menu."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { ui = { hover = { opened = "pricing/enterprise" } } }

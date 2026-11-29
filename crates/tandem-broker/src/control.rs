@@ -1,13 +1,34 @@
-//! Handoff, takeover and engine escalation on [`Broker`].
+//! Handoff and takeover on [`Broker`].
+//!
+//! The broker's record of who controls a tab is the only one. Every change, made by
+//! the agent, the human or the page, goes to the [`ControlHook`], so the chrome shows
+//! the same state the broker enforces.
 
 use std::sync::Arc;
 
-use tandem_core::{Action, AgentId, Control, EngineKind, TabId};
-use tokio::sync::Mutex as AsyncMutex;
+use tandem_core::{AgentId, Control, LogEntry, TabId};
 
-use crate::{Broker, BrokerError};
+use crate::{Broker, BrokerError, State, lock_state};
+
+/// Hears every change of who controls a tab. It runs with the broker locked, so it
+/// must not call the broker. Post the work elsewhere, as the shell does to the chrome.
+pub type ControlHook = Arc<dyn Fn(TabId, Control) + Send + Sync>;
+
+/// Tells the hook who controls `tab` now.
+pub(crate) fn notify(state: &State, tab: TabId) {
+    if let (Some(hook), Some(entry)) = (&state.on_control, state.tabs.get(&tab)) {
+        hook(tab, entry.control.clone());
+    }
+}
 
 impl Broker {
+    /// Sends every change of who controls a tab to `hook`. See [`ControlHook`].
+    #[must_use]
+    pub fn with_control_hook(self, hook: ControlHook) -> Self {
+        lock_state(&self.state).on_control = Some(hook);
+        self
+    }
+
     /// The agent asks for the human. The tab pauses until [`Broker::hand_back`].
     ///
     /// # Errors
@@ -28,11 +49,12 @@ impl Broker {
         entry.control = Control::AwaitingHuman {
             reason: reason.clone(),
         };
+        notify(&state, tab);
         drop(state);
         self.log.append(
             agent,
             tab,
-            Action::RequestHuman {
+            LogEntry::RequestHuman {
                 reason: reason.clone(),
             },
         );
@@ -52,13 +74,14 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         entry.control = Control::Human;
         tracing::info!(%tab, owner = %entry.owner, "human took over");
+        notify(&state, tab);
         Ok(())
     }
 
     /// The owning agent takes control back after asking for the human.
     ///
-    /// Use this when the human finished but has no way to hand back, for example in the
-    /// headless daemon, or when the agent no longer needs help. It only undoes the agent's
+    /// Use this when the human finished but did not hand back, or when the agent no
+    /// longer needs help. It only undoes the agent's
     /// own [`Broker::request_human`]. A tab the human took over stays paused until the
     /// human calls [`Broker::hand_back`]. Calling it while the agent already has control
     /// does nothing.
@@ -78,8 +101,9 @@ impl Broker {
             Control::Human => return Err(BrokerError::Paused { tab }),
             Control::AwaitingHuman { .. } => entry.control = Control::Agent,
         }
+        notify(&state, tab);
         drop(state);
-        self.log.append(agent, tab, Action::HandBack);
+        self.log.append(agent, tab, LogEntry::HandBack);
         tracing::info!(%agent, %tab, "agent took control back");
         Ok(())
     }
@@ -96,57 +120,180 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         entry.control = Control::Agent;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
+        notify(&state, tab);
         Ok(())
     }
+}
 
-    /// Moves a tab to another engine, keeping its ID and session.
-    ///
-    /// The new page opens on the tab's session, so cookies carry over, and reloads the
-    /// tab's last URL. Then it replaces the old page behind the same [`TabId`]. Page state
-    /// outside cookies and storage is lost. If the tab already runs in `to`, nothing
-    /// happens. If opening or loading the new page fails, the tab stays where it was.
-    ///
-    /// # Errors
-    /// Authorization errors, [`BrokerError::NoBackend`], or an engine error.
-    pub async fn escalate(
-        &self,
-        agent: AgentId,
-        tab: TabId,
-        to: EngineKind,
-    ) -> Result<(), BrokerError> {
-        self.authorize(agent, tab)?;
-        let (session, engine, last_url, old_page) = {
-            let state = self.state();
-            let entry = state.tabs.get(&tab).ok_or(BrokerError::UnknownTab(tab))?;
-            (
-                entry.session,
-                entry.engine,
-                entry.url.clone(),
-                state.pages.get(&tab).cloned(),
-            )
+#[cfg(test)]
+mod tests {
+    //! The human takes over an agent's tab, every agent call pauses, and the agent
+    //! carries on once the human hands back.
+
+    use std::sync::Arc;
+
+    use tandem_core::{Action, EngineKind, SnapshotOptions};
+    use tandem_session::SessionStore;
+    use url::Url;
+
+    use super::*;
+    use crate::test_engine::Recorder;
+
+    fn broker() -> Broker {
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
+    }
+
+    fn page(path: &str) -> Action {
+        Action::Navigate {
+            url: Url::parse(&format!("https://example.com/{path}")).unwrap(),
+        }
+    }
+
+    fn click() -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "click", "ref": "e1" })).unwrap()
+    }
+
+    fn is_paused<T: std::fmt::Debug>(result: Result<T, BrokerError>, tab: TabId) -> bool {
+        matches!(result, Err(BrokerError::Paused { tab: t }) if t == tab)
+    }
+
+    fn control(b: &Broker, tab: TabId) -> Control {
+        b.all_tabs()
+            .into_iter()
+            .find(|t| t.id == tab)
+            .map(|t| t.control)
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn human_takeover_pauses_the_agent_until_the_human_hands_back() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        b.act(agent, tab, page("one")).await.unwrap();
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
+        let logged = b.log().for_agent(agent).len();
+
+        // The shell saw the human click in the page.
+        b.human_takeover(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Human);
+
+        // Every agent call is refused while the human drives.
+        assert!(is_paused(
+            b.snapshot(agent, tab, SnapshotOptions::default()).await,
+            tab
+        ));
+        assert!(is_paused(b.act(agent, tab, page("elsewhere")).await, tab));
+        assert!(is_paused(b.act(agent, tab, click()).await, tab));
+        assert!(is_paused(b.request_human(agent, tab, "help"), tab));
+        // The agent cannot hand the tab back to itself.
+        assert!(is_paused(b.agent_hand_back(agent, tab), tab));
+        assert_eq!(control(&b, tab), Control::Human);
+        assert_eq!(
+            b.log().for_agent(agent).len(),
+            logged,
+            "refused calls are not logged"
+        );
+
+        // More input from the human changes nothing.
+        b.human_takeover(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Human);
+
+        // The human hands back from the pill. The agent carries on.
+        b.hand_back(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Agent);
+        b.act(agent, tab, page("two")).await.unwrap();
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn human_input_during_a_handoff_becomes_a_takeover() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+
+        b.request_human(agent, tab, "captcha").unwrap();
+        b.human_takeover(tab).unwrap();
+        assert_eq!(control(&b, tab), Control::Human);
+
+        // The agent could undo its own request, but not a takeover.
+        assert!(is_paused(b.agent_hand_back(agent, tab), tab));
+
+        b.hand_back(tab).unwrap();
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn takeover_of_an_unknown_tab_fails() {
+        let b = broker();
+        let tab = TabId::new();
+        assert!(matches!(
+            b.human_takeover(tab),
+            Err(BrokerError::UnknownTab(t)) if t == tab
+        ));
+    }
+
+    #[tokio::test]
+    async fn takeover_leaves_other_agents_tabs_alone() {
+        let b = broker();
+        let (alice, bob) = (AgentId::new(), AgentId::new());
+        let taken = b.open_tab(alice, EngineKind::Cef).await.unwrap();
+        let free = b.open_tab(bob, EngineKind::Cef).await.unwrap();
+
+        b.human_takeover(taken).unwrap();
+        assert!(is_paused(
+            b.snapshot(alice, taken, SnapshotOptions::default()).await,
+            taken
+        ));
+        assert!(
+            b.snapshot(bob, free, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
+        assert_eq!(control(&b, free), Control::Agent);
+    }
+
+    #[tokio::test]
+    async fn every_control_change_reaches_the_hook() {
+        let seen: Arc<std::sync::Mutex<Vec<Control>>> = Arc::default();
+        let hook: ControlHook = Arc::new({
+            let seen = Arc::clone(&seen);
+            move |_, control| seen.lock().unwrap().push(control)
+        });
+        let b = broker().with_control_hook(hook);
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        b.request_human(agent, tab, "2FA code").unwrap();
+        b.agent_hand_back(agent, tab).unwrap();
+        b.human_takeover(tab).unwrap();
+        b.hand_back(tab).unwrap();
+        b.page_needs_human(tab, "Allow camera?").unwrap();
+        b.page_resolved(tab).unwrap();
+        let awaiting = |reason: &str| Control::AwaitingHuman {
+            reason: reason.to_owned(),
         };
-        if engine == to {
-            return Ok(());
-        }
-        let backend = self.backends.get(&to).ok_or(BrokerError::NoBackend(to))?;
-        let url = match (last_url, old_page) {
-            (Some(url), _) => Some(url),
-            (None, Some(p)) => p.lock().await.url().cloned(),
-            (None, None) => None,
-        };
-        let mut page = backend.open_page(session).await?;
-        page.set_owner(self.page_owner(agent, tab));
-        if let Some(url) = &url {
-            page.navigate(url).await?;
-        }
-        let mut state = self.state();
-        if let Some(entry) = state.tabs.get_mut(&tab) {
-            entry.engine = to;
-        }
-        state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
-        drop(state);
-        self.log.append(agent, tab, Action::Escalate { to });
-        tracing::info!(%agent, %tab, from = ?engine, ?to, "tab escalated");
-        Ok(())
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                awaiting("2FA code"),
+                Control::Agent,
+                Control::Human,
+                Control::Agent,
+                awaiting("Allow camera?"),
+                Control::Agent,
+            ]
+        );
     }
 }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incidents | Servicedesk</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.wrap { max-width: 1180px; }
+.cond { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.cond select, .cond input { min-width: 140px !important; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+th button { background: none; border: 0; color: #1f2328; padding: 0; font-weight: 600; }
+td, th { font-size: 14px; }
+</style></head>
+<body><header class="bar"><span class="brand">Servicedesk</span><a href="{{BASE}}/work/list/">Incidents</a><a href="{{BASE}}/work/incident.html">Create new</a></header>
+<main class="wrap"><h1>Incidents</h1>
+<section class="card" aria-label="Filter"><strong>Filter</strong><div id="conds"></div>
+<p><button class="secondary" id="add-cond">Add condition</button> <button id="run">Run filter</button> <button class="secondary" id="clear">Clear</button></p></section>
+<div class="toolbar"><label><input type="checkbox" id="all"> Select all on this page</label>
+<label for="assignee" style="display:inline">Assign selected to</label><select id="assignee"><option value="">Choose a person</option><option>Lin Chen</option><option>Lin Chang</option><option>Omar Haddad</option><option>Priya Shah</option><option>Marta Novak</option></select>
+<button id="apply">Apply</button><span id="msg" role="status" class="muted"></span></div>
+<table><thead id="head"></thead><tbody id="rows"></tbody></table>
+<p class="toolbar"><button class="secondary" id="prev">Previous</button><span id="pageinfo"></span><button class="secondary" id="next">Next</button></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var data = [], view = [], page = 0, per = 15, sortKey = 'number', dir = 1, selected = {}, changes = {};
+  var fields = [['number', 'Number'], ['short', 'Short description'], ['priority', 'Priority'], ['state', 'State'], ['group', 'Assignment group'], ['assigned', 'Assigned to'], ['opened', 'Opened']];
+  var ops = [['is', 'is'], ['isnot', 'is not'], ['contains', 'contains'], ['starts', 'starts with']];
+  function condRow() {
+    var div = document.createElement('div'); div.className = 'cond';
+    div.innerHTML = '<select aria-label="Field">' + fields.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + '</option>'; }).join('') + '</select>' +
+      '<select aria-label="Operator">' + ops.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<input aria-label="Value"><button class="secondary" aria-label="Remove condition">Remove</button>';
+    div.querySelector('button').onclick = function () { div.remove(); };
+    document.getElementById('conds').appendChild(div);
+  }
+  function test(row, c) {
+    var v = String(row[c.field] || '').toLowerCase(), q = c.value.trim().toLowerCase();
+    if (c.op === 'is') return v === q;
+    if (c.op === 'isnot') return v !== q;
+    if (c.op === 'contains') return v.indexOf(q) !== -1;
+    return v.indexOf(q) === 0;
+  }
+  function run() {
+    var conds = Array.prototype.map.call(document.querySelectorAll('.cond'), function (d) {
+      var s = d.querySelectorAll('select'); return { field: s[0].value, op: s[1].value, value: d.querySelector('input').value };
+    }).filter(function (c) { return c.value.trim() !== '' || c.op === 'is' || c.op === 'isnot'; });
+    view = data.filter(function (r) { return conds.every(function (c) { return test(r, c); }); });
+    view.sort(function (a, b) { return (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * dir; });
+    page = 0; selected = {}; render();
+  }
+  function render() {
+    document.getElementById('head').innerHTML = '<tr><th><span class="hidden">Select</span></th>' + fields.map(function (f) {
+      var mark = f[0] === sortKey ? (dir > 0 ? ' ▲' : ' ▼') : '';
+      return '<th><button data-key="' + f[0] + '">' + f[1] + mark + '</button></th>';
+    }).join('') + '</tr>';
+    document.querySelectorAll('#head button').forEach(function (b) {
+      b.onclick = function () { if (sortKey === b.dataset.key) dir = -dir; else { sortKey = b.dataset.key; dir = 1; } run(); };
+    });
+    var rows = document.getElementById('rows'); rows.innerHTML = '';
+    view.slice(page * per, page * per + per).forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td><input type="checkbox" aria-label="Select ' + r.number + '"' + (selected[r.number] ? ' checked' : '') + '></td>' +
+        fields.map(function (f) { return '<td>' + (r[f[0]] || '<span class="muted">(empty)</span>') + '</td>'; }).join('');
+      tr.querySelector('input').onchange = function (e) { if (e.target.checked) selected[r.number] = true; else delete selected[r.number]; };
+      rows.appendChild(tr);
+    });
+    var pages = Math.max(1, Math.ceil(view.length / per));
+    document.getElementById('pageinfo').textContent = 'Page ' + (page + 1) + ' of ' + pages + ', ' + view.length + ' records';
+    document.getElementById('prev').disabled = page === 0;
+    document.getElementById('next').disabled = page >= pages - 1;
+    document.getElementById('all').checked = false;
+  }
+  document.getElementById('add-cond').onclick = condRow;
+  document.getElementById('run').onclick = run;
+  document.getElementById('clear').onclick = function () { document.getElementById('conds').innerHTML = ''; condRow(); run(); };
+  document.getElementById('prev').onclick = function () { page -= 1; render(); };
+  document.getElementById('next').onclick = function () { page += 1; render(); };
+  document.getElementById('all').onchange = function (e) {
+    view.slice(page * per, page * per + per).forEach(function (r) { if (e.target.checked) selected[r.number] = true; else delete selected[r.number]; });
+    render(); document.getElementById('all').checked = e.target.checked;
+  };
+  document.getElementById('apply').onclick = function () {
+    var who = document.getElementById('assignee').value, picked = Object.keys(selected);
+    if (!who || !picked.length) { document.getElementById('msg').textContent = 'Select records and a person first.'; return; }
+    data.forEach(function (r) { if (selected[r.number]) { r.assigned = who; changes[r.number] = who; } });
+    document.getElementById('msg').textContent = picked.length + ' records assigned to ' + who + '.';
+    bench.set('work.changes', changes);
+    bench.set('work.changed', Object.keys(changes).sort());
+    selected = {}; render();
+  };
+  fetch('{{BASE}}/work/list/incidents.json').then(function (r) { return r.json(); }).then(function (d) { data = d.incidents; condRow(); run(); });
+})();
+</script></body></html>

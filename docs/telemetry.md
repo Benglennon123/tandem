@@ -63,8 +63,12 @@ Each MCP connection gets a random `agent_session` ID, made when the agent connec
 | `not_owner` | The tab belongs to another agent. |
 | `paused` | The human has the tab. |
 | `no_backend` | The engine asked for is not running. |
-| `cannot_escalate` | The light engine cannot do it, and there is no Chromium to move to. |
 | `engine_unsupported`, `engine_navigation`, `engine_script`, `engine_closed` | The engine refused, the load failed, a page script failed, or the page was closed. |
+| `stale_ref`, `obscured`, `timeout` | The node is gone, something covers it, or the page did not get there in time. |
+| `refused` | The page cannot take the action now, such as while a dialog is open. |
+| `unknown_download`, `download_pending`, `download_failed`, `not_text`, `download_io` | No such download, it is still running, it failed, it is not text, or it could not be read. |
+| `upload_refused` | The upload named a file outside the allowed folders. |
+| `humans_tab`, `not_taken` | The agent tried to close a tab it took from the human, or to give back a tab it opened itself. |
 | `invalid_params`, `unknown_tool`, `internal`, `other` | The call itself was wrong, or failed outside the broker. |
 | `tool_error` | The tool answered with an error, as `execute` does when the agent's code throws. |
 

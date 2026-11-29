@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Promo code | Brewtown</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Brewtown coffee</span></header>
+<main class="wrap"><h1>Checkout</h1><p>Subtotal: $38.00</p>
+<promo-box></promo-box><p id="total">Total: $38.00</p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+customElements.define('promo-box', class extends HTMLElement {
+  constructor() {
+    super();
+    var root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>div{border:1px dashed #999;padding:12px;border-radius:6px}input{padding:6px}button{padding:6px 12px}</style>' +
+      '<div><label for="code">Promo code</label> <input id="code" aria-label="Promo code"> <button id="apply">Apply</button><p id="msg" role="status"></p></div>';
+    root.getElementById('apply').addEventListener('click', function () {
+      var code = root.getElementById('code').value.trim().toUpperCase();
+      var ok = code === 'BEANS10';
+      root.getElementById('msg').textContent = ok ? 'Code applied: 10% off.' : 'That code is not valid.';
+      if (ok) document.getElementById('total').textContent = 'Total: $34.20';
+      bench.push('ui.shadow.codes', code);
+      if (ok) bench.set('ui.shadow.applied', code);
+    });
+  }
+});
+</script></body></html>

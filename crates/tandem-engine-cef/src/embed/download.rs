@@ -1,7 +1,9 @@
 //! The CEF download handler for embedded browsers. macOS only.
 //!
-//! Every download is saved to `~/Downloads` without a dialog, under a name no other
-//! file or running download has. Progress goes to the app as
+//! Every download is saved without a dialog, under a name no other file or running
+//! download has: the human's to `~/Downloads`, an agent's to the profile's agent
+//! downloads folder, which the agent's broker hears about through its
+//! [`tandem_engine::PageOwner`]. Progress goes to the app as
 //! [`PageEvent::Download`]. A finished file gets the macOS quarantine attribute, as
 //! Safari sets it, so Gatekeeper checks it on first open.
 //!
@@ -18,8 +20,11 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_foundation::{NSDictionary, NSString, NSURL, NSURLQuarantinePropertiesKey};
 
+use tandem_engine::{DownloadNews, DownloadProgress, PageReport};
+
 use super::{PageEvent, PageEvents};
 use crate::download::{DownloadReport, DownloadState, downloads_dir, safe_file_name, unique_path};
+use crate::prompts::OwnerSlot;
 
 /// Shown as the app that downloaded a file, in Gatekeeper's first-open prompt.
 const QUARANTINE_AGENT: &str = "tandem";
@@ -37,6 +42,13 @@ struct Running {
 thread_local! {
     /// Downloads in flight, by CEF download ID.
     static RUNNING: RefCell<HashMap<u32, Running>> = RefCell::new(HashMap::new());
+    /// How many downloads each browser has started, by CEF browser ID.
+    static STARTED: RefCell<HashMap<i32, u32>> = RefCell::new(HashMap::new());
+}
+
+/// How many downloads the browser has started. Call on the CEF UI thread.
+pub(crate) fn started_in(browser: i32) -> u32 {
+    STARTED.with(|s| s.borrow().get(&browser).copied().unwrap_or(0))
 }
 
 /// Cancels a running download. Does nothing if it already finished.
@@ -56,11 +68,11 @@ pub fn cancel_download(id: u32) {
 
 /// Picks the path for a new download and remembers it, so a second download with
 /// the same name started before this one lands gets a different path.
-fn reserve(id: u32, suggested: &str, url: &str, origin: String) -> PathBuf {
-    let dir = downloads_dir();
-    if let Err(error) = std::fs::create_dir_all(&dir) {
+fn reserve(id: u32, dir: &Path, suggested: &str, url: &str, origin: String) -> PathBuf {
+    if let Err(error) = std::fs::create_dir_all(dir) {
         tracing::warn!(%error, dir = %dir.display(), "cannot create the downloads folder");
     }
+    let dir = dir.to_owned();
     let name = safe_file_name(suggested, url);
     RUNNING.with(|r| {
         let mut running = r.borrow_mut();
@@ -103,9 +115,27 @@ fn page_url(browser: Option<&mut Browser>) -> String {
         .unwrap_or_default()
 }
 
+/// Tells the agent's broker, if an agent drives the page, how its download stands.
+fn report_to_agent(owner: &OwnerSlot, id: u32, path: &Path, state: DownloadState) {
+    let Some(owner) = crate::prompts::owner_of(owner) else {
+        return;
+    };
+    let progress = match state {
+        DownloadState::InProgress => DownloadProgress::Running,
+        DownloadState::Complete => DownloadProgress::Done,
+        DownloadState::Cancelled | DownloadState::Failed => DownloadProgress::Failed,
+    };
+    (owner.report)(PageReport::Download(DownloadNews {
+        key: id,
+        path: path.to_owned(),
+        progress,
+    }));
+}
+
 wrap_download_handler! {
     pub(super) struct EmbedDownloadHandler {
         events: PageEvents,
+        owner: OwnerSlot,
     }
 
     impl DownloadHandler {
@@ -129,15 +159,25 @@ wrap_download_handler! {
                 return 0;
             };
             let id = item.id();
+            if let Some(browser) = browser.as_deref() {
+                let browser = browser.identifier();
+                STARTED.with(|s| *s.borrow_mut().entry(browser).or_default() += 1);
+            }
             let url = CefString::from(&item.url()).to_string();
             let suggested = suggested_name.map(CefString::to_string).unwrap_or_default();
-            let path = reserve(id, &suggested, &url, page_url(browser));
+            let dir = if crate::prompts::owner_of(&self.owner).is_some() {
+                tandem_core::paths::default_agent_downloads_dir()
+            } else {
+                downloads_dir()
+            };
+            let path = reserve(id, &dir, &suggested, &url, page_url(browser));
             let Some(target) = path.to_str() else {
                 RUNNING.with(|r| r.borrow_mut().remove(&id));
                 return 0;
             };
             tracing::info!(download = id, path = %path.display(), "download started");
             callback.cont(Some(&CefString::from(target)), 0);
+            report_to_agent(&self.owner, id, &path, DownloadState::InProgress);
             (self.events)(PageEvent::Download(DownloadReport {
                 id,
                 url,
@@ -178,6 +218,7 @@ wrap_download_handler! {
                 return;
             };
             let url = CefString::from(&item.url()).to_string();
+            report_to_agent(&self.owner, id, &path, state);
             if state == DownloadState::Complete {
                 tracing::info!(download = id, path = %path.display(), "download complete");
                 quarantine(&path, &url, &origin);

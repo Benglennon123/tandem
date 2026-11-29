@@ -17,6 +17,8 @@
 //! The runtime sits behind the `v8` feature. Without it, [`AVAILABLE`] is false and
 //! nothing can run.
 
+#[cfg_attr(not(feature = "v8"), allow(dead_code))]
+mod errors;
 #[cfg(feature = "v8")]
 mod runtime;
 
@@ -65,8 +67,8 @@ impl Default for Limits {
 /// The result of one run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
-    /// The value the code returned, as JSON, or why it failed: an uncaught error with its
-    /// stack, a syntax error, or a limit it hit.
+    /// The value the code returned, as JSON, or why it failed: an uncaught error with
+    /// the line of the agent's code it came from, a syntax error, or a limit it hit.
     pub result: Result<Value, String>,
     /// What the code wrote with `console`, in order.
     pub logs: Vec<String>,

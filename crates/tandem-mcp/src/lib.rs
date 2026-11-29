@@ -4,14 +4,19 @@
 //! [`AgentId`] and forwards tool calls to the broker. Agents that only speak stdio use the
 //! `tandem-mcp-stdio` bridge, which pipes stdio to this socket.
 //!
-//! Tools live in [`server`]. The socket listener lives in [`serve_unix`]. Only one server
+//! Tools live in [`server`], with tabs, waiting and downloads in [`tabs`] and
+//! click, hover, drag and scroll in [`pointer`]. The socket listener lives in [`serve_unix`]. Only one server
 //! may own a socket path. [`server_running`] tells a second process to stand down.
 //!
 //! With the `code-mode` feature there is one more tool, `execute`, which runs an agent's
 //! JavaScript against the same actions. See [`code`].
 
 pub mod code;
+pub mod forms;
+pub mod pointer;
+pub mod see;
 pub mod server;
+pub mod tabs;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -115,6 +120,8 @@ pub async fn serve_unix_then(
                 Err(e) => tracing::warn!(%agent, error = %e, "mcp handshake failed"),
             }
             tracing::info!(%agent, "agent disconnected");
+            // Tabs it took from the human go back to them.
+            names.agent_gone(agent);
         });
     }
 }

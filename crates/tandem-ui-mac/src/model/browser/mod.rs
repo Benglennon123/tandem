@@ -30,6 +30,7 @@ mod pinned;
 mod profiles;
 mod recent;
 mod split;
+mod taken;
 
 use std::collections::HashMap;
 
@@ -317,10 +318,23 @@ impl Browser {
         url: impl Into<String>,
         title: impl Into<String>,
     ) -> TabId {
+        self.open_agent_tab_as(TabId::new(), agent, url, title)
+    }
+
+    /// Like [`Browser::open_agent_tab`], under an ID the broker chose.
+    pub fn open_agent_tab_as(
+        &mut self,
+        id: TabId,
+        agent: impl Into<String>,
+        url: impl Into<String>,
+        title: impl Into<String>,
+    ) -> TabId {
         let mut tab = Tab::new(url, title);
+        tab.id = id;
         tab.agent = Some(AgentTab {
             name: agent.into(),
             control: Control::Agent,
+            taken: false,
         });
         let id = tab.id;
         // An agent's tabs sit together in the sidebar.
@@ -444,6 +458,16 @@ mod tests {
         b.move_to(ids[0], Section::Agents, 0).unwrap();
         assert_eq!(b.active_space().section(Section::Agents), &[agent]);
         assert_eq!(b.active_space().tabs(), &[ids[0]]);
+    }
+
+    #[test]
+    fn an_agent_tab_takes_the_brokers_id() {
+        let (mut b, _) = browser_with(1);
+        let id = TabId::new();
+        assert_eq!(b.open_agent_tab_as(id, "claude", "about:blank", ""), id);
+        assert_eq!(b.active_space().section(Section::Agents), &[id]);
+        let tab = b.tab(id).unwrap();
+        assert_eq!(tab.agent.as_ref().map(|a| a.name.as_str()), Some("claude"));
     }
 
     #[test]

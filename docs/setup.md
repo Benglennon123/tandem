@@ -94,8 +94,6 @@ The agent entry points into `target/`, so `cargo clean` breaks it until you bund
 
 `just chrome` opens the native chrome on placeholder pages. It is quick to build and good for UI work.
 
-`just run` starts the headless daemon, `tandemd`. `cargo run -p tandem-mcp-stdio -- --no-launch` reaches it.
-
 ## Passkeys
 
 Passkeys need a signed bundle with an entitlement Apple grants per team. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.

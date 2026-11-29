@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>New note | Inkwell</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>#note{min-height:160px;border:1px solid #c6ccd2;border-radius:4px;padding:10px;background:#fff}#note:empty:before{content:attr(data-placeholder);color:#9aa1a9}</style></head>
+<body><header class="bar"><span class="brand">Inkwell</span></header>
+<main class="wrap"><h1>New note</h1>
+<form id="f" action="{{BASE}}/__submit/note" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="title">Title</label><input id="title" name="title">
+<p id="note-label">Body</p>
+<div id="note" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="note-label" data-placeholder="Start writing"></div>
+<input type="hidden" name="body" id="body">
+<p><button type="submit">Save note</button></p>
+</form></main>
+<script>
+document.getElementById('f').addEventListener('submit', function () {
+  document.getElementById('body').value = document.getElementById('note').innerText;
+});
+</script></body></html>

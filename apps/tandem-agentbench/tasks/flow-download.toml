@@ -1,0 +1,13 @@
+id = "flow-download"
+tags = ["flow", "download"]
+start = "/flow/reports/"
+goal = """Download the October 2026 statement and tell me its reference number."""
+max_steps = 10
+
+[[check]]
+kind = "answer"
+from_state = "run.code"
+
+[[check]]
+kind = "server"
+expect = { downloads = { "$contains" = "statement-2026-10.csv" } }

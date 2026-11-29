@@ -6,8 +6,10 @@
 //! parse MCP, so it never needs updating when the protocol changes.
 //!
 //! `tandem-mcp setup <client>` points an agent tool's MCP config at this command.
+//! `tandem-mcp recipes` lists, shows, approves and deletes recipes, for the human.
 
 mod launch;
+mod recipes;
 mod setup;
 
 use std::path::PathBuf;
@@ -45,6 +47,11 @@ enum Command {
         /// The tool to configure.
         client: setup::Client,
     },
+    /// List, read, approve or delete recipes. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+    Recipes {
+        #[command(subcommand)]
+        action: recipes::Action,
+    },
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -59,6 +66,9 @@ async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     match args.command {
         Some(Command::Setup { client }) => setup::run(client, args.socket.as_deref()),
+        Some(Command::Recipes { action }) => {
+            recipes::run(action, &tandem_core::paths::default_profile_dir())
+        }
         None => {
             let path = args
                 .socket

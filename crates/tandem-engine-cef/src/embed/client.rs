@@ -8,6 +8,7 @@ wrap_client! {
         favicon: FaviconRequest,
         audible: PageAudio,
         slot: Slot<LiveBrowser>,
+        owner: OwnerSlot,
     }
 
     impl Client {
@@ -23,11 +24,15 @@ wrap_client! {
             Some(EmbedLifeSpanHandler::new(
                 self.events.clone(),
                 self.slot.clone(),
+                self.owner.clone(),
             ))
         }
 
         fn download_handler(&self) -> Option<DownloadHandler> {
-            Some(download::EmbedDownloadHandler::new(self.events.clone()))
+            Some(download::EmbedDownloadHandler::new(
+                self.events.clone(),
+                self.owner.clone(),
+            ))
         }
 
         fn find_handler(&self) -> Option<FindHandler> {
@@ -35,7 +40,10 @@ wrap_client! {
         }
 
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
-            Some(crate::context_menu::handler(self.events.clone()))
+            Some(crate::context_menu::handler(
+                self.events.clone(),
+                self.owner.clone(),
+            ))
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
@@ -48,13 +56,13 @@ wrap_client! {
                 self.favicon.clone(),
             ))
         }
-        // Tabs in the chrome are the human's, so they have no owning agent.
+        // An agent's tab keeps its dialogs for the agent. The human's tabs show them.
         fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
-            Some(crate::prompts::dialog_handler(Arc::default()))
+            Some(jsdialog::handler(self.owner.clone()))
         }
 
         fn permission_handler(&self) -> Option<PermissionHandler> {
-            Some(crate::prompts::permission_handler(Arc::default()))
+            Some(crate::prompts::permission_handler(self.owner.clone()))
         }
 
         fn on_process_message_received(

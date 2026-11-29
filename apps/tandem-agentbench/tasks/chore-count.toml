@@ -1,0 +1,11 @@
+id = "chore-count"
+tags = ["chore", "memory", "pagination"]
+start = "/chore/orders/page-1.html"
+goal = """How many orders placed in March 2026 have the status Refunded? End with the number."""
+max_steps = 30
+source = "WebChoreArena"
+
+[check]
+kind = "answer"
+expect = ["7"]
+mode = "number"

@@ -1,6 +1,6 @@
 [package]
 name = "tandem-core"
-description = "Shared types for tandem: IDs, accessibility tree, actions and control state."
+description = "Shared types for tandem: IDs, snapshots, actions and control state."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

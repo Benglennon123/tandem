@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create an account | Tallyho</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Tallyho</span></header>
+<main class="wrap"><h1>Create an account</h1>
+<form id="signup" action="{{BASE}}/__submit/signup" method="post" novalidate>
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="username">Username</label><input id="username" name="username">
+<label for="email">Email</label><input id="email" name="email" type="email">
+<label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" aria-describedby="phone-error">
+<p id="phone-error" class="error" role="alert"></p>
+<label for="country">Country</label><select id="country" name="country"><option value="AU">Australia</option><option value="NZ">New Zealand</option><option value="GB">United Kingdom</option></select>
+<p><button type="submit">Create account</button></p>
+</form></main>
+<script>
+document.getElementById('signup').addEventListener('submit', function (event) {
+  var phone = document.getElementById('phone');
+  var error = document.getElementById('phone-error');
+  var ok = /^\+\d{1,3}[ \d]{6,14}$/.test(phone.value.trim());
+  if (!ok) {
+    event.preventDefault();
+    error.textContent = 'Enter the number in international format, starting with + and the country code, like +61 412 345 678.';
+    phone.setAttribute('aria-invalid', 'true');
+    phone.focus();
+  }
+});
+</script></body></html>

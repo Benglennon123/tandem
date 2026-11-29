@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nimbus cloud</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>nav.main{display:flex;gap:4px;background:#fff;border-bottom:1px solid #e5e7eb;padding:0 20px}nav.main>div{position:relative}nav.main>div>span{display:block;padding:12px 14px;cursor:default}.drop{position:absolute;top:46px;left:0;background:#fff;border:1px solid #c6ccd2;border-radius:6px;min-width:220px;padding:6px 0;z-index:5}.drop a{display:block;padding:7px 14px;text-decoration:none}</style></head>
+<body><header class="bar"><span class="brand">Nimbus cloud</span></header>
+<nav class="main" aria-label="Main">
+<div data-menu="products"><span tabindex="0">Products</span></div>
+<div data-menu="pricing"><span tabindex="0">Pricing</span></div>
+<div data-menu="docs"><span tabindex="0">Docs</span></div>
+</nav>
+<main class="wrap"><h1>Cloud that scales with you</h1><p>Hover a menu to see more.</p><p id="note" role="status"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+var items = { products: ['Compute', 'Storage', 'Databases'], pricing: ['Starter', 'Team', 'Enterprise'], docs: ['Quickstart', 'API', 'Status'] };
+document.querySelectorAll('[data-menu]').forEach(function (el) {
+  var key = el.dataset.menu, drop = null;
+  el.addEventListener('mouseenter', function () {
+    drop = document.createElement('div'); drop.className = 'drop';
+    items[key].forEach(function (label) {
+      var a = document.createElement('a'); a.href = '#'; a.textContent = label;
+      a.onclick = function (e) { e.preventDefault(); document.getElementById('note').textContent = 'Opened ' + key + ' / ' + label; bench.set('ui.hover.opened', key + '/' + label.toLowerCase()); };
+      drop.appendChild(a);
+    });
+    el.appendChild(drop);
+  });
+  el.addEventListener('mouseleave', function () { if (drop) drop.remove(); drop = null; });
+});
+</script></body></html>

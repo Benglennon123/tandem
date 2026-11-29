@@ -1,6 +1,6 @@
 # Architecture
 
-tandem is one browser shared by a human and their agents. Two engines sit behind one broker. Agents reach the broker over MCP.
+tandem is one browser shared by a human and their agents. One engine, Chromium through CEF, sits behind one broker. Agents reach the broker over MCP. See [ADR 0030](adr/0026-chromium-only.md).
 
 ## Components
 
@@ -15,30 +15,27 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
                  tandem-mcp            one connection = one agent
                       |
                 tandem-broker          tabs, ownership, handoff,
-                      |                takeover, escalation, action log
-          +-----------+-----------+
-          |                       |
-   tandem-engine-lite       tandem-engine-cef      both implement
-   (agent workers)          (visible tabs)         tandem-engine traits
-          |                       |
-          +-----------+-----------+
+                      |                takeover, action log
                       |
-                tandem-session         cookies and storage, shared
+               tandem-engine-cef       implements the
+               (every tab)             tandem-engine traits
+                      |
+                tandem-session         cookies and storage
 ```
 
 `tandem-core` holds the shared types and sits under everything.
 
 | Crate | Role |
 | --- | --- |
-| `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
-| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
-| `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8 with DOM bindings, HTTP(S) fetch, accessibility tree. No layout or paint. |
-| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
+| `tandem-core` | IDs, the agent contract (`Action`, `ActionResult`, snapshots), control state. Plain data. |
+| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
+| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
-| `tandem-v8` | The one V8 platform per process, shared by the light engine and code mode. |
+| `tandem-v8` | The one V8 platform per process, for code mode. |
+| `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -48,16 +45,16 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
-| `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
+| `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. Its `agent_tabs` backend opens agent tabs in the chrome. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
-| `apps/tandemd` | Headless daemon for development and CI: broker, light engine, MCP socket. Not shipped. |
+| `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
 
 ## Dependency rules
 
-- Engines depend on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
+- The engine depends on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
 - The broker depends on the engine traits, never on a concrete engine.
-- Only apps pick concrete engines and wire them into the broker.
+- Only apps wire the concrete engine into the broker. Broker and MCP tests use a recording engine of their own that loads nothing, so they test the rules, not pages.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
 
 ## One app
@@ -107,7 +104,18 @@ An agent can send a whole task as JavaScript to the `execute` tool instead of ca
 3. The tool returns `{"result": ..., "logs": [...]}`, or `{"error": ..., "logs": [...]}` as a tool error. A result over 64 KB is refused with a hint to return less.
 4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
 
-The app always has the tool. The headless daemon needs the feature: `cargo run -p tandemd --features code-mode`.
+The app always has the tool. Tests that need it run with the feature: `cargo test -p tandem-mcp --features code-mode`.
+
+`execute` also takes `params` and `tab`, which the code reads as globals of those names. `tandem.locate(tab, { role, name, near })` finds one node by its role, its name and the text of a node around it, on a fresh outline, and throws with what is there when none or several match. `navigate` takes paths relative to the tab's page, such as `./page-2.html`.
+
+### Recipes
+
+A recipe is an `execute` script that worked, kept per site with named inputs, run again with `run_recipe` for one tool call and no model. See [ADR 0029](adr/0029-recipes-replay-a-task-without-the-model.md). A prototype, on only with `TANDEM_RECIPES=1`.
+
+1. Each code mode run goes through `code/run.rs`. A `tandem_recipes::Trace` sees every call: the names behind the refs it read, each target `locate` found, and whether it typed into a field that looks secret.
+2. A run that returned without an error is the agent's proven run, kept by the broker per agent. `save_recipe` stores it in `<profile>/recipes/` with its site, its first page's path, its input names and its targets. Never input values. It refuses ref literals, tab IDs, secret inputs and runs that typed into a secret field.
+3. A saved recipe waits for the human. `tandem-mcp recipes approve <url> <name>` approves it until Settings has a pane. Approval keeps a fingerprint of the site, script and inputs, so a change waits again.
+4. `run_recipe` runs an approved recipe in the agent's tab, which must be on its site. The trace refuses calls that reach the human's tabs, leave the site or type into a secret field. A `locate` that misses names the line the proving run matched and what is on the page now, and the result says `stopped`.
 
 ## Popups
 
@@ -115,14 +123,14 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 
 ## Session state
 
-`tandem-session` holds one cookie jar per `SessionId`. Both engines share it, so a login in one is visible in the other.
+`tandem-session` holds one cookie jar per `SessionId`, outside the engine.
 
 - `set_cookie_header` stores a `Set-Cookie` header against the request URL. It applies RFC 6265: `Domain`, `Path`, `Expires`, `Max-Age`, `Secure`, `HttpOnly`, `SameSite`, host-only cookies and replacement by name, domain and path.
 - It rejects cookies for public suffixes, for domains the host does not domain-match, and `Secure` cookies from http.
 - `cookie_header` returns the `Cookie` header for a URL. It matches domain and path, sends `Secure` cookies only over https, skips expired ones, and orders by path length, then creation time.
 - `SessionStore::open(profile)` loads saved jars and writes changes on a background thread. Each session is one versioned JSON file at `<profile>/cookies/<session-id>.json`. Session cookies are dropped on load. The default profile is `tandem_core::paths::default_profile_dir`.
 
-- `script_cookie` and `set_script_cookie` back `document.cookie`. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
+- `script_cookie` and `set_script_cookie` follow the `document.cookie` rules. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
 
 Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
 
@@ -130,55 +138,12 @@ Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cook
 
 Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles them.
 
-1. Every download goes to `~/Downloads` with no dialog. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
+1. Every download goes to `~/Downloads` with no dialog, except an agent's. A download from a page an agent drives goes to the profile's agent downloads folder, `tandem_core::paths::agent_downloads_dir`. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
 2. Progress reaches the chrome as `PageEvent::Download`. The shell turns it into a `DownloadUpdate` for the chrome model in `tandem-ui-mac::model::downloads`.
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
 4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
 5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
-
-## Light engine
-
-One load in `tandem-engine-lite` runs these steps. The page changes only if every step succeeds.
-
-1. Fetch. `about:blank` and `data:` URLs load without the network. http and https go through `net::Fetcher`.
-2. Parse. html5ever writes into the lean DOM. Template contents stay on the document.
-3. Scripts. With the `v8` feature, the parser's classic scripts are fetched in order, then run on V8.
-4. The document is kept for `accessibility_tree`.
-
-### Network
-
-- reqwest does transport, TLS through rustls with the platform verifier, and gzip, deflate, Brotli and zstd.
-- Redirects are followed by hand, up to 20. Each hop reads cookies with `cookie_header` and stores each `Set-Cookie` with `set_cookie_header`. A fragment carries over a redirect that has none.
-- `Referer` follows `strict-origin-when-cross-origin`.
-- HTML charset: BOM, then the `Content-Type` charset, then a `<meta>` prescan of the first 1024 bytes, then UTF-8 if valid, else windows-1252.
-- HTML and XHTML parse as HTML. Plain text shows in a `pre`. HTTP error pages load like any page.
-- Bodies over 32 MB, redirect loops and connection failures return `Navigation`.
-
-### Scripts
-
-V8 isolates cannot move between threads, so each load runs its scripts on a thread of its own. The thread asks the async side to fetch scripts that page code inserts.
-
-- Natives in `tandem-engine-lite/src/js/` work on node IDs. `prelude.js` builds `window`, `document`, nodes, elements, events, selectors, timers, `URL`, `history.pushState` and in-memory storage on top.
-- After the parser's scripts, the thread fires `DOMContentLoaded` and `load`, runs inserted scripts, then runs timers on a virtual clock. Timers due after 10 virtual seconds are dropped.
-- Scripts set by `innerHTML` never run, as in a browser. `nomodule` scripts and data blocks are skipped.
-- An uncaught error that is not a `TypeError` or `ReferenceError` is logged, and the page carries on.
-- All script work for one load has a 20 second budget.
-- `localStorage` and `sessionStorage` last only for one load.
-- Without the `v8` feature, scripts are skipped and the parsed page is kept.
-
-### Escalation from a load
-
-The load returns `Unsupported`, so the broker can escalate, when the page:
-
-- is not HTML or text, such as a PDF, or redirects to a scheme other than http or https.
-- has a module script.
-- calls `fetch`, `XMLHttpRequest.send`, `WebSocket` or a worker.
-- reads layout or computed style, uses canvas, shadow DOM or custom elements.
-- navigates from script, opens a window or a dialog, or calls `document.write`.
-- throws an uncaught `TypeError` or `ReferenceError`, which usually means an API we lack.
-- runs past the time budget.
-
-Observers that need layout, such as `IntersectionObserver`, accept calls but never fire.
+6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `read_download` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
 
 ## Browser session
 
@@ -325,18 +290,59 @@ The human hands back through the shell. The agent can also call `hand_back`, but
 
 ## Action flow
 
-1. The agent calls `click` or `type_text` with a `node_ref` from its last `snapshot`.
+1. The agent calls a tool, such as `click` with a `ref` from a `snapshot`. The MCP layer turns it into one `tandem_core::Action`.
 2. The broker checks that the agent owns the tab and that the tab is in `Agent`. If not, it returns `NotOwner` or `Paused` and nothing is logged.
-3. The broker logs the action and calls the engine's `Page` method.
-4. If the light engine returns `Unsupported`, the broker escalates the tab to CEF and retries the action once. Without a CEF engine it returns `CannotEscalate`.
-5. The broker returns the engine that ran the action, so the agent knows if the tab moved.
+3. The broker logs the action and calls `Page::act`. Every action returns the same `ActionResult`: `{engine, url, title, new_tabs, downloads, snapshot}`.
+4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet. `StaleRef`, `Obscured` and `Timeout` say what to do next.
+
+See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
+
+### Agent tabs in the chrome
+
+An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `wait_for` polls the snapshot every 100 ms. Nothing takes focus. Dropping the page, as `close_tab` does, closes its tab.
+
+A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `list_tabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
+
+### Pointer actions
+
+`click`, `hover`, `drag` and `scroll` live in `tandem-engine-cef/src/agent/pointer/`. The parts that decide what to send are pure and tested without CEF. `act.rs` sends it.
+
+- Aiming: scroll the node into view, take the centre of its largest box in the viewport (`DOM.getContentQuads`, or the box model), and hit-test that point (`DOM.getNodeForLocation`). The node under the point must be the target, inside it, or its label. Anything else fails with `Obscured`, naming the nearest dialog or landmark above it, or the page's open dialog when the node on top is a bare backdrop.
+- Input is trusted mouse events (`Input.dispatchMouseEvent`). It goes straight to the renderer, so it never takes focus and the takeover monitor never sees it.
+- `drag` turns on `Input.setInterceptDrags`, presses over the source and moves towards the target. If the page starts an HTML5 drag, the drop is `Input.dispatchDragEvent` with the intercepted data. If not, the moves go on and the button comes up over the target, for pages that drag with pointer events.
+- `scroll` turns the wheel one view at a time over the node or the page, and reads the box again after each turn, so pages that load more see it. If the wheel moves nothing, as over a fixed banner, it sets the box's `scrollTop`. The result's `note` says where it ended, such as `scrolled to 40%`.
+- After the input, `agent/settle` waits until no frame is loading, no request under 800 ms old is in flight, and layout (`Performance.getMetrics`) has not changed for 150 ms. It stops at 2 s, or 10 s while a frame loads.
+
+### Keyboard and form actions
+
+`type_text`, `press_key`, `fill_form`, `select_option` and `upload_file` live in `tandem-engine-cef/src/agent/forms/`. The key table, chords, page functions and option picking are pure and tested without CEF. `act.rs` and `fill.rs` send them.
+
+- Text goes in through `Input.insertText`, and keys through `Input.dispatchKeyEvent` with their `key`, `code` and virtual key code. `Emulation.setFocusEmulationEnabled` lets a page in a background window take them. `DOM.focus` focuses the node inside the page only, so the window and app keep their focus, and the takeover monitor never sees it.
+- Before typing, a page function selects the field's text for `replace`, or puts the caret at the end for `append`. Date, time, color and range inputs take no typing, so it sets their value and fires `input` and `change`.
+- On macOS, shortcuts such as Command or Control with A, C, V or Z name their editing command (`selectAll`, `paste`), since synthetic keys skip the system key bindings.
+- `select_option` sets a native `<select>` by value or label and fires `input` and `change`. A custom combobox gets the value typed or a click to open it, then the matching `option` from `Accessibility.queryAXTree` is clicked. A listbox or radio group is searched inside itself.
+- `fill_form` reads each field's role: text for textboxes, a click only if a checkbox or radio must change, the option for selects, and a number for sliders. An ARIA slider gets arrow keys until it reaches the number.
+- `upload_file` sets the input's files with `DOM.setFileInputFiles`. The broker checks each path first (`UploadPolicy`): it must be a file inside the agent downloads folder, a folder in the uploads settings, or one in `$TANDEM_UPLOAD_DIRS`. Paths are resolved, so `..` and symlinks can't leave a folder. Any other path fails with `upload_refused`, naming the allowed folders.
+
+### Snapshots
+
+`snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
+
+- A cross-site frame runs in its own process, which the page's DevTools session cannot see into. The first read turns on `Target.setAutoAttach` with flat sessions, so each such frame attaches as a child session on the same connection (`tandem-engine-cef/src/targets.rs`). Its tree is read through that session, and its `iframe` element is found in its parent's. Refs look the same, `f<frame>e<id>`, and know their frame's session.
+- Actions on a node in such a frame call DOM and Runtime methods in its session. Input always goes to the page, which routes it to the frame under the pointer or with focus. The frame's quads are moved by where its viewport sits in the page, which is the content box of each `iframe` around it (`agent/frames.rs`).
+- `draggable` elements get a ref and a `draggable` state, named by their text, so a drag has a source. The tree often ignores them. An unnamed focusable wrapper is named by its text.
+- Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
+- `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.
+- `interactive` keeps controls, headings, and the named containers around controls. `query` keeps matches with their ancestors. Lists over 60 items show 40 and a count. Text stops at `max_bytes`, 24 KB by default, with a marker.
+- After each action the result's `snapshot` holds what changed since the agent's last snapshot of the tab, at most 8 KB. A new page shows only its new lines. With no snapshot taken yet, there is none.
+- To capture a new fixture, run the app with `RUST_LOG=tandem::ax_raw=trace` and take a snapshot. The raw trees are in the log.
 
 ## Handoff flow
 
 1. The agent hits a CAPTCHA or 2FA and calls the `request_human` tool.
 2. The broker sets the tab to `AwaitingHuman` and logs the request.
-3. The shell shows the tab and the reason to the human. If the tab runs in the light engine, it is escalated first so there is something to see.
-4. The human solves it. Cookies land in `tandem-session`.
+3. The shell shows the tab and the reason to the human.
+4. The human solves it. Cookies land in the profile's Chromium cookie store, which agent tabs and the human's tabs share.
 5. The human hands back. The broker sets the tab to `Agent`.
 6. The agent's next call succeeds and it carries on.
 
@@ -351,7 +357,18 @@ The human hands back through the shell. The agent can also call `hand_back`, but
 
 Agent input never counts as a takeover. CEF sends injected input straight to the renderer, so it never passes through `NSApplication` and the monitor never sees it.
 
-The chrome reports with its own tab IDs. Agent tabs in the chrome must use the broker's `TabId` once broker tabs show in the chrome. Until then the broker answers `UnknownTab` and the change stays local.
+Agent tabs in the chrome use the broker's `TabId`, so takeover and hand back reach the right tab. A chrome tab the broker does not know answers `UnknownTab`, and the change stays local.
+
+The broker's record of control is the only one. Every change, from the agent (`request_human`, its own `hand_back`), the human, or a page prompt, goes to the broker's `ControlHook`. The shell posts it to the chrome's `set_agent_control`, so the pill always shows what the broker enforces.
+
+## Taking the human's tabs
+
+An agent may work in a tab the human already has open. See [ADR 0028](adr/0028-agents-take-the-humans-tabs.md).
+
+1. `list_human_tabs` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
+2. `take_tab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::taken`.
+3. The usual rules apply. Only that agent may act. The human's click or key takes it over. `close_tab` is refused with `humans_tab`.
+4. `release_tab`, or the agent disconnecting, gives it back. `AgentPage` clears the page's agent owner, turns off what it turned on (focus emulation, drag interception, the DevTools domains) and removes its DevTools observer. The chrome removes the agent and leaves the tab open.
 
 ## Page prompt flow
 
@@ -389,27 +406,6 @@ Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-pas
 5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
 
 It is on only in builds signed with Apple's browser passkey entitlement. tandem cannot read or fill iCloud Keychain passwords. Apple offers no public API for that.
-
-## Escalation flow
-
-1. The light engine returns `EngineError::Unsupported` for a click or type, or the agent calls the `escalate` tool.
-2. The broker calls `escalate(tab, Cef)`. It checks ownership and control first.
-3. The CEF backend opens a page on the same `SessionId`, so it sees the same cookies.
-4. The broker reloads the tab's last URL there and swaps the page behind the same `TabId`. The last URL is the one the agent last navigated to, even if that load failed, or the URL the page reached after a later action.
-5. The broker logs an `Escalate` action. If opening or loading the CEF page fails, the tab stays in the light engine.
-6. The agent keeps using the same tab ID. Only the engine changed.
-
-Escalating a tab that already runs in CEF does nothing. `navigate` does not escalate on its own yet. The agent calls `escalate` when a load returns `Unsupported`.
-
-Page state that is not in cookies or storage, such as in-memory JS state, does not carry over. Escalation is a reload, not a migration.
-
-## First milestone
-
-Load a real page in the light engine, run its JS through V8, return an accessibility tree over MCP.
-
-Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, network fetch with redirects, cookies, compression and charsets, and DOM bindings for V8. An agent can load an http or https page over MCP and read its accessibility tree. Pages that need more return `Unsupported`.
-
-Next: turn on the `v8` feature in the apps, keep the isolate alive after load so `click` and `type_text` can run page handlers, `fetch` from script, module scripts, and persistent `localStorage`.
 
 ## Site icons
 

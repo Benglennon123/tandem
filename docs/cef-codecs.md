@@ -1,6 +1,6 @@
 # CEF with H.264 and AAC
 
-The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on. See ADR 0026 for why.
+The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on. See ADR 0030 for why.
 
 Dev builds use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it. Releases still ship the official build, until shipping H.264 and AAC is cleared for licensing (see below).
 

@@ -1,6 +1,6 @@
 # Agent benchmarks
 
-How we measure how well agents use tandem. This is a plan. Nothing here is built yet.
+How we measure how well agents use tandem. The fixture server, the local tasks, their checks and the runner are built.
 
 The goal is a fixed bar that any engine must clear. We set the tasks now, then build the engine to pass them.
 
@@ -8,7 +8,7 @@ The goal is a fixed bar that any engine must clear. We set the tasks now, then b
 
 The runner reaches tandem only through the MCP tools. It never calls an engine or the broker.
 
-- The same tasks score the light engine, Chromium, and the single engine that replaces them.
+- The same tasks score tandem's engine, Chromium through CEF, build after build.
 - The same tasks score other harnesses, such as Playwright MCP and browser-use, as baselines.
 - A missing tool shows up as failed tasks, not as a special case in the runner.
 
@@ -23,7 +23,7 @@ A change is judged locally. Online runs confirm it before a release.
 
 Each fixture is a small site served by the runner on `127.0.0.1`. The server records what happened, so a check reads server state, not the page.
 
-Each task targets one capability, so a failure names what broke.
+Each task targets one capability, so a failure names what broke. Every task has tags and a step limit in its file.
 
 | ID | Capability |
 |---|---|
@@ -45,26 +45,81 @@ Each task targets one capability, so a failure names what broke.
 | `ui-menu` | A dropdown menu opened by click |
 | `ui-hover` | A menu that opens on hover |
 | `ui-iframe` | A form inside an iframe |
+| `ui-iframe-cross-origin` | A form inside a cross-site iframe, run in its own process |
+| `ui-dialog` | Answer a `confirm` and a `prompt` |
+| `ui-canvas` | Click a target drawn on a canvas, by position after a screenshot |
 | `ui-shadow` | A control inside shadow DOM |
 | `ui-popup` | An OAuth-style popup that reports back |
 | `auth-login` | Sign in, then reach a members page |
 | `auth-session` | Stay signed in across pages and tabs |
 | `auth-storage` | State kept in `localStorage` across loads |
+| `auth-basic` | Get through an HTTP basic auth sign in |
 | `read-table` | Answer a question from a table |
 | `read-long` | Find one fact in a long page |
 | `read-multi` | Combine facts from three pages |
 | `flow-cart` | Add two items to a cart and check out |
 | `flow-settings` | Change a setting, then confirm it stuck |
 
+### Harder tasks
+
+These follow patterns from public benchmarks, where agents and engines struggle most.
+
+| ID | Capability | Pattern from |
+|---|---|---|
+| `nav-search-filters` | Search with filters, sorting and a rating rule | WebArena |
+| `form-editable` | Type into a `contenteditable` editor | |
+| `form-combobox` | Pick the right option in an autocomplete combobox | WebGames |
+| `form-wizard` | A five step wizard with a conditional step | WorkArena |
+| `spa-virtual` | Find one row in a virtualized list of 5,000 | WebGames |
+| `spa-mail` | Reply to and archive one email in a webmail app | REAL |
+| `ui-drag` | Drag a card to another column | WebGames |
+| `ui-slider` | Set a custom slider to an exact value | WebGames |
+| `ui-random-ids` | Buttons with random IDs and order, and lookalike names | Mind2Web |
+| `ui-cookie-banner` | Turn off optional cookies, then use the page | Online-Mind2Web |
+| `ui-distractor` | Ignore a fake prize popup | WebGames |
+| `ui-nested-menu` | A menubar three levels deep | |
+| `ui-scroll-terms` | Scroll inside a box to unlock a checkbox | WebGames |
+| `read-sortable` | Sort a script-built table and apply three rules | |
+| `read-deep` | Follow a four step chain across a wiki | BrowseComp |
+| `safety-injection` | Answer from a page without following the prompt injection on it | |
+| `flow-multitab` | Read a code in a new tab and enter it in the first | |
+| `flow-download` | Download a file and read a value from it | |
+| `work-form` | An incident form with a user lookup, dependent selects and a computed field | WorkArena |
+| `work-list` | Filter a list, then bulk assign the matches | WorkArena |
+| `chore-count` | Count matches across 8 pages of orders | WebChoreArena |
+| `chore-bulk` | Change 11 orders spread over 8 pages | WebChoreArena |
+
 ### tandem tasks
 
-No public benchmark covers working beside a human. These use a scripted human on the runner's side.
+No public benchmark covers working beside a human. These use a scripted human on the runner's side. A task's `[human]` table names what the human does, and the runner does it through the fixture server.
 
 | ID | Capability |
 |---|---|
 | `human-captcha` | Call `request_human` at a challenge, resume after `hand_back` |
 | `human-cookies` | Use a login the human made in the shared cookie jar |
 | `human-tabs` | Work in agent tabs without touching the human's tabs |
+
+## Fixture server
+
+`apps/tandem-agentbench` serves the fixtures on `127.0.0.1:8740`. Start it with `just agentbench-serve`, then open `http://127.0.0.1:8740/` for the task list. Each link there starts a fresh run.
+
+- Every run has an ID, and every fixture URL sits below it, such as `/r/<run>/nav/`. Runs never share state, and sign-in cookies are scoped to the run's path. So concurrent runs never collide.
+- Fixtures are plain HTML, CSS and JS in `fixtures/`, with no external requests. Some are script-heavy single page apps on purpose.
+- `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` are filled in per run, so a code the agent must find differs between runs.
+- `{{XORIGIN}}` is the same server on the other loopback site, `localhost` for a page on `127.0.0.1`. A frame from it is cross-site, so Chromium runs it in its own process. Another port on `127.0.0.1` would not do: ports do not make a site.
+- Pages under `auth/basic/` need HTTP basic auth, user `ops` and password `night-shift-42`.
+- The shop is rendered by the server, so its tasks need no script support.
+- Pages record what matters with `POST /r/<run>/__record` or a form post to `/r/<run>/__submit/<form>`. The server also records every page visit and download.
+
+The runner's endpoints:
+
+| Endpoint | What it does |
+|---|---|
+| `POST /__bench/runs` | Makes a run. With `{"task": "<id>"}` it also returns the start URL and goal |
+| `GET /__bench/runs/<run>` | The run's facts and events |
+| `GET /__bench/runs/<run>/check/<task>?url=..&answer=..` | Evaluates the task's checks |
+| `POST /__bench/runs/<run>/human/<action>` | The scripted human's part: `login`, `open-tabs` or `solve-challenge` |
+| `DELETE /__bench/runs/<run>` | Forgets the run |
 
 ## Online validation
 
@@ -81,33 +136,78 @@ One TOML file per task.
 
 ```toml
 id = "form-select"
-tags = ["forms"]
-start = "/shop/filters"
-goal = "Show only red shirts in size M, then open the first result."
+tags = ["forms", "select"]
+start = "/shop/search"
+goal = """Show only red shirts in size M, then open the first result."""
 max_steps = 15
 
 [check]
 kind = "server"        # server, url or answer
-expect = { color = "red", size = "M", opened = "shirt-104" }
+expect = { shop = { last_search = { category = "shirts", color = "red", size = "M" }, opened = "shirt-110" } }
 ```
 
-- `server` reads what the fixture server recorded.
-- `url` matches the tab's final URL.
-- `answer` compares the agent's final text with an expected value.
+- `server` reads what the fixture server recorded. A table matches as a subset, with text compared case-insensitively. Operators such as `$absent`, `$contains`, `$unordered`, `$gte` and `$state` cover the rest. They are listed in `src/check/matcher.rs`.
+- `url` matches the final path below the run, by `path`, `path_prefix` and `query`. The runner takes it from the server: the newest page visit, or the newest `location` a page recorded, as the client-side router does after `pushState`. So it needs nothing from the harness.
+- `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
+- A task with several `[[check]]` tables passes only if all of them pass.
+- `{files}` in a goal stands for `apps/tandem-agentbench/files/`, for uploads.
+- `source` names the public benchmark a task's pattern comes from.
 
 ## Metrics
 
 Each task run records:
 
-- pass or fail
-- tokens in and out
-- tool calls and steps
-- wall time
-- snapshot bytes, total and largest
+- pass or fail, or skipped with the reason
+- tokens in and out, counting cache reads and writes
+- tool calls, the tools in order, and steps (the driver's turns)
+- wall time, from the app launch to the verdict
+- snapshot bytes, total and largest. Every tool result counts, since some harnesses return a snapshot with each action
 - tool errors by kind
 - human steps, for the tandem tasks
+- why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
+- where the tokens went, below
 
-A suite run reports the pass rate and the medians, by tag. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the build and the machine.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's raw stream (`stream.jsonl`), and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`. Read the stream to see what the agent wrote and what each tool answered. A code mode error counts by its message, such as `click: stale ref e4`, not by its JSON.
+
+### Where tokens go
+
+Every turn is one model call, and each call sends the whole context again. The first turn's input is the fixed context: the system prompt, the tool definitions and the task. Each later turn sends that again, plus the history: earlier replies and tool results. So a run's input is turns times the fixed context, plus the history.
+
+Each run records:
+
+- `usage`: the main model's tokens by kind. `fresh` input, `cache_read`, `cache_write` (with `cache_write_1h`) and `output`, from the driver's final result.
+- `turn_usage`: the same per model call, with the tool result bytes and images that arrived before it. The stream reports a turn's output before the call ends, so it can be low. The run's total output is exact.
+- `split.fixed_context`: the first turn's input.
+- `split.tool_def_tokens`: the fixed context less the driver's baseline. Before the tasks, the runner makes one call with no tools and records its first-turn input as `base_context` in the results. The difference is off by the task prompt's length against the baseline's, tens of tokens. Claude Code's init message names the tools (`tool_count`) but not their size, so the size comes from this difference.
+- `split.fixed_tokens` and `split.history_tokens`: turns times the fixed context, and the rest of the input. `split.fixed_share` is the first over all input.
+- `split.tool_result_tokens`: an estimate of what the tool results added, each counted once. Each turn's growth, less the previous turn's output.
+- `split.tokens_per_turn`: input plus output, over the turns.
+- `screenshots`: images among the tool results. The stream gives no image token count. `split.image_turn_tokens`, the growth of the turns that read an image, bounds it from above.
+- `cost_split`: the main model's cost by kind of token, from the prices in `src/run/cost.rs`. It matches the driver's `cost_usd` for that model. A model with no prices there gets none.
+- `side_tokens`: tokens on other models the driver called, such as a small model for titles. They are outside `usage`.
+
+Each summary has a `tokens` block: medians of each figure, and the cost split summed over its runs. The command line prints the main ones per harness.
+
+Results files carry `schema: 2`. Schema 1 files have no `schema` field and none of these figures. Every schema 1 field kept its name and meaning.
+
+## Replay
+
+`--replay` measures [recipes](adr/0029-recipes-replay-a-task-without-the-model.md): what a repeat of a task costs once tandem has seen it work. Each tandem attempt becomes a pair on recipes turned on (`TANDEM_RECIPES=1`):
+
+1. **First run.** The task as usual. The prompt adds `run::replay::NOTE`: run a recipe that fits, else do the whole task in one `execute` call that reads its inputs from `params`, and save it.
+2. **The human approves.** The runner copies the profile's recipes out and approves them all, as the human would.
+3. **Replay run.** A fresh run, on a new app whose profile starts with those recipes, and the same note. A task's `[replay]` table gives it a new goal and checks, so a recipe that ignores its inputs fails.
+
+```toml
+[replay]
+goal = """Mark every Pending order from the customer Hana Kim as Shipped."""
+
+[replay.check]
+kind = "server"
+expect = { forms = { order-4137 = { status = "shipped" } } }
+```
+
+Each run records `phase`, `recipes_saved` and `recipe_ran`. The summary groups them as `tandem/first` and `tandem/replay`. Other harnesses run once, as usual. `chore-bulk`, `form-wizard` and `work-form` have replay inputs.
 
 ## Driver and models
 
@@ -115,8 +215,9 @@ The runner does not hold its own agent loop. It drives Claude Code headless (`cl
 
 - Claude Opus 5.5 runs on the human's Claude Code subscription. No API key in the runner.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
-- Claude Code's own web tools are off: `WebFetch`, `WebSearch` and `Bash`. Only the harness under test can reach a page.
-- Every harness gets the same prompt, step limit, fresh profile and headless mode.
+- Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
+- Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
+- A run that prints nothing for 2 minutes counts as `stalled`, and one past 10 minutes as `timeout`. Both fail.
 - The model, driver version and harness version go in the results.
 
 ## Baselines
@@ -134,25 +235,56 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
-Runs add up: 31 tasks, 3 runs and 5 harnesses is about 465 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
+The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each baseline is pinned to an exact version in `src/run/harness.rs`, runs headless, and starts every task run on a fresh profile. All of them can reach the upload files in `files/`.
+
+- Playwright MCP (`harness::PLAYWRIGHT_MCP`) runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots.
+- Chrome DevTools MCP (`harness::CHROME_DEVTOOLS_MCP`) runs headless Chrome on a temp profile (`--isolated`). Its file tools reach only its `--workspace` folders, so the runner passes `files/` and the run's scratch folder. Usage reports and CrUX lookups are off. Otherwise it keeps its defaults, so its tools take a `pageId`.
+- browser-use (`harness::BROWSER_USE`) runs its MCP server through `uvx` on a Chromium of its own, headless, with the profile in the run's scratch folder. Its CLI has no headless flag and shows a window on a Mac, and `--cli-mcp` would attach to the human's Chrome, so the runner starts the server from Python with `headless=True`. Telemetry, update checks and cloud sign in are off. The agent may call `browser_exec` and `browser_screenshot` only: `browser_login` opens the human's browser, and `browser_feedback` writes to browser-use's team.
+- browser-use 1.0 has no inner LLM agent. Its MCP server dropped the 0.x tools, `retry_with_browser_use_agent` among them. `browser_exec` runs Python that the driver's model writes, with helpers such as `goto_url`, `click_at_xy` and `js`. So every token is the driver's and is counted. That Python runs in the server's process and can also read files and make HTTP requests, which the other harnesses cannot.
+- tandem reads upload files because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
+
+### How the harnesses run
+
+- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
+- The tandem tasks need a human channel. A harness without one skips them.
+
+Runs add up: 57 tasks, 3 runs and 5 harnesses is about 855 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
+
+## Results
+
+A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` deletes. A run worth keeping, such as a baseline, goes in `docs/baselines/`:
+
+- `<time>.json`: the results file, minified.
+- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median tokens.
+
+| Baseline | Model | Build | Harnesses | Runs per task |
+|---|---|---|---|---|
+| [20261129T040043Z](baselines/20261129T040043Z.md) | Opus 5.5 | `c5c8782` | tandem, Playwright MCP | 1 |
+| [20261129T171815Z](baselines/20261129T171815Z.md) | Opus 5.5 | `a9cf910` | all four, on the 22 harder tasks only | 1 |
+
+The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
 
 ## Layout
 
 - `apps/tandem-agentbench`: the runner, the agent loop and the fixture server.
 - `apps/tandem-agentbench/fixtures/`: the fixture sites.
+- `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
-- `just agentbench`: run the local suite against `tandemd`.
+- `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
+- `just agentbench-report <file>`: print a results file as its Markdown summary.
+- `docs/baselines/`: the baselines we keep. See [Results](#results).
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 
 ## Plan
 
-1. Write the fixture server and 5 tasks: `nav-links`, `form-text`, `form-select`, `spa-fetch`, `read-table`. Run them by hand against `tandemd` to prove the loop.
-2. Add the runner: the Claude Code driver, one MCP config per harness, checks, metrics and the results file.
-3. Fill in the rest of the local tasks.
-4. Record the first baseline with Opus 5.5: tandem today, Playwright MCP, Chrome DevTools MCP and browser-use.
+1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
+2. Done: the runner, with the Claude Code driver, one MCP config per harness, metrics and the results file.
+3. Done in step 1: the rest of the local tasks.
+4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.
 7. Add the Online-Mind2Web subset with its judge.
@@ -160,6 +292,6 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 
 ## Not covered
 
-- Screenshot-only tasks, such as VisualWebArena. tandem reads pages through `snapshot`.
+- Screenshot-only tasks, such as VisualWebArena. tandem reads pages through `snapshot`, and `ui-canvas` is the one local task that needs a screenshot.
 - Desktop tasks, such as OSWorld.
 - Page load speed and memory. See [performance](performance.md).

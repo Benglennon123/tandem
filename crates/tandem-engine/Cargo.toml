@@ -1,6 +1,6 @@
 [package]
 name = "tandem-engine"
-description = "Engine backend trait. CEF, the light engine and future engines implement it."
+description = "Engine backend trait. The CEF engine implements it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

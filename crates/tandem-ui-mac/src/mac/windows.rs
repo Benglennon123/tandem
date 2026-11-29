@@ -135,9 +135,10 @@ impl BrowserWindows {
         self.with_tab(tab, BrowserChrome::kind)
     }
 
-    /// Opens an agent's tab in the most recently focused normal window. Never in a
-    /// private one. With only private windows open, a normal window opens behind them.
-    pub fn open_agent_tab(&self, agent: &str, url: &str) -> Option<TabId> {
+    /// Opens an agent's tab, under the broker's ID, in the most recently focused normal
+    /// window. Never in a private one. With only private windows open, a normal window
+    /// opens behind them. False if no window could hold it.
+    pub fn open_agent_tab(&self, tab: TabId, agent: &str, url: &str) -> bool {
         let target = {
             let inner = self.shared.inner.borrow();
             inner
@@ -146,13 +147,11 @@ impl BrowserWindows {
                 .and_then(|id| inner.chromes.get(&id).cloned())
         };
         let chrome = match target {
-            Some(chrome) => chrome,
-            None => {
-                let id = open_window(&self.shared, WindowKind::Normal, None, false)?;
-                chrome_of(&self.shared, id)?
-            }
+            Some(chrome) => Some(chrome),
+            None => open_window(&self.shared, WindowKind::Normal, None, false)
+                .and_then(|id| chrome_of(&self.shared, id)),
         };
-        chrome.open_agent_tab(agent, url)
+        chrome.is_some_and(|chrome| chrome.open_agent_tab(tab, agent, url))
     }
 
     /// The normal window the human used last, for links from outside tandem.
