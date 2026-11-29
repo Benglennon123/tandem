@@ -56,3 +56,52 @@ async fn bad_arguments_say_which_one() {
     let err = dispatch(&broker, agent, "nope", &[]).await.unwrap_err();
     assert_eq!(err, "unknown op `nope`");
 }
+
+#[tokio::test]
+async fn clicks_take_a_point_and_dialogs_an_answer() {
+    let (broker, actions) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let point = [
+        tab.clone(),
+        json!({ "x": 120.4, "y": 80 }),
+        json!({ "count": 2 }),
+    ];
+    dispatch(&broker, agent, "click", &point).await.unwrap();
+    assert!(matches!(
+        actions.lock().unwrap().last(),
+        Some(Action::ClickAt {
+            x: 120,
+            y: 80,
+            count: 2,
+            ..
+        })
+    ));
+    let answer = [tab.clone(), json!(true), json!("Vega")];
+    dispatch(&broker, agent, "handleDialog", &answer)
+        .await
+        .unwrap();
+    assert_eq!(
+        actions.lock().unwrap().last(),
+        Some(&Action::HandleDialog {
+            accept: true,
+            text: Some("Vega".to_owned())
+        })
+    );
+    let err = dispatch(&broker, agent, "click", &[tab, json!({ "x": 1 })])
+        .await
+        .unwrap_err();
+    assert_eq!(err, "click: bad point: give x and y");
+}
+
+#[tokio::test]
+async fn screenshots_come_back_as_base64() {
+    let (broker, _) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let shot = dispatch(&broker, agent, "screenshot", &[tab])
+        .await
+        .unwrap();
+    assert_eq!(shot["base64"], "/9g=");
+    assert_eq!(shot["mime"], "image/jpeg");
+}

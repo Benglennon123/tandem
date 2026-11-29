@@ -15,8 +15,14 @@ pub struct ClickArgs {
     /// Tab ID.
     pub tab: TabId,
     /// The node, from a snapshot.
-    #[serde(rename = "ref")]
-    pub target: NodeRef,
+    #[serde(default, rename = "ref")]
+    pub target: Option<NodeRef>,
+    /// Instead of `ref`: CSS pixels from the viewport's left, as in a screenshot.
+    #[serde(default)]
+    pub x: Option<f64>,
+    /// With `x`: CSS pixels from the viewport's top.
+    #[serde(default)]
+    pub y: Option<f64>,
     /// `left` (the default), `middle` or `right`.
     #[serde(default)]
     pub button: MouseButton,
@@ -65,13 +71,34 @@ pub struct ScrollArgs {
 }
 
 impl ClickArgs {
-    fn action(self) -> Action {
-        Action::Click {
-            target: self.target,
-            button: self.button,
-            count: self.count.unwrap_or(1),
-            modifiers: self.modifiers,
+    /// A click by `ref`, or at `x, y`. Exactly one of the two.
+    pub(crate) fn action(self) -> Result<Action, String> {
+        let count = self.count.unwrap_or(1);
+        match (self.target, self.x, self.y) {
+            (Some(target), None, None) => Ok(Action::Click {
+                target,
+                button: self.button,
+                count,
+                modifiers: self.modifiers,
+            }),
+            (None, Some(x), Some(y)) => Ok(Action::ClickAt {
+                x: css_px(x, "x")?,
+                y: css_px(y, "y")?,
+                button: self.button,
+                count,
+                modifiers: self.modifiers,
+            }),
+            _ => Err("give either ref, or both x and y".to_owned()),
         }
+    }
+}
+
+/// A position in whole CSS pixels.
+fn css_px(value: f64, name: &str) -> Result<u32, String> {
+    if value.is_finite() && value >= 0.0 && value < f64::from(u32::MAX) {
+        Ok(value.round() as u32)
+    } else {
+        Err(format!("{name} must be a CSS pixel position, 0 or more"))
     }
 }
 
@@ -90,14 +117,18 @@ impl TandemServer {
     #[tool(
         description = "Click a node by its `ref` from a snapshot. Returns the page's url, \
                        title and what changed. Fails with `obscured` if something covers \
-                       the node: close that first."
+                       the node: close that first. For what has no ref, such as a canvas, \
+                       give `x, y` in viewport CSS pixels instead, as read off a screenshot."
     )]
     async fn click(
         &self,
         Parameters(args): Parameters<ClickArgs>,
     ) -> Result<CallToolResult, McpError> {
         let tab = args.tab;
-        self.act(tab, args.action()).await
+        let action = args
+            .action()
+            .map_err(|e| McpError::invalid_params(e, None))?;
+        self.act(tab, action).await
     }
 
     #[tool(description = "Move the pointer over a node, to open hover menus and tooltips.")]
@@ -148,7 +179,7 @@ mod tests {
         let args: ClickArgs =
             serde_json::from_value(json!({ "tab": TabId::new(), "ref": "e3" })).unwrap();
         assert_eq!(
-            args.action(),
+            args.action().unwrap(),
             Action::Click {
                 target: NodeRef::from("e3"),
                 button: MouseButton::Left,
@@ -162,10 +193,24 @@ mod tests {
         }))
         .unwrap();
         assert!(matches!(
-            args.action(),
+            args.action().unwrap(),
             Action::Click { button: MouseButton::Right, count: 2, ref modifiers, .. }
                 if modifiers == &[Modifier::Meta]
         ));
+    }
+
+    #[test]
+    fn a_click_takes_a_ref_or_a_point() {
+        let at = |v: serde_json::Value| serde_json::from_value::<ClickArgs>(v).unwrap().action();
+        let tab = TabId::new();
+        assert!(matches!(
+            at(json!({ "tab": tab, "x": 10.4, "y": 20.6 })),
+            Ok(Action::ClickAt { x: 10, y: 21, .. })
+        ));
+        let both = at(json!({ "tab": tab, "ref": "e3", "x": 1, "y": 1 }));
+        assert_eq!(both.unwrap_err(), "give either ref, or both x and y");
+        assert!(at(json!({ "tab": tab, "x": 1 })).is_err());
+        assert!(at(json!({ "tab": tab, "x": -1, "y": 1 })).is_err());
     }
 
     #[test]

@@ -1,0 +1,9 @@
+id = "ui-iframe-cross-origin"
+tags = ["ui", "iframe"]
+start = "/ui/iframe-cross.html"
+goal = """Return order 50-7731. It is faulty, and I want store credit."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { return = { order = "50-7731", reason = "faulty", refund = "credit" } } }

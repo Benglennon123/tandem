@@ -28,6 +28,7 @@ mod download;
 mod favicon_fetch;
 mod find;
 mod hang;
+pub(crate) mod jsdialog;
 mod life_span;
 mod live;
 mod load;

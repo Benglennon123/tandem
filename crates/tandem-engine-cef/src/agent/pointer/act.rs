@@ -301,7 +301,7 @@ impl AgentPage {
     }
 
     /// Sends mouse events, waits for the page to settle, and returns the result.
-    async fn send(
+    pub(in crate::agent) async fn send(
         &mut self,
         events: Vec<MouseEvent>,
         note: Option<String>,

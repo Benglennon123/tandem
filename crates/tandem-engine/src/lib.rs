@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, NodeRef, SessionId, Snapshot, SnapshotOptions, TabId,
+    Action, ActionResult, EngineKind, NodeRef, Screenshot, ScreenshotOptions, SessionId, Snapshot,
+    SnapshotOptions, TabId,
 };
 use url::Url;
 
@@ -54,6 +55,9 @@ pub enum EngineError {
         /// Name of the covering node.
         name: String,
     },
+    /// The page cannot take this action now, with why, in one line.
+    #[error("{0}")]
+    Refused(String),
     /// The page did not reach the state asked for in time.
     #[error("timed out waiting for {0}")]
     Timeout(String),
@@ -181,4 +185,7 @@ pub trait Page: Send + Sync {
 
     /// Reads the page, as [`SnapshotOptions`] asks.
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError>;
+
+    /// Captures the page as an image, as [`ScreenshotOptions`] asks.
+    async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError>;
 }
