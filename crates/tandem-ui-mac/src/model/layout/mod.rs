@@ -69,6 +69,8 @@ pub const CLOSE_SIZE: f64 = 26.0;
 pub const BOTTOM_BAR_HEIGHT: f64 = 40.0;
 /// Size of one space dot's click target.
 pub const DOT_TARGET: f64 = 20.0;
+/// Side of the Settings button in the sidebar's bottom bar: a toolbar button.
+pub const SETTINGS_GEAR: f64 = TOOL_SIZE;
 /// Gap between space dot targets.
 pub const DOT_GAP: f64 = space::S4;
 /// Inset around page content when the sidebar is expanded.
@@ -290,11 +292,12 @@ pub fn new_space_button(width: f64, height: f64) -> Rect {
 /// Frame of the Settings button at the left end of the sidebar's bottom bar.
 #[must_use]
 pub fn settings_button(height: f64) -> Rect {
+    // Centred where a dot-sized button would sit, so it mirrors the "+".
     Rect::new(
-        SIDEBAR_PAD,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
-        DOT_TARGET,
-        DOT_TARGET,
+        SIDEBAR_PAD - (SETTINGS_GEAR - DOT_TARGET) / 2.0,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - SETTINGS_GEAR) / 2.0,
+        SETTINGS_GEAR,
+        SETTINGS_GEAR,
     )
 }
 
@@ -306,7 +309,7 @@ pub const BAR_TAG_HEIGHT: f64 = 20.0;
 #[must_use]
 pub fn bar_tag_frame(height: f64) -> Rect {
     Rect::new(
-        SIDEBAR_PAD + DOT_TARGET + space::S8,
+        settings_button(height).max_x() + space::S8,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
         64.0,
         BAR_TAG_HEIGHT,
@@ -400,10 +403,19 @@ mod tests {
         assert!(tag.y >= 800.0 - BOTTOM_BAR_HEIGHT);
         let gear = settings_button(800.0);
         assert!(
-            (gear.y - dots[0].y).abs() < 1e-9,
+            (gear.center().1 - dots[0].center().1).abs() < 1e-9,
             "settings sit in the dots' row"
         );
-        assert!((gear.x - SIDEBAR_PAD).abs() < 1e-9);
+        assert!(
+            gear.width >= TOOL_SIZE && gear.height >= TOOL_SIZE,
+            "the gear is a full toolbar button"
+        );
+        assert!(gear.y >= 800.0 - BOTTOM_BAR_HEIGHT && gear.max_y() <= 800.0);
+        assert!(
+            (gear.center().0 - SIDEBAR_PAD - DOT_TARGET / 2.0).abs() < 1e-9,
+            "the gear's centre mirrors the plus's"
+        );
+        assert!(gear.x >= 0.0);
         assert!(
             gear.max_x() + space::S4 <= tag.x,
             "the tag follows settings"
