@@ -119,6 +119,7 @@ impl Page for RecordedPage {
             }
             Action::Click { target, .. } => format!("click {target}"),
             Action::Type { target, text, .. } => format!("type {target} {text}"),
+            Action::Upload { paths, .. } => format!("upload {}", paths[0].display()),
             other => other.name().to_owned(),
         };
         push(&self.calls, call);

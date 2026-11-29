@@ -201,6 +201,53 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn the_broker_hands_the_page_only_resolved_allowed_files() -> std::io::Result<()> {
+        use std::sync::Arc;
+
+        use tandem_core::{Action, AgentId, EngineKind};
+
+        use crate::test_engine::Recorder;
+        use crate::{Broker, BrokerError};
+
+        let d = dirs()?;
+        let engine = Recorder::default();
+        let calls = engine.calls();
+        let b = Broker::new(Arc::default())
+            .with_backend(Arc::new(engine))
+            .with_uploads(UploadPolicy::new([d.allowed.clone()]));
+        let agent = AgentId::new();
+        let tab = b
+            .open_tab(agent, EngineKind::Cef)
+            .await
+            .map_err(std::io::Error::other)?;
+        let upload = |path: PathBuf| Action::Upload {
+            target: "e1".into(),
+            paths: vec![path],
+        };
+        let refused = b.act(agent, tab, upload(d.other.join("secret.txt"))).await;
+        assert!(matches!(
+            refused,
+            Err(BrokerError::Upload(UploadRefused::Outside { .. }))
+        ));
+        let climb = d.allowed.join("sub/../a.txt");
+        b.act(agent, tab, upload(climb))
+            .await
+            .map_err(std::io::Error::other)?;
+        let want = format!(
+            "upload {}",
+            d.allowed.join("a.txt").canonicalize()?.display()
+        );
+        let seen = calls.lock().map(|c| c.clone()).unwrap_or_default();
+        assert_eq!(
+            seen.iter()
+                .filter(|c| c.starts_with("upload"))
+                .collect::<Vec<_>>(),
+            [&want]
+        );
+        Ok(())
+    }
+
     #[test]
     fn no_folders_allows_nothing() -> std::io::Result<()> {
         let d = dirs()?;

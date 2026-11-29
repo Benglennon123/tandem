@@ -6,16 +6,16 @@ use super::keys::{Key, Modifier};
 
 /// One key with the modifiers held while it is pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Chord {
+pub(crate) struct Chord {
     /// Modifiers, in the order they were named.
-    pub modifiers: Vec<Modifier>,
+    pub(crate) modifiers: Vec<Modifier>,
     /// The key itself, already shifted when Shift is held.
-    pub key: Key,
+    pub(crate) key: Key,
 }
 
 /// Why a key name could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ChordError {
+pub(crate) enum ChordError {
     /// Nothing was given.
     #[error("press_key needs a key, such as Enter or Control+A")]
     Empty,
@@ -34,7 +34,7 @@ impl Chord {
     /// # Errors
     ///
     /// A [`ChordError`] that says what a valid key looks like.
-    pub fn parse(text: &str) -> Result<Self, ChordError> {
+    pub(crate) fn parse(text: &str) -> Result<Self, ChordError> {
         let text = text.trim();
         if text.is_empty() {
             return Err(ChordError::Empty);
@@ -60,12 +60,6 @@ impl Chord {
             key
         };
         Ok(Self { modifiers, key })
-    }
-
-    /// The `modifiers` bit mask for the main key.
-    #[must_use]
-    pub fn mask(&self) -> u8 {
-        self.modifiers.iter().fold(0, |m, k| m | k.bit())
     }
 
     /// Whether Control, Meta or Alt is held, so the key types no text.
@@ -98,7 +92,7 @@ impl Chord {
     /// The `Input.dispatchKeyEvent` parameters that press and release this chord:
     /// each modifier down, the key down and up, then the modifiers up in reverse.
     #[must_use]
-    pub fn events(&self) -> Vec<Value> {
+    pub(crate) fn events(&self) -> Vec<Value> {
         let mut events = Vec::with_capacity(2 + 2 * self.modifiers.len());
         let mut held = 0u8;
         for m in &self.modifiers {

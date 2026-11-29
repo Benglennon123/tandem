@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 /// The page function that picks the options. `this` is the node. Each wanted value
 /// matches an option's value, then its label, then its label ignoring case and spaces.
-pub const SELECT: &str = r"function(values) {
+pub(crate) const SELECT: &str = r"function(values) {
   const el = this;
   if (!(el instanceof HTMLSelectElement)) return { kind: 'not_select' };
   if (el.disabled) return { kind: 'disabled' };
@@ -32,7 +32,7 @@ pub const SELECT: &str = r"function(values) {
 
 /// The `Runtime.callFunctionOn` parameters that run [`SELECT`] on a node.
 #[must_use]
-pub fn select(object_id: &str, values: &[String]) -> Value {
+pub(crate) fn select(object_id: &str, values: &[String]) -> Value {
     json!({
         "objectId": object_id,
         "functionDeclaration": SELECT,
@@ -44,7 +44,7 @@ pub fn select(object_id: &str, values: &[String]) -> Value {
 
 /// What [`SELECT`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Selected {
+pub(crate) enum Selected {
     /// These options are now selected, by label.
     Done(Vec<String>),
     /// The node is not a native `<select>`.
@@ -56,7 +56,7 @@ pub enum Selected {
 impl Selected {
     /// Reads the `result.value` of the `Runtime.callFunctionOn` call.
     #[must_use]
-    pub fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value) -> Self {
         let wanted = value["value"].as_str().unwrap_or_default();
         match value["kind"].as_str() {
             Some("ok") => Self::Done(strings(&value["selected"])),

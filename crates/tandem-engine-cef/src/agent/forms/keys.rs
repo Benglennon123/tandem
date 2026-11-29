@@ -6,24 +6,24 @@
 
 /// One key, as Chromium's key events describe it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Key {
+pub(crate) struct Key {
     /// The DOM `key` value, such as `Enter` or `a`.
-    pub key: &'static str,
+    pub(crate) key: &'static str,
     /// The DOM `code` value, the physical key, such as `KeyA`.
-    pub code: &'static str,
+    pub(crate) code: &'static str,
     /// The Windows virtual key code Chromium reads, such as 13 for Enter.
-    pub key_code: u16,
+    pub(crate) key_code: u16,
     /// The text the key types, if any.
-    pub text: Option<&'static str>,
+    pub(crate) text: Option<&'static str>,
     /// True when typing this key needs Shift on a US layout, as for `A` or `?`.
-    pub shifted: bool,
+    pub(crate) shifted: bool,
     /// 0 for most keys, 1 for the left modifier keys.
-    pub location: u8,
+    pub(crate) location: u8,
 }
 
 /// A modifier key, with the bit Chromium uses for it in `modifiers`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Modifier {
+pub(crate) enum Modifier {
     /// Alt, or Option on a Mac keyboard.
     Alt,
     /// Control.
@@ -37,7 +37,7 @@ pub enum Modifier {
 impl Modifier {
     /// The bit in `Input.dispatchKeyEvent`'s `modifiers`.
     #[must_use]
-    pub fn bit(self) -> u8 {
+    pub(crate) fn bit(self) -> u8 {
         match self {
             Self::Alt => 1,
             Self::Control => 2,
@@ -48,7 +48,7 @@ impl Modifier {
 
     /// The modifier's own key, pressed before the main key.
     #[must_use]
-    pub fn key(self) -> Key {
+    pub(crate) fn key(self) -> Key {
         let (key, code, key_code) = match self {
             Self::Alt => ("Alt", "AltLeft", 18),
             Self::Control => ("Control", "ControlLeft", 17),
@@ -67,7 +67,7 @@ impl Modifier {
 
     /// Reads a modifier name. `ControlOrMeta` and `Cmd` mean Meta, since tandem runs on macOS.
     #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {
             "alt" | "option" | "opt" => Some(Self::Alt),
             "control" | "ctrl" => Some(Self::Control),
@@ -174,7 +174,7 @@ const DIGIT_CODES: [&str; 10] = [
 impl Key {
     /// Looks up a key by DOM key name, DOM code or alias. `None` if tandem doesn't know it.
     #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         if name.is_empty() {
             return None;
         }
@@ -192,7 +192,7 @@ impl Key {
     /// The same key with Shift held, as `A` for `a` or `?` for `/`. Keys whose text
     /// Shift doesn't change come back as they are.
     #[must_use]
-    pub fn with_shift(self) -> Self {
+    pub(crate) fn with_shift(self) -> Self {
         if self.shifted {
             return self;
         }
@@ -213,7 +213,7 @@ impl Key {
 
     /// The same key without Shift, as `a` for `A`. Used for `unmodifiedText`.
     #[must_use]
-    pub fn unshifted_text(&self) -> Option<&'static str> {
+    pub(crate) fn unshifted_text(&self) -> Option<&'static str> {
         let text = self.text?;
         if !self.shifted {
             return Some(text);
