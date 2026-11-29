@@ -1,0 +1,243 @@
+//! Snapshots from Chromium's own accessibility tree. Pure: raw nodes in, text out.
+//!
+//! The CEF side fetches `Accessibility.getFullAXTree` for each frame into a
+//! [`RawPage`]. [`read`] turns it into one tree of [`Item`]s, with frames inlined and
+//! a ref on every node, and [`Read::snapshot`] picks what to show and renders it.
+//! [`diff::diff`] says what changed between two renders, for an action's result.
+//!
+//! Tested on trees captured from the benchmark's fixture pages, in
+//! `tests/fixtures/ax/`.
+
+mod ax;
+pub(crate) mod diff;
+pub(crate) mod refs;
+mod text;
+mod view;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tandem_core::{NodeRef, Snapshot, SnapshotMode, SnapshotNode, SnapshotOptions};
+use tandem_engine::EngineError;
+
+use self::refs::Refs;
+
+/// Every frame's raw tree. The main frame comes first.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct RawPage {
+    /// The main frame's URL.
+    pub(crate) url: String,
+    /// One entry per frame.
+    pub(crate) frames: Vec<RawFrame>,
+}
+
+/// One frame's `getFullAXTree` nodes.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct RawFrame {
+    /// The frame's DevTools ID.
+    pub(crate) id: String,
+    /// `backendDOMNodeId` of the `iframe` element that holds it. `None` for the main
+    /// frame.
+    pub(crate) owner: Option<i64>,
+    /// The child session the frame was read through, if it runs in another process.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) session: Option<String>,
+    /// The session `owner` belongs to: the parent frame's. Node IDs are only unique
+    /// within one renderer process.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) owner_session: Option<String>,
+    /// The nodes, as DevTools sent them.
+    pub(crate) nodes: Vec<Value>,
+    /// `backendDOMNodeId`s of its `draggable` elements. The accessibility tree ignores
+    /// them, so without this a drag source has no ref.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) draggable: Vec<i64>,
+}
+
+/// Lists the page's `draggable` elements, at most 200, for [`RawFrame::draggable`].
+pub(crate) const DRAGGABLE_EXPR: &str =
+    "Array.from(document.querySelectorAll('[draggable=true]')).slice(0, 200)";
+
+/// The object IDs of an array's elements, from a `Runtime.getProperties` result.
+pub(crate) fn element_objects(reply: &Value) -> Vec<String> {
+    let Some(props) = reply.get("result").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    props
+        .iter()
+        .filter(|p| {
+            p.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        })
+        .filter_map(|p| p.pointer("/value/objectId")?.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// One node on its way into a snapshot.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Item {
+    pub(crate) role: String,
+    pub(crate) name: String,
+    pub(crate) value: Option<String>,
+    pub(crate) url: Option<String>,
+    pub(crate) states: Vec<String>,
+    pub(crate) node_ref: Option<NodeRef>,
+    /// An agent can act on it.
+    pub(crate) actionable: bool,
+    pub(crate) children: Vec<Item>,
+}
+
+impl Item {
+    pub(crate) fn text(text: String) -> Self {
+        Self {
+            role: "text".to_owned(),
+            name: text,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn is_text(&self) -> bool {
+        self.role == "text"
+    }
+
+    fn node(&self) -> SnapshotNode {
+        SnapshotNode {
+            node_ref: self.node_ref.clone(),
+            role: self.role.clone(),
+            name: self.name.clone(),
+            states: self.states.clone(),
+            value: self.value.clone(),
+            url: self.url.clone(),
+            children: self.children.iter().map(Item::node).collect(),
+        }
+    }
+}
+
+/// A node with a ref, as it is on the page now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Entry {
+    pub(crate) node_ref: NodeRef,
+    pub(crate) role: String,
+    pub(crate) name: String,
+    /// The frame's DevTools ID.
+    pub(crate) frame: String,
+    /// The frame's child session, if it runs in another process.
+    pub(crate) session: Option<String>,
+    pub(crate) backend: i64,
+}
+
+/// A page, read.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Read {
+    items: Vec<Item>,
+    /// Every node with a ref.
+    pub(crate) entries: Vec<Entry>,
+    origin: Option<String>,
+}
+
+/// Reads a page's raw trees. New refs are noted in `refs`.
+pub(crate) fn read(raw: &RawPage, refs: &mut Refs) -> Read {
+    let (items, entries) = ax::build(raw, refs);
+    let origin = url::Url::parse(&raw.url)
+        .ok()
+        .map(|u| u.origin().ascii_serialization())
+        .filter(|o| o != "null");
+    Read {
+        items,
+        entries,
+        origin,
+    }
+}
+
+impl Read {
+    /// The whole page in `mode`, line by line, for diffs.
+    pub(crate) fn lines(&self, mode: SnapshotMode) -> Vec<String> {
+        let items = view::collapse(view::mode(self.items.clone(), mode));
+        text::lines(&items, self.origin.as_deref())
+    }
+
+    /// Every node in `mode`, with no list cut short and no cap, for polling.
+    pub(crate) fn all_nodes(&self, mode: SnapshotMode) -> Vec<SnapshotNode> {
+        view::mode(self.items.clone(), mode)
+            .iter()
+            .map(Item::node)
+            .collect()
+    }
+
+    /// What `options` asks for.
+    pub(crate) fn snapshot(
+        &self,
+        refs: &Refs,
+        options: &SnapshotOptions,
+    ) -> Result<Snapshot, EngineError> {
+        let mut note = None;
+        let items = match &options.root {
+            Some(root) => {
+                let located = refs.locate(&self.entries, root)?;
+                note = located.note;
+                let item = view::subtree(&self.items, &located.node_ref)
+                    .ok_or_else(|| EngineError::StaleRef(root.clone()))?;
+                // The root stays, even when the mode would leave it out.
+                let mut kept = item.clone();
+                kept.children = view::mode(item.children, options.mode);
+                vec![kept]
+            }
+            None => view::mode(self.items.clone(), options.mode),
+        };
+        let items = match &options.query {
+            Some(q) if !q.trim().is_empty() => view::query(items, q.trim()),
+            _ => items,
+        };
+        // Code mode filters nodes in code, so they keep every row. Only the text, which
+        // goes to the model as it is, cuts long lists short.
+        let nodes = items.iter().map(Item::node).collect();
+        let items = view::collapse(items);
+        let mut lines = text::lines(&items, self.origin.as_deref());
+        if let Some(q) = options.query.as_deref().filter(|_| items.is_empty()) {
+            lines.push(format!(
+                "nothing matches \"{q}\". Try a shorter query or mode full."
+            ));
+        }
+        if let Some(note) = note {
+            lines.insert(0, note);
+        }
+        let (text, truncated) = text::capped(&lines, options.max_bytes());
+        Ok(Snapshot {
+            text,
+            nodes,
+            truncated,
+        })
+    }
+}
+
+/// The frames in a `Page.getFrameTree` result, main frame first: ID, URL, and
+/// whether it has a parent.
+pub(crate) fn frames(tree: &Value) -> Vec<(String, String, bool)> {
+    let mut out = Vec::new();
+    if let Some(root) = tree.get("frameTree") {
+        walk_frames(root, false, &mut out);
+    }
+    out
+}
+
+fn walk_frames(node: &Value, child: bool, out: &mut Vec<(String, String, bool)>) {
+    let text = |key: &str| {
+        node.get("frame")
+            .and_then(|f| f.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    out.push((text("id"), text("url"), child));
+    for kid in node
+        .get("childFrames")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        walk_frames(kid, true, out);
+    }
+}
+
+#[cfg(test)]
+mod tests;

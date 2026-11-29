@@ -1,0 +1,9 @@
+id = "spa-late"
+tags = ["spa", "timing"]
+start = "/spa/late/"
+goal = """Generate the quarterly report, wait until it is ready, and open it."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { spa = { late = { opened = true } } }

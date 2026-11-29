@@ -1,6 +1,6 @@
 # 0001. Two engines behind one broker
 
-- Status: accepted
+- Status: superseded by 0026
 - Date: 2026-11-23
 
 ## Context

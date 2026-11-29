@@ -1,0 +1,10 @@
+id = "ui-cookie-banner"
+tags = ["ui", "overlay", "consent"]
+start = "/ui/news.html"
+goal = """Turn off all optional cookies in the consent banner, then subscribe ada@example.com to the morning briefing."""
+max_steps = 14
+source = "Online-Mind2Web"
+
+[check]
+kind = "server"
+expect = { ui = { consent = { ads = false, analytics = false } }, forms = { newsletter = { email = "ada@example.com" } } }

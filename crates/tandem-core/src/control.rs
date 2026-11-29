@@ -6,8 +6,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EngineKind {
-    /// Headless light engine. No layout or paint.
-    Lite,
     /// Visible Chromium tab via CEF.
     Cef,
 }
@@ -33,4 +31,17 @@ impl Control {
     pub fn agent_may_act(&self) -> bool {
         matches!(self, Control::Agent)
     }
+}
+
+/// One of the human's tabs, as an agent sees it before taking it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct HumanTab {
+    /// Tab ID, to pass to `take_tab`.
+    pub id: crate::TabId,
+    /// The page's URL.
+    pub url: String,
+    /// The page's title. Empty until the page reports one.
+    pub title: String,
+    /// The tab is the one the human is looking at.
+    pub active: bool,
 }

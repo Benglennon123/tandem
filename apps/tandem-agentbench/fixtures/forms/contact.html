@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contact us | Brightwater Energy</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Brightwater Energy</span><a href="#">Plans</a><a href="#">Help</a></header>
+<main class="wrap"><h1>Contact us</h1><p>We answer within two working days.</p>
+<form action="{{BASE}}/__submit/contact" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="name">Full name</label><input id="name" name="name" autocomplete="name" required>
+<label for="email">Email</label><input id="email" name="email" type="email" required>
+<label for="account">Account number <span class="muted">(optional)</span></label><input id="account" name="account">
+<label for="topic">Topic</label><select id="topic" name="topic"><option value="general">General question</option><option value="billing">Billing</option><option value="moving">Moving house</option><option value="outage">Report an outage</option></select>
+<label for="message">Message</label><textarea id="message" name="message" rows="5" required></textarea>
+<p><button type="submit">Send message</button></p>
+</form></main></body></html>

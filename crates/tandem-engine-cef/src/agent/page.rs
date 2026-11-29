@@ -1,0 +1,377 @@
+//! The CEF side of an agent's page.
+
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use serde_json::{Value, json};
+use tandem_core::wait::{WAIT_POLL, WaitFor};
+use tandem_core::{
+    Action, ActionResult, DialogAnswer, EngineKind, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotMode, SnapshotOptions,
+};
+use tandem_engine::{EngineError, Page, PageOwner};
+use tokio::sync::broadcast;
+use url::Url;
+
+use super::navigation::{self, Started};
+use super::requests;
+use super::snapshot::refs::Refs;
+use crate::embed::devtools::{DevTools, Event};
+use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
+
+/// How long an action that began a download waits for the download to start.
+const DOWNLOAD_START: Duration = Duration::from_secs(2);
+
+/// How long a navigation may take before the agent hears it timed out.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn unsupported(what: &str) -> EngineError {
+    EngineError::Unsupported {
+        engine: EngineKind::Cef,
+        what: what.to_owned(),
+    }
+}
+
+/// Waits for the first event `done` accepts, for up to [`LOAD_TIMEOUT`].
+async fn until(
+    events: &mut broadcast::Receiver<Event>,
+    what: &str,
+    mut done: impl FnMut(&str, &Value) -> bool,
+) -> Result<(), EngineError> {
+    let wait = async {
+        loop {
+            match events.recv().await {
+                Ok(event) if done(&event.method, &event.params) => return Ok(()),
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => return Err(EngineError::Closed),
+            }
+        }
+    };
+    tokio::time::timeout(LOAD_TIMEOUT, wait)
+        .await
+        .map_err(|_| EngineError::Timeout(what.to_owned()))?
+}
+
+/// Waits until `deadline` for the first event `done` accepts. False if none came.
+async fn until_by(
+    events: &mut broadcast::Receiver<Event>,
+    deadline: Instant,
+    done: impl FnMut(&str, &Value) -> bool,
+) -> bool {
+    let left = deadline.saturating_duration_since(Instant::now());
+    tokio::time::timeout(left, until(events, "", done))
+        .await
+        .is_ok_and(|r| r.is_ok())
+}
+
+/// An agent's page: a tab in the chrome, or a popup another agent page opened.
+#[derive(Debug)]
+pub struct AgentPage {
+    pub(super) browser: BrowserHandle,
+    devtools: Option<DevTools>,
+    /// `Page.enable` and lifecycle events are on.
+    page_events_on: bool,
+    /// A popup's browser, which this page owns. The chrome owns a tab's.
+    popup: Option<EmbeddedBrowser>,
+    /// The last action's navigation was taken over, most likely by a download.
+    maybe_download: bool,
+    /// The human's tab, taken by the agent. Dropping the page gives it back.
+    taken: bool,
+    /// `DOM.enable` and `Accessibility.enable` are on.
+    pub(super) ax_on: bool,
+    /// `Network.enable` and `Performance.enable` are on, for settling.
+    pub(super) settle_on: bool,
+    /// `Target.setAutoAttach` is on, so out-of-process frames attach.
+    pub(super) attach_on: bool,
+    /// Frame sessions that have their domains on.
+    pub(super) prepared: HashSet<String>,
+    /// Frame numbers and what each ref pointed to.
+    pub(super) refs: Refs,
+    /// The last snapshot's mode and lines, which action results diff against.
+    pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
+}
+
+impl AgentPage {
+    /// Wraps the browser of an agent's tab. Its dialogs and permission prompts name
+    /// `owner`, and pause the agent while the human answers.
+    #[must_use]
+    pub fn new(browser: BrowserHandle, owner: PageOwner) -> Self {
+        browser.set_owner(owner);
+        Self {
+            browser,
+            devtools: None,
+            page_events_on: false,
+            popup: None,
+            maybe_download: false,
+            taken: false,
+            ax_on: false,
+            settle_on: false,
+            attach_on: false,
+            prepared: HashSet::new(),
+            refs: Refs::default(),
+            baseline: None,
+        }
+    }
+
+    /// Wraps one of the human's tabs that an agent took. Dropping the page gives it
+    /// back: it names no agent, and loses what the agent turned on. See
+    /// [`crate::embed::devtools::release`].
+    #[must_use]
+    pub fn taken(browser: BrowserHandle, owner: PageOwner) -> Self {
+        let mut page = Self::new(browser, owner);
+        page.taken = true;
+        page
+    }
+
+    /// Wraps a popup an agent's page opened. Dropping the page closes the popup.
+    pub(crate) fn popup(browser: EmbeddedBrowser, owner: PageOwner) -> Self {
+        let mut page = Self::new(browser.handle(), owner);
+        page.popup = Some(browser);
+        page
+    }
+
+    /// The page's DevTools, attached on first use.
+    pub(crate) async fn devtools(&mut self) -> Result<DevTools, EngineError> {
+        if let Some(devtools) = &self.devtools {
+            return Ok(devtools.clone());
+        }
+        let devtools = DevTools::attach(self.browser.clone()).await?;
+        self.devtools = Some(devtools.clone());
+        Ok(devtools)
+    }
+
+    /// The page's DevTools, with page and lifecycle events on.
+    async fn page_events(&mut self) -> Result<DevTools, EngineError> {
+        let devtools = self.devtools().await?;
+        if !self.page_events_on {
+            devtools.call("Page.enable", Value::Null).await?;
+            devtools
+                .call("Page.setLifecycleEventsEnabled", json!({ "enabled": true }))
+                .await?;
+            self.page_events_on = true;
+        }
+        Ok(devtools)
+    }
+
+    /// Loads `url` and waits for its document's `load`.
+    async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
+        let devtools = self.page_events().await?;
+        // Subscribe first: the load can fire before the reply is read.
+        let mut events = devtools.events()?;
+        let reply = devtools
+            .call("Page.navigate", json!({ "url": url.as_str() }))
+            .await?;
+        match navigation::started(&reply) {
+            Started::Failed(reason) => {
+                let reason = requests::explain(&url, reason);
+                return Err(EngineError::Navigation { url, reason });
+            }
+            Started::Done => {}
+            // Most likely a download. Its start event follows the reply.
+            Started::Aborted => self.maybe_download = true,
+            Started::Document { frame, loader } => {
+                let what = format!("{url} to load");
+                until(&mut events, &what, |method, params| {
+                    navigation::is_load(method, params, &frame, &loader)
+                })
+                .await?;
+            }
+        }
+        self.result().await
+    }
+
+    /// Goes one step back or forward in history, or reloads, and waits until the page
+    /// settles.
+    async fn step(&mut self, action: &Action) -> Result<ActionResult, EngineError> {
+        let devtools = self.page_events().await?;
+        let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
+        let frame = navigation::main_frame(&tree).ok_or(EngineError::Closed)?;
+        let mut events = devtools.events()?;
+        match action {
+            Action::Reload => {
+                devtools.call("Page.reload", Value::Null).await?;
+            }
+            _ => {
+                let forward = matches!(action, Action::Forward);
+                let history = devtools
+                    .call("Page.getNavigationHistory", Value::Null)
+                    .await?;
+                let Some(entry) = navigation::step_entry(&history, forward) else {
+                    let (url, _) = navigation::current_entry(&history);
+                    let url = url.ok_or(EngineError::Closed)?;
+                    return Err(EngineError::Navigation {
+                        url,
+                        reason: format!("there is no page to go {} to", action.name()),
+                    });
+                };
+                devtools
+                    .call("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
+                    .await?;
+            }
+        }
+        let what = format!("the page to {}", action.name());
+        until(&mut events, &what, |method, params| {
+            navigation::is_settled(method, params, &frame)
+        })
+        .await?;
+        self.result().await
+    }
+
+    /// Polls the page until `wait` is met, or its timeout passes.
+    async fn wait(&mut self, wait: WaitFor) -> Result<ActionResult, EngineError> {
+        let deadline = Instant::now() + wait.timeout();
+        loop {
+            // A poll leaves the diff baseline alone, and sees every node.
+            let snapshot = self.peek(SnapshotMode::Full).await?;
+            if wait.is_met(&snapshot.nodes) {
+                return self.result().await;
+            }
+            if Instant::now() + WAIT_POLL > deadline {
+                return Err(EngineError::Timeout(wait.describe()));
+            }
+            tokio::time::sleep(WAIT_POLL).await;
+        }
+    }
+
+    /// Where the page is now, from its history's current entry.
+    pub(super) async fn result(&mut self) -> Result<ActionResult, EngineError> {
+        let history = self
+            .devtools()
+            .await?
+            .call("Page.getNavigationHistory", Value::Null)
+            .await?;
+        let (url, title) = navigation::current_entry(&history);
+        Ok(ActionResult::at(EngineKind::Cef, url, title))
+    }
+}
+
+impl Drop for AgentPage {
+    fn drop(&mut self) {
+        if self.taken {
+            crate::embed::devtools::release(&self.browser);
+        }
+        if let Some(browser) = self.popup.take() {
+            // Closing a browser is UI thread work.
+            post_to_ui(move || drop(browser));
+        }
+    }
+}
+
+impl AgentPage {
+    /// Runs one action. If it started a download, waits until the download handler
+    /// has it, so this action's result names it.
+    async fn run(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        let mut events = self.page_events().await?.events()?;
+        let id = self.browser.call(LiveBrowser::id).await?;
+        let before = self.browser.call(move |_| started_in(id)).await?;
+        self.maybe_download = false;
+        let result = self.dispatch(action).await?;
+        let mut began = std::iter::from_fn(|| events.try_recv().ok())
+            .any(|e| navigation::is_download_start(&e.method));
+        let deadline = Instant::now() + DOWNLOAD_START;
+        if !began && self.maybe_download {
+            began = until_by(&mut events, deadline, |method, _| {
+                navigation::is_download_start(method)
+            })
+            .await;
+        }
+        if began {
+            while self.browser.call(move |_| started_in(id)).await? == before
+                && Instant::now() < deadline
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        Ok(result)
+    }
+
+    async fn dispatch(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        match action {
+            Action::Navigate { url } => self.navigate(url).await,
+            Action::Back | Action::Forward | Action::Reload => self.step(&action).await,
+            Action::Click {
+                target,
+                button,
+                count,
+                modifiers,
+            } => self.click(&target, button, count, &modifiers).await,
+            Action::Hover { target } => self.hover(&target).await,
+            Action::Drag { from, to } => self.drag(&from, &to).await,
+            Action::Scroll {
+                target,
+                to,
+                pages,
+                percent,
+            } => self.scroll(target.as_ref(), to, pages, percent).await,
+            Action::Type {
+                target,
+                text,
+                mode,
+                submit,
+            } => self.type_text(&target, &text, mode, submit).await,
+            Action::PressKey { key, target } => self.press_key(&key, target.as_ref()).await,
+            Action::Fill { fields } => self.fill(&fields).await,
+            Action::Select { target, values } => self.select(&target, &values).await,
+            Action::Upload { target, paths } => self.upload(&target, &paths).await,
+            Action::ClickAt {
+                x,
+                y,
+                button,
+                count,
+                modifiers,
+            } => self.click_at((x, y), button, count, &modifiers).await,
+            // `act` answered it. What is left is the page's reaction.
+            Action::HandleDialog { .. } => self.after_dialog().await,
+            Action::Wait { .. } => match WaitFor::of(&action) {
+                Some(Ok(wait)) => self.wait(wait).await,
+                Some(Err(e)) => Err(EngineError::Script(e.to_string())),
+                None => Err(unsupported("wait")),
+            },
+        }
+    }
+}
+
+#[async_trait]
+impl Page for AgentPage {
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        // While a dialog is open, the only action is to answer it. The answer goes
+        // first, so the race below sees only a dialog the page opens next.
+        if let Action::HandleDialog { accept, text } = &action {
+            let answer = DialogAnswer {
+                accept: *accept,
+                text: text.clone(),
+            };
+            self.answer_dialog(answer).await?;
+        } else {
+            self.blocked().await?;
+        }
+        let events = self.page_events().await?.events()?;
+        let browser = self.browser.clone();
+        let ran = Self::unless_dialog(browser, events, self.run(action)).await?;
+        let mut result = match ran {
+            Some(result) => result,
+            // A dialog opened mid-action. The page is held until the agent answers.
+            None => self.result().await?,
+        };
+        result.dialog = self.open_dialog().await?;
+        if result.dialog.is_none() {
+            match self.changes().await {
+                Ok(changes) => result.snapshot = changes,
+                Err(error) => tracing::debug!(%error, "no changes for the result"),
+            }
+        }
+        Ok(result)
+    }
+
+    async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        if let Some(snapshot) = self.dialog_snapshot().await? {
+            return Ok(snapshot);
+        }
+        self.take_snapshot(&options).await
+    }
+
+    async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
+        self.capture(options).await
+    }
+}

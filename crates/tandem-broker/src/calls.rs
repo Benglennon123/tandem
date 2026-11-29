@@ -48,21 +48,20 @@ mod tests {
     use std::sync::Arc;
 
     use tandem_core::EngineKind;
-    use tandem_engine_lite::LiteEngine;
     use tandem_session::SessionStore;
 
     use super::*;
+    use crate::test_engine::Recorder;
 
     fn broker() -> Broker {
-        let sessions = Arc::new(SessionStore::new());
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions)))
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
     }
 
     #[tokio::test]
     async fn keeps_the_owners_last_call_only() {
         let b = broker();
         let (owner, other) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(owner, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(owner, EngineKind::Cef).await.unwrap();
         assert_eq!(b.last_tool_call(tab), None);
 
         b.note_tool_call(owner, tab, "navigate");

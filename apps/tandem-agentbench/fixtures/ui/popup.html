@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect calendar | Plannery</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Plannery</span></header>
+<main class="wrap"><h1>Connect your calendar</h1><p>Plannery needs access to your Acme Calendar to find free slots.</p>
+<p><button id="connect">Sign in with Acme</button></p><p id="status" role="status">Not connected.</p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+document.getElementById('connect').onclick = function () {
+  window.open('{{BASE}}/ui/oauth.html', 'acme-auth', 'width=480,height=600');
+};
+window.addEventListener('message', function (e) {
+  if (!e.data || e.data.type !== 'acme-auth') return;
+  if (e.data.granted) {
+    document.getElementById('status').textContent = 'Connected as ' + e.data.account + ' with ' + e.data.scope + ' access.';
+    bench.set('ui.popup', { connected: true, scope: e.data.scope, account: e.data.account });
+  } else {
+    document.getElementById('status').textContent = 'Access was denied.';
+    bench.set('ui.popup', { connected: false });
+  }
+});
+</script></body></html>

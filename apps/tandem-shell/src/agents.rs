@@ -2,16 +2,16 @@
 //!
 //! The browser and the MCP server are one process, so agents can reach tandem exactly
 //! while the browser is open. CEF owns the main thread, so the broker and the MCP
-//! server run on their own thread with a multi-threaded tokio runtime. CEF pages post
-//! their work to the UI thread themselves.
+//! server run on their own thread with a multi-threaded tokio runtime. Agent tabs open
+//! in the chrome, see [`crate::agent_tabs`]. Their pages post work to the UI thread
+//! themselves.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use tandem_broker::Broker;
-use tandem_engine_cef::CefEngine;
-use tandem_engine_lite::LiteEngine;
+use tandem_broker::{Broker, UploadPolicy};
+use tandem_engine_cef::embed::post_to_ui;
 use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
@@ -54,7 +54,6 @@ pub(crate) fn sessions() -> Arc<SessionStore> {
 /// so the chrome can report takeover and hand back. If the server cannot start, the
 /// browser keeps running and the error is logged.
 pub(crate) fn start(
-    cef: CefEngine,
     socket: PathBuf,
     sessions: Arc<SessionStore>,
     on_broker: impl FnOnce(Arc<Broker>) + Send + 'static,
@@ -62,7 +61,7 @@ pub(crate) fn start(
     let spawned = std::thread::Builder::new()
         .name("tandem-mcp".to_owned())
         .spawn(move || {
-            if let Err(error) = serve(cef, &socket, sessions, on_broker) {
+            if let Err(error) = serve(&socket, sessions, on_broker) {
                 crate::launch::mcp_failed();
                 tracing::error!(
                     error = %format!("{error:#}"),
@@ -77,7 +76,6 @@ pub(crate) fn start(
 }
 
 fn serve(
-    cef: CefEngine,
     socket: &Path,
     sessions: Arc<SessionStore>,
     on_broker: impl FnOnce(Arc<Broker>),
@@ -88,16 +86,41 @@ fn serve(
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker = Arc::new(
-            Broker::new(Arc::clone(&sessions))
-                .with_backend(Arc::new(LiteEngine::new(sessions)))
-                .with_backend(Arc::new(cef)),
-        );
+        let broker = Broker::new(sessions)
+            .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
+            .with_uploads(upload_policy())
+            .with_control_hook(Arc::new(|tab, control| {
+                // The chrome shows what the broker enforces, whoever changed it.
+                post_to_ui(move || crate::chrome::set_control(tab, control));
+            }));
+        let broker = Arc::new(with_recipes(broker));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await
             .context("mcp server")
     })
+}
+
+/// Recipes, when `TANDEM_RECIPES` turns them on, kept in the profile. See
+/// `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
+fn with_recipes(broker: Broker) -> Broker {
+    if !tandem_recipes::enabled_by_env() {
+        return broker;
+    }
+    let store = tandem_recipes::RecipeStore::open(&tandem_core::paths::default_profile_dir());
+    tracing::info!(dir = %store.dir().display(), "recipes on");
+    broker.with_recipes(Arc::new(store))
+}
+
+/// The folders agents may upload from: the agent downloads folder, the uploads
+/// settings, and `$TANDEM_UPLOAD_DIRS`. Read once at launch.
+fn upload_policy() -> UploadPolicy {
+    let profile = tandem_core::paths::default_profile_dir();
+    let settings = tandem_settings::SettingsStore::open(&profile).get().clone();
+    let folders = std::iter::once(tandem_core::paths::agent_downloads_dir(&profile))
+        .chain(settings.uploads.folders)
+        .chain(tandem_core::paths::upload_dirs_from_env());
+    UploadPolicy::new(folders)
 }
 
 /// Removes the socket file on exit, so the bridge sees tandem is gone at once.

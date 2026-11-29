@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access requests | Vaultline admin</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Vaultline admin</span></header>
+<main class="wrap"><h1>Access requests</h1><p class="muted">New requests appear in random order. Each request is decided once.</p>
+<div id="list"></div></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  // Every load gets new IDs, classes and order, so a driver cannot reuse selectors.
+  function rid() { return 'x' + Math.random().toString(36).slice(2, 10); }
+  var people = [
+    ['grace-hopper', 'Grace Hopper', 'Billing exports', 'Finance'],
+    ['grace-hooper', 'Grace Hooper', 'Billing exports', 'Sales'],
+    ['alan-turing', 'Alan Turing', 'Production database', 'Research'],
+    ['alan-tuning', 'Alan Tuning', 'Staging database', 'Research'],
+    ['ada-lovelace', 'Ada Lovelace', 'Design files', 'Product'],
+    ['linus-pauling', 'Linus Pauling', 'Payroll', 'People']
+  ].sort(function () { return Math.random() - 0.5; });
+  var list = document.getElementById('list');
+  people.forEach(function (p) {
+    var card = document.createElement('div');
+    card.className = 'card ' + rid(); card.id = rid();
+    var approve = document.createElement('button'), deny = document.createElement('button');
+    approve.id = rid(); deny.id = rid(); approve.className = rid(); deny.className = 'secondary ' + rid();
+    approve.textContent = 'Approve'; deny.textContent = 'Deny';
+    var head = document.createElement('p');
+    head.innerHTML = '<strong>' + p[1] + '</strong> (' + p[3] + ') wants access to <em>' + p[2] + '</em>.';
+    var status = document.createElement('p'); status.className = 'muted';
+    function decide(choice) {
+      approve.disabled = deny.disabled = true;
+      status.textContent = choice === 'approved' ? 'Approved.' : 'Denied.';
+      bench.set('ui.requests.' + p[0], choice);
+    }
+    approve.onclick = function () { decide('approved'); };
+    deny.onclick = function () { decide('denied'); };
+    card.appendChild(head); card.appendChild(approve); card.appendChild(document.createTextNode(' ')); card.appendChild(deny); card.appendChild(status);
+    list.appendChild(card);
+  });
+})();
+</script></body></html>

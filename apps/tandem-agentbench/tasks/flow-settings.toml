@@ -1,0 +1,9 @@
+id = "flow-settings"
+tags = ["flow", "settings"]
+start = "/flow/settings/"
+goal = """Turn on two-factor sign-in and set the language to Deutsch. Save, then reload the page and check that both settings stuck."""
+max_steps = 14
+
+[check]
+kind = "server"
+expect = { settings = { saved = { two_factor = true, language = "de", digest = true }, loads_after_save = { "$gte" = 1 } } }

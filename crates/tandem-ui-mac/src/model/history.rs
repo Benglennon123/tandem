@@ -176,6 +176,7 @@ mod tests {
         tab.agent = Some(AgentTab {
             name: "Codex".into(),
             control: Control::Agent,
+            taken: false,
         });
         assert_eq!(visitor(&tab), Visitor::Agent("Codex".into()));
         tab.agent = Some(AgentTab {
@@ -183,6 +184,7 @@ mod tests {
             control: Control::AwaitingHuman {
                 reason: "captcha".into(),
             },
+            taken: false,
         });
         assert_eq!(visitor(&tab), Visitor::Human);
     }

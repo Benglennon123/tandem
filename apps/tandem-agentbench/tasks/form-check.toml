@@ -1,0 +1,9 @@
+id = "form-check"
+tags = ["forms", "checkbox"]
+start = "/forms/preferences.html"
+goal = """Set the email preferences to product releases and events only, sent weekly, then save."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { preferences = { topics = { "$unordered" = ["releases", "events"] }, frequency = "weekly" } } }

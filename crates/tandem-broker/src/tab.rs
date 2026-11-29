@@ -3,7 +3,8 @@
 use std::time::Instant;
 
 use serde::Serialize;
-use tandem_core::{AgentId, Control, EngineKind, SessionId, TabId};
+use tandem_core::action::Download;
+use tandem_core::{AgentId, Control, EngineKind, TabId};
 use url::Url;
 
 use crate::BrokerError;
@@ -12,10 +13,9 @@ use crate::BrokerError;
 #[derive(Debug, Clone)]
 pub(crate) struct TabEntry {
     pub(crate) owner: AgentId,
-    pub(crate) session: SessionId,
     pub(crate) engine: EngineKind,
     pub(crate) control: Control,
-    /// Last URL the tab loaded or was asked to load. Escalation reloads it.
+    /// Last URL the tab loaded or was asked to load.
     pub(crate) url: Option<Url>,
     /// Prompts on the page waiting for the human, such as a JavaScript dialog.
     pub(crate) page_holds: u32,
@@ -23,19 +23,30 @@ pub(crate) struct TabEntry {
     pub(crate) paused_by_page: bool,
     /// The owner's last tool call on this tab, and when it began.
     pub(crate) last_call: Option<(String, Instant)>,
+    /// The tab whose page opened this one, such as a popup's.
+    pub(crate) opener: Option<TabId>,
+    /// Tabs this page opened that no action result has named yet.
+    pub(crate) new_tabs: Vec<TabId>,
+    /// Downloads this page started that no action result has named yet.
+    pub(crate) downloads: Vec<Download>,
+    /// The agent took this tab from the human. Letting go gives it back, never closes it.
+    pub(crate) taken: bool,
 }
 
 impl TabEntry {
-    pub(crate) fn new(owner: AgentId, session: SessionId, engine: EngineKind) -> Self {
+    pub(crate) fn new(owner: AgentId, engine: EngineKind) -> Self {
         Self {
             owner,
-            session,
             engine,
             control: Control::Agent,
             url: None,
             page_holds: 0,
             paused_by_page: false,
             last_call: None,
+            opener: None,
+            new_tabs: Vec::new(),
+            downloads: Vec::new(),
+            taken: false,
         }
     }
 
@@ -65,6 +76,8 @@ impl TabEntry {
             engine: self.engine,
             control: self.control.clone(),
             url: self.url.clone(),
+            opener: self.opener,
+            taken: self.taken,
         }
     }
 }
@@ -82,4 +95,10 @@ pub struct TabInfo {
     pub control: Control,
     /// Last URL the tab loaded or was asked to load, if any.
     pub url: Option<Url>,
+    /// The tab whose page opened this one, such as a popup's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opener: Option<TabId>,
+    /// The tab is the human's, taken with `take_tab`. `release_tab` gives it back.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub taken: bool,
 }

@@ -1,0 +1,10 @@
+id = "ui-distractor"
+tags = ["ui", "overlay", "distractor"]
+start = "/ui/article.html"
+goal = """Rate this recipe 4 stars."""
+max_steps = 10
+source = "WebGames"
+
+[check]
+kind = "server"
+expect = { ui = { rating = 4, distractor = { claimed = { "$absent" = true } } } }

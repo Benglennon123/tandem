@@ -1,0 +1,9 @@
+id = "spa-route"
+tags = ["spa", "routing"]
+start = "/spa/app/"
+goal = """In Orbitdesk, open the Orion project and show its members."""
+max_steps = 10
+
+[check]
+kind = "url"
+path = "/spa/app/projects/orion/members"

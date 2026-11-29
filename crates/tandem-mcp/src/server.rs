@@ -10,7 +10,7 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::{AgentId, EngineKind, TabId};
+use tandem_core::{Action, AgentId, EngineKind, HistoryStep, SnapshotOptions, TabId};
 
 /// Arguments that name a tab.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -19,21 +19,51 @@ pub struct TabArgs {
     pub tab: TabId,
 }
 
-/// Arguments for `open_tab`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct OpenTabArgs {
-    /// Engine to open the tab in. Defaults to the light engine.
-    #[serde(default)]
-    pub engine: Option<EngineKind>,
-}
-
 /// Arguments for `navigate`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct NavigateArgs {
     /// Tab ID.
     pub tab: TabId,
-    /// Absolute URL to load.
-    pub url: String,
+    /// URL to load. One with no scheme gets `https://`. One that starts with `/`, `?` or
+    /// `./` is relative to the tab's page.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Instead of a URL: `back`, `forward` or `reload`.
+    #[serde(default)]
+    pub to: Option<HistoryStep>,
+}
+
+impl NavigateArgs {
+    /// The action these arguments ask for, with a relative URL read against `base`,
+    /// the tab's page. Exactly one of `url` and `to` must be set.
+    pub(crate) fn action(&self, base: Option<&url::Url>) -> Result<Action, String> {
+        let resolved = self
+            .url
+            .as_deref()
+            .zip(base)
+            .and_then(|(url, base)| tandem_recipes::site::resolve(base.as_str(), url));
+        let url = resolved.as_deref().or(self.url.as_deref());
+        tandem_core::nav::action(url, self.to).map_err(|e| e.to_string())
+    }
+}
+
+/// The page `agent`'s tab is on, for reading relative URLs.
+pub(crate) fn page_url(broker: &Broker, agent: AgentId, tab: TabId) -> Option<url::Url> {
+    broker
+        .tabs(agent)
+        .into_iter()
+        .find(|t| t.id == tab)
+        .and_then(|t| t.url)
+}
+
+/// Arguments for `snapshot`.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SnapshotArgs {
+    /// Tab ID.
+    pub tab: TabId,
+    /// What to read: the snapshot options.
+    #[serde(flatten)]
+    pub options: SnapshotOptions,
 }
 
 /// Arguments for `request_human`.
@@ -43,26 +73,6 @@ pub struct RequestHumanArgs {
     pub tab: TabId,
     /// What the human needs to do, for example "solve the CAPTCHA".
     pub reason: String,
-}
-
-/// Arguments for `click`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct ClickArgs {
-    /// Tab ID.
-    pub tab: TabId,
-    /// `node_ref` of the node to click, from the latest `snapshot` of this tab.
-    pub node_ref: u64,
-}
-
-/// Arguments for `type_text`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct TypeTextArgs {
-    /// Tab ID.
-    pub tab: TabId,
-    /// `node_ref` of the field to type into, from the latest `snapshot` of this tab.
-    pub node_ref: u64,
-    /// Text to enter.
-    pub text: String,
 }
 
 /// MCP handler for one agent connection.
@@ -79,19 +89,26 @@ pub struct TandemServer {
 
 /// The broker's error for the agent. `data.kind` carries [`BrokerError::code`], so
 /// the agent and telemetry can tell kinds apart without reading the message.
-fn to_mcp(e: BrokerError) -> McpError {
+pub(crate) fn to_mcp(e: BrokerError) -> McpError {
     let data = Some(serde_json::json!({ "kind": e.code() }));
     match e {
-        BrokerError::UnknownTab(_) | BrokerError::NotOwner { .. } | BrokerError::NoBackend(_) => {
-            McpError::invalid_params(e.to_string(), data)
-        }
+        BrokerError::UnknownTab(_)
+        | BrokerError::NotOwner { .. }
+        | BrokerError::NoBackend(_)
+        | BrokerError::UnknownDownload(_)
+        | BrokerError::NotText { .. }
+        | BrokerError::Upload(_)
+        | BrokerError::HumansTab(_)
+        | BrokerError::NotTaken(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
-        | BrokerError::CannotEscalate { .. }
-        | BrokerError::Engine(_) => McpError::internal_error(e.to_string(), data),
+        | BrokerError::Engine(_)
+        | BrokerError::DownloadPending(_)
+        | BrokerError::DownloadFailed(_)
+        | BrokerError::DownloadIo { .. } => McpError::internal_error(e.to_string(), data),
     }
 }
 
-fn json_result(value: &impl serde::Serialize) -> Result<CallToolResult, McpError> {
+pub(crate) fn json_result(value: &impl serde::Serialize) -> Result<CallToolResult, McpError> {
     let text =
         serde_json::to_string(value).map_err(|e| McpError::internal_error(e.to_string(), None))?;
     Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
@@ -102,9 +119,19 @@ impl TandemServer {
     /// Creates a handler for a new agent.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
-        let tool_router = Self::tool_router();
+        let tool_router = Self::tool_router()
+            + Self::tabs_router()
+            + Self::pointer_router()
+            + Self::forms_router()
+            + Self::see_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
+        #[cfg(feature = "code-mode")]
+        let tool_router = if broker.recipes().is_some() {
+            tool_router + Self::recipes_router()
+        } else {
+            tool_router
+        };
         Self {
             broker,
             agent: AgentId::new(),
@@ -115,7 +142,6 @@ impl TandemServer {
     }
 
     /// The broker this connection drives.
-    #[cfg(feature = "code-mode")]
     pub(crate) fn broker(&self) -> &Broker {
         &self.broker
     }
@@ -126,24 +152,29 @@ impl TandemServer {
         self.agent
     }
 
+    /// Runs an action as this agent and returns its result as JSON.
+    pub(crate) async fn act(&self, tab: TabId, action: Action) -> Result<CallToolResult, McpError> {
+        let result = self
+            .broker
+            .act(self.agent, tab, action)
+            .await
+            .map_err(to_mcp)?;
+        json_result(&result)
+    }
+
     #[tool(description = "Open a new tab in your workspace. Returns its tab ID.")]
-    async fn open_tab(
-        &self,
-        Parameters(args): Parameters<OpenTabArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let engine = args.engine.unwrap_or(EngineKind::Lite);
+    async fn open_tab(&self) -> Result<CallToolResult, McpError> {
         let tab = self
             .broker
-            .open_tab(self.agent, engine)
+            .open_tab(self.agent, EngineKind::Cef)
             .await
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "tab": tab }))
     }
 
     #[tool(
-        description = "List the tabs in your workspace. Each tab has its ID, engine \
-                       (`lite` is headless, `cef` is a visible Chromium tab), its last URL, and \
-                       `control`. You may act on a tab only when `control.state` is `agent`. \
+        description = "List the tabs in your workspace. Each tab has its ID, engine, its \
+                       last URL, `opener` for a tab a page opened, and `control`. You may act on a tab only when `control.state` is `agent`. \
                        `awaiting_human` means you asked for help and are waiting. `human` means \
                        the human took over and you must wait for them to hand back."
     )]
@@ -152,37 +183,38 @@ impl TandemServer {
     }
 
     #[tool(
-        description = "Load a URL in a tab. If the light engine cannot load it, call \
-                       `escalate` and the tab reloads this URL in a visible Chromium tab."
+        description = "Load a URL in a tab, or go `to` back, forward or reload, and wait \
+                       for the page to settle. Returns the page's url and title."
     )]
     async fn navigate(
         &self,
         Parameters(args): Parameters<NavigateArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let url = url::Url::parse(&args.url)
-            .map_err(|e| McpError::invalid_params(format!("bad url: {e}"), None))?;
-        self.broker
-            .navigate(self.agent, args.tab, url)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true }))
+        let base = page_url(&self.broker, self.agent, args.tab);
+        let action = args
+            .action(base.as_ref())
+            .map_err(|e| McpError::invalid_params(e, None))?;
+        self.act(args.tab, action).await
     }
 
     #[tool(
-        description = "Return the accessibility tree of a tab. Each node has a `node_ref` \
-                       to pass to `click` and `type_text`. Take a fresh snapshot after the \
-                       page changes, since old refs may no longer exist."
+        description = "Read a tab as compact text, one line per node. Nodes you can act on \
+                       carry a `ref` to pass to other tools. `mode` is `interactive` (the \
+                       default) or `full`. `ref` reads one subtree, `query` keeps matching \
+                       nodes, `max_bytes` caps the text (24 KB by default)."
     )]
     async fn snapshot(
         &self,
-        Parameters(args): Parameters<TabArgs>,
+        Parameters(args): Parameters<SnapshotArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let tree = self
+        let snapshot = self
             .broker
-            .snapshot(self.agent, args.tab)
+            .snapshot(self.agent, args.tab, args.options)
             .await
             .map_err(to_mcp)?;
-        json_result(&tree)
+        Ok(CallToolResult::success(vec![ContentBlock::text(
+            snapshot.text,
+        )]))
     }
 
     #[tool(
@@ -200,42 +232,6 @@ impl TandemServer {
     }
 
     #[tool(
-        description = "Click a node in a tab, by the `node_ref` from `snapshot`. If the light \
-                       engine cannot click, the tab moves to a visible Chromium tab (same tab \
-                       ID and cookies, the page reloads) and the click is retried once there. \
-                       Returns the engine that performed it. Fails while the tab is paused \
-                       for the human."
-    )]
-    async fn click(
-        &self,
-        Parameters(args): Parameters<ClickArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let engine = self
-            .broker
-            .click(self.agent, args.tab, args.node_ref)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": engine }))
-    }
-
-    #[tool(
-        description = "Type text into a node in a tab, by the `node_ref` from `snapshot`. \
-                       Escalates and retries once like `click`. Returns the engine that \
-                       performed it. Fails while the tab is paused for the human."
-    )]
-    async fn type_text(
-        &self,
-        Parameters(args): Parameters<TypeTextArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let engine = self
-            .broker
-            .type_text(self.agent, args.tab, args.node_ref, args.text)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": engine }))
-    }
-
-    #[tool(
         description = "Take control back after `request_human`, once the human has finished \
                        or you no longer need help. Only works on a tab waiting on your own \
                        request. If the human took over the tab themselves, it stays paused \
@@ -249,24 +245,6 @@ impl TandemServer {
             .agent_hand_back(self.agent, args.tab)
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "ok": true }))
-    }
-
-    #[tool(
-        description = "Move a tab from the light engine to a visible Chromium tab. Keeps the \
-                       tab ID and cookies and reloads the last URL. In-page state such as \
-                       unsaved form input is lost. Use it when a page does not work in the \
-                       light engine. `click` and `type_text` do this on their own. Does \
-                       nothing if the tab is already in Chromium."
-    )]
-    async fn escalate(
-        &self,
-        Parameters(args): Parameters<TabArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        self.broker
-            .escalate(self.agent, args.tab, EngineKind::Cef)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": EngineKind::Cef }))
     }
 }
 
@@ -319,7 +297,7 @@ impl ServerHandler for TandemServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(instructions(self.broker.recipes().is_some()))
     }
 }
 
@@ -370,17 +348,42 @@ macro_rules! code_mode_hint {
 
 /// What the server tells agents. Builds with `execute` mention it.
 const INSTRUCTIONS: &str = concat!(
-    "tandem is a browser shared with a human. Open a tab, navigate, read the \
-     accessibility tree with snapshot, then click and type_text by node_ref. Pages \
-     the light engine cannot handle move to a visible Chromium tab on their own, or \
-     call escalate. Call request_human when blocked by a login, CAPTCHA or 2FA, and \
-     hand_back once the human is done. Check list_tabs for who has control.",
+    "tandem is a browser shared with a human. Open a tab, navigate, read it with \
+     snapshot, then click, type_text, fill_form, press_key and the other tools by ref. Each action \
+     returns what changed, so take a new snapshot only when you need more. Call \
+     request_human when blocked by a login, CAPTCHA or 2FA, and \
+     hand_back once the human is done. Check list_tabs for who has control. To work in \
+     a tab the human already has open, find it with list_human_tabs, take_tab it, and \
+     release_tab when done.",
     code_mode_hint!(),
 );
+
+/// What a build with recipes on adds to the instructions.
+const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \
+     site and run_recipe one that fits, which costs one call. After a task that worked \
+     in one execute call, keep it with save_recipe so it can run again without you.";
+
+/// The instructions, with recipes when they are on and code mode is built.
+fn instructions(recipes: bool) -> String {
+    let mut out = INSTRUCTIONS.to_owned();
+    if recipes && cfg!(feature = "code-mode") {
+        out.push_str(RECIPES_HINT);
+    }
+    out
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instructions_mention_recipes_only_when_on() {
+        assert!(!instructions(false).contains("recipe"));
+        assert_eq!(
+            instructions(true).contains("list_recipes"),
+            cfg!(feature = "code-mode")
+        );
+    }
 
     #[test]
     fn instructions_mention_execute_only_when_it_exists() {
@@ -404,6 +407,33 @@ mod tests {
         assert_eq!(
             error_kind(&McpError::invalid_params("bad", None)),
             "invalid_params"
+        );
+    }
+
+    #[test]
+    fn a_relative_url_is_read_against_the_page() {
+        let args = |url: &str| NavigateArgs {
+            tab: TabId::new(),
+            url: Some(url.to_owned()),
+            to: None,
+        };
+        let page = url::Url::parse("http://127.0.0.1:9/r/x/shop/search?category=mugs").unwrap();
+        let nav = |url: &str| {
+            Ok(Action::Navigate {
+                url: url::Url::parse(url).unwrap(),
+            })
+        };
+        assert_eq!(
+            args("/r/x/shop/item/mug-258").action(Some(&page)),
+            nav("http://127.0.0.1:9/r/x/shop/item/mug-258")
+        );
+        assert_eq!(
+            args("?category=mugs&page=2").action(Some(&page)),
+            nav("http://127.0.0.1:9/r/x/shop/search?category=mugs&page=2")
+        );
+        assert_eq!(
+            args("example.com/a").action(Some(&page)),
+            nav("https://example.com/a")
         );
     }
 

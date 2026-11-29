@@ -1,0 +1,10 @@
+id = "spa-mail"
+tags = ["spa", "clone"]
+start = "/spa/mail/"
+goal = """In Postbox, find the email from Priya Raman about the deposit for the venue. Reply with exactly "Confirmed, paying Friday." and then archive that email."""
+max_steps = 25
+source = "REAL"
+
+[check]
+kind = "server"
+expect = { mail = { replies = { "$len" = 1, "$contains" = { id = "m3", body = { "$contains" = "confirmed, paying friday" } } }, archived = { "$unordered" = ["m3"] } } }

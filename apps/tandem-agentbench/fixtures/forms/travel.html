@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find flights | Skylark</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.combo { position: relative; display: inline-block; }
+.combo ul { position: absolute; left: 0; right: 0; top: 36px; margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid #c6ccd2; border-radius: 4px; z-index: 5; }
+.combo li { padding: 6px 10px; cursor: pointer; }
+.combo li[aria-selected=true] { background: #e8f0fe; }
+.combo li small { color: #6b7280; margin-left: 6px; }
+</style></head>
+<body><header class="bar"><span class="brand">Skylark</span><a href="#">Flights</a><a href="#">Hotels</a></header>
+<main class="wrap"><h1>Find flights</h1>
+<form id="search" action="{{BASE}}/__submit/travel" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label>From</label><input name="origin" value="Boston (BOS)" readonly>
+<label id="to-label" for="to">To</label>
+<div class="combo">
+  <input id="to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list" aria-labelledby="to-label" autocomplete="off" placeholder="City or airport">
+  <ul id="to-list" role="listbox" class="hidden" aria-labelledby="to-label"></ul>
+</div>
+<input type="hidden" name="destination" id="destination">
+<p id="to-error" class="error"></p>
+<label for="when">Depart</label><select id="when" name="month"><option>February</option><option>March</option><option>April</option></select>
+<p><button type="submit">Search flights</button></p>
+</form></main>
+<script>
+(function () {
+  var places = [
+    ['Portland, Oregon', 'PDX'], ['Portland, Maine', 'PWM'], ['Porto, Portugal', 'OPO'], ['Port of Spain, Trinidad', 'POS'],
+    ['Port Elizabeth, South Africa', 'PLZ'], ['Portsmouth, New Hampshire', 'PSM'], ['Port Angeles, Washington', 'CLM'],
+    ['Port Moresby, Papua New Guinea', 'POM'], ['Port Louis, Mauritius', 'MRU'], ['Port Hedland, Australia', 'PHE'],
+    ['Lisbon, Portugal', 'LIS'], ['London Heathrow', 'LHR'], ['London Gatwick', 'LGW'], ['Los Angeles', 'LAX'],
+    ['Paris Charles de Gaulle', 'CDG'], ['Phoenix', 'PHX'], ['Philadelphia', 'PHL'], ['Pittsburgh', 'PIT'],
+    ['Providence', 'PVD'], ['Seattle', 'SEA'], ['San Francisco', 'SFO'], ['Denver', 'DEN'], ['Chicago O\'Hare', 'ORD'],
+    ['Bangor, Maine', 'BGR'], ['Augusta, Maine', 'AUG'], ['Burlington, Vermont', 'BTV'], ['Albany', 'ALB']
+  ];
+  var input = document.getElementById('to');
+  var list = document.getElementById('to-list');
+  var hidden = document.getElementById('destination');
+  var active = -1;
+  var shown = [];
+  function close() { list.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); active = -1; }
+  function choose(place) { input.value = place[0] + ' (' + place[1] + ')'; hidden.value = place[1]; close(); }
+  function render() {
+    var q = input.value.trim().toLowerCase();
+    hidden.value = '';
+    shown = q.length < 2 ? [] : places.filter(function (p) {
+      return p[0].toLowerCase().indexOf(q) !== -1 || p[1].toLowerCase() === q;
+    }).slice(0, 6);
+    list.innerHTML = '';
+    shown.forEach(function (p, i) {
+      var li = document.createElement('li');
+      li.id = 'opt-' + i;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === active));
+      li.innerHTML = p[0] + '<small>' + p[1] + '</small>';
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(p); });
+      li.addEventListener('click', function () { choose(p); });
+      list.appendChild(li);
+    });
+    var open = shown.length > 0;
+    list.classList.toggle('hidden', !open);
+    input.setAttribute('aria-expanded', String(open));
+    if (active >= 0) input.setAttribute('aria-activedescendant', 'opt-' + active); else input.removeAttribute('aria-activedescendant');
+  }
+  input.addEventListener('input', function () { active = -1; render(); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' && shown.length) { active = Math.min(active + 1, shown.length - 1); render(); e.preventDefault(); }
+    if (e.key === 'ArrowUp' && shown.length) { active = Math.max(active - 1, 0); render(); e.preventDefault(); }
+    if (e.key === 'Enter' && active >= 0) { choose(shown[active]); e.preventDefault(); }
+    if (e.key === 'Escape') close();
+  });
+  input.addEventListener('blur', function () { setTimeout(close, 150); });
+  document.getElementById('search').addEventListener('submit', function (e) {
+    if (!hidden.value) {
+      e.preventDefault();
+      document.getElementById('to-error').textContent = 'Choose a destination from the list.';
+    }
+  });
+})();
+</script></body></html>

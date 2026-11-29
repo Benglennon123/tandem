@@ -1,0 +1,9 @@
+id = "nav-pagination"
+tags = ["nav", "pagination"]
+start = "/shop/search?category=mugs"
+goal = """Browse the mugs, page by page, and open the product page for the Lagoon mug. Do not use the search box."""
+max_steps = 15
+
+[check]
+kind = "server"
+expect = { shop = { opened = "mug-258", searches = { "$excludes" = { q = { "$exists" = true } } } } }

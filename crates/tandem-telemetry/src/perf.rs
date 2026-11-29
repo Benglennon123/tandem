@@ -57,7 +57,7 @@ impl SampleReason {
 pub struct MemoryMb {
     /// Every process together.
     pub total: u64,
-    /// The browser process: chrome, broker and light engine.
+    /// The browser process: chrome and broker.
     pub browser: u64,
     /// Every Chromium renderer together.
     pub renderer: u64,

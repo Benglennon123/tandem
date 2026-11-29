@@ -3,10 +3,15 @@
 //! `api.js` turns each method into an op name and a list of arguments. [`dispatch`] reads
 //! them and calls the broker as the agent, with the same checks as the tools.
 
+use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
-use tandem_core::{AgentId, EngineKind, TabId};
+use tandem_core::wait::WaitFor;
+use tandem_core::{
+    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    SnapshotOptions, TabId,
+};
 
 /// Every op `api.js` sends.
 pub const OPS: &[&str] = &[
@@ -14,25 +19,161 @@ pub const OPS: &[&str] = &[
     "listTabs",
     "navigate",
     "snapshot",
+    "locate",
     "click",
+    "hover",
+    "drag",
+    "scroll",
     "typeText",
+    "pressKey",
+    "fillForm",
+    "selectOption",
+    "uploadFile",
     "requestHuman",
     "handBack",
-    "escalate",
+    "waitFor",
+    "closeTab",
+    "listHumanTabs",
+    "takeTab",
+    "releaseTab",
+    "readDownload",
+    "handleDialog",
+    "screenshot",
 ];
 
-/// Options for `openTab`.
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OpenTabOptions {
-    #[serde(default)]
-    engine: Option<EngineKind>,
-}
-
-/// Reads argument `i` of `op` as a `T`.
+/// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
 fn arg<T: DeserializeOwned>(op: &str, args: &[Value], i: usize, what: &str) -> Result<T, String> {
     let value = args.get(i).cloned().unwrap_or(Value::Null);
     serde_json::from_value(value).map_err(|e| format!("{op}: bad {what}: {e}"))
+}
+
+/// Reads argument `i` as an options object, `{}` when it is missing.
+fn options(args: &[Value], i: usize) -> Value {
+    match args.get(i) {
+        Some(Value::Object(map)) => Value::Object(map.clone()),
+        _ => json!({}),
+    }
+}
+
+/// Builds an action of `kind` from named fields plus the options object at `i`.
+fn action(op: &str, kind: &str, fields: Value, args: &[Value], i: usize) -> Result<Action, String> {
+    let mut all = options(args, i);
+    if let (Value::Object(all), Value::Object(fields)) = (&mut all, fields) {
+        all.extend(fields);
+        all.insert("kind".to_owned(), json!(kind));
+    }
+    serde_json::from_value(all).map_err(|e| format!("{op}: bad arguments: {e}"))
+}
+
+/// One value or a list of them, as a list. `selectOption(tab, ref, "Red")` and
+/// `selectOption(tab, ref, ["Red"])` mean the same.
+fn list(value: Option<&Value>) -> Value {
+    match value {
+        Some(Value::Array(items)) => Value::Array(items.clone()),
+        Some(Value::Null) | None => json!([]),
+        Some(one) => json!([one]),
+    }
+}
+
+/// The point in `click(tab, { x, y })`, rounded to whole CSS pixels.
+fn point(target: &Value) -> Option<Value> {
+    let at = |key: &str| {
+        let v = target.get(key)?.as_f64()?;
+        (v.is_finite() && v >= 0.0).then(|| json!(v.round() as u32))
+    };
+    Some(json!({ "x": at("x")?, "y": at("y")? }))
+}
+
+/// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
+fn navigation(op: &str, target: &Value) -> Result<Action, String> {
+    let (url, to) = match target {
+        Value::String(url) => (Some(url.as_str()), None),
+        Value::Object(map) => {
+            let to = map
+                .get("to")
+                .map(|to| serde_json::from_value::<HistoryStep>(to.clone()))
+                .transpose()
+                .map_err(|_| format!("{op}: bad to: expected back, forward or reload"))?;
+            (map.get("url").and_then(Value::as_str), to)
+        }
+        _ => return Err(format!("{op}: bad target: expected a URL or {{ to }}")),
+    };
+    tandem_core::nav::action(url, to).map_err(|e| format!("{op}: {e}"))
+}
+
+/// The action `waitFor(tab, condition)` asks for.
+fn wait(op: &str, condition: Value) -> Result<Action, String> {
+    #[derive(serde::Deserialize)]
+    struct Condition {
+        text: Option<String>,
+        gone: Option<String>,
+        #[serde(rename = "ref")]
+        target: Option<NodeRef>,
+        timeout_ms: Option<u32>,
+    }
+    let c: Condition =
+        serde_json::from_value(condition).map_err(|e| format!("{op}: bad condition: {e}"))?;
+    WaitFor::new(c.text, c.gone, c.target, c.timeout_ms)
+        .map(WaitFor::into_action)
+        .map_err(|e| format!("{op}: {e}"))
+}
+
+/// The navigate target, with a path such as `./page-2.html` resolved against the tab's
+/// page, so a script need not hold an ID it saw in a URL.
+fn relative(broker: &Broker, agent: AgentId, args: &[Value]) -> Option<Value> {
+    let target = args.get(1)?;
+    let Value::String(path) = target else {
+        return Some(target.clone());
+    };
+    let tab = serde_json::from_value::<TabId>(args.first()?.clone()).ok();
+    let base = tab.and_then(|tab| crate::server::page_url(broker, agent, tab));
+    let resolved = base.and_then(|base| tandem_recipes::site::resolve(base.as_str(), path));
+    Some(resolved.map_or_else(|| target.clone(), Value::String))
+}
+
+/// `locate(tab, locator)`: the one node with that role, name and context, from the
+/// tab's outline. Reads the interactive outline first and the full one if that finds
+/// nothing. `seen` is the line the proving run matched, for the message on a miss.
+///
+/// # Errors
+/// The message a script sees: bad arguments, a broker error, or the miss with what is
+/// on the page now.
+pub async fn locate(
+    broker: &Broker,
+    agent: AgentId,
+    args: &[Value],
+    seen: Option<&str>,
+) -> Result<Value, String> {
+    let op = "locate";
+    let tab = arg::<TabId>(op, args, 0, "tab")?;
+    let locator = arg::<tandem_recipes::Locator>(op, args, 1, "locator")?;
+    locator.check().map_err(|e| format!("{op}: {e}"))?;
+    let mut miss = None;
+    for mode in [SnapshotMode::Interactive, SnapshotMode::Full] {
+        let options = SnapshotOptions {
+            mode,
+            ..SnapshotOptions::default()
+        };
+        let snapshot = broker
+            .snapshot(agent, tab, options)
+            .await
+            .map_err(|e| format!("{op}: {e}"))?;
+        match tandem_recipes::locate(&snapshot.nodes, &locator) {
+            Ok(found) => {
+                let mut node = json!(found.node);
+                node["line"] = json!(found.line);
+                return Ok(node);
+            }
+            // Several matches will not get fewer in the full outline.
+            Err(m @ tandem_recipes::Miss::Ambiguous { .. }) => {
+                miss = Some(m);
+                break;
+            }
+            Err(m) => miss = Some(m),
+        }
+    }
+    let message = miss.map_or_else(String::new, |m| m.message(&locator, seen));
+    Err(format!("{op}: {message}"))
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -44,37 +185,90 @@ pub async fn dispatch(
     args: &[Value],
 ) -> Result<Value, String> {
     let tab = || arg::<TabId>(op, args, 0, "tab");
-    let node = || arg::<u64>(op, args, 1, "node ref");
+    let node = || arg::<String>(op, args, 1, "ref");
     let err = |e: tandem_broker::BrokerError| format!("{op}: {e}");
+    let act = |action: Action| async move {
+        let tab = tab()?;
+        let result = broker.act(agent, tab, action).await.map_err(err)?;
+        Ok(json!(result))
+    };
     match op {
         "openTab" => {
-            let options = match args.first() {
-                None | Some(Value::Null) => OpenTabOptions::default(),
-                Some(_) => arg::<OpenTabOptions>(op, args, 0, "options")?,
-            };
-            let engine = options.engine.unwrap_or(EngineKind::Lite);
-            let tab = broker.open_tab(agent, engine).await.map_err(err)?;
+            let tab = broker.open_tab(agent, EngineKind::Cef).await.map_err(err)?;
             Ok(json!(tab))
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
         "navigate" => {
-            let url = arg::<String>(op, args, 1, "url")?;
-            let url = url::Url::parse(&url).map_err(|e| format!("{op}: bad url: {e}"))?;
-            broker.navigate(agent, tab()?, url).await.map_err(err)?;
-            Ok(Value::Null)
+            let target = relative(broker, agent, args);
+            act(navigation(op, target.as_ref().unwrap_or(&Value::Null))?).await
         }
-        "snapshot" => Ok(json!(broker.snapshot(agent, tab()?).await.map_err(err)?)),
-        "click" => {
-            let engine = broker.click(agent, tab()?, node()?).await.map_err(err)?;
-            Ok(json!(engine))
+        "locate" => locate(broker, agent, args, None).await,
+        "snapshot" => {
+            let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
+                .map_err(|e| format!("{op}: bad options: {e}"))?;
+            let snapshot = broker.snapshot(agent, tab()?, options).await.map_err(err)?;
+            Ok(json!({
+                "nodes": snapshot.nodes,
+                "text": snapshot.text,
+                "truncated": snapshot.truncated,
+            }))
         }
-        "typeText" => {
-            let text = arg::<String>(op, args, 2, "text")?;
-            let engine = broker
-                .type_text(agent, tab()?, node()?, text)
+        "click" => match args.get(1).filter(|a| a.is_object()) {
+            Some(target) => {
+                let at = point(target).ok_or_else(|| format!("{op}: bad point: give x and y"))?;
+                act(action(op, "click_at", at, args, 2)?).await
+            }
+            None => act(action(op, "click", json!({ "ref": node()? }), args, 2)?).await,
+        },
+        "handleDialog" => {
+            let accept = arg::<bool>(op, args, 1, "accept")?;
+            let text = arg::<Option<String>>(op, args, 2, "text")?;
+            act(Action::HandleDialog { accept, text }).await
+        }
+        "screenshot" => {
+            let options = serde_json::from_value::<ScreenshotOptions>(options(args, 1))
+                .map_err(|e| format!("{op}: bad options: {e}"))?;
+            let shot = broker
+                .screenshot(agent, tab()?, options)
                 .await
                 .map_err(err)?;
-            Ok(json!(engine))
+            Ok(json!({
+                "mime": shot.mime,
+                "base64": base64::engine::general_purpose::STANDARD.encode(&shot.bytes),
+                "width": shot.width,
+                "height": shot.height,
+                "hint": shot.map.hint(),
+                "cut": shot.cut,
+            }))
+        }
+        "hover" => act(action(op, "hover", json!({ "ref": node()? }), args, 2)?).await,
+        "drag" => {
+            let to = arg::<String>(op, args, 2, "to")?;
+            let fields = json!({ "from": node()?, "to": to });
+            act(action(op, "drag", fields, args, 3)?).await
+        }
+        "scroll" => act(action(op, "scroll", json!({}), args, 1)?).await,
+        "typeText" => {
+            let text = arg::<String>(op, args, 2, "text")?;
+            let fields = json!({ "ref": node()?, "text": text });
+            act(action(op, "type", fields, args, 3)?).await
+        }
+        "pressKey" => {
+            let key = arg::<String>(op, args, 1, "key")?;
+            act(action(op, "press_key", json!({ "key": key }), args, 2)?).await
+        }
+        "fillForm" => {
+            let fields = args.get(1).cloned().unwrap_or(Value::Null);
+            act(action(op, "fill", json!({ "fields": fields }), args, 2)?).await
+        }
+        "selectOption" => {
+            let values = list(args.get(2));
+            let fields = json!({ "ref": node()?, "values": values });
+            act(action(op, "select", fields, args, 3)?).await
+        }
+        "uploadFile" => {
+            let fields = json!({ "ref": node()?, "paths": list(args.get(2)) });
+            act(action(op, "upload", fields, args, 3)?).await
         }
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
@@ -85,12 +279,23 @@ pub async fn dispatch(
             broker.agent_hand_back(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
         }
-        "escalate" => {
-            broker
-                .escalate(agent, tab()?, EngineKind::Cef)
-                .await
-                .map_err(err)?;
-            Ok(json!(EngineKind::Cef))
+        "waitFor" => act(wait(op, options(args, 1))?).await,
+        "closeTab" => {
+            broker.close_tab(agent, tab()?).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "listHumanTabs" => Ok(json!(broker.human_tabs().await)),
+        "takeTab" => {
+            broker.take_tab(agent, tab()?).await.map_err(err)?;
+            Ok(Value::Null)
+        }
+        "releaseTab" => {
+            broker.release_tab(agent, tab()?).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "readDownload" => {
+            let id = arg::<String>(op, args, 0, "id")?;
+            Ok(json!(broker.read_download(agent, &id).await.map_err(err)?))
         }
         other => Err(format!("unknown op `{other}`")),
     }
@@ -99,14 +304,6 @@ pub async fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use tandem_engine_lite::LiteEngine;
-    use tandem_session::SessionStore;
-
-    fn broker() -> Broker {
-        let sessions = Arc::new(SessionStore::new());
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions)))
-    }
 
     #[test]
     fn every_op_is_bound_and_declared() {
@@ -124,42 +321,52 @@ mod tests {
         assert_eq!(bindings.matches("call('").count(), OPS.len());
     }
 
-    #[tokio::test]
-    async fn ops_drive_the_broker_as_the_agent() {
-        let broker = broker();
-        let agent = AgentId::new();
-        let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
-        let url = json!("data:text/html,<h1>Hi</h1><button>Go</button>");
-        dispatch(&broker, agent, "navigate", &[tab.clone(), url])
-            .await
-            .unwrap();
-        let tree = dispatch(&broker, agent, "snapshot", std::slice::from_ref(&tab))
-            .await
-            .unwrap();
-        assert_eq!(tree["root"]["role"], "document");
-        let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
-        assert_eq!(tabs[0]["id"], tab);
-
-        // Another agent cannot touch it.
-        let other = dispatch(&broker, AgentId::new(), "snapshot", &[tab])
-            .await
-            .unwrap_err();
-        assert!(other.starts_with("snapshot: "), "{other}");
-    }
-
-    #[tokio::test]
-    async fn bad_arguments_say_which_one() {
-        let broker = broker();
-        let agent = AgentId::new();
-        let err = dispatch(&broker, agent, "navigate", &[json!(5)])
-            .await
-            .unwrap_err();
-        assert!(err.starts_with("navigate: bad "), "{err}");
-        let err = dispatch(&broker, agent, "openTab", &[json!({ "engin": "cef" })])
-            .await
-            .unwrap_err();
-        assert!(err.contains("bad options"), "{err}");
-        let err = dispatch(&broker, agent, "nope", &[]).await.unwrap_err();
-        assert_eq!(err, "unknown op `nope`");
+    #[test]
+    fn actions_take_named_fields_and_options() {
+        let args = [json!("tab"), json!("e4"), json!({ "count": 2 })];
+        let click = action("click", "click", json!({ "ref": "e4" }), &args, 2).unwrap();
+        assert!(matches!(click, Action::Click { count: 2, .. }), "{click:?}");
+        let err = action("click", "click", json!({}), &[], 2).unwrap_err();
+        assert!(err.starts_with("click: bad arguments: "), "{err}");
+        let args = [json!("tab"), json!({ "to": "bottom", "ref": "e9" })];
+        let scroll = action("scroll", "scroll", json!({}), &args, 1).unwrap();
+        assert!(
+            matches!(scroll, Action::Scroll { pages: None, .. }),
+            "{scroll:?}"
+        );
+        assert!(action("scroll", "scroll", json!({}), &[json!("tab")], 1).is_err());
+        assert_eq!(
+            navigation("navigate", &json!({ "to": "back" })),
+            Ok(Action::Back)
+        );
+        assert!(navigation("navigate", &json!(5)).is_err());
+        let at = point(&json!({ "x": 10.6, "y": 4 })).unwrap();
+        let click = action("click", "click_at", at, &[], 2).unwrap();
+        assert!(
+            matches!(click, Action::ClickAt { x: 11, y: 4, .. }),
+            "{click:?}"
+        );
+        assert!(point(&json!({ "x": 1 })).is_none());
+        assert!(point(&json!({ "x": -1, "y": 1 })).is_none());
+        assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
+        assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
+        assert!(matches!(
+            wait("waitFor", json!({ "gone": "Loading", "timeout_ms": 800 })),
+            Ok(Action::Wait {
+                timeout_ms: 800,
+                ..
+            })
+        ));
+        let args = [json!("tab"), json!("e2"), json!("Red")];
+        let fields = json!({ "ref": "e2", "values": list(args.get(2)) });
+        let select = action("selectOption", "select", fields, &args, 3).unwrap();
+        assert!(matches!(&select, Action::Select { values, .. } if values == &["Red"]));
+        let fields = json!({ "fields": [{ "ref": "e1", "value": true }] });
+        let fill = action("fillForm", "fill", fields, &[], 2).unwrap();
+        assert!(matches!(&fill, Action::Fill { fields } if fields[0].value == "true"));
+        let press = action("pressKey", "press_key", json!({ "key": "Enter" }), &[], 2).unwrap();
+        assert!(matches!(press, Action::PressKey { target: None, .. }));
+        let err = wait("waitFor", json!({})).unwrap_err();
+        assert_eq!(err, "waitFor: pass text, gone or ref");
     }
 }

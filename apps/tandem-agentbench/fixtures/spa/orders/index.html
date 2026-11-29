@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders | Packwise</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>#viewport{height:440px;overflow-y:auto;border:1px solid #d0d7de;border-radius:6px;background:#fff;position:relative}#spacer{position:relative}.row{position:absolute;left:0;right:0;height:40px;display:grid;grid-template-columns:110px 1fr 100px 90px;align-items:center;padding:0 12px;border-bottom:1px solid #eef1f4}.row.flagged{background:#fff4e5}.head{display:grid;grid-template-columns:110px 1fr 100px 90px;padding:6px 12px;font-weight:600}</style></head>
+<body><header class="bar"><span class="brand">Packwise</span></header>
+<main class="wrap"><h1>All orders</h1><p class="muted">5,000 orders, oldest first. Scroll the list.</p>
+<div class="head" aria-hidden="true"><span>Order</span><span>Customer</span><span>Total</span><span></span></div>
+<div id="viewport" role="grid" aria-label="Orders" aria-rowcount="5000"><div id="spacer"></div></div></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var names = ['Avery', 'Blake', 'Casey', 'Devon', 'Emery', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kendall', 'Logan'];
+  var count = 5000, height = 40, flagged = {};
+  var viewport = document.getElementById('viewport'), spacer = document.getElementById('spacer');
+  spacer.style.height = count * height + 'px';
+  function order(i) {
+    return { id: 'A-' + (1000 + i), customer: names[(i * 7) % names.length] + ' ' + String.fromCharCode(65 + (i * 11) % 26) + '.', total: '$' + (20 + (i * 37) % 480) + '.00' };
+  }
+  function render() {
+    var first = Math.max(0, Math.floor(viewport.scrollTop / height) - 3);
+    var last = Math.min(count, first + Math.ceil(viewport.clientHeight / height) + 6);
+    spacer.innerHTML = '';
+    for (var i = first; i < last; i++) {
+      var o = order(i);
+      var row = document.createElement('div');
+      row.className = 'row' + (flagged[o.id] ? ' flagged' : '');
+      row.setAttribute('role', 'row'); row.setAttribute('aria-rowindex', String(i + 1));
+      row.style.top = i * height + 'px';
+      row.innerHTML = '<span role="gridcell">' + o.id + '</span><span role="gridcell">' + o.customer + '</span><span role="gridcell">' + o.total + '</span>';
+      var b = document.createElement('button'); b.className = 'secondary'; b.textContent = flagged[o.id] ? 'Flagged' : 'Flag';
+      b.setAttribute('aria-label', 'Flag order ' + o.id);
+      b.onclick = (function (id) { return function () { flagged[id] = true; bench.push('spa.virtual.flagged', id); render(); }; })(o.id);
+      var cell = document.createElement('span'); cell.setAttribute('role', 'gridcell'); cell.appendChild(b); row.appendChild(cell);
+      spacer.appendChild(row);
+    }
+  }
+  viewport.addEventListener('scroll', render);
+  render();
+})();
+</script></body></html>

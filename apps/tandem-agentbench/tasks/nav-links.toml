@@ -1,0 +1,9 @@
+id = "nav-links"
+tags = ["nav"]
+start = "/nav/"
+goal = """In the Lumen docs, open the guide that explains how to roll back a release."""
+max_steps = 10
+
+[check]
+kind = "url"
+path = "/nav/guides/deployment/rollbacks.html"

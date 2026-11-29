@@ -8,35 +8,55 @@
 //!   calls [`Broker::hand_back`].
 //! - **Takeover.** The shell calls [`Broker::human_takeover`] when the human clicks into an
 //!   agent tab. The agent is paused the same way.
-//! - **Escalation.** [`Broker::escalate`] moves a tab from the light engine to CEF. The
-//!   [`TabId`] and session stay the same. [`Broker::click`] and [`Broker::type_text`] do
-//!   this on their own when the light engine returns `Unsupported`, then retry once.
+//! - **One record of control.** Every change of who controls a tab, whoever made it,
+//!   goes to the [`ControlHook`], so the chrome always shows what the broker enforces.
+//! - **Taken tabs.** An agent may take one of the human's own tabs with
+//!   [`Broker::take_tab`]. Letting go, or disconnecting, gives it back. It is never closed.
 //! - **Page prompts.** When a page an agent drives opens a JavaScript dialog or a
 //!   permission prompt, the engine reports it through the tab's [`PageOwner`]. The tab
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
+//! - **Popups and downloads.** A page an agent tab opens becomes a tab of the same
+//!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
+//! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
+//!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
 mod calls;
 mod control;
+mod download_text;
+mod downloads;
 mod error;
 mod log;
 mod page_prompts;
+mod pages;
+mod recipes;
+mod screenshot;
 mod tab;
+mod taken;
+#[cfg(test)]
+mod test_engine;
+mod upload;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use tandem_core::{Action, AgentId, AxTree, EngineKind, SessionId, TabId};
-use tandem_engine::{EngineBackend, EngineError, Page};
+use tandem_core::{
+    Action, ActionResult, AgentId, EngineKind, LogEntry, SessionId, Snapshot, SnapshotOptions,
+    TabId,
+};
+use tandem_engine::{EngineBackend, OpenPage, Page};
 use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
+pub use control::ControlHook;
+pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
+pub use upload::{UploadPolicy, UploadRefused};
 
 use tab::TabEntry;
 
@@ -46,6 +66,8 @@ type PageHandle = Arc<AsyncMutex<Box<dyn Page>>>;
 struct State {
     tabs: HashMap<TabId, TabEntry>,
     pages: HashMap<TabId, PageHandle>,
+    downloads: downloads::Downloads,
+    on_control: Option<ControlHook>,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -56,6 +78,9 @@ pub struct Broker {
     sessions: Arc<SessionStore>,
     default_session: SessionId,
     log: ActionLog,
+    uploads: UploadPolicy,
+    recipes: Option<Arc<tandem_recipes::RecipeStore>>,
+    proven: Mutex<HashMap<AgentId, tandem_recipes::Proven>>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -78,7 +103,17 @@ impl Broker {
             sessions,
             default_session: SessionId::new(),
             log: ActionLog::default(),
+            uploads: UploadPolicy::default(),
+            recipes: None,
+            proven: Mutex::default(),
         }
+    }
+
+    /// Sets the folders `upload_file` may read from. None by default.
+    #[must_use]
+    pub fn with_uploads(mut self, uploads: UploadPolicy) -> Self {
+        self.uploads = uploads;
+        self
     }
 
     /// Registers an engine. A later backend of the same kind replaces an earlier one.
@@ -115,13 +150,21 @@ impl Broker {
             .backends
             .get(&engine)
             .ok_or(BrokerError::NoBackend(engine))?;
-        let mut page = backend.open_page(self.default_session).await?;
         let tab = TabId::new();
         // Register the tab first, so a prompt the page raises at once finds it.
-        self.state()
-            .tabs
-            .insert(tab, TabEntry::new(agent, self.default_session, engine));
-        page.set_owner(self.page_owner(agent, tab));
+        self.state().tabs.insert(tab, TabEntry::new(agent, engine));
+        let request = OpenPage {
+            tab,
+            session: self.default_session,
+            owner: self.page_owner(agent, tab),
+        };
+        let page = match backend.open_page(request).await {
+            Ok(page) => page,
+            Err(error) => {
+                self.state().tabs.remove(&tab);
+                return Err(error.into());
+            }
+        };
         self.state()
             .pages
             .insert(tab, Arc::new(AsyncMutex::new(page)));
@@ -162,13 +205,13 @@ impl Broker {
         entry.authorize(agent, tab)
     }
 
-    /// Authorizes and logs an action. Call before dispatching it to the engine.
+    /// Authorizes and logs an entry. Call before handing work to the engine.
     ///
     /// # Errors
     /// Same as [`Broker::authorize`].
-    pub fn record(&self, agent: AgentId, tab: TabId, action: Action) -> Result<(), BrokerError> {
+    pub fn record(&self, agent: AgentId, tab: TabId, entry: LogEntry) -> Result<(), BrokerError> {
         self.authorize(agent, tab)?;
-        self.log.append(agent, tab, action);
+        self.log.append(agent, tab, entry);
         Ok(())
     }
 
@@ -180,129 +223,56 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))
     }
 
-    /// Returns the accessibility tree of a tab.
+    /// Reads a tab's page.
     ///
     /// # Errors
     /// Authorization errors, or an engine error.
-    pub async fn snapshot(&self, agent: AgentId, tab: TabId) -> Result<AxTree, BrokerError> {
-        self.record(agent, tab, Action::Snapshot)?;
-        let page = self.page(tab)?;
-        let page = page.lock().await;
-        Ok(page.accessibility_tree().await?)
-    }
-
-    /// Navigates a tab.
-    ///
-    /// The URL is remembered as the tab's last URL even if loading fails, so a later
-    /// escalation reloads it in the heavier engine.
-    ///
-    /// # Errors
-    /// Authorization errors, or an engine error. An engine error with
-    /// [`tandem_engine::EngineError::should_escalate`] set means the caller may escalate.
-    pub async fn navigate(
+    pub async fn snapshot(
         &self,
         agent: AgentId,
         tab: TabId,
-        url: url::Url,
-    ) -> Result<(), BrokerError> {
-        self.record(agent, tab, Action::Navigate { url: url.clone() })?;
-        self.set_url(tab, Some(url.clone()));
+        options: SnapshotOptions,
+    ) -> Result<Snapshot, BrokerError> {
+        self.record(agent, tab, LogEntry::Snapshot)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        page.navigate(&url).await?;
-        self.set_url(tab, page.url().cloned());
-        Ok(())
+        Ok(page.snapshot(options).await?)
     }
 
-    /// Clicks the node with this accessibility reference.
+    /// Runs one action on a tab's page.
     ///
-    /// If the light engine cannot do it, the tab is escalated to CEF and the click is
-    /// retried once there. Returns the engine that performed the click.
+    /// A navigation's URL is remembered as the tab's last URL even if loading fails,
+    /// so the tab list shows where the agent was headed.
     ///
     /// # Errors
-    /// Authorization errors, [`BrokerError::CannotEscalate`] if escalation is needed but
-    /// no CEF engine is registered, or an engine error.
-    pub async fn click(
+    /// Authorization errors, or an engine error.
+    pub async fn act(
         &self,
         agent: AgentId,
         tab: TabId,
-        node_ref: u64,
-    ) -> Result<EngineKind, BrokerError> {
-        self.act(agent, tab, Action::Click { node_ref }).await
-    }
-
-    /// Types text into the node with this accessibility reference.
-    ///
-    /// Escalates and retries once like [`Broker::click`]. Returns the engine that typed.
-    ///
-    /// # Errors
-    /// Same as [`Broker::click`].
-    pub async fn type_text(
-        &self,
-        agent: AgentId,
-        tab: TabId,
-        node_ref: u64,
-        text: impl Into<String>,
-    ) -> Result<EngineKind, BrokerError> {
-        let text = text.into();
-        self.act(agent, tab, Action::Type { node_ref, text }).await
-    }
-
-    /// Authorizes, logs and runs a page action, escalating from the light engine to CEF
-    /// and retrying once if the light engine refuses.
-    async fn act(
-        &self,
-        agent: AgentId,
-        tab: TabId,
-        action: Action,
-    ) -> Result<EngineKind, BrokerError> {
-        self.record(agent, tab, action.clone())?;
-        let cause = match self.dispatch(tab, &action).await {
-            Ok(engine) => return Ok(engine),
-            Err(BrokerError::Engine(e))
-                if e.should_escalate() && self.engine_of(tab) == Some(EngineKind::Lite) =>
-            {
-                e
-            }
-            Err(e) => return Err(e),
-        };
-        if !self.backends.contains_key(&EngineKind::Cef) {
-            tracing::warn!(%agent, %tab, error = %cause, "escalation needed but no cef engine");
-            return Err(BrokerError::CannotEscalate {
-                tab,
-                source: Box::new(cause),
-            });
+        mut action: Action,
+    ) -> Result<ActionResult, BrokerError> {
+        self.record(agent, tab, LogEntry::Act(action.clone()))?;
+        if let Action::Upload { paths, .. } = &mut action {
+            // The page only ever sees files the policy resolved.
+            *paths = self.uploads.check(paths)?;
         }
-        tracing::info!(%agent, %tab, error = %cause, "light engine refused, escalating");
-        self.escalate(agent, tab, EngineKind::Cef).await?;
-        // Escalation reloads the page, which takes time. The human may have taken over.
-        self.authorize(agent, tab)?;
-        self.dispatch(tab, &action).await
-    }
-
-    /// Runs a click or type on the tab's current page. Returns the engine that ran it.
-    async fn dispatch(&self, tab: TabId, action: &Action) -> Result<EngineKind, BrokerError> {
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
-        match action {
-            Action::Click { node_ref } => page.click(*node_ref).await?,
-            Action::Type { node_ref, text } => page.type_text(*node_ref, text).await?,
-            other => {
-                return Err(BrokerError::Engine(EngineError::Unsupported {
-                    engine: self.engine_of(tab).unwrap_or(EngineKind::Lite),
-                    what: format!("dispatch of {other:?}"),
-                }));
-            }
-        }
-        // A click may have navigated. Keep the last URL current for escalation.
-        if let Some(url) = page.url() {
+        if let Action::Navigate { url } = &action {
             self.set_url(tab, Some(url.clone()));
         }
-        self.engine_of(tab).ok_or(BrokerError::UnknownTab(tab))
-    }
-
-    fn engine_of(&self, tab: TabId) -> Option<EngineKind> {
-        self.state().tabs.get(&tab).map(|t| t.engine)
+        let page = self.page(tab)?;
+        let mut page = page.lock().await;
+        let mut result = page.act(action).await?;
+        // A click may have navigated. Keep the last URL current, and name the tabs
+        // and downloads the page started since the last result.
+        if let Some(entry) = self.state().tabs.get_mut(&tab) {
+            if let Some(url) = &result.url {
+                entry.url = Some(url.clone());
+            }
+            result.new_tabs.append(&mut entry.new_tabs);
+            result.downloads.append(&mut entry.downloads);
+        }
+        Ok(result)
     }
 
     fn set_url(&self, tab: TabId, url: Option<url::Url>) {
@@ -319,21 +289,57 @@ pub(crate) fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
 
 #[cfg(test)]
 mod tests {
-    use tandem_core::Control;
-    use tandem_engine_lite::LiteEngine;
+    use tandem_core::{Control, NodeRef};
 
+    use super::test_engine::{Calls, Recorder};
     use super::*;
 
     fn broker() -> Broker {
-        let sessions = Arc::new(SessionStore::new());
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions)))
+        recording_broker(Recorder::default()).0
+    }
+
+    fn recording_broker(engine: Recorder) -> (Broker, Calls) {
+        let calls = engine.calls();
+        let b = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+        (b, calls)
+    }
+
+    fn page_calls(calls: &Calls) -> Vec<String> {
+        calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| !c.starts_with("open "))
+            .cloned()
+            .collect()
+    }
+
+    fn logged(b: &Broker, agent: AgentId) -> Vec<LogEntry> {
+        b.log()
+            .for_agent(agent)
+            .into_iter()
+            .map(|r| r.entry)
+            .collect()
+    }
+
+    fn click(target: &str) -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "click", "ref": target })).unwrap()
+    }
+
+    fn type_text(target: &str, text: &str) -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "type", "ref": target, "text": text }))
+            .unwrap()
+    }
+
+    async fn snapshot(b: &Broker, agent: AgentId, tab: TabId) -> Result<Snapshot, BrokerError> {
+        b.snapshot(agent, tab, SnapshotOptions::default()).await
     }
 
     #[tokio::test]
     async fn agents_only_see_and_drive_their_own_tabs() {
         let b = broker();
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
 
         assert_eq!(b.tabs(alice).len(), 1);
         assert!(b.tabs(bob).is_empty());
@@ -348,23 +354,23 @@ mod tests {
     async fn request_human_pauses_until_hand_back() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
-            b.snapshot(agent, tab).await,
+            snapshot(&b, agent, tab).await,
             Err(BrokerError::Paused { .. })
         ));
 
         b.hand_back(tab).unwrap();
-        assert!(b.snapshot(agent, tab).await.is_ok());
+        assert!(snapshot(&b, agent, tab).await.is_ok());
     }
 
     #[tokio::test]
     async fn takeover_pauses_agent() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         b.human_takeover(tab).unwrap();
         assert!(matches!(
@@ -378,10 +384,10 @@ mod tests {
     async fn accepted_actions_are_logged_per_agent() {
         let b = broker();
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
 
-        b.snapshot(alice, tab).await.unwrap();
-        let _ = b.snapshot(bob, tab).await;
+        snapshot(&b, alice, tab).await.unwrap();
+        let _ = snapshot(&b, bob, tab).await;
 
         assert_eq!(b.log().for_agent(alice).len(), 1);
         assert!(b.log().for_agent(bob).is_empty());
@@ -389,7 +395,7 @@ mod tests {
 
     #[tokio::test]
     async fn missing_backend_is_an_error() {
-        let b = broker();
+        let b = Broker::new(Arc::new(SessionStore::new()));
         let err = b
             .open_tab(AgentId::new(), EngineKind::Cef)
             .await
@@ -397,193 +403,61 @@ mod tests {
         assert!(matches!(err, BrokerError::NoBackend(EngineKind::Cef)));
     }
 
-    /// Fake engines. Each page call is recorded as "<engine>:<call>" in a shared list.
-    mod fake {
-        use std::sync::{Arc, Mutex};
+    #[tokio::test]
+    async fn navigate_remembers_the_url() {
+        let (b, calls) = recording_broker(Recorder::default());
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let url = url::Url::parse("https://example.com/login").unwrap();
 
-        use async_trait::async_trait;
-        use tandem_core::{AxNode, AxTree, EngineKind, SessionId};
-        use tandem_engine::{Attention, EngineBackend, EngineError, Page, PageOwner};
-        use url::Url;
+        b.act(agent, tab, Action::Navigate { url: url.clone() })
+            .await
+            .unwrap();
 
-        pub(super) type Calls = Arc<Mutex<Vec<String>>>;
-
-        pub(super) struct Backend {
-            pub(super) kind: EngineKind,
-            /// Click and type return `Unsupported` when set.
-            pub(super) refuse_actions: bool,
-            pub(super) calls: Calls,
-        }
-
-        #[async_trait]
-        impl EngineBackend for Backend {
-            fn kind(&self) -> EngineKind {
-                self.kind
-            }
-
-            async fn open_page(&self, session: SessionId) -> Result<Box<dyn Page>, EngineError> {
-                self.calls
-                    .lock()
-                    .unwrap()
-                    .push(format!("{:?}:open {session}", self.kind));
-                Ok(Box::new(FakePage {
-                    kind: self.kind,
-                    refuse_actions: self.refuse_actions,
-                    calls: Arc::clone(&self.calls),
-                    url: None,
-                }))
-            }
-        }
-
-        struct FakePage {
-            kind: EngineKind,
-            refuse_actions: bool,
-            calls: Calls,
-            url: Option<Url>,
-        }
-
-        impl FakePage {
-            fn call(&self, what: String) -> Result<(), EngineError> {
-                self.calls
-                    .lock()
-                    .unwrap()
-                    .push(format!("{:?}:{what}", self.kind));
-                if self.refuse_actions {
-                    return Err(EngineError::Unsupported {
-                        engine: self.kind,
-                        what,
-                    });
-                }
-                Ok(())
-            }
-        }
-
-        #[async_trait]
-        impl Page for FakePage {
-            async fn navigate(&mut self, url: &Url) -> Result<(), EngineError> {
-                self.calls
-                    .lock()
-                    .unwrap()
-                    .push(format!("{:?}:navigate {url}", self.kind));
-                self.url = Some(url.clone());
-                Ok(())
-            }
-
-            fn url(&self) -> Option<&Url> {
-                self.url.as_ref()
-            }
-
-            async fn accessibility_tree(&self) -> Result<AxTree, EngineError> {
-                Ok(AxTree {
-                    root: AxNode::new(0, "document"),
-                })
-            }
-
-            async fn click(&mut self, node_ref: u64) -> Result<(), EngineError> {
-                self.call(format!("click {node_ref}"))
-            }
-
-            async fn type_text(&mut self, node_ref: u64, text: &str) -> Result<(), EngineError> {
-                self.call(format!("type {node_ref} {text}"))
-            }
-
-            fn set_owner(&mut self, owner: PageOwner) {
-                self.calls
-                    .lock()
-                    .unwrap()
-                    .push(format!("{:?}:owner {}", self.kind, owner.agent));
-                // Prompts in these tests come through the hook, as an engine sends them.
-                if owner.agent == "prompt-on-open" {
-                    (owner.attention)(Attention::Needed {
-                        reason: "example.com says hi".to_owned(),
-                    });
-                }
-            }
-        }
-    }
-
-    /// A broker with a fake light engine and, optionally, a fake CEF engine.
-    fn fake_broker(lite_refuses: bool, cef: Option<bool>) -> (Broker, fake::Calls) {
-        let calls = fake::Calls::default();
-        let mut b =
-            Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(fake::Backend {
-                kind: EngineKind::Lite,
-                refuse_actions: lite_refuses,
-                calls: Arc::clone(&calls),
-            }));
-        if let Some(refuse_actions) = cef {
-            b = b.with_backend(Arc::new(fake::Backend {
-                kind: EngineKind::Cef,
-                refuse_actions,
-                calls: Arc::clone(&calls),
-            }));
-        }
-        (b, calls)
-    }
-
-    fn page_calls(calls: &fake::Calls) -> Vec<String> {
-        calls
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|c| !c.contains(":open ") && !c.contains(":owner "))
-            .cloned()
-            .collect()
-    }
-
-    fn logged(b: &Broker, agent: AgentId) -> Vec<Action> {
-        b.log()
-            .for_agent(agent)
-            .into_iter()
-            .map(|r| r.action)
-            .collect()
-    }
-
-    fn url(s: &str) -> url::Url {
-        url::Url::parse(s).unwrap()
+        assert_eq!(page_calls(&calls), ["navigate https://example.com/login"]);
+        assert_eq!(b.tabs(agent)[0].url, Some(url.clone()));
+        assert_eq!(logged(&b, agent), [LogEntry::Act(Action::Navigate { url })]);
     }
 
     #[tokio::test]
     async fn click_and_type_run_on_the_page_and_are_logged() {
-        let (b, calls) = fake_broker(false, None);
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
-        assert_eq!(b.click(agent, tab, 7).await.unwrap(), EngineKind::Lite);
-        assert_eq!(
-            b.type_text(agent, tab, 8, "hi").await.unwrap(),
-            EngineKind::Lite
-        );
+        b.act(agent, tab, click("e7")).await.unwrap();
+        b.act(agent, tab, type_text("e8", "hi")).await.unwrap();
 
-        assert_eq!(page_calls(&calls), ["Lite:click 7", "Lite:type 8 hi"]);
+        assert_eq!(page_calls(&calls), ["click e7", "type e8 hi"]);
         assert_eq!(
             logged(&b, agent),
             [
-                Action::Click { node_ref: 7 },
-                Action::Type {
-                    node_ref: 8,
-                    text: "hi".into()
-                }
+                LogEntry::Act(click("e7")),
+                LogEntry::Act(type_text("e8", "hi"))
             ]
         );
+        assert!(matches!(
+            logged(&b, agent)[0],
+            LogEntry::Act(Action::Click { ref target, .. }) if *target == NodeRef::from("e7")
+        ));
     }
 
     #[tokio::test]
     async fn other_agents_cannot_click_or_type() {
-        let (b, calls) = fake_broker(false, None);
+        let (b, calls) = recording_broker(Recorder::default());
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
 
         assert!(matches!(
-            b.click(bob, tab, 1).await,
+            b.act(bob, tab, click("e1")).await,
             Err(BrokerError::NotOwner { .. })
         ));
         assert!(matches!(
-            b.type_text(bob, tab, 1, "x").await,
+            b.act(bob, tab, type_text("e1", "x")).await,
             Err(BrokerError::NotOwner { .. })
         ));
         assert!(matches!(
-            b.click(bob, TabId::new(), 1).await,
+            b.act(bob, TabId::new(), click("e1")).await,
             Err(BrokerError::UnknownTab(_))
         ));
         assert!(page_calls(&calls).is_empty());
@@ -592,34 +466,34 @@ mod tests {
 
     #[tokio::test]
     async fn paused_tabs_refuse_actions_until_handed_back() {
-        let (b, calls) = fake_broker(false, None);
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
-            b.click(agent, tab, 1).await,
+            b.act(agent, tab, click("e1")).await,
             Err(BrokerError::Paused { .. })
         ));
         b.hand_back(tab).unwrap();
 
         b.human_takeover(tab).unwrap();
         assert!(matches!(
-            b.type_text(agent, tab, 1, "x").await,
+            b.act(agent, tab, type_text("e1", "x")).await,
             Err(BrokerError::Paused { .. })
         ));
         assert!(page_calls(&calls).is_empty());
 
         b.hand_back(tab).unwrap();
-        b.click(agent, tab, 1).await.unwrap();
-        assert_eq!(page_calls(&calls), ["Lite:click 1"]);
+        b.act(agent, tab, click("e1")).await.unwrap();
+        assert_eq!(page_calls(&calls), ["click e1"]);
     }
 
     #[tokio::test]
     async fn agent_hand_back_undoes_only_its_own_request() {
-        let (b, _) = fake_broker(false, None);
+        let b = broker();
         let (agent, other) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         // No-op while the agent already has control.
         b.agent_hand_back(agent, tab).unwrap();
@@ -643,158 +517,37 @@ mod tests {
         assert_eq!(
             logged(&b, agent),
             [
-                Action::RequestHuman {
+                LogEntry::RequestHuman {
                     reason: "2fa".into()
                 },
-                Action::HandBack
+                LogEntry::HandBack
             ]
-        );
-    }
-
-    #[tokio::test]
-    async fn unsupported_action_escalates_to_cef_and_retries_once() {
-        let (b, calls) = fake_broker(true, Some(false));
-        let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
-        b.navigate(agent, tab, url("https://example.com/login"))
-            .await
-            .unwrap();
-
-        assert_eq!(
-            b.type_text(agent, tab, 3, "me").await.unwrap(),
-            EngineKind::Cef
-        );
-
-        assert_eq!(
-            page_calls(&calls),
-            [
-                "Lite:navigate https://example.com/login",
-                "Lite:type 3 me",
-                "Cef:navigate https://example.com/login",
-                "Cef:type 3 me",
-            ]
-        );
-        // Both pages opened on the same session.
-        let opens: Vec<String> = calls
-            .lock()
-            .unwrap()
-            .iter()
-            .filter_map(|c| c.split_once(":open ").map(|(_, s)| s.to_owned()))
-            .collect();
-        assert_eq!(opens.len(), 2);
-        assert_eq!(opens[0], opens[1]);
-
-        let info = &b.tabs(agent)[0];
-        assert_eq!(info.id, tab);
-        assert_eq!(info.engine, EngineKind::Cef);
-        assert_eq!(info.url, Some(url("https://example.com/login")));
-        assert_eq!(
-            logged(&b, agent),
-            [
-                Action::Navigate {
-                    url: url("https://example.com/login")
-                },
-                Action::Type {
-                    node_ref: 3,
-                    text: "me".into()
-                },
-                Action::Escalate {
-                    to: EngineKind::Cef
-                },
-            ]
-        );
-
-        // Later actions go straight to CEF.
-        b.click(agent, tab, 4).await.unwrap();
-        assert_eq!(page_calls(&calls).last().unwrap(), "Cef:click 4");
-    }
-
-    #[tokio::test]
-    async fn retry_after_escalation_happens_only_once() {
-        let (b, calls) = fake_broker(true, Some(true));
-        let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
-
-        let err = b.click(agent, tab, 5).await.unwrap_err();
-        assert!(matches!(
-            err,
-            BrokerError::Engine(EngineError::Unsupported {
-                engine: EngineKind::Cef,
-                ..
-            })
-        ));
-        assert_eq!(page_calls(&calls), ["Lite:click 5", "Cef:click 5"]);
-        assert_eq!(b.tabs(agent)[0].engine, EngineKind::Cef);
-    }
-
-    #[tokio::test]
-    async fn unsupported_action_without_cef_is_a_clear_error() {
-        let (b, calls) = fake_broker(true, None);
-        let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
-
-        let err = b.click(agent, tab, 5).await.unwrap_err();
-        assert!(matches!(err, BrokerError::CannotEscalate { .. }), "{err}");
-        assert!(err.to_string().contains("no CEF engine is registered"));
-        assert_eq!(page_calls(&calls), ["Lite:click 5"]);
-        assert_eq!(b.tabs(agent)[0].engine, EngineKind::Lite);
-        assert_eq!(logged(&b, agent), [Action::Click { node_ref: 5 }]);
-    }
-
-    #[tokio::test]
-    async fn manual_escalate_checks_control_and_is_idempotent() {
-        let (b, calls) = fake_broker(false, Some(false));
-        let (agent, other) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
-
-        assert!(matches!(
-            b.escalate(other, tab, EngineKind::Cef).await,
-            Err(BrokerError::NotOwner { .. })
-        ));
-        b.human_takeover(tab).unwrap();
-        assert!(matches!(
-            b.escalate(agent, tab, EngineKind::Cef).await,
-            Err(BrokerError::Paused { .. })
-        ));
-        b.hand_back(tab).unwrap();
-
-        b.escalate(agent, tab, EngineKind::Cef).await.unwrap();
-        b.escalate(agent, tab, EngineKind::Cef).await.unwrap();
-        // A blank tab has no URL to reload.
-        assert!(page_calls(&calls).is_empty());
-        assert_eq!(b.tabs(agent)[0].engine, EngineKind::Cef);
-        assert_eq!(
-            logged(&b, agent),
-            [Action::Escalate {
-                to: EngineKind::Cef
-            }]
         );
     }
 
     #[tokio::test]
     async fn pages_learn_their_agent_name() {
-        let (b, calls) = fake_broker(false, None);
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         b.set_agent_name(agent, "claude-code");
-        b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        b.open_tab(agent, EngineKind::Cef).await.unwrap();
         let other = AgentId::new();
-        b.open_tab(other, EngineKind::Lite).await.unwrap();
-        let owners: Vec<String> = calls
+        b.open_tab(other, EngineKind::Cef).await.unwrap();
+        let opened: Vec<String> = calls
             .lock()
             .unwrap()
             .iter()
-            .filter(|c| c.contains(":owner "))
+            .filter(|c| c.starts_with("open "))
             .cloned()
             .collect();
-        assert_eq!(owners, ["Lite:owner claude-code", "Lite:owner An agent"]);
+        assert_eq!(opened, ["open claude-code", "open An agent"]);
     }
 
     #[tokio::test]
     async fn a_page_prompt_pauses_the_agent_until_answered() {
-        let (b, _) = fake_broker(false, None);
+        let (b, _) = recording_broker(Recorder::prompt_on_open("example.com says hi"));
         let agent = AgentId::new();
-        b.set_agent_name(agent, "prompt-on-open");
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         assert_eq!(
             b.all_tabs()[0].control,
@@ -813,9 +566,9 @@ mod tests {
 
     #[tokio::test]
     async fn nested_prompts_resume_after_the_last() {
-        let (b, _) = fake_broker(false, None);
+        let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         b.page_needs_human(tab, "a").unwrap();
         b.page_needs_human(tab, "b").unwrap();
@@ -830,9 +583,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_page_never_hands_back_what_it_did_not_pause() {
-        let (b, _) = fake_broker(false, None);
+        let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Lite).await.unwrap();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         // The agent asked for help first. The prompt keeps the agent's reason.
         b.request_human(agent, tab, "captcha").unwrap();

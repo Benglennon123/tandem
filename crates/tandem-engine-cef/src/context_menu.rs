@@ -3,7 +3,8 @@
 //! CEF asks [`ContextMenuHandler::run_context_menu`] to show the menu. We read
 //! the click into a [`MenuContext`], lay it out with [`menu_items`], pop up an
 //! `NSMenu` at the pointer and run the chosen action ourselves. CEF's own menu
-//! model is ignored.
+//! model is ignored. An agent's right click gets no native menu: see
+//! [`show_native_menu`].
 
 use std::cell::Cell;
 
@@ -12,13 +13,15 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSEvent, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeString,
+    NSApplication, NSEvent, NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypePNG,
+    NSPasteboardTypeString,
 };
-use objc2_foundation::{NSData, NSObject, NSObjectProtocol, NSString};
+use objc2_foundation::{NSData, NSObject, NSObjectProtocol, NSProcessInfo, NSString};
 
 use crate::embed::{PageEvent, PageEvents};
 use crate::file_name;
-use crate::menu_items::{MenuAction, MenuContext, MenuEntry, menu_items};
+use crate::menu_items::{MenuAction, MenuContext, MenuEntry, menu_items, show_native_menu};
+use crate::prompts::OwnerSlot;
 use crate::tools::{PageTools, choose_save_path};
 
 // CEF's context menu flags. The cef-rs newtypes expose only the raw bits.
@@ -30,8 +33,24 @@ const EDIT_CAN_COPY: u32 = 8;
 const EDIT_CAN_PASTE: u32 = 16;
 
 /// Builds the context menu handler for an embedded browser.
-pub(crate) fn handler(events: PageEvents) -> ContextMenuHandler {
-    EmbedContextMenu::new(events)
+pub(crate) fn handler(events: PageEvents, owner: OwnerSlot) -> ContextMenuHandler {
+    EmbedContextMenu::new(events, owner)
+}
+
+/// How long ago AppKit dispatched the event it is handling, if it is a mouse event.
+fn mouse_event_age() -> Option<f64> {
+    let mtm = MainThreadMarker::new()?;
+    let event = NSApplication::sharedApplication(mtm).currentEvent()?;
+    let mouse = matches!(
+        event.r#type(),
+        NSEventType::LeftMouseDown
+            | NSEventType::LeftMouseUp
+            | NSEventType::RightMouseDown
+            | NSEventType::RightMouseUp
+            | NSEventType::OtherMouseDown
+            | NSEventType::OtherMouseUp
+    );
+    mouse.then(|| NSProcessInfo::processInfo().systemUptime() - event.timestamp())
 }
 
 /// A string from CEF, or `None` when empty.
@@ -66,6 +85,7 @@ fn context_of(browser: &Browser, params: &ContextMenuParams) -> MenuContext {
 wrap_context_menu_handler! {
     struct EmbedContextMenu {
         events: PageEvents,
+        owner: OwnerSlot,
     }
 
     impl ContextMenuHandler {
@@ -80,6 +100,12 @@ wrap_context_menu_handler! {
             let (Some(browser), Some(params), Some(callback)) = (browser, params, callback) else {
                 return 0;
             };
+            let agent_page = crate::prompts::owner_of(&self.owner).is_some();
+            if !show_native_menu(agent_page, mouse_event_age()) {
+                // The page already had its `contextmenu` event.
+                callback.cancel();
+                return 1;
+            }
             let ctx = context_of(browser, params);
             let point = (params.xcoord(), params.ycoord());
             let entries = menu_items(&ctx);

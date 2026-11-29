@@ -1,0 +1,9 @@
+id = "ui-modal"
+tags = ["ui", "dialog"]
+start = "/ui/modal.html"
+goal = """Change your display name to "Ada L." and your status to In a meeting. Save, then close the dialog."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { ui = { modal = { saved = { name = "Ada L.", status = "In a meeting" }, closed_after_save = true } } }

@@ -1,0 +1,10 @@
+id = "spa-fetch"
+tags = ["spa", "fetch"]
+start = "/spa/fetch/"
+goal = """In the Kitewing people directory, what is the email address of the person who leads the Design team? Answer with the address."""
+max_steps = 12
+
+[check]
+kind = "answer"
+expect = ["noor.haddad@kitewing.test"]
+reject = ["elena.petrova@kitewing.test"]

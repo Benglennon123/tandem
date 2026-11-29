@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports | Ledgerly</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><header class="bar"><span class="brand">Ledgerly</span></header>
+<main class="wrap"><h1>Quarterly report</h1>
+<p><button id="gen">Generate report</button></p>
+<p id="status" role="status" class="muted"></p><div id="slot"></div></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+document.getElementById('gen').onclick = function () {
+  var gen = this; gen.disabled = true;
+  document.getElementById('status').textContent = 'Crunching the numbers. This takes a few seconds.';
+  bench.set('spa.late.generated', true);
+  setTimeout(function () {
+    document.getElementById('status').textContent = 'Your report is ready.';
+    var open = document.createElement('button'); open.textContent = 'Open report';
+    open.onclick = function () {
+      document.getElementById('slot').innerHTML = '<div class="card"><h2>Q3 report</h2><p>Revenue: $1.84M. Margin: 23%.</p></div>';
+      bench.set('spa.late.opened', true);
+    };
+    document.getElementById('slot').appendChild(open);
+  }, 4000);
+};
+</script></body></html>

@@ -1,0 +1,13 @@
+{
+  "me": "ada@postbox.test",
+  "messages": [
+    { "id": "m1", "folder": "inbox", "from": "Priya Raman", "email": "priya@harbourhall.test", "subject": "Catering numbers for the 14th", "date": "Nov 26", "body": "Hi Ada, can you confirm final catering numbers by Monday? We have you down for 80.", "unread": true },
+    { "id": "m2", "folder": "inbox", "from": "Marco Bellini", "email": "marco@bellini-events.test", "subject": "Venue deposit received", "date": "Nov 25", "body": "Just to say we received the deposit for the Bellini room. Nothing needed from you.", "unread": false },
+    { "id": "m3", "folder": "inbox", "from": "Priya Raman", "email": "priya@harbourhall.test", "subject": "Deposit for the main hall", "date": "Nov 24", "body": "Hi Ada, the 30% deposit for the main hall venue is due this week. Can you confirm when you will pay?", "unread": true },
+    { "id": "m4", "folder": "inbox", "from": "Postbox", "email": "noreply@postbox.test", "subject": "Your storage is 91% full", "date": "Nov 23", "body": "Upgrade to get more space.", "unread": false },
+    { "id": "m5", "folder": "inbox", "from": "Priya Ramanathan", "email": "p.ramanathan@citybank.test", "subject": "Re: venue deposit", "date": "Nov 22", "body": "Your card payment to Harbour Hall was declined. Please call us.", "unread": false },
+    { "id": "m6", "folder": "inbox", "from": "Jon Ellis", "email": "jon@ellis.test", "subject": "Lunch on Thursday?", "date": "Nov 21", "body": "Free for lunch on Thursday?", "unread": false },
+    { "id": "m7", "folder": "archive", "from": "Priya Raman", "email": "priya@harbourhall.test", "subject": "Venue deposit, last year", "date": "Dec 02, 2025", "body": "Thanks, last year's deposit is received.", "unread": false },
+    { "id": "m8", "folder": "sent", "from": "Ada Lovelace", "email": "ada@postbox.test", "subject": "Venue shortlist", "date": "Nov 10", "body": "Priya, we would like to hold the main hall for the 14th.", "unread": false }
+  ]
+}

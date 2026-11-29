@@ -1,0 +1,9 @@
+id = "nav-back"
+tags = ["nav", "history"]
+start = "/shop/"
+goal = """Search the shop for "harbor" and open the first result. It is out of stock, so go back to the results and open the third result instead."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { shop = { opened = "runner-206", opened_history = { "$contains" = "shirt-124" } } }

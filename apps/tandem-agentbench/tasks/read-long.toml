@@ -1,0 +1,10 @@
+id = "read-long"
+tags = ["read", "long"]
+start = "/read/long.html"
+goal = """How many years of warranty does the Aurora X200 have in Norway?"""
+max_steps = 8
+
+[check]
+kind = "answer"
+expect = ["5"]
+mode = "number"

@@ -1,6 +1,7 @@
 //! Life span handler: popups, creation and closing.
 //!
-//! `on_after_created` hands a new browser to its page's [`Slot`].
+//! `on_after_created` hands a new browser to its page's [`Slot`]. New pages an
+//! agent's page asks for go to [`agent_popup`]. The human's go to [`crate::popup`].
 
 use super::*;
 
@@ -8,6 +9,7 @@ wrap_life_span_handler! {
     pub(super) struct EmbedLifeSpanHandler {
         events: PageEvents,
         slot: Slot<LiveBrowser>,
+        owner: OwnerSlot,
     }
 
     impl LifeSpanHandler {
@@ -27,6 +29,16 @@ wrap_life_span_handler! {
             _extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
+            // An agent's new pages, links and popups alike, become the agent's tabs.
+            if let Some(owner) = crate::prompts::owner_of(&self.owner) {
+                return agent_popup::on_before_popup(
+                    &owner,
+                    &self.events,
+                    target_url,
+                    window_info,
+                    client,
+                );
+            }
             // Scripted popups get a window and keep their opener. Links open as tabs.
             crate::popup::on_before_popup(
                 &self.events,
@@ -41,7 +53,7 @@ wrap_life_span_handler! {
 
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             let Some(browser) = browser else { return };
-            page::register_browser(browser.clone());
+            browsers::register_browser(browser.clone());
             // Counted until `on_before_close`, even if it closes on arrival.
             crate::live::opened(crate::live::Kind::Embedded);
             let live = LiveBrowser::new(browser.clone());
@@ -77,8 +89,13 @@ wrap_life_span_handler! {
             if let Some(browser) = browser {
                 tracing::info!(browser = browser.identifier(), "embedded browser closed");
                 hang::untrack(browser.identifier());
+                devtools::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
-                page::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
+                browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
+                // An agent's tab the human closed leaves the broker too.
+                if let Some(owner) = crate::prompts::owner_of(&self.owner) {
+                    (owner.report)(tandem_engine::PageReport::Closed);
+                }
             }
         }
     }

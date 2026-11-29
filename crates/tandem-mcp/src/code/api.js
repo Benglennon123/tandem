@@ -1,5 +1,6 @@
 // The `tandem` object agents call in code mode. `api.d.ts` declares it.
-// Each method but `find` is one call into the broker, through `api.rs`.
+// Each method but `find` is one call into the broker, through `api.rs`. A recipe run
+// also has `params` and `tab` as globals.
 'use strict';
 (() => {
   const call = (op, ...args) => __codeMode.call(op, args);
@@ -12,28 +13,43 @@
         (query.role === undefined || node.role === query.role) &&
         (name === undefined || (node.name ?? '').toLowerCase().includes(name))
       ) {
-        const { children, ...rest } = node;
-        found.push(rest);
+        found.push(node);
       }
       for (const child of node.children ?? []) visit(child);
     };
-    if (root) visit(root.root ?? root);
+    if (root?.nodes) root.nodes.forEach(visit);
+    else if (root) visit(root);
     return found;
   };
 
   Object.defineProperty(globalThis, 'tandem', {
     enumerable: true,
     value: Object.freeze({
-      openTab: (options) => call('openTab', options ?? {}),
+      openTab: () => call('openTab'),
       listTabs: () => call('listTabs'),
-      navigate: (tab, url) => call('navigate', tab, url),
-      snapshot: (tab) => call('snapshot', tab),
+      navigate: (tab, target) => call('navigate', tab, target),
+      snapshot: (tab, options) => call('snapshot', tab, options),
       find,
-      click: (tab, nodeRef) => call('click', tab, nodeRef),
-      typeText: (tab, nodeRef, text) => call('typeText', tab, nodeRef, text),
+      locate: (tab, locator) => call('locate', tab, locator),
+      click: (tab, target, options) => call('click', tab, target, options),
+      hover: (tab, ref) => call('hover', tab, ref),
+      drag: (tab, from, to) => call('drag', tab, from, to),
+      scroll: (tab, options) => call('scroll', tab, options),
+      typeText: (tab, ref, text, options) => call('typeText', tab, ref, text, options),
+      pressKey: (tab, key, options) => call('pressKey', tab, key, options),
+      fillForm: (tab, fields) => call('fillForm', tab, fields),
+      selectOption: (tab, ref, values) => call('selectOption', tab, ref, values),
+      uploadFile: (tab, ref, paths) => call('uploadFile', tab, ref, paths),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),
       handBack: (tab) => call('handBack', tab),
-      escalate: (tab) => call('escalate', tab),
+      waitFor: (tab, condition) => call('waitFor', tab, condition),
+      closeTab: (tab) => call('closeTab', tab),
+      listHumanTabs: () => call('listHumanTabs'),
+      takeTab: (tab) => call('takeTab', tab),
+      releaseTab: (tab) => call('releaseTab', tab),
+      readDownload: (id) => call('readDownload', id),
+      handleDialog: (tab, accept, text) => call('handleDialog', tab, accept, text),
+      screenshot: (tab, options) => call('screenshot', tab, options),
     }),
   });
 })();

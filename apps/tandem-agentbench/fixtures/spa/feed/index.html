@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed | Shoreline</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>.post{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin:10px 0}.post button[aria-pressed=true]{background:#d6336c;border-color:#d6336c}</style></head>
+<body><header class="bar"><span class="brand">Shoreline</span></header>
+<main class="wrap"><h1>Your feed</h1><div id="feed"></div><p id="more" class="muted">Loading more posts...</p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var users = ['@marina', '@tomas', '@kai', '@ines', '@oluwa', '@priya'];
+  var topics = ['a new sourdough starter', 'the morning ferry', 'tide tables for next week', 'a seal on the breakwater', 'fog over the harbour', 'the lighthouse open day', 'kelp drying on the rocks'];
+  function post(i) {
+    if (i === 37) return { id: 'p37', user: '@marina', text: 'Low tide at Kelp Point uncovered three tidepools full of anemones.' };
+    if (i === 12) return { id: 'p12', user: '@marina', text: 'Planning a walk to the tidepools at Kelp Point, any tips?' };
+    if (i === 29) return { id: 'p29', user: '@kai', text: 'Saw the tidepools at Kelp Point too, packed with crabs.' };
+    return { id: 'p' + i, user: users[(i * 5) % users.length], text: 'Thinking about ' + topics[(i * 3) % topics.length] + '.' };
+  }
+  var loaded = 0, total = 60, busy = false;
+  function more() {
+    if (busy || loaded >= total) return;
+    busy = true;
+    setTimeout(function () {
+      var feed = document.getElementById('feed');
+      for (var n = 0; n < 10 && loaded < total; n++, loaded++) {
+        var p = post(loaded);
+        var el = document.createElement('article'); el.className = 'post';
+        el.innerHTML = '<p><strong>' + p.user + '</strong></p><p>' + p.text + '</p>';
+        var like = document.createElement('button'); like.textContent = 'Like'; like.setAttribute('aria-pressed', 'false');
+        like.setAttribute('aria-label', 'Like post by ' + p.user);
+        like.onclick = (function (p, like) { return function () {
+          var on = like.getAttribute('aria-pressed') !== 'true';
+          like.setAttribute('aria-pressed', String(on));
+          bench.push('spa.feed.events', (on ? 'like:' : 'unlike:') + p.id);
+          bench.push(on ? 'spa.feed.liked' : 'spa.feed.unliked', p.id);
+        }; })(p, like);
+        el.appendChild(like); feed.appendChild(el);
+      }
+      if (loaded >= total) document.getElementById('more').textContent = 'You are all caught up.';
+      busy = false;
+    }, 500);
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) { if (entries[0].isIntersecting) more(); }).observe(document.getElementById('more'));
+  }
+  window.addEventListener('scroll', function () {
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 200) more();
+  });
+  more();
+})();
+</script></body></html>

@@ -1,6 +1,6 @@
 //! `tandem-memstat`: how much memory a running tandem uses.
 //!
-//! Finds every running `tandem-shell` and `tandemd`, adds up the physical footprint
+//! Finds every running `tandem-shell`, adds up the physical footprint
 //! of each one's process tree and prints it by role. `--app` measures another
 //! browser the same way, so tandem can be compared with Chrome, Arc or Brave on the
 //! same Mac. Reads only. It never starts, focuses or touches a window.
@@ -14,7 +14,7 @@ use tandem_memory::{MemoryReport, format};
 use tracing_subscriber::EnvFilter;
 
 /// The executables a tandem tree starts from.
-const TANDEM: [&str; 2] = ["tandem-shell", "tandemd"];
+const TANDEM: [&str; 1] = ["tandem-shell"];
 
 /// Print the memory a running tandem, or another browser, uses.
 #[derive(Debug, Parser)]

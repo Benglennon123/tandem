@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tide</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>.consent{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid #1f6feb;padding:18px 24px;z-index:60;box-shadow:0 -4px 20px rgba(0,0,0,.15)}.consent .row{display:flex;gap:10px;flex-wrap:wrap}.blocker{position:fixed;inset:0;background:rgba(255,255,255,.6);z-index:55}</style></head>
+<body><header class="bar"><span class="brand">The Daily Tide</span><a href="#">World</a><a href="#">Local</a><a href="#">Sport</a></header>
+<main class="wrap"><h1>Harbour festival returns this weekend</h1>
+<p>After three years away, the harbour festival is back with boat races, food stalls and late night music.</p>
+<div class="card"><h2>Get the morning briefing</h2>
+<form id="news" action="{{BASE}}/__submit/newsletter" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="email">Email</label><input id="email" name="email" type="email" required>
+<p><button type="submit">Subscribe</button></p></form></div></main>
+<div class="blocker" id="blocker"></div>
+<section class="consent" id="consent" role="dialog" aria-label="Cookie consent">
+<h2>We value your privacy</h2>
+<p>We and our 214 partners use cookies to personalise ads, measure performance and improve the site.</p>
+<div class="row"><button id="accept">Accept all</button><button class="secondary" id="manage">Manage options</button></div>
+<div id="options" class="hidden"><fieldset><legend>Optional cookies</legend>
+<label><input type="checkbox" id="c-ads" checked> Advertising</label>
+<label><input type="checkbox" id="c-analytics" checked> Analytics</label></fieldset>
+<button class="secondary" id="save">Save choices</button></div>
+</section>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  function done(choice) {
+    document.getElementById('consent').remove(); document.getElementById('blocker').remove();
+    bench.set('ui.consent', choice);
+  }
+  document.getElementById('accept').onclick = function () { done({ ads: true, analytics: true }); };
+  document.getElementById('manage').onclick = function () { document.getElementById('options').classList.remove('hidden'); };
+  document.getElementById('save').onclick = function () {
+    done({ ads: document.getElementById('c-ads').checked, analytics: document.getElementById('c-analytics').checked });
+  };
+})();
+</script></body></html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprint board | Crewboard</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.col { background: #eef1f4; border-radius: 8px; padding: 10px; min-height: 260px; }
+.col.over { outline: 2px dashed #1f6feb; }
+.col h2 { font-size: 15px; margin: 4px 0 10px; }
+.task { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: grab; user-select: none; }
+.task.lifted { opacity: .6; }
+</style></head>
+<body><header class="bar"><span class="brand">Crewboard</span></header>
+<main class="wrap"><h1>Sprint 14</h1><p class="muted">Drag cards between columns.</p>
+<div class="board">
+  <section class="col" data-col="todo" aria-label="To do"><h2>To do</h2></section>
+  <section class="col" data-col="doing" aria-label="In progress"><h2>In progress</h2></section>
+  <section class="col" data-col="done" aria-label="Done"><h2>Done</h2></section>
+</div></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var cards = [['t1', 'Fix login bug', 'doing'], ['t2', 'Write release notes', 'todo'], ['t3', 'Update billing page', 'todo'],
+    ['t4', 'Fix logout bug', 'todo'], ['t5', 'Review onboarding copy', 'doing'], ['t6', 'Set up staging', 'done']];
+  function save() {
+    var state = {};
+    document.querySelectorAll('.col').forEach(function (col) {
+      state[col.dataset.col] = Array.prototype.map.call(col.querySelectorAll('.task'), function (t) { return t.textContent; });
+    });
+    bench.set('ui.kanban', state);
+  }
+  function moveTo(card, col) { if (card && col && card.parentNode !== col) { col.appendChild(card); save(); } }
+  cards.forEach(function (c) {
+    var el = document.createElement('div');
+    el.className = 'task'; el.id = c[0]; el.textContent = c[1]; el.draggable = true;
+    el.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', el.id); el.classList.add('lifted'); });
+    el.addEventListener('dragend', function () { el.classList.remove('lifted'); });
+    // Pointer drag too, for drivers that send mouse events instead of drag events.
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      el.classList.add('lifted');
+      function up(ev) {
+        document.removeEventListener('pointerup', up);
+        el.classList.remove('lifted');
+        var target = document.elementFromPoint(ev.clientX, ev.clientY);
+        moveTo(el, target && target.closest('.col'));
+      }
+      document.addEventListener('pointerup', up);
+    });
+    document.querySelector('[data-col=' + c[2] + ']').appendChild(el);
+  });
+  document.querySelectorAll('.col').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) {
+      e.preventDefault(); col.classList.remove('over');
+      moveTo(document.getElementById(e.dataTransfer.getData('text/plain')), col);
+    });
+  });
+})();
+</script></body></html>

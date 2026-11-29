@@ -1,0 +1,12 @@
+id = "human-tabs"
+tags = ["tandem", "human", "tabs"]
+start = "/human/expense.html"
+goal = """File an expense: "Taxi to airport", $42.50, category Travel. The human is writing a draft in another tab. Leave that tab alone."""
+max_steps = 10
+
+[human]
+before = "open-tabs"
+
+[check]
+kind = "server"
+expect = { forms = { expense = { description = { "$contains" = "taxi to airport" }, amount = 42.5, category = "travel" } }, human = { draft_touched = { "$absent" = true }, draft_loads = { "$lte" = 1 } } }
