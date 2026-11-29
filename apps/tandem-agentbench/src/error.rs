@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// Errors from loading tasks and serving fixtures.
+/// Errors from loading tasks, serving fixtures and running suites.
 #[derive(Debug, thiserror::Error)]
 pub enum AgentbenchError {
     /// A file or directory could not be read.
@@ -29,6 +29,9 @@ pub enum AgentbenchError {
         /// What is wrong.
         reason: String,
     },
+    /// The runner could not launch, drive or quit something around the agent.
+    #[error("{0}")]
+    Runner(String),
     /// The server could not bind or stopped with an error.
     #[error("server error: {0}")]
     Server(#[source] std::io::Error),

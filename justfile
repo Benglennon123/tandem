@@ -67,6 +67,11 @@ agentbench-serve *ARGS: seed
 agentbench-tasks: seed
     cargo run -q -p tandem-agentbench -- tasks
 
+# Run agent benchmark tasks through harnesses. Build the app first with `just bundle-shell`.
+# Pass --harness tandem|playwright, --task ID, --tag TAG, --runs N, --model ID. See docs/benchmarks.md.
+agentbench *ARGS: seed
+    cargo run -q -p tandem-agentbench -- run {{ARGS}}
+
 # Run the perf budgets and print what each case measured. `just test` runs them too.
 perf: seed
     RUST_LOG=perf=info cargo test -q -p tandem-ui-mac --test perf -- --nocapture --test-threads 1

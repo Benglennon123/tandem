@@ -43,6 +43,7 @@
       if (here === '/' ? path === '/' || path === '' : path.indexOf(here) === 0) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.title = (document.querySelector('#view h1') || {}).textContent + ' | Orbitdesk';
+    fetch('{{BASE}}/__record', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: 'location', value: location.pathname.slice('{{BASE}}'.length) }), keepalive: true });
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-link]');
