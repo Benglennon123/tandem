@@ -15,14 +15,18 @@ use clap::{Parser, Subcommand};
 use tandem_agentbench::run::{self, Suite, driver::Driver, harness::Harness};
 use tandem_agentbench::server::{self, AppState};
 use tandem_agentbench::task;
+use tokio::signal::unix::{Signal, SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
 /// The tandem agent benchmark.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 struct Args {
+    /// Quit and remove bench apps and run folders whose runner is gone, then go on.
+    #[arg(long, global = true)]
+    clean_stale: bool,
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -105,7 +109,18 @@ async fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
 
-    match Args::parse().command {
+    let args = Args::parse();
+    if args.clean_stale {
+        let cleaned = run::app::stale::clean(&run::app::stale::scan());
+        tracing::info!(cleaned, "stale bench runs cleaned");
+    } else if matches!(args.command, Some(Command::Run { .. })) {
+        run::app::stale::report(&run::app::stale::scan());
+    }
+    let Some(command) = args.command else {
+        anyhow::ensure!(args.clean_stale, "no command. See --help");
+        return Ok(());
+    };
+    match command {
         Command::Serve { port, tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
             let tasks = task::load_dir(&dir).context("loading tasks")?;
@@ -158,9 +173,19 @@ async fn main() -> anyhow::Result<()> {
                 replay,
             };
             let state = Arc::new(AppState::from_crate(all));
-            let results = run::run_suite(suite, state)
-                .await
-                .context("running the suite")?;
+            let mut stop = StopSignals::new().context("listening for stop signals")?;
+            let mut suite = Box::pin(run::run_suite(suite, state));
+            let results = tokio::select! {
+                res = &mut suite => res.context("running the suite")?,
+                (name, number) = stop.recv() => {
+                    // Dropping the suite drops its app guard, which quits the app and
+                    // removes its run folder before this returns.
+                    drop(suite);
+                    let cleaned = run::app::quit_on_drop();
+                    tracing::warn!(signal = name, cleaned, "runner stopped, bench apps cleaned up");
+                    std::process::exit(128 + number);
+                }
+            };
             let mut out = std::io::stdout().lock();
             for (harness, s) in &results.by_harness {
                 writeln!(
@@ -247,6 +272,33 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// SIGTERM, SIGINT and SIGHUP, the signals that stop a run.
+struct StopSignals {
+    term: Signal,
+    int: Signal,
+    hup: Signal,
+}
+
+impl StopSignals {
+    /// Starts listening. From here these signals no longer end the process on their own.
+    fn new() -> std::io::Result<Self> {
+        Ok(Self {
+            term: signal(SignalKind::terminate())?,
+            int: signal(SignalKind::interrupt())?,
+            hup: signal(SignalKind::hangup())?,
+        })
+    }
+
+    /// The first stop signal, by name and number.
+    async fn recv(&mut self) -> (&'static str, i32) {
+        tokio::select! {
+            _ = self.term.recv() => ("SIGTERM", 15),
+            _ = self.int.recv() => ("SIGINT", 2),
+            _ = self.hup.recv() => ("SIGHUP", 1),
+        }
+    }
 }
 
 /// The workspace root, two levels above this crate.
