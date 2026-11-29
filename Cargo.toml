@@ -52,8 +52,7 @@ base64 = "0.22.1"
 # Site icon pixels: decoding to measure contrast, and encoding a tinted or plated icon.
 image = { version = "0.25.10", default-features = false, features = ["png", "ico", "jpeg", "gif", "webp"] }
 
-# Session.
-cookie = "0.18.3"
+# Public suffixes, for passkey relying party IDs.
 psl = "2.1.263"
 
 # Import from other browsers. rusqlite links the SQLite that ships with macOS.

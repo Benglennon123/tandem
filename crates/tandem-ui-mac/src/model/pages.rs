@@ -80,14 +80,6 @@ impl<V> PageViews<V> {
         view
     }
 
-    /// Lets go of every sidebar page view `pick` chooses, and returns them.
-    pub fn release_where(&mut self, mut pick: impl FnMut(TabId) -> bool) -> Vec<(TabId, V)> {
-        let gone: Vec<TabId> = self.views.keys().copied().filter(|t| pick(*t)).collect();
-        gone.into_iter()
-            .filter_map(|tab| self.release(tab).map(|v| (tab, v)))
-            .collect()
-    }
-
     /// Closes a tab as the human does and lets go of its page view. A pinned tab
     /// stays in the sidebar but unloads, so its view goes too. See ADR 0012.
     pub fn close(
@@ -546,15 +538,5 @@ mod tests {
         assert_eq!(total, PageCounts { open: 4, views: 4 });
         total += PageCounts { open: 2, views: 1 };
         assert_eq!(total, PageCounts { open: 6, views: 5 });
-    }
-
-    #[test]
-    fn release_where_picks_views() {
-        let mut w = Window::new();
-        let tabs = w.open(4);
-        let keep = tabs[0];
-        let gone = w.pages.release_where(|t| t != keep);
-        assert_eq!(gone.len(), 3);
-        assert!(w.pages.contains(keep));
     }
 }

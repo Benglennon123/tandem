@@ -20,7 +20,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
                tandem-engine-cef       implements the
                (every tab)             tandem-engine traits
                       |
-                tandem-session         cookies and storage
+                tandem-session         site permissions
 ```
 
 `tandem-core` holds the shared types and sits under everything.
@@ -30,7 +30,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-core` | IDs, the agent contract (`Action`, `ActionResult`, snapshots), control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
-| `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
+| `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`. Chromium keeps cookies and storage. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
@@ -123,16 +123,9 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 
 ## Session state
 
-`tandem-session` holds one cookie jar per `SessionId`, outside the engine.
+Chromium keeps cookies and storage in the profile's request context. Agent tabs load in it too, so they share the human's logins. A named profile has its own on-disk context, and private windows share one in memory. See [ADR 0026](adr/0026-chromium-only.md).
 
-- `set_cookie_header` stores a `Set-Cookie` header against the request URL. It applies RFC 6265: `Domain`, `Path`, `Expires`, `Max-Age`, `Secure`, `HttpOnly`, `SameSite`, host-only cookies and replacement by name, domain and path.
-- It rejects cookies for public suffixes, for domains the host does not domain-match, and `Secure` cookies from http.
-- `cookie_header` returns the `Cookie` header for a URL. It matches domain and path, sends `Secure` cookies only over https, skips expired ones, and orders by path length, then creation time.
-- `SessionStore::open(profile)` loads saved jars and writes changes on a background thread. Each session is one versioned JSON file at `<profile>/cookies/<session-id>.json`. Session cookies are dropped on load. The default profile is `tandem_core::paths::default_profile_dir`.
-
-- `script_cookie` and `set_script_cookie` follow the `document.cookie` rules. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
-
-Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
+`tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like.
 
 ## Downloads
 

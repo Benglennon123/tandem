@@ -8,7 +8,7 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | --- | --- | --- |
 | [0001](0001-two-engines-behind-one-broker.md) | Two engines behind one broker | Superseded by 0026 |
 | [0002](0002-cef-rs-for-the-visible-shell.md) | cef-rs for the visible shell | Accepted |
-| [0003](0003-cookie-store-and-persistence.md) | Cookie store and persistence | Proposed |
+| [0003](0003-cookie-store-and-persistence.md) | Cookie store and persistence | Superseded by 0026 |
 | [0004](0004-native-appkit-chrome-through-objc2.md) | Native AppKit chrome through objc2 | Accepted |
 | [0005](0005-one-app-hosts-the-mcp-server.md) | One app hosts the MCP server | Proposed |
 | [0006](0006-script-popups-in-native-windows.md) | Script popups in native windows | Proposed |

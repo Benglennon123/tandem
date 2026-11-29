@@ -84,6 +84,7 @@ impl ImportSetup {
     }
 
     /// How many pinned tabs the plan holds.
+    #[cfg(test)]
     #[must_use]
     pub fn pinned_count(&self) -> usize {
         self.folders.iter().map(|f| f.pages.len()).sum()
