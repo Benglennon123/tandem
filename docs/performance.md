@@ -83,6 +83,27 @@ Every scroll event passes through the browser process's main thread on its way t
 
 One `what=scroll` line per gesture logs at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow scroll event`.
 
+### Page loads
+
+Every load in every tab, the human's and the agents', logs one `what=page load` line at debug when it ends:
+
+- `commit_us`: from the load starting to the new page committing in the main frame. That is the first moment the new page can show, so it says whether a page felt instant. None for a load that failed, or one that stayed in the same document.
+- `elapsed_us`: from the load starting to the load ending, subresources included.
+- `browser`: the CEF browser ID, to match it with other lines.
+
+The clock starts when Chromium reports the tab loading, before any request goes out. A redirect keeps the first clock. The pure logic is `load_timing`, tested without CEF.
+
+### Agent calls
+
+Each DevTools call an agent's page makes logs `devtools call answered` at debug under `tandem_engine_cef::embed::devtools`, with `method` and `elapsed_us` from sending the call to its reply. To see where an agent's time goes:
+
+```sh
+RUST_LOG="info,tandem_engine_cef::embed::devtools=debug,tandem::perf=debug" \
+  scripts/agent-check.py --keep 'js:...'
+```
+
+Replies are parsed on a thread of their own, `tandem-devtools`, in the order they came, never on the UI thread. A reply over 1 MB logs `what=devtools parse` under `tandem::perf` with `bytes` and `elapsed_us`.
+
 ### Budgets
 
 Timings in logs only show a slowdown to someone reading them. The perf tests in `crates/tandem-ui-mac/tests/perf/` fail `cargo test` when work the human waits on gets slower than its budget. They cover pure model code, so they need no window, network or CEF:
@@ -449,6 +470,27 @@ The GPU peak and the browser process's 118 MB with nothing loaded are the first 
 
 - Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
+
+### Agent responsiveness
+
+Measured November 29 2026 on a release bundle, on the quick loop's fixture pages served from 127.0.0.1, with other builds loading the Mac. Times are from inside an `execute` script.
+
+| Step | `article.html` (long) | `app.html` | `feed.html` | `forum.html` (short) |
+| --- | --- | --- | --- | --- |
+| `openTab` | 23 ms first, then 2 to 5 ms | | | |
+| `navigate`, no snapshot yet | 172 to 375 ms | 162 ms | 118 ms | 35 ms |
+| `snapshot` | 1,510 to 1,650 ms | 495 ms | 28 ms | |
+| `scroll`, after a snapshot | 1,707 ms | | | 265 ms |
+| `navigate`, after a snapshot | 1,756 ms | | | 94 ms |
+
+- Opening an agent's tab is already fast. The tab is about:blank, and DevTools attach on first use for about 45 ms of `Page.enable` and `DOM.enable`.
+- `Accessibility.getFullAXTree` is almost all of a snapshot. On the long article it took 1.3 s of the 1.5 s. Every other call in a snapshot was under 30 ms.
+- Its reply was 19 MB of JSON for 47,356 nodes. 19,402 of them are `InlineTextBox`, which the snapshot drops (`snapshot::ax::DROPPED`). Name sources are another 22% of the bytes, and the snapshot reads none of them. Chromium has no option to leave either out: DevTools always reads the tree at `kAXModeComplete` (`inspector_accessibility_agent.cc`).
+- An agent pays it on every action, not only on `snapshot`. Once a snapshot is the baseline, each action's result reads the whole tree again to say what changed (`AgentPage::changes`). So on a long page each click, scroll or type costs about 1.5 s more than on a short one.
+- A visible tab the agent took was no faster, 1.55 s, so this is not hidden tab throttling.
+- The reply used to be parsed on the UI thread, 85 ms per snapshot, while the human was using the chrome. It now parses on `tandem-devtools`. A `sample` of the browser's main thread over 12 snapshots went from about 160 ms busy per snapshot to about 95 ms. What is left is Chromium's own work on the reply before tandem gets it.
+
+Next: read less of the tree. Options to measure, cheapest first: an action's result reads only what it can change, such as the subtree near its target, and a full read only when the page navigated. Or keep the tree and apply `Accessibility.nodesUpdated` events. Or build the outline from `DOMSnapshot.captureSnapshot` and ask for accessibility names only for the nodes it shows. Each changes what agents see, so check it with `just bench-size` and `just bench-gap`.
 
 ### Scrolling
 
