@@ -65,6 +65,10 @@ enum Command {
         /// Task directory. Defaults to the crate's `tasks/`.
         #[arg(long)]
         tasks: Option<PathBuf>,
+        /// Run each tandem task twice with recipes on: a first run that may save one,
+        /// then a replay with new inputs after the runner approves it.
+        #[arg(long)]
+        replay: bool,
     },
     /// Print a results file as the Markdown summary kept under `docs/baselines/`.
     Report {
@@ -111,6 +115,7 @@ async fn main() -> anyhow::Result<()> {
             app,
             timeout,
             tasks,
+            replay,
         } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
             let all = task::load_dir(&dir).context("loading tasks")?;
@@ -138,6 +143,7 @@ async fn main() -> anyhow::Result<()> {
                 app,
                 out: root.join("target/agentbench"),
                 build: git_build(&root),
+                replay,
             };
             let state = Arc::new(AppState::from_crate(all));
             let results = run::run_suite(suite, state)
@@ -157,6 +163,35 @@ async fn main() -> anyhow::Result<()> {
                     s.median_snapshot_bytes
                 )
                 .context("writing the summary")?;
+                let t = &s.tokens;
+                writeln!(
+                    out,
+                    "{:<12} per run: fixed context {}, tool definitions {}, fixed share {:.0}%, tokens per turn {}, screenshots {}",
+                    "",
+                    t.median_fixed_context,
+                    t.median_tool_def_tokens
+                        .map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
+                    t.median_fixed_share * 100.0,
+                    t.median_tokens_per_turn,
+                    t.median_screenshots,
+                )
+                .context("writing the summary")?;
+                let c = &t.cost_split;
+                writeln!(
+                    out,
+                    "{:<12} cost ${:.3}: cache read ${:.3}, cache write ${:.3}, fresh ${:.3}, output ${:.3}",
+                    "",
+                    c.total(),
+                    c.cache_read,
+                    c.cache_write,
+                    c.fresh,
+                    c.output,
+                )
+                .context("writing the summary")?;
+            }
+            if let Some(base) = results.base_context {
+                writeln!(out, "driver baseline with no tools: {base} tokens")
+                    .context("writing the summary")?;
             }
         }
         Command::Report { file, raw } => {

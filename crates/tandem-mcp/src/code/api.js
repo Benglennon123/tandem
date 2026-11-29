@@ -1,5 +1,6 @@
 // The `tandem` object agents call in code mode. `api.d.ts` declares it.
-// Each method but `find` is one call into the broker, through `api.rs`.
+// Each method but `find` is one call into the broker, through `api.rs`. A recipe run
+// also has `params` and `tab` as globals.
 'use strict';
 (() => {
   const call = (op, ...args) => __codeMode.call(op, args);
@@ -12,8 +13,7 @@
         (query.role === undefined || node.role === query.role) &&
         (name === undefined || (node.name ?? '').toLowerCase().includes(name))
       ) {
-        const { children, ...rest } = node;
-        found.push(rest);
+        found.push(node);
       }
       for (const child of node.children ?? []) visit(child);
     };
@@ -30,6 +30,7 @@
       navigate: (tab, target) => call('navigate', tab, target),
       snapshot: (tab, options) => call('snapshot', tab, options),
       find,
+      locate: (tab, locator) => call('locate', tab, locator),
       click: (tab, target, options) => call('click', tab, target, options),
       hover: (tab, ref) => call('hover', tab, ref),
       drag: (tab, from, to) => call('drag', tab, from, to),

@@ -59,7 +59,7 @@ pub async fn tasks(State(state): State<Shared>) -> Response {
                 "id": task.id,
                 "tags": task.tags,
                 "start": task.start,
-                "goal": task.render_goal(&state.files),
+                "goal": task.render_goal(&state.files, false),
                 "max_steps": task.max_steps,
                 "source": task.source,
                 "human": task.human,
@@ -114,7 +114,7 @@ pub async fn create_run(
         "run": run.as_str(),
         "base": run.base(),
         "start_url": task.map(|t| t.start_url(&origin, &run)),
-        "goal": task.map(|t| t.render_goal(&state.files)),
+        "goal": task.map(|t| t.render_goal(&state.files, false)),
         "max_steps": task.map(|t| t.max_steps),
     });
     (StatusCode::CREATED, Json(reply)).into_response()

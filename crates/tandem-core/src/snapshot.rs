@@ -80,7 +80,7 @@ impl SnapshotOptions {
 pub struct Snapshot {
     /// Compact text, one line per node.
     pub text: String,
-    /// The same nodes as data.
+    /// The same nodes as data, with long lists in full where the text cuts them short.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nodes: Vec<SnapshotNode>,
     /// True when the byte cap cut the text short.

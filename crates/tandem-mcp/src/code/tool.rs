@@ -4,10 +4,13 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{ErrorData as McpError, tool, tool_router};
 use serde::Deserialize;
-use serde_json::{Value, json};
-use tandem_codemode::{HostRequest, Limits, Outcome};
+use serde_json::{Map, Value, json};
+use tandem_codemode::Outcome;
+use tandem_core::TabId;
+use tandem_recipes::Mode;
 
-use super::{BINDINGS, MAX_RESULT_BYTES, api};
+use super::MAX_RESULT_BYTES;
+use super::run::{Globals, run};
 use crate::TandemServer;
 
 /// Arguments for `execute`.
@@ -15,6 +18,12 @@ use crate::TandemServer;
 pub(crate) struct ExecuteArgs {
     /// JavaScript. The body of an async function: `return` the value you want back.
     pub code: String,
+    /// Inputs the code reads as `params`, such as `{ "customer": "Hana Kim" }`.
+    #[serde(default)]
+    pub params: Option<Map<String, Value>>,
+    /// A tab the code reads as `tab`.
+    #[serde(default)]
+    pub tab: Option<TabId>,
 }
 
 #[tool_router(router = code_router, vis = "pub(crate)")]
@@ -25,9 +34,14 @@ impl TandemServer {
          code is the body of an async function. `return` a JSON value to get it back, and \
          `console.log` lines come back too. Nothing else leaves the sandbox, so filter large \
          results such as snapshots in code, for example with `tandem.find`, and return only \
-         what you need. API calls are synchronous and `await` works on them. A failed call \
-         throws an Error. There is no fetch, timers, require or file system, and each run \
-         starts fresh. Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.\n\n```ts\n",
+         what you need. To look at a page first, return `snapshot(tab).text`. For many \
+         pages or rows, loop in one run: each action waits for the page to settle, so no \
+         sleeps are needed. API calls are synchronous and `await` works on them. A failed \
+         call throws an Error that says why. When a run fails, its error quotes your line \
+         and counts the calls that ran first, and logs still come back, so log progress in \
+         long loops. There is no fetch, timers, require or file system, and each run \
+         starts fresh. Pass `params` and `tab` to read them as globals of those names. \
+         Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.\n\n```ts\n",
         include_str!("api.d.ts"),
         "```"
     ))]
@@ -36,35 +50,31 @@ impl TandemServer {
         Parameters(args): Parameters<ExecuteArgs>,
     ) -> Result<CallToolResult, McpError> {
         let agent = self.agent();
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        tandem_codemode::spawn(args.code, BINDINGS, Limits::default(), tx)
-            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
-        let mut calls = 0usize;
-        while let Some(message) = rx.recv().await {
-            match message {
-                HostRequest::Call(call) => {
-                    calls += 1;
-                    let answer = api::dispatch(self.broker(), agent, &call.op, &call.args).await;
-                    // The code may have hit its time limit and stopped waiting.
-                    let _ = call.reply.send(answer);
-                }
-                HostRequest::Done(outcome) => {
-                    let outcome =
-                        outcome.map_err(|e| McpError::internal_error(e.to_string(), None))?;
-                    tracing::info!(%agent, calls, ok = outcome.result.is_ok(), "code mode run");
-                    return Ok(render(outcome));
-                }
-            }
+        let names: Vec<String> = args
+            .params
+            .as_ref()
+            .map(|p| p.keys().cloned().collect())
+            .unwrap_or_default();
+        let globals = Globals {
+            params: args.params,
+            tab: args.tab,
+        };
+        let (outcome, trace) = run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
+        let calls = trace.calls();
+        let ok = outcome.result.is_ok();
+        tracing::info!(%agent, calls, ok, "code mode run");
+        // A run that worked is what save_recipe keeps.
+        if ok && self.broker().recipes().is_some() {
+            self.broker()
+                .set_proven(agent, trace.proven(args.code, names));
         }
-        Err(McpError::internal_error(
-            "code mode thread ended early",
-            None,
-        ))
+        Ok(render(outcome, Map::new()))
     }
 }
 
-/// The tool result for one run: the value and logs, or the error and logs.
-fn render(outcome: Outcome) -> CallToolResult {
+/// The tool result for one run: the value and logs, or the error and logs, plus any
+/// `extra` fields.
+pub(crate) fn render(outcome: Outcome, extra: Map<String, Value>) -> CallToolResult {
     let Outcome { result, logs } = outcome;
     let result = result.and_then(|value| {
         let size = serde_json::to_string(&value).map_or(0, |s| s.len());
@@ -83,10 +93,11 @@ fn render(outcome: Outcome) -> CallToolResult {
         Ok(value) => json!({ "result": value }),
         Err(message) => json!({ "error": message }),
     };
-    if !logs.is_empty()
-        && let Value::Object(map) = &mut body
-    {
-        map.insert("logs".into(), json!(logs));
+    if let Value::Object(map) = &mut body {
+        if !logs.is_empty() {
+            map.insert("logs".into(), json!(logs));
+        }
+        map.extend(extra);
     }
     let content = vec![ContentBlock::text(body.to_string())];
     match result {
@@ -108,34 +119,43 @@ mod tests {
 
     #[test]
     fn results_and_logs_render_as_json() {
-        let ok = render(Outcome {
-            result: Ok(json!([1, 2])),
-            logs: vec!["hi".into()],
-        });
+        let ok = render(
+            Outcome {
+                result: Ok(json!([1, 2])),
+                logs: vec!["hi".into()],
+            },
+            Map::new(),
+        );
         assert_eq!(ok.is_error, Some(false));
         assert_eq!(text(&ok), r#"{"logs":["hi"],"result":[1,2]}"#);
 
-        let err = render(Outcome {
-            result: Err("boom".into()),
-            logs: vec![],
-        });
+        let err = render(
+            Outcome {
+                result: Err("boom".into()),
+                logs: vec![],
+            },
+            Map::new(),
+        );
         assert_eq!(err.is_error, Some(true));
         assert_eq!(text(&err), r#"{"error":"boom"}"#);
     }
 
     #[test]
     fn oversized_results_ask_for_less() {
-        let big = render(Outcome {
-            result: Ok(json!("x".repeat(MAX_RESULT_BYTES))),
-            logs: vec![],
-        });
+        let big = render(
+            Outcome {
+                result: Ok(json!("x".repeat(MAX_RESULT_BYTES))),
+                logs: vec![],
+            },
+            Map::new(),
+        );
         assert_eq!(big.is_error, Some(true));
         assert!(text(&big).contains("over the 64 KB limit"));
     }
 
     #[test]
     fn the_description_states_the_real_limits() {
-        let limits = Limits::default();
+        let limits = tandem_codemode::Limits::default();
         let tools = TandemServer::code_router().list_all();
         let description = tools[0].description.as_deref().unwrap();
         assert!(description.contains(&format!("{} s", limits.time.as_secs())));

@@ -35,6 +35,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
 | `tandem-v8` | The one V8 platform per process, for code mode. |
+| `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -104,6 +105,17 @@ An agent can send a whole task as JavaScript to the `execute` tool instead of ca
 4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
 
 The app always has the tool. Tests that need it run with the feature: `cargo test -p tandem-mcp --features code-mode`.
+
+`execute` also takes `params` and `tab`, which the code reads as globals of those names. `tandem.locate(tab, { role, name, near })` finds one node by its role, its name and the text of a node around it, on a fresh outline, and throws with what is there when none or several match. `navigate` takes paths relative to the tab's page, such as `./page-2.html`.
+
+### Recipes
+
+A recipe is an `execute` script that worked, kept per site with named inputs, run again with `run_recipe` for one tool call and no model. See [ADR 0029](adr/0029-recipes-replay-a-task-without-the-model.md). A prototype, on only with `TANDEM_RECIPES=1`.
+
+1. Each code mode run goes through `code/run.rs`. A `tandem_recipes::Trace` sees every call: the names behind the refs it read, each target `locate` found, and whether it typed into a field that looks secret.
+2. A run that returned without an error is the agent's proven run, kept by the broker per agent. `save_recipe` stores it in `<profile>/recipes/` with its site, its first page's path, its input names and its targets. Never input values. It refuses ref literals, tab IDs, secret inputs and runs that typed into a secret field.
+3. A saved recipe waits for the human. `tandem-mcp recipes approve <url> <name>` approves it until Settings has a pane. Approval keeps a fingerprint of the site, script and inputs, so a change waits again.
+4. `run_recipe` runs an approved recipe in the agent's tab, which must be on its site. The trace refuses calls that reach the human's tabs, leave the site or type into a secret field. A `locate` that misses names the line the proving run matched and what is on the page now, and the result says `stopped`.
 
 ## Popups
 
@@ -316,6 +328,8 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 
 `snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
 
+- A cross-site frame runs in its own process, which the page's DevTools session cannot see into. The first read turns on `Target.setAutoAttach` with flat sessions, so each such frame attaches as a child session on the same connection (`tandem-engine-cef/src/targets.rs`). Its tree is read through that session, and its `iframe` element is found in its parent's. Refs look the same, `f<frame>e<id>`, and know their frame's session.
+- Actions on a node in such a frame call DOM and Runtime methods in its session. Input always goes to the page, which routes it to the frame under the pointer or with focus. The frame's quads are moved by where its viewport sits in the page, which is the content box of each `iframe` around it (`agent/frames.rs`).
 - `draggable` elements get a ref and a `draggable` state, named by their text, so a drag has a source. The tree often ignores them. An unnamed focusable wrapper is named by its text.
 - Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
 - `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.

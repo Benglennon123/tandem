@@ -14,8 +14,7 @@ use crate::{CodeModeError, HostCall, HostRequest, Limits, Logs, Outcome};
 
 const PRELUDE: &str = include_str!("prelude.js");
 
-/// The name syntax errors and stacks give the agent's code.
-const SCRIPT_NAME: &str = "agent.js";
+use crate::errors::{SCRIPT_NAME, explain};
 
 /// State the natives share. Lives in an isolate slot.
 struct State {
@@ -108,13 +107,14 @@ pub(crate) fn run(
         ))
     } else if timed_out.load(Ordering::SeqCst) {
         Err(format!(
-            "time limit of {} s reached",
+            "time limit of {} s reached. Do less in one run, or console.log progress as \
+             you go: logs come back even when a run fails",
             limits.time.as_secs_f64()
         ))
     } else {
         match result {
             Err(Fail::Terminated) => Err("the run was stopped".to_owned()),
-            Err(Fail::Threw(message)) => Err(message),
+            Err(Fail::Threw(message)) => Err(explain(&message, code)),
             Ok(value) => Ok(value),
         }
     };
@@ -145,8 +145,8 @@ fn run_in_isolate(
         }
     }
 
-    // The wrapper's first line pushes the agent's code down one line. `evaluate` takes
-    // it back off line numbers.
+    // The wrapper's first line pushes the agent's code down one line. `evaluate` starts
+    // the script at line 0 for it, so every line number is the agent's own.
     let wrapped = format!("__codeMode.start(async () => {{\n{code}\n}});");
     if let Err(fail) = evaluate(scope, SCRIPT_NAME, &wrapped) {
         return Ok(Err(fail));
@@ -194,10 +194,12 @@ fn evaluate(
     v8::tc_scope!(let tc, scope);
     let code = v8::String::new(tc, source).ok_or_else(|| Fail::Threw("code too large".into()))?;
     let resource = v8::String::new(tc, name).ok_or_else(|| Fail::Threw("bad name".into()))?;
+    // See the wrapper in `run_in_isolate`.
+    let line_offset = if name == SCRIPT_NAME { -1 } else { 0 };
     let origin = v8::ScriptOrigin::new(
         tc,
         resource.into(),
-        0,
+        line_offset,
         0,
         false,
         0,
@@ -228,10 +230,11 @@ fn caught(
         .exception()
         .map(|e| e.to_rust_string_lossy(tc))
         .unwrap_or_else(|| "unknown error".into());
+    // A syntax error has no stack. Its line goes in as a frame, which `explain` reads.
     let line = tc.message().and_then(|m| m.get_line_number(tc));
     match line {
         Some(line) if name == SCRIPT_NAME => {
-            Fail::Threw(format!("{message} (line {})", line.saturating_sub(1)))
+            Fail::Threw(format!("{message}\n    at {SCRIPT_NAME}:{line}"))
         }
         _ => Fail::Threw(message),
     }
@@ -365,7 +368,10 @@ mod tests {
     fn logs_survive_an_error() {
         let out = run("console.log('before'); throw new Error('boom');");
         assert_eq!(out.logs, ["before"]);
-        assert!(out.result.unwrap_err().contains("Error: boom"));
+        assert_eq!(
+            out.result.unwrap_err(),
+            "boom, at line 1: console.log('before'); throw new Error('boom');"
+        );
     }
 
     #[test]
@@ -373,7 +379,24 @@ mod tests {
         let out = run("const a = 1;\nconst = 2;");
         let err = out.result.unwrap_err();
         assert!(err.starts_with("SyntaxError"), "{err}");
-        assert!(err.ends_with("(line 2)"), "{err}");
+        assert!(err.ends_with("at line 2: const = 2;"), "{err}");
+    }
+
+    #[test]
+    fn errors_quote_the_line_the_stack_names() {
+        let out = run("const rows = [];
+const ref = rows[0].ref;");
+        let err = out.result.unwrap_err();
+        assert!(err.starts_with("TypeError: "), "{err}");
+        assert!(
+            err.ends_with("at line 2: const ref = rows[0].ref;"),
+            "{err}"
+        );
+        let out = run("\n\napi.fail();");
+        assert_eq!(
+            out.result.unwrap_err(),
+            "no such tab, at line 3: api.fail();"
+        );
     }
 
     #[test]
