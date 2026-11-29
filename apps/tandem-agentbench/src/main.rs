@@ -149,6 +149,35 @@ async fn main() -> anyhow::Result<()> {
                     s.median_snapshot_bytes
                 )
                 .context("writing the summary")?;
+                let t = &s.tokens;
+                writeln!(
+                    out,
+                    "{:<12} per run: fixed context {}, tool definitions {}, fixed share {:.0}%, tokens per turn {}, screenshots {}",
+                    "",
+                    t.median_fixed_context,
+                    t.median_tool_def_tokens
+                        .map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
+                    t.median_fixed_share * 100.0,
+                    t.median_tokens_per_turn,
+                    t.median_screenshots,
+                )
+                .context("writing the summary")?;
+                let c = &t.cost_split;
+                writeln!(
+                    out,
+                    "{:<12} cost ${:.3}: cache read ${:.3}, cache write ${:.3}, fresh ${:.3}, output ${:.3}",
+                    "",
+                    c.total(),
+                    c.cache_read,
+                    c.cache_write,
+                    c.fresh,
+                    c.output,
+                )
+                .context("writing the summary")?;
+            }
+            if let Some(base) = results.base_context {
+                writeln!(out, "driver baseline with no tools: {base} tokens")
+                    .context("writing the summary")?;
             }
         }
         Command::Tasks { tasks } => {
