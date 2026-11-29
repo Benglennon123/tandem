@@ -10,7 +10,6 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::control::EngineKind;
 use crate::dialog::OpenDialog;
 use crate::ids::{ActionId, AgentId, TabId};
 use crate::snapshot::{NodeRef, Snapshot};
@@ -278,8 +277,6 @@ pub struct Download {
 /// What every action returns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ActionResult {
-    /// The engine that ran it.
-    pub engine: EngineKind,
     /// The page's URL afterwards.
     pub url: Option<Url>,
     /// The page's title afterwards.
@@ -304,9 +301,8 @@ pub struct ActionResult {
 impl ActionResult {
     /// A result with only the page's URL and title.
     #[must_use]
-    pub fn at(engine: EngineKind, url: Option<Url>, title: impl Into<String>) -> Self {
+    pub fn at(url: Option<Url>, title: impl Into<String>) -> Self {
         Self {
-            engine,
             url,
             title: title.into(),
             new_tabs: Vec::new(),
@@ -495,11 +491,8 @@ mod tests {
 
     #[test]
     fn a_bare_result_leaves_out_empty_parts() {
-        let result = ActionResult::at(EngineKind::Cef, None, "Home");
+        let result = ActionResult::at(None, "Home");
         let json = serde_json::to_value(&result).unwrap();
-        assert_eq!(
-            json,
-            serde_json::json!({"engine": "cef", "url": null, "title": "Home"})
-        );
+        assert_eq!(json, serde_json::json!({"url": null, "title": "Home"}));
     }
 }

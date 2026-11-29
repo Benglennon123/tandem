@@ -20,7 +20,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-core`: shared plain-data types, including the agent contract (`action.rs`, `snapshot.rs`). No I/O, no async.
 - `crates/tandem-engine`: engine traits only. A page does everything through `Page::act` and `Page::snapshot`.
 - `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
-- `crates/tandem-session`: cookies and storage, kept outside the engine.
+- `crates/tandem-session`: site permissions, kept outside the engine. Chromium keeps cookies and storage.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools, `execute` and `screenshot` (ADR 0031). Thin layer over the broker. `code/` holds the code mode API, where a new agent action goes.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
@@ -47,7 +47,6 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - The engine never depends on the broker. The broker never depends on the concrete engine.
 - Only apps wire the CEF engine into the broker. Broker and MCP tests use a small recording engine of their own, in `tandem-broker/src/test_engine.rs` and `tandem-mcp/tests/support/`. It records calls and pretends to load nothing. Page behaviour is tested in the engine's pure modules and in a background run.
 - MCP tools hold no state. Put logic in the broker and call it.
-- Cookies and storage belong in `tandem-session`, never inside the engine.
 - New shared types go in `tandem-core` only if two or more crates need them.
 - Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate.
 
@@ -101,7 +100,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 - Never launch the app in a way that takes focus. That means no `just shell`, no `just chrome` and no plain `open`.
 - `just launch-test` times and checks launches this way. Measure launch with it, not with a script of your own. See `docs/performance.md`.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs, plus a background run when the change needs the real app. When something needs a human eye, such as a look or a feel, build it and ask the human to check, listing exactly what to look at.
-- To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
+- To see a chrome change, run `just snapshot <path.png>` with the chrome flags (`--demo compact|peek|command|edit|space|agent|notice`, `--dark`, `--light`). It draws the chrome offscreen to a PNG, never shows a window or takes focus, and needs no permission. Show the human the PNG. Pages are placeholders, so it does not show web content.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
 ## Benchmarks

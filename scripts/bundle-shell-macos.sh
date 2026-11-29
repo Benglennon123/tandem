@@ -161,6 +161,10 @@ fi
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 clone -R "$framework" "$app/Contents/Frameworks/"
+# tandem is in English only, so the other 200 or so locale folders are 50 MB of nothing.
+# The engine takes the languages pages see from macOS instead (languages.rs).
+find "$app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources" \
+  -maxdepth 1 -type d -name '*.lproj' ! -name 'en.lproj' -exec rm -rf {} +
 if [[ -n "$sparkle_dir" ]]; then
   # ditto keeps the framework's symlinks, which its signature covers.
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"

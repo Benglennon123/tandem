@@ -44,6 +44,8 @@ mod profiles;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod protected_media;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod telemetry;
@@ -130,15 +132,8 @@ fn run() -> anyhow::Result<()> {
         });
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
-        let sessions = launch::step("startup cookies", agents::sessions);
         launch::step("startup agents", || {
-            agents::start(
-                mcp_socket,
-                std::sync::Arc::clone(&sessions),
-                move |broker| {
-                    attach.attach(broker);
-                },
-            );
+            agents::start(mcp_socket, move |broker| attach.attach(broker));
         });
         launch::step("startup memory logger", || {
             if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
@@ -148,7 +143,7 @@ fn run() -> anyhow::Result<()> {
         // CEF calls this on its UI thread, which is the main thread on macOS.
         launch::step("startup prompts", prompts::install);
         launch::step("startup passkeys", passkeys::install);
-        if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter, sessions) {
+        if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
         }

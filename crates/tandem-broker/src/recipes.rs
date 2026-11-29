@@ -54,13 +54,11 @@ impl Broker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tandem_session::SessionStore;
 
     #[test]
     fn a_proven_run_is_kept_per_agent_until_it_goes() {
         let dir = tempfile::tempdir().unwrap();
-        let broker = Broker::new(Arc::new(SessionStore::new()))
-            .with_recipes(Arc::new(RecipeStore::open(dir.path())));
+        let broker = Broker::new().with_recipes(Arc::new(RecipeStore::open(dir.path())));
         assert!(broker.recipes().is_some());
         let (a, b) = (AgentId::new(), AgentId::new());
         let proven = Proven {

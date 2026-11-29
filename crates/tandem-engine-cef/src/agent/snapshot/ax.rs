@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
+use super::cells;
 use super::node::{AxNode, AxValue, Frame, normalize};
 use super::refs::Refs;
 use super::{Entry, Item};
@@ -65,9 +66,6 @@ const WRAPPERS: &[&str] = &[
     "rowgroup",
     "MenuListPopup",
 ];
-
-/// Cells, which a row folds into its name.
-const CELLS: &[&str] = &["cell", "gridcell", "columnheader", "rowheader"];
 
 /// Fields whose children are only Chromium's inner editor.
 const FIELDS: &[&str] = &["textbox", "searchbox", "spinbutton"];
@@ -192,10 +190,8 @@ impl Walk<'_> {
             children.clear();
         }
         let mut row_states = Vec::new();
-        if role == "row"
-            && !children.is_empty()
-            && children.iter().all(|c| CELLS.contains(&c.role.as_str()))
-        {
+        let folded = role == "row" && cells::all_cells(&children);
+        if folded {
             if children.iter().all(|c| c.role == "columnheader") {
                 row_states.push("header".to_owned());
             }
@@ -204,7 +200,6 @@ impl Walk<'_> {
                 .map(|c| c.name.as_str())
                 .collect::<Vec<_>>()
                 .join(" | ");
-            children = children.into_iter().flat_map(actionable_within).collect();
         }
         let role = match role {
             "Iframe" => "iframe",
@@ -244,6 +239,7 @@ impl Walk<'_> {
             states: [row_states, states(node, role), drag_state(draggable)].concat(),
             node_ref,
             actionable,
+            cells: folded,
             children,
         }]
     }
@@ -266,17 +262,6 @@ fn drag_state(draggable: bool) -> Vec<String> {
     } else {
         Vec::new()
     }
-}
-
-/// The actionable items in a cell, the cell itself left out.
-fn actionable_within(item: Item) -> Vec<Item> {
-    if item.actionable {
-        return vec![item];
-    }
-    item.children
-        .into_iter()
-        .flat_map(actionable_within)
-        .collect()
 }
 
 /// Drops label text that the next control's name already says: `Email` before a

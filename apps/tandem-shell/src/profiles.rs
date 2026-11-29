@@ -3,9 +3,8 @@
 //! A private window's pages load in its in-memory context. Otherwise a page loads
 //! in its space's profile: the global context for Default, or the named profile's
 //! own on-disk context, opened the first time one of its pages loads and kept for
-//! the rest of the run. Each named profile is also its own `tandem-session`
-//! session, keyed by the same [`SessionId`], so its cookie jar never mixes with
-//! another's. See `tandem_ui_mac::model::profile`.
+//! the rest of the run, so its cookies never mix with another profile's. See
+//! `tandem_ui_mac::model::profile`.
 //!
 //! Everything here runs on the main thread, which is CEF's UI thread on macOS.
 

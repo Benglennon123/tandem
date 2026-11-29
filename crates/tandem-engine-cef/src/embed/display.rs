@@ -25,7 +25,9 @@ wrap_display_handler! {
         ) -> i32 {
             let message = message.map(CefString::to_string).unwrap_or_default();
             // 1 keeps the watcher's own messages out of the page's console.
-            i32::from(audio_message(&self.audible, &self.events, &message))
+            i32::from(
+                audio_message(&self.audible, &self.events, &message) || drm_message(&self.events, &message),
+            )
         }
 
         fn on_favicon_urlchange(
@@ -62,9 +64,10 @@ wrap_display_handler! {
         ) {
             let main = frame.is_some_and(|f| f.is_main() != 0);
             if let (true, Some(url)) = (main, url) {
-                // A new page: forget the last page's icon URLs and sound.
+                // A new address: forget the last page's icon URLs. Sound is kept,
+                // since a same-page URL change, as Spotify makes while you browse,
+                // leaves it playing. Load start forgets it for a new document.
                 self.favicon.lock().unwrap_or_else(PoisonError::into_inner).clear();
-                page_changed(&self.audible, &self.events);
                 (self.events)(PageEvent::Address(url.to_string()));
             }
         }

@@ -19,14 +19,13 @@ use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
 use tandem_engine_cef::private::PrivateContext;
-use tandem_session::SessionStore as Cookies;
 use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
 };
 
 use crate::control::ControlReporter;
-use crate::{page_tools, passkeys, problems};
+use crate::{page_tools, passkeys, problems, protected_media};
 
 /// One Chromium browser per tab, across every window. A tab's entry exists from
 /// the moment its view is made. The browser itself arrives a moment later, and
@@ -36,28 +35,20 @@ pub(super) type Pages = Rc<RefCell<HashMap<TabId, EmbeddedBrowser>>>;
 /// The private browsing session every open private window shares.
 ///
 /// Dropped when the last private window closes. That releases the in-memory request
-/// context, so Chromium forgets its cookies and cache, and ends the tandem session.
+/// context, so Chromium forgets its cookies and cache.
 pub(super) struct PrivateSession {
     context: PrivateContext,
-    session: SessionId,
-    cookies: Arc<Cookies>,
 }
 
 impl PrivateSession {
     /// The live private session, or a new one if no private window is open.
-    pub(super) fn shared(
-        slot: &RefCell<Weak<PrivateSession>>,
-        cookies: &Arc<Cookies>,
-    ) -> Option<Rc<Self>> {
+    pub(super) fn shared(slot: &RefCell<Weak<PrivateSession>>) -> Option<Rc<Self>> {
         if let Some(live) = slot.borrow().upgrade() {
             return Some(live);
         }
         let context = PrivateContext::new()?;
-        let session = Rc::new(Self {
-            context,
-            session: cookies.open_private(),
-            cookies: Arc::clone(cookies),
-        });
+        let session = Rc::new(Self { context });
+        tracing::info!("private browsing started");
         *slot.borrow_mut() = Rc::downgrade(&session);
         Some(session)
     }
@@ -65,8 +56,7 @@ impl PrivateSession {
 
 impl Drop for PrivateSession {
     fn drop(&mut self) {
-        self.cookies.close_private(self.session);
-        tracing::info!(session = %self.session, "private browsing ended");
+        tracing::info!("private browsing ended");
     }
 }
 
@@ -120,6 +110,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.set_tab_url(tab, &url);
                     page_tools::address_changed(tab, &url);
                     problems::address_changed(tab, &url);
+                    protected_media::address_changed(tab, &url);
                 }
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::FindResult { active, total } => {
@@ -147,10 +138,12 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
+                PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
                 PageEvent::LoadStarted { url } => {
                     crate::veils::load_started(tab, &url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
+                    protected_media::load_started(tab, &url);
                 }
                 PageEvent::Loading {
                     loading,
@@ -221,6 +214,7 @@ impl PageStart {
             crate::veils::browser_arrived(id);
             page_tools::set_tools(id, live.tools());
             problems::set_browser(id, live.clone());
+            protected_media::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
         });
         self.pages.borrow_mut().insert(id, page);
@@ -287,6 +281,7 @@ impl ContentSource for CefContent {
         crate::veils::detach(tab);
         page_tools::detach(tab);
         problems::detach(tab);
+        protected_media::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);

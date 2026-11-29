@@ -233,6 +233,7 @@ impl CommandBar {
     }
 
     /// Every result, including those scrolled out of view.
+    #[cfg(test)]
     #[must_use]
     pub fn all_items(&self) -> &[CommandItem] {
         &self.items

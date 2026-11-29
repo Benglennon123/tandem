@@ -9,6 +9,7 @@
 //! `tests/fixtures/ax/`.
 
 mod ax;
+mod cells;
 pub(crate) mod diff;
 pub(crate) mod live;
 pub(crate) mod node;
@@ -87,6 +88,8 @@ pub(crate) struct Item {
     pub(crate) node_ref: Option<NodeRef>,
     /// An agent can act on it.
     pub(crate) actionable: bool,
+    /// A row whose children are its cells, which its name already says.
+    pub(crate) cells: bool,
     pub(crate) children: Vec<Item>,
 }
 
@@ -148,6 +151,7 @@ pub(crate) fn read(raw: RawPage, refs: &mut Refs) -> Read {
 /// Reads a page's parsed frames, main frame first. New refs are noted in `refs`.
 pub(crate) fn read_frames(url: &str, frames: &[&Frame], refs: &mut Refs) -> Read {
     let (items, entries) = ax::build(frames, refs);
+    let items = cells::place(items);
     let origin = url::Url::parse(url)
         .ok()
         .map(|u| u.origin().ascii_serialization())
@@ -181,44 +185,88 @@ impl Read {
         options: &SnapshotOptions,
     ) -> Result<Snapshot, EngineError> {
         let mut note = None;
-        let items = match &options.root {
+        let base = match &options.root {
             Some(root) => {
                 let located = refs.locate(&self.entries, root)?;
                 note = located.note;
-                let item = view::subtree(&self.items, &located.node_ref)
-                    .ok_or_else(|| EngineError::StaleRef(root.clone()))?;
+                Some(
+                    view::subtree(&self.items, &located.node_ref)
+                        .ok_or_else(|| EngineError::StaleRef(root.clone()))?,
+                )
+            }
+            None => None,
+        };
+        let pick = |mode: SnapshotMode| match &base {
+            Some(item) => {
                 // The root stays, even when the mode would leave it out.
                 let mut kept = item.clone();
-                kept.children = view::mode(item.children, options.mode);
+                kept.children = view::mode(item.children.clone(), mode);
                 vec![kept]
             }
-            None => view::mode(self.items.clone(), options.mode),
+            None => view::mode(self.items.clone(), mode),
         };
-        let items = match &options.query {
-            Some(q) if !q.trim().is_empty() => view::query(items, q.trim()),
-            _ => items,
-        };
+        let query = options
+            .query
+            .as_deref()
+            .map(str::trim)
+            .filter(|q| !q.is_empty());
+        let mut items = pick(options.mode);
+        if let Some(q) = query {
+            items = view::query(items, q);
+            // A query looks for text too, which interactive mode leaves out.
+            if items.is_empty() && options.mode == SnapshotMode::Interactive {
+                items = view::query(pick(SnapshotMode::Full), q);
+            }
+        }
         // Code mode filters nodes in code, so they keep every row. Only the text, which
         // goes to the model as it is, cuts long lists short.
         let nodes = items.iter().map(Item::node).collect();
         let items = view::collapse(items);
         let mut lines = text::lines(&items, self.origin.as_deref());
-        if let Some(q) = options.query.as_deref().filter(|_| items.is_empty()) {
-            lines.push(format!(
-                "nothing matches \"{q}\". Try a shorter query or mode full."
-            ));
+        let outlined = options.mode == SnapshotMode::Interactive
+            && query.is_none()
+            && text::bytes(&lines) > options.max_bytes();
+        if outlined {
+            lines = self.outline(&items, lines.len(), options.max_bytes());
+        }
+        if let Some(q) = query.filter(|_| items.is_empty()) {
+            lines.push(format!("nothing matches \"{q}\". Try a shorter query."));
         }
         if let Some(note) = note {
             lines.insert(0, note);
         }
-        let (text, truncated) = text::capped(&lines, options.max_bytes());
+        let (text, cut) = text::capped(&lines, options.max_bytes());
         Ok(Snapshot {
             text,
             nodes,
-            truncated,
+            truncated: cut || outlined,
         })
     }
 }
+
+impl Read {
+    /// A first look at a page too big to show whole: as many levels as fit in
+    /// [`OUTLINE_BYTES`], under a line that says so. The cut text if none fit.
+    fn outline(&self, items: &[Item], total: usize, max_bytes: usize) -> Vec<String> {
+        let cap = max_bytes.min(OUTLINE_BYTES);
+        for depth in (0..view::depth(items).saturating_sub(1)).rev() {
+            let lines = text::lines(&view::outline(items, depth), self.origin.as_deref());
+            if text::bytes(&lines) <= cap {
+                let mut out = vec![format!(
+                    "page too big to show whole: {} lines, so this is its outline. Pass ref \
+                     to read a part, or query.",
+                    view::thousands(total)
+                )];
+                out.extend(lines);
+                return out;
+            }
+        }
+        text::lines(items, self.origin.as_deref())
+    }
+}
+
+/// Most bytes of an outline, so a big page's first look stays small.
+const OUTLINE_BYTES: usize = 8 * 1024;
 
 /// The frames in a `Page.getFrameTree` result, main frame first: ID, URL, and
 /// whether it has a parent.
