@@ -8,7 +8,7 @@ The goal is a fixed bar that any engine must clear. We set the tasks now, then b
 
 The runner reaches tandem only through the MCP tools. It never calls an engine or the broker.
 
-- The same tasks score the light engine, Chromium, and the single engine that replaces them.
+- The same tasks score tandem's engine, Chromium through CEF, build after build.
 - The same tasks score other harnesses, such as Playwright MCP and browser-use, as baselines.
 - A missing tool shows up as failed tasks, not as a special case in the runner.
 
@@ -197,7 +197,7 @@ To compare two builds, run both on the same tasks and compare the files.
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the local suite against `tandemd`. Not built yet.
+- `just agentbench`: run the local suite against the app, launched in the background on a temp profile and socket as `scripts/launch-test.sh` does. Not built yet.
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 

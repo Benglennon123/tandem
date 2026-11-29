@@ -1,4 +1,5 @@
-//! End to end: raw JSON-RPC over an in-memory pipe into the MCP server and broker.
+//! End to end: raw JSON-RPC over an in-memory pipe into the MCP server and broker,
+//! with a fake engine behind it.
 
 #![allow(clippy::unwrap_used)] // Helpers below are test-only but not `#[test]` fns.
 
@@ -7,7 +8,7 @@ use std::sync::Arc;
 use rmcp::ServiceExt;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
-use tandem_engine_lite::LiteEngine;
+use tandem_engine::fake::FakeEngine;
 use tandem_mcp::TandemServer;
 use tandem_session::SessionStore;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -26,9 +27,8 @@ async fn recv(r: &mut (impl AsyncBufReadExt + Unpin)) -> Value {
 
 #[tokio::test]
 async fn agent_can_open_tab_and_snapshot() {
-    let sessions = Arc::new(SessionStore::new());
     let broker = Arc::new(
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions))),
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new())),
     );
     let (client, server_io) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
@@ -84,10 +84,10 @@ async fn agent_can_open_tab_and_snapshot() {
         "click",
         "type_text",
         "hand_back",
-        "escalate",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
+    assert!(!names.contains(&"escalate"), "{names:?}");
     assert_eq!(names.contains(&"execute"), cfg!(feature = "code-mode"));
 
     send(
@@ -121,9 +121,8 @@ async fn connect() -> (
     BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>,
     tokio::io::WriteHalf<tokio::io::DuplexStream>,
 ) {
-    let sessions = Arc::new(SessionStore::new());
     let broker = Arc::new(
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions))),
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new())),
     );
     let (client, server_io) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
@@ -178,25 +177,20 @@ fn body(resp: &Value) -> Value {
 }
 
 #[tokio::test]
-async fn click_without_cef_explains_why_and_hand_back_resumes() {
+async fn click_pauses_for_the_human_and_hand_back_resumes() {
     let (mut rd, mut wr) = connect().await;
 
     let tab = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await)["tab"].clone();
 
-    // The light engine cannot click yet and tandemd registers no CEF engine.
     let resp = call(
         &mut rd,
         &mut wr,
         2,
         "click",
-        json!({ "tab": tab, "node_ref": 1 }),
+        json!({ "tab": tab, "node_ref": 3 }),
     )
     .await;
-    let msg = resp["error"]["message"].as_str().unwrap();
-    assert!(msg.contains("no CEF engine is registered"), "{resp}");
-
-    let resp = call(&mut rd, &mut wr, 3, "escalate", json!({ "tab": tab })).await;
-    assert!(resp["error"].is_object(), "{resp}");
+    assert_eq!(body(&resp), json!({ "ok": true }), "{resp}");
 
     call(
         &mut rd,
@@ -208,7 +202,7 @@ async fn click_without_cef_explains_why_and_hand_back_resumes() {
     .await;
     let tabs = body(&call(&mut rd, &mut wr, 5, "list_tabs", json!({})).await);
     assert_eq!(tabs[0]["control"]["state"], "awaiting_human", "{tabs}");
-    assert_eq!(tabs[0]["engine"], "lite");
+    assert_eq!(tabs[0]["engine"], "cef");
 
     let resp = call(
         &mut rd,
@@ -233,13 +227,12 @@ async fn click_without_cef_explains_why_and_hand_back_resumes() {
 }
 
 #[tokio::test]
-async fn agent_can_load_html_and_read_its_tree() {
+async fn navigate_then_snapshot_returns_the_page_tree() {
     let (mut rd, mut wr) = connect().await;
     let opened = body(&call(&mut rd, &mut wr, 1, "open_tab", json!({})).await);
     let tab = opened["tab"].clone();
 
-    let page = "data:text/html,<h1>Sign in</h1><form><input aria-label=Email>\
-                <button>Continue</button></form>";
+    let page = "https://example.com/sign-in";
     let resp = call(
         &mut rd,
         &mut wr,
@@ -254,11 +247,12 @@ async fn agent_can_load_html_and_read_its_tree() {
     let root = &tree["root"];
     assert_eq!(root["children"][0]["role"], "heading", "{tree}");
     assert_eq!(root["children"][0]["name"], "Sign in");
-    let form = &root["children"][1];
-    assert_eq!(form["role"], "form");
-    assert_eq!(form["children"][0]["name"], "Email");
-    assert_eq!(form["children"][1]["role"], "button");
-    assert_eq!(form["children"][1]["name"], "Continue");
+    assert_eq!(root["children"][1]["name"], "Email");
+    assert_eq!(root["children"][2]["role"], "button");
+    assert_eq!(root["children"][2]["name"], "Continue");
+
+    let tabs = body(&call(&mut rd, &mut wr, 4, "list_tabs", json!({})).await);
+    assert_eq!(tabs[0]["url"], page, "{tabs}");
 }
 
 #[cfg(feature = "code-mode")]
@@ -267,7 +261,7 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
     let (mut rd, mut wr) = connect().await;
     let code = r#"
         const tab = tandem.openTab();
-        tandem.navigate(tab, 'data:text/html,<h1>Shop</h1><a href="/a">Cart</a><button>Buy now</button>');
+        tandem.navigate(tab, 'https://example.com/shop');
         const tree = tandem.snapshot(tab);
         console.log('nodes', tandem.find(tree, {}).length);
         return tandem.find(tree, { role: 'button' }).map((n) => n.name);
@@ -275,7 +269,7 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
     let resp = call(&mut rd, &mut wr, 1, "execute", json!({ "code": code })).await;
     assert_eq!(resp["result"]["isError"], false, "{resp}");
     let out = body(&resp);
-    assert_eq!(out["result"], json!(["Buy now"]));
+    assert_eq!(out["result"], json!(["Continue"]));
     assert!(
         out["logs"][0].as_str().unwrap().starts_with("nodes "),
         "{out}"

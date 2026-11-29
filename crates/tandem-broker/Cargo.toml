@@ -20,7 +20,7 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-tandem-engine-lite.workspace = true
+tandem-engine = { workspace = true, features = ["fake"] }
 async-trait.workspace = true
 
 [lints]

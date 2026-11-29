@@ -6,7 +6,7 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 
 | ADR | Title | Status |
 | --- | --- | --- |
-| [0001](0001-two-engines-behind-one-broker.md) | Two engines behind one broker | Accepted |
+| [0001](0001-two-engines-behind-one-broker.md) | Two engines behind one broker | Superseded by 0026 |
 | [0002](0002-cef-rs-for-the-visible-shell.md) | cef-rs for the visible shell | Accepted |
 | [0003](0003-cookie-store-and-persistence.md) | Cookie store and persistence | Proposed |
 | [0004](0004-native-appkit-chrome-through-objc2.md) | Native AppKit chrome through objc2 | Accepted |
@@ -31,3 +31,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0023](0023-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |
 | [0024](0024-launch-without-system-extras.md) | Launch without the code-sign clone or AppKit restoration | Proposed |
 | [0025](0025-ask-for-macos-permissions-during-setup.md) | Ask for macOS permissions during setup | Accepted |
+| [0026](0026-chromium-only.md) | Chromium only, no light engine or escalation | Accepted |

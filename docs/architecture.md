@@ -1,6 +1,6 @@
 # Architecture
 
-tandem is one browser shared by a human and their agents. Two engines sit behind one broker. Agents reach the broker over MCP.
+tandem is one browser shared by a human and their agents. One engine, Chromium through CEF, sits behind one broker. Agents reach the broker over MCP. See [ADR 0026](adr/0026-chromium-only.md).
 
 ## Components
 
@@ -15,15 +15,12 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
                  tandem-mcp            one connection = one agent
                       |
                 tandem-broker          tabs, ownership, handoff,
-                      |                takeover, escalation, action log
-          +-----------+-----------+
-          |                       |
-   tandem-engine-lite       tandem-engine-cef      both implement
-   (agent workers)          (visible tabs)         tandem-engine traits
-          |                       |
-          +-----------+-----------+
+                      |                takeover, action log
                       |
-                tandem-session         cookies and storage, shared
+               tandem-engine-cef       implements the
+               (every tab)             tandem-engine traits
+                      |
+                tandem-session         cookies and storage
 ```
 
 `tandem-core` holds the shared types and sits under everything.
@@ -31,14 +28,13 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | Crate | Role |
 | --- | --- |
 | `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
-| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. |
-| `tandem-engine-lite` | Our engine. Lean DOM, html5ever, V8 with DOM bindings, HTTP(S) fetch, accessibility tree. No layout or paint. |
-| `tandem-engine-cef` | Chromium via CEF for the tabs the human sees. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
+| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A fake engine for tests behind the `fake` feature. |
+| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
-| `tandem-v8` | The one V8 platform per process, shared by the light engine and code mode. |
+| `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -51,14 +47,13 @@ tandem is one browser shared by a human and their agents. Two engines sit behind
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
-| `apps/tandemd` | Headless daemon for development and CI: broker, light engine, MCP socket. Not shipped. |
 | `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files and checks. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
 
 ## Dependency rules
 
-- Engines depend on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
+- The engine depends on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
 - The broker depends on the engine traits, never on a concrete engine.
-- Only apps pick concrete engines and wire them into the broker.
+- Only apps wire the concrete engine into the broker. Broker and MCP tests use the fake engine.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
 
 ## One app
@@ -108,7 +103,7 @@ An agent can send a whole task as JavaScript to the `execute` tool instead of ca
 3. The tool returns `{"result": ..., "logs": [...]}`, or `{"error": ..., "logs": [...]}` as a tool error. A result over 64 KB is refused with a hint to return less.
 4. A run stops at 60 s or 128 MB of heap. Neither stops the browser.
 
-The app always has the tool. The headless daemon needs the feature: `cargo run -p tandemd --features code-mode`.
+The app always has the tool. Tests that need it run with the feature: `cargo test -p tandem-mcp --features code-mode`.
 
 ## Popups
 
@@ -116,14 +111,14 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 
 ## Session state
 
-`tandem-session` holds one cookie jar per `SessionId`. Both engines share it, so a login in one is visible in the other.
+`tandem-session` holds one cookie jar per `SessionId`, outside the engine.
 
 - `set_cookie_header` stores a `Set-Cookie` header against the request URL. It applies RFC 6265: `Domain`, `Path`, `Expires`, `Max-Age`, `Secure`, `HttpOnly`, `SameSite`, host-only cookies and replacement by name, domain and path.
 - It rejects cookies for public suffixes, for domains the host does not domain-match, and `Secure` cookies from http.
 - `cookie_header` returns the `Cookie` header for a URL. It matches domain and path, sends `Secure` cookies only over https, skips expired ones, and orders by path length, then creation time.
 - `SessionStore::open(profile)` loads saved jars and writes changes on a background thread. Each session is one versioned JSON file at `<profile>/cookies/<session-id>.json`. Session cookies are dropped on load. The default profile is `tandem_core::paths::default_profile_dir`.
 
-- `script_cookie` and `set_script_cookie` back `document.cookie`. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
+- `script_cookie` and `set_script_cookie` follow the `document.cookie` rules. Scripts never see `HttpOnly` cookies and cannot set or overwrite them.
 
 Not yet: `SameSite` enforcement on send, per-domain limits, sync with CEF's cookie manager, `localStorage` and `sessionStorage`. See [ADR 0003](adr/0003-cookie-store-and-persistence.md).
 
@@ -136,50 +131,6 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
 4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
 5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
-
-## Light engine
-
-One load in `tandem-engine-lite` runs these steps. The page changes only if every step succeeds.
-
-1. Fetch. `about:blank` and `data:` URLs load without the network. http and https go through `net::Fetcher`.
-2. Parse. html5ever writes into the lean DOM. Template contents stay on the document.
-3. Scripts. With the `v8` feature, the parser's classic scripts are fetched in order, then run on V8.
-4. The document is kept for `accessibility_tree`.
-
-### Network
-
-- reqwest does transport, TLS through rustls with the platform verifier, and gzip, deflate, Brotli and zstd.
-- Redirects are followed by hand, up to 20. Each hop reads cookies with `cookie_header` and stores each `Set-Cookie` with `set_cookie_header`. A fragment carries over a redirect that has none.
-- `Referer` follows `strict-origin-when-cross-origin`.
-- HTML charset: BOM, then the `Content-Type` charset, then a `<meta>` prescan of the first 1024 bytes, then UTF-8 if valid, else windows-1252.
-- HTML and XHTML parse as HTML. Plain text shows in a `pre`. HTTP error pages load like any page.
-- Bodies over 32 MB, redirect loops and connection failures return `Navigation`.
-
-### Scripts
-
-V8 isolates cannot move between threads, so each load runs its scripts on a thread of its own. The thread asks the async side to fetch scripts that page code inserts.
-
-- Natives in `tandem-engine-lite/src/js/` work on node IDs. `prelude.js` builds `window`, `document`, nodes, elements, events, selectors, timers, `URL`, `history.pushState` and in-memory storage on top.
-- After the parser's scripts, the thread fires `DOMContentLoaded` and `load`, runs inserted scripts, then runs timers on a virtual clock. Timers due after 10 virtual seconds are dropped.
-- Scripts set by `innerHTML` never run, as in a browser. `nomodule` scripts and data blocks are skipped.
-- An uncaught error that is not a `TypeError` or `ReferenceError` is logged, and the page carries on.
-- All script work for one load has a 20 second budget.
-- `localStorage` and `sessionStorage` last only for one load.
-- Without the `v8` feature, scripts are skipped and the parsed page is kept.
-
-### Escalation from a load
-
-The load returns `Unsupported`, so the broker can escalate, when the page:
-
-- is not HTML or text, such as a PDF, or redirects to a scheme other than http or https.
-- has a module script.
-- calls `fetch`, `XMLHttpRequest.send`, `WebSocket` or a worker.
-- reads layout or computed style, uses canvas, shadow DOM or custom elements.
-- navigates from script, opens a window or a dialog, or calls `document.write`.
-- throws an uncaught `TypeError` or `ReferenceError`, which usually means an API we lack.
-- runs past the time budget.
-
-Observers that need layout, such as `IntersectionObserver`, accept calls but never fire.
 
 ## Browser session
 
@@ -329,14 +280,13 @@ The human hands back through the shell. The agent can also call `hand_back`, but
 1. The agent calls `click` or `type_text` with a `node_ref` from its last `snapshot`.
 2. The broker checks that the agent owns the tab and that the tab is in `Agent`. If not, it returns `NotOwner` or `Paused` and nothing is logged.
 3. The broker logs the action and calls the engine's `Page` method.
-4. If the light engine returns `Unsupported`, the broker escalates the tab to CEF and retries the action once. Without a CEF engine it returns `CannotEscalate`.
-5. The broker returns the engine that ran the action, so the agent knows if the tab moved.
+4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet.
 
 ## Handoff flow
 
 1. The agent hits a CAPTCHA or 2FA and calls the `request_human` tool.
 2. The broker sets the tab to `AwaitingHuman` and logs the request.
-3. The shell shows the tab and the reason to the human. If the tab runs in the light engine, it is escalated first so there is something to see.
+3. The shell shows the tab and the reason to the human.
 4. The human solves it. Cookies land in `tandem-session`.
 5. The human hands back. The broker sets the tab to `Agent`.
 6. The agent's next call succeeds and it carries on.
@@ -390,27 +340,6 @@ Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-pas
 5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
 
 It is on only in builds signed with Apple's browser passkey entitlement. tandem cannot read or fill iCloud Keychain passwords. Apple offers no public API for that.
-
-## Escalation flow
-
-1. The light engine returns `EngineError::Unsupported` for a click or type, or the agent calls the `escalate` tool.
-2. The broker calls `escalate(tab, Cef)`. It checks ownership and control first.
-3. The CEF backend opens a page on the same `SessionId`, so it sees the same cookies.
-4. The broker reloads the tab's last URL there and swaps the page behind the same `TabId`. The last URL is the one the agent last navigated to, even if that load failed, or the URL the page reached after a later action.
-5. The broker logs an `Escalate` action. If opening or loading the CEF page fails, the tab stays in the light engine.
-6. The agent keeps using the same tab ID. Only the engine changed.
-
-Escalating a tab that already runs in CEF does nothing. `navigate` does not escalate on its own yet. The agent calls `escalate` when a load returns `Unsupported`.
-
-Page state that is not in cookies or storage, such as in-memory JS state, does not carry over. Escalation is a reload, not a migration.
-
-## First milestone
-
-Load a real page in the light engine, run its JS through V8, return an accessibility tree over MCP.
-
-Done: the MCP server, broker, tab ownership, the accessibility tree builder, the html5ever sink into the lean DOM, network fetch with redirects, cookies, compression and charsets, and DOM bindings for V8. An agent can load an http or https page over MCP and read its accessibility tree. Pages that need more return `Unsupported`.
-
-Next: turn on the `v8` feature in the apps, keep the isolate alive after load so `click` and `type_text` can run page handlers, `fetch` from script, module scripts, and persistent `localStorage`.
 
 ## Site icons
 

@@ -1,13 +1,14 @@
 //! The engine boundary.
 //!
 //! The broker talks to engines only through [`EngineBackend`] and [`Page`]. That keeps the
-//! light engine, CEF and any later engine (Servo, for example) swappable.
+//! broker free of Chromium, and lets its tests run on a fake engine.
 //!
 //! Rules for implementors:
-//! - Cookies and storage live in `tandem-session`, never inside the engine. This is what
-//!   makes escalation from the light engine to CEF possible.
-//! - Return [`EngineError::Unsupported`] for anything the engine cannot do. The broker
-//!   treats that as a signal to escalate, not as a failure.
+//! - Cookies and storage live in `tandem-session`, never inside the engine.
+//! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
+
+#[cfg(feature = "fake")]
+pub mod fake;
 
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ use url::Url;
 /// Errors an engine can return.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
-    /// The engine cannot handle this page or action. The broker may escalate.
+    /// The engine cannot handle this page or action yet.
     #[error("unsupported by {engine:?} engine: {what}")]
     Unsupported {
         /// Engine that refused.
@@ -40,14 +41,6 @@ pub enum EngineError {
     /// The page was closed.
     #[error("page closed")]
     Closed,
-}
-
-impl EngineError {
-    /// True if the broker should try a heavier engine instead.
-    #[must_use]
-    pub fn should_escalate(&self) -> bool {
-        matches!(self, EngineError::Unsupported { .. })
-    }
 }
 
 /// A page's report that it needs the human, or no longer does.
