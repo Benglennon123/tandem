@@ -318,7 +318,10 @@ impl AgentPage {
     }
 
     /// The page's result, with a note.
-    async fn noted(&mut self, note: Option<String>) -> Result<ActionResult, EngineError> {
+    pub(in crate::agent) async fn noted(
+        &mut self,
+        note: Option<String>,
+    ) -> Result<ActionResult, EngineError> {
         let mut result = self.result().await?;
         result.note = note;
         Ok(result)

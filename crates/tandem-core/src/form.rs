@@ -1,38 +1,10 @@
-//! Form input an agent sends: how `type_text` treats existing text, and what a
-//! `fill_form` value means for each kind of field.
+//! What a `fill_form` value means for each kind of field, by its accessibility role.
 
 use std::fmt;
 
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer};
 
-/// What `type_text` does with the text already in the field.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum TextMode {
-    /// Clear the field, then type. The default.
-    #[default]
-    Replace,
-    /// Type after what is there.
-    Append,
-}
-
-/// One `fill_form` value, as the agent wrote it in JSON.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(untagged)]
-pub enum FieldValue {
-    /// `true` or `false`, for checkboxes, switches and radios.
-    Bool(bool),
-    /// A number, for sliders and spinbuttons.
-    Number(f64),
-    /// Text, or the option to pick.
-    Text(String),
-}
-
-// JSON has no NaN, so a value that came from an agent always equals itself.
-impl Eq for FieldValue {}
-
-/// What the engine does to fill one field, by the field's role.
+/// What the engine does to fill one field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldInput {
     /// Type this text, replacing what is there.
@@ -81,64 +53,51 @@ fn kind(role: &str) -> Option<Kind> {
     Some(kind)
 }
 
-impl FieldValue {
-    /// What filling a field with this role means, or why the value doesn't fit.
-    ///
-    /// Text goes in textboxes, `true` or `false` in checkboxes and switches, `true` on
-    /// a radio picks it, an option name in a select, listbox or radio group, and a number
-    /// in a slider or spinbutton. The strings `"true"` and `"false"` and numbers written
-    /// as text are read too.
-    ///
-    /// # Errors
-    ///
-    /// A [`FieldError`] naming what the field takes.
-    pub fn for_role(&self, role: &str) -> Result<FieldInput, FieldError> {
-        let Some(kind) = kind(role) else {
-            return Err(FieldError(format!(
-                "fill_form can't fill a {role}. It fills textboxes, checkboxes, radios, selects and sliders"
-            )));
-        };
-        match kind {
-            Kind::Text => Ok(FieldInput::Text(self.text())),
-            Kind::Choose => Ok(FieldInput::Choose(self.text())),
-            Kind::Check => self.flag(role).map(FieldInput::Check),
-            Kind::Radio => match self.flag(role)? {
-                true => Ok(FieldInput::Check(true)),
-                false => Err(FieldError(
-                    "a radio can't be unchecked. Pick another option in its group".into(),
-                )),
-            },
-            Kind::Number => self.number(role).map(FieldInput::Number),
-        }
+/// What filling a field with this role and value means, or why the value doesn't fit.
+///
+/// Text goes in textboxes, `true` or `false` in checkboxes and switches, `true` on a
+/// radio picks it, an option name in a select, listbox or radio group, and a number in
+/// a slider or spinbutton.
+///
+/// # Errors
+///
+/// A [`FieldError`] naming what the field takes.
+pub fn field_input(role: &str, value: &str) -> Result<FieldInput, FieldError> {
+    let Some(kind) = kind(role) else {
+        return Err(FieldError(format!(
+            "fill_form can't fill a {role}. It fills textboxes, checkboxes, radios, selects and sliders"
+        )));
+    };
+    match kind {
+        Kind::Text => Ok(FieldInput::Text(value.to_owned())),
+        Kind::Choose => Ok(FieldInput::Choose(value.to_owned())),
+        Kind::Check => flag(role, value).map(FieldInput::Check),
+        Kind::Radio => match flag(role, value)? {
+            true => Ok(FieldInput::Check(true)),
+            false => Err(FieldError(
+                "a radio can't be unchecked. Pick another option in its group".into(),
+            )),
+        },
+        Kind::Number => number(role, value).map(FieldInput::Number),
     }
+}
 
-    fn text(&self) -> String {
-        match self {
-            Self::Bool(b) => b.to_string(),
-            Self::Number(n) => format_number(*n),
-            Self::Text(t) => t.clone(),
-        }
+fn flag(role: &str, value: &str) -> Result<bool, FieldError> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(FieldError(format!("a {role} takes true or false"))),
     }
+}
 
-    fn flag(&self, role: &str) -> Result<bool, FieldError> {
-        match self {
-            Self::Bool(b) => Ok(*b),
-            Self::Text(t) if t.eq_ignore_ascii_case("true") => Ok(true),
-            Self::Text(t) if t.eq_ignore_ascii_case("false") => Ok(false),
-            _ => Err(FieldError(format!("a {role} takes true or false"))),
-        }
-    }
-
-    fn number(&self, role: &str) -> Result<String, FieldError> {
-        let n = match self {
-            Self::Number(n) => Some(*n),
-            Self::Text(t) => t.trim().parse::<f64>().ok(),
-            Self::Bool(_) => None,
-        };
-        n.filter(|n| n.is_finite())
-            .map(format_number)
-            .ok_or_else(|| FieldError(format!("a {role} takes a number")))
-    }
+fn number(role: &str, value: &str) -> Result<String, FieldError> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .map(format_number)
+        .ok_or_else(|| FieldError(format!("a {role} takes a number")))
 }
 
 /// Writes whole numbers without a decimal point, as `5` rather than `5.0`.
@@ -150,52 +109,50 @@ fn format_number(n: f64) -> String {
     }
 }
 
+/// Reads a JSON string, boolean or number as text, so agents can write `true` or `7`
+/// for a field's value.
+///
+/// # Errors
+///
+/// Any other JSON, such as an object.
+pub fn scalar_text<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Scalar {
+        Text(String),
+        Bool(bool),
+        Int(i64),
+        Float(f64),
+    }
+    Ok(match Scalar::deserialize(d)? {
+        Scalar::Text(t) => t,
+        Scalar::Bool(b) => b.to_string(),
+        Scalar::Int(i) => i.to_string(),
+        Scalar::Float(f) => format_number(f),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn fill(value: serde_json::Value, role: &str) -> Result<FieldInput, FieldError> {
-        let value: FieldValue =
-            serde_json::from_value(value).map_err(|e| FieldError(e.to_string()))?;
-        value.for_role(role)
-    }
-
     #[test]
-    fn values_read_from_plain_json() -> Result<(), serde_json::Error> {
-        let v: Vec<FieldValue> = serde_json::from_str(r#"[true, 3, 2.5, "hi"]"#)?;
+    fn textboxes_take_text() {
         assert_eq!(
-            v,
-            [
-                FieldValue::Bool(true),
-                FieldValue::Number(3.0),
-                FieldValue::Number(2.5),
-                FieldValue::Text("hi".into())
-            ]
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn textboxes_take_text_and_anything_written_as_text() {
-        assert_eq!(
-            fill("Ada".into(), "textbox"),
+            field_input("textbox", "Ada"),
             Ok(FieldInput::Text("Ada".into()))
         );
         assert_eq!(
-            fill(42.into(), "searchbox"),
-            Ok(FieldInput::Text("42".into()))
-        );
-        assert_eq!(
-            fill("2024-05-31".into(), "date"),
+            field_input("date", "2024-05-31"),
             Ok(FieldInput::Text("2024-05-31".into()))
         );
     }
 
     #[test]
     fn checkboxes_and_switches_take_true_or_false() {
-        assert_eq!(fill(true.into(), "checkbox"), Ok(FieldInput::Check(true)));
-        assert_eq!(fill("False".into(), "switch"), Ok(FieldInput::Check(false)));
-        let err = fill("yes please".into(), "checkbox").err();
+        assert_eq!(field_input("checkbox", "true"), Ok(FieldInput::Check(true)));
+        assert_eq!(field_input("switch", "False"), Ok(FieldInput::Check(false)));
+        let err = field_input("checkbox", "yes please").err();
         assert_eq!(
             err.map(|e| e.to_string()),
             Some("a checkbox takes true or false".into())
@@ -204,10 +161,10 @@ mod tests {
 
     #[test]
     fn a_radio_can_only_be_picked() {
-        assert_eq!(fill(true.into(), "radio"), Ok(FieldInput::Check(true)));
-        assert!(fill(false.into(), "radio").is_err());
+        assert_eq!(field_input("radio", "true"), Ok(FieldInput::Check(true)));
+        assert!(field_input("radio", "false").is_err());
         assert_eq!(
-            fill("Express".into(), "radiogroup"),
+            field_input("radiogroup", "Express"),
             Ok(FieldInput::Choose("Express".into()))
         );
     }
@@ -215,37 +172,35 @@ mod tests {
     #[test]
     fn selects_take_the_option() {
         assert_eq!(
-            fill("Blue".into(), "combobox"),
+            field_input("ComboBox", "Blue"),
             Ok(FieldInput::Choose("Blue".into()))
         );
         assert_eq!(
-            fill("Blue".into(), "ComboBox"),
-            Ok(FieldInput::Choose("Blue".into()))
-        );
-        assert_eq!(
-            fill(2.into(), "listbox"),
+            field_input("listbox", "2"),
             Ok(FieldInput::Choose("2".into()))
         );
     }
 
     #[test]
-    fn sliders_take_a_number_even_written_as_text() {
-        assert_eq!(fill(7.into(), "slider"), Ok(FieldInput::Number("7".into())));
+    fn sliders_take_a_number() {
         assert_eq!(
-            fill(0.25.into(), "spinbutton"),
+            field_input("slider", "7"),
+            Ok(FieldInput::Number("7".into()))
+        );
+        assert_eq!(
+            field_input("spinbutton", "0.25"),
             Ok(FieldInput::Number("0.25".into()))
         );
         assert_eq!(
-            fill(" 12 ".into(), "slider"),
+            field_input("slider", " 12.0 "),
             Ok(FieldInput::Number("12".into()))
         );
-        assert!(fill("loud".into(), "slider").is_err());
-        assert!(fill(true.into(), "slider").is_err());
+        assert!(field_input("slider", "loud").is_err());
     }
 
     #[test]
     fn other_roles_say_what_fill_form_fills() {
-        let err = fill("x".into(), "button").err().map(|e| e.to_string());
+        let err = field_input("button", "x").err().map(|e| e.to_string());
         assert_eq!(
             err.as_deref(),
             Some(
@@ -255,12 +210,15 @@ mod tests {
     }
 
     #[test]
-    fn text_mode_defaults_to_replace() -> Result<(), serde_json::Error> {
-        assert_eq!(TextMode::default(), TextMode::Replace);
-        assert_eq!(
-            serde_json::from_str::<TextMode>(r#""append""#)?,
-            TextMode::Append
-        );
+    fn values_read_from_any_json_scalar() -> Result<(), serde_json::Error> {
+        #[derive(Deserialize)]
+        struct V(#[serde(deserialize_with = "scalar_text")] String);
+        let read = |s: &str| serde_json::from_str::<V>(s).map(|v| v.0);
+        assert_eq!(read("true")?, "true");
+        assert_eq!(read("7")?, "7");
+        assert_eq!(read("2.5")?, "2.5");
+        assert_eq!(read(r#""hi""#)?, "hi");
+        assert!(read("{}").is_err());
         Ok(())
     }
 }

@@ -12,6 +12,7 @@
 //! JavaScript against the same actions. See [`code`].
 
 pub mod code;
+pub mod forms;
 pub mod pointer;
 pub mod server;
 pub mod tabs;

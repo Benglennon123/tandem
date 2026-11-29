@@ -10,11 +10,11 @@
 //! 3. Enter, through [`super::chord`], when `submit` is set.
 
 use serde_json::{Value, json};
-use tandem_core::form::TextMode;
+use tandem_core::action::TypeMode;
 
 /// The page function that gets a field ready. `this` is the node. It returns
 /// `{state, prefix?, kind?}`, read by [`Prepared::read`].
-pub const PREPARE: &str = r"function(mode, text) {
+pub(crate) const PREPARE: &str = r"function(mode, text) {
   const el = this;
   const setValue = (proto) => Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
   const fire = () => {
@@ -59,10 +59,10 @@ pub const PREPARE: &str = r"function(mode, text) {
 
 /// The `Runtime.callFunctionOn` parameters that run [`PREPARE`] on a node.
 #[must_use]
-pub fn prepare(object_id: &str, mode: TextMode, text: &str) -> Value {
+pub(crate) fn prepare(object_id: &str, mode: TypeMode, text: &str) -> Value {
     let mode = match mode {
-        TextMode::Replace => "replace",
-        TextMode::Append => "append",
+        TypeMode::Replace => "replace",
+        TypeMode::Append => "append",
     };
     json!({
         "objectId": object_id,
@@ -75,7 +75,7 @@ pub fn prepare(object_id: &str, mode: TextMode, text: &str) -> Value {
 
 /// What [`PREPARE`] did to the field.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Prepared {
+pub(crate) enum Prepared {
     /// Ready for typing. `prefix` is text to type first, for inputs such as `email`
     /// that have no caret position, so `append` keeps what was there.
     Typed {
@@ -91,7 +91,7 @@ pub enum Prepared {
 impl Prepared {
     /// Reads the `result.value` of the `Runtime.callFunctionOn` call.
     #[must_use]
-    pub fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value) -> Self {
         let kind = value["kind"].as_str().unwrap_or("element");
         match value["state"].as_str() {
             Some("typed") => Self::Typed {
@@ -113,7 +113,7 @@ impl Prepared {
 
 /// What to send once the field is ready for typing.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Insert {
+pub(crate) enum Insert {
     /// `Input.insertText` with this text.
     Text(String),
     /// Press Backspace to clear the selection, for replacing with nothing.
@@ -123,17 +123,17 @@ pub enum Insert {
 /// The insert step for a field [`PREPARE`] made ready, or `None` when there is
 /// nothing to type, as when appending nothing.
 #[must_use]
-pub fn insert(mode: TextMode, prefix: &str, text: &str) -> Option<Insert> {
+pub(crate) fn insert(mode: TypeMode, prefix: &str, text: &str) -> Option<Insert> {
     let full = format!("{prefix}{text}");
     if !full.is_empty() {
         return Some(Insert::Text(full));
     }
-    (mode == TextMode::Replace).then_some(Insert::Clear)
+    (mode == TypeMode::Replace).then_some(Insert::Clear)
 }
 
 /// The `Input.insertText` parameters.
 #[must_use]
-pub fn insert_text(text: &str) -> Value {
+pub(crate) fn insert_text(text: &str) -> Value {
     json!({ "text": text })
 }
 
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn prepare_passes_the_mode_and_text_to_the_page_function() {
-        let p = prepare("obj-1", TextMode::Append, "hi");
+        let p = prepare("obj-1", TypeMode::Append, "hi");
         assert_eq!(p["objectId"], "obj-1");
         assert_eq!(
             p["arguments"],
@@ -187,10 +187,10 @@ mod tests {
 
     #[test]
     fn replacing_with_nothing_clears_and_appending_nothing_does_nothing() {
-        assert_eq!(insert(TextMode::Replace, "", ""), Some(Insert::Clear));
-        assert_eq!(insert(TextMode::Append, "", ""), None);
+        assert_eq!(insert(TypeMode::Replace, "", ""), Some(Insert::Clear));
+        assert_eq!(insert(TypeMode::Append, "", ""), None);
         assert_eq!(
-            insert(TextMode::Append, "a@", "b.test"),
+            insert(TypeMode::Append, "a@", "b.test"),
             Some(Insert::Text("a@b.test".into()))
         );
         assert_eq!(insert_text("hi"), json!({ "text": "hi" }));

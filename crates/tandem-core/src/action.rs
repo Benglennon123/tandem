@@ -221,7 +221,9 @@ pub struct FieldValue {
     /// The field, from a snapshot.
     #[serde(rename = "ref")]
     pub target: NodeRef,
-    /// Text for a text field, `true` or `false` for a checkbox, an option for a select.
+    /// Text for a text field, `true` or `false` for a checkbox, an option for a select,
+    /// a number for a slider. JSON booleans and numbers are read as text.
+    #[serde(deserialize_with = "crate::form::scalar_text")]
     pub value: String,
 }
 
