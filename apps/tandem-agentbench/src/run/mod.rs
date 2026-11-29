@@ -168,7 +168,12 @@ impl Attempt<'_> {
         }
 
         let app = if harness.needs_app() {
-            Some(App::launch(&self.suite.app, &[])?)
+            // upload_file reads only from allowed folders. The fixtures' files are one.
+            let uploads = (
+                "TANDEM_UPLOAD_DIRS".to_owned(),
+                self.state.files.display().to_string(),
+            );
+            Some(App::launch(&self.suite.app, &[uploads])?)
         } else {
             None
         };
