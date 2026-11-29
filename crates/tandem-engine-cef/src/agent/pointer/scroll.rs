@@ -24,8 +24,12 @@ const SCROLL_STILL: Duration = Duration::from_millis(1_000);
 /// How long a scroll waits for the box to start moving.
 const SCROLL_START: Duration = Duration::from_millis(300);
 
-/// How often a scroll checks whether the box has stopped.
-const SCROLL_POLL: Duration = Duration::from_millis(50);
+/// How long the box must hold still before a turn that has not landed in full is done.
+const SCROLL_HELD: Duration = Duration::from_millis(50);
+
+/// How often a scroll reads the box after a turn: about once a frame, since most
+/// turns land in one.
+const SCROLL_POLL: Duration = Duration::from_millis(16);
 
 fn script(message: impl Into<String>) -> EngineError {
     EngineError::Script(message.into())
@@ -94,7 +98,7 @@ impl AgentPage {
                 .call("Input.dispatchMouseEvent", event.params())
                 .await?;
             let before = now;
-            now = still(&devtools, object.as_deref(), before).await?;
+            now = still(&devtools, object.as_deref(), before, turn).await?;
             if (now.top - before.top).abs() < 1.0 {
                 // The wheel landed on something that does not scroll, such as a fixed
                 // banner. Move the box itself, which still fires its scroll events.
@@ -159,24 +163,32 @@ async fn scroller(
         .ok_or_else(|| script("the page did not say how far it scrolled"))
 }
 
-/// Waits for the box to stop moving after wheel turns, which may animate. Returns once
-/// it has moved and then held still for a poll, or if it has not moved by
-/// [`SCROLL_START`], or at [`SCROLL_STILL`].
+/// Waits for a wheel turn to finish. Returns once the box has moved the whole turn,
+/// or has moved and then held still for [`SCROLL_HELD`], as an animated or cut short
+/// turn does. Gives up if it has not moved by [`SCROLL_START`], or at [`SCROLL_STILL`].
 async fn still(
     devtools: &DevTools,
     object: Option<&str>,
     before: ScrollMetrics,
+    turn: f64,
 ) -> Result<ScrollMetrics, EngineError> {
     let start = Instant::now();
     let mut last = before;
+    let mut last_change = start;
     let mut moved = false;
     loop {
         tokio::time::sleep(SCROLL_POLL).await;
         let now = scroller(devtools, object, None).await?;
-        let changed = (now.top - last.top).abs() >= 0.5;
-        moved |= changed;
+        if wheel::landed(before, turn, now) {
+            return Ok(now);
+        }
+        if (now.top - last.top).abs() >= 0.5 {
+            moved = true;
+            last_change = Instant::now();
+        }
         let waited = start.elapsed();
-        if (moved && !changed) || (!moved && waited >= SCROLL_START) || waited >= SCROLL_STILL {
+        let held = moved && last_change.elapsed() >= SCROLL_HELD;
+        if held || (!moved && waited >= SCROLL_START) || waited >= SCROLL_STILL {
             return Ok(now);
         }
         last = now;
