@@ -42,6 +42,13 @@ struct Running {
 thread_local! {
     /// Downloads in flight, by CEF download ID.
     static RUNNING: RefCell<HashMap<u32, Running>> = RefCell::new(HashMap::new());
+    /// How many downloads each browser has started, by CEF browser ID.
+    static STARTED: RefCell<HashMap<i32, u32>> = RefCell::new(HashMap::new());
+}
+
+/// How many downloads the browser has started. Call on the CEF UI thread.
+pub(crate) fn started_in(browser: i32) -> u32 {
+    STARTED.with(|s| s.borrow().get(&browser).copied().unwrap_or(0))
 }
 
 /// Cancels a running download. Does nothing if it already finished.
@@ -152,6 +159,10 @@ wrap_download_handler! {
                 return 0;
             };
             let id = item.id();
+            if let Some(browser) = browser.as_deref() {
+                let browser = browser.identifier();
+                STARTED.with(|s| *s.borrow_mut().entry(browser).or_default() += 1);
+            }
             let url = CefString::from(&item.url()).to_string();
             let suggested = suggested_name.map(CefString::to_string).unwrap_or_default();
             let dir = if crate::prompts::owner_of(&self.owner).is_some() {
