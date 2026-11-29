@@ -258,7 +258,7 @@ To compare two builds, run both on the same tasks and compare the files.
 A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` deletes. A run worth keeping, such as a baseline, goes in `docs/baselines/`:
 
 - `<time>.json`: the results file, minified.
-- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median tokens.
+- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), and each task's passes per harness. Median cost per task run leads, since tokens alone mislead: most tokens are cache reads, which cost a twentieth of fresh input. A table splits each harness's cost into fresh input, cache reads, cache writes and output. Last come the tasks where each tandem profile loses to the outside baselines: fewer passes than the best one, or as many passes for over 10% more median tokens.
 
 | Baseline | Model | Build | Harnesses | Runs per task |
 |---|---|---|---|---|

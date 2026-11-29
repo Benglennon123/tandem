@@ -2,16 +2,19 @@
 //! `docs/baselines/`.
 //!
 //! It gives the versions, the pass rate and medians by harness and by area (a task's first
-//! tag), each task's passes per harness, and the tasks where tandem does worse than the
-//! best baseline.
+//! tag), where each harness's money goes, each task's passes per harness, and the tasks
+//! where a tandem profile does worse than the best baseline.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use super::results::{Results, Summary, TaskRun};
+use super::cost::CostSplit;
+use super::results::{Results, Summary, TaskRun, median_f64};
 
-/// The harness the others are compared with, when it ran.
-const MEASURED: &str = "tandem";
+/// The harnesses the baselines are compared with: tandem's tool profiles.
+fn measured(harness: &str) -> bool {
+    harness == "tandem" || harness.starts_with("tandem-")
+}
 
 /// How many percent more median tokens than the cheapest baseline counts as a loss. Less
 /// is within run to run noise.
@@ -37,13 +40,14 @@ pub fn markdown(results: &Results, raw: &str) -> String {
 
     let _ = writeln!(
         out,
-        "\n## By harness\n\n| Harness | Passed | Pass rate | Skipped | Median tokens | Median steps | Median result bytes | Median wall time |\n|---|---|---|---|---|---|---|---|"
+        "\n## By harness\n\n| Harness | Median cost | Passed | Pass rate | Skipped | Median tokens | Median steps | Median result bytes | Median wall time |\n|---|---|---|---|---|---|---|---|---|"
     );
     for name in &harnesses {
         let s = results.by_harness.get(*name).cloned().unwrap_or_default();
         let _ = writeln!(
             out,
-            "| {name} | {}/{} | {} | {} | {} | {} | {} | {} |",
+            "| {name} | {} | {}/{} | {} | {} | {} | {} | {} | {} |",
+            dollars(s.tokens.median_cost_usd),
             s.passed,
             s.runs,
             percent(&s),
@@ -54,6 +58,8 @@ pub fn markdown(results: &Results, raw: &str) -> String {
             seconds(s.median_wall_ms)
         );
     }
+
+    money(&mut out, results, &harnesses);
 
     let areas: BTreeSet<&str> = results.runs.iter().filter_map(area).collect();
     let header = |title: &str, first: &str| {
@@ -67,7 +73,7 @@ pub fn markdown(results: &Results, raw: &str) -> String {
     let _ = writeln!(
         out,
         "{}",
-        header("By area: pass rate and median tokens", "Area")
+        header("By area: passes, median tokens and median cost", "Area")
     );
     for a in &areas {
         let _ = write!(out, "| {a} |");
@@ -87,7 +93,7 @@ pub fn markdown(results: &Results, raw: &str) -> String {
     let _ = writeln!(
         out,
         "{}",
-        header("By task: passes and median tokens", "Task")
+        header("By task: passes, median tokens and median cost", "Task")
     );
     for t in &tasks {
         let _ = write!(out, "| `{t}` |");
@@ -97,11 +103,15 @@ pub fn markdown(results: &Results, raw: &str) -> String {
         let _ = writeln!(out);
     }
 
-    if harnesses.contains(&MEASURED) && harnesses.len() > 1 {
-        let _ = writeln!(out, "\n## Where {MEASURED} loses\n");
+    let baselines: Vec<&str> = harnesses.iter().copied().filter(|h| !measured(h)).collect();
+    for mine in harnesses.iter().copied().filter(|h| measured(h)) {
+        if baselines.is_empty() {
+            break;
+        }
+        let _ = writeln!(out, "\n## Where {mine} loses\n");
         let losses: Vec<String> = tasks
             .iter()
-            .filter_map(|t| loss(results, t, &harnesses))
+            .filter_map(|t| loss(results, t, mine, &baselines))
             .collect();
         if losses.is_empty() {
             let _ = writeln!(
@@ -135,15 +145,54 @@ fn task_summary(results: &Results, task: &str, harness: &str) -> Summary {
     )
 }
 
-/// Why tandem loses on this task, or `None` when it does not.
-fn loss(results: &Results, task: &str, harnesses: &[&str]) -> Option<String> {
-    let mine = task_summary(results, task, MEASURED);
+/// Where each harness's money goes: the median run's cost, the median of each kind of
+/// token's cost, and each kind's share of everything the harness spent. The parts'
+/// medians need not add up to the median cost.
+fn money(out: &mut String, results: &Results, harnesses: &[&str]) {
+    let _ = writeln!(
+        out,
+        "\n## Where the money goes\n\nMedian cost per task run, then the median and the share of total spend for each kind of token. Cache reads cost a twentieth of fresh input.\n\n| Harness | Median cost | Fresh input | Cache read | Cache write | Output |\n|---|---|---|---|---|---|"
+    );
+    for name in harnesses {
+        let splits: Vec<CostSplit> = results
+            .runs
+            .iter()
+            .filter(|r| r.harness == *name && r.skipped.is_none())
+            .filter_map(|r| r.cost_split)
+            .collect();
+        let s = results.by_harness.get(*name).cloned().unwrap_or_default();
+        let total = s.tokens.cost_split.total();
+        let part = |f: fn(&CostSplit) -> f64| {
+            let share = if total > 0.0 {
+                f(&s.tokens.cost_split) / total * 100.0
+            } else {
+                0.0
+            };
+            format!(
+                "{} · {share:.0}%",
+                dollars(median_f64(splits.iter().map(f).collect()))
+            )
+        };
+        let _ = writeln!(
+            out,
+            "| {name} | {} | {} | {} | {} | {} |",
+            dollars(s.tokens.median_cost_usd),
+            part(|c| c.fresh),
+            part(|c| c.cache_read),
+            part(|c| c.cache_write),
+            part(|c| c.output),
+        );
+    }
+}
+
+/// Why `measured` loses on this task to a baseline, or `None` when it does not.
+fn loss(results: &Results, task: &str, measured: &str, baselines: &[&str]) -> Option<String> {
+    let mine = task_summary(results, task, measured);
     if mine.runs == 0 {
         return None;
     }
-    let others: Vec<(&str, Summary)> = harnesses
+    let others: Vec<(&str, Summary)> = baselines
         .iter()
-        .filter(|h| **h != MEASURED)
         .map(|h| (*h, task_summary(results, task, h)))
         .filter(|(_, s)| s.runs > 0)
         .collect();
@@ -162,9 +211,11 @@ fn loss(results: &Results, task: &str, harnesses: &[&str]) -> Option<String> {
         .min_by_key(|(_, s)| s.median_tokens)?;
     (low.median_tokens * (100 + TOKEN_MARGIN) < mine.median_tokens * 100).then(|| {
         format!(
-            "`{task}`: {} median tokens, {cheap} {}.",
+            "`{task}`: {} median tokens ({}), {cheap} {} ({}).",
             thousands(mine.median_tokens),
-            thousands(low.median_tokens)
+            dollars(mine.tokens.median_cost_usd),
+            thousands(low.median_tokens),
+            dollars(low.tokens.median_cost_usd)
         )
     })
 }
@@ -173,7 +224,18 @@ fn cell(s: &Summary) -> String {
     if s.runs == 0 {
         return if s.skipped > 0 { "skipped" } else { "" }.to_owned();
     }
-    format!("{}/{} · {}", s.passed, s.runs, thousands(s.median_tokens))
+    format!(
+        "{}/{} · {} · {}",
+        s.passed,
+        s.runs,
+        thousands(s.median_tokens),
+        dollars(s.tokens.median_cost_usd)
+    )
+}
+
+/// `0.2134` as `$0.213`.
+fn dollars(usd: f64) -> String {
+    format!("${usd:.3}")
 }
 
 fn percent(s: &Summary) -> String {
@@ -245,9 +307,11 @@ mod tests {
         ]);
         let md = markdown(&r, "docs/baselines/x.json");
         assert!(md.contains("- `nav-links`: passed 0/1, playwright 1/1."));
-        assert!(md.contains("- `nav-back`: 9.0k median tokens, playwright 2.0k."));
+        assert!(
+            md.contains("- `nav-back`: 9.0k median tokens ($0.000), playwright 2.0k ($0.000).")
+        );
         assert!(!md.contains("- `nav-pagination`"));
-        assert!(md.contains("| nav | 2/3 · 100 | 3/3 · 200 |"));
+        assert!(md.contains("| nav | 2/3 · 100 · $0.000 | 3/3 · 200 · $0.000 |"));
         assert!(md.contains("Raw results: `docs/baselines/x.json`"));
     }
 
@@ -265,5 +329,34 @@ mod tests {
         assert_eq!(thousands(999), "999");
         assert_eq!(thousands(62155), "62.2k");
         assert_eq!(seconds(14257), "14.3 s");
+        assert_eq!(dollars(0.2134), "$0.213");
+    }
+
+    #[test]
+    fn money_splits_by_kind_and_each_profile_is_measured() {
+        let mut runs = Vec::new();
+        for (harness, tokens, read, output) in [
+            ("tandem-code", 9000, 0.10, 0.30),
+            ("playwright", 2000, 0.05, 0.10),
+        ] {
+            let mut r = run(harness, "nav-back", true, tokens);
+            r.cost_usd = read + output;
+            r.cost_split = Some(CostSplit {
+                cache_read: read,
+                output,
+                ..CostSplit::default()
+            });
+            runs.push(r);
+        }
+        let mut r = results(runs);
+        r.harnesses[0].name = "tandem-code".to_owned();
+        let md = markdown(&r, "x");
+        assert!(md.contains(
+            "| tandem-code | $0.400 | $0.000 · 0% | $0.100 · 25% | $0.000 · 0% | $0.300 · 75% |"
+        ));
+        assert!(md.contains("## Where tandem-code loses"));
+        assert!(
+            md.contains("- `nav-back`: 9.0k median tokens ($0.400), playwright 2.0k ($0.150).")
+        );
     }
 }
