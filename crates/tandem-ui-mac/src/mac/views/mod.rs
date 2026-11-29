@@ -1,4 +1,4 @@
-//! The two custom view classes the chrome is built from.
+//! The custom view classes the chrome is built from, and its window class.
 //!
 //! - [`EventView`] forwards pointer, scroll and resize events to a Rust closure.
 //!   It draws nothing.
@@ -6,12 +6,16 @@
 //!   shadow follow a [`Fill`] of brand tokens. It resolves colors in `updateLayer`, so light
 //!   and dark mode switch without redrawing anything else.
 //!
-//! Both are flipped, so frames use the model's top-left origin.
+//! - [`BrowserWindow`] can become key without a title bar.
+//!
+//! Both views are flipped, so frames use the model's top-left origin.
 
 mod event_view;
 mod hit;
 mod surface;
+mod window;
 
 pub(crate) use self::event_view::{EventView, Handler, Pointer, ScrollPhase, Source, ViewEvent};
 pub(crate) use self::hit::answer as hit_answer;
 pub(crate) use self::surface::{Fill, Outline, Surface};
+pub(crate) use self::window::BrowserWindow;

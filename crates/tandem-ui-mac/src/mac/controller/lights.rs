@@ -33,6 +33,15 @@ pub(super) struct Lights {
 }
 
 impl State {
+    /// Forgets what the lights showed, so the next render sets them afresh.
+    /// The window made new ones when it got its title bar back.
+    pub(super) fn forget_lights(&mut self) {
+        self.lights.shown = None;
+        self.lights.home.clear();
+        let generation = self.lights.generation.get().wrapping_add(1);
+        self.lights.generation.set(generation);
+    }
+
     /// Shows or hides the traffic lights to match `chrome`, sliding them with the
     /// sidebar over `duration`.
     pub(super) fn sync_lights(&mut self, chrome: &ChromeLayout, duration: f64) {
