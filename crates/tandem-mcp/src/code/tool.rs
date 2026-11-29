@@ -22,6 +22,24 @@ pub(crate) struct ExecuteArgs {
     /// back, even on failure. Calls are synchronous. A failed one throws and quotes your
     /// line. No fetch, timers, require or files. Limits: 60 s, 128 MB of heap, 64 KB of
     /// returned JSON.
+    ///
+    /// Change many rows in one run, not one run per row. For example, across pages:
+    ///
+    /// ```js
+    /// const done = [];
+    /// for (;;) {
+    ///   const page = tandem.snapshot(tab);
+    ///   for (const row of tandem.find(page, { role: 'row', name: 'Pending' })) {
+    ///     const [edit] = tandem.find(row, { role: 'button', name: 'Edit' });
+    ///     // act on edit.ref, then
+    ///     done.push(row.name);
+    ///   }
+    ///   const [next] = tandem.find(tandem.snapshot(tab), { role: 'link', name: 'Next' });
+    ///   if (!next) break;
+    ///   tandem.click(tab, next.ref);
+    /// }
+    /// return done;
+    /// ```
     pub code: String,
     /// Inputs the code reads as `params`, such as `{ "customer": "Hana Kim" }`.
     #[serde(default)]
@@ -157,6 +175,18 @@ mod tests {
         assert!(description.contains(&format!("{} MB", limits.heap_bytes / (1024 * 1024))));
         assert!(description.contains(&format!("{} KB", MAX_RESULT_BYTES / 1024)));
         assert!(description.contains("declare const tandem"));
+    }
+
+    #[test]
+    fn the_code_argument_shows_a_bulk_loop() {
+        let tools = TandemServer::code_router().list_all();
+        let code = &tools[0].input_schema["properties"]["code"]["description"];
+        let code = code.as_str().unwrap();
+        assert!(code.contains("one run, not one run per row"), "{code}");
+        assert!(
+            code.contains("for (const row of tandem.find(page"),
+            "{code}"
+        );
     }
 
     #[test]

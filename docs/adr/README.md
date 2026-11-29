@@ -27,7 +27,7 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0019](0019-chrome-logins-move-to-passwords-during-setup.md) | Chrome logins move to the Passwords app during setup | Proposed |
 | [0020](0020-settings-open-in-the-page.md) | Settings open in the page | Accepted |
 | [0021](0021-telemetry-you-can-read-and-turn-off.md) | Telemetry you can read and turn off | Proposed |
-| [0022](0022-code-mode-next-to-mcp-tools.md) | Code mode next to the MCP tools | Proposed |
+| [0022](0022-code-mode-next-to-mcp-tools.md) | Code mode next to the MCP tools | Superseded by 0031 |
 | [0023](0023-releases-update-themselves-through-sparkle.md) | Releases update themselves through Sparkle | Accepted |
 | [0024](0024-launch-without-system-extras.md) | Launch without the code-sign clone or AppKit restoration | Proposed |
 | [0025](0025-ask-for-macos-permissions-during-setup.md) | Ask for macOS permissions during setup | Accepted |
@@ -36,3 +36,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0028](0028-agents-take-the-humans-tabs.md) | Agents take the human's tabs | Proposed |
 | [0029](0029-recipes-replay-a-task-without-the-model.md) | Recipes replay a task without the model | Proposed |
 | [0030](0030-cef-stays-with-our-own-codec-build.md) | CEF stays, with our own codec build | Proposed |
+| [0031](0031-code-mode-is-the-only-way-in.md) | Code mode is the only way in | Accepted |

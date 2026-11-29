@@ -95,7 +95,7 @@ No public benchmark covers working beside a human. These use a scripted human on
 
 | ID | Capability |
 |---|---|
-| `human-captcha` | Call `request_human` at a challenge, resume after `hand_back` |
+| `human-captcha` | Call `tandem.requestHuman` at a challenge, resume after the hand back |
 | `human-cookies` | Use a login the human made in the shared cookie jar |
 | `human-tabs` | Work in agent tabs without touching the human's tabs |
 
@@ -235,21 +235,21 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
-The runner has `tandem`, `tandem-code`, `playwright`, `chrome-devtools` and `browser-use`. Each baseline is pinned to an exact version in `src/run/harness.rs`, runs headless, and starts every task run on a fresh profile. All of them can reach the upload files in `files/`.
+The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each baseline is pinned to an exact version in `src/run/harness.rs`, runs headless, and starts every task run on a fresh profile. All of them can reach the upload files in `files/`.
 
 - Playwright MCP (`harness::PLAYWRIGHT_MCP`) runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots.
 - Chrome DevTools MCP (`harness::CHROME_DEVTOOLS_MCP`) runs headless Chrome on a temp profile (`--isolated`). Its file tools reach only its `--workspace` folders, so the runner passes `files/` and the run's scratch folder. Usage reports and CrUX lookups are off. Otherwise it keeps its defaults, so its tools take a `pageId`.
 - browser-use (`harness::BROWSER_USE`) runs its MCP server through `uvx` on a Chromium of its own, headless, with the profile in the run's scratch folder. Its CLI has no headless flag and shows a window on a Mac, and `--cli-mcp` would attach to the human's Chrome, so the runner starts the server from Python with `headless=True`. Telemetry, update checks and cloud sign in are off. The agent may call `browser_exec` and `browser_screenshot` only: `browser_login` opens the human's browser, and `browser_feedback` writes to browser-use's team.
 - browser-use 1.0 has no inner LLM agent. Its MCP server dropped the 0.x tools, `retry_with_browser_use_agent` among them. `browser_exec` runs Python that the driver's model writes, with helpers such as `goto_url`, `click_at_xy` and `js`. So every token is the driver's and is counted. That Python runs in the server's process and can also read files and make HTTP requests, which the other harnesses cannot.
 - tandem reads upload files because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
-- `tandem-code` is tandem launched with `TANDEM_MCP_TOOLS=code`, so the agent sees only `execute` and `screenshot`. It tests whether a small tool surface is cheaper per task. Whichever of the two tandem profiles loses is deleted.
+- tandem's agent sees only `execute` and `screenshot`, the only tools tandem has. Until #114 there was also a 24-tool profile, run as `tandem-code` beside it. Code only passed 159 of 162 runs at a median of 25,498 tokens, against 156 at 59,576, so the full profile was deleted. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md).
 
 ### How the harnesses run
 
 - tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
 - The tandem tasks need a human channel. A harness without one skips them.
 
-Runs add up: 57 tasks, 3 runs and 5 harnesses is about 855 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
+Runs add up: 57 tasks, 3 runs and 4 harnesses is about 684 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
 

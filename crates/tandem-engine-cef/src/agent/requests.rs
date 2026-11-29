@@ -3,9 +3,9 @@
 //!
 //! - An HTTP login (basic or digest auth) goes unanswered, so the load fails. The error
 //!   says to put the user and password in the URL, which Chromium sends when the site
-//!   asks, or to call `request_human`.
+//!   asks, or to call `tandem.requestHuman`.
 //! - A certificate error cancels the load, as Chromium does by default. The error names
-//!   the problem and says to call `request_human`. A certificate the human accepted
+//!   the problem and says to call `tandem.requestHuman`. A certificate the human accepted
 //!   earlier this session is trusted, as in the human's tabs.
 
 /// Chromium's load error, said so an agent knows how to get through.
@@ -34,11 +34,11 @@ pub(crate) fn is_login_error(text: &str) -> bool {
 /// The error for a navigation that hit an HTTP login. `host` carries any port.
 pub(crate) fn login_error(host: &str, is_proxy: bool) -> String {
     if is_proxy {
-        return format!("the proxy for {host} asks for a sign in. Call request_human");
+        return format!("the proxy for {host} asks for a sign in. Call tandem.requestHuman");
     }
     format!(
         "{host} asks for an HTTP sign in. Navigate to the URL with the user and password \
-         in it, as http://user:password@{host}/path, or call request_human"
+         in it, as http://user:password@{host}/path, or call tandem.requestHuman"
     )
 }
 
@@ -52,7 +52,7 @@ pub(crate) fn is_certificate_error(text: &str) -> bool {
 pub(crate) fn certificate_error(host: &str, text: &str) -> String {
     format!(
         "{host} has a certificate Chromium does not trust ({text}). Agents cannot accept \
-         it. Call request_human"
+         it. Call tandem.requestHuman"
     )
 }
 
@@ -65,9 +65,9 @@ mod tests {
         assert_eq!(
             login_error("127.0.0.1:8740", false),
             "127.0.0.1:8740 asks for an HTTP sign in. Navigate to the URL with the user and \
-             password in it, as http://user:password@127.0.0.1:8740/path, or call request_human"
+             password in it, as http://user:password@127.0.0.1:8740/path, or call tandem.requestHuman"
         );
-        assert!(login_error("corp.example", true).ends_with("Call request_human"));
+        assert!(login_error("corp.example", true).ends_with("Call tandem.requestHuman"));
     }
 
     #[test]
@@ -94,7 +94,7 @@ mod tests {
         assert!(is_certificate_error("ERR_CERT_DATE_INVALID"));
         assert!(!is_certificate_error("net::ERR_CONNECTION_REFUSED"));
         let err = certificate_error("self-signed.badssl.com", "ERR_CERT_AUTHORITY_INVALID");
-        assert!(err.ends_with("Call request_human"));
+        assert!(err.ends_with("Call tandem.requestHuman"));
         assert!(!err.contains('\n'));
     }
 }

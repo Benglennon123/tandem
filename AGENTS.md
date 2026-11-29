@@ -22,7 +22,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
 - `crates/tandem-session`: cookies and storage, kept outside the engine.
 - `crates/tandem-broker`: all tab state and policy.
-- `crates/tandem-mcp`: MCP tools. Thin layer over the broker. `code/` holds the code mode API.
+- `crates/tandem-mcp`: MCP tools, `execute` and `screenshot` (ADR 0031). Thin layer over the broker. `code/` holds the code mode API, where a new agent action goes.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
 - `crates/tandem-v8`: the one V8 platform per process. Call its `init`, never V8's.
 - `crates/tandem-recipes`: recipes, code mode scripts that worked, kept per site and replayed without the model. The format, the store, `locate` and the save rules. Behind `TANDEM_RECIPES=1`. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
@@ -91,7 +91,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 
 The human is almost always working on the same Mac at the same time. Work in the background and leave their screen alone.
 
-- Use the `tandem` MCP tools (`open_tab`, `navigate`, `snapshot`, `click`, `type_text`). Read pages through `snapshot`, not screenshots.
+- Use the `tandem` MCP server's `execute` tool, which runs JavaScript against the `tandem` API (`tandem.openTab()`, `tandem.navigate`, `tandem.snapshot`, `tandem.click`, `tandem.typeText`). Read pages through `tandem.snapshot`, not screenshots.
 - For development, run the app in the background as described below and reach it over MCP on its socket. There is no headless daemon.
 - Each checkout runs on its own profile and socket (`scripts/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
 - Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
