@@ -2901,6 +2901,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-session",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",

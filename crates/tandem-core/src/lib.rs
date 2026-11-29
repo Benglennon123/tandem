@@ -6,6 +6,7 @@
 
 pub mod action;
 pub mod control;
+pub mod form;
 pub mod ids;
 pub mod live;
 pub mod nav;

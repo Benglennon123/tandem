@@ -28,6 +28,7 @@ mod pages;
 mod tab;
 #[cfg(test)]
 mod test_engine;
+mod upload;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -45,6 +46,7 @@ pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
+pub use upload::{UploadPolicy, UploadRefused};
 
 use tab::TabEntry;
 
