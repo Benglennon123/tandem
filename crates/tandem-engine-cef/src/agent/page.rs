@@ -73,6 +73,8 @@ pub struct AgentPage {
     maybe_download: bool,
     /// `DOM.enable` and `Accessibility.enable` are on.
     pub(super) ax_on: bool,
+    /// `Network.enable` and `Performance.enable` are on, for settling.
+    pub(super) settle_on: bool,
     /// Frame numbers and what each ref pointed to.
     pub(super) refs: Refs,
     /// The last snapshot's mode and lines, which action results diff against.
@@ -92,6 +94,7 @@ impl AgentPage {
             popup: None,
             maybe_download: false,
             ax_on: false,
+            settle_on: false,
             refs: Refs::default(),
             baseline: None,
         }
@@ -205,7 +208,7 @@ impl AgentPage {
     }
 
     /// Where the page is now, from its history's current entry.
-    async fn result(&mut self) -> Result<ActionResult, EngineError> {
+    pub(super) async fn result(&mut self) -> Result<ActionResult, EngineError> {
         let history = self
             .devtools()
             .await?
@@ -257,6 +260,15 @@ impl AgentPage {
         match action {
             Action::Navigate { url } => self.navigate(url).await,
             Action::Back | Action::Forward | Action::Reload => self.step(&action).await,
+            Action::Click {
+                target,
+                button,
+                count,
+                modifiers,
+            } => self.click(&target, button, count, &modifiers).await,
+            Action::Hover { target } => self.hover(&target).await,
+            Action::Drag { from, to } => self.drag(&from, &to).await,
+            Action::Scroll { target, to, pages } => self.scroll(target.as_ref(), to, pages).await,
             Action::Wait { .. } => match WaitFor::of(&action) {
                 Some(Ok(wait)) => self.wait(wait).await,
                 Some(Err(e)) => Err(EngineError::Script(e.to_string())),

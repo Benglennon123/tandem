@@ -8,15 +8,24 @@
 //! The driver feeds events in as they arrive: network requests from the `Network`
 //! domain, layout and DOM changes, and main frame loads. Between events it asks
 //! [`Settle::poll`], which says how long it may wait for the next one.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
-use std::collections::HashMap;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod watch;
+
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
+
+use serde_json::Value;
 
 /// How long nothing may change before the page counts as settled.
 pub(crate) const QUIET: Duration = Duration::from_millis(150);
 
 /// The longest a settle waits, however busy the page is.
 pub(crate) const CAP: Duration = Duration::from_millis(2_000);
+
+/// The longest a settle waits while a frame is loading, as after a click on a link.
+pub(crate) const LOAD_CAP: Duration = Duration::from_millis(10_000);
 
 /// A request in flight this long no longer holds the settle up.
 pub(crate) const STALE_REQUEST: Duration = Duration::from_millis(800);
@@ -37,8 +46,9 @@ pub(crate) enum Poll {
 pub(crate) struct Settle {
     started: Instant,
     last_change: Instant,
-    loading: bool,
+    loading: HashSet<String>,
     requests: HashMap<String, Instant>,
+    layout: Option<(u64, u64)>,
 }
 
 impl Settle {
@@ -47,8 +57,9 @@ impl Settle {
         Settle {
             started: now,
             last_change: now,
-            loading: false,
+            loading: HashSet::new(),
             requests: HashMap::new(),
+            layout: None,
         }
     }
 
@@ -70,19 +81,53 @@ impl Settle {
         self.last_change = now;
     }
 
-    /// The main frame started or stopped loading.
-    pub(crate) fn loading(&mut self, loading: bool, now: Instant) {
-        self.loading = loading;
+    /// A frame started or stopped loading.
+    pub(crate) fn loading(&mut self, frame: &str, loading: bool, now: Instant) {
+        if loading {
+            self.loading.insert(frame.to_owned());
+        } else {
+            self.loading.remove(frame);
+        }
         self.last_change = now;
     }
 
+    /// A layout sample: Chromium's `LayoutCount` and `Nodes` from
+    /// `Performance.getMetrics`. A change from the last sample counts as a change.
+    pub(crate) fn layout(&mut self, sample: (u64, u64), now: Instant) {
+        if self.layout.is_some_and(|last| last != sample) {
+            self.last_change = now;
+        }
+        self.layout = Some(sample);
+    }
+
+    /// Feeds one DevTools event in. Events that say nothing about settling are ignored.
+    pub(crate) fn feed(&mut self, method: &str, params: &Value, now: Instant) {
+        let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default();
+        match method {
+            "Network.requestWillBeSent" => self.request_started(text("requestId"), now),
+            "Network.loadingFinished" | "Network.loadingFailed" => {
+                self.request_finished(text("requestId"), now);
+            }
+            "Page.frameStartedLoading" => self.loading(text("frameId"), true, now),
+            "Page.frameStoppedLoading" => self.loading(text("frameId"), false, now),
+            "Page.frameNavigated" | "Page.navigatedWithinDocument" | "DOM.documentUpdated" => {
+                self.changed(now);
+            }
+            _ => {}
+        }
+    }
     /// Whether the page has settled at `now`.
     pub(crate) fn poll(&self, now: Instant) -> Poll {
         let elapsed = now.saturating_duration_since(self.started);
-        let Some(cap_left) = CAP.checked_sub(elapsed).filter(|d| !d.is_zero()) else {
+        let cap = if self.loading.is_empty() {
+            CAP
+        } else {
+            LOAD_CAP
+        };
+        let Some(cap_left) = cap.checked_sub(elapsed).filter(|d| !d.is_zero()) else {
             return Poll::Capped;
         };
-        if self.loading {
+        if !self.loading.is_empty() {
             return Poll::Wait(cap_left);
         }
         let busy_until = self
@@ -100,6 +145,20 @@ impl Settle {
         }
         Poll::Wait((quiet_at - now).min(cap_left))
     }
+}
+
+/// The layout sample in a `Performance.getMetrics` result: `LayoutCount` and `Nodes`.
+pub(crate) fn layout_sample(reply: &Value) -> Option<(u64, u64)> {
+    let metric =
+        |name: &str| {
+            reply.get("metrics")?.as_array()?.iter().find_map(|m| {
+                (m.get("name")?.as_str()? == name).then(|| m.get("value")?.as_f64())?
+            })
+        };
+    // Counts, so whole and small. The casts cannot lose anything that matters.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let sample = (metric("LayoutCount")? as u64, metric("Nodes")? as u64);
+    Some(sample)
 }
 
 #[cfg(test)]
@@ -157,14 +216,52 @@ mod tests {
     }
 
     #[test]
-    fn loading_waits_until_the_cap() {
+    fn loading_waits_until_the_load_cap() {
         let t0 = Instant::now();
         let mut s = Settle::new(t0);
-        s.loading(true, t0);
-        assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(1_500)));
-        assert_eq!(s.poll(t0 + CAP), Poll::Capped);
-        s.loading(false, t0 + ms(600));
+        s.loading("main", true, t0);
+        assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(9_500)));
+        assert_eq!(s.poll(t0 + LOAD_CAP), Poll::Capped);
+        s.loading("main", false, t0 + ms(600));
         assert_eq!(s.poll(t0 + ms(750)), Poll::Settled);
+    }
+
+    #[test]
+    fn events_feed_requests_loads_and_changes() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        let id = serde_json::json!({ "requestId": "7", "frameId": "F" });
+        s.feed("Network.requestWillBeSent", &id, t0);
+        s.feed("Page.frameStartedLoading", &id, t0);
+        assert!(matches!(s.poll(t0 + ms(900)), Poll::Wait(_)));
+        s.feed("Page.frameStoppedLoading", &id, t0 + ms(900));
+        s.feed("Network.loadingFailed", &id, t0 + ms(950));
+        assert_eq!(s.poll(t0 + ms(1_050)), Poll::Wait(ms(50)));
+        s.feed("Page.navigatedWithinDocument", &id, t0 + ms(1_050));
+        s.feed("Console.messageAdded", &id, t0 + ms(1_150));
+        assert_eq!(s.poll(t0 + ms(1_200)), Poll::Settled);
+    }
+
+    #[test]
+    fn layout_samples_read_from_performance_metrics() {
+        let reply = serde_json::json!({ "metrics": [
+            { "name": "Nodes", "value": 120.0 },
+            { "name": "LayoutCount", "value": 7.0 },
+        ] });
+        assert_eq!(layout_sample(&reply), Some((7, 120)));
+        assert_eq!(layout_sample(&serde_json::json!({ "metrics": [] })), None);
+    }
+
+    #[test]
+    fn a_layout_change_restarts_the_window_but_the_first_sample_does_not() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.layout((3, 100), t0 + ms(140));
+        assert_eq!(s.poll(t0 + QUIET), Poll::Settled);
+        s.layout((4, 100), t0 + ms(160));
+        assert_eq!(s.poll(t0 + ms(200)), Poll::Wait(ms(110)));
+        s.layout((4, 100), t0 + ms(300));
+        assert_eq!(s.poll(t0 + ms(310)), Poll::Settled);
     }
 
     #[test]

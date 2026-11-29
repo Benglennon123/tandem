@@ -6,7 +6,7 @@
 //! `generic`, give their children to their parent. Text that only repeats a node's
 //! name is dropped.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -167,6 +167,7 @@ struct Frame {
     index: usize,
     nodes: HashMap<String, AxNode>,
     root: Option<String>,
+    draggable: HashSet<i64>,
 }
 
 /// Builds the page's items and an index of every node that has a ref.
@@ -194,6 +195,7 @@ pub(crate) fn build(raw: &RawPage, refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
             index,
             nodes,
             root,
+            draggable: frame.draggable.iter().copied().collect(),
         });
     }
     let mut walk = Walk {
@@ -238,24 +240,26 @@ impl Walk<'_> {
     }
 
     fn node(&mut self, frame: &Frame, node: &AxNode) -> Vec<Item> {
-        if node.ignored {
-            if node.hidden() {
-                return Vec::new();
-            }
+        let draggable = node.backend.is_some_and(|b| frame.draggable.contains(&b));
+        if node.ignored && node.hidden() {
+            return Vec::new();
+        }
+        if node.ignored && !draggable {
             return self.children(frame, node);
         }
-        let role = node.role();
+        let role = if node.ignored { "generic" } else { node.role() };
         if DROPPED.contains(&role) {
             return Vec::new();
         }
-        let name = node.name.as_ref().map(AxValue::text).unwrap_or_default();
+        let mut name = node.name.as_ref().map(AxValue::text).unwrap_or_default();
         if role == "StaticText" {
             if name.is_empty() {
                 return Vec::new();
             }
             return vec![Item::text(name)];
         }
-        let actionable = ACTIONABLE.contains(&role)
+        let actionable = draggable
+            || ACTIONABLE.contains(&role)
             || node.prop("editable").is_some()
             || (node.flag("focusable") && role != "RootWebArea" && role != "Iframe");
         if !actionable && name.is_empty() && WRAPPERS.contains(&role) {
@@ -266,13 +270,27 @@ impl Walk<'_> {
         } else {
             self.children(frame, node)
         };
+        if actionable
+            && name.is_empty()
+            && WRAPPERS.contains(&role)
+            && !children.is_empty()
+            && children.iter().all(Item::is_text)
+        {
+            // An unnamed drag source or focusable wrapper is named by its text, as a
+            // button would be.
+            name = children
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            children.clear();
+        }
         if !name.is_empty() && repeats_name(&children, &name) {
             children.clear();
         }
         if FIELDS.contains(&role) {
             children.clear();
         }
-        let mut name = name;
         let mut row_states = Vec::new();
         if role == "row"
             && !children.is_empty()
@@ -321,7 +339,7 @@ impl Walk<'_> {
             name,
             value,
             url,
-            states: [row_states, states(node, role)].concat(),
+            states: [row_states, states(node, role), drag_state(draggable)].concat(),
             node_ref,
             actionable,
             children,
@@ -335,6 +353,15 @@ impl Walk<'_> {
             Some(&i) => self.frame_children(&frames[i]),
             None => Vec::new(),
         }
+    }
+}
+
+/// The `draggable` state, for a node the agent can drag.
+fn drag_state(draggable: bool) -> Vec<String> {
+    if draggable {
+        vec!["draggable".to_owned()]
+    } else {
+        Vec::new()
     }
 }
 

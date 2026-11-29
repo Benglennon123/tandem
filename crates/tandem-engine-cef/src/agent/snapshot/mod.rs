@@ -40,6 +40,30 @@ pub(crate) struct RawFrame {
     pub(crate) owner: Option<i64>,
     /// The nodes, as DevTools sent them.
     pub(crate) nodes: Vec<Value>,
+    /// `backendDOMNodeId`s of its `draggable` elements. The accessibility tree ignores
+    /// them, so without this a drag source has no ref.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) draggable: Vec<i64>,
+}
+
+/// Lists the page's `draggable` elements, at most 200, for [`RawFrame::draggable`].
+pub(crate) const DRAGGABLE_EXPR: &str =
+    "Array.from(document.querySelectorAll('[draggable=true]')).slice(0, 200)";
+
+/// The object IDs of an array's elements, from a `Runtime.getProperties` result.
+pub(crate) fn element_objects(reply: &Value) -> Vec<String> {
+    let Some(props) = reply.get("result").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    props
+        .iter()
+        .filter(|p| {
+            p.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        })
+        .filter_map(|p| p.pointer("/value/objectId")?.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// One node on its way into a snapshot.
