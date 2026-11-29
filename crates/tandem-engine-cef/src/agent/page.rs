@@ -11,6 +11,7 @@ use tokio::sync::broadcast;
 use url::Url;
 
 use super::navigation::{self, Started};
+use super::snapshot::refs::Refs;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
 
@@ -70,6 +71,12 @@ pub struct AgentPage {
     popup: Option<EmbeddedBrowser>,
     /// The last action's navigation was taken over, most likely by a download.
     maybe_download: bool,
+    /// `DOM.enable` and `Accessibility.enable` are on.
+    pub(super) ax_on: bool,
+    /// Frame numbers and what each ref pointed to.
+    pub(super) refs: Refs,
+    /// The last snapshot's mode and lines, which action results diff against.
+    pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
 }
 
 impl AgentPage {
@@ -84,6 +91,9 @@ impl AgentPage {
             page_events_on: false,
             popup: None,
             maybe_download: false,
+            ax_on: false,
+            refs: Refs::default(),
+            baseline: None,
         }
     }
 
@@ -181,12 +191,9 @@ impl AgentPage {
     /// Polls the page until `wait` is met, or its timeout passes.
     async fn wait(&mut self, wait: WaitFor) -> Result<ActionResult, EngineError> {
         let deadline = Instant::now() + wait.timeout();
-        let options = SnapshotOptions {
-            mode: SnapshotMode::Full,
-            ..SnapshotOptions::default()
-        };
         loop {
-            let snapshot = self.snapshot(options.clone()).await?;
+            // A poll leaves the diff baseline alone, and sees every node.
+            let snapshot = self.peek(SnapshotMode::Full).await?;
             if wait.is_met(&snapshot.nodes) {
                 return self.result().await;
             }
@@ -263,10 +270,15 @@ impl AgentPage {
 #[async_trait]
 impl Page for AgentPage {
     async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
-        self.run(action).await
+        let mut result = self.run(action).await?;
+        match self.changes().await {
+            Ok(changes) => result.snapshot = changes,
+            Err(error) => tracing::debug!(%error, "no changes for the result"),
+        }
+        Ok(result)
     }
 
-    async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {
-        Err(unsupported("snapshot"))
+    async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        self.take_snapshot(&options).await
     }
 }

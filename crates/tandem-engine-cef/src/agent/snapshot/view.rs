@@ -1,0 +1,225 @@
+//! Choosing what a snapshot shows: one subtree, interactive or full, a query, and
+//! long lists cut short.
+
+use tandem_core::{NodeRef, SnapshotMode};
+
+use super::Item;
+
+/// A node with more children than this shows only the first [`COLLAPSE_KEEP`].
+const COLLAPSE_AT: usize = 60;
+/// How many children a collapsed node still shows.
+const COLLAPSE_KEEP: usize = 40;
+
+/// Roles that stay in interactive mode when they hold something to act on, so the
+/// agent sees where a control sits.
+const CONTEXT: &[&str] = &[
+    "dialog",
+    "alertdialog",
+    "form",
+    "navigation",
+    "table",
+    "grid",
+    "row",
+    "list",
+    "listitem",
+    "menu",
+    "menubar",
+    "tablist",
+    "tabpanel",
+    "radiogroup",
+    "group",
+    "region",
+    "toolbar",
+    "tree",
+    "alert",
+    "search",
+    "iframe",
+    "article",
+];
+
+/// The subtree whose root has this ref, if it is there.
+pub(crate) fn subtree(items: &[Item], node_ref: &NodeRef) -> Option<Item> {
+    for item in items {
+        if item.node_ref.as_ref() == Some(node_ref) {
+            return Some(item.clone());
+        }
+        if let Some(found) = subtree(&item.children, node_ref) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Keeps what `mode` asks for.
+pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
+    match mode {
+        SnapshotMode::Full => items,
+        SnapshotMode::Interactive => items.into_iter().flat_map(interactive).collect(),
+    }
+}
+
+fn interactive(mut item: Item) -> Vec<Item> {
+    if item.is_text() {
+        return Vec::new();
+    }
+    let children: Vec<Item> = std::mem::take(&mut item.children)
+        .into_iter()
+        .flat_map(interactive)
+        .collect();
+    let keep = item.actionable
+        || item.role == "heading"
+        || (!children.is_empty()
+            && CONTEXT.contains(&item.role.as_str())
+            && (!item.name.is_empty() || item.role == "iframe" || item.role == "dialog"));
+    if keep {
+        item.children = children;
+        vec![item]
+    } else {
+        children
+    }
+}
+
+/// Keeps nodes whose text matches `query`, with their subtrees and ancestors.
+/// Matching ignores case.
+pub(crate) fn query(items: Vec<Item>, query: &str) -> Vec<Item> {
+    let query = query.to_lowercase();
+    items
+        .into_iter()
+        .filter_map(|item| matching(item, &query))
+        .collect()
+}
+
+fn matching(mut item: Item, query: &str) -> Option<Item> {
+    if item.matches(query) {
+        return Some(item);
+    }
+    item.children = std::mem::take(&mut item.children)
+        .into_iter()
+        .filter_map(|c| matching(c, query))
+        .collect();
+    (!item.children.is_empty()).then_some(item)
+}
+
+/// Cuts long lists short, with a line that says how many were left out.
+pub(crate) fn collapse(items: Vec<Item>) -> Vec<Item> {
+    let mut items: Vec<Item> = items
+        .into_iter()
+        .map(|mut item| {
+            item.children = collapse(std::mem::take(&mut item.children));
+            item
+        })
+        .collect();
+    if items.len() > COLLAPSE_AT {
+        let left: Vec<Item> = items.split_off(COLLAPSE_KEEP);
+        items.push(Item::more(&left));
+    }
+    items
+}
+
+impl Item {
+    fn matches(&self, query: &str) -> bool {
+        let has = |s: &str| s.to_lowercase().contains(query);
+        has(&self.name)
+            || self.value.as_deref().is_some_and(has)
+            || self.url.as_deref().is_some_and(has)
+    }
+
+    /// The line standing in for collapsed items, such as `… 4,980 more rows`.
+    fn more(left: &[Item]) -> Self {
+        let role = left.first().map(|i| i.role.as_str()).unwrap_or("item");
+        let same = left.iter().all(|i| i.role == role);
+        let noun = match (same, role) {
+            (true, "text") => "lines".to_owned(),
+            (true, "listitem") => "items".to_owned(),
+            (true, "row") => "rows".to_owned(),
+            (true, "option") => "options".to_owned(),
+            (true, role) => format!("{role}s"),
+            (false, _) => "items".to_owned(),
+        };
+        Self {
+            role: "more".to_owned(),
+            name: format!("… {} more {noun}", thousands(left.len())),
+            ..Self::default()
+        }
+    }
+}
+
+/// `4980` as `4,980`.
+pub(crate) fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(role: &str, name: &str, children: Vec<Item>) -> Item {
+        Item {
+            role: role.into(),
+            name: name.into(),
+            actionable: matches!(role, "button" | "link" | "textbox"),
+            children,
+            ..Item::default()
+        }
+    }
+
+    #[test]
+    fn interactive_keeps_controls_headings_and_named_context() {
+        let page = vec![
+            node("heading", "Orders", vec![]),
+            Item::text("Some prose".into()),
+            node(
+                "row",
+                "A-4721 Pending",
+                vec![
+                    node("cell", "A-4721", vec![]),
+                    node("button", "Flag", vec![]),
+                ],
+            ),
+            node("generic", "", vec![node("link", "Help", vec![])]),
+            node("row", "No controls", vec![node("cell", "x", vec![])]),
+        ];
+        let kept = mode(page, SnapshotMode::Interactive);
+        let roles: Vec<_> = kept.iter().map(|i| i.role.as_str()).collect();
+        assert_eq!(roles, ["heading", "row", "link"]);
+        assert_eq!(kept[1].children.len(), 1);
+        assert_eq!(kept[1].children[0].name, "Flag");
+    }
+
+    #[test]
+    fn a_query_keeps_matches_with_their_ancestors_and_subtrees() {
+        let page = vec![node(
+            "table",
+            "Results",
+            vec![
+                node("row", "Nordics 9.1", vec![node("cell", "Nordics", vec![])]),
+                node("row", "Iberia 4.2", vec![node("cell", "Iberia", vec![])]),
+            ],
+        )];
+        let kept = query(page, "NORDICS");
+        assert_eq!(kept[0].children.len(), 1);
+        assert_eq!(kept[0].children[0].children[0].name, "Nordics");
+        assert!(query(kept, "absent").is_empty());
+    }
+
+    #[test]
+    fn long_lists_collapse_with_a_count() {
+        let rows: Vec<Item> = (0..5020)
+            .map(|i| node("row", &i.to_string(), vec![]))
+            .collect();
+        let kept = collapse(vec![node("table", "Big", rows)]);
+        let table = &kept[0];
+        assert_eq!(table.children.len(), COLLAPSE_KEEP + 1);
+        assert_eq!(table.children[COLLAPSE_KEEP].name, "… 4,980 more rows");
+        assert_eq!(thousands(999), "999");
+        assert_eq!(thousands(1_234_567), "1,234,567");
+    }
+}
