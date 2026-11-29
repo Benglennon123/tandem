@@ -18,6 +18,8 @@ tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-session = { workspace = true, optional = true }
 async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tracing = { workspace = true, optional = true }
 url.workspace = true

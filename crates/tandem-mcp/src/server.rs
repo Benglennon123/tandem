@@ -10,7 +10,8 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::{AgentId, EngineKind, TabId};
+use tandem_core::action::{Modifier, MouseButton, TypeMode};
+use tandem_core::{Action, AgentId, EngineKind, NodeRef, SnapshotOptions, TabId};
 
 /// Arguments that name a tab.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -25,7 +26,49 @@ pub struct NavigateArgs {
     /// Tab ID.
     pub tab: TabId,
     /// Absolute URL to load.
-    pub url: String,
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Instead of a URL: `back`, `forward` or `reload`.
+    #[serde(default)]
+    pub to: Option<HistoryStep>,
+}
+
+/// A step through a tab's history, for `navigate`.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryStep {
+    /// Go back.
+    Back,
+    /// Go forward.
+    Forward,
+    /// Load the page again.
+    Reload,
+}
+
+impl NavigateArgs {
+    /// The action these arguments ask for. Exactly one of `url` and `to` must be set.
+    pub(crate) fn action(&self) -> Result<Action, String> {
+        match (&self.url, self.to) {
+            (Some(url), None) => {
+                let url = url::Url::parse(url).map_err(|e| format!("bad url: {e}"))?;
+                Ok(Action::Navigate { url })
+            }
+            (None, Some(HistoryStep::Back)) => Ok(Action::Back),
+            (None, Some(HistoryStep::Forward)) => Ok(Action::Forward),
+            (None, Some(HistoryStep::Reload)) => Ok(Action::Reload),
+            _ => Err("give either url or to".to_owned()),
+        }
+    }
+}
+
+/// Arguments for `snapshot`.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SnapshotArgs {
+    /// Tab ID.
+    pub tab: TabId,
+    /// What to read: the snapshot options.
+    #[serde(flatten)]
+    pub options: SnapshotOptions,
 }
 
 /// Arguments for `request_human`.
@@ -42,8 +85,18 @@ pub struct RequestHumanArgs {
 pub struct ClickArgs {
     /// Tab ID.
     pub tab: TabId,
-    /// `node_ref` of the node to click, from the latest `snapshot` of this tab.
-    pub node_ref: u64,
+    /// `ref` of the node to click, from a snapshot of this tab.
+    #[serde(rename = "ref")]
+    pub target: NodeRef,
+    /// `left`, `middle` or `right`. Left by default.
+    #[serde(default)]
+    pub button: MouseButton,
+    /// 2 for a double click. 1 by default.
+    #[serde(default)]
+    pub count: Option<u8>,
+    /// Keys to hold: `alt`, `control`, `meta`, `shift`.
+    #[serde(default)]
+    pub modifiers: Vec<Modifier>,
 }
 
 /// Arguments for `type_text`.
@@ -51,10 +104,17 @@ pub struct ClickArgs {
 pub struct TypeTextArgs {
     /// Tab ID.
     pub tab: TabId,
-    /// `node_ref` of the field to type into, from the latest `snapshot` of this tab.
-    pub node_ref: u64,
+    /// `ref` of the field to type into, from a snapshot of this tab.
+    #[serde(rename = "ref")]
+    pub target: NodeRef,
     /// Text to enter.
     pub text: String,
+    /// `replace` what the field holds, or `append`. Replace by default.
+    #[serde(default)]
+    pub mode: TypeMode,
+    /// Press Enter afterwards.
+    #[serde(default)]
+    pub submit: bool,
 }
 
 /// MCP handler for one agent connection.
@@ -118,6 +178,16 @@ impl TandemServer {
         self.agent
     }
 
+    /// Runs an action as this agent and returns its result as JSON.
+    async fn act(&self, tab: TabId, action: Action) -> Result<CallToolResult, McpError> {
+        let result = self
+            .broker
+            .act(self.agent, tab, action)
+            .await
+            .map_err(to_mcp)?;
+        json_result(&result)
+    }
+
     #[tool(description = "Open a new tab in your workspace. Returns its tab ID.")]
     async fn open_tab(&self) -> Result<CallToolResult, McpError> {
         let tab = self
@@ -138,35 +208,38 @@ impl TandemServer {
         json_result(&self.broker.tabs(self.agent))
     }
 
-    #[tool(description = "Load a URL in a tab and wait for it.")]
+    #[tool(
+        description = "Load a URL in a tab, or go `to` back, forward or reload, and wait \
+                       for the page to settle. Returns the page's url and title."
+    )]
     async fn navigate(
         &self,
         Parameters(args): Parameters<NavigateArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let url = url::Url::parse(&args.url)
-            .map_err(|e| McpError::invalid_params(format!("bad url: {e}"), None))?;
-        self.broker
-            .navigate(self.agent, args.tab, url)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true }))
+        let action = args
+            .action()
+            .map_err(|e| McpError::invalid_params(e, None))?;
+        self.act(args.tab, action).await
     }
 
     #[tool(
-        description = "Return the accessibility tree of a tab. Each node has a `node_ref` \
-                       to pass to `click` and `type_text`. Take a fresh snapshot after the \
-                       page changes, since old refs may no longer exist."
+        description = "Read a tab as compact text, one line per node. Nodes you can act on \
+                       carry a `ref` to pass to other tools. `mode` is `interactive` (the \
+                       default) or `full`. `ref` reads one subtree, `query` keeps matching \
+                       nodes, `max_bytes` caps the text (24 KB by default)."
     )]
     async fn snapshot(
         &self,
-        Parameters(args): Parameters<TabArgs>,
+        Parameters(args): Parameters<SnapshotArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let tree = self
+        let snapshot = self
             .broker
-            .snapshot(self.agent, args.tab)
+            .snapshot(self.agent, args.tab, args.options)
             .await
             .map_err(to_mcp)?;
-        json_result(&tree)
+        Ok(CallToolResult::success(vec![ContentBlock::text(
+            snapshot.text,
+        )]))
     }
 
     #[tool(
@@ -184,33 +257,39 @@ impl TandemServer {
     }
 
     #[tool(
-        description = "Click a node in a tab, by the `node_ref` from `snapshot`. Fails while \
-                       the tab is paused for the human."
+        description = "Click a node in a tab, by its `ref` from a snapshot. Returns the \
+                       page's url and title, and what changed. Fails while the tab is \
+                       paused for the human."
     )]
     async fn click(
         &self,
         Parameters(args): Parameters<ClickArgs>,
     ) -> Result<CallToolResult, McpError> {
-        self.broker
-            .click(self.agent, args.tab, args.node_ref)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true }))
+        let action = Action::Click {
+            target: args.target,
+            button: args.button,
+            count: args.count.unwrap_or(1),
+            modifiers: args.modifiers,
+        };
+        self.act(args.tab, action).await
     }
 
     #[tool(
-        description = "Type text into a node in a tab, by the `node_ref` from `snapshot`. \
-                       Fails while the tab is paused for the human."
+        description = "Type text into a field in a tab, by its `ref` from a snapshot. \
+                       Replaces what the field holds unless `mode` is `append`. `submit` \
+                       presses Enter afterwards. Fails while the tab is paused for the human."
     )]
     async fn type_text(
         &self,
         Parameters(args): Parameters<TypeTextArgs>,
     ) -> Result<CallToolResult, McpError> {
-        self.broker
-            .type_text(self.agent, args.tab, args.node_ref, args.text)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true }))
+        let action = Action::Type {
+            target: args.target,
+            text: args.text,
+            mode: args.mode,
+            submit: args.submit,
+        };
+        self.act(args.tab, action).await
     }
 
     #[tool(
@@ -330,8 +409,9 @@ macro_rules! code_mode_hint {
 
 /// What the server tells agents. Builds with `execute` mention it.
 const INSTRUCTIONS: &str = concat!(
-    "tandem is a browser shared with a human. Open a tab, navigate, read the \
-     accessibility tree with snapshot, then click and type_text by node_ref. Call \
+    "tandem is a browser shared with a human. Open a tab, navigate, read it with \
+     snapshot, then click and type_text by ref. Each action returns what changed, so \
+     take a new snapshot only when you need more. Call \
      request_human when blocked by a login, CAPTCHA or 2FA, and \
      hand_back once the human is done. Check list_tabs for who has control.",
     code_mode_hint!(),

@@ -190,9 +190,12 @@ impl BrowserChrome {
             .with_state(|s| s.download_changed(tab, update));
     }
 
-    /// Opens a tab for an agent in the active space's agent group. The human's view stays put.
-    pub fn open_agent_tab(&self, agent: &str, url: &str) -> Option<TabId> {
-        self.controller.with_state(|s| s.open_agent_tab(agent, url))
+    /// Opens a tab for an agent in the active space's agent group, under the broker's
+    /// ID, and loads its page. The human's view stays put. False if the window is gone.
+    pub fn open_agent_tab(&self, tab: TabId, agent: &str, url: &str) -> bool {
+        self.controller
+            .with_state(|s| s.open_agent_tab(tab, agent, url))
+            .is_some()
     }
 
     /// Sets who controls an agent's tab, as the broker reports it.

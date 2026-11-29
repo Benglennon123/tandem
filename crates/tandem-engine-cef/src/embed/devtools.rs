@@ -1,0 +1,191 @@
+//! In-process DevTools for an embedded page.
+//!
+//! Calls go out through the browser host's `send_dev_tools_message`. A message
+//! observer, added the first time an agent asks for a page's [`DevTools`], hands
+//! replies back to their callers and fans events out to subscribers. Human tabs never
+//! get an observer. Everything is keyed by CEF browser ID, and forgotten when the
+//! browser closes, which fails any call still waiting.
+//!
+//! Only this crate sees protocol JSON. The wire format is in [`crate::cdp`].
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use cef::*;
+use serde_json::Value;
+use tandem_engine::EngineError;
+use tokio::sync::{broadcast, oneshot};
+
+use super::BrowserHandle;
+use crate::cdp::{self, Incoming};
+
+pub(crate) use crate::cdp::Event;
+
+/// How long a call may wait for its reply.
+const CALL_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Events a slow subscriber may fall behind by before it misses some.
+const EVENT_BACKLOG: usize = 1024;
+
+/// One page's observer and the calls waiting on it.
+struct Session {
+    /// Keeps the observer added. Dropping it removes the observer.
+    _registration: Registration,
+    pending: HashMap<i32, oneshot::Sender<Result<Value, String>>>,
+    events: broadcast::Sender<Event>,
+}
+
+/// Every page with an observer, by browser ID.
+static SESSIONS: LazyLock<Mutex<HashMap<i32, Session>>> = LazyLock::new(Mutex::default);
+
+/// IDs for calls. Unique across pages, which keeps replies easy to trace in logs.
+static NEXT_ID: AtomicI32 = AtomicI32::new(1);
+
+fn sessions() -> MutexGuard<'static, HashMap<i32, Session>> {
+    SESSIONS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// DevTools for one page. Cheap to clone. Any thread may call it.
+#[derive(Debug, Clone)]
+pub(crate) struct DevTools {
+    browser: BrowserHandle,
+    id: i32,
+}
+
+impl DevTools {
+    /// Adds the page's observer if it has none yet.
+    pub(crate) async fn attach(browser: BrowserHandle) -> Result<Self, EngineError> {
+        let id = browser
+            .call(|live| {
+                let id = live.id();
+                let mut all = sessions();
+                if all.contains_key(&id) {
+                    return Some(id);
+                }
+                let host = live.browser.host()?;
+                let mut observer = PageObserver::new();
+                let registration = host.add_dev_tools_message_observer(Some(&mut observer))?;
+                all.insert(
+                    id,
+                    Session {
+                        _registration: registration,
+                        pending: HashMap::new(),
+                        events: broadcast::channel(EVENT_BACKLOG).0,
+                    },
+                );
+                tracing::debug!(browser = id, "devtools attached");
+                Some(id)
+            })
+            .await?
+            .ok_or(EngineError::Closed)?;
+        Ok(Self { browser, id })
+    }
+
+    /// Calls `method` on the page and waits for its result.
+    pub(crate) async fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
+        self.call_in(None, method, params).await
+    }
+
+    /// Calls `method` on an attached target, such as an out-of-process frame, or on
+    /// the page for `None`.
+    pub(crate) async fn call_in(
+        &self,
+        session: Option<&str>,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, EngineError> {
+        let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        sessions()
+            .get_mut(&self.id)
+            .ok_or(EngineError::Closed)?
+            .pending
+            .insert(call, tx);
+        let message = cdp::encode(call, method, params, session);
+        let sent = self
+            .browser
+            .call(move |live| {
+                live.browser
+                    .host()
+                    .is_some_and(|host| host.send_dev_tools_message(Some(&message)) != 0)
+            })
+            .await;
+        if !matches!(sent, Ok(true)) {
+            self.forget_call(call);
+            return Err(sent.err().unwrap_or(EngineError::Closed));
+        }
+        tracing::debug!(browser = self.id, call, method, "devtools call sent");
+        match tokio::time::timeout(CALL_TIMEOUT, rx).await {
+            Ok(Ok(Ok(result))) => Ok(result),
+            Ok(Ok(Err(message))) => Err(EngineError::Script(format!("{method}: {message}"))),
+            Ok(Err(_)) => Err(EngineError::Closed),
+            Err(_) => {
+                self.forget_call(call);
+                Err(EngineError::Timeout(format!("devtools {method}")))
+            }
+        }
+    }
+
+    /// Events from now on. Subscribe before the call that causes them.
+    pub(crate) fn events(&self) -> Result<broadcast::Receiver<Event>, EngineError> {
+        sessions()
+            .get(&self.id)
+            .map(|s| s.events.subscribe())
+            .ok_or(EngineError::Closed)
+    }
+
+    fn forget_call(&self, call: i32) {
+        if let Some(session) = sessions().get_mut(&self.id) {
+            session.pending.remove(&call);
+        }
+    }
+}
+
+/// The browser closed. Fails its waiting calls and ends its event streams.
+pub(crate) fn forget(browser: i32) {
+    if sessions().remove(&browser).is_some() {
+        tracing::debug!(browser, "devtools detached");
+    }
+}
+
+/// Hands one message from the page to whoever waits for it.
+fn deliver(browser: i32, message: &[u8]) {
+    let Some(incoming) = cdp::parse(message) else {
+        return;
+    };
+    let mut all = sessions();
+    let Some(session) = all.get_mut(&browser) else {
+        return;
+    };
+    match incoming {
+        Incoming::Reply { id, result } => {
+            if let Some(waiter) = session.pending.remove(&id) {
+                let _ = waiter.send(result);
+            }
+        }
+        Incoming::Event(event) => {
+            // No subscribers is fine: nobody is waiting for this kind of event.
+            let _ = session.events.send(event);
+        }
+    }
+}
+
+wrap_dev_tools_message_observer! {
+    struct PageObserver;
+
+    impl DevToolsMessageObserver {
+        fn on_dev_tools_message(
+            &self,
+            browser: Option<&mut Browser>,
+            message: Option<&[u8]>,
+        ) -> ::std::os::raw::c_int {
+            if let (Some(browser), Some(message)) = (browser, message) {
+                deliver(browser.identifier(), message);
+            }
+            // Handled here, so CEF does not split it into the narrower callbacks.
+            1
+        }
+    }
+}

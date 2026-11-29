@@ -1,6 +1,6 @@
 //! Handoff and takeover on [`Broker`].
 
-use tandem_core::{Action, AgentId, Control, TabId};
+use tandem_core::{AgentId, Control, LogEntry, TabId};
 
 use crate::{Broker, BrokerError};
 
@@ -29,7 +29,7 @@ impl Broker {
         self.log.append(
             agent,
             tab,
-            Action::RequestHuman {
+            LogEntry::RequestHuman {
                 reason: reason.clone(),
             },
         );
@@ -76,7 +76,7 @@ impl Broker {
             Control::AwaitingHuman { .. } => entry.control = Control::Agent,
         }
         drop(state);
-        self.log.append(agent, tab, Action::HandBack);
+        self.log.append(agent, tab, LogEntry::HandBack);
         tracing::info!(%agent, %tab, "agent took control back");
         Ok(())
     }
@@ -104,19 +104,25 @@ mod tests {
 
     use std::sync::Arc;
 
-    use tandem_core::EngineKind;
-    use tandem_engine::fake::FakeEngine;
+    use tandem_core::{Action, EngineKind, SnapshotOptions};
     use tandem_session::SessionStore;
     use url::Url;
 
     use super::*;
+    use crate::test_engine::Recorder;
 
     fn broker() -> Broker {
-        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new()))
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
     }
 
-    fn page(path: &str) -> Url {
-        Url::parse(&format!("https://example.com/{path}")).unwrap()
+    fn page(path: &str) -> Action {
+        Action::Navigate {
+            url: Url::parse(&format!("https://example.com/{path}")).unwrap(),
+        }
+    }
+
+    fn click() -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "click", "ref": "e1" })).unwrap()
     }
 
     fn is_paused<T: std::fmt::Debug>(result: Result<T, BrokerError>, tab: TabId) -> bool {
@@ -136,8 +142,12 @@ mod tests {
         let b = broker();
         let agent = AgentId::new();
         let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
-        b.navigate(agent, tab, page("one")).await.unwrap();
-        assert!(b.snapshot(agent, tab).await.is_ok());
+        b.act(agent, tab, page("one")).await.unwrap();
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
         let logged = b.log().for_agent(agent).len();
 
         // The shell saw the human click in the page.
@@ -145,13 +155,12 @@ mod tests {
         assert_eq!(control(&b, tab), Control::Human);
 
         // Every agent call is refused while the human drives.
-        assert!(is_paused(b.snapshot(agent, tab).await, tab));
         assert!(is_paused(
-            b.navigate(agent, tab, page("elsewhere")).await,
+            b.snapshot(agent, tab, SnapshotOptions::default()).await,
             tab
         ));
-        assert!(is_paused(b.click(agent, tab, 1).await, tab));
-        assert!(is_paused(b.type_text(agent, tab, 1, "x").await, tab));
+        assert!(is_paused(b.act(agent, tab, page("elsewhere")).await, tab));
+        assert!(is_paused(b.act(agent, tab, click()).await, tab));
         assert!(is_paused(b.request_human(agent, tab, "help"), tab));
         // The agent cannot hand the tab back to itself.
         assert!(is_paused(b.agent_hand_back(agent, tab), tab));
@@ -169,8 +178,12 @@ mod tests {
         // The human hands back from the pill. The agent carries on.
         b.hand_back(tab).unwrap();
         assert_eq!(control(&b, tab), Control::Agent);
-        b.navigate(agent, tab, page("two")).await.unwrap();
-        assert!(b.snapshot(agent, tab).await.is_ok());
+        b.act(agent, tab, page("two")).await.unwrap();
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -187,7 +200,11 @@ mod tests {
         assert!(is_paused(b.agent_hand_back(agent, tab), tab));
 
         b.hand_back(tab).unwrap();
-        assert!(b.snapshot(agent, tab).await.is_ok());
+        assert!(
+            b.snapshot(agent, tab, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
     }
 
     #[test]
@@ -208,8 +225,15 @@ mod tests {
         let free = b.open_tab(bob, EngineKind::Cef).await.unwrap();
 
         b.human_takeover(taken).unwrap();
-        assert!(is_paused(b.snapshot(alice, taken).await, taken));
-        assert!(b.snapshot(bob, free).await.is_ok());
+        assert!(is_paused(
+            b.snapshot(alice, taken, SnapshotOptions::default()).await,
+            taken
+        ));
+        assert!(
+            b.snapshot(bob, free, SnapshotOptions::default())
+                .await
+                .is_ok()
+        );
         assert_eq!(control(&b, free), Control::Agent);
     }
 }

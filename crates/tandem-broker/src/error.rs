@@ -35,7 +35,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 8] = [
+    pub const CODES: [&'static str; 11] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -44,6 +44,9 @@ impl BrokerError {
         "engine_navigation",
         "engine_script",
         "engine_closed",
+        "stale_ref",
+        "obscured",
+        "timeout",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -59,6 +62,9 @@ impl BrokerError {
             Self::Engine(EngineError::Navigation { .. }) => "engine_navigation",
             Self::Engine(EngineError::Script(_)) => "engine_script",
             Self::Engine(EngineError::Closed) => "engine_closed",
+            Self::Engine(EngineError::StaleRef(_)) => "stale_ref",
+            Self::Engine(EngineError::Obscured { .. }) => "obscured",
+            Self::Engine(EngineError::Timeout(_)) => "timeout",
         }
     }
 }
@@ -85,6 +91,12 @@ mod tests {
             }),
             BrokerError::Engine(EngineError::Script("x".into())),
             BrokerError::Engine(EngineError::Closed),
+            BrokerError::Engine(EngineError::StaleRef("e1".into())),
+            BrokerError::Engine(EngineError::Obscured {
+                by: "dialog".into(),
+                name: "Cookies".into(),
+            }),
+            BrokerError::Engine(EngineError::Timeout("text".into())),
         ];
         for e in &errors {
             assert!(BrokerError::CODES.contains(&e.code()), "{e}");

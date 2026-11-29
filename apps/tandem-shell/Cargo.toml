@@ -12,7 +12,7 @@ publish.workspace = true
 default = []
 # Embed Chromium. Without it the shell only logs that CEF is not built.
 cef = [
-    "tandem-engine-cef/cef", "dep:tokio", "dep:url",
+    "tandem-engine-cef/cef", "dep:tokio", "dep:url", "dep:async-trait",
     "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-session",
     "dep:tandem-ui-mac", "dep:tandem-settings", "dep:tandem-history", "dep:tandem-import", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
     "dep:block2", "dep:objc2-user-notifications", "dep:tandem-passkeys", "dep:tandem-memory",
@@ -44,6 +44,7 @@ anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tokio = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
