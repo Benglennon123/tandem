@@ -29,6 +29,7 @@ mod favicon_fetch;
 mod find;
 mod hang;
 pub(crate) mod jsdialog;
+mod keyboard;
 mod life_span;
 mod live;
 mod load;

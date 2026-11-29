@@ -173,7 +173,7 @@ pub(crate) struct State {
     glance: glance::GlanceCard,
     downloads: downloads::DownloadShelf,
     /// The tab whose page is in HTML fullscreen.
-    fullscreen: Option<fullscreen::Fullscreen>,
+    fullscreen: Option<crate::model::fullscreen::PageFullscreen>,
     /// The window's traffic lights, which slide with the sidebar.
     lights: lights::Lights,
     /// Whether the sidebar showed after the last render, to pick the curve.
