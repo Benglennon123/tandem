@@ -221,6 +221,9 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 | Baseline | Model | Build | Harnesses | Runs per task |
 |---|---|---|---|---|
 | [20261129T040043Z](baselines/20261129T040043Z.md) | Opus 5.5 | `c5c8782` | tandem, Playwright MCP | 1 |
+| [20261129T171815Z](baselines/20261129T171815Z.md) | Opus 5.5 | `a9cf910` | all four, on the 22 harder tasks only | 1 |
+
+The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
 
 ## Layout
 
@@ -240,7 +243,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
 2. Done: the runner, with the Claude Code driver, one MCP config per harness, metrics and the results file.
 3. Done in step 1: the rest of the local tasks.
-4. Done: the first baseline with Opus 5.5, on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. See [Results](#results).
+4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.
 7. Add the Online-Mind2Web subset with its judge.
