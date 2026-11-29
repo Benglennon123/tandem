@@ -11,7 +11,7 @@
 # Phases, each safe to re-run:
 #   sync     depot_tools, Chromium and CEF at the pinned commit, CEF patches applied
 #   gen      gn gen of out/Release_GN_arm64 with our GN_DEFINES
-#   build    autoninja of cefsimple, which builds the framework and helpers
+#   build    autoninja of cefclient, which builds the framework and helpers
 #   distrib  the minimal distribution archive, and its SHA-256
 #   install  the archive laid out as $WORK/cef/<cef version>/cef_macos_aarch64
 #
@@ -120,6 +120,14 @@ check_host() {
   if [[ ! -d "$src/out/$out_config" ]] && [[ "$free_gb" -lt 150 ]]; then
     die "a first build needs about 150 GB free in $work"
   fi
+  # Siso checks each output's mtime against the sub-second time it logged. HFS+ keeps
+  # whole seconds, so every output looks stale and each run rebuilds everything.
+  local mount fs
+  mount="$(df "$work" | awk 'NR==2 {print $NF}')"
+  fs="$(diskutil info "$mount" 2>/dev/null | awk -F': *' '/Type \(Bundle\)/ {print $2}')"
+  if [[ -n "$fs" ]] && [[ "$fs" != apfs ]]; then
+    log "warning: $work is $fs, not APFS. Re-runs rebuild everything. See docs/cef-codecs.md."
+  fi
 }
 
 # Keeps depot_tools, vpython, CIPD and git caches on the work disk, off the home disk.
@@ -198,9 +206,10 @@ phase_gen() {
 phase_build() {
   [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
   bootstrap_depot_tools
-  # cefsimple depends on the framework and every helper, which is all the minimal
-  # distribution needs. autoninja hands -j to siso or ninja.
-  (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" cefsimple) 2>&1 \
+  # cefclient pulls in the framework and every helper. On macOS make_distrib.py
+  # copies the framework out of cefclient.app, so cefsimple is not enough.
+  # autoninja hands -j to siso or ninja.
+  (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" cefclient) 2>&1 \
     | tee "$logs/build.log"
 }
 
@@ -210,6 +219,7 @@ framework_dir() {
 
 phase_distrib() {
   [[ -d "$(framework_dir)" ]] || die "no built framework. Run the build phase first."
+  [[ -d "$src/out/$out_config/cefclient.app" ]] || die "no cefclient.app. Run the build phase first."
   rm -rf "$artifacts"
   mkdir -p "$artifacts"
   (cd "$src/cef/tools" && python3 make_distrib.py \
