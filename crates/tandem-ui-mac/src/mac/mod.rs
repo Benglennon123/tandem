@@ -42,7 +42,7 @@ use objc2_app_kit::{
 use tandem_core::{Control, TabId};
 
 pub use self::app_delegate::{AppHooks, install_app_delegate};
-pub use self::content::{ContentSource, PlaceholderContent};
+pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub use self::controller::CoverHost;
 pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
