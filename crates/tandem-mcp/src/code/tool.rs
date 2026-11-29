@@ -34,8 +34,12 @@ impl TandemServer {
          code is the body of an async function. `return` a JSON value to get it back, and \
          `console.log` lines come back too. Nothing else leaves the sandbox, so filter large \
          results such as snapshots in code, for example with `tandem.find`, and return only \
-         what you need. API calls are synchronous and `await` works on them. A failed call \
-         throws an Error. There is no fetch, timers, require or file system, and each run \
+         what you need. To look at a page first, return `snapshot(tab).text`. For many \
+         pages or rows, loop in one run: each action waits for the page to settle, so no \
+         sleeps are needed. API calls are synchronous and `await` works on them. A failed \
+         call throws an Error that says why. When a run fails, its error quotes your line \
+         and counts the calls that ran first, and logs still come back, so log progress in \
+         long loops. There is no fetch, timers, require or file system, and each run \
          starts fresh. Pass `params` and `tab` to read them as globals of those names. \
          Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.\n\n```ts\n",
         include_str!("api.d.ts"),

@@ -284,6 +284,21 @@ fn result_images(content: Option<&Value>) -> u32 {
 /// A short name for an error: its first line up to the first `:` or `.`, at most 48
 /// characters, so the same failure on different pages counts as one kind.
 pub fn error_kind(body: &str) -> String {
+    // Code mode answers `{"error": "op: reason"}`. Its kind keeps the op and the reason.
+    let inner = serde_json::from_str::<Value>(body.trim())
+        .ok()
+        .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_owned));
+    if let Some(inner) = inner {
+        let line = inner.trim().trim_start_matches("Error:").trim();
+        let line = line.lines().next().unwrap_or_default();
+        let cut = line.find(['.', '(']).unwrap_or(line.len());
+        let kind: String = line[..cut].trim().chars().take(64).collect();
+        return if kind.is_empty() {
+            "error".to_owned()
+        } else {
+            kind
+        };
+    }
     let line = body
         .trim()
         .trim_start_matches("Error:")
@@ -422,5 +437,9 @@ mod tests {
             "engine does not support click"
         );
         assert_eq!(error_kind(""), "error");
+        assert_eq!(
+            error_kind(r#"{"error":"Error: click: stale ref e4. Snapshot again","logs":[]}"#),
+            "click: stale ref e4"
+        );
     }
 }

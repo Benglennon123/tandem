@@ -8,6 +8,7 @@ use tandem_codemode::{HostRequest, Limits, Outcome};
 use tandem_core::{AgentId, TabId};
 use tandem_recipes::{Locator, Mode, Trace};
 
+use super::progress::Progress;
 use super::{BINDINGS, api};
 
 /// How long past the script's limit a host call may run before it is dropped.
@@ -65,9 +66,11 @@ pub(crate) async fn run(
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     tandem_codemode::spawn(script, BINDINGS, limits, tx)
         .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+    let mut progress = Progress::default();
     while let Some(message) = rx.recv().await {
         match message {
             HostRequest::Call(call) => {
+                progress.record(&call.op);
                 let answer = match trace.before(&call.op, &call.args) {
                     Err(refused) => Err(refused),
                     Ok(()) => {
@@ -98,7 +101,10 @@ pub(crate) async fn run(
                 let _ = call.reply.send(answer);
             }
             HostRequest::Done(outcome) => {
-                let outcome = outcome.map_err(|e| McpError::internal_error(e.to_string(), None))?;
+                let mut outcome =
+                    outcome.map_err(|e| McpError::internal_error(e.to_string(), None))?;
+                // A failed run says what it did first, since none of its work comes back.
+                outcome.result = outcome.result.map_err(|e| progress.after(&e));
                 return Ok((outcome, trace));
             }
         }

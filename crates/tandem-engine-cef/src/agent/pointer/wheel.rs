@@ -3,7 +3,8 @@
 //! A scroll is mouse wheel turns over a node's box, or over the page, one at a time.
 //! Each turn moves at most one viewport, so pages that load more on scroll, or unlock a
 //! button at the end, see the scroll events they expect. A page is 90 percent of the visible
-//! height, so one line stays in view between pages.
+//! height, so one line stays in view between pages. A `percent` scroll jumps instead, and
+//! `top` or `bottom` jumps the rest of the way when the turns run out.
 
 use serde_json::Value;
 use tandem_core::action::ScrollTo;
@@ -72,7 +73,7 @@ pub(crate) fn delta(to: ScrollTo, pages: u32, m: ScrollMetrics) -> f64 {
         ScrollTo::Up => -page * pages,
         ScrollTo::Top => -m.top,
         ScrollTo::Bottom => m.range() - m.top,
-        ScrollTo::IntoView => 0.0,
+        ScrollTo::IntoView | ScrollTo::Percent => 0.0,
     };
     wanted.clamp(-m.top, (m.range() - m.top).max(0.0))
 }
@@ -86,8 +87,39 @@ pub(crate) fn turn_count(to: ScrollTo, pages: Option<u32>) -> u32 {
     match to {
         ScrollTo::Down | ScrollTo::Up => pages.unwrap_or(1).clamp(1, MAX_PAGES),
         ScrollTo::Top | ScrollTo::Bottom => MAX_PAGES,
-        ScrollTo::IntoView => 0,
+        ScrollTo::IntoView | ScrollTo::Percent => 0,
     }
+}
+
+/// The note a scroll ends with: how far down it is, or why nothing moved. A page that
+/// does not scroll usually holds its list in a box of its own, so the note says to pass
+/// that box.
+pub(crate) fn place_note(m: ScrollMetrics, page: bool) -> String {
+    if m.scrollable() {
+        format!("scrolled to {}%", m.percent())
+    } else if page {
+        "the page does not scroll. To scroll a list or box inside it, pass its ref".to_owned()
+    } else {
+        "nothing to scroll here".to_owned()
+    }
+}
+
+/// Where `top` and `bottom` jump once their wheel turns run out short of the end, as
+/// on a list longer than [`MAX_PAGES`] views. `None` when the box is at that end, or
+/// for any other scroll.
+pub(crate) fn rest_of_the_way(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
+    let end = match to {
+        ScrollTo::Top => 0.0,
+        ScrollTo::Bottom => m.range(),
+        _ => return None,
+    };
+    ((end - m.top).abs() >= 1.0).then_some(end)
+}
+
+/// The `scrollTop` that is `percent` of the way down the box, held between 0 and 100.
+/// A jump sets it in one go, so a long or virtual list needs no wheel turn per page.
+pub(crate) fn percent_top(percent: u8, m: ScrollMetrics) -> f64 {
+    m.range() * f64::from(percent.min(100)) / 100.0
 }
 
 /// The next wheel turn, in CSS pixels down, from where the box is now: one page, or
@@ -182,5 +214,39 @@ mod tests {
         assert_eq!(turn_count(ScrollTo::Down, Some(99)), MAX_PAGES);
         assert_eq!(turn_count(ScrollTo::Bottom, Some(1)), MAX_PAGES);
         assert_eq!(turn_count(ScrollTo::IntoView, None), 0);
+        assert_eq!(turn_count(ScrollTo::Percent, Some(5)), 0);
+    }
+
+    #[test]
+    fn the_note_says_where_it_is_or_what_to_scroll_instead() {
+        assert_eq!(place_note(MID, true), "scrolled to 25%");
+        let fits = ScrollMetrics {
+            top: 0.0,
+            height: 400.0,
+            client: 600.0,
+        };
+        assert!(place_note(fits, true).contains("pass its ref"));
+        assert_eq!(place_note(fits, false), "nothing to scroll here");
+    }
+
+    #[test]
+    fn top_and_bottom_finish_what_the_turns_left() {
+        assert_eq!(rest_of_the_way(ScrollTo::Bottom, MID), Some(2000.0));
+        assert_eq!(rest_of_the_way(ScrollTo::Top, MID), Some(0.0));
+        let end = ScrollMetrics { top: 2000.0, ..MID };
+        assert_eq!(rest_of_the_way(ScrollTo::Bottom, end), None);
+        assert_eq!(rest_of_the_way(ScrollTo::Down, MID), None);
+    }
+
+    #[test]
+    fn a_percent_is_a_share_of_the_range_and_reads_back_the_same() {
+        assert_eq!(percent_top(0, MID), 0.0);
+        assert_eq!(percent_top(50, MID), 1000.0);
+        assert_eq!(percent_top(200, MID), 2000.0);
+        let at = ScrollMetrics {
+            top: percent_top(74, MID),
+            ..MID
+        };
+        assert_eq!(at.percent(), 74);
     }
 }
