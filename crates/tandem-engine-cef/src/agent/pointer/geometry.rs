@@ -5,6 +5,9 @@
 //! centre of whichever quad shows the most area inside the viewport, so a link that
 //! wraps is clicked on a part that is on screen. `DOM.getBoxModel` gives one content
 //! quad in the same form, and is the fallback when there are no content quads.
+//!
+//! A frame in another process gives its quads in its own viewport. [`shift`] moves
+//! them by the frame's offset in the page, so they line up with the page's input.
 
 /// A point in CSS pixels of the viewport.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,6 +35,25 @@ pub(crate) struct Rect {
 const MIN_SIDE: f64 = 0.5;
 
 impl Point {
+    /// The viewport's top left corner.
+    pub(crate) const ORIGIN: Point = Point { x: 0.0, y: 0.0 };
+
+    /// This point moved by `by`.
+    pub(crate) fn plus(self, by: Point) -> Point {
+        Point {
+            x: self.x + by.x,
+            y: self.y + by.y,
+        }
+    }
+
+    /// This point moved back by `by`.
+    pub(crate) fn minus(self, by: Point) -> Point {
+        Point {
+            x: self.x - by.x,
+            y: self.y - by.y,
+        }
+    }
+
     /// The point a fraction of the way from `self` to `to`.
     pub(crate) fn lerp(self, to: Point, t: f64) -> Point {
         Point {
@@ -104,6 +126,14 @@ pub(crate) fn target_point(quads: &[Vec<f64>], viewport: Rect) -> Option<Point> 
         .map(Rect::centre)
 }
 
+/// A quad moved by `by`: each `x` by `by.x`, each `y` by `by.y`.
+pub(crate) fn shift(quad: &[f64], by: Point) -> Vec<f64> {
+    quad.iter()
+        .enumerate()
+        .map(|(i, v)| if i % 2 == 0 { v + by.x } else { v + by.y })
+        .collect()
+}
+
 fn min_max(values: [f64; 4]) -> (f64, f64) {
     values
         .iter()
@@ -125,6 +155,18 @@ mod tests {
 
     fn quad(x: f64, y: f64, w: f64, h: f64) -> Vec<f64> {
         vec![x, y, x + w, y, x + w, y + h, x, y + h]
+    }
+
+    #[test]
+    fn quads_from_a_frame_move_by_its_offset() {
+        let by = Point { x: 20.0, y: 140.0 };
+        assert_eq!(
+            shift(&quad(5.0, 10.0, 30.0, 20.0), by),
+            quad(25.0, 150.0, 30.0, 20.0)
+        );
+        let p = Point { x: 40.0, y: 160.0 };
+        assert_eq!(p.minus(by).plus(by), p);
+        assert_eq!(Point::ORIGIN.plus(by), by);
     }
 
     #[test]
