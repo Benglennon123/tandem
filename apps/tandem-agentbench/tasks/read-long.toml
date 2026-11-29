@@ -6,4 +6,5 @@ max_steps = 8
 
 [check]
 kind = "answer"
-expect = ["5 years", "five years"]
+expect = ["5"]
+mode = "number"

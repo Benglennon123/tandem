@@ -32,3 +32,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0024](0024-launch-without-system-extras.md) | Launch without the code-sign clone or AppKit restoration | Proposed |
 | [0025](0025-ask-for-macos-permissions-during-setup.md) | Ask for macOS permissions during setup | Accepted |
 | [0026](0026-chromium-only.md) | Chromium only, no light engine or escalation | Accepted |
+| [0027](0027-agent-actions-and-snapshots-on-chromium.md) | Agent actions and snapshots on Chromium | Proposed |
