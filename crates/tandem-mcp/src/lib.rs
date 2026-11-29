@@ -9,11 +9,13 @@
 //! may own a socket path. [`server_running`] tells a second process to stand down.
 //!
 //! With the `code-mode` feature there is one more tool, `execute`, which runs an agent's
-//! JavaScript against the same actions. See [`code`].
+//! JavaScript against the same actions. See [`code`]. `TANDEM_MCP_TOOLS=code` cuts the
+//! tools down to `execute` and `screenshot`. See [`profile`].
 
 pub mod code;
 pub mod forms;
 pub mod pointer;
+pub mod profile;
 pub mod see;
 pub mod server;
 pub mod tabs;
@@ -26,6 +28,7 @@ use rmcp::ServiceExt;
 use tandem_broker::Broker;
 use tokio::net::UnixListener;
 
+pub use profile::ToolProfile;
 pub use server::TandemServer;
 
 /// Errors from the MCP listener.
@@ -94,12 +97,13 @@ pub async fn serve_unix_then(
     let listener = UnixListener::bind(path).map_err(socket_err)?;
     // Any local process that can open the socket can drive the browser. Keep it to us.
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(socket_err)?;
-    tracing::info!(path = %path.display(), "mcp listening");
+    let profile = ToolProfile::from_env();
+    tracing::info!(path = %path.display(), tools = profile.name(), "mcp listening");
     on_listening();
 
     loop {
         let (stream, _) = listener.accept().await.map_err(socket_err)?;
-        let server = TandemServer::new(Arc::clone(&broker));
+        let server = TandemServer::with_profile(Arc::clone(&broker), profile);
         let agent = server.agent();
         let names = Arc::clone(&broker);
         tokio::spawn(async move {

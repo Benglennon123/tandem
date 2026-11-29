@@ -12,6 +12,8 @@ use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
 use tandem_core::{Action, AgentId, EngineKind, HistoryStep, SnapshotOptions, TabId};
 
+use crate::profile::ToolProfile;
+
 /// Arguments that name a tab.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct TabArgs {
@@ -81,6 +83,8 @@ pub struct TandemServer {
     broker: Arc<Broker>,
     agent: AgentId,
     tool_router: ToolRouter<Self>,
+    /// Which tools this connection sees.
+    profile: ToolProfile,
     /// A random ID for this connection, sent with its telemetry events only.
     session: Arc<str>,
     /// Tool calls so far on this connection.
@@ -116,9 +120,15 @@ pub(crate) fn json_result(value: &impl serde::Serialize) -> Result<CallToolResul
 
 #[tool_router]
 impl TandemServer {
-    /// Creates a handler for a new agent.
+    /// Creates a handler for a new agent, with every tool.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
+        Self::with_profile(broker, ToolProfile::Full)
+    }
+
+    /// Creates a handler for a new agent that sees only `profile`'s tools.
+    #[must_use]
+    pub fn with_profile(broker: Arc<Broker>, profile: ToolProfile) -> Self {
         let tool_router = Self::tool_router()
             + Self::tabs_router()
             + Self::pointer_router()
@@ -135,7 +145,8 @@ impl TandemServer {
         Self {
             broker,
             agent: AgentId::new(),
-            tool_router,
+            tool_router: profile.apply(tool_router),
+            profile,
             session: tandem_telemetry::random_id().into(),
             calls: Arc::default(),
         }
@@ -297,7 +308,7 @@ impl ServerHandler for TandemServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
-            .with_instructions(instructions(self.broker.recipes().is_some()))
+            .with_instructions(instructions(self.profile, self.broker.recipes().is_some()))
     }
 }
 
@@ -358,14 +369,24 @@ const INSTRUCTIONS: &str = concat!(
     code_mode_hint!(),
 );
 
+/// What the server tells agents in the code profile, where `execute` is the way in.
+const CODE_INSTRUCTIONS: &str = "tandem is a browser shared with a human. Drive it with \
+     execute, which runs JavaScript against the `tandem` API. Tabs live on between runs, so \
+     return the IDs you need. Use screenshot to see what a snapshot cannot read, such as a \
+     canvas. Call tandem.requestHuman when blocked by a login, CAPTCHA or 2FA.";
+
 /// What a build with recipes on adds to the instructions.
 const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \
      site and run_recipe one that fits, which costs one call. After a task that worked \
      in one execute call, keep it with save_recipe so it can run again without you.";
 
-/// The instructions, with recipes when they are on and code mode is built.
-fn instructions(recipes: bool) -> String {
-    let mut out = INSTRUCTIONS.to_owned();
+/// The instructions for `profile`, with recipes when they are on and code mode is built.
+fn instructions(profile: ToolProfile, recipes: bool) -> String {
+    let mut out = match profile {
+        ToolProfile::Full => INSTRUCTIONS,
+        ToolProfile::Code => CODE_INSTRUCTIONS,
+    }
+    .to_owned();
     if recipes && cfg!(feature = "code-mode") {
         out.push_str(RECIPES_HINT);
     }
@@ -376,11 +397,28 @@ fn instructions(recipes: bool) -> String {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "code-mode")]
+    #[test]
+    fn the_code_profile_keeps_only_execute_and_screenshot() {
+        use tandem_session::SessionStore;
+        let broker = Arc::new(Broker::new(Arc::new(SessionStore::new())));
+        let server = TandemServer::with_profile(Arc::clone(&broker), ToolProfile::Code);
+        let mut names: Vec<_> = server
+            .tool_router
+            .list_all()
+            .into_iter()
+            .map(|t| t.name.to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["execute", "screenshot"]);
+        assert!(TandemServer::new(broker).tool_router.list_all().len() > 20);
+    }
+
     #[test]
     fn instructions_mention_recipes_only_when_on() {
-        assert!(!instructions(false).contains("recipe"));
+        assert!(!instructions(ToolProfile::Full, false).contains("recipe"));
         assert_eq!(
-            instructions(true).contains("list_recipes"),
+            instructions(ToolProfile::Full, true).contains("list_recipes"),
             cfg!(feature = "code-mode")
         );
     }
