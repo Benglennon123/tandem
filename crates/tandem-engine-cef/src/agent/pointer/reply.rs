@@ -7,16 +7,37 @@
 use serde_json::Value;
 
 use super::geometry::Rect;
-use super::hit::{AxLabel, Relation};
+use super::hit::AxLabel;
 
-/// Runs on the target with the node under the point as its argument. Says how the two
-/// relate: `same`, `inside`, `label` or `elsewhere`. A text node stands for its parent.
-pub(crate) const RELATION_FN: &str = r"function (hit) {
+/// Runs on the target with a point in its frame's viewport, from the top of its
+/// process. Returns the element on top at that point, or `null` when a click there
+/// reaches the target: the target itself, a node inside it, or one of its labels. A
+/// text node stands for its parent.
+///
+/// It tests with `elementFromPoint`, which brings the page's layout up to date first.
+/// `DOM.getNodeForLocation` does not in a tab that is not on screen, as agent tabs
+/// never are, so after a page moved it named whatever used to be at the point.
+pub(crate) const HIT_FN: &str = r"function (x, y) {
   const t = this.nodeType === 3 ? this.parentElement : this;
-  if (hit === t) return 'same';
-  for (let n = hit; n; n = n.parentNode || n.host) if (n === t) return 'inside';
-  if (t.labels) for (const l of t.labels) if (l.contains(hit)) return 'label';
-  return 'elsewhere';
+  if (!t) return null;
+  const doc = t.ownerDocument;
+  try {
+    for (let f = doc.defaultView.frameElement; f; f = f.ownerDocument.defaultView.frameElement) {
+      const r = f.getBoundingClientRect(), s = f.ownerDocument.defaultView.getComputedStyle(f);
+      x -= r.left + f.clientLeft + parseFloat(s.paddingLeft);
+      y -= r.top + f.clientTop + parseFloat(s.paddingTop);
+    }
+  } catch (_) {}
+  let hit = doc.elementFromPoint(x, y);
+  while (hit && hit.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  if (!hit) return null;
+  for (let n = hit; n; n = n.parentNode || n.host) if (n === t) return null;
+  if (t.labels) for (const l of t.labels) if (l.contains(hit)) return null;
+  return hit;
 }";
 
 /// Runs on a node. Returns the box that scrolls it, or `null` for the page. A scroll
@@ -34,11 +55,17 @@ pub(crate) const SCROLL_BOX_FN: &str = r"function () {
 
 /// Runs on a scrolling box from [`SCROLL_BOX_FN`], or the document element for the
 /// page. Returns `[scrollTop, scrollHeight, clientHeight]`. With a number argument, it
-/// first sets `scrollTop`.
+/// first sets `scrollTop`, and fires `scroll` at once if that moved it. Chromium fires
+/// its own on the next frame, which comes late in a tab that is not on screen, so a
+/// virtual list could render its new rows after the page had settled.
 pub(crate) const SCROLLER_FN: &str = r"function (top) {
   const page = document.scrollingElement || document.documentElement;
   const box = this === document.documentElement || this === page ? null : this;
-  if (typeof top === 'number') (box || page).scrollTop = top;
+  if (typeof top === 'number') {
+    const el = box || page, was = el.scrollTop;
+    el.scrollTop = top;
+    if (el.scrollTop !== was) (box || document).dispatchEvent(new Event('scroll', { bubbles: !box }));
+  }
   return box ? [box.scrollTop, box.scrollHeight, box.clientHeight]
              : [page.scrollTop, page.scrollHeight, innerHeight];
 }";
@@ -67,11 +94,6 @@ pub(crate) fn viewport(reply: &Value) -> Option<Rect> {
         width: n("clientWidth")?,
         height: n("clientHeight")?,
     })
-}
-
-/// The node in a `DOM.getNodeForLocation` result.
-pub(crate) fn hit_node(reply: &Value) -> Option<i64> {
-    reply.get("backendNodeId")?.as_i64()
 }
 
 /// The remote object in a `DOM.resolveNode` result.
@@ -103,16 +125,6 @@ pub(crate) fn returned(reply: &Value) -> Result<Value, String> {
         .and_then(|r| r.get("value"))
         .cloned()
         .unwrap_or(Value::Null))
-}
-
-/// Reads what [`RELATION_FN`] returned.
-pub(crate) fn relation(value: &Value) -> Relation {
-    match value.as_str() {
-        Some("same") => Relation::Same,
-        Some("inside") => Relation::Inside,
-        Some("label") => Relation::LabelFor,
-        _ => Relation::Elsewhere,
-    }
 }
 
 /// The role and name of `backend` and each of its ancestors, nearest first, from an
@@ -215,11 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn hit_nodes_objects_and_returns_are_read() {
-        assert_eq!(
-            hit_node(&json!({ "backendNodeId": 42, "frameId": "F" })),
-            Some(42)
-        );
+    fn objects_and_returns_are_read() {
         assert_eq!(
             object_id(&json!({ "object": { "objectId": "o1" } })).as_deref(),
             Some("o1")
@@ -239,15 +247,6 @@ mod tests {
         assert_eq!(returned_object(&box_).as_deref(), Some("b7"));
         let null = json!({ "result": { "type": "object", "subtype": "null", "value": null } });
         assert_eq!(returned_object(&null), None);
-    }
-
-    #[test]
-    fn relations_read_from_the_function() {
-        assert_eq!(relation(&json!("same")), Relation::Same);
-        assert_eq!(relation(&json!("inside")), Relation::Inside);
-        assert_eq!(relation(&json!("label")), Relation::LabelFor);
-        assert_eq!(relation(&json!("elsewhere")), Relation::Elsewhere);
-        assert_eq!(relation(&Value::Null), Relation::Elsewhere);
     }
 
     #[test]

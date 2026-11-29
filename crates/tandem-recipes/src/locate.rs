@@ -8,7 +8,11 @@
 //!    none does, the ones whose name contains it. Lookalike names never pass for each
 //!    other while an exact match exists.
 //! 3. With `near`, the ones closest to that text: the innermost row, group, form, dialog
-//!    or other named node around them that contains it, or else the heading before them.
+//!    or other named node around them that contains it, else the line of text just before
+//!    them, else the heading before them. The outline joins the text between two
+//!    controls into one line, so on a list of plain cards that line is the card's.
+//!    Controls in a row share it, back to the last node like them, with the same role
+//!    and name, so each Deny on the list has its own card's line.
 //! 4. Exactly one left is found. None or several is a [`Miss`], with what is there now.
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +22,9 @@ use tandem_core::SnapshotNode;
 const CANDIDATES: usize = 5;
 /// Longest context shown in a line.
 const CONTEXT_CHARS: usize = 72;
-/// The distance a heading before the node counts as, behind any node around it.
+/// The distance the text just before a node counts as, behind any node around it.
+const TEXT_DISTANCE: usize = 500;
+/// The distance a heading before the node counts as, behind any text before it.
 const HEADING_DISTANCE: usize = 1_000;
 
 /// What to find: a role, a name and the text around it. At least a role or a name.
@@ -121,6 +127,8 @@ struct Flat {
     node: SnapshotNode,
     /// Named nodes around it, innermost first, as role and name.
     around: Vec<(String, String)>,
+    /// The line of text just before it, unless the last node like it came after it.
+    before: Option<String>,
     /// The last heading before it in document order.
     heading: Option<String>,
 }
@@ -131,7 +139,7 @@ impl Flat {
     }
 
     /// How close `near` is: 1 for the node right around it, more further out, then
-    /// the heading before it.
+    /// the text before it, then the heading before it.
     fn distance(&self, near: &str) -> Option<usize> {
         let near = norm(near);
         if let Some(at) = self
@@ -140,6 +148,13 @@ impl Flat {
             .position(|(_, name)| norm(name).contains(&near))
         {
             return Some(at + 1);
+        }
+        if self
+            .before
+            .as_deref()
+            .is_some_and(|t| norm(t).contains(&near))
+        {
+            return Some(TEXT_DISTANCE);
         }
         self.heading
             .as_deref()
@@ -172,40 +187,55 @@ fn norm(s: &str) -> String {
         .to_lowercase()
 }
 
+/// What a walk has passed so far, in document order.
+#[derive(Default)]
+struct Passed {
+    /// Named nodes around the current one, outermost first, as role and name.
+    around: Vec<(String, String)>,
+    /// The last heading.
+    heading: Option<String>,
+    /// Every line of text.
+    texts: Vec<String>,
+    /// For each role and name, how many lines of text there were at its last node.
+    last: std::collections::HashMap<(String, String), usize>,
+}
+
 fn flatten(nodes: &[SnapshotNode]) -> Vec<Flat> {
-    fn walk(
-        node: &SnapshotNode,
-        around: &mut Vec<(String, String)>,
-        heading: &mut Option<String>,
-        out: &mut Vec<Flat>,
-    ) {
+    fn walk(node: &SnapshotNode, at: &mut Passed, out: &mut Vec<Flat>) {
         if node.node_ref.is_some() {
             let mut bare = node.clone();
             bare.children = Vec::new();
+            let kind = (node.role.clone(), node.name.clone());
+            let from = at.last.insert(kind, at.texts.len()).unwrap_or(0);
             out.push(Flat {
                 node: bare,
-                around: around.iter().rev().cloned().collect(),
-                heading: heading.clone(),
+                around: at.around.iter().rev().cloned().collect(),
+                before: at.texts[from..].last().cloned(),
+                heading: at.heading.clone(),
             });
         }
         if node.role == "heading" && !node.name.is_empty() {
-            *heading = Some(node.name.clone());
+            at.heading = Some(node.name.clone());
+        }
+        if node.role == "text" && !node.name.trim().is_empty() {
+            at.texts.push(node.name.clone());
         }
         let named = !node.name.is_empty() && !node.children.is_empty();
         if named {
-            around.push((node.role.clone(), node.name.clone()));
+            at.around.push((node.role.clone(), node.name.clone()));
         }
         for child in &node.children {
-            walk(child, around, heading, out);
+            walk(child, at, out);
         }
         if named {
-            around.pop();
+            at.around.pop();
         }
     }
     let mut out = Vec::new();
-    let mut heading = None;
+    let mut at = Passed::default();
     for node in nodes {
-        walk(node, &mut Vec::new(), &mut heading, &mut out);
+        at.around.clear();
+        walk(node, &mut at, &mut out);
     }
     out
 }
@@ -418,6 +448,64 @@ mod tests {
             n("textbox", "Email", "e4", vec![]),
         ];
         let found = locate(&page, &loc("textbox", "Email", Some("shipping"))).unwrap();
+        assert_eq!(found.node.node_ref, Some(NodeRef::from("e4")));
+    }
+
+    #[test]
+    fn the_text_before_ties_a_button_to_its_card() {
+        let text = |t: &str| n("text", t, "", vec![]);
+        let card = |who: &str, a: &str, d: &str| {
+            vec![
+                text(&format!("{who} wants access to Billing.")),
+                n("button", "Approve", a, vec![]),
+                n("button", "Deny", d, vec![]),
+            ]
+        };
+        let mut page = vec![n("heading", "Access requests", "e1", vec![])];
+        page.extend(card("Alan Tuning (Research)", "e2", "e3"));
+        page.extend(card("Alan Turing (Research)", "e4", "e5"));
+        page.extend(card("Grace Hopper (Finance)", "e6", "e7"));
+        let deny = locate(&page, &loc("button", "Deny", Some("alan turing"))).unwrap();
+        assert_eq!(deny.node.node_ref, Some(NodeRef::from("e5")));
+        let approve = locate(&page, &loc("button", "Approve", Some("Grace Hopper"))).unwrap();
+        assert_eq!(approve.node.node_ref, Some(NodeRef::from("e6")));
+        // A lookalike never passes for the name.
+        let none = locate(&page, &loc("button", "Deny", Some("Ada Lovelace"))).unwrap_err();
+        assert!(matches!(none, Miss::Gone { .. }), "{none:?}");
+    }
+
+    #[test]
+    fn only_the_line_just_before_counts() {
+        let text = |t: &str| n("text", t, "", vec![]);
+        // Alan Turing's card lost its buttons. Grace Hopper's Deny must not answer for it.
+        let page = vec![
+            text("Alan Turing. Denied."),
+            n("link", "Details", "e1", vec![]),
+            text("Grace Hopper"),
+            n("button", "Deny", "e2", vec![]),
+            n("button", "Deny", "e3", vec![]),
+        ];
+        let gone = locate(&page, &loc("button", "Deny", Some("Alan Turing"))).unwrap_err();
+        assert!(matches!(gone, Miss::Gone { .. }), "{gone:?}");
+        // A second Deny in a row has no line of its own, so it never takes the first's.
+        let one = locate(&page, &loc("button", "Deny", Some("Grace"))).unwrap();
+        assert_eq!(one.node.node_ref, Some(NodeRef::from("e2")));
+    }
+
+    #[test]
+    fn a_node_around_beats_the_text_before() {
+        let text = |t: &str| n("text", t, "", vec![]);
+        let page = vec![
+            text("Kofi Mensah"),
+            n("button", "Save", "e2", vec![]),
+            n(
+                "row",
+                "Kofi Mensah",
+                "e3",
+                vec![n("button", "Save", "e4", vec![])],
+            ),
+        ];
+        let found = locate(&page, &loc("button", "Save", Some("Kofi"))).unwrap();
         assert_eq!(found.node.node_ref, Some(NodeRef::from("e4")));
     }
 

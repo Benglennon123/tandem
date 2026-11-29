@@ -7,7 +7,7 @@
 //! `top` or `bottom` jumps the rest of the way when the turns run out.
 
 use serde_json::Value;
-use tandem_core::action::ScrollTo;
+use tandem_core::action::{Percent, ScrollTo};
 
 /// How far a box is scrolled, in CSS pixels, as `scrollTop`, `scrollHeight` and
 /// `clientHeight` report it.
@@ -48,17 +48,15 @@ impl ScrollMetrics {
         self.range() >= 1.0
     }
 
-    /// How far down the box is, from 0 to 100. A box that cannot scroll is at 100,
-    /// since all of it is in view.
-    pub(crate) fn percent(self) -> u8 {
+    /// How far down the box is, from 0 to 100, to two decimals. On a long list a
+    /// whole percent is many rows, and the fraction lets the next jump land between.
+    /// A box that cannot scroll is at 100, since all of it is in view.
+    pub(crate) fn percent(self) -> f64 {
         if !self.scrollable() {
-            return 100;
+            return 100.0;
         }
         let share = (self.top / self.range()).clamp(0.0, 1.0);
-        // In range 0 to 100 after the clamp, so the cast cannot truncate.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let percent = (share * 100.0).round() as u8;
-        percent
+        (share * 10_000.0).round() / 100.0
     }
 }
 
@@ -116,10 +114,10 @@ pub(crate) fn rest_of_the_way(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
     ((end - m.top).abs() >= 1.0).then_some(end)
 }
 
-/// The `scrollTop` that is `percent` of the way down the box, held between 0 and 100.
-/// A jump sets it in one go, so a long or virtual list needs no wheel turn per page.
-pub(crate) fn percent_top(percent: u8, m: ScrollMetrics) -> f64 {
-    m.range() * f64::from(percent.min(100)) / 100.0
+/// The `scrollTop` that is `percent` of the way down the box. A jump sets it in one
+/// go, so a long or virtual list needs no wheel turn per page.
+pub(crate) fn percent_top(percent: Percent, m: ScrollMetrics) -> f64 {
+    m.range() * percent.get() / 100.0
 }
 
 /// The next wheel turn, in CSS pixels down, from where the box is now: one page, or
@@ -172,15 +170,19 @@ mod tests {
         assert_eq!(delta(ScrollTo::Down, 3, fits), 0.0);
         assert_eq!(delta(ScrollTo::Bottom, 1, fits), 0.0);
         assert!(!fits.scrollable());
-        assert_eq!(fits.percent(), 100);
+        assert_eq!(fits.percent(), 100.0);
     }
 
     #[test]
     fn percent_is_share_of_the_range() {
-        assert_eq!(MID.percent(), 25);
-        assert_eq!(ScrollMetrics { top: 0.0, ..MID }.percent(), 0);
-        assert_eq!(ScrollMetrics { top: 2000.0, ..MID }.percent(), 100);
-        assert_eq!(ScrollMetrics { top: 2600.0, ..MID }.percent(), 100);
+        assert_eq!(MID.percent(), 25.0);
+        assert_eq!(ScrollMetrics { top: 0.0, ..MID }.percent(), 0.0);
+        assert_eq!(ScrollMetrics { top: 2000.0, ..MID }.percent(), 100.0);
+        assert_eq!(ScrollMetrics { top: 2600.0, ..MID }.percent(), 100.0);
+        assert_eq!(ScrollMetrics { top: 1488.2, ..MID }.percent(), 74.41);
+        assert_eq!(place_note(MID, true), "scrolled to 25%");
+        let part = ScrollMetrics { top: 1488.2, ..MID };
+        assert_eq!(place_note(part, true), "scrolled to 74.41%");
     }
 
     #[test]
@@ -240,13 +242,14 @@ mod tests {
 
     #[test]
     fn a_percent_is_a_share_of_the_range_and_reads_back_the_same() {
-        assert_eq!(percent_top(0, MID), 0.0);
-        assert_eq!(percent_top(50, MID), 1000.0);
-        assert_eq!(percent_top(200, MID), 2000.0);
+        let p = |v: f64| Percent::new(v).unwrap();
+        assert_eq!(percent_top(p(0.0), MID), 0.0);
+        assert_eq!(percent_top(p(50.0), MID), 1000.0);
+        assert_eq!(percent_top(p(200.0), MID), 2000.0);
         let at = ScrollMetrics {
-            top: percent_top(74, MID),
+            top: percent_top(p(74.41), MID),
             ..MID
         };
-        assert_eq!(at.percent(), 74);
+        assert_eq!(at.percent(), 74.41);
     }
 }
