@@ -20,6 +20,8 @@ interface SnapshotOptions { mode?: "interactive" | "full"; ref?: Ref; query?: st
 interface ActionResult {
   engine: Engine; url: string | null; title: string; new_tabs?: TabId[];
   downloads?: { id: string; name: string }[]; snapshot?: { text: string }; note?: string;
+  /** A dialog left open. Answer it with `handleDialog` before anything else. */
+  dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; message: string; default_text?: string };
 }
 type Modifier = "alt" | "control" | "meta" | "shift";
 
@@ -35,9 +37,10 @@ declare const tandem: {
   /** Nodes in a snapshot or subtree that match every given field, in document
    *  order, without their children. `name` matches a case-insensitive substring. */
   find(tree: Snapshot | SnapshotNode, query: { role?: string; name?: string }): SnapshotNode[];
-  /** Click a node by its `ref`. Throws `obscured` if something covers it. */
+  /** Click a node by its `ref`, or at `{ x, y }` in viewport CSS pixels. Throws
+   *  `obscured` if something covers the node. */
   click(
-    tab: TabId, ref: Ref,
+    tab: TabId, target: Ref | { x: number; y: number },
     options?: { button?: "left" | "middle" | "right"; count?: number; modifiers?: Modifier[] },
   ): ActionResult;
   /** Move the pointer over a node, to open hover menus. */
@@ -79,4 +82,10 @@ declare const tandem: {
   closeTab(tab: TabId): void;
   /** A download's text, up to 64 KB. Its ID comes in an action's `downloads`. */
   readDownload(id: string): { text: string; bytes: number; truncated: boolean };
+  /** Answer the open dialog: OK or leave when `accept`, else Cancel or stay. `text` fills a prompt. */
+  handleDialog(tab: TabId, accept: boolean, text?: string): ActionResult;
+  /** A small JPEG of the viewport, the full page or one node, as base64. */
+  screenshot(
+    tab: TabId, options?: { ref?: Ref; full_page?: boolean },
+  ): { mime: string; base64: string; width: number; height: number; hint: string; cut?: string };
 };

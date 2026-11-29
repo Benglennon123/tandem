@@ -87,6 +87,8 @@ async fn agent_can_open_tab_and_snapshot() {
         "select_option",
         "upload_file",
         "hand_back",
+        "screenshot",
+        "handle_dialog",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }

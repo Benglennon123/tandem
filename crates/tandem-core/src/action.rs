@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::control::EngineKind;
+use crate::dialog::OpenDialog;
 use crate::ids::{ActionId, AgentId, TabId};
 use crate::snapshot::{NodeRef, Snapshot};
 
@@ -35,6 +36,30 @@ pub enum Action {
         /// Keys held during the click.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         modifiers: Vec<Modifier>,
+    },
+    /// Click a point in the viewport, for canvas and other things outside the tree.
+    ClickAt {
+        /// CSS pixels from the viewport's left edge.
+        x: u32,
+        /// CSS pixels from the viewport's top edge.
+        y: u32,
+        /// Which button. Left by default.
+        #[serde(default)]
+        button: MouseButton,
+        /// How many clicks, 2 for a double click. 1 by default.
+        #[serde(default = "one")]
+        count: u8,
+        /// Keys held during the click.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        modifiers: Vec<Modifier>,
+    },
+    /// Answer the JavaScript dialog open in the tab.
+    HandleDialog {
+        /// OK, or leave the page, when true. Cancel, or stay, when false.
+        accept: bool,
+        /// The text to enter in a prompt. Only for a prompt.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
     },
     /// Type text into a field.
     Type {
@@ -140,6 +165,8 @@ impl Action {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Click { .. } => "click",
+            Self::ClickAt { .. } => "click_at",
+            Self::HandleDialog { .. } => "handle_dialog",
             Self::Type { .. } => "type",
             Self::Fill { .. } => "fill",
             Self::Select { .. } => "select",
@@ -257,6 +284,9 @@ pub struct ActionResult {
     /// Something the agent should know, such as a ref that moved to a new node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// A JavaScript dialog left open, waiting for `handle_dialog`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialog: Option<OpenDialog>,
 }
 
 impl ActionResult {
@@ -271,6 +301,7 @@ impl ActionResult {
             downloads: Vec::new(),
             snapshot: None,
             note: None,
+            dialog: None,
         }
     }
 }
@@ -292,6 +323,8 @@ pub enum LogEntry {
     HandBack,
     /// The agent closed the tab.
     CloseTab,
+    /// A screenshot of the page.
+    Screenshot,
 }
 
 /// One line in an agent's action log.
@@ -334,6 +367,28 @@ mod tests {
         let json = serde_json::to_string(&wait).unwrap();
         assert_eq!(json, r#"{"kind":"wait","text":"Done","timeout_ms":500}"#);
         assert_eq!(Action::Back.name(), "back");
+        let at: Action = serde_json::from_str(r#"{"kind":"click_at","x":10,"y":20}"#).unwrap();
+        assert!(
+            matches!(
+                at,
+                Action::ClickAt {
+                    x: 10,
+                    y: 20,
+                    count: 1,
+                    ..
+                }
+            ),
+            "{at:?}"
+        );
+        let answer: Action =
+            serde_json::from_str(r#"{"kind":"handle_dialog","accept":false}"#).unwrap();
+        assert_eq!(
+            answer,
+            Action::HandleDialog {
+                accept: false,
+                text: None
+            }
+        );
     }
 
     #[test]

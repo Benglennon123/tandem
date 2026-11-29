@@ -9,10 +9,13 @@
 //!
 //! Done so far: navigating to a URL, snapshots (`snapshot`, read by `read`), and
 //! pointer input (`pointer`) and keyboard and form input (`forms`), which wait for
-//! the page to settle (`settle`).
+//! the page to settle (`settle`). Dialogs, clicks at a point and screenshots are in
+//! `see`, with their pure parts in `dialogs`, `capture` and `requests`.
 //! After each action the result holds what changed since the agent's last snapshot.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
+pub(crate) mod capture;
+pub(crate) mod dialogs;
 pub(crate) mod forms;
 pub(crate) mod navigation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -20,6 +23,9 @@ mod page;
 pub(crate) mod pointer;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod read;
+pub(crate) mod requests;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod see;
 pub(crate) mod settle;
 pub(crate) mod snapshot;
 

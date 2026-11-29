@@ -30,7 +30,7 @@
       navigate: (tab, target) => call('navigate', tab, target),
       snapshot: (tab, options) => call('snapshot', tab, options),
       find,
-      click: (tab, ref, options) => call('click', tab, ref, options),
+      click: (tab, target, options) => call('click', tab, target, options),
       hover: (tab, ref) => call('hover', tab, ref),
       drag: (tab, from, to) => call('drag', tab, from, to),
       scroll: (tab, options) => call('scroll', tab, options),
@@ -44,6 +44,8 @@
       waitFor: (tab, condition) => call('waitFor', tab, condition),
       closeTab: (tab) => call('closeTab', tab),
       readDownload: (id) => call('readDownload', id),
+      handleDialog: (tab, accept, text) => call('handleDialog', tab, accept, text),
+      screenshot: (tab, options) => call('screenshot', tab, options),
     }),
   });
 })();

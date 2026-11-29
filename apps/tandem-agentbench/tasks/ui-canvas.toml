@@ -1,0 +1,9 @@
+id = "ui-canvas"
+tags = ["ui", "canvas", "screenshot"]
+start = "/ui/target.html"
+goal = """On the launch map, click the green pad. Click no other pad."""
+max_steps = 8
+
+[check]
+kind = "server"
+expect = { ui = { canvas = { hits = ["Harbor"] } } }

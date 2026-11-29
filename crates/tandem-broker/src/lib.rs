@@ -25,6 +25,7 @@ mod error;
 mod log;
 mod page_prompts;
 mod pages;
+mod screenshot;
 mod tab;
 #[cfg(test)]
 mod test_engine;
