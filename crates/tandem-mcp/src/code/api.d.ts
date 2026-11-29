@@ -20,7 +20,7 @@ declare const tandem: {
   /** `to` may be relative to the page. */
   navigate(tab: TabId, to: string | { to: "back" | "forward" | "reload" }): Result;
   /** `text` is a compact outline. Nodes you can act on have a `ref`. `query` filters,
-   *  `ref` reads a subtree. */
+   *  page text included. `ref` reads a subtree. */
   snapshot(tab: TabId, o?: { mode?: "interactive" | "full"; query?: string; ref?: Ref }): { nodes: Node[]; text: string; truncated: boolean };
   /** Matches, with children. `name` is a case-insensitive substring. */
   find(tree: { nodes: Node[] } | Node, q: { role?: string; name?: string }): Node[];

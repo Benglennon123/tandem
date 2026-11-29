@@ -82,22 +82,37 @@ fn interactive(mut item: Item) -> Vec<Item> {
 /// Keeps nodes whose text matches `query`, with their subtrees and ancestors.
 /// Matching ignores case.
 pub(crate) fn query(items: Vec<Item>, query: &str) -> Vec<Item> {
-    let query = query.to_lowercase();
-    items
-        .into_iter()
-        .filter_map(|item| matching(item, &query))
-        .collect()
+    matching_children(items, &query.to_lowercase())
 }
 
 fn matching(mut item: Item, query: &str) -> Option<Item> {
     if item.matches(query) {
         return Some(item);
     }
-    item.children = std::mem::take(&mut item.children)
-        .into_iter()
-        .filter_map(|c| matching(c, query))
-        .collect();
+    item.children = matching_children(std::mem::take(&mut item.children), query);
     (!item.children.is_empty()).then_some(item)
+}
+
+/// The children that match, each after the nearest heading before it, so a match
+/// says which section it is in.
+fn matching_children(children: Vec<Item>, query: &str) -> Vec<Item> {
+    let mut out = Vec::new();
+    let mut heading: Option<Item> = None;
+    for child in children {
+        if child.role == "heading" && !child.matches(query) {
+            heading = Some(child);
+            continue;
+        }
+        if let Some(kept) = matching(child, query) {
+            if kept.role != "heading" {
+                out.extend(heading.take());
+            } else {
+                heading = None;
+            }
+            out.push(kept);
+        }
+    }
+    out
 }
 
 /// Cuts long lists short, with a line that says how many were left out.
@@ -213,6 +228,16 @@ mod tests {
                 node("row", "Iberia 4.2", vec![node("cell", "Iberia", vec![])]),
             ],
         )];
+        let section = vec![
+            node("heading", "4.3", vec![]),
+            node("list", "", vec![node("listitem", "ttl now 600", vec![])]),
+            node("heading", "4.2", vec![]),
+            node("list", "", vec![node("listitem", "other", vec![])]),
+        ];
+        let kept = query(section, "ttl");
+        let names: Vec<_> = kept.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["4.3", ""], "a match keeps its section's heading");
+
         let kept = query(page, "NORDICS");
         assert_eq!(kept[0].children.len(), 1);
         assert_eq!(kept[0].children[0].children[0].name, "Nordics");

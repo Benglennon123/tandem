@@ -175,32 +175,46 @@ impl Read {
         options: &SnapshotOptions,
     ) -> Result<Snapshot, EngineError> {
         let mut note = None;
-        let items = match &options.root {
+        let base = match &options.root {
             Some(root) => {
                 let located = refs.locate(&self.entries, root)?;
                 note = located.note;
-                let item = view::subtree(&self.items, &located.node_ref)
-                    .ok_or_else(|| EngineError::StaleRef(root.clone()))?;
+                Some(
+                    view::subtree(&self.items, &located.node_ref)
+                        .ok_or_else(|| EngineError::StaleRef(root.clone()))?,
+                )
+            }
+            None => None,
+        };
+        let pick = |mode: SnapshotMode| match &base {
+            Some(item) => {
                 // The root stays, even when the mode would leave it out.
                 let mut kept = item.clone();
-                kept.children = view::mode(item.children, options.mode);
+                kept.children = view::mode(item.children.clone(), mode);
                 vec![kept]
             }
-            None => view::mode(self.items.clone(), options.mode),
+            None => view::mode(self.items.clone(), mode),
         };
-        let items = match &options.query {
-            Some(q) if !q.trim().is_empty() => view::query(items, q.trim()),
-            _ => items,
-        };
+        let query = options
+            .query
+            .as_deref()
+            .map(str::trim)
+            .filter(|q| !q.is_empty());
+        let mut items = pick(options.mode);
+        if let Some(q) = query {
+            items = view::query(items, q);
+            // A query looks for text too, which interactive mode leaves out.
+            if items.is_empty() && options.mode == SnapshotMode::Interactive {
+                items = view::query(pick(SnapshotMode::Full), q);
+            }
+        }
         // Code mode filters nodes in code, so they keep every row. Only the text, which
         // goes to the model as it is, cuts long lists short.
         let nodes = items.iter().map(Item::node).collect();
         let items = view::collapse(items);
         let mut lines = text::lines(&items, self.origin.as_deref());
-        if let Some(q) = options.query.as_deref().filter(|_| items.is_empty()) {
-            lines.push(format!(
-                "nothing matches \"{q}\". Try a shorter query or mode full."
-            ));
+        if let Some(q) = query.filter(|_| items.is_empty()) {
+            lines.push(format!("nothing matches \"{q}\". Try a shorter query."));
         }
         if let Some(note) = note {
             lines.insert(0, note);
