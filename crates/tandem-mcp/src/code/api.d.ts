@@ -1,6 +1,6 @@
 type TabId = string;
 type Ref = string;
-/** A row's name is its cells joined by " | ". */
+/** A row's name is its cells joined by " | ". In a grid its children are those cells. */
 interface Node {
   ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
   children?: Node[];

@@ -9,6 +9,7 @@
 //! `tests/fixtures/ax/`.
 
 mod ax;
+mod cells;
 pub(crate) mod diff;
 pub(crate) mod refs;
 mod text;
@@ -84,6 +85,8 @@ pub(crate) struct Item {
     pub(crate) node_ref: Option<NodeRef>,
     /// An agent can act on it.
     pub(crate) actionable: bool,
+    /// A row whose children are its cells, which its name already says.
+    pub(crate) cells: bool,
     pub(crate) children: Vec<Item>,
 }
 
@@ -138,6 +141,7 @@ pub(crate) struct Read {
 /// Reads a page's raw trees. New refs are noted in `refs`.
 pub(crate) fn read(raw: &RawPage, refs: &mut Refs) -> Read {
     let (items, entries) = ax::build(raw, refs);
+    let items = cells::place(items);
     let origin = url::Url::parse(&raw.url)
         .ok()
         .map(|u| u.origin().ascii_serialization())
