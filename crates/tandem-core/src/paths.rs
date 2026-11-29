@@ -1,12 +1,16 @@
-//! Well-known local paths: the broker socket and the profile directory.
+//! Well-known local paths: the broker socket, the profile directory and the agent
+//! downloads folder.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Environment variable that overrides the broker socket path.
 pub const SOCKET_ENV: &str = "TANDEM_SOCKET";
 
 /// Environment variable that overrides the profile directory.
 pub const PROFILE_ENV: &str = "TANDEM_PROFILE";
+
+/// Name of the folder inside a profile that holds files agents download.
+pub const AGENT_DOWNLOADS_DIR: &str = "agent-downloads";
 
 /// Default profile directory. Holds persistent session state such as cookies.
 ///
@@ -44,4 +48,41 @@ pub fn default_socket_path() -> PathBuf {
     }
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     dir.join("tandem.sock")
+}
+
+/// The folder agent downloads go to for the profile at `profile`. Never `~/Downloads`.
+///
+/// The broker reads downloads from here, and `upload_file` allows it by default, so a
+/// file an agent downloaded can be uploaded again.
+#[must_use]
+pub fn agent_downloads_dir(profile: &Path) -> PathBuf {
+    profile.join(AGENT_DOWNLOADS_DIR)
+}
+
+/// [`agent_downloads_dir`] for [`default_profile_dir`].
+#[must_use]
+pub fn default_agent_downloads_dir() -> PathBuf {
+    agent_downloads_dir(&default_profile_dir())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agent_downloads_live_inside_the_profile() {
+        let profile = Path::new("/tmp/tandem-profile");
+        let dir = agent_downloads_dir(profile);
+        assert_eq!(dir, Path::new("/tmp/tandem-profile/agent-downloads"));
+        assert!(dir.starts_with(profile));
+    }
+
+    #[test]
+    fn agent_downloads_are_never_the_human_downloads_folder() {
+        let dir = default_agent_downloads_dir();
+        assert!(dir.ends_with(AGENT_DOWNLOADS_DIR));
+        if let Some(home) = std::env::var_os("HOME") {
+            assert_ne!(dir, PathBuf::from(home).join("Downloads"));
+        }
+    }
 }

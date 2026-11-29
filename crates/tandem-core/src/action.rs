@@ -114,7 +114,7 @@ pub enum Action {
     Forward,
     /// Load the page again.
     Reload,
-    /// Wait until text shows, text goes, or a node appears.
+    /// Wait until text shows, text goes, or a node goes. See [`crate::wait::WaitFor`].
     Wait {
         /// Text to wait for.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,7 +122,7 @@ pub enum Action {
         /// Text to wait to go away.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         gone: Option<String>,
-        /// A node to wait for.
+        /// A node to wait to go, or to look inside for `text` and `gone`.
         #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
         target: Option<NodeRef>,
         /// How long to wait, at most [`WAIT_MAX_MS`].
@@ -284,6 +284,8 @@ pub enum LogEntry {
     },
     /// The agent took control back after asking for the human.
     HandBack,
+    /// The agent closed the tab.
+    CloseTab,
 }
 
 /// One line in an agent's action log.

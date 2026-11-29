@@ -11,15 +11,20 @@
 //! - **Page prompts.** When a page an agent drives opens a JavaScript dialog or a
 //!   permission prompt, the engine reports it through the tab's [`PageOwner`]. The tab
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
+//! - **Popups and downloads.** A page an agent tab opens becomes a tab of the same
+//!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
 mod calls;
 mod control;
+mod download_text;
+mod downloads;
 mod error;
 mod log;
 mod page_prompts;
+mod pages;
 mod tab;
 #[cfg(test)]
 mod test_engine;
@@ -36,6 +41,7 @@ use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
+pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
@@ -48,6 +54,7 @@ type PageHandle = Arc<AsyncMutex<Box<dyn Page>>>;
 struct State {
     tabs: HashMap<TabId, TabEntry>,
     pages: HashMap<TabId, PageHandle>,
+    downloads: downloads::Downloads,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -225,9 +232,16 @@ impl Broker {
         }
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        let result = page.act(action).await?;
-        // A click may have navigated. Keep the last URL current.
-        self.set_url(tab, result.url.clone());
+        let mut result = page.act(action).await?;
+        // A click may have navigated. Keep the last URL current, and name the tabs
+        // and downloads the page started since the last result.
+        if let Some(entry) = self.state().tabs.get_mut(&tab) {
+            if let Some(url) = &result.url {
+                entry.url = Some(url.clone());
+            }
+            result.new_tabs.append(&mut entry.new_tabs);
+            result.downloads.append(&mut entry.downloads);
+        }
         Ok(result)
     }
 

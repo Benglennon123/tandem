@@ -3,10 +3,11 @@
 //! An agent's `open_tab` becomes a tab in the agent group of the normal window the
 //! human used last, under the broker's tab ID, so takeover and hand back reach the
 //! right tab. Its page loads at once, shown or not, and the agent drives it through
-//! [`AgentPage`]. Opening a tab never takes focus.
+//! [`AgentPage`]. Opening a tab never takes focus. Dropping the page, as
+//! `close_tab` does, closes the tab.
 
 use async_trait::async_trait;
-use tandem_core::EngineKind;
+use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions, TabId};
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use tandem_engine_cef::agent::AgentPage;
 use tandem_engine_cef::embed::post_to_ui;
@@ -39,6 +40,34 @@ impl EngineBackend for AgentTabs {
         }
         let browser = rx.await.ok().flatten().ok_or(EngineError::Closed)?;
         tracing::info!(%tab, "agent tab opened in the chrome");
-        Ok(Box::new(AgentPage::new(browser, owner)))
+        Ok(Box::new(ChromeAgentPage {
+            tab,
+            page: AgentPage::new(browser, owner),
+        }))
+    }
+}
+
+/// An agent's page in a chrome tab. Closes the tab when dropped.
+struct ChromeAgentPage {
+    tab: TabId,
+    page: AgentPage,
+}
+
+#[async_trait]
+impl Page for ChromeAgentPage {
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        self.page.act(action).await
+    }
+
+    async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        self.page.snapshot(options).await
+    }
+}
+
+impl Drop for ChromeAgentPage {
+    fn drop(&mut self) {
+        let tab = self.tab;
+        // The tab may be gone already, if the human closed it.
+        post_to_ui(move || crate::chrome::close_agent_tab(tab));
     }
 }

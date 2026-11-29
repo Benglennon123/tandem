@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use serde::Serialize;
+use tandem_core::action::Download;
 use tandem_core::{AgentId, Control, EngineKind, TabId};
 use url::Url;
 
@@ -22,6 +23,12 @@ pub(crate) struct TabEntry {
     pub(crate) paused_by_page: bool,
     /// The owner's last tool call on this tab, and when it began.
     pub(crate) last_call: Option<(String, Instant)>,
+    /// The tab whose page opened this one, such as a popup's.
+    pub(crate) opener: Option<TabId>,
+    /// Tabs this page opened that no action result has named yet.
+    pub(crate) new_tabs: Vec<TabId>,
+    /// Downloads this page started that no action result has named yet.
+    pub(crate) downloads: Vec<Download>,
 }
 
 impl TabEntry {
@@ -34,6 +41,9 @@ impl TabEntry {
             page_holds: 0,
             paused_by_page: false,
             last_call: None,
+            opener: None,
+            new_tabs: Vec::new(),
+            downloads: Vec::new(),
         }
     }
 
@@ -63,6 +73,7 @@ impl TabEntry {
             engine: self.engine,
             control: self.control.clone(),
             url: self.url.clone(),
+            opener: self.opener,
         }
     }
 }
@@ -80,4 +91,7 @@ pub struct TabInfo {
     pub control: Control,
     /// Last URL the tab loaded or was asked to load, if any.
     pub url: Option<Url>,
+    /// The tab whose page opened this one, such as a popup's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opener: Option<TabId>,
 }

@@ -371,7 +371,8 @@ fn browser_view(browser: &Browser) -> Option<Retained<NSView>> {
     unsafe { Retained::retain(handle.cast::<NSView>()) }
 }
 
-fn owner_of(slot: &OwnerSlot) -> Option<PageOwner> {
+/// The agent driving the page, if an agent does.
+pub(crate) fn owner_of(slot: &OwnerSlot) -> Option<PageOwner> {
     slot.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 

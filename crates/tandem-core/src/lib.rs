@@ -8,13 +8,17 @@ pub mod action;
 pub mod control;
 pub mod ids;
 pub mod live;
+pub mod nav;
 pub mod paths;
 pub mod permission;
 pub mod snapshot;
+pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};
 pub use control::{Control, EngineKind};
 pub use ids::{ActionId, AgentId, SessionId, TabId};
 pub use live::LiveCount;
+pub use nav::HistoryStep;
 pub use permission::{Decision, SitePermission};
 pub use snapshot::{NodeRef, Snapshot, SnapshotMode, SnapshotNode, SnapshotOptions};
+pub use wait::WaitFor;
