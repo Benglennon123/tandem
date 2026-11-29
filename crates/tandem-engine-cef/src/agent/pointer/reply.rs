@@ -54,7 +54,8 @@ pub(crate) const SCROLL_BOX_FN: &str = r"function () {
 }";
 
 /// Runs on a scrolling box from [`SCROLL_BOX_FN`], or the document element for the
-/// page. Returns `[scrollTop, scrollHeight, clientHeight]`. With a number argument, it
+/// page. Returns `[scrollTop, scrollHeight, clientHeight, hidden]`, where `hidden` says
+/// the page is not drawing frames, as in a covered window. With a number argument, it
 /// first sets `scrollTop`, and fires `scroll` at once if that moved it. Chromium fires
 /// its own on the next frame, which comes late in a tab that is not on screen, so a
 /// virtual list could render its new rows after the page had settled.
@@ -66,8 +67,9 @@ pub(crate) const SCROLLER_FN: &str = r"function (top) {
     el.scrollTop = top;
     if (el.scrollTop !== was) (box || document).dispatchEvent(new Event('scroll', { bubbles: !box }));
   }
-  return box ? [box.scrollTop, box.scrollHeight, box.clientHeight]
-             : [page.scrollTop, page.scrollHeight, innerHeight];
+  const hidden = document.visibilityState === 'hidden';
+  return box ? [box.scrollTop, box.scrollHeight, box.clientHeight, hidden]
+             : [page.scrollTop, page.scrollHeight, innerHeight, hidden];
 }";
 
 /// The quads in a `DOM.getContentQuads` result.

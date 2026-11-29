@@ -121,7 +121,7 @@ media-test *ARGS:
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
 
-# Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space, --dark or --light.
+# Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space|notice, --dark or --light.
 chrome *ARGS: seed
     cargo run -p tandem-ui-mac --example chrome -- {{ARGS}}
 

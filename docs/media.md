@@ -46,25 +46,66 @@ The prebuilt CEF distribution is built without proprietary codecs, so tandem can
 
 The fix is our own CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome`. With a codec build of the same branch swapped in, every site above plays.
 
-## DRM video: Netflix and Spotify
+## DRM: Spotify and Netflix
 
-Widevine works. The codecs these sites use do not. Checked in the running app on CEF 156:
+Widevine works, and so do the codecs, in a build on our codec CEF. What is left is signing, which code cannot fix.
 
-- The prebuilt CEF distribution has Widevine built in. Chromium's component updater downloads the Widevine CDM into the CEF cache, under `WidevineCdm/`, about a minute after the first launch on a new profile. Chrome does the same.
-- Before the CDM arrives, `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`. Once it is there, the call succeeds. No restart is needed.
-- `MediaSource.isTypeSupported` is false for H.264 and AAC. VP9, AV1, Opus and FLAC work.
+### What works
 
-The prebuilt distribution is built without proprietary codecs, so it cannot decode H.264 or AAC. Spotify's web player offers Widevine with AAC, plus FLAC and Opus only behind its own flags, so most tracks will not play. Netflix was not checked this far, since it needs an account, but it is expected to need AAC too.
+Checked on open.spotify.com in a background run on CEF 156 with the codec build, November 2026:
 
-To play them, we would need:
+- Chromium's component updater downloads the Widevine CDM into the CEF cache, under `WidevineCdm/`, about a minute after the first launch on a new profile. It is the same CDM Chrome uses, 4.10.3112.0. Before it arrives, `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`. Once it is there, the call succeeds. No restart is needed.
+- Spotify asks Widevine for FLAC with hardware robustness, then AAC, HE-AAC and Opus with `SW_SECURE_CRYPTO`, temporary sessions, and distinctive identifier and persistent state optional. tandem grants AAC, HE-AAC, Opus and software FLAC, as Chrome on a Mac does. Hardware robustness and persistent licenses are refused, as in Chrome.
+- `MediaSource.isTypeSupported` is true for AAC and FLAC in MP4.
 
-1. A CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome` that we build ourselves. It raises H.264 and AAC patent licensing questions.
+So the browser side matches Chrome. When Spotify still says "Spotify can't play this right now", the license server has refused the track.
 
-   As a test, tandem was built against a third-party codec build of branch 8078 (github.com/obs-rust/cef, release `8078`). Its headers match 156.0.31 apart from comments, and it plays Google's Widevine H.264 and AAC Shaka demo stream. So a codec build is the whole fix for this part. Do not ship that build: one person built its macOS archives on their own Mac, and it lags our Chromium patch level. obs-rust's recipe, `recipes/cef/macos` in obs-rust/obs-studio-libs, is a starting point for our own.
-2. A Widevine agreement with Google, to ship a product that uses the CDM.
-3. Verified Media Path signing of the app on macOS, for example through castLabs' EVS service. Netflix refuses playback without it, even with the codecs.
+### Verified Media Path
 
-Until then, these sites show their "browser not supported" or playback error message.
+Chrome ships a Verified Media Path (VMP) signature next to its framework and its CDM, as `.sig` files. The CDM reads them and reports to the license server that the browser is unmodified. tandem has no `.sig` files, so every license request says the browser is unverified. A license server decides per title what an unverified browser gets. That fits "some songs" failing: their labels require VMP. Netflix refuses all playback without it.
+
+This needs, outside the code, one of:
+
+1. A Widevine agreement with Google. Licensees get a VMP certificate, and Chromium's own `third_party/widevine/scripts/signature_generator.py` writes the `.sig` files with it, as a step of the release script. This is how browsers built on Chromium, other than Chrome, play Widevine content.
+2. castLabs' commercial VMP certification for custom Chromium builds, through the Widevine 3PL program. It starts with an audit, then castLabs' EVS service signs each build. castLabs' free EVS signing covers only their own Electron builds, so tandem cannot use it.
+
+Either way the release must be Developer ID signed and notarized, and a debug build stays unverified.
+
+`just media-test --suite drm` prints whether the bundle has a VMP signature.
+
+### What you see
+
+When a site refuses tandem a license, a card appears near the top of the page: "open.spotify.com won't play here yet". It is the permission prompt's card. It does not block the page or take the keyboard. "More information" swaps it for a short explanation, and "Dismiss" closes it.
+
+It shows once per site until tandem quits, however many tracks the site tries. Closing it either way keeps that site quiet. A card for one site goes away when the tab moves to another. `just snapshot <png> --demo notice` and `--demo notice-more` draw both cards.
+
+The engine reports `PageEvent::ProtectedMediaRefused` for a license refused with a 4xx or 5xx, and for a page whose license update fails or whose key the CDM will not use. The copy and the once-per-site rule live in `tandem_ui_mac::model::protected_media`.
+
+### Tracing a playback problem
+
+tandem logs what a page's DRM did under the `tandem::drm` target, without URLs or titles:
+
+- `page drm event`, from the media watcher: `session` for each new key session, `message` with `license-request` or `license-renewal`, `update` with `ok` or the error a refused license gave, `keys` with the key statuses (`usable`, `output-restricted`, `expired`, `internal-error`), `closed`, `media-error` with its code, and `stalled`, `waitingforkey`, `pause` and `ended` with the position in the track. Only encrypted media reports these.
+- `license request answered` or `license request refused`, with the host and HTTP status, for each POST whose path names a license, Widevine or DRM. A refused license shows as a 4xx or 5xx here.
+- `tab sound changed` and `idle tab unloaded`, with the tab ID, for music that stops because its tab unloaded.
+
+Logs go to stderr. To keep them, quit tandem, then start it from Terminal:
+
+```sh
+open -a tandem --stderr ~/Desktop/tandem.log
+grep -E 'tandem::drm|tab sound changed|idle tab unloaded' ~/Desktop/tandem.log
+```
+
+A track that fails with a `license request refused` line, or `update` with an error, is the license server refusing it. A pause with `keys output-restricted` or `expired` is the CDM stopping it. A pause with no DRM line before it, and an `idle tab unloaded` for that tab, is tandem.
+
+### Music that stops in a background tab
+
+Two bugs let tandem unload a tab while it played music. Both are fixed:
+
+- A same-page URL change, such as Spotify's `history.pushState` while you browse, cleared the tab's sound. The tab then looked silent, so idle tab unloading could unload it after 30 minutes off screen. Sound is now forgotten only when a new document loads.
+- Between two songs a player is silent for a moment. A tab off screen for longer than the unload time could be unloaded in that moment. Its idle time now starts again when its sound stops.
+
+Chromium itself does not pause audible media in a hidden tab or an occluded window, and the Alloy runtime has none of Chrome's tab freezing.
 
 ## Testing media
 
