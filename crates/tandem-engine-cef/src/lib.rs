@@ -35,6 +35,7 @@ mod cdp;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 pub mod download;
+pub(crate) mod drm;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
 pub(crate) mod favicon;
@@ -42,6 +43,7 @@ pub(crate) mod file_name;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
 pub mod live;
+pub(crate) mod load_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod mac;
 pub(crate) mod media;
