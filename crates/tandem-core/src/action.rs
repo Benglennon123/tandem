@@ -252,6 +252,9 @@ pub struct ActionResult {
     /// What changed on the page since the agent's last snapshot of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snapshot: Option<Snapshot>,
+    /// Something the agent should know, such as a ref that moved to a new node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 impl ActionResult {
@@ -265,6 +268,7 @@ impl ActionResult {
             new_tabs: Vec::new(),
             downloads: Vec::new(),
             snapshot: None,
+            note: None,
         }
     }
 }

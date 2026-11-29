@@ -29,7 +29,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | --- | --- |
 | `tandem-core` | IDs, the agent contract (`Action`, `ActionResult`, snapshots), control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
-| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation so far, no snapshot or input yet. Reports fullscreen and playing audio, see [media](media.md). |
+| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
@@ -290,6 +290,16 @@ See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
 An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `wait_for` polls the snapshot every 100 ms. Nothing takes focus. Dropping the page, as `close_tab` does, closes its tab.
 
 A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `list_tabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
+
+### Snapshots
+
+`snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
+
+- Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
+- `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.
+- `interactive` keeps controls, headings, and the named containers around controls. `query` keeps matches with their ancestors. Lists over 60 items show 40 and a count. Text stops at `max_bytes`, 24 KB by default, with a marker.
+- After each action the result's `snapshot` holds what changed since the agent's last snapshot of the tab, at most 8 KB. A new page shows only its new lines. With no snapshot taken yet, there is none.
+- To capture a new fixture, run the app with `RUST_LOG=tandem::ax_raw=trace` and take a snapshot. The raw trees are in the log.
 
 ## Handoff flow
 
