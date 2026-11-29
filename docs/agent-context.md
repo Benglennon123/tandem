@@ -1,6 +1,6 @@
 # Agent context
 
-How tandem plans to give agents only the page content they need. This is a bet, not a result. The [agent benchmark](benchmarks.md) decides if it holds.
+How tandem plans to give agents only the page content they need. This is a first explainer and a bet, not a result. The [agent benchmark](benchmarks.md) decides if it holds.
 
 ![Playwright MCP and tandem side by side on one task, with the model's context as it runs](diagrams/agent-context.png)
 
@@ -8,7 +8,7 @@ The diagram source is [`diagrams/agent-context.excalidraw`](diagrams/agent-conte
 
 ## The goal
 
-Two numbers, measured on the local benchmark against Playwright MCP with the same model and tasks:
+Two numbers, measured on the local benchmark against every baseline harness in [benchmarks](benchmarks.md#baselines), such as Playwright MCP, Chrome DevTools MCP and browser-use, with the same model and tasks:
 
 - Fewer tokens per task.
 - More tasks completed.
@@ -38,7 +38,7 @@ Every answer says what it left out, such as "1 match, also on page: Cancel [e51]
 
 ## Example
 
-Cancel order #4821 on a shop page. On the mock page in the diagram:
+Cancel order #4821 on a shop page. The diagram compares with Playwright MCP, the common default. The other baselines get the same treatment once the runner records them. On the mock page in the diagram:
 
 | Step | Playwright MCP sends | tandem sends |
 | --- | --- | --- |
