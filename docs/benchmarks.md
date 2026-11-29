@@ -177,12 +177,21 @@ The runner's endpoints:
 
 ## Online validation
 
-| Benchmark | Tasks | When |
-|---|---|---|
-| WebArena-Verified | Fixed subset of about 100, self-hosted in Docker | Nightly or by hand |
-| Online-Mind2Web | Fixed subset of about 50, live web | Before a release |
+These are the public benchmarks people quote to say how good a browser agent is. Their tasks run on the real sites, so they show whether local wins carry over, and they give numbers that compare with published ones.
 
-The subsets are listed by task ID in the repo, so every run uses the same tasks. Online-Mind2Web is noisy, so compare it over several runs, never one.
+| Benchmark | Tasks | State | Published numbers |
+|---|---|---|---|
+| [WebVoyager](https://github.com/MinorJerry/WebVoyager) | 22 of 643, live web | In `tasks/online/webvoyager/` | Leading agents report close to 90% |
+| [Online-Mind2Web](https://huggingface.co/datasets/osunlp/Online-Mind2Web) | 40 of 300, live web | Importer ready. The data is gated, so the human downloads it | Harder. Leading agents report about 60%, many under 40% |
+| WebArena-Verified | About 100, self-hosted in Docker | Not built | |
+
+`just bench-online webvoyager` runs a subset once on tandem and browser-use. Like the full suite, run it only when the human asks.
+
+- `scripts/import-online-tasks.py` writes the task files. The subsets are picked by rule, so the same command always writes the same tasks. WebVoyager comes from a pinned commit. It takes two tasks per site, golden answers first, and skips Booking and Google Flights, whose dates have passed, and Google's other sites, which put automated browsers behind a captcha. For Online-Mind2Web, accept its terms on Hugging Face, download `Online_Mind2Web.json`, then run `scripts/import-online-tasks.py mind2web --file Online_Mind2Web.json`. It takes 10 easy, 15 medium and 15 hard tasks.
+- An online task's `start` is a full URL, and its first tag is `online`. Online tasks live in `tasks/online/<benchmark>/`, so the local suite never loads them. Pass `--tasks` to run them.
+- They are scored by a `judge` check. After the run, a separate Sonnet 5.5 call (`run::judge`) reads the task, the benchmark's reference answer if it has one, every tool call's input and the text it returned, and the final reply. It passes the run only if the tool results show the task done. The reasons are kept as the run's `judge`, and in `<run>/judge/`. The judge model is fixed, whatever model ran the task, so verdicts compare.
+- The judge reads text, not screenshots, so its numbers are close to the published ones but not the same. Compare tandem with the baseline run beside it, not with a paper.
+- Live sites change and sometimes block automated browsers. Read a failure's judge reason before blaming the tools, and compare over several runs, never one.
 
 ## Task format
 
@@ -196,12 +205,13 @@ goal = """Show only red shirts in size M, then open the first result."""
 max_steps = 15
 
 [check]
-kind = "server"        # server, url or answer
+kind = "server"        # server, url, answer or judge
 expect = { shop = { last_search = { category = "shirts", color = "red", size = "M" }, opened = "shirt-110" } }
 ```
 
 - `server` reads what the fixture server recorded. A table matches as a subset, with text compared case-insensitively. Operators such as `$absent`, `$contains`, `$unordered`, `$gte` and `$state` cover the rest. They are listed in `src/check/matcher.rs`.
 - `url` matches the final path below the run, by `path`, `path_prefix` and `query`. The runner takes it from the server: the newest page visit, or the newest `location` a page recorded, as the client-side router does after `pushState`. So it needs nothing from the harness.
+- `judge` asks a model whether the run did the task. It is for tasks on the live web, which keep no server record. See [Online validation](#online-validation).
 - `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
 - A task with several `[[check]]` tables passes only if all of them pass.
 - `{files}` in a goal stands for `apps/tandem-agentbench/files/`, for uploads.
@@ -383,7 +393,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.
-7. Add the Online-Mind2Web subset with its judge.
+7. Done: the WebVoyager subset and the judge. The Online-Mind2Web importer is ready, waiting on the gated data.
 8. Use the local suite to judge the new engine as it lands.
 
 ## Not covered

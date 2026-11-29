@@ -1,0 +1,10 @@
+id = "wv-espn-9"
+tags = ["online", "webvoyager", "espn"]
+start = "https://www.espn.com/"
+goal = """Search on ESPN for how many teams have Los Angeles in their name and how many of them are NBA."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """10 teams have Los Angeles in their name; 2 teams are NBA"""

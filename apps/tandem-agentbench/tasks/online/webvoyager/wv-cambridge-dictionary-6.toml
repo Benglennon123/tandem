@@ -1,0 +1,10 @@
+id = "wv-cambridge-dictionary-6"
+tags = ["online", "webvoyager", "cambridge-dictionary"]
+start = "https://dictionary.cambridge.org/"
+goal = """Search for the word "sustainability" on the Cambridge Dictionary, what is the translation of sustainability into Chinese and French in the dictionary."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """可持续性; durabilité , viabilité"""

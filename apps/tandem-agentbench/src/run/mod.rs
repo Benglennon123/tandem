@@ -12,6 +12,7 @@ pub mod cost;
 pub mod driver;
 pub mod gap;
 pub mod harness;
+pub mod judge;
 pub mod limit;
 pub mod replay;
 pub mod report;
@@ -274,6 +275,7 @@ impl Attempt<'_> {
         }
         let job = Job {
             prompt,
+            system_prompt: driver::SYSTEM_PROMPT,
             mcp_config: &mcp_config,
             allowed_tools: harness.allowed_tools(),
             max_turns: task.max_steps + 1,
@@ -318,6 +320,25 @@ impl Attempt<'_> {
         );
         out.passed = verdict.passed && out.failures.is_empty();
         out.failures.extend(verdict.failures);
+        for check in task.checks(replaying) {
+            if let check::Check::Judge { reference } = check {
+                let goal = task.render_goal(&self.state.files, replaying);
+                let said = judge::judge(
+                    &self.suite.driver,
+                    &dir,
+                    &goal,
+                    reference.as_deref(),
+                    out.answer.as_deref(),
+                )
+                .await;
+                tracing::info!(task = %task.id, passed = said.passed, "judge verdict");
+                if !said.passed {
+                    out.passed = false;
+                    out.failures.push(format!("judge: {}", said.reason));
+                }
+                out.judge = Some(said.reason);
+            }
+        }
         Ok(kept)
     }
 }

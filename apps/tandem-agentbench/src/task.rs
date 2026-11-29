@@ -21,7 +21,8 @@ pub struct Task {
     pub id: String,
     /// Tags for grouping results. The first is the task's area.
     pub tags: Vec<String>,
-    /// The path the agent starts at, below the run's base.
+    /// The path the agent starts at, below the run's base, or an `https://` URL for a
+    /// task on the live web.
     pub start: String,
     /// What the agent is told to do. `{files}` stands for the input files directory.
     pub goal: String,
@@ -102,7 +103,15 @@ impl Task {
 
     /// The start URL for a run, given the server's origin, such as `http://127.0.0.1:8740`.
     pub fn start_url(&self, origin: &str, run: &crate::RunId) -> String {
+        if self.is_online() {
+            return self.start.clone();
+        }
         format!("{origin}{}{}", run.base(), self.start)
+    }
+
+    /// Whether the task starts on the live web rather than a fixture.
+    pub fn is_online(&self) -> bool {
+        self.start.starts_with("https://") || self.start.starts_with("http://")
     }
 
     fn validate(&self, path: &Path) -> Result<(), String> {
@@ -113,8 +122,8 @@ impl Task {
         if self.id != stem {
             return Err(format!("id {:?} does not match the file name", self.id));
         }
-        if !self.start.starts_with('/') || self.start.starts_with("//") {
-            return Err("start must be a path starting with one `/`".to_owned());
+        if !self.is_online() && (!self.start.starts_with('/') || self.start.starts_with("//")) {
+            return Err("start must be a path starting with one `/`, or a URL".to_owned());
         }
         if self.tags.is_empty() {
             return Err("a task needs at least one tag".to_owned());
@@ -252,5 +261,29 @@ mod tests {
     fn every_task_in_the_repo_loads() {
         let tasks = load_dir(&crate::crate_dir().join("tasks")).unwrap();
         assert!(tasks.len() >= 31, "only {} tasks", tasks.len());
+        assert!(
+            tasks.iter().all(|t| !t.is_online()),
+            "online tasks belong in tasks/online/"
+        );
+    }
+
+    #[test]
+    fn every_online_task_loads_and_starts_on_the_web() {
+        let online = crate::crate_dir().join("tasks/online");
+        for entry in std::fs::read_dir(&online).unwrap() {
+            let tasks = load_dir(&entry.unwrap().path()).unwrap();
+            assert!(!tasks.is_empty());
+            assert!(tasks.iter().all(|t| t.is_online() && t.tags[0] == "online"));
+        }
+    }
+
+    #[test]
+    fn an_online_start_is_used_as_it_is() {
+        let task = parse(&DOC_EXAMPLE.replace("/shop/filters", "https://example.com/a")).unwrap();
+        let run = crate::RunId::parse("abc").unwrap();
+        assert_eq!(
+            task.start_url("http://127.0.0.1:8740", &run),
+            "https://example.com/a"
+        );
     }
 }

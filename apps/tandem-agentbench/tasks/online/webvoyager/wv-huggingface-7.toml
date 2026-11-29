@@ -1,0 +1,10 @@
+id = "wv-huggingface-7"
+tags = ["online", "webvoyager", "huggingface"]
+start = "https://huggingface.co/"
+goal = """Which is the most downloaded audio related dataset on Hugging face currently."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """autumnjohnson/ceti_audio"""

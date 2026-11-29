@@ -1,0 +1,10 @@
+id = "wv-github-3"
+tags = ["online", "webvoyager", "github"]
+start = "https://github.com/"
+goal = """Find out how much more package storage the Enterprise version has over Team in GitHub Pricing."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """48GB"""

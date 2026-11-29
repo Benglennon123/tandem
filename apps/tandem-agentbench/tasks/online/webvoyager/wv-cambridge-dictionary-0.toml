@@ -1,0 +1,10 @@
+id = "wv-cambridge-dictionary-0"
+tags = ["online", "webvoyager", "cambridge-dictionary"]
+start = "https://dictionary.cambridge.org/"
+goal = """Look up the pronunciation and definition of the word "sustainability" on the Cambridge Dictionary."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """UK: /səˌsteɪ.nəˈbɪl.ə.ti/, US: /səˌsteɪ.nəˈbɪl.ə.t̬i/; the quality of being able to continue over a period of time"""

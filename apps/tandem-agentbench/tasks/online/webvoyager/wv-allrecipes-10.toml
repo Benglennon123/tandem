@@ -1,0 +1,10 @@
+id = "wv-allrecipes-10"
+tags = ["online", "webvoyager", "allrecipes"]
+start = "https://www.allrecipes.com/"
+goal = """Find The Most Popular Recipes of the 1960s, noting the recipe name, preparation time and total time of the second recipe in this collection."""
+max_steps = 30
+source = "WebVoyager"
+
+[check]
+kind = "judge"
+reference = """'Swedish Meatballs I', prep time 25 mins, total time 1 hour 25 mins"""
