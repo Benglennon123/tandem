@@ -47,7 +47,7 @@ define_class!(
         /// Cmd+Q and the dock's Quit. Close browsers so Chromium shuts down in order.
         #[unsafe(method(terminate:))]
         fn terminate(&self, _sender: Option<&AnyObject>) {
-            crate::page::close_all_browsers();
+            crate::browsers::close_all_browsers();
         }
     }
 

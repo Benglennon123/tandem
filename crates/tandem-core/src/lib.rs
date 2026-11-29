@@ -1,20 +1,20 @@
 //! Shared vocabulary for tandem.
 //!
 //! Every other crate depends on this one, so it stays small and dependency light.
-//! It holds plain data only: identifiers, the accessibility tree, agent actions and
-//! tab control state. No I/O, no async, no engine code.
+//! It holds plain data only: identifiers, snapshots, agent actions and tab control
+//! state. No I/O, no async, no engine code.
 
-pub mod a11y;
 pub mod action;
 pub mod control;
 pub mod ids;
 pub mod live;
 pub mod paths;
 pub mod permission;
+pub mod snapshot;
 
-pub use a11y::{AxNode, AxTree};
-pub use action::{Action, ActionRecord};
+pub use action::{Action, ActionRecord, ActionResult, LogEntry};
 pub use control::{Control, EngineKind};
 pub use ids::{ActionId, AgentId, SessionId, TabId};
 pub use live::LiveCount;
 pub use permission::{Decision, SitePermission};
+pub use snapshot::{NodeRef, Snapshot, SnapshotMode, SnapshotNode, SnapshotOptions};

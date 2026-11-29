@@ -27,9 +27,9 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 
 | Crate | Role |
 | --- | --- |
-| `tandem-core` | IDs, accessibility tree, actions, control state. Plain data. |
-| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A fake engine for tests behind the `fake` feature. |
-| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Opens windows and navigates. Reports fullscreen and playing audio, see [media](media.md). No accessibility tree or input yet. |
+| `tandem-core` | IDs, the agent contract (`Action`, `ActionResult`, snapshots), control state. Plain data. |
+| `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
+| `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation so far, no snapshot or input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Cookie jar per session, with RFC 6265 rules, `document.cookie` rules and persistence to the profile. Storage later. |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. With `code-mode`, also the `execute` tool and the `tandem` API it binds. |
@@ -44,7 +44,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
-| `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. |
+| `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. Its `agent_tabs` backend opens agent tabs in the chrome. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. |
 | `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
@@ -53,7 +53,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 
 - The engine depends on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
 - The broker depends on the engine traits, never on a concrete engine.
-- Only apps wire the concrete engine into the broker. Broker and MCP tests use the fake engine.
+- Only apps wire the concrete engine into the broker. Broker and MCP tests use a recording engine of their own that loads nothing, so they test the rules, not pages.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
 
 ## One app
@@ -277,12 +277,16 @@ The human hands back through the shell. The agent can also call `hand_back`, but
 
 ## Action flow
 
-1. The agent calls `click` or `type_text` with a `node_ref` from its last `snapshot`.
+1. The agent calls a tool, such as `click` with a `ref` from a `snapshot`. The MCP layer turns it into one `tandem_core::Action`.
 2. The broker checks that the agent owns the tab and that the tab is in `Agent`. If not, it returns `NotOwner` or `Paused` and nothing is logged.
-3. The broker logs the action and calls the engine's `Page` method.
-4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet.
+3. The broker logs the action and calls `Page::act`. Every action returns the same `ActionResult`: `{engine, url, title, new_tabs, downloads, snapshot}`.
+4. An engine error goes back to the agent as is. `Unsupported` means CEF cannot do it yet. `StaleRef`, `Obscured` and `Timeout` say what to do next.
 
-[ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md) replaces `click` and `type_text` with one `Page::act(Action)` and one result shape, and sets the tool surface the benchmark needs.
+See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
+
+### Agent tabs in the chrome
+
+An agent's `open_tab` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader. Nothing takes focus.
 
 ## Handoff flow
 

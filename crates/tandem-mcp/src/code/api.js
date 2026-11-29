@@ -17,7 +17,8 @@
       }
       for (const child of node.children ?? []) visit(child);
     };
-    if (root) visit(root.root ?? root);
+    if (root?.nodes) root.nodes.forEach(visit);
+    else if (root) visit(root);
     return found;
   };
 
@@ -26,11 +27,11 @@
     value: Object.freeze({
       openTab: () => call('openTab'),
       listTabs: () => call('listTabs'),
-      navigate: (tab, url) => call('navigate', tab, url),
-      snapshot: (tab) => call('snapshot', tab),
+      navigate: (tab, target) => call('navigate', tab, target),
+      snapshot: (tab, options) => call('snapshot', tab, options),
       find,
-      click: (tab, nodeRef) => call('click', tab, nodeRef),
-      typeText: (tab, nodeRef, text) => call('typeText', tab, nodeRef, text),
+      click: (tab, ref, options) => call('click', tab, ref, options),
+      typeText: (tab, ref, text, options) => call('typeText', tab, ref, text, options),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),
       handBack: (tab) => call('handBack', tab),
     }),

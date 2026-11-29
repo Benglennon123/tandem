@@ -12,10 +12,10 @@ use std::{
 
 use cef::*;
 
-use crate::{CefEngine, CefError, page, startup};
+use crate::{CefError, browsers, startup};
 
 /// Called once on the CEF UI thread when CEF is ready to open pages.
-type OnReady = Box<dyn FnOnce(CefEngine) + Send>;
+type OnReady = Box<dyn FnOnce() + Send>;
 
 /// Path to the framework binary, relative to the running executable.
 ///
@@ -83,7 +83,7 @@ pub fn run_helper() -> Result<i32, CefError> {
 /// Runs the browser process until the last window closes, then shuts CEF down.
 ///
 /// `on_ready` runs once on the CEF UI thread when pages can be opened. It must not
-/// block. Spawn a thread there to drive [`CefEngine`] from async code.
+/// block.
 ///
 /// `root_cache_path` is CEF's profile directory: its HTTP cache, and for now its cookies.
 /// Two running shells must not share one.
@@ -95,7 +95,7 @@ pub fn run_helper() -> Result<i32, CefError> {
 /// Fails if the framework is missing or CEF does not initialize.
 pub fn run_browser(
     root_cache_path: &Path,
-    on_ready: impl FnOnce(CefEngine) + Send + 'static,
+    on_ready: impl FnOnce() + Send + 'static,
 ) -> Result<(), CefError> {
     let _framework = startup::timed("cef load framework", || load_framework(false))?;
     crate::profile::set_root(root_cache_path);
@@ -145,14 +145,14 @@ pub fn run_browser(
         return Err(CefError::Initialize);
     }
     startup::initialize_done();
-    page::set_running(true);
+    browsers::set_running(true);
     tracing::info!("cef initialized");
 
     run_message_loop();
 
-    page::set_running(false);
+    browsers::set_running(false);
     tracing::info!(
-        elapsed_ms = page::quit_elapsed_ms(),
+        elapsed_ms = browsers::quit_elapsed_ms(),
         "cef message loop ended. shutting down"
     );
     // Runs before `CefShutdown`: Chromium's teardown watchdog can end the process
@@ -161,11 +161,11 @@ pub fn run_browser(
         hook();
     }
     let began = std::time::Instant::now();
-    let watch = crate::shutdown_watch::ShutdownWatch::start(page::quit_elapsed_ms());
+    let watch = crate::shutdown_watch::ShutdownWatch::start(browsers::quit_elapsed_ms());
     shutdown();
     watch.finish();
     tracing::info!(
-        elapsed_ms = page::quit_elapsed_ms(),
+        elapsed_ms = browsers::quit_elapsed_ms(),
         shutdown_ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
         "cef shut down"
     );
@@ -175,7 +175,7 @@ pub fn run_browser(
 /// Asks every window to close. The message loop then ends and [`run_browser`] returns.
 /// Safe to call from any thread.
 pub fn request_quit() {
-    page::request_close_all();
+    browsers::request_close_all();
 }
 
 /// Makes SIGTERM quit the way Cmd+Q does, quit hooks and all, instead of through
@@ -191,7 +191,7 @@ pub fn quit_on_sigterm() {
 /// while Chromium shuts down behind it. Call on the UI thread, such as from the
 /// ready hook given to [`run_browser`].
 pub fn on_quit(hook: impl FnOnce() + 'static) {
-    page::add_quit_hook(Box::new(hook));
+    browsers::add_quit_hook(Box::new(hook));
 }
 
 /// Runs `hook` on the UI thread once the message loop has ended, before
@@ -214,7 +214,7 @@ thread_local! {
 /// Call on the UI thread.
 #[must_use]
 pub fn quit_elapsed_ms() -> Option<u64> {
-    page::quit_elapsed_ms()
+    browsers::quit_elapsed_ms()
 }
 
 /// Adds tandem's browser switches, then those from [`crate::switches::ENV`].
@@ -276,7 +276,7 @@ wrap_browser_process_handler! {
             if let Some(ready) = ready {
                 startup::ready_began();
                 let began = std::time::Instant::now();
-                ready(CefEngine::new());
+                ready();
                 startup::ready_done(began.elapsed());
             }
         }

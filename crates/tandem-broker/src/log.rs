@@ -3,7 +3,7 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
-use tandem_core::{Action, ActionId, ActionRecord, AgentId, TabId};
+use tandem_core::{ActionId, ActionRecord, AgentId, LogEntry, TabId};
 
 /// Append-only log of every action the broker accepted.
 ///
@@ -15,13 +15,13 @@ pub struct ActionLog {
 
 impl ActionLog {
     /// Appends an entry and returns its ID.
-    pub fn append(&self, agent: AgentId, tab: TabId, action: Action) -> ActionId {
+    pub fn append(&self, agent: AgentId, tab: TabId, entry: LogEntry) -> ActionId {
         let id = ActionId::new();
         let record = ActionRecord {
             id,
             agent,
             tab,
-            action,
+            entry,
             at: SystemTime::now(),
         };
         self.entries

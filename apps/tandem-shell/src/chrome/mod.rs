@@ -37,6 +37,8 @@ const FIRST_SPACE: &str = "Personal";
 thread_local! {
     /// Every browser window. Set once CEF is ready.
     static WINDOWS: RefCell<Option<Rc<BrowserWindows>>> = const { RefCell::new(None) };
+    /// Every tab's browser, across windows. Set with the windows.
+    static PAGES: RefCell<Option<Pages>> = const { RefCell::new(None) };
     /// The window whose tabs the session file saves: the first one, restored on launch.
     static SAVED: RefCell<Option<Rc<BrowserChrome>>> = const { RefCell::new(None) };
     /// The history writer every normal window shares, kept to flush it on quit.
@@ -77,6 +79,7 @@ pub(crate) fn open(
     }
 
     let pages: Pages = Rc::default();
+    PAGES.with(|p| *p.borrow_mut() = Some(Rc::clone(&pages)));
     let private: Rc<RefCell<Weak<PrivateSession>>> = Rc::default();
     let factory = Box::new(move |kind: WindowKind| -> Box<dyn ContentSource> {
         let private = match kind {
@@ -256,6 +259,27 @@ pub(crate) fn open_launch_urls(urls: Vec<String>) {
 /// The windows, if the chrome is up.
 pub(super) fn windows() -> Option<Rc<BrowserWindows>> {
     WINDOWS.with(|w| w.borrow().clone())
+}
+
+/// Opens an agent's tab under the broker's ID, in the agent group of the normal
+/// window the human used last, and returns its browser for the agent to drive.
+/// `None` if the chrome is not up or the page could not be made.
+pub(crate) fn open_agent_tab(
+    tab: TabId,
+    agent: &str,
+) -> Option<tandem_engine_cef::embed::BrowserHandle> {
+    if !windows()?.open_agent_tab(tab, agent, "about:blank") {
+        tracing::warn!(%tab, "no window could hold the agent tab");
+        return None;
+    }
+    let browser = PAGES.with(|p| {
+        let pages = p.borrow();
+        pages.as_ref()?.borrow().get(&tab).map(|page| page.handle())
+    });
+    if browser.is_none() {
+        tracing::warn!(%tab, "the agent tab has no page");
+    }
+    browser
 }
 
 /// Opens URLs from other apps as tabs in the normal window the human used last, or
