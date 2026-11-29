@@ -10,7 +10,7 @@ use tandem_engine::EngineError;
 
 use super::page::AgentPage;
 use super::snapshot::refs::Located;
-use super::snapshot::{self, RawFrame, RawPage, Read, diff};
+use super::snapshot::{self, Entry, RawFrame, RawPage, Read, diff};
 use crate::embed::devtools::DevTools;
 use crate::targets::FrameTarget;
 
@@ -147,7 +147,9 @@ impl AgentPage {
     /// The page as it is now.
     async fn read(&mut self) -> Result<Read, EngineError> {
         let raw = self.raw_page().await?;
-        Ok(snapshot::read(&raw, &mut self.refs))
+        let read = snapshot::read(&raw, &mut self.refs);
+        self.known.clone_from(&read.entries);
+        Ok(read)
     }
 
     /// A snapshot, as `options` asks. It becomes the baseline that later actions
@@ -187,8 +189,44 @@ impl AgentPage {
 
     /// Where a ref points now, for actions. A gone node fails with `StaleRef`, or
     /// moves to the one node with its role and name, with a note that says so.
+    ///
+    /// A node the last read saw, and still in its document, is used as it was. Only
+    /// a ref whose node went needs a fresh read.
     pub(crate) async fn locate(&mut self, node_ref: &NodeRef) -> Result<Located, EngineError> {
+        let known = self.known.iter().find(|e| e.node_ref == *node_ref).cloned();
+        if let Some(entry) = known
+            && self.connected(&entry).await
+        {
+            return Ok(entry.located(None));
+        }
         let read = self.read().await?;
         self.refs.locate(&read.entries, node_ref)
+    }
+
+    /// True when the entry's node is still in its frame's document.
+    async fn connected(&mut self, entry: &Entry) -> bool {
+        let Ok(devtools) = self.devtools().await else {
+            return false;
+        };
+        let frame = devtools.at(entry.session.clone());
+        let node = json!({ "backendNodeId": entry.backend });
+        let Ok(reply) = frame.call("DOM.resolveNode", node).await else {
+            return false;
+        };
+        let Some(object) = reply.pointer("/object/objectId").and_then(Value::as_str) else {
+            return false;
+        };
+        let check = json!({
+            "objectId": object,
+            "functionDeclaration": "function() { return this.isConnected; }",
+            "returnByValue": true,
+        });
+        let alive = frame
+            .call("Runtime.callFunctionOn", check)
+            .await
+            .is_ok_and(|r| r.pointer("/result/value") == Some(&Value::Bool(true)));
+        let release = json!({ "objectId": object });
+        let _ = frame.call("Runtime.releaseObject", release).await;
+        alive
     }
 }
