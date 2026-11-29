@@ -13,11 +13,11 @@ default = []
 # Embed Chromium. Without it the shell only logs that CEF is not built.
 cef = [
     "tandem-engine-cef/cef", "dep:tokio", "dep:url",
-    "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-engine-lite", "dep:tandem-session",
+    "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-session",
     "dep:tandem-ui-mac", "dep:tandem-settings", "dep:tandem-history", "dep:tandem-import", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
     "dep:block2", "dep:objc2-user-notifications", "dep:tandem-passkeys", "dep:tandem-memory",
-    # V8: the light engine runs page scripts, and agents get the code mode `execute` tool.
-    "tandem-engine-lite/v8", "tandem-mcp/code-mode",
+    # V8: agents get the code mode `execute` tool.
+    "tandem-mcp/code-mode",
 ]
 
 [[bin]]
@@ -38,7 +38,6 @@ tandem-engine-cef.workspace = true
 tandem-telemetry.workspace = true
 tandem-broker = { workspace = true, optional = true }
 tandem-mcp = { workspace = true, optional = true }
-tandem-engine-lite = { workspace = true, optional = true }
 tandem-session = { workspace = true, optional = true }
 tandem-memory = { workspace = true, optional = true }
 anyhow.workspace = true

@@ -18,16 +18,7 @@ pub const OPS: &[&str] = &[
     "typeText",
     "requestHuman",
     "handBack",
-    "escalate",
 ];
-
-/// Options for `openTab`.
-#[derive(Debug, Default, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OpenTabOptions {
-    #[serde(default)]
-    engine: Option<EngineKind>,
-}
 
 /// Reads argument `i` of `op` as a `T`.
 fn arg<T: DeserializeOwned>(op: &str, args: &[Value], i: usize, what: &str) -> Result<T, String> {
@@ -48,12 +39,7 @@ pub async fn dispatch(
     let err = |e: tandem_broker::BrokerError| format!("{op}: {e}");
     match op {
         "openTab" => {
-            let options = match args.first() {
-                None | Some(Value::Null) => OpenTabOptions::default(),
-                Some(_) => arg::<OpenTabOptions>(op, args, 0, "options")?,
-            };
-            let engine = options.engine.unwrap_or(EngineKind::Lite);
-            let tab = broker.open_tab(agent, engine).await.map_err(err)?;
+            let tab = broker.open_tab(agent, EngineKind::Cef).await.map_err(err)?;
             Ok(json!(tab))
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
@@ -65,16 +51,16 @@ pub async fn dispatch(
         }
         "snapshot" => Ok(json!(broker.snapshot(agent, tab()?).await.map_err(err)?)),
         "click" => {
-            let engine = broker.click(agent, tab()?, node()?).await.map_err(err)?;
-            Ok(json!(engine))
+            broker.click(agent, tab()?, node()?).await.map_err(err)?;
+            Ok(Value::Null)
         }
         "typeText" => {
             let text = arg::<String>(op, args, 2, "text")?;
-            let engine = broker
+            broker
                 .type_text(agent, tab()?, node()?, text)
                 .await
                 .map_err(err)?;
-            Ok(json!(engine))
+            Ok(Value::Null)
         }
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
@@ -85,13 +71,6 @@ pub async fn dispatch(
             broker.agent_hand_back(agent, tab()?).map_err(err)?;
             Ok(Value::Null)
         }
-        "escalate" => {
-            broker
-                .escalate(agent, tab()?, EngineKind::Cef)
-                .await
-                .map_err(err)?;
-            Ok(json!(EngineKind::Cef))
-        }
         other => Err(format!("unknown op `{other}`")),
     }
 }
@@ -100,12 +79,11 @@ pub async fn dispatch(
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use tandem_engine_lite::LiteEngine;
+    use tandem_engine::fake::FakeEngine;
     use tandem_session::SessionStore;
 
     fn broker() -> Broker {
-        let sessions = Arc::new(SessionStore::new());
-        Broker::new(Arc::clone(&sessions)).with_backend(Arc::new(LiteEngine::new(sessions)))
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new()))
     }
 
     #[test]
@@ -129,7 +107,7 @@ mod tests {
         let broker = broker();
         let agent = AgentId::new();
         let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
-        let url = json!("data:text/html,<h1>Hi</h1><button>Go</button>");
+        let url = json!("https://example.com/");
         dispatch(&broker, agent, "navigate", &[tab.clone(), url])
             .await
             .unwrap();
@@ -155,10 +133,6 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.starts_with("navigate: bad "), "{err}");
-        let err = dispatch(&broker, agent, "openTab", &[json!({ "engin": "cef" })])
-            .await
-            .unwrap_err();
-        assert!(err.contains("bad options"), "{err}");
         let err = dispatch(&broker, agent, "nope", &[]).await.unwrap_err();
         assert_eq!(err, "unknown op `nope`");
     }

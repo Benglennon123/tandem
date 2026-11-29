@@ -37,11 +37,6 @@ pub enum Action {
     },
     /// The agent took control back after asking for the human.
     HandBack,
-    /// Move the tab to another engine. Reloads the tab's last URL there.
-    Escalate {
-        /// Engine the tab moved to.
-        to: crate::EngineKind,
-    },
 }
 
 /// One line in an agent's action log.

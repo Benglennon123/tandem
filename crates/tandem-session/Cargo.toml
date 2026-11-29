@@ -1,6 +1,6 @@
 [package]
 name = "tandem-session"
-description = "Cookie and storage store shared by the light engine and the CEF profile."
+description = "Cookie and storage store for each session, kept outside the engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

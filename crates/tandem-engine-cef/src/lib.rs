@@ -224,11 +224,10 @@ mod tests {
     // Holds for the stub, and for the `cef` build before the runtime has started.
     #[tokio::test]
     async fn open_page_without_runtime_is_unsupported() {
-        let err = CefEngine::new()
-            .open_page(SessionId::default())
-            .await
-            .err()
-            .map(|e| e.should_escalate());
-        assert_eq!(err, Some(true));
+        let err = CefEngine::new().open_page(SessionId::default()).await.err();
+        assert!(
+            matches!(err, Some(EngineError::Unsupported { .. })),
+            "{err:?}"
+        );
     }
 }

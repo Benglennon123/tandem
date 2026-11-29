@@ -19,14 +19,6 @@ pub struct TabArgs {
     pub tab: TabId,
 }
 
-/// Arguments for `open_tab`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct OpenTabArgs {
-    /// Engine to open the tab in. Defaults to the light engine.
-    #[serde(default)]
-    pub engine: Option<EngineKind>,
-}
-
 /// Arguments for `navigate`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct NavigateArgs {
@@ -85,9 +77,9 @@ fn to_mcp(e: BrokerError) -> McpError {
         BrokerError::UnknownTab(_) | BrokerError::NotOwner { .. } | BrokerError::NoBackend(_) => {
             McpError::invalid_params(e.to_string(), data)
         }
-        BrokerError::Paused { .. }
-        | BrokerError::CannotEscalate { .. }
-        | BrokerError::Engine(_) => McpError::internal_error(e.to_string(), data),
+        BrokerError::Paused { .. } | BrokerError::Engine(_) => {
+            McpError::internal_error(e.to_string(), data)
+        }
     }
 }
 
@@ -127,23 +119,18 @@ impl TandemServer {
     }
 
     #[tool(description = "Open a new tab in your workspace. Returns its tab ID.")]
-    async fn open_tab(
-        &self,
-        Parameters(args): Parameters<OpenTabArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let engine = args.engine.unwrap_or(EngineKind::Lite);
+    async fn open_tab(&self) -> Result<CallToolResult, McpError> {
         let tab = self
             .broker
-            .open_tab(self.agent, engine)
+            .open_tab(self.agent, EngineKind::Cef)
             .await
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "tab": tab }))
     }
 
     #[tool(
-        description = "List the tabs in your workspace. Each tab has its ID, engine \
-                       (`lite` is headless, `cef` is a visible Chromium tab), its last URL, and \
-                       `control`. You may act on a tab only when `control.state` is `agent`. \
+        description = "List the tabs in your workspace. Each tab has its ID, engine, its \
+                       last URL, and `control`. You may act on a tab only when `control.state` is `agent`. \
                        `awaiting_human` means you asked for help and are waiting. `human` means \
                        the human took over and you must wait for them to hand back."
     )]
@@ -151,10 +138,7 @@ impl TandemServer {
         json_result(&self.broker.tabs(self.agent))
     }
 
-    #[tool(
-        description = "Load a URL in a tab. If the light engine cannot load it, call \
-                       `escalate` and the tab reloads this URL in a visible Chromium tab."
-    )]
+    #[tool(description = "Load a URL in a tab and wait for it.")]
     async fn navigate(
         &self,
         Parameters(args): Parameters<NavigateArgs>,
@@ -200,39 +184,33 @@ impl TandemServer {
     }
 
     #[tool(
-        description = "Click a node in a tab, by the `node_ref` from `snapshot`. If the light \
-                       engine cannot click, the tab moves to a visible Chromium tab (same tab \
-                       ID and cookies, the page reloads) and the click is retried once there. \
-                       Returns the engine that performed it. Fails while the tab is paused \
-                       for the human."
+        description = "Click a node in a tab, by the `node_ref` from `snapshot`. Fails while \
+                       the tab is paused for the human."
     )]
     async fn click(
         &self,
         Parameters(args): Parameters<ClickArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let engine = self
-            .broker
+        self.broker
             .click(self.agent, args.tab, args.node_ref)
             .await
             .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": engine }))
+        json_result(&serde_json::json!({ "ok": true }))
     }
 
     #[tool(
         description = "Type text into a node in a tab, by the `node_ref` from `snapshot`. \
-                       Escalates and retries once like `click`. Returns the engine that \
-                       performed it. Fails while the tab is paused for the human."
+                       Fails while the tab is paused for the human."
     )]
     async fn type_text(
         &self,
         Parameters(args): Parameters<TypeTextArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let engine = self
-            .broker
+        self.broker
             .type_text(self.agent, args.tab, args.node_ref, args.text)
             .await
             .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": engine }))
+        json_result(&serde_json::json!({ "ok": true }))
     }
 
     #[tool(
@@ -249,24 +227,6 @@ impl TandemServer {
             .agent_hand_back(self.agent, args.tab)
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "ok": true }))
-    }
-
-    #[tool(
-        description = "Move a tab from the light engine to a visible Chromium tab. Keeps the \
-                       tab ID and cookies and reloads the last URL. In-page state such as \
-                       unsaved form input is lost. Use it when a page does not work in the \
-                       light engine. `click` and `type_text` do this on their own. Does \
-                       nothing if the tab is already in Chromium."
-    )]
-    async fn escalate(
-        &self,
-        Parameters(args): Parameters<TabArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        self.broker
-            .escalate(self.agent, args.tab, EngineKind::Cef)
-            .await
-            .map_err(to_mcp)?;
-        json_result(&serde_json::json!({ "ok": true, "engine": EngineKind::Cef }))
     }
 }
 
@@ -371,9 +331,8 @@ macro_rules! code_mode_hint {
 /// What the server tells agents. Builds with `execute` mention it.
 const INSTRUCTIONS: &str = concat!(
     "tandem is a browser shared with a human. Open a tab, navigate, read the \
-     accessibility tree with snapshot, then click and type_text by node_ref. Pages \
-     the light engine cannot handle move to a visible Chromium tab on their own, or \
-     call escalate. Call request_human when blocked by a login, CAPTCHA or 2FA, and \
+     accessibility tree with snapshot, then click and type_text by node_ref. Call \
+     request_human when blocked by a login, CAPTCHA or 2FA, and \
      hand_back once the human is done. Check list_tabs for who has control.",
     code_mode_hint!(),
 );
