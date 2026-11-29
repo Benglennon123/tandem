@@ -162,6 +162,7 @@ Use two weights at most in one view. Use sentence case everywhere. Group headers
 | `ease-in` | 0.3, 0.0, 0.8, 0.15 | Leaving: the sidebar hiding or collapsing, the traffic lights with it |
 - The only looping animation is the working dot. It breathes slowly; it does not blink.
 - Respect Reduce Motion. Replace movement with a short fade, and stop the breathing.
+- Page fullscreen grows the page out of its sheet as the window grows to the screen, over `layout` (380 ms) with `ease-out`. Leaving shrinks it back over `layout` (240 ms) with `ease-in`. It never slides to a new Space. Inside a native fullscreen window, and with Reduce Motion, it dips out and back in over `fast` twice.
 
 ## Tabs in the sidebar
 
@@ -319,11 +320,12 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `settings-nav` | 176 pt | The width of the list of panes on the left |
 | `settings-row` | 32 pt | The height of one row in that list |
 | `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
+| `settings-gear` | 28 pt target, 13 pt symbol, medium | The gear in the sidebar's bottom bar. The toolbar's button size, so it reads as the way in |
 
 - The page sits on `sheet`, like any page. "Settings" heads the list and the pane's title sits level with it, both `heading` in `ink`. The line under the title is `body` in `ink-2`.
 - List rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
 - "Done" is a quiet button in `ink-2` at the top right, its words on the body's right edge, `welcome-button` high. Escape does the same. Never the accent.
-- The sidebar's bottom bar has a gear at its left in `ink-2`, like the "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
+- The sidebar's bottom bar has a gear at its left, `settings-gear` in `ink`, so it is found at a glance. It is the one way into settings with the mouse, so it outranks the `ink-2` "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
 

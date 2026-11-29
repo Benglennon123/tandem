@@ -6,9 +6,15 @@ What works for audio and video in the CEF tabs, what does not, and why.
 
 A page that calls the HTML fullscreen API, such as YouTube's fullscreen button, reaches the app through CEF's `DisplayHandler::on_fullscreen_mode_change`. The embed reports it as `PageEvent::Fullscreen`.
 
-The chrome then moves the tab's view off its page sheet and over the whole window, above the sidebar and toolbar, and puts the window in native fullscreen. When the page leaves fullscreen, for example on Esc, the view goes back on its sheet. The window leaves native fullscreen only if tandem put it there.
+The chrome then moves the tab's view off its page sheet and over the whole window, above the sidebar and toolbar. It does not use native fullscreen, whose move to a new Space slides the whole screen sideways. See [ADR 0032](adr/0032-page-fullscreen-stays-on-its-space.md).
 
-If you leave native fullscreen from the window, or switch tabs, the chrome asks the page to leave fullscreen too, through `BrowserHost::exit_fullscreen`.
+- A window that is not fullscreen turns borderless and grows to cover its screen, on the Space it is on. The page grows with it, out of its sheet. The Dock hides, and the menu bar hides until the pointer reaches the top.
+- A window already in native fullscreen keeps its frame. The page fades out of its sheet and back in over the window.
+- With Reduce Motion on, nothing moves. The window or the page fades out and back in.
+
+When the page leaves fullscreen, for example on Esc, the same runs backwards and the view goes back on its sheet. The window gets back its frame, title bar and traffic lights. The frame you see while it covers the screen is never saved as yours. The timing is `model::fullscreen::motion`.
+
+If you leave native fullscreen from the window while a page is fullscreen in it, or switch tabs, the chrome asks the page to leave fullscreen too, through `BrowserHost::exit_fullscreen`.
 
 ## Playing audio indicator
 

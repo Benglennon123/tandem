@@ -79,7 +79,10 @@ define_class!(
 
         #[unsafe(method(windowWillClose:))]
         fn window_will_close(&self, _notification: &NSNotification) {
-            self.with_state(|s| s.request(super::super::windows::WindowRequest::Closed));
+            self.with_state(|s| {
+                s.window_closing();
+                s.request(super::super::windows::WindowRequest::Closed);
+            });
             self.flush_requests();
             let quit = self.with_state(|s| s.quit_on_close).unwrap_or(false);
             if quit {
@@ -144,7 +147,7 @@ impl ChromeController {
             find,
             glance,
             downloads,
-            fullscreen: None,
+            fullscreen: fullscreen::Fullscreen::new(&this),
             lights: lights::Lights::default(),
             sidebar_shown: true,
             idle: crate::model::IdleTabs::default(),
