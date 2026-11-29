@@ -18,7 +18,7 @@ pub mod snapshot;
 pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};
-pub use control::{Control, EngineKind, HumanTab};
+pub use control::{Control, HumanTab};
 pub use dialog::{DialogAnswer, DialogKind, OpenDialog};
 pub use ids::{ActionId, AgentId, SessionId, TabId};
 pub use live::LiveCount;

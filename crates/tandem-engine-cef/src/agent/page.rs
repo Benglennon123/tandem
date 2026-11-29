@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tandem_core::wait::{WAIT_POLL, WaitFor};
 use tandem_core::{
-    Action, ActionResult, DialogAnswer, EngineKind, Screenshot, ScreenshotOptions, Snapshot,
-    SnapshotMode, SnapshotOptions,
+    Action, ActionResult, DialogAnswer, Screenshot, ScreenshotOptions, Snapshot, SnapshotMode,
+    SnapshotOptions,
 };
 use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
@@ -29,7 +29,6 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn unsupported(what: &str) -> EngineError {
     EngineError::Unsupported {
-        engine: EngineKind::Cef,
         what: what.to_owned(),
     }
 }
@@ -249,7 +248,7 @@ impl AgentPage {
             .call("Page.getNavigationHistory", Value::Null)
             .await?;
         let (url, title) = navigation::current_entry(&history);
-        Ok(ActionResult::at(EngineKind::Cef, url, title))
+        Ok(ActionResult::at(url, title))
     }
 }
 

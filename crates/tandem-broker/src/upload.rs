@@ -205,7 +205,7 @@ mod tests {
     async fn the_broker_hands_the_page_only_resolved_allowed_files() -> std::io::Result<()> {
         use std::sync::Arc;
 
-        use tandem_core::{Action, AgentId, EngineKind};
+        use tandem_core::{Action, AgentId};
 
         use crate::test_engine::Recorder;
         use crate::{Broker, BrokerError};
@@ -213,14 +213,11 @@ mod tests {
         let d = dirs()?;
         let engine = Recorder::default();
         let calls = engine.calls();
-        let b = Broker::new(Arc::default())
+        let b = Broker::new()
             .with_backend(Arc::new(engine))
             .with_uploads(UploadPolicy::new([d.allowed.clone()]));
         let agent = AgentId::new();
-        let tab = b
-            .open_tab(agent, EngineKind::Cef)
-            .await
-            .map_err(std::io::Error::other)?;
+        let tab = b.open_tab(agent).await.map_err(std::io::Error::other)?;
         let upload = |path: PathBuf| Action::Upload {
             target: "e1".into(),
             paths: vec![path],

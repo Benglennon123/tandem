@@ -31,7 +31,7 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
     match e {
         BrokerError::UnknownTab(_)
         | BrokerError::NotOwner { .. }
-        | BrokerError::NoBackend(_)
+        | BrokerError::NoBackend
         | BrokerError::UnknownDownload(_)
         | BrokerError::NotText { .. }
         | BrokerError::Upload(_)
@@ -189,7 +189,6 @@ fn instructions(recipes: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tandem_session::SessionStore;
 
     fn names(server: &TandemServer) -> Vec<String> {
         let mut names: Vec<_> = server
@@ -204,7 +203,7 @@ mod tests {
 
     #[test]
     fn agents_get_execute_and_screenshot() {
-        let broker = Arc::new(Broker::new(Arc::new(SessionStore::new())));
+        let broker = Arc::new(Broker::new());
         let want: &[&str] = if cfg!(feature = "code-mode") {
             &["execute", "screenshot"]
         } else {
