@@ -132,15 +132,14 @@ mod tests {
 
     use std::sync::Arc;
 
-    use tandem_core::{Action, EngineKind, SnapshotOptions};
-    use tandem_session::SessionStore;
+    use tandem_core::{Action, SnapshotOptions};
     use url::Url;
 
     use super::*;
     use crate::test_engine::Recorder;
 
     fn broker() -> Broker {
-        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
+        Broker::new().with_backend(Arc::new(Recorder::default()))
     }
 
     fn page(path: &str) -> Action {
@@ -169,7 +168,7 @@ mod tests {
     async fn human_takeover_pauses_the_agent_until_the_human_hands_back() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         b.act(agent, tab, page("one")).await.unwrap();
         assert!(
             b.snapshot(agent, tab, SnapshotOptions::default())
@@ -218,7 +217,7 @@ mod tests {
     async fn human_input_during_a_handoff_becomes_a_takeover() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         b.human_takeover(tab).unwrap();
@@ -249,8 +248,8 @@ mod tests {
     async fn takeover_leaves_other_agents_tabs_alone() {
         let b = broker();
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let taken = b.open_tab(alice, EngineKind::Cef).await.unwrap();
-        let free = b.open_tab(bob, EngineKind::Cef).await.unwrap();
+        let taken = b.open_tab(alice).await.unwrap();
+        let free = b.open_tab(bob).await.unwrap();
 
         b.human_takeover(taken).unwrap();
         assert!(is_paused(
@@ -274,7 +273,7 @@ mod tests {
         });
         let b = broker().with_control_hook(hook);
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         b.request_human(agent, tab, "2FA code").unwrap();
         b.agent_hand_back(agent, tab).unwrap();
         b.human_takeover(tab).unwrap();

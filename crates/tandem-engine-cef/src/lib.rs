@@ -19,9 +19,6 @@
 //!   app draws over the tab, and `notify` carries web notifications out of the page.
 //! - [`private::PrivateContext`] is the in-memory request context private windows share.
 //! - [`profile::ProfileContext`] is the on-disk request context of one named profile.
-//!
-//! Not done yet: most agent actions, snapshots, and pointing CEF's cookie manager at
-//! the shared `tandem-session` store.
 
 // cef-rs is a thin FFI binding. Its wrapper macros and the macOS `NSApplication`
 // subclass that CEF requires both expand to `unsafe` code. Only the `cef` build needs it.
@@ -42,6 +39,8 @@ pub(crate) mod favicon;
 pub(crate) mod file_name;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
+#[cfg(any(test, feature = "cef"))]
+pub(crate) mod languages;
 pub mod live;
 pub(crate) mod load_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]

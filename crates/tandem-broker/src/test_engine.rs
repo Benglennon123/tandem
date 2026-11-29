@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use serde_json::Value;
 use tandem_core::{
-    Action, ActionResult, EngineKind, Evaluate, HumanTab, PointMap, Screenshot, ScreenshotOptions,
-    Snapshot, SnapshotOptions,
+    Action, ActionResult, Evaluate, HumanTab, PointMap, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotOptions,
 };
 use tandem_engine::{
     Attention, DownloadNews, EngineBackend, EngineError, NewPage, OpenPage, Page, PageOwner,
@@ -106,10 +106,6 @@ fn push(calls: &Calls, call: String) {
 
 #[async_trait]
 impl EngineBackend for Recorder {
-    fn kind(&self) -> EngineKind {
-        EngineKind::Cef
-    }
-
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
         push(&self.calls, format!("open {}", request.owner.agent));
         if let Some(reason) = &self.prompt_on_open {
@@ -169,7 +165,7 @@ impl Page for RecordedPage {
             other => other.name().to_owned(),
         };
         push(&self.calls, call);
-        Ok(ActionResult::at(EngineKind::Cef, self.url.clone(), ""))
+        Ok(ActionResult::at(self.url.clone(), ""))
     }
 
     async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {

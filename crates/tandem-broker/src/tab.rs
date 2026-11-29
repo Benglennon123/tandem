@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 use tandem_core::action::Download;
-use tandem_core::{AgentId, Control, EngineKind, TabId};
+use tandem_core::{AgentId, Control, TabId};
 use url::Url;
 
 use crate::BrokerError;
@@ -13,7 +13,6 @@ use crate::BrokerError;
 #[derive(Debug, Clone)]
 pub(crate) struct TabEntry {
     pub(crate) owner: AgentId,
-    pub(crate) engine: EngineKind,
     pub(crate) control: Control,
     /// Last URL the tab loaded or was asked to load.
     pub(crate) url: Option<Url>,
@@ -34,10 +33,9 @@ pub(crate) struct TabEntry {
 }
 
 impl TabEntry {
-    pub(crate) fn new(owner: AgentId, engine: EngineKind) -> Self {
+    pub(crate) fn new(owner: AgentId) -> Self {
         Self {
             owner,
-            engine,
             control: Control::Agent,
             url: None,
             page_holds: 0,
@@ -73,7 +71,6 @@ impl TabEntry {
         TabInfo {
             id,
             owner: self.owner,
-            engine: self.engine,
             control: self.control.clone(),
             url: self.url.clone(),
             opener: self.opener,
@@ -89,8 +86,6 @@ pub struct TabInfo {
     pub id: TabId,
     /// Owning agent.
     pub owner: AgentId,
-    /// Engine the tab runs in.
-    pub engine: EngineKind,
     /// Who has control. The agent may act only when this is `agent`.
     pub control: Control,
     /// Last URL the tab loaded or was asked to load, if any.

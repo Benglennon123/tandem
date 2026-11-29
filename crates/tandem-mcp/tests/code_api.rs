@@ -131,7 +131,7 @@ async fn a_request_for_the_human_pauses_the_tab_until_hand_back() {
     let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
     let click = [tab.clone(), json!("e3"), json!({ "count": 2 })];
     let result = dispatch(&broker, agent, "click", &click).await.unwrap();
-    assert_eq!(result["engine"], "cef", "{result}");
+    assert_eq!(result["title"], "Page", "{result}");
     assert!(matches!(
         &actions.lock().unwrap()[0],
         Action::Click { target, count: 2, .. } if target.as_str() == "e3"

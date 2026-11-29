@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use tandem_core::{AgentId, EngineKind, HumanTab, LogEntry, TabId};
+use tandem_core::{AgentId, HumanTab, LogEntry, TabId};
 use tandem_engine::OpenPage;
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -18,7 +18,7 @@ use crate::{Broker, BrokerError, PageHandle, control};
 impl Broker {
     /// The human's tabs an agent may take: in normal windows, held by no agent.
     pub async fn human_tabs(&self) -> Vec<HumanTab> {
-        let Some(backend) = self.backends.get(&EngineKind::Cef) else {
+        let Some(backend) = self.backend.as_ref() else {
             return Vec::new();
         };
         let mut tabs = backend.human_tabs().await;
@@ -35,23 +35,19 @@ impl Broker {
     /// [`BrokerError::NotOwner`] if another agent holds it, [`BrokerError::NoBackend`],
     /// or an engine error if the tab is not one of the human's.
     pub async fn take_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
-        let backend = self
-            .backends
-            .get(&EngineKind::Cef)
-            .ok_or(BrokerError::NoBackend(EngineKind::Cef))?;
+        let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
         {
             let mut state = self.state();
             if let Some(entry) = state.tabs.get(&tab) {
                 return entry.check_owner(agent, tab);
             }
             // Register the tab first, so a prompt the page raises at once finds it.
-            let mut entry = TabEntry::new(agent, EngineKind::Cef);
+            let mut entry = TabEntry::new(agent);
             entry.taken = true;
             state.tabs.insert(tab, entry);
         }
         let request = OpenPage {
             tab,
-            session: self.default_session,
             owner: self.page_owner(agent, tab),
         };
         let page = match backend.take_page(request).await {
@@ -144,7 +140,7 @@ mod tests {
             let seen = Arc::clone(&seen);
             move |tab, control| seen.lock().unwrap().push((tab, control))
         });
-        let broker = Broker::new(Arc::default())
+        let broker = Broker::new()
             .with_backend(Arc::new(recorder.clone()))
             .with_control_hook(hook);
         (broker, recorder, seen)
@@ -221,7 +217,7 @@ mod tests {
     async fn a_tab_the_agent_opened_is_closed_not_released() {
         let (b, _, _) = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         assert!(matches!(
             b.release_tab(agent, tab),
             Err(BrokerError::NotTaken(t)) if t == tab
@@ -242,7 +238,7 @@ mod tests {
         let (agent, taken) = (AgentId::new(), TabId::new());
         recorder.set_human_tabs(&[taken]);
         b.take_tab(agent, taken).await.unwrap();
-        let opened = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let opened = b.open_tab(agent).await.unwrap();
         b.agent_gone(agent);
         let left: Vec<TabId> = b.tabs(agent).iter().map(|t| t.id).collect();
         assert_eq!(left, vec![opened]);

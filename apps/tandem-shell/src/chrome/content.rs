@@ -19,7 +19,6 @@ use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
 use tandem_engine_cef::private::PrivateContext;
-use tandem_session::SessionStore as Cookies;
 use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
@@ -36,28 +35,20 @@ pub(super) type Pages = Rc<RefCell<HashMap<TabId, EmbeddedBrowser>>>;
 /// The private browsing session every open private window shares.
 ///
 /// Dropped when the last private window closes. That releases the in-memory request
-/// context, so Chromium forgets its cookies and cache, and ends the tandem session.
+/// context, so Chromium forgets its cookies and cache.
 pub(super) struct PrivateSession {
     context: PrivateContext,
-    session: SessionId,
-    cookies: Arc<Cookies>,
 }
 
 impl PrivateSession {
     /// The live private session, or a new one if no private window is open.
-    pub(super) fn shared(
-        slot: &RefCell<Weak<PrivateSession>>,
-        cookies: &Arc<Cookies>,
-    ) -> Option<Rc<Self>> {
+    pub(super) fn shared(slot: &RefCell<Weak<PrivateSession>>) -> Option<Rc<Self>> {
         if let Some(live) = slot.borrow().upgrade() {
             return Some(live);
         }
         let context = PrivateContext::new()?;
-        let session = Rc::new(Self {
-            context,
-            session: cookies.open_private(),
-            cookies: Arc::clone(cookies),
-        });
+        let session = Rc::new(Self { context });
+        tracing::info!("private browsing started");
         *slot.borrow_mut() = Rc::downgrade(&session);
         Some(session)
     }
@@ -65,8 +56,7 @@ impl PrivateSession {
 
 impl Drop for PrivateSession {
     fn drop(&mut self) {
-        self.cookies.close_private(self.session);
-        tracing::info!(session = %self.session, "private browsing ended");
+        tracing::info!("private browsing ended");
     }
 }
 
