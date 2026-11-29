@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 
 use super::capture::{self, Area, Region};
 use super::page::AgentPage;
-use super::pointer::geometry::{Point, Rect};
+use super::pointer::geometry::{Point, Rect, shift};
 use super::pointer::{mouse, reply};
 use crate::embed::BrowserHandle;
 use crate::embed::devtools::{DevTools, Event};
@@ -172,11 +172,12 @@ impl AgentPage {
     /// A node's border box, in viewport CSS pixels.
     async fn node_box(&mut self, node_ref: &NodeRef) -> Result<Rect, EngineError> {
         let located = self.locate(node_ref).await?;
-        let devtools = self.devtools().await?;
+        let devtools = self.frame_devtools(&located).await?;
+        let offset = self.frame_offset(located.session.as_deref()).await?;
         let node = json!({ "backendNodeId": located.backend });
         let model = devtools.call("DOM.getBoxModel", node).await?;
         reply::border_quad(&model)
-            .and_then(|quad| Rect::from_quad(&quad))
+            .and_then(|quad| Rect::from_quad(&shift(&quad, offset)))
             .ok_or_else(|| script(format!("{node_ref} has no box on the page")))
     }
 }

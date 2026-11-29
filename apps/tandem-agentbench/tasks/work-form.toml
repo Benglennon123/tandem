@@ -8,3 +8,12 @@ source = "WorkArena"
 [check]
 kind = "server"
 expect = { forms = { incident = { caller_id = "u-dwhitfield", category = "network", subcategory = "vpn", impact = "2", urgency = "1", priority = "2 - High", group = "Network", short_description = "VPN drops every 10 minutes", work_notes = { "$contains" = "3.2 client update" } } } }
+
+# New inputs for the replay run of `--replay`. Diana Whitfield sits next to the
+# original caller in the user lookup, so a recipe that ignores its input picks wrong.
+[replay]
+goal = """Log an incident for the caller Diana Whitfield. Category Database, subcategory Backup, impact 1 - High, urgency 2 - Medium, assignment group Database, short description "Nightly backup job failed", and a work note saying it failed after the storage migration."""
+
+[replay.check]
+kind = "server"
+expect = { forms = { incident = { caller_id = "u-diwhitfield", category = "database", subcategory = "backup", impact = "1", urgency = "2", priority = "2 - High", group = "Database", short_description = "Nightly backup job failed", work_notes = { "$contains" = "storage migration" } } } }

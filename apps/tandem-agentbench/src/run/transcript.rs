@@ -2,13 +2,16 @@
 //!
 //! The driver prints one JSON object per line. Assistant messages carry `tool_use`
 //! blocks, user messages carry their `tool_result` blocks, and the last line is the
-//! `result` with token usage, turns and the final text. [`Transcript::push`] takes the
-//! lines one by one, so the runner can react while the agent works.
+//! `result` with token usage, turns and the final text. Each assistant message also
+//! carries its own call's usage, which gives the tokens per turn. [`Transcript::push`]
+//! takes the lines one by one, so the runner can react while the agent works.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 use serde_json::Value;
+
+use super::usage::{Turn, Usage};
 
 /// One tool call and what it returned.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -19,6 +22,8 @@ pub struct ToolCall {
     pub result_bytes: usize,
     /// The error's kind, if the tool failed.
     pub error: Option<String>,
+    /// Images the tool returned, such as screenshots.
+    pub images: u32,
 }
 
 /// Everything the runner keeps from one driver run.
@@ -26,6 +31,15 @@ pub struct ToolCall {
 pub struct Transcript {
     /// The model the driver reported.
     pub model: Option<String>,
+    /// How many tools the driver offered the model, from its init message.
+    pub tool_count: usize,
+    /// Each model call, in order.
+    pub turn_usage: Vec<Turn>,
+    /// The main model's usage over the run, from the final result. Exact, where a
+    /// turn's output may not be.
+    pub usage: Usage,
+    /// Tokens the driver spent on other models, such as a small model for titles.
+    pub side_tokens: u64,
     /// The tool calls, in order. A call with no result yet has `result_bytes` 0.
     pub calls: Vec<ToolCall>,
     /// The agent's final text.
@@ -48,6 +62,9 @@ pub struct Transcript {
     pub messages: usize,
     #[serde(skip)]
     pending: BTreeMap<String, usize>,
+    /// Tool result bytes and images since the last turn, for the next one.
+    #[serde(skip)]
+    unread: (usize, u32),
 }
 
 impl Transcript {
@@ -70,8 +87,13 @@ impl Transcript {
         match kind {
             Some("system") if event.get("subtype").and_then(Value::as_str) == Some("init") => {
                 self.model = text(event, "model");
+                self.tool_count = event
+                    .get("tools")
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
             }
             Some("assistant") => {
+                self.push_turn(event);
                 for block in content(event) {
                     if block.get("type").and_then(Value::as_str) != Some("tool_use") {
                         continue;
@@ -84,6 +106,7 @@ impl Transcript {
                         name: name.clone(),
                         result_bytes: 0,
                         error: None,
+                        images: 0,
                     });
                     started.push(name);
                 }
@@ -99,10 +122,14 @@ impl Transcript {
                         continue;
                     };
                     let body = result_text(block.get("content"));
+                    let images = result_images(block.get("content"));
                     let failed = block.get("is_error").and_then(Value::as_bool) == Some(true);
+                    self.unread.0 += body.len();
+                    self.unread.1 += images;
                     if let Some(call) = self.calls.get_mut(index) {
                         call.result_bytes = body.len();
                         call.error = failed.then(|| error_kind(&body));
+                        call.images = images;
                     }
                 }
             }
@@ -116,20 +143,68 @@ impl Transcript {
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0);
                 if let Some(usage) = event.get("usage") {
-                    self.tokens_in = [
-                        "input_tokens",
-                        "cache_creation_input_tokens",
-                        "cache_read_input_tokens",
-                    ]
-                    .iter()
-                    .map(|key| number(usage, key))
-                    .sum();
-                    self.tokens_out = number(usage, "output_tokens");
+                    self.usage = Usage::from_json(usage);
+                    self.tokens_in = self.usage.input();
+                    self.tokens_out = self.usage.output;
                 }
+                self.side_tokens = self.side_tokens(event);
             }
             _ => {}
         }
         started
+    }
+
+    /// Records the usage of the call an assistant message came from. One call can
+    /// come as several messages with the same ID, one per content block, each with the
+    /// call's usage. They count once.
+    fn push_turn(&mut self, event: &Value) {
+        let Some(usage) = event.pointer("/message/usage") else {
+            return;
+        };
+        let usage = Usage::from_json(usage);
+        let id = event
+            .pointer("/message/id")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(last) = self.turn_usage.last_mut()
+            && id.is_some()
+            && last.id == id
+        {
+            last.usage = usage;
+            return;
+        }
+        let (result_bytes, images) = std::mem::take(&mut self.unread);
+        self.turn_usage.push(Turn {
+            usage,
+            result_bytes,
+            images,
+            id,
+        });
+    }
+
+    /// Tokens of every model in the result's `modelUsage` but the main one.
+    fn side_tokens(&self, event: &Value) -> u64 {
+        let Some(models) = event.get("modelUsage").and_then(Value::as_object) else {
+            return 0;
+        };
+        models
+            .iter()
+            .filter(|(id, _)| Some(id.as_str()) != self.model.as_deref())
+            .flat_map(|(_, u)| {
+                [
+                    "inputTokens",
+                    "outputTokens",
+                    "cacheReadInputTokens",
+                    "cacheCreationInputTokens",
+                ]
+                .map(|key| number(u, key))
+            })
+            .sum()
+    }
+
+    /// Images among every tool result, such as screenshots.
+    pub fn screenshots(&self) -> u32 {
+        self.calls.iter().map(|c| c.images).sum()
     }
 
     /// Whether the driver sent its final `result`.
@@ -192,6 +267,17 @@ fn result_text(content: Option<&Value>) -> String {
             .collect::<Vec<_>>()
             .join("\n"),
         _ => String::new(),
+    }
+}
+
+/// How many image blocks a tool result holds.
+fn result_images(content: Option<&Value>) -> u32 {
+    match content {
+        Some(Value::Array(blocks)) => blocks
+            .iter()
+            .filter(|b| b.get("type").and_then(Value::as_str) == Some("image"))
+            .count() as u32,
+        _ => 0,
     }
 }
 
@@ -277,6 +363,62 @@ mod tests {
         assert_eq!(t.final_text.as_deref(), Some("answer: 42"));
         assert_eq!((t.tokens_in, t.tokens_out, t.turns), (1110, 7, 3));
         assert_eq!(t.stop.as_deref(), Some("success"));
+    }
+
+    /// A real run: Playwright MCP opens a page, snapshots it and takes a screenshot,
+    /// on Opus 5.5. Long text and the image data are cut short.
+    const PLAYWRIGHT_SCREENSHOT: &str = include_str!("testdata/playwright-screenshot.jsonl");
+
+    #[test]
+    fn reads_per_turn_usage_from_a_recorded_stream() {
+        let mut t = Transcript::default();
+        for line in PLAYWRIGHT_SCREENSHOT.lines() {
+            t.push_line(line);
+        }
+        assert!(t.finished());
+        assert_eq!(t.tool_count, 25);
+        assert_eq!(t.calls.len(), 3);
+        assert_eq!(t.screenshots(), 1);
+        assert_eq!(t.calls[2].images, 1);
+        let inputs: Vec<u64> = t.turn_usage.iter().map(|u| u.usage.input()).collect();
+        assert_eq!(inputs, [8427, 8628, 8769, 10203]);
+        assert_eq!(t.turn_usage[0].usage.cache_write, 8425);
+        assert_eq!(t.turn_usage[3].images, 1);
+        assert_eq!(t.turn_usage[0].images, 0);
+        // The per-turn input adds up to the result's, which is exact.
+        let summed: u64 = t.turn_usage.iter().map(|u| u.usage.input()).sum();
+        assert_eq!(summed, t.usage.input());
+        assert_eq!(
+            (t.usage.fresh, t.usage.cache_read, t.usage.cache_write),
+            (8, 25_818, 10_201)
+        );
+        assert_eq!(t.usage.cache_write_1h, 10_201);
+        assert_eq!(t.usage.output, 182);
+        // A small model ran alongside, outside the main model's usage.
+        assert_eq!(t.side_tokens, 1214 + 22);
+    }
+
+    #[test]
+    fn one_call_split_over_several_messages_counts_once() {
+        let usage = json!({"input_tokens": 3, "cache_read_input_tokens": 100, "output_tokens": 9});
+        let mut t = Transcript::default();
+        for block in [
+            json!({"type": "text", "text": "hm"}),
+            json!({"type": "tool_use", "id": "a", "name": "x"}),
+        ] {
+            t.push(&json!({"type": "assistant", "message": {"id": "m1", "content": [block], "usage": usage}}));
+        }
+        t.push(&tool_result(
+            "a",
+            json!([{"type": "text", "text": "ok"}, {"type": "image", "source": {}}]),
+            false,
+        ));
+        t.push(
+            &json!({"type": "assistant", "message": {"id": "m2", "content": [], "usage": usage}}),
+        );
+        assert_eq!(t.turn_usage.len(), 2);
+        assert_eq!(t.turn_usage[1].images, 1);
+        assert_eq!(t.turn_usage[1].result_bytes, 2);
     }
 
     #[test]

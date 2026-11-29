@@ -27,6 +27,8 @@ pub(crate) struct Located {
     pub(crate) node_ref: NodeRef,
     /// The frame that holds the node.
     pub(crate) frame: String,
+    /// That frame's child session, if it runs in another process.
+    pub(crate) session: Option<String>,
     /// The node's `backendDOMNodeId`.
     pub(crate) backend: i64,
     /// Says so when the ref moved to another node.
@@ -108,6 +110,7 @@ impl Entry {
         Located {
             node_ref: self.node_ref.clone(),
             frame: self.frame.clone(),
+            session: self.session.clone(),
             backend: self.backend,
             note,
             role: self.role.clone(),
@@ -139,6 +142,7 @@ mod tests {
             role: role.into(),
             name: name.into(),
             frame: "main".into(),
+            session: None,
             backend,
         }
     }

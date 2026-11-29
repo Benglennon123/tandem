@@ -11,7 +11,7 @@ use tandem_core::action::ScrollTo;
 use tandem_core::{ActionResult, NodeRef};
 use tandem_engine::EngineError;
 
-use super::act::{join, layout_viewport, resolve};
+use super::act::{join, layout_viewport, point_on, resolve};
 use super::mouse::MouseEvent;
 use super::reply::{self, SCROLL_BOX_FN, SCROLLER_FN};
 use super::wheel::{self, ScrollMetrics};
@@ -40,7 +40,9 @@ impl AgentPage {
         pages: Option<u32>,
         percent: Option<u8>,
     ) -> Result<ActionResult, EngineError> {
-        let devtools = self.devtools().await?;
+        // Calls about the node go to its frame. The viewport and the aim are the page's.
+        let page = self.devtools().await?;
+        let mut devtools = page.clone();
         let jump = match (to, percent) {
             (ScrollTo::Percent, Some(p)) if p <= 100 => Some(p),
             (ScrollTo::Percent, _) => {
@@ -51,6 +53,7 @@ impl AgentPage {
         let (object, note, point) = match target {
             Some(node_ref) => {
                 let located = self.locate(node_ref).await?;
+                devtools = self.frame_devtools(&located).await?;
                 let backend = json!({ "backendNodeId": located.backend });
                 if to == ScrollTo::IntoView {
                     let watch = self.watch().await?;
@@ -59,7 +62,10 @@ impl AgentPage {
                     return self.noted(located.note).await;
                 }
                 let node = resolve(&devtools, located.backend).await?;
-                let point = self.point_on(&devtools, located.backend).await.ok();
+                let offset = self.frame_offset(located.session.as_deref()).await?;
+                let point = point_on(&devtools, &page, located.backend, offset)
+                    .await
+                    .ok();
                 (scroll_box(&devtools, &node).await?, located.note, point)
             }
             None if to == ScrollTo::IntoView => {
@@ -69,7 +75,7 @@ impl AgentPage {
             }
             None => (None, None, None),
         };
-        let view = layout_viewport(&devtools).await?;
+        let view = layout_viewport(&page).await?;
         let point = point.unwrap_or_else(|| view.centre());
         let watch = self.watch().await?;
         let mut now = scroller(&devtools, object.as_deref(), None).await?;

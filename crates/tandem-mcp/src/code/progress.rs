@@ -21,9 +21,14 @@ impl Progress {
         }
     }
 
-    /// How many calls the run made.
-    pub(crate) fn total(&self) -> usize {
-        self.total
+    /// `message` with [`Progress::summary`] after it, for a run that failed.
+    pub(crate) fn after(&self, message: &str) -> String {
+        let ran = self.summary();
+        if ran.is_empty() {
+            message.to_owned()
+        } else {
+            format!("{message}. {ran}")
+        }
     }
 
     /// One sentence for the end of an error, such as `It made 12 tandem calls before
@@ -55,13 +60,17 @@ mod tests {
         ] {
             p.record(op);
         }
-        assert_eq!(p.total(), 6);
         assert_eq!(
             p.summary(),
             "It made 6 tandem calls before it stopped: navigate 1, snapshot 2, click 3."
         );
+        assert_eq!(Progress::default().after("boom"), "boom");
         let mut one = Progress::default();
         one.record("openTab");
+        assert_eq!(
+            one.after("openTab: no tab"),
+            "openTab: no tab. It made 1 tandem call before it stopped: openTab 1."
+        );
         assert_eq!(
             one.summary(),
             "It made 1 tandem call before it stopped: openTab 1."

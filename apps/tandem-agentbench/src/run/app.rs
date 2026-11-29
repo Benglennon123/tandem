@@ -27,8 +27,13 @@ pub struct App {
 
 impl App {
     /// Launches the bundle at `app` with a fresh temp profile and waits until its MCP
-    /// socket answers. `env` adds variables, such as test-only settings.
-    pub fn launch(app: &Path, env: &[(String, String)]) -> Result<Self, AgentbenchError> {
+    /// socket answers. `env` adds variables, such as test-only settings. `recipes` is a
+    /// folder of recipe files to start the profile with.
+    pub fn launch(
+        app: &Path,
+        env: &[(String, String)],
+        recipes: Option<&Path>,
+    ) -> Result<Self, AgentbenchError> {
         let shell = app.join("Contents/MacOS/tandem-shell");
         if !shell.is_file() {
             return Err(fail(format!(
@@ -40,6 +45,10 @@ impl App {
         let dir = PathBuf::from(format!("/tmp/tandem-bench-{}", short_id()));
         std::fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
         let log = dir.join("app.log");
+        if let Some(recipes) = recipes {
+            let to = dir.join("profile").join(tandem_recipes::store::DIR);
+            super::replay::copy_dir(recipes, &to)?;
+        }
         let mut vars = vec![
             ("TANDEM_PROFILE".to_owned(), path(&dir.join("profile"))),
             ("TANDEM_SOCKET".to_owned(), path(&dir.join("tandem.sock"))),
@@ -94,6 +103,11 @@ impl App {
     /// The app's MCP socket.
     pub fn socket(&self) -> PathBuf {
         self.dir.join("tandem.sock")
+    }
+
+    /// The app's profile.
+    pub fn profile(&self) -> PathBuf {
+        self.dir.join("profile")
     }
 
     /// The app's own log.

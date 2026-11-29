@@ -53,7 +53,7 @@ pub struct Job<'a> {
     /// An empty directory to run in.
     pub workdir: &'a Path,
     /// Where to save the driver's raw output, one JSON event per line.
-    pub log: Option<&'a Path>,
+    pub stream_log: Option<&'a Path>,
 }
 
 impl Driver {
@@ -124,18 +124,16 @@ impl Driver {
             .take()
             .ok_or_else(|| AgentbenchError::Runner("the driver has no stdout".to_owned()))?;
         let mut lines = BufReader::new(stdout).lines();
-        let mut transcript = Transcript::default();
-        let mut saved = match job.log {
-            Some(path) => {
-                Some(
-                    std::fs::File::create(path).map_err(|source| AgentbenchError::Io {
-                        path: path.to_owned(),
-                        source,
-                    })?,
-                )
-            }
+        let mut log = match job.stream_log {
+            Some(path) => Some(std::io::BufWriter::new(
+                std::fs::File::create(path).map_err(|source| AgentbenchError::Io {
+                    path: path.to_owned(),
+                    source,
+                })?,
+            )),
             None => None,
         };
+        let mut transcript = Transcript::default();
         let mut stalled = false;
         let read = async {
             let mut seen = 0;
@@ -143,10 +141,10 @@ impl Driver {
             loop {
                 match tokio::time::timeout(POLL, lines.next_line()).await {
                     Ok(Ok(Some(line))) => {
-                        if let Some(file) = saved.as_mut() {
-                            // The transcript is for reading later. A failed write loses
-                            // only that.
-                            let _ = writeln!(file, "{line}");
+                        if let Some(log) = log.as_mut()
+                            && let Err(err) = writeln!(log, "{line}")
+                        {
+                            tracing::warn!(%err, "cannot save the driver's stream");
                         }
                         for tool in transcript.push_line(&line) {
                             on_tool(&tool);
@@ -165,6 +163,9 @@ impl Driver {
             }
         };
         let timed_out = tokio::time::timeout(self.timeout, read).await.is_err();
+        if let Some(Err(err)) = log.as_mut().map(std::io::Write::flush) {
+            tracing::warn!(%err, "cannot save the driver's stream");
+        }
         if timed_out || stalled {
             let _ = child.kill().await;
             transcript.stop = Some(if timed_out { "timeout" } else { "stalled" }.to_owned());
@@ -175,6 +176,43 @@ impl Driver {
             transcript.stop = Some("driver_exited".to_owned());
         }
         Ok(transcript)
+    }
+
+    /// The driver's first-turn input with no tools: its system prompt and a short task.
+    /// The task is a dozen tokens shorter than a real task's opening line.
+    /// A harness's tool definitions are its runs' first-turn input less this. One call,
+    /// about two thousand tokens. `None` if it fails twice.
+    pub async fn baseline(&self, dir: &Path) -> Option<u64> {
+        let workdir = dir.join("cwd");
+        let config = dir.join("mcp.json");
+        let ready = std::fs::create_dir_all(&workdir)
+            .and_then(|()| std::fs::write(&config, r#"{"mcpServers":{}}"#));
+        if let Err(err) = ready {
+            tracing::warn!(%err, "cannot set up the baseline run");
+            return None;
+        }
+        let log = dir.join("stream.jsonl");
+        let job = Job {
+            // A task it can do with no tools. Asked to open a page it cannot reach, the
+            // model can think for minutes before it replies.
+            prompt: "Reply with the word ok.".to_owned(),
+            mcp_config: &config,
+            allowed_tools: String::new(),
+            max_turns: 1,
+            workdir: &workdir,
+            stream_log: Some(&log),
+        };
+        // One call. A driver's first start can stall, so it gets a second try.
+        for attempt in 1..=2 {
+            match self.run(&job, |_| {}).await {
+                Ok(t) => match t.turn_usage.first() {
+                    Some(turn) => return Some(turn.usage.input()),
+                    None => tracing::warn!(attempt, stop = ?t.stop, "baseline run gave no usage"),
+                },
+                Err(err) => tracing::warn!(attempt, %err, "baseline run failed"),
+            }
+        }
+        None
     }
 }
 
@@ -200,7 +238,7 @@ mod tests {
             allowed_tools: "mcp__tandem".to_owned(),
             max_turns: 10,
             workdir: Path::new("/tmp"),
-            log: None,
+            stream_log: None,
         };
         let args = driver.args(&job);
         let after = |flag: &str| {

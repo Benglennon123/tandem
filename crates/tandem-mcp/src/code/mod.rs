@@ -8,10 +8,17 @@
 //!
 //! The tool exists only with the `code-mode` feature, which needs V8. The API mapping is
 //! plain Rust and is tested without it.
+//!
+//! With recipes on, a run that worked can be kept and run again with new inputs, in
+//! [`recipes`]. Both kinds of run go through `run`.
 
 pub mod api;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod progress;
+#[cfg(feature = "code-mode")]
+pub(crate) mod recipes;
+#[cfg(feature = "code-mode")]
+pub(crate) mod run;
 #[cfg(feature = "code-mode")]
 pub(crate) mod tool;
 

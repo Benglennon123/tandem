@@ -51,7 +51,7 @@ There is no tool that runs page JavaScript. Code mode (`execute`) stays, since i
 
 - Compact text by default, one line per node, like Playwright's YAML. Code mode gets JSON.
 - A line has the role, the name, the ref, the states and `value=`, plus `url=` on links. States are checked, expanded, selected, pressed, disabled, required, invalid with its message, focused, level, a slider's min, max and now, and scrollable with a percentage.
-- Built from Chromium's own accessibility tree, one tree per frame, with frames and open shadow roots inlined. Hidden inputs, `inert` and `aria-hidden` subtrees are left out.
+- Built from Chromium's own accessibility tree, one tree per frame, with frames and open shadow roots inlined. A cross-site frame in its own process is read through its own DevTools session, attached with `Target.setAutoAttach`, so it reads and acts like any other frame. Hidden inputs, `inert` and `aria-hidden` subtrees are left out.
 - Refs are opaque strings, such as `e123`, or `f2e45` inside a frame. Each is tied to one node for its lifetime through `backendDOMNodeId`, never built from DOM IDs.
 - A ref to a node that is gone fails with `StaleRef`. If exactly one node now has the same role and name, the broker points the ref there and says so.
 - `interactive` mode keeps only what an agent can act on, plus the headings and text that name it. Long lists collapse ("… 4,980 more rows"). `query` filters by text. `max_bytes`, 24 KB by default, caps the output and ends it with a truncation marker.
