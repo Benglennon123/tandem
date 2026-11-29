@@ -10,7 +10,7 @@ The goal is the cheapest, fastest browser agent tools there are. Check a change 
 
 | Tier | Command | When | Model runs | Cost | Time |
 |---|---|---|---|---|---|
-| 1. Output size | `just bench-size` | After every change to agent tools | 0 | Free | About 5 seconds, plus the bundle build |
+| 1. Output size and time | `just bench-size` | After every change to agent tools | 0 | Free | About 20 seconds, plus the bundle build |
 | 2. Gap check | `just bench-gap` | When a change may alter what agents do, such as their turns | 4 Sonnet runs | About $0.30 | About 2 minutes |
 | 3. Hard tier | `just bench-hard` | When a change may alter how agents cope with big pages or long jobs | 12 Sonnet runs | A few dollars | About 15 minutes |
 | Full suite | `just agentbench` | Release benchmarks only, when the human asks | Up to hundreds | Dollars to tens of dollars | Hours |
@@ -19,13 +19,14 @@ The full suite is never the way to check that something works, or that a change 
 
 ### Tier 1: output size
 
-`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows.
+`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows. Others do the costly part of a hard tier task: a first look at the 1 MB `read-reference` page and a query on it, every "Load more" of `read-thread`, reading 20 emails of `spa-triage`, and the `ui-sheet` grid.
 
 - A script's first line names its task, `// task: chore-bulk`. It gets the task's start page as `params.url`, on a fresh fixture run of its own.
 - Scripts find nodes by role and name, with `tandem.find` and `tandem.locate`, never by a ref written in the script. So they survive a change to the snapshot format.
 - Each result is counted as the model would read it, in bytes, with tokens estimated at 2.5 bytes per token, as for a call no turn measured. Below each script, `inside execute` gives the bytes each API call produced, from the app's `code mode bytes` events.
 - `size/budgets.toml` holds each script's bytes. The check fails when a result grows past its budget by more than 2%, or 16 bytes for a small one. When a result shrinks it shows the before and after. Lower the budget then with `just bench-size --update`. Raise one only when the growth is meant, in the same spirit as the perf budgets in `crates/tandem-ui-mac/tests/perf/`.
 - The numbers are the same every run. Refs are renumbered by first appearance before counting, since Chromium's node numbers shift between launches. The fixture server's origin is counted as port 8740. The size check seeds the pages' `Math.random`, so `ui-random-ids` lays out the same.
+- Each script's time inside the app shows in the `ms` column. It has no budget, since it varies run to run, but a slow action shows up here in seconds, with no model. Use it as the first check on speed, before the gap check or the hard tier.
 - Each result and the app's log are kept in `target/agentbench/size/`, so a change shows as a diff.
 - `just bench-size --probe <folder>` runs the scripts in that folder instead, in the same way, and prints each result, errors included, with no budgets. Use it to reproduce what an agent hit in a gap run, and to check a fix, without a model. Results and the log go to `target/agentbench/probe/`.
 
