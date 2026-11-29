@@ -38,10 +38,8 @@ pub(crate) fn image_result(shot: &Screenshot) -> CallToolResult {
 impl TandemServer {
     #[tool(
         description = "See a tab as a small JPEG, for what a snapshot cannot read, such as \
-                       a canvas or a chart. The viewport, `full_page`, or one element by \
-                       `ref`. Its pixels are viewport CSS pixels unless it says otherwise, so \
-                       `tandem.click(tab, { x, y })` takes them as they are. Prefer a \
-                       snapshot: images cost more."
+                       a canvas. The viewport, `full_page`, or one element by `ref`. Images \
+                       cost more than a snapshot."
     )]
     async fn screenshot(
         &self,
