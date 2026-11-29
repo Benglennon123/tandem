@@ -156,6 +156,10 @@ impl State {
             .tab(tab)
             .is_some_and(|t| t.audio.playing != playing);
         if changed && self.browser.set_audio_playing(tab, playing).is_ok() {
+            tracing::info!(%tab, playing, "tab sound changed");
+            if !playing {
+                self.idle.sound_stopped(tab, std::time::Instant::now());
+            }
             self.render(0.0);
         }
     }
