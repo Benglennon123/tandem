@@ -58,13 +58,23 @@ pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
     }
 }
 
+/// A control's own text stays when it says more than its name, such as a button
+/// named "Flag order A-4721" that reads "Flagged". Text that repeats the name is gone
+/// already.
 fn interactive(mut item: Item) -> Vec<Item> {
     if item.is_text() {
         return Vec::new();
     }
+    let actionable = item.actionable;
     let children: Vec<Item> = std::mem::take(&mut item.children)
         .into_iter()
-        .flat_map(interactive)
+        .flat_map(|child| {
+            if actionable && child.is_text() {
+                vec![child]
+            } else {
+                interactive(child)
+            }
+        })
         .collect();
     let keep = item.actionable
         || item.role == "heading"
@@ -255,6 +265,18 @@ mod tests {
         assert_eq!(roles, ["heading", "row", "link"]);
         assert_eq!(kept[1].children.len(), 1);
         assert_eq!(kept[1].children[0].name, "Flag");
+    }
+
+    #[test]
+    fn a_control_keeps_text_its_name_does_not_say() {
+        let page = vec![node(
+            "button",
+            "Flag order A-4721",
+            vec![Item::text("Flagged".into())],
+        )];
+        let kept = mode(page, SnapshotMode::Interactive);
+        assert_eq!(kept[0].children.len(), 1);
+        assert_eq!(kept[0].children[0].name, "Flagged");
     }
 
     #[test]

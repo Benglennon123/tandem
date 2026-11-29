@@ -4,9 +4,16 @@
 //! shows as it was (`removed:`) and as it is (`added:`), lines kept as they are, under
 //! a header that says where. When nothing is shared, as after loading a new page, only
 //! the new lines show.
+//!
+//! Lines are matched without their refs. A list drawn again with new nodes reads the
+//! same, so it shows as one note, not as every row removed and added. An action moves
+//! a gone ref to the one node with its role and name.
 
 /// Most bytes of a diff. The agent takes a snapshot to read more.
 pub(crate) const DIFF_MAX_BYTES: usize = 8 * 1024;
+
+/// Most removed lines shown whole. A longer run shows its first and last.
+const REMOVED_MAX: usize = 6;
 
 /// The largest middle, in old lines times new lines, matched line by line. A bigger
 /// one shows as one block.
@@ -23,16 +30,22 @@ struct Hunk {
 /// shows on its own, so a change at the top and one at the bottom leave the lines
 /// between them out.
 pub(crate) fn diff(old: &[String], new: &[String]) -> Option<String> {
-    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    let tail = old[start..]
+    let (old_keys, new_keys) = (keys(old), keys(new));
+    let (old_k, new_k) = (&old_keys[..], &new_keys[..]);
+    let start = old_k.iter().zip(new_k).take_while(|(a, b)| a == b).count();
+    let tail = old_k[start..]
         .iter()
         .rev()
-        .zip(new[start..].iter().rev())
+        .zip(new_k[start..].iter().rev())
         .take_while(|(a, b)| a == b)
         .count();
-    let (a, b) = (&old[start..old.len() - tail], &new[start..new.len() - tail]);
+    let (a, b) = (
+        &old_k[start..old.len() - tail],
+        &new_k[start..new.len() - tail],
+    );
     if a.is_empty() && b.is_empty() {
-        return None;
+        let moved = moved_refs(old, new, 0..old.len(), 0..new.len());
+        return (moved > 0).then(|| reref_note(moved));
     }
     let hunks: Vec<Hunk> = hunks(a, b)
         .into_iter()
@@ -54,15 +67,39 @@ pub(crate) fn diff(old: &[String], new: &[String]) -> Option<String> {
             (hunk.new.start + 1).min(new.len().max(1)),
             new.len()
         ));
-        for (name, part) in [
-            ("removed:", &old[hunk.old.clone()]),
-            ("added:", &new[hunk.new.clone()]),
-        ] {
-            if !part.is_empty() {
-                lines.push(name.to_owned());
-                lines.extend(part.iter().cloned());
-            }
+        let removed = &old[hunk.old.clone()];
+        if removed.len() > REMOVED_MAX {
+            // The agent saw these. Their ends say what went.
+            lines.push(format!("removed {} lines:", removed.len()));
+            lines.push(removed[0].clone());
+            lines.push(format!("… {} more", removed.len() - 2));
+            lines.extend(removed.last().cloned());
+        } else if !removed.is_empty() {
+            lines.push("removed:".to_owned());
+            lines.extend(removed.iter().cloned());
         }
+        let added = &new[hunk.new.clone()];
+        if !added.is_empty() {
+            lines.push("added:".to_owned());
+            lines.extend(added.iter().cloned());
+        }
+    }
+    let mut moved = moved_refs(old, new, 0..start, 0..start);
+    moved += moved_refs(
+        old,
+        new,
+        old.len() - tail..old.len(),
+        new.len() - tail..new.len(),
+    );
+    moved += matched_moves(
+        old,
+        new,
+        &hunks,
+        start..old.len() - tail,
+        start..new.len() - tail,
+    );
+    if moved > 0 && !fresh {
+        lines.push(reref_note(moved).trim_end().to_owned());
     }
     let mut text = String::new();
     for line in lines {
@@ -74,6 +111,56 @@ pub(crate) fn diff(old: &[String], new: &[String]) -> Option<String> {
         text.push('\n');
     }
     Some(text)
+}
+
+/// A line without its ref, for matching.
+fn keys(lines: &[String]) -> Vec<String> {
+    lines.iter().map(|l| without_ref(l)).collect()
+}
+
+fn without_ref(line: &str) -> String {
+    let Some(at) = line.find(" [ref=") else {
+        return line.to_owned();
+    };
+    match line[at + 6..].find(']') {
+        Some(end) => format!("{}{}", &line[..at], &line[at + 6 + end + 1..]),
+        None => line.to_owned(),
+    }
+}
+
+/// How many lines, paired one to one, read the same but have a new ref.
+fn moved_refs(
+    old: &[String],
+    new: &[String],
+    a: std::ops::Range<usize>,
+    b: std::ops::Range<usize>,
+) -> usize {
+    old[a].iter().zip(&new[b]).filter(|(x, y)| x != y).count()
+}
+
+/// The same count for the lines between the changed spots of the middle.
+fn matched_moves(
+    old: &[String],
+    new: &[String],
+    hunks: &[Hunk],
+    a: std::ops::Range<usize>,
+    b: std::ops::Range<usize>,
+) -> usize {
+    let (mut i, mut j, mut moved) = (a.start, b.start, 0);
+    for hunk in hunks.iter().chain(std::iter::once(&Hunk {
+        old: a.end..a.end,
+        new: b.end..b.end,
+    })) {
+        moved += moved_refs(old, new, i..hunk.old.start, j..hunk.new.start);
+        (i, j) = (hunk.old.end, hunk.new.end);
+    }
+    moved
+}
+
+fn reref_note(moved: usize) -> String {
+    format!(
+        "{moved} lines read the same but have new refs. An old ref still works while its role and name are unique.\n"
+    )
 }
 
 /// The changed spots between `a` and `b`, from their longest common subsequence of
@@ -157,6 +244,50 @@ mod tests {
             "changed at line 3 of 4:\nremoved:\n- text: 0 items\nadded:\n- text: 1 item\n- button \"Checkout\" [ref=e9]\n"
         );
         assert_eq!(diff(&old, &old), None);
+    }
+
+    #[test]
+    fn a_list_drawn_again_shows_only_what_changed() {
+        let old = lines(&[
+            "- grid \"Orders\" [ref=e1]:",
+            "  - row \"A-1\" [ref=e2]:",
+            "    - button \"Flag A-1\" [ref=e3]",
+            "  - row \"A-2\" [ref=e4]:",
+            "    - button \"Flag A-2\" [ref=e5]",
+        ]);
+        let new = lines(&[
+            "- grid \"Orders\" [ref=e1]:",
+            "  - row \"A-1\" [ref=e12]:",
+            "    - button \"Flag A-1\" [ref=e13]:",
+            "      - text: Flagged",
+            "  - row \"A-2\" [ref=e14]:",
+            "    - button \"Flag A-2\" [ref=e15]",
+        ]);
+        assert_eq!(
+            diff(&old, &new).unwrap(),
+            "changed at line 3 of 6:\nremoved:\n    - button \"Flag A-1\" [ref=e3]\nadded:\n    - button \"Flag A-1\" [ref=e13]:\n      - text: Flagged\n\
+             3 lines read the same but have new refs. An old ref still works while its role and name are unique.\n"
+        );
+        let same: Vec<String> = old.iter().map(|l| l.replace("[ref=e", "[ref=e9")).collect();
+        assert!(
+            diff(&old, &same)
+                .unwrap()
+                .starts_with("5 lines read the same")
+        );
+    }
+
+    #[test]
+    fn a_long_removed_run_shows_its_ends() {
+        let old: Vec<String> = (0..20).map(|i| format!("- row \"{i}\"")).collect();
+        let new: Vec<String> = (40..42).map(|i| format!("- row \"{i}\"")).collect();
+        let mut both = vec!["- heading \"Orders\"".to_owned()];
+        let (mut a, mut b) = (both.clone(), both.split_off(0));
+        a.extend(old);
+        b.extend(new);
+        assert_eq!(
+            diff(&a, &b).unwrap(),
+            "changed at line 2 of 3:\nremoved 20 lines:\n- row \"0\"\n… 18 more\n- row \"19\"\nadded:\n- row \"40\"\n- row \"41\"\n"
+        );
     }
 
     #[test]
