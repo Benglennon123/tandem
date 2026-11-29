@@ -58,13 +58,31 @@ So the browser side matches Chrome. When Spotify still says "Spotify can't play 
 
 Chrome ships a Verified Media Path (VMP) signature next to its framework and its CDM, as `.sig` files. The CDM reads them and reports to the license server that the browser is unmodified. tandem has no `.sig` files, so every license request says the browser is unverified. A license server decides per title what an unverified browser gets. That fits "some songs" failing: their labels require VMP. Netflix refuses all playback without it.
 
-This needs, outside the code:
+This needs, outside the code, one of:
 
-1. VMP signing of each build through castLabs' EVS service (`python3 -m castlabs_evs.vmp sign-pkg tandem.app`), in the release script, in the order castLabs documents next to `codesign`. Any change to a binary after VMP signing breaks its signature. EVS gives development signatures for free, which needs an EVS account. Some services accept only production ones.
-2. A Widevine agreement with Google to ship a product that uses the CDM, which production VMP signing needs.
-3. A Developer ID signed and notarized release, which the agreement and production signing expect.
+1. A Widevine agreement with Google. Licensees get a VMP certificate, and Chromium's own `third_party/widevine/scripts/signature_generator.py` writes the `.sig` files with it, as a step of the release script. This is how browsers built on Chromium, other than Chrome, play Widevine content.
+2. castLabs' commercial VMP certification for custom Chromium builds, through the Widevine 3PL program. It starts with an audit, then castLabs' EVS service signs each build. castLabs' free EVS signing covers only their own Electron builds, so tandem cannot use it.
+
+Either way the release must be Developer ID signed and notarized, and a debug build stays unverified.
 
 `just media-test --suite drm` prints whether the bundle has a VMP signature.
+
+### Tracing a playback problem
+
+tandem logs what a page's DRM did under the `tandem::drm` target, without URLs or titles:
+
+- `page drm event`, from the media watcher: `session` for each new key session, `message` with `license-request` or `license-renewal`, `update` with `ok` or the error a refused license gave, `keys` with the key statuses (`usable`, `output-restricted`, `expired`, `internal-error`), `closed`, `media-error` with its code, and `stalled`, `waitingforkey`, `pause` and `ended` with the position in the track. Only encrypted media reports these.
+- `license request answered` or `license request refused`, with the host and HTTP status, for each POST whose path names a license, Widevine or DRM. A refused license shows as a 4xx or 5xx here.
+- `tab sound changed` and `idle tab unloaded`, with the tab ID, for music that stops because its tab unloaded.
+
+Logs go to stderr. To keep them, quit tandem, then start it from Terminal:
+
+```sh
+open -a tandem --stderr ~/Desktop/tandem.log
+grep -E 'tandem::drm|tab sound changed|idle tab unloaded' ~/Desktop/tandem.log
+```
+
+A track that fails with a `license request refused` line, or `update` with an error, is the license server refusing it. A pause with `keys output-restricted` or `expired` is the CDM stopping it. A pause with no DRM line before it, and an `idle tab unloaded` for that tab, is tandem.
 
 ### Music that stops in a background tab
 

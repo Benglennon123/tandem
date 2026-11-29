@@ -49,6 +49,22 @@ pub(super) fn audio_message(audible: &PageAudio, events: &PageEvents, message: &
     true
 }
 
+/// Reads a console message. Returns true if it was a DRM event from the watcher,
+/// after logging it under `tandem::drm`.
+pub(super) fn drm_message(message: &str) -> bool {
+    let Some(event) = crate::drm::parse_event(message, media::marker()) else {
+        return false;
+    };
+    tracing::info!(
+        target: "tandem::drm",
+        frame = event.frame,
+        kind = event.kind,
+        detail = %event.detail,
+        "page drm event"
+    );
+    true
+}
+
 /// The main frame moved to a new page. Its sound stopped with it.
 pub(super) fn page_changed(audible: &PageAudio, events: &PageEvents) {
     let silenced = audible
