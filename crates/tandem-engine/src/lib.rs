@@ -12,8 +12,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use serde_json::Value;
 use tandem_core::{
-    Action, ActionResult, HumanTab, NodeRef, Screenshot, ScreenshotOptions, Snapshot,
+    Action, ActionResult, Evaluate, HumanTab, NodeRef, Screenshot, ScreenshotOptions, Snapshot,
     SnapshotOptions, TabId,
 };
 use url::Url;
@@ -194,4 +195,7 @@ pub trait Page: Send + Sync {
 
     /// Captures the page as an image, as [`ScreenshotOptions`] asks.
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError>;
+
+    /// Runs agent JavaScript in the page and returns its answer as JSON.
+    async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError>;
 }
