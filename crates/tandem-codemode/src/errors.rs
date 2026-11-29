@@ -17,36 +17,54 @@ pub(crate) fn explain(raw: &str, code: &str) -> String {
     let mut lines = raw.lines();
     let first = lines.next().unwrap_or_default().trim();
     let message = first.strip_prefix("Error: ").unwrap_or(first);
-    let Some(line) = lines.find_map(agent_line) else {
+    let Some((line, column)) = lines.find_map(agent_frame) else {
         return message.to_owned();
     };
     let source = line
         .checked_sub(1)
         .and_then(|i| code.lines().nth(i))
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
+        .filter(|s| !s.trim().is_empty());
     match source {
-        Some(source) => format!("{message}, at line {line}: {}", quote(source)),
+        Some(source) => format!("{message}, at line {line}: {}", quote(source, column)),
         None => format!("{message}, at line {line}"),
     }
 }
 
-/// The line number in a stack frame of the agent's code, such as
-/// `    at agent.js:5:44` or `    at visit (agent.js:5:44)`.
-fn agent_line(frame: &str) -> Option<usize> {
+/// The line and column in a stack frame of the agent's code, such as
+/// `    at agent.js:5:44` or `    at visit (agent.js:5:44)`. A syntax error has no
+/// column.
+fn agent_frame(frame: &str) -> Option<(usize, Option<usize>)> {
     let at = frame.find(SCRIPT_NAME)? + SCRIPT_NAME.len();
-    let rest = frame[at..].strip_prefix(':')?;
-    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().ok()
+    let mut parts = frame[at..].strip_prefix(':')?.split(':');
+    let number = |part: Option<&str>| -> Option<usize> {
+        let digits: String = part?.chars().take_while(char::is_ascii_digit).collect();
+        digits.parse().ok()
+    };
+    Some((number(parts.next())?, number(parts.next())))
 }
 
-/// `source` cut to [`QUOTE_MAX`] characters.
-fn quote(source: &str) -> String {
-    if source.chars().count() <= QUOTE_MAX {
-        return source.to_owned();
+/// `source`, trimmed, cut to [`QUOTE_MAX`] characters around `column` (from 1), so a
+/// long one-line script still shows the call that failed.
+fn quote(source: &str, column: Option<usize>) -> String {
+    let chars: Vec<char> = source.chars().collect();
+    let start = chars.iter().take_while(|c| c.is_whitespace()).count();
+    let end = chars.len() - chars.iter().rev().take_while(|c| c.is_whitespace()).count();
+    if end - start <= QUOTE_MAX {
+        return chars[start..end].iter().collect();
     }
-    let cut: String = source.chars().take(QUOTE_MAX).collect();
-    format!("{cut}…")
+    let at = column.map_or(start, |c| c.saturating_sub(1).clamp(start, end));
+    let from = at.saturating_sub(QUOTE_MAX / 4).max(start);
+    let to = (from + QUOTE_MAX).min(end);
+    let from = to.saturating_sub(QUOTE_MAX).max(start);
+    let mut out = String::new();
+    if from > start {
+        out.push('…');
+    }
+    out.extend(&chars[from..to]);
+    if to < end {
+        out.push('…');
+    }
+    out
 }
 
 #[cfg(test)]
@@ -85,10 +103,18 @@ mod tests {
     }
 
     #[test]
-    fn long_lines_are_cut() {
+    fn long_lines_are_cut_around_the_failing_call() {
         let code = "x".repeat(300);
         let out = explain("Error: e\n    at agent.js:1:1", &code);
         assert!(out.ends_with('…'));
         assert!(out.chars().count() < 160, "{out}");
+        let code = format!(
+            "{}tandem.click(t, b.ref);{}",
+            "a".repeat(200),
+            "z".repeat(200)
+        );
+        let out = explain("Error: covered\n    at agent.js:1:201", &code);
+        assert!(out.contains("tandem.click(t, b.ref);"), "{out}");
+        assert!(out.starts_with("covered, at line 1: …a"), "{out}");
     }
 }
