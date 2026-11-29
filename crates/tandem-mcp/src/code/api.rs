@@ -6,7 +6,7 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
-use tandem_core::{AgentId, EngineKind, TabId};
+use tandem_core::{Action, AgentId, EngineKind, SnapshotOptions, TabId};
 
 /// Every op `api.js` sends.
 pub const OPS: &[&str] = &[
@@ -20,10 +20,45 @@ pub const OPS: &[&str] = &[
     "handBack",
 ];
 
-/// Reads argument `i` of `op` as a `T`.
+/// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
 fn arg<T: DeserializeOwned>(op: &str, args: &[Value], i: usize, what: &str) -> Result<T, String> {
     let value = args.get(i).cloned().unwrap_or(Value::Null);
     serde_json::from_value(value).map_err(|e| format!("{op}: bad {what}: {e}"))
+}
+
+/// Reads argument `i` as an options object, `{}` when it is missing.
+fn options(args: &[Value], i: usize) -> Value {
+    match args.get(i) {
+        Some(Value::Object(map)) => Value::Object(map.clone()),
+        _ => json!({}),
+    }
+}
+
+/// Builds an action of `kind` from named fields plus the options object at `i`.
+fn action(op: &str, kind: &str, fields: Value, args: &[Value], i: usize) -> Result<Action, String> {
+    let mut all = options(args, i);
+    if let (Value::Object(all), Value::Object(fields)) = (&mut all, fields) {
+        all.extend(fields);
+        all.insert("kind".to_owned(), json!(kind));
+    }
+    serde_json::from_value(all).map_err(|e| format!("{op}: bad arguments: {e}"))
+}
+
+/// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
+fn navigation(op: &str, target: &Value) -> Result<Action, String> {
+    match target {
+        Value::String(url) => {
+            let url = url::Url::parse(url).map_err(|e| format!("{op}: bad url: {e}"))?;
+            Ok(Action::Navigate { url })
+        }
+        Value::Object(map) => match map.get("to").and_then(Value::as_str) {
+            Some("back") => Ok(Action::Back),
+            Some("forward") => Ok(Action::Forward),
+            Some("reload") => Ok(Action::Reload),
+            _ => Err(format!("{op}: bad to: expected back, forward or reload")),
+        },
+        _ => Err(format!("{op}: bad url: expected a URL or {{ to }}")),
+    }
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -35,32 +70,31 @@ pub async fn dispatch(
     args: &[Value],
 ) -> Result<Value, String> {
     let tab = || arg::<TabId>(op, args, 0, "tab");
-    let node = || arg::<u64>(op, args, 1, "node ref");
+    let node = || arg::<String>(op, args, 1, "ref");
     let err = |e: tandem_broker::BrokerError| format!("{op}: {e}");
+    let act = |action: Action| async move {
+        let tab = tab()?;
+        let result = broker.act(agent, tab, action).await.map_err(err)?;
+        Ok(json!(result))
+    };
     match op {
         "openTab" => {
             let tab = broker.open_tab(agent, EngineKind::Cef).await.map_err(err)?;
             Ok(json!(tab))
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
-        "navigate" => {
-            let url = arg::<String>(op, args, 1, "url")?;
-            let url = url::Url::parse(&url).map_err(|e| format!("{op}: bad url: {e}"))?;
-            broker.navigate(agent, tab()?, url).await.map_err(err)?;
-            Ok(Value::Null)
+        "navigate" => act(navigation(op, args.get(1).unwrap_or(&Value::Null))?).await,
+        "snapshot" => {
+            let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
+                .map_err(|e| format!("{op}: bad options: {e}"))?;
+            let snapshot = broker.snapshot(agent, tab()?, options).await.map_err(err)?;
+            Ok(json!({ "nodes": snapshot.nodes, "truncated": snapshot.truncated }))
         }
-        "snapshot" => Ok(json!(broker.snapshot(agent, tab()?).await.map_err(err)?)),
-        "click" => {
-            broker.click(agent, tab()?, node()?).await.map_err(err)?;
-            Ok(Value::Null)
-        }
+        "click" => act(action(op, "click", json!({ "ref": node()? }), args, 2)?).await,
         "typeText" => {
             let text = arg::<String>(op, args, 2, "text")?;
-            broker
-                .type_text(agent, tab()?, node()?, text)
-                .await
-                .map_err(err)?;
-            Ok(Value::Null)
+            let fields = json!({ "ref": node()?, "text": text });
+            act(action(op, "type", fields, args, 3)?).await
         }
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
@@ -78,13 +112,6 @@ pub async fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use tandem_engine::fake::FakeEngine;
-    use tandem_session::SessionStore;
-
-    fn broker() -> Broker {
-        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new()))
-    }
 
     #[test]
     fn every_op_is_bound_and_declared() {
@@ -102,38 +129,17 @@ mod tests {
         assert_eq!(bindings.matches("call('").count(), OPS.len());
     }
 
-    #[tokio::test]
-    async fn ops_drive_the_broker_as_the_agent() {
-        let broker = broker();
-        let agent = AgentId::new();
-        let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
-        let url = json!("https://example.com/");
-        dispatch(&broker, agent, "navigate", &[tab.clone(), url])
-            .await
-            .unwrap();
-        let tree = dispatch(&broker, agent, "snapshot", std::slice::from_ref(&tab))
-            .await
-            .unwrap();
-        assert_eq!(tree["root"]["role"], "document");
-        let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
-        assert_eq!(tabs[0]["id"], tab);
-
-        // Another agent cannot touch it.
-        let other = dispatch(&broker, AgentId::new(), "snapshot", &[tab])
-            .await
-            .unwrap_err();
-        assert!(other.starts_with("snapshot: "), "{other}");
-    }
-
-    #[tokio::test]
-    async fn bad_arguments_say_which_one() {
-        let broker = broker();
-        let agent = AgentId::new();
-        let err = dispatch(&broker, agent, "navigate", &[json!(5)])
-            .await
-            .unwrap_err();
-        assert!(err.starts_with("navigate: bad "), "{err}");
-        let err = dispatch(&broker, agent, "nope", &[]).await.unwrap_err();
-        assert_eq!(err, "unknown op `nope`");
+    #[test]
+    fn actions_take_named_fields_and_options() {
+        let args = [json!("tab"), json!("e4"), json!({ "count": 2 })];
+        let click = action("click", "click", json!({ "ref": "e4" }), &args, 2).unwrap();
+        assert!(matches!(click, Action::Click { count: 2, .. }), "{click:?}");
+        let err = action("click", "click", json!({}), &[], 2).unwrap_err();
+        assert!(err.starts_with("click: bad arguments: "), "{err}");
+        assert_eq!(
+            navigation("navigate", &json!({ "to": "back" })),
+            Ok(Action::Back)
+        );
+        assert!(navigation("navigate", &json!(5)).is_err());
     }
 }

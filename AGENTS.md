@@ -17,9 +17,9 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 ## Layout
 
 - `crates/` holds libraries. `apps/` holds binaries.
-- `crates/tandem-core`: shared plain-data types. No I/O, no async.
-- `crates/tandem-engine`: engine traits only, plus a fake engine for tests behind the `fake` feature.
-- `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. See `docs/adr/0026-chromium-only.md`.
+- `crates/tandem-core`: shared plain-data types, including the agent contract (`action.rs`, `snapshot.rs`). No I/O, no async.
+- `crates/tandem-engine`: engine traits only. A page does everything through `Page::act` and `Page::snapshot`.
+- `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
 - `crates/tandem-session`: cookies and storage, kept outside the engine.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools. Thin layer over the broker. `code/` holds the code mode API.
@@ -44,7 +44,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 ## Crate boundaries
 
 - The engine never depends on the broker. The broker never depends on the concrete engine.
-- Only apps wire the CEF engine into the broker. Broker and MCP tests use `tandem_engine::fake`.
+- Only apps wire the CEF engine into the broker. Broker and MCP tests use a small recording engine of their own, in `tandem-broker/src/test_engine.rs` and `tandem-mcp/tests/support/`. It records calls and pretends to load nothing. Page behaviour is tested in the engine's pure modules and in a background run.
 - MCP tools hold no state. Put logic in the broker and call it.
 - Cookies and storage belong in `tandem-session`, never inside the engine.
 - New shared types go in `tandem-core` only if two or more crates need them.
@@ -78,6 +78,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Cross-crate or end-to-end tests go in `crates/<name>/tests/`.
 - Async tests use `#[tokio::test]`.
 - Tests must not need network or CEF. V8 tests run only with `--features v8` (or `code-mode` in `tandem-mcp`).
+- Code that reads or builds DevTools messages goes in a pure module, such as `tandem-engine-cef/src/agent/navigation.rs` or `cdp.rs`, so its tests run without CEF. `scripts/agent-check.py` calls agent tools on a background-launched app.
 
 ## Code style
 

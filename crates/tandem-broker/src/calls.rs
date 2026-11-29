@@ -48,13 +48,13 @@ mod tests {
     use std::sync::Arc;
 
     use tandem_core::EngineKind;
-    use tandem_engine::fake::FakeEngine;
     use tandem_session::SessionStore;
 
     use super::*;
+    use crate::test_engine::Recorder;
 
     fn broker() -> Broker {
-        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(FakeEngine::new()))
+        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
     }
 
     #[tokio::test]

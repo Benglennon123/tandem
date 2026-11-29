@@ -1,0 +1,104 @@
+//! A scripted engine for the MCP tests.
+//!
+//! It loads nothing. Each test says what a snapshot returns. Pages record the actions
+//! they get and answer with the last URL they were sent to. The tests check the MCP
+//! layer's arguments and results, never page behaviour.
+
+#![allow(dead_code, unreachable_pub, clippy::unwrap_used)] // Each test binary uses a part.
+
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use tandem_broker::Broker;
+use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotNode, SnapshotOptions};
+use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
+use tandem_session::SessionStore;
+use url::Url;
+
+/// Every action the pages of one [`Scripted`] got, in order.
+pub type Actions = Arc<Mutex<Vec<Action>>>;
+
+/// An engine whose pages return one given snapshot.
+pub struct Scripted {
+    snapshot: Snapshot,
+    actions: Actions,
+}
+
+impl Scripted {
+    /// Pages return `snapshot`.
+    pub fn new(snapshot: Snapshot) -> Self {
+        Self {
+            snapshot,
+            actions: Arc::default(),
+        }
+    }
+
+    /// The actions every page got.
+    pub fn actions(&self) -> Actions {
+        Arc::clone(&self.actions)
+    }
+}
+
+/// A sign-in form: a heading, an email field and a button.
+pub fn sign_in() -> Snapshot {
+    let node = |r: &str, role: &str, name: &str| SnapshotNode {
+        node_ref: Some(r.into()),
+        role: role.to_owned(),
+        name: name.to_owned(),
+        ..SnapshotNode::default()
+    };
+    Snapshot {
+        text: "- heading \"Sign in\" [ref=e1]\n- textbox \"Email\" [ref=e2]\n- button \"Continue\" [ref=e3]\n"
+            .to_owned(),
+        nodes: vec![
+            node("e1", "heading", "Sign in"),
+            node("e2", "textbox", "Email"),
+            node("e3", "button", "Continue"),
+        ],
+        truncated: false,
+    }
+}
+
+/// A broker with one scripted engine behind it, and the actions its pages get.
+pub fn broker(snapshot: Snapshot) -> (Arc<Broker>, Actions) {
+    let engine = Scripted::new(snapshot);
+    let actions = engine.actions();
+    let broker = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+    (Arc::new(broker), actions)
+}
+
+#[async_trait]
+impl EngineBackend for Scripted {
+    fn kind(&self) -> EngineKind {
+        EngineKind::Cef
+    }
+
+    async fn open_page(&self, _request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        Ok(Box::new(ScriptedPage {
+            snapshot: self.snapshot.clone(),
+            actions: Arc::clone(&self.actions),
+            url: None,
+        }))
+    }
+}
+
+struct ScriptedPage {
+    snapshot: Snapshot,
+    actions: Actions,
+    url: Option<Url>,
+}
+
+#[async_trait]
+impl Page for ScriptedPage {
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        if let Action::Navigate { url } = &action {
+            self.url = Some(url.clone());
+        }
+        self.actions.lock().unwrap().push(action);
+        Ok(ActionResult::at(EngineKind::Cef, self.url.clone(), "Page"))
+    }
+
+    async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        Ok(self.snapshot.clone())
+    }
+}

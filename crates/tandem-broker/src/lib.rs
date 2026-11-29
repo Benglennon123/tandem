@@ -21,12 +21,17 @@ mod error;
 mod log;
 mod page_prompts;
 mod tab;
+#[cfg(test)]
+mod test_engine;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use tandem_core::{Action, AgentId, AxTree, EngineKind, SessionId, TabId};
-use tandem_engine::{EngineBackend, EngineError, Page};
+use tandem_core::{
+    Action, ActionResult, AgentId, EngineKind, LogEntry, SessionId, Snapshot, SnapshotOptions,
+    TabId,
+};
+use tandem_engine::{EngineBackend, OpenPage, Page};
 use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -112,11 +117,21 @@ impl Broker {
             .backends
             .get(&engine)
             .ok_or(BrokerError::NoBackend(engine))?;
-        let mut page = backend.open_page(self.default_session).await?;
         let tab = TabId::new();
         // Register the tab first, so a prompt the page raises at once finds it.
         self.state().tabs.insert(tab, TabEntry::new(agent, engine));
-        page.set_owner(self.page_owner(agent, tab));
+        let request = OpenPage {
+            tab,
+            session: self.default_session,
+            owner: self.page_owner(agent, tab),
+        };
+        let page = match backend.open_page(request).await {
+            Ok(page) => page,
+            Err(error) => {
+                self.state().tabs.remove(&tab);
+                return Err(error.into());
+            }
+        };
         self.state()
             .pages
             .insert(tab, Arc::new(AsyncMutex::new(page)));
@@ -157,13 +172,13 @@ impl Broker {
         entry.authorize(agent, tab)
     }
 
-    /// Authorizes and logs an action. Call before dispatching it to the engine.
+    /// Authorizes and logs an entry. Call before handing work to the engine.
     ///
     /// # Errors
     /// Same as [`Broker::authorize`].
-    pub fn record(&self, agent: AgentId, tab: TabId, action: Action) -> Result<(), BrokerError> {
+    pub fn record(&self, agent: AgentId, tab: TabId, entry: LogEntry) -> Result<(), BrokerError> {
         self.authorize(agent, tab)?;
-        self.log.append(agent, tab, action);
+        self.log.append(agent, tab, entry);
         Ok(())
     }
 
@@ -175,91 +190,45 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))
     }
 
-    /// Returns the accessibility tree of a tab.
+    /// Reads a tab's page.
     ///
     /// # Errors
     /// Authorization errors, or an engine error.
-    pub async fn snapshot(&self, agent: AgentId, tab: TabId) -> Result<AxTree, BrokerError> {
-        self.record(agent, tab, Action::Snapshot)?;
-        let page = self.page(tab)?;
-        let page = page.lock().await;
-        Ok(page.accessibility_tree().await?)
-    }
-
-    /// Navigates a tab.
-    ///
-    /// The URL is remembered as the tab's last URL even if loading fails, so the tab
-    /// list shows where the agent was headed.
-    ///
-    /// # Errors
-    /// Authorization errors, or an engine error.
-    pub async fn navigate(
+    pub async fn snapshot(
         &self,
         agent: AgentId,
         tab: TabId,
-        url: url::Url,
-    ) -> Result<(), BrokerError> {
-        self.record(agent, tab, Action::Navigate { url: url.clone() })?;
-        self.set_url(tab, Some(url.clone()));
+        options: SnapshotOptions,
+    ) -> Result<Snapshot, BrokerError> {
+        self.record(agent, tab, LogEntry::Snapshot)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        page.navigate(&url).await?;
-        self.set_url(tab, page.url().cloned());
-        Ok(())
+        Ok(page.snapshot(options).await?)
     }
 
-    /// Clicks the node with this accessibility reference.
+    /// Runs one action on a tab's page.
+    ///
+    /// A navigation's URL is remembered as the tab's last URL even if loading fails,
+    /// so the tab list shows where the agent was headed.
     ///
     /// # Errors
     /// Authorization errors, or an engine error.
-    pub async fn click(
+    pub async fn act(
         &self,
         agent: AgentId,
         tab: TabId,
-        node_ref: u64,
-    ) -> Result<(), BrokerError> {
-        self.act(agent, tab, Action::Click { node_ref }).await
-    }
-
-    /// Types text into the node with this accessibility reference.
-    ///
-    /// # Errors
-    /// Same as [`Broker::click`].
-    pub async fn type_text(
-        &self,
-        agent: AgentId,
-        tab: TabId,
-        node_ref: u64,
-        text: impl Into<String>,
-    ) -> Result<(), BrokerError> {
-        let text = text.into();
-        self.act(agent, tab, Action::Type { node_ref, text }).await
-    }
-
-    /// Authorizes, logs and runs a click or type on the tab's page.
-    async fn act(&self, agent: AgentId, tab: TabId, action: Action) -> Result<(), BrokerError> {
-        self.record(agent, tab, action.clone())?;
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
-        match &action {
-            Action::Click { node_ref } => page.click(*node_ref).await?,
-            Action::Type { node_ref, text } => page.type_text(*node_ref, text).await?,
-            other => {
-                return Err(BrokerError::Engine(EngineError::Unsupported {
-                    engine: self.engine_of(tab).ok_or(BrokerError::UnknownTab(tab))?,
-                    what: format!("dispatch of {other:?}"),
-                }));
-            }
-        }
-        // A click may have navigated. Keep the last URL current.
-        if let Some(url) = page.url() {
+        action: Action,
+    ) -> Result<ActionResult, BrokerError> {
+        self.record(agent, tab, LogEntry::Act(action.clone()))?;
+        if let Action::Navigate { url } = &action {
             self.set_url(tab, Some(url.clone()));
         }
-        Ok(())
-    }
-
-    fn engine_of(&self, tab: TabId) -> Option<EngineKind> {
-        self.state().tabs.get(&tab).map(|t| t.engine)
+        let page = self.page(tab)?;
+        let mut page = page.lock().await;
+        let result = page.act(action).await?;
+        // A click may have navigated. Keep the last URL current.
+        self.set_url(tab, result.url.clone());
+        Ok(result)
     }
 
     fn set_url(&self, tab: TabId, url: Option<url::Url>) {
@@ -276,16 +245,16 @@ pub(crate) fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
 
 #[cfg(test)]
 mod tests {
-    use tandem_core::Control;
-    use tandem_engine::fake::{Calls, FakeEngine};
+    use tandem_core::{Control, NodeRef};
 
+    use super::test_engine::{Calls, Recorder};
     use super::*;
 
     fn broker() -> Broker {
-        fake_broker(FakeEngine::new()).0
+        recording_broker(Recorder::default()).0
     }
 
-    fn fake_broker(engine: FakeEngine) -> (Broker, Calls) {
+    fn recording_broker(engine: Recorder) -> (Broker, Calls) {
         let calls = engine.calls();
         let b = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
         (b, calls)
@@ -296,17 +265,30 @@ mod tests {
             .lock()
             .unwrap()
             .iter()
-            .filter(|c| !c.starts_with("open ") && !c.starts_with("owner "))
+            .filter(|c| !c.starts_with("open "))
             .cloned()
             .collect()
     }
 
-    fn logged(b: &Broker, agent: AgentId) -> Vec<Action> {
+    fn logged(b: &Broker, agent: AgentId) -> Vec<LogEntry> {
         b.log()
             .for_agent(agent)
             .into_iter()
-            .map(|r| r.action)
+            .map(|r| r.entry)
             .collect()
+    }
+
+    fn click(target: &str) -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "click", "ref": target })).unwrap()
+    }
+
+    fn type_text(target: &str, text: &str) -> Action {
+        serde_json::from_value(serde_json::json!({ "kind": "type", "ref": target, "text": text }))
+            .unwrap()
+    }
+
+    async fn snapshot(b: &Broker, agent: AgentId, tab: TabId) -> Result<Snapshot, BrokerError> {
+        b.snapshot(agent, tab, SnapshotOptions::default()).await
     }
 
     #[tokio::test]
@@ -332,12 +314,12 @@ mod tests {
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
-            b.snapshot(agent, tab).await,
+            snapshot(&b, agent, tab).await,
             Err(BrokerError::Paused { .. })
         ));
 
         b.hand_back(tab).unwrap();
-        assert!(b.snapshot(agent, tab).await.is_ok());
+        assert!(snapshot(&b, agent, tab).await.is_ok());
     }
 
     #[tokio::test]
@@ -360,8 +342,8 @@ mod tests {
         let (alice, bob) = (AgentId::new(), AgentId::new());
         let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
 
-        b.snapshot(alice, tab).await.unwrap();
-        let _ = b.snapshot(bob, tab).await;
+        snapshot(&b, alice, tab).await.unwrap();
+        let _ = snapshot(&b, bob, tab).await;
 
         assert_eq!(b.log().for_agent(alice).len(), 1);
         assert!(b.log().for_agent(bob).is_empty());
@@ -379,56 +361,59 @@ mod tests {
 
     #[tokio::test]
     async fn navigate_remembers_the_url() {
-        let (b, calls) = fake_broker(FakeEngine::new());
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
         let url = url::Url::parse("https://example.com/login").unwrap();
 
-        b.navigate(agent, tab, url.clone()).await.unwrap();
+        b.act(agent, tab, Action::Navigate { url: url.clone() })
+            .await
+            .unwrap();
 
         assert_eq!(page_calls(&calls), ["navigate https://example.com/login"]);
         assert_eq!(b.tabs(agent)[0].url, Some(url.clone()));
-        assert_eq!(logged(&b, agent), [Action::Navigate { url }]);
+        assert_eq!(logged(&b, agent), [LogEntry::Act(Action::Navigate { url })]);
     }
 
     #[tokio::test]
     async fn click_and_type_run_on_the_page_and_are_logged() {
-        let (b, calls) = fake_broker(FakeEngine::new());
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
-        b.click(agent, tab, 7).await.unwrap();
-        b.type_text(agent, tab, 8, "hi").await.unwrap();
+        b.act(agent, tab, click("e7")).await.unwrap();
+        b.act(agent, tab, type_text("e8", "hi")).await.unwrap();
 
-        assert_eq!(page_calls(&calls), ["click 7", "type 8 hi"]);
+        assert_eq!(page_calls(&calls), ["click e7", "type e8 hi"]);
         assert_eq!(
             logged(&b, agent),
             [
-                Action::Click { node_ref: 7 },
-                Action::Type {
-                    node_ref: 8,
-                    text: "hi".into()
-                }
+                LogEntry::Act(click("e7")),
+                LogEntry::Act(type_text("e8", "hi"))
             ]
         );
+        assert!(matches!(
+            logged(&b, agent)[0],
+            LogEntry::Act(Action::Click { ref target, .. }) if *target == NodeRef::from("e7")
+        ));
     }
 
     #[tokio::test]
     async fn other_agents_cannot_click_or_type() {
-        let (b, calls) = fake_broker(FakeEngine::new());
+        let (b, calls) = recording_broker(Recorder::default());
         let (alice, bob) = (AgentId::new(), AgentId::new());
         let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
 
         assert!(matches!(
-            b.click(bob, tab, 1).await,
+            b.act(bob, tab, click("e1")).await,
             Err(BrokerError::NotOwner { .. })
         ));
         assert!(matches!(
-            b.type_text(bob, tab, 1, "x").await,
+            b.act(bob, tab, type_text("e1", "x")).await,
             Err(BrokerError::NotOwner { .. })
         ));
         assert!(matches!(
-            b.click(bob, TabId::new(), 1).await,
+            b.act(bob, TabId::new(), click("e1")).await,
             Err(BrokerError::UnknownTab(_))
         ));
         assert!(page_calls(&calls).is_empty());
@@ -437,27 +422,27 @@ mod tests {
 
     #[tokio::test]
     async fn paused_tabs_refuse_actions_until_handed_back() {
-        let (b, calls) = fake_broker(FakeEngine::new());
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
-            b.click(agent, tab, 1).await,
+            b.act(agent, tab, click("e1")).await,
             Err(BrokerError::Paused { .. })
         ));
         b.hand_back(tab).unwrap();
 
         b.human_takeover(tab).unwrap();
         assert!(matches!(
-            b.type_text(agent, tab, 1, "x").await,
+            b.act(agent, tab, type_text("e1", "x")).await,
             Err(BrokerError::Paused { .. })
         ));
         assert!(page_calls(&calls).is_empty());
 
         b.hand_back(tab).unwrap();
-        b.click(agent, tab, 1).await.unwrap();
-        assert_eq!(page_calls(&calls), ["click 1"]);
+        b.act(agent, tab, click("e1")).await.unwrap();
+        assert_eq!(page_calls(&calls), ["click e1"]);
     }
 
     #[tokio::test]
@@ -488,35 +473,35 @@ mod tests {
         assert_eq!(
             logged(&b, agent),
             [
-                Action::RequestHuman {
+                LogEntry::RequestHuman {
                     reason: "2fa".into()
                 },
-                Action::HandBack
+                LogEntry::HandBack
             ]
         );
     }
 
     #[tokio::test]
     async fn pages_learn_their_agent_name() {
-        let (b, calls) = fake_broker(FakeEngine::new());
+        let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         b.set_agent_name(agent, "claude-code");
         b.open_tab(agent, EngineKind::Cef).await.unwrap();
         let other = AgentId::new();
         b.open_tab(other, EngineKind::Cef).await.unwrap();
-        let owners: Vec<String> = calls
+        let opened: Vec<String> = calls
             .lock()
             .unwrap()
             .iter()
-            .filter(|c| c.starts_with("owner "))
+            .filter(|c| c.starts_with("open "))
             .cloned()
             .collect();
-        assert_eq!(owners, ["owner claude-code", "owner An agent"]);
+        assert_eq!(opened, ["open claude-code", "open An agent"]);
     }
 
     #[tokio::test]
     async fn a_page_prompt_pauses_the_agent_until_answered() {
-        let (b, _) = fake_broker(FakeEngine::new().prompt_on_open("example.com says hi"));
+        let (b, _) = recording_broker(Recorder::prompt_on_open("example.com says hi"));
         let agent = AgentId::new();
         let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
 

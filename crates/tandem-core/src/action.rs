@@ -1,38 +1,285 @@
-//! Actions an agent can take on a tab, and the record the broker keeps of them.
+//! What an agent asks a tab to do, what it gets back, and the record the broker keeps.
+//!
+//! [`Action`] is the one way to act on a page. A new kind of input is a new variant,
+//! never a new engine method. Every action returns the same [`ActionResult`]. See
+//! ADR 0027.
 
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use crate::control::EngineKind;
 use crate::ids::{ActionId, AgentId, TabId};
+use crate::snapshot::{NodeRef, Snapshot};
+
+/// The longest an agent may wait in one [`Action::Wait`].
+pub const WAIT_MAX_MS: u32 = 10_000;
 
 /// Something an agent asked a tab to do.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Action {
+    /// Click a node.
+    Click {
+        /// The node, from a snapshot.
+        #[serde(rename = "ref")]
+        target: NodeRef,
+        /// Which button. Left by default.
+        #[serde(default)]
+        button: MouseButton,
+        /// How many clicks, 2 for a double click. 1 by default.
+        #[serde(default = "one")]
+        count: u8,
+        /// Keys held during the click.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        modifiers: Vec<Modifier>,
+    },
+    /// Type text into a field.
+    Type {
+        /// The field, from a snapshot.
+        #[serde(rename = "ref")]
+        target: NodeRef,
+        /// The text to enter.
+        text: String,
+        /// Replace what the field holds, or add to it. Replace by default.
+        #[serde(default)]
+        mode: TypeMode,
+        /// Press Enter afterwards.
+        #[serde(default)]
+        submit: bool,
+    },
+    /// Set several fields at once. What a value means depends on the field's role.
+    Fill {
+        /// The fields and their values.
+        fields: Vec<FieldValue>,
+    },
+    /// Choose options in a select or listbox.
+    Select {
+        /// The select, from a snapshot.
+        #[serde(rename = "ref")]
+        target: NodeRef,
+        /// The options to choose, by value or label.
+        values: Vec<String>,
+    },
+    /// Move the pointer over a node.
+    Hover {
+        /// The node, from a snapshot.
+        #[serde(rename = "ref")]
+        target: NodeRef,
+    },
+    /// Drag one node onto another, as real HTML5 drag and drop.
+    Drag {
+        /// The node to drag.
+        from: NodeRef,
+        /// The node to drop it on.
+        to: NodeRef,
+    },
+    /// Press a key, such as `Enter`, `Escape` or `Control+a`.
+    PressKey {
+        /// The key, with any modifiers joined by `+`.
+        key: String,
+        /// The node to focus first. The focused node by default.
+        #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+        target: Option<NodeRef>,
+    },
+    /// Scroll the page or a node.
+    Scroll {
+        /// The node to scroll, or to scroll into view. The page by default.
+        #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+        target: Option<NodeRef>,
+        /// Where to scroll.
+        to: ScrollTo,
+        /// How many pages, for `down` and `up`. 1 by default.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pages: Option<u32>,
+    },
+    /// Set the files of a file input.
+    Upload {
+        /// The file input, from a snapshot.
+        #[serde(rename = "ref")]
+        target: NodeRef,
+        /// Files to choose. Only allowed folders may be read.
+        paths: Vec<PathBuf>,
+    },
     /// Load a URL.
     Navigate {
-        /// Target URL.
+        /// The URL.
         url: Url,
     },
-    /// Click the node with this accessibility reference.
-    Click {
-        /// Node reference from [`crate::AxNode::node_ref`].
-        node_ref: u64,
+    /// Go back in history.
+    Back,
+    /// Go forward in history.
+    Forward,
+    /// Load the page again.
+    Reload,
+    /// Wait until text shows, text goes, or a node appears.
+    Wait {
+        /// Text to wait for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        /// Text to wait to go away.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gone: Option<String>,
+        /// A node to wait for.
+        #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+        target: Option<NodeRef>,
+        /// How long to wait, at most [`WAIT_MAX_MS`].
+        timeout_ms: u32,
     },
-    /// Type text into the node with this accessibility reference.
-    Type {
-        /// Node reference from [`crate::AxNode::node_ref`].
-        node_ref: u64,
-        /// Text to enter.
-        text: String,
-    },
-    /// Read the accessibility tree.
+}
+
+fn one() -> u8 {
+    1
+}
+
+impl Action {
+    /// A short fixed name for logs and errors, such as `click`. Never holds arguments.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Click { .. } => "click",
+            Self::Type { .. } => "type",
+            Self::Fill { .. } => "fill",
+            Self::Select { .. } => "select",
+            Self::Hover { .. } => "hover",
+            Self::Drag { .. } => "drag",
+            Self::PressKey { .. } => "press_key",
+            Self::Scroll { .. } => "scroll",
+            Self::Upload { .. } => "upload",
+            Self::Navigate { .. } => "navigate",
+            Self::Back => "back",
+            Self::Forward => "forward",
+            Self::Reload => "reload",
+            Self::Wait { .. } => "wait",
+        }
+    }
+}
+
+/// A mouse button.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum MouseButton {
+    /// The main button.
+    #[default]
+    Left,
+    /// The wheel button.
+    Middle,
+    /// The context menu button.
+    Right,
+}
+
+/// A key held during a click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Modifier {
+    /// Option.
+    Alt,
+    /// Control.
+    Control,
+    /// Command.
+    Meta,
+    /// Shift.
+    Shift,
+}
+
+/// How typing treats what a field already holds.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeMode {
+    /// Clear the field first.
+    #[default]
+    Replace,
+    /// Add to the end.
+    Append,
+}
+
+/// Where a scroll goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollTo {
+    /// Down by pages.
+    Down,
+    /// Up by pages.
+    Up,
+    /// To the top.
+    Top,
+    /// To the bottom.
+    Bottom,
+    /// Until the node is on screen.
+    IntoView,
+}
+
+/// One field and its value, for [`Action::Fill`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct FieldValue {
+    /// The field, from a snapshot.
+    #[serde(rename = "ref")]
+    pub target: NodeRef,
+    /// Text for a text field, `true` or `false` for a checkbox, an option for a select.
+    pub value: String,
+}
+
+/// A download an action started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Download {
+    /// ID to pass to `read_download`.
+    pub id: String,
+    /// The file's name.
+    pub name: String,
+}
+
+/// What every action returns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ActionResult {
+    /// The engine that ran it.
+    pub engine: EngineKind,
+    /// The page's URL afterwards.
+    pub url: Option<Url>,
+    /// The page's title afterwards.
+    pub title: String,
+    /// Tabs the action opened, such as popups.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub new_tabs: Vec<TabId>,
+    /// Downloads the action started.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub downloads: Vec<Download>,
+    /// What changed on the page since the agent's last snapshot of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<Snapshot>,
+}
+
+impl ActionResult {
+    /// A result with only the page's URL and title.
+    #[must_use]
+    pub fn at(engine: EngineKind, url: Option<Url>, title: impl Into<String>) -> Self {
+        Self {
+            engine,
+            url,
+            title: title.into(),
+            new_tabs: Vec::new(),
+            downloads: Vec::new(),
+            snapshot: None,
+        }
+    }
+}
+
+/// One thing the broker accepted from an agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "entry", rename_all = "snake_case")]
+pub enum LogEntry {
+    /// An action on the page.
+    Act(Action),
+    /// A snapshot of the page.
     Snapshot,
-    /// Ask the human to step in.
+    /// The agent asked the human to step in.
     RequestHuman {
-        /// Why the agent needs help, shown to the human.
+        /// Why, as shown to the human.
         reason: String,
     },
     /// The agent took control back after asking for the human.
@@ -48,8 +295,46 @@ pub struct ActionRecord {
     pub agent: AgentId,
     /// Tab the action targeted.
     pub tab: TabId,
-    /// The action itself.
-    pub action: Action,
+    /// What the agent did.
+    pub entry: LogEntry,
     /// When the broker accepted it.
     pub at: SystemTime,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actions_read_like_the_tools() {
+        let click: Action = serde_json::from_str(r#"{"kind":"click","ref":"e12"}"#).unwrap();
+        assert_eq!(
+            click,
+            Action::Click {
+                target: NodeRef::from("e12"),
+                button: MouseButton::Left,
+                count: 1,
+                modifiers: Vec::new(),
+            }
+        );
+        let wait = Action::Wait {
+            text: Some("Done".into()),
+            gone: None,
+            target: None,
+            timeout_ms: 500,
+        };
+        let json = serde_json::to_string(&wait).unwrap();
+        assert_eq!(json, r#"{"kind":"wait","text":"Done","timeout_ms":500}"#);
+        assert_eq!(Action::Back.name(), "back");
+    }
+
+    #[test]
+    fn a_bare_result_leaves_out_empty_parts() {
+        let result = ActionResult::at(EngineKind::Cef, None, "Home");
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"engine": "cef", "url": null, "title": "Home"})
+        );
+    }
 }

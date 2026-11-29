@@ -118,10 +118,18 @@ impl State {
         }
     }
 
-    /// Opens a tab for an agent in the active space. The human's view stays put.
-    pub(crate) fn open_agent_tab(&mut self, agent: &str, url: &str) -> TabId {
-        let tab = self.browser.open_agent_tab(agent, url, "");
+    /// Opens a tab for an agent in the active space, under the broker's ID. The
+    /// human's view stays put. Its page loads now, shown or not, so the agent can
+    /// drive it at once.
+    pub(crate) fn open_agent_tab(&mut self, tab: TabId, agent: &str, url: &str) {
+        self.browser.open_agent_tab_as(tab, agent, url, "");
+        if let Some(model) = self.browser.tab(tab).cloned() {
+            let (mtm, profile) = (self.mtm, self.browser.profile_of(tab));
+            let content = &mut self.content;
+            self.tab_views
+                .view_for(tab, || content.view_for_tab(&model, profile, mtm));
+            self.note_view_profile(tab);
+        }
         self.render(ROWS_DURATION);
-        tab
     }
 }

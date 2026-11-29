@@ -23,8 +23,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
+use crate::browsers;
 use crate::embed::{PageEvent, PageEvents};
-use crate::page;
 use crate::popup_rules::{self, Frame as ScreenFrame, Requested};
 
 thread_local! {
@@ -327,7 +327,7 @@ wrap_life_span_handler! {
             let Some(browser) = browser else {
                 return;
             };
-            page::register_browser(browser.clone());
+            browsers::register_browser(browser.clone());
             place(browser, &self.requested);
             POPUPS.with(|p| p.borrow_mut().push(browser.clone()));
             crate::live::opened(crate::live::Kind::Popup);
@@ -351,7 +351,7 @@ wrap_life_span_handler! {
             POPUPS.with(|p| p.borrow_mut().retain(|popup| popup.identifier() != id));
             tracing::info!(browser = id, "popup closed");
             crate::live::closed(crate::live::Kind::Popup);
-            page::unregister_browser(id, crate::embed::is_quitting());
+            browsers::unregister_browser(id, crate::embed::is_quitting());
         }
     }
 }

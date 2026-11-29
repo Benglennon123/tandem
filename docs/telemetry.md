@@ -64,6 +64,7 @@ Each MCP connection gets a random `agent_session` ID, made when the agent connec
 | `paused` | The human has the tab. |
 | `no_backend` | The engine asked for is not running. |
 | `engine_unsupported`, `engine_navigation`, `engine_script`, `engine_closed` | The engine refused, the load failed, a page script failed, or the page was closed. |
+| `stale_ref`, `obscured`, `timeout` | The node is gone, something covers it, or the page did not get there in time. |
 | `invalid_params`, `unknown_tool`, `internal`, `other` | The call itself was wrong, or failed outside the broker. |
 | `tool_error` | The tool answered with an error, as `execute` does when the agent's code throws. |
 
