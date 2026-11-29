@@ -136,7 +136,46 @@ pub(crate) fn collapse(items: Vec<Item>) -> Vec<Item> {
     items
 }
 
+/// `items` cut `depth` levels down. A node whose children are cut away gets one line
+/// that counts them, so the agent sees where to read on.
+pub(crate) fn outline(items: &[Item], depth: usize) -> Vec<Item> {
+    items
+        .iter()
+        .map(|item| {
+            let mut kept = Item {
+                children: Vec::new(),
+                ..item.clone()
+            };
+            if depth > 0 {
+                kept.children = outline(&item.children, depth - 1);
+            } else if !item.children.is_empty() {
+                let n: usize = item.children.iter().map(Item::count).sum();
+                kept.children = vec![Item {
+                    role: "more".to_owned(),
+                    name: format!("… {} inside", thousands(n)),
+                    ..Item::default()
+                }];
+            }
+            kept
+        })
+        .collect()
+}
+
+/// How many levels `items` go down.
+pub(crate) fn depth(items: &[Item]) -> usize {
+    items
+        .iter()
+        .map(|i| 1 + depth(&i.children))
+        .max()
+        .unwrap_or(0)
+}
+
 impl Item {
+    /// This node and every node below it.
+    fn count(&self) -> usize {
+        1 + self.children.iter().map(Item::count).sum::<usize>()
+    }
+
     fn has_focus(&self) -> bool {
         self.states.iter().any(|s| s == "focused") || self.children.iter().any(Item::has_focus)
     }
@@ -242,6 +281,29 @@ mod tests {
         assert_eq!(kept[0].children.len(), 1);
         assert_eq!(kept[0].children[0].children[0].name, "Nordics");
         assert!(query(kept, "absent").is_empty());
+    }
+
+    #[test]
+    fn an_outline_counts_what_it_leaves_out() {
+        let page = vec![node(
+            "region",
+            "cache",
+            vec![
+                node("heading", "ttl", vec![]),
+                node(
+                    "list",
+                    "x",
+                    vec![node("link", "a", vec![]), node("link", "b", vec![])],
+                ),
+            ],
+        )];
+        assert_eq!(depth(&page), 3);
+        let top = outline(&page, 0);
+        assert_eq!(top[0].children.len(), 1);
+        assert_eq!(top[0].children[0].name, "… 4 inside");
+        let two = outline(&page, 1);
+        assert_eq!(two[0].children[1].children[0].name, "… 2 inside");
+        assert_eq!(outline(&page, 2), page);
     }
 
     #[test]
