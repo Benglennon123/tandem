@@ -34,20 +34,41 @@ Chromium's content layer owns media keys and Now Playing on macOS through its me
 
 Not confirmed in the running app yet, for the same reason. To check, play a video, press the play key, then open Control Center.
 
+## H.264 and AAC
+
+The prebuilt CEF distribution is built without proprietary codecs, so tandem cannot play H.264 video or AAC audio. Most sites serve those, so their video fails: Twitch, Kick, Vimeo, X, Reddit, TikTok and any plain H.264 `.mp4`. YouTube works because it also serves VP9, AV1 and Opus. `just media-test --suite sites` shows the current state.
+
+The fix is our own CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome`. With a codec build of the same branch swapped in, every site above plays.
+
 ## DRM video: Netflix and Spotify
 
-Not possible with the CEF build we use. Checked in the running app:
+Widevine works. The codecs these sites use do not. Checked in the running app on CEF 156:
 
-- `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`.
-- `MediaSource.isTypeSupported` is false for H.264 and AAC. VP9 and AV1 work.
+- The prebuilt CEF distribution has Widevine built in. Chromium's component updater downloads the Widevine CDM into the CEF cache, under `WidevineCdm/`, about a minute after the first launch on a new profile. Chrome does the same.
+- Before the CDM arrives, `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` rejects with `NotSupportedError`. Once it is there, the call succeeds. No restart is needed.
+- `MediaSource.isTypeSupported` is false for H.264 and AAC. VP9, AV1, Opus and FLAC work.
 
-The prebuilt CEF distribution we download leaves out proprietary codecs and the Widevine CDM. Netflix needs both. Spotify's web player needs Widevine.
+The prebuilt distribution is built without proprietary codecs, so it cannot decode H.264 or AAC. Spotify's web player offers Widevine with AAC, plus FLAC and Opus only behind its own flags, so most tracks will not play. Netflix was not checked this far, since it needs an account, but it is expected to need AAC too.
 
-Widevine would need:
+To play them, we would need:
 
-1. A CEF build from source with `proprietary_codecs=true ffmpeg_branding=Chrome` and Widevine enabled. That also raises H.264 and AAC licensing questions.
-2. The Widevine CDM, which Chromium fetches at runtime through its component updater, or which we ship.
-3. A Widevine license agreement with Google.
-4. Verified Media Path signing of the app on macOS, for example through castLabs' EVS service. Netflix refuses playback without it, even after the steps above.
+1. A CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome` that we build ourselves. It raises H.264 and AAC patent licensing questions.
 
-Until then, these sites show their "browser not supported" message.
+   As a test, tandem was built against a third-party codec build of branch 8078 (github.com/obs-rust/cef, release `8078`). Its headers match 156.0.31 apart from comments, and it plays Google's Widevine H.264 and AAC Shaka demo stream. So a codec build is the whole fix for this part. Do not ship that build: one person built its macOS archives on their own Mac, and it lags our Chromium patch level. obs-rust's recipe, `recipes/cef/macos` in obs-rust/obs-studio-libs, is a starting point for our own.
+2. A Widevine agreement with Google, to ship a product that uses the CDM.
+3. Verified Media Path signing of the app on macOS, for example through castLabs' EVS service. Netflix refuses playback without it, even with the codecs.
+
+Until then, these sites show their "browser not supported" or playback error message.
+
+## Testing media
+
+`just media-test` checks which formats the visible tabs play. It launches the app bundle in the background on a temp profile, muted, with Chromium's DevTools port on localhost, then plays each case and prints pass, fail or known gap. Build the bundle first with `just bundle-shell`. A window shows while it runs.
+
+- `--suite local` (the default) plays small checked-in files from a local server: VP9, AV1, MP3, FLAC, H.264, AAC, and H.264 through Media Source. It needs no network, so it can run in CI.
+- `--suite drm` checks Widevine and plays Google's Widevine-encrypted Shaka demo stream. It needs the network. The first run waits about a minute for the CDM to download, then keeps it in `~/Library/Caches/tandem-media-test`.
+- `--suite sites` opens real sites, logged out, and passes a site when its video decodes with no error. Sites change, so a failure here can be the site. Each one gets a second try.
+- `--suite all` runs all three.
+
+Cases that need H.264 and AAC are known gaps on a build without proprietary codecs, so the suite passes on today's build. Pass `--require codecs` to check a codec build: then those cases must play. `--only TEXT` runs matching cases, `--json FILE` writes the results, and `--app PATH` tests another bundle.
+
+Cases live in `scripts/media-test/cases.mjs`. Regenerate the media files with `scripts/media-test/make-fixtures.sh`, which needs ffmpeg.
