@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::cost::CostSplit;
 use super::usage::{Split, Turn, Usage};
@@ -19,7 +19,8 @@ use super::usage::{Split, Turn, Usage};
 pub const SCHEMA: u32 = 2;
 
 /// One task run.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TaskRun {
     /// The task ID.
     pub task: String,
@@ -89,7 +90,8 @@ pub struct TaskRun {
 }
 
 /// Where a group of runs' tokens went: medians per run, and the cost summed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TokenSummary {
     /// Median uncached input tokens.
     pub median_fresh: u64,
@@ -159,7 +161,8 @@ impl TaskRun {
 }
 
 /// Pass rate and medians for a group of runs.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Summary {
     /// Runs that were not skipped.
     pub runs: usize,
@@ -229,7 +232,7 @@ pub fn median_f64(mut values: Vec<f64>) -> f64 {
 }
 
 /// A harness and its version.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HarnessInfo {
     /// The harness's name.
     pub name: String,
@@ -238,9 +241,10 @@ pub struct HarnessInfo {
 }
 
 /// The whole results file.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Results {
     /// The file's schema, [`SCHEMA`].
+    #[serde(default)]
     pub schema: u32,
     /// When the suite started, UTC, as `YYYYMMDDTHHMMSSZ`.
     pub started: String,

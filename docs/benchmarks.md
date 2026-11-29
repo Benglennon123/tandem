@@ -235,7 +235,13 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
-The runner has `tandem` and `playwright` so far. Playwright MCP is pinned (`harness::PLAYWRIGHT_MCP`) and runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots. tandem reads them because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
+The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each baseline is pinned to an exact version in `src/run/harness.rs`, runs headless, and starts every task run on a fresh profile. All of them can reach the upload files in `files/`.
+
+- Playwright MCP (`harness::PLAYWRIGHT_MCP`) runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots.
+- Chrome DevTools MCP (`harness::CHROME_DEVTOOLS_MCP`) runs headless Chrome on a temp profile (`--isolated`). Its file tools reach only its `--workspace` folders, so the runner passes `files/` and the run's scratch folder. Usage reports and CrUX lookups are off. Otherwise it keeps its defaults, so its tools take a `pageId`.
+- browser-use (`harness::BROWSER_USE`) runs its MCP server through `uvx` on a Chromium of its own, headless, with the profile in the run's scratch folder. Its CLI has no headless flag and shows a window on a Mac, and `--cli-mcp` would attach to the human's Chrome, so the runner starts the server from Python with `headless=True`. Telemetry, update checks and cloud sign in are off. The agent may call `browser_exec` and `browser_screenshot` only: `browser_login` opens the human's browser, and `browser_feedback` writes to browser-use's team.
+- browser-use 1.0 has no inner LLM agent. Its MCP server dropped the 0.x tools, `retry_with_browser_use_agent` among them. `browser_exec` runs Python that the driver's model writes, with helpers such as `goto_url`, `click_at_xy` and `js`. So every token is the driver's and is counted. That Python runs in the server's process and can also read files and make HTTP requests, which the other harnesses cannot.
+- tandem reads upload files because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
 
 ### How the harnesses run
 
@@ -246,6 +252,20 @@ Runs add up: 57 tasks, 3 runs and 5 harnesses is about 855 runs per model. Run e
 
 To compare two builds, run both on the same tasks and compare the files.
 
+## Results
+
+A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` deletes. A run worth keeping, such as a baseline, goes in `docs/baselines/`:
+
+- `<time>.json`: the results file, minified.
+- `<time>.md`: its summary, from `just agentbench-report docs/baselines/<time>.json > docs/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median tokens.
+
+| Baseline | Model | Build | Harnesses | Runs per task |
+|---|---|---|---|---|
+| [20261129T040043Z](baselines/20261129T040043Z.md) | Opus 5.5 | `c5c8782` | tandem, Playwright MCP | 1 |
+| [20261129T171815Z](baselines/20261129T171815Z.md) | Opus 5.5 | `a9cf910` | all four, on the 22 harder tasks only | 1 |
+
+The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
+
 ## Layout
 
 - `apps/tandem-agentbench`: the runner, the agent loop and the fixture server.
@@ -253,7 +273,9 @@ To compare two builds, run both on the same tasks and compare the files.
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
+- `just agentbench-report <file>`: print a results file as its Markdown summary.
+- `docs/baselines/`: the baselines we keep. See [Results](#results).
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 
@@ -262,7 +284,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
 2. Done: the runner, with the Claude Code driver, one MCP config per harness, metrics and the results file.
 3. Done in step 1: the rest of the local tasks.
-4. Record the first baseline with Opus 5.5: tandem today, Playwright MCP, Chrome DevTools MCP and browser-use.
+4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.
 7. Add the Online-Mind2Web subset with its judge.

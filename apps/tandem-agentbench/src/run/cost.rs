@@ -4,7 +4,7 @@
 //! here per million tokens. Cache writes cost 1.25 times input for the five minute
 //! lifetime and twice input for the hour. A model not listed gets no split.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::usage::Usage;
 
@@ -53,7 +53,8 @@ fn price(model: &str) -> Option<Price> {
 }
 
 /// A cost in USD, by kind of token.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CostSplit {
     /// Uncached input.
     pub fresh: f64,

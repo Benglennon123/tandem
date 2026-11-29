@@ -70,6 +70,14 @@ enum Command {
         #[arg(long)]
         replay: bool,
     },
+    /// Print a results file as the Markdown summary kept under `docs/baselines/`.
+    Report {
+        /// The results file.
+        file: PathBuf,
+        /// Where the results file is kept, as the summary names it. The file's path by default.
+        #[arg(long)]
+        raw: Option<String>,
+    },
     /// Check every task file and list the tasks.
     Tasks {
         /// Task directory. Defaults to the crate's `tasks/`.
@@ -185,6 +193,17 @@ async fn main() -> anyhow::Result<()> {
                 writeln!(out, "driver baseline with no tools: {base} tokens")
                     .context("writing the summary")?;
             }
+        }
+        Command::Report { file, raw } => {
+            let text = std::fs::read_to_string(&file)
+                .with_context(|| format!("reading {}", file.display()))?;
+            let results: run::results::Results =
+                serde_json::from_str(&text).context("parsing the results file")?;
+            let raw = raw.unwrap_or_else(|| file.display().to_string());
+            std::io::stdout()
+                .lock()
+                .write_all(run::report::markdown(&results, &raw).as_bytes())
+                .context("writing the report")?;
         }
         Command::Tasks { tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::crate_dir().join("tasks"));
