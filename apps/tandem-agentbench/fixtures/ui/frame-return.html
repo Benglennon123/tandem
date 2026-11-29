@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Return request</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><main class="wrap"><h2>Return request</h2>
+<form action="{{BASE}}/__submit/return" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="order">Order number</label><input id="order" name="order">
+<label for="reason">Reason</label><select id="reason" name="reason"><option value="too-small">Too small</option><option value="too-large">Too large</option><option value="faulty">Faulty</option></select>
+<fieldset><legend>Refund to</legend><label><input type="radio" name="refund" value="card" checked> Original card</label><label><input type="radio" name="refund" value="credit"> Store credit</label></fieldset>
+<p><button type="submit">Request return</button></p>
+</form></main></body></html>

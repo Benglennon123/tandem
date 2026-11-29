@@ -5,12 +5,16 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use tandem_core::wait::{WAIT_POLL, WaitFor};
-use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotMode, SnapshotOptions};
+use tandem_core::{
+    Action, ActionResult, DialogAnswer, EngineKind, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotMode, SnapshotOptions,
+};
 use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
 use url::Url;
 
 use super::navigation::{self, Started};
+use super::requests;
 use super::snapshot::refs::Refs;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
@@ -63,7 +67,7 @@ async fn until_by(
 /// An agent's page: a tab in the chrome, or a popup another agent page opened.
 #[derive(Debug)]
 pub struct AgentPage {
-    browser: BrowserHandle,
+    pub(super) browser: BrowserHandle,
     devtools: Option<DevTools>,
     /// `Page.enable` and lifecycle events are on.
     page_events_on: bool,
@@ -139,7 +143,10 @@ impl AgentPage {
             .call("Page.navigate", json!({ "url": url.as_str() }))
             .await?;
         match navigation::started(&reply) {
-            Started::Failed(reason) => return Err(EngineError::Navigation { url, reason }),
+            Started::Failed(reason) => {
+                let reason = requests::explain(&url, reason);
+                return Err(EngineError::Navigation { url, reason });
+            }
             Started::Done => {}
             // Most likely a download. Its start event follows the reply.
             Started::Aborted => self.maybe_download = true,
@@ -279,6 +286,15 @@ impl AgentPage {
             Action::Fill { fields } => self.fill(&fields).await,
             Action::Select { target, values } => self.select(&target, &values).await,
             Action::Upload { target, paths } => self.upload(&target, &paths).await,
+            Action::ClickAt {
+                x,
+                y,
+                button,
+                count,
+                modifiers,
+            } => self.click_at((x, y), button, count, &modifiers).await,
+            // `act` answered it. What is left is the page's reaction.
+            Action::HandleDialog { .. } => self.after_dialog().await,
             Action::Wait { .. } => match WaitFor::of(&action) {
                 Some(Ok(wait)) => self.wait(wait).await,
                 Some(Err(e)) => Err(EngineError::Script(e.to_string())),
@@ -291,15 +307,43 @@ impl AgentPage {
 #[async_trait]
 impl Page for AgentPage {
     async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
-        let mut result = self.run(action).await?;
-        match self.changes().await {
-            Ok(changes) => result.snapshot = changes,
-            Err(error) => tracing::debug!(%error, "no changes for the result"),
+        // While a dialog is open, the only action is to answer it. The answer goes
+        // first, so the race below sees only a dialog the page opens next.
+        if let Action::HandleDialog { accept, text } = &action {
+            let answer = DialogAnswer {
+                accept: *accept,
+                text: text.clone(),
+            };
+            self.answer_dialog(answer).await?;
+        } else {
+            self.blocked().await?;
+        }
+        let events = self.page_events().await?.events()?;
+        let browser = self.browser.clone();
+        let ran = Self::unless_dialog(browser, events, self.run(action)).await?;
+        let mut result = match ran {
+            Some(result) => result,
+            // A dialog opened mid-action. The page is held until the agent answers.
+            None => self.result().await?,
+        };
+        result.dialog = self.open_dialog().await?;
+        if result.dialog.is_none() {
+            match self.changes().await {
+                Ok(changes) => result.snapshot = changes,
+                Err(error) => tracing::debug!(%error, "no changes for the result"),
+            }
         }
         Ok(result)
     }
 
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        if let Some(snapshot) = self.dialog_snapshot().await? {
+            return Ok(snapshot);
+        }
         self.take_snapshot(&options).await
+    }
+
+    async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
+        self.capture(options).await
     }
 }

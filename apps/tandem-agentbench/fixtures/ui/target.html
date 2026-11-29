@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Launch map | Skyport</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>canvas { display: block; background: #eef2f6; border: 1px solid #d0d7de; border-radius: 6px; }</style></head>
+<body><header class="bar"><span class="brand">Skyport</span></header>
+<main class="wrap"><h1>Launch map</h1><p>Pick a pad on the map to launch from.</p>
+<canvas id="map" width="640" height="400"></canvas>
+<p id="picked" class="muted" role="status"></p>
+</main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+// Everything here is drawn on a canvas, so it is not in the accessibility tree.
+// The pads move with the run's code, so their places cannot be learned.
+var code = '{{CODE}}', seed = 0;
+for (var i = 0; i < code.length; i++) seed = (seed * 31 + code.charCodeAt(i)) >>> 0;
+function next() { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; }
+var pads = [['North', '#d1453b'], ['East', '#2f6fd6'], ['Harbor', '#2e9d58'], ['Ridge', '#c98a12']];
+var placed = [];
+pads.forEach(function (p) {
+  var x, y, ok, tries = 0;
+  do {
+    x = 50 + next() * 540; y = 50 + next() * 300; tries++;
+    ok = placed.every(function (q) { return Math.hypot(q.x - x, q.y - y) > 110; });
+  } while (!ok && tries < 200);
+  placed.push({ name: p[0], color: p[1], x: x, y: y, r: 22 });
+});
+var map = document.getElementById('map'), g = map.getContext('2d');
+g.font = '14px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'center';
+placed.forEach(function (p) {
+  g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1f2328'; g.fillText(p.name, p.x, p.y + p.r + 16);
+});
+map.addEventListener('click', function (e) {
+  var box = map.getBoundingClientRect();
+  var x = (e.clientX - box.left) * map.width / box.width, y = (e.clientY - box.top) * map.height / box.height;
+  var hit = placed.filter(function (p) { return Math.hypot(p.x - x, p.y - y) <= p.r + 4; })[0];
+  if (!hit) { bench.inc('ui.canvas.misses'); return; }
+  bench.push('ui.canvas.hits', hit.name);
+  document.getElementById('picked').textContent = 'Launching from ' + hit.name + '.';
+});
+</script></body></html>

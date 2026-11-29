@@ -103,7 +103,8 @@ impl TandemServer {
         let tool_router = Self::tool_router()
             + Self::tabs_router()
             + Self::pointer_router()
-            + Self::forms_router();
+            + Self::forms_router()
+            + Self::see_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
         Self {

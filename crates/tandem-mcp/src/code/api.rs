@@ -3,11 +3,14 @@
 //! `api.js` turns each method into an op name and a list of arguments. [`dispatch`] reads
 //! them and calls the broker as the agent, with the same checks as the tools.
 
+use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
 use tandem_core::wait::WaitFor;
-use tandem_core::{Action, AgentId, EngineKind, HistoryStep, NodeRef, SnapshotOptions, TabId};
+use tandem_core::{
+    Action, AgentId, EngineKind, HistoryStep, NodeRef, ScreenshotOptions, SnapshotOptions, TabId,
+};
 
 /// Every op `api.js` sends.
 pub const OPS: &[&str] = &[
@@ -29,6 +32,8 @@ pub const OPS: &[&str] = &[
     "waitFor",
     "closeTab",
     "readDownload",
+    "handleDialog",
+    "screenshot",
 ];
 
 /// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
@@ -66,6 +71,15 @@ fn list(value: Option<&Value>) -> Value {
 }
 
 /// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
+/// The point in `click(tab, { x, y })`, rounded to whole CSS pixels.
+fn point(target: &Value) -> Option<Value> {
+    let at = |key: &str| {
+        let v = target.get(key)?.as_f64()?;
+        (v.is_finite() && v >= 0.0).then(|| json!(v.round() as u32))
+    };
+    Some(json!({ "x": at("x")?, "y": at("y")? }))
+}
+
 fn navigation(op: &str, target: &Value) -> Result<Action, String> {
     let (url, to) = match target {
         Value::String(url) => (Some(url.as_str()), None),
@@ -128,7 +142,34 @@ pub async fn dispatch(
             let snapshot = broker.snapshot(agent, tab()?, options).await.map_err(err)?;
             Ok(json!({ "nodes": snapshot.nodes, "truncated": snapshot.truncated }))
         }
-        "click" => act(action(op, "click", json!({ "ref": node()? }), args, 2)?).await,
+        "click" => match args.get(1).filter(|a| a.is_object()) {
+            Some(target) => {
+                let at = point(target).ok_or_else(|| format!("{op}: bad point: give x and y"))?;
+                act(action(op, "click_at", at, args, 2)?).await
+            }
+            None => act(action(op, "click", json!({ "ref": node()? }), args, 2)?).await,
+        },
+        "handleDialog" => {
+            let accept = arg::<bool>(op, args, 1, "accept")?;
+            let text = arg::<Option<String>>(op, args, 2, "text")?;
+            act(Action::HandleDialog { accept, text }).await
+        }
+        "screenshot" => {
+            let options = serde_json::from_value::<ScreenshotOptions>(options(args, 1))
+                .map_err(|e| format!("{op}: bad options: {e}"))?;
+            let shot = broker
+                .screenshot(agent, tab()?, options)
+                .await
+                .map_err(err)?;
+            Ok(json!({
+                "mime": shot.mime,
+                "base64": base64::engine::general_purpose::STANDARD.encode(&shot.bytes),
+                "width": shot.width,
+                "height": shot.height,
+                "hint": shot.map.hint(),
+                "cut": shot.cut,
+            }))
+        }
         "hover" => act(action(op, "hover", json!({ "ref": node()? }), args, 2)?).await,
         "drag" => {
             let to = arg::<String>(op, args, 2, "to")?;
@@ -219,6 +260,14 @@ mod tests {
             Ok(Action::Back)
         );
         assert!(navigation("navigate", &json!(5)).is_err());
+        let at = point(&json!({ "x": 10.6, "y": 4 })).unwrap();
+        let click = action("click", "click_at", at, &[], 2).unwrap();
+        assert!(
+            matches!(click, Action::ClickAt { x: 11, y: 4, .. }),
+            "{click:?}"
+        );
+        assert!(point(&json!({ "x": 1 })).is_none());
+        assert!(point(&json!({ "x": -1, "y": 1 })).is_none());
         assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
         assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
         assert!(matches!(

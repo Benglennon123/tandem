@@ -68,6 +68,18 @@ There is no tool that runs page JavaScript. Code mode (`execute`) stays, since i
 - Agent downloads go to a folder per profile that the broker knows, never `~/Downloads`.
 - Injected input never takes focus and never counts as a takeover.
 
+### When the tree is not enough
+
+Some pages need more than the accessibility tree. These close the gaps.
+
+- `screenshot`: `tab, ref?, full_page?`. It captures the viewport, one element or the whole page through `Page.captureScreenshot`, and returns an MCP image. Images are JPEG at quality 60. Image pixels are viewport CSS pixels unless the region is wider than 1568, the most Claude reads at full size, when it is scaled down. A full page is cut at 3200 CSS pixels. The result says how a point in the image maps to a click. Code mode gets the bytes.
+- `click` also takes `x, y` in viewport CSS pixels instead of `ref`, for canvas and other things outside the tree. It uses the same pointer path as a click by ref, with the same check of what is under the point.
+- JavaScript dialogs in an agent tab never show to the human and never block the agent. The dialog handler keeps Chromium's callback. Each `ActionResult` and snapshot shows the open dialog as one line, and `handle_dialog` (`tab, accept, text?`) answers it. Any other action on that tab fails with a one-line error until it does. `beforeunload` counts as a dialog. Dialogs in the human's tabs show as before.
+- An HTTP login in an agent tab fails the navigation at once, with an error that says to put the user and password in the URL or call `request_human`. Chromium sends credentials from the URL when the site asks, so no credentials tool is needed.
+- A certificate error in an agent tab fails the load with an error that names it and says to call `request_human`. Agents never accept a certificate. One the human accepted earlier in the session is trusted, as in the human's tabs.
+
+Both failures are a line of text, not a prompt, because a prompt the agent cannot see is a hang. Credentials in the URL are the simpler of the two ways through: nothing new to store and no new tool.
+
 ### The human channel
 
 The `human-*` benchmark tasks need someone to act as the human. A development-only connection, behind a flag, offers `human_open_tab`, `human_navigate`, `human_takeover` and `human_hand_back`. The runner uses it with the fixture server's `/__bench/runs/<run>/human/<action>`.
@@ -79,4 +91,6 @@ The `human-*` benchmark tasks need someone to act as the human. A development-on
 - Without a page JavaScript tool, a task tandem cannot do shows as a failed task. That points at the missing tool.
 - Uploads cannot read arbitrary files, so an agent cannot send a file it was not given.
 - The engine trait changes. The shared fake engine is gone: the broker and MCP tests each keep a small recording engine that loads nothing, so they test rules, and page behaviour is tested in the engine's pure modules and a background run.
+- A page an agent cannot read from the tree can still be seen and clicked, at a cost in context. Screenshots stay opt in.
+- Credentials in a URL can end up in the agent's transcript. The human gives them in the task, so they are already there.
 - The human channel is test-only. It never ships in a release build.
