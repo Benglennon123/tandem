@@ -19,7 +19,7 @@ interface SnapshotOptions { mode?: "interactive" | "full"; ref?: Ref; query?: st
 /** What every action returns. `snapshot` holds only what changed. */
 interface ActionResult {
   engine: Engine; url: string | null; title: string; new_tabs?: TabId[];
-  downloads?: { id: string; name: string }[]; snapshot?: { text: string };
+  downloads?: { id: string; name: string }[]; snapshot?: { text: string }; note?: string;
 }
 type Modifier = "alt" | "control" | "meta" | "shift";
 

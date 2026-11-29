@@ -7,13 +7,17 @@
 //! The pure parts, which read DevTools results and build parameters, sit in their own
 //! modules and build without CEF, so their tests run in every build.
 //!
-//! Done so far: navigating to a URL. Other actions and snapshots return
-//! [`tandem_engine::EngineError::Unsupported`] until they land.
+//! Done so far: navigating to a URL, and snapshots (`snapshot`, read by `read`).
+//! After each action the result holds what changed since the agent's last snapshot.
+//! Other actions return [`tandem_engine::EngineError::Unsupported`] until they land.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 pub(crate) mod navigation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod read;
+pub(crate) mod snapshot;
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub use page::AgentPage;
