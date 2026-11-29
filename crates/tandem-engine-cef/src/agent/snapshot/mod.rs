@@ -179,6 +179,9 @@ impl Read {
             Some(q) if !q.trim().is_empty() => view::query(items, q.trim()),
             _ => items,
         };
+        // Code mode filters nodes in code, so they keep every row. Only the text, which
+        // goes to the model as it is, cuts long lists short.
+        let nodes = items.iter().map(Item::node).collect();
         let items = view::collapse(items);
         let mut lines = text::lines(&items, self.origin.as_deref());
         if let Some(q) = options.query.as_deref().filter(|_| items.is_empty()) {
@@ -192,7 +195,7 @@ impl Read {
         let (text, truncated) = text::capped(&lines, options.max_bytes());
         Ok(Snapshot {
             text,
-            nodes: items.iter().map(Item::node).collect(),
+            nodes,
             truncated,
         })
     }

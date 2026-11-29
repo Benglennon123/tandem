@@ -143,7 +143,11 @@ pub async fn dispatch(
             let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
                 .map_err(|e| format!("{op}: bad options: {e}"))?;
             let snapshot = broker.snapshot(agent, tab()?, options).await.map_err(err)?;
-            Ok(json!({ "nodes": snapshot.nodes, "truncated": snapshot.truncated }))
+            Ok(json!({
+                "nodes": snapshot.nodes,
+                "text": snapshot.text,
+                "truncated": snapshot.truncated,
+            }))
         }
         "click" => match args.get(1).filter(|a| a.is_object()) {
             Some(target) => {

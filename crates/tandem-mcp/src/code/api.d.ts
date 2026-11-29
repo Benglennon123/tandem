@@ -17,7 +17,10 @@ interface SnapshotNode {
   ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
   children?: SnapshotNode[];
 }
-interface Snapshot { nodes: SnapshotNode[]; truncated: boolean }
+/** `nodes` holds every node, long lists in full, for code to filter. `text` is the
+ *  compact outline the snapshot tool shows: long lists cut short, at most `max_bytes`,
+ *  and `truncated` when cut. A row's name is its cells joined by " | ". */
+interface Snapshot { nodes: SnapshotNode[]; text: string; truncated: boolean }
 interface SnapshotOptions { mode?: "interactive" | "full"; ref?: Ref; query?: string; max_bytes?: number }
 /** What every action returns. `snapshot` holds only what changed. */
 interface ActionResult {
@@ -37,8 +40,9 @@ declare const tandem: {
   navigate(tab: TabId, target: string | { to: "back" | "forward" | "reload" }): ActionResult;
   /** Read the page. Nodes you can act on carry a `ref`. */
   snapshot(tab: TabId, options?: SnapshotOptions): Snapshot;
-  /** Nodes in a snapshot or subtree that match every given field, in document
-   *  order, without their children. `name` matches a case-insensitive substring. */
+  /** Nodes in a snapshot or subtree that match every given field, in document order,
+   *  with their children, so a row's buttons are in `row.children`. `name` matches a
+   *  case-insensitive substring. Runs in the sandbox, with no call to the page. */
   find(tree: Snapshot | SnapshotNode, query: { role?: string; name?: string }): SnapshotNode[];
   /** Click a node by its `ref`, or at `{ x, y }` in viewport CSS pixels. Throws
    *  `obscured` if something covers the node. */
@@ -50,11 +54,16 @@ declare const tandem: {
   hover(tab: TabId, ref: Ref): ActionResult;
   /** Drag the node `from` and drop it on the node `to`. */
   drag(tab: TabId, from: Ref, to: Ref): ActionResult;
-  /** Scroll the page, or the box holding `ref`. `pages` is 1 by default. `note` says
-   *  where it ended, as a percentage. */
+  /** Scroll the page, or the box holding `ref`. `pages` is 1 by default, at most 20.
+   *  `to: "percent"` jumps straight to `percent` (0 to 100) of the way down, in one
+   *  step: use it to find a row in a long or virtual list. `note` says where it
+   *  ended, as a percentage. */
   scroll(
     tab: TabId,
-    options: { to: "down" | "up" | "top" | "bottom" | "into_view"; ref?: Ref; pages?: number },
+    options: {
+      to: "down" | "up" | "top" | "bottom" | "into_view" | "percent";
+      ref?: Ref; pages?: number; percent?: number;
+    },
   ): ActionResult;
   /** Type into a field by its `ref`. Replaces its text unless `mode` is "append". */
   typeText(

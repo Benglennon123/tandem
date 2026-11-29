@@ -5,6 +5,7 @@
 //! or `CLAUDE.md` load, and it runs in an empty directory. Only the harness under test
 //! can reach a page.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -51,6 +52,8 @@ pub struct Job<'a> {
     pub max_turns: u32,
     /// An empty directory to run in.
     pub workdir: &'a Path,
+    /// Where to save the driver's raw output, one JSON event per line.
+    pub log: Option<&'a Path>,
 }
 
 impl Driver {
@@ -122,6 +125,17 @@ impl Driver {
             .ok_or_else(|| AgentbenchError::Runner("the driver has no stdout".to_owned()))?;
         let mut lines = BufReader::new(stdout).lines();
         let mut transcript = Transcript::default();
+        let mut saved = match job.log {
+            Some(path) => {
+                Some(
+                    std::fs::File::create(path).map_err(|source| AgentbenchError::Io {
+                        path: path.to_owned(),
+                        source,
+                    })?,
+                )
+            }
+            None => None,
+        };
         let mut stalled = false;
         let read = async {
             let mut seen = 0;
@@ -129,6 +143,11 @@ impl Driver {
             loop {
                 match tokio::time::timeout(POLL, lines.next_line()).await {
                     Ok(Ok(Some(line))) => {
+                        if let Some(file) = saved.as_mut() {
+                            // The transcript is for reading later. A failed write loses
+                            // only that.
+                            let _ = writeln!(file, "{line}");
+                        }
                         for tool in transcript.push_line(&line) {
                             on_tool(&tool);
                         }
@@ -181,6 +200,7 @@ mod tests {
             allowed_tools: "mcp__tandem".to_owned(),
             max_turns: 10,
             workdir: Path::new("/tmp"),
+            log: None,
         };
         let args = driver.args(&job);
         let after = |flag: &str| {
