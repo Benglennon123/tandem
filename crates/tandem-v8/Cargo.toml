@@ -1,6 +1,6 @@
 [package]
 name = "tandem-v8"
-description = "The one V8 platform per process, shared by the light engine and code mode."
+description = "The one V8 platform per process. Code mode runs on it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

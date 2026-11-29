@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use serde::Serialize;
-use tandem_core::{AgentId, Control, EngineKind, SessionId, TabId};
+use tandem_core::{AgentId, Control, EngineKind, TabId};
 use url::Url;
 
 use crate::BrokerError;
@@ -12,10 +12,9 @@ use crate::BrokerError;
 #[derive(Debug, Clone)]
 pub(crate) struct TabEntry {
     pub(crate) owner: AgentId,
-    pub(crate) session: SessionId,
     pub(crate) engine: EngineKind,
     pub(crate) control: Control,
-    /// Last URL the tab loaded or was asked to load. Escalation reloads it.
+    /// Last URL the tab loaded or was asked to load.
     pub(crate) url: Option<Url>,
     /// Prompts on the page waiting for the human, such as a JavaScript dialog.
     pub(crate) page_holds: u32,
@@ -26,10 +25,9 @@ pub(crate) struct TabEntry {
 }
 
 impl TabEntry {
-    pub(crate) fn new(owner: AgentId, session: SessionId, engine: EngineKind) -> Self {
+    pub(crate) fn new(owner: AgentId, engine: EngineKind) -> Self {
         Self {
             owner,
-            session,
             engine,
             control: Control::Agent,
             url: None,

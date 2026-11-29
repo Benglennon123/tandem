@@ -43,9 +43,9 @@ lint: seed
 test: seed
     cargo test --workspace
 
-# Check the light engine and code mode with V8 enabled. Downloads a prebuilt V8 on first run.
+# Check code mode with V8 enabled. Downloads a prebuilt V8 on first run.
 check-v8: seed
-    cargo clippy -p tandem-engine-lite -p tandem-codemode --features tandem-engine-lite/v8,tandem-codemode/v8 --all-targets -- -D warnings
+    cargo clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets -- -D warnings
     cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
@@ -58,20 +58,6 @@ file-size:
 # worktrees don't fill the disk. It never fails the run.
 ci: fmt-check file-size lint test
     -@scripts/clean-stale.sh --yes --quiet
-
-# Run the headless daemon on this checkout's own socket. See scripts/dev-env.sh.
-run *ARGS: seed
-    #!/usr/bin/env bash
-    set -euo pipefail
-    source scripts/dev-env.sh
-    exec cargo run -p tandemd -- {{ARGS}}
-
-# Talk MCP to this checkout's tandem, the one `just run` or `just shell` started.
-mcp: seed
-    #!/usr/bin/env bash
-    set -euo pipefail
-    source scripts/dev-env.sh
-    exec cargo run -q -p tandem-mcp-stdio -- --no-launch
 
 # Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
 agentbench-serve *ARGS: seed

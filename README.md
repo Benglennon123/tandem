@@ -29,14 +29,13 @@ One browser, shared by me and my agents.
 ## How
 
 - **Shell:** Rust, Chromium via CEF for the tabs I use.
-- **Agent engine:** our own lightweight Rust engine. DOM, V8, network, accessibility tree. No pixels. Dozens of workers at once.
+- **Agents:** the same Chromium engine, made fast and agent-ready. One engine for every tab.
 - **Broker:** Rust core that owns tabs, locks, handoffs and the log.
-- **Escalation:** when the light engine breaks or needs a human, the task moves to a visible tab.
 
 ## Layout
 
-- `crates/`: libraries. Core types, broker, engine trait, light engine, CEF engine, session store, MCP server, settings, history, import, passkeys and macOS chrome.
-- `apps/`: binaries. `tandem-shell` (the app: browser, broker and MCP server), `tandem-mcp-stdio` (builds `tandem-mcp`, the command agents run), `tandemd` (headless daemon for dev and CI).
+- `crates/`: libraries. Core types, broker, engine trait, CEF engine, session store, MCP server, settings, history, import, passkeys and macOS chrome.
+- `apps/`: binaries. `tandem-shell` (the app: browser, broker and MCP server), `tandem-mcp-stdio` (builds `tandem-mcp`, the command agents run).
 - `docs/`: [architecture](docs/architecture.md) and [decision records](docs/adr/).
 
 ## Dev
@@ -51,8 +50,7 @@ CEF_PATH="$HOME/.local/share/cef" scripts/bundle-shell-macos.sh
 
 ```sh
 just ci          # fmt check, clippy, tests
-just run         # start tandemd on the default socket
-just check-v8    # build the light engine with V8
+just check-v8    # check code mode with V8
 ```
 
 ### Connect an agent
@@ -62,8 +60,6 @@ The app and its MCP server are one thing. The bundle holds `tandem-mcp`, the com
 ```sh
 just connect claude-code      # or claude-desktop, cursor, codex, print
 ```
-
-Without CEF, `just run` starts `tandemd` and `cargo run -p tandem-mcp-stdio -- --no-launch` reaches it.
 
 ### Browser chrome (macOS)
 

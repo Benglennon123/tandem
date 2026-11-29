@@ -24,7 +24,7 @@
   Object.defineProperty(globalThis, 'tandem', {
     enumerable: true,
     value: Object.freeze({
-      openTab: (options) => call('openTab', options ?? {}),
+      openTab: () => call('openTab'),
       listTabs: () => call('listTabs'),
       navigate: (tab, url) => call('navigate', tab, url),
       snapshot: (tab) => call('snapshot', tab),
@@ -33,7 +33,6 @@
       typeText: (tab, nodeRef, text) => call('typeText', tab, nodeRef, text),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),
       handBack: (tab) => call('handBack', tab),
-      escalate: (tab) => call('escalate', tab),
     }),
   });
 })();

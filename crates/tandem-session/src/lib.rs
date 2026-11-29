@@ -1,7 +1,7 @@
-//! Session state shared between engines.
+//! Session state, kept outside the engine.
 //!
-//! A task that starts in the light engine can escalate to a visible CEF tab. For that to
-//! work, both engines must see the same cookies and storage. This crate owns that state.
+//! Cookies and storage belong to a session, not to an engine, so a profile's state
+//! stays in one place. This crate owns that state.
 //!
 //! [`SessionStore`] holds one cookie jar per [`SessionId`]. It follows RFC 6265:
 //! - [`SessionStore::set_cookie_header`] stores a `Set-Cookie` header against the

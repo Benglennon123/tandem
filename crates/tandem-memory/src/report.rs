@@ -9,7 +9,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
-    /// The root: the chrome, the broker and the light engine in tandem.
+    /// The root: the chrome and the broker in tandem.
     Browser,
     /// A Chromium renderer. Roughly one per site in open tabs.
     Renderer,

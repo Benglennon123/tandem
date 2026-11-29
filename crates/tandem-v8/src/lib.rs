@@ -1,8 +1,8 @@
 //! The V8 platform, set up once per process.
 //!
-//! V8 aborts if its platform is initialized twice. The light engine runs page scripts
-//! and code mode runs agent code, both on V8 in the same process, so both call [`init`]
-//! here instead of initializing V8 themselves.
+//! V8 aborts if its platform is initialized twice. Code mode runs agent code on V8, and
+//! anything else that embeds V8 in the same process must share the platform, so every
+//! user calls [`init`] here instead of initializing V8 itself.
 //!
 //! Everything sits behind the `v8` feature. Without it the crate is empty.
 
