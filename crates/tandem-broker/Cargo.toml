@@ -15,6 +15,7 @@ tandem-session.workspace = true
 tandem-recipes.workspace = true
 serde.workspace = true
 schemars.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -22,7 +23,6 @@ url.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 
 [lints]

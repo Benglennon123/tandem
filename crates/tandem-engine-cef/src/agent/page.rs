@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tandem_core::wait::{WAIT_POLL, WaitFor};
 use tandem_core::{
-    Action, ActionResult, DialogAnswer, EngineKind, Screenshot, ScreenshotOptions, Snapshot,
-    SnapshotMode, SnapshotOptions,
+    Action, ActionResult, DialogAnswer, EngineKind, Evaluate, Screenshot, ScreenshotOptions,
+    Snapshot, SnapshotMode, SnapshotOptions,
 };
 use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
@@ -380,5 +380,9 @@ impl Page for AgentPage {
 
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
         self.capture(options).await
+    }
+
+    async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError> {
+        self.run_script(script).await
     }
 }

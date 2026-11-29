@@ -341,6 +341,8 @@ pub enum LogEntry {
     ReleaseTab,
     /// A screenshot of the page.
     Screenshot,
+    /// Page JavaScript the agent ran. See [`crate::evaluate`].
+    Evaluate,
 }
 
 /// One line in an agent's action log.

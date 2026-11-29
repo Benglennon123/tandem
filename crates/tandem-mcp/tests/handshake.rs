@@ -165,6 +165,18 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
         "{out}"
     );
 
+    // A function goes to the page as its source, with its arguments.
+    let code = r#"
+        const tab = tandem.listTabs()[0].id;
+        return [tandem.evaluate(tab, (a, b) => a + b, 1, 2), tandem.evaluate(tab, 'document.title')];
+    "#;
+    let out = body(&call(&mut rd, &mut wr, 10, "execute", json!({ "code": code })).await);
+    assert_eq!(
+        out["result"],
+        json!([{ "ran": "((a, b) => a + b)(...[1,2])" }, { "ran": "document.title" }]),
+        "{out}"
+    );
+
     // The tab it opened lives on for the next run, and screenshot can see it.
     let code = "return tandem.listTabs().map((t) => t.id);";
     let tabs = body(&call(&mut rd, &mut wr, 2, "execute", json!({ "code": code })).await);

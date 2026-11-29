@@ -12,12 +12,13 @@
 //! the page to settle (`settle`). Dialogs, clicks at a point and screenshots are in
 //! `see`, with their pure parts in `dialogs`, `capture` and `requests`. Cross-site
 //! frames in their own processes are read and driven through their own sessions
-//! (`frames`).
+//! (`frames`). Page JavaScript the agent runs is in `evaluate`.
 //! After each action the result holds what changed since the agent's last snapshot.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 pub(crate) mod capture;
 pub(crate) mod dialogs;
+pub(crate) mod evaluate;
 pub(crate) mod forms;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod frames;

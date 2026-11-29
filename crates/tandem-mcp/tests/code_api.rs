@@ -107,6 +107,24 @@ async fn screenshots_come_back_as_base64() {
 }
 
 #[tokio::test]
+async fn page_scripts_run_with_their_arguments() {
+    let (broker, _) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let script = json!({ "function": "(n) => n + 1" });
+    let args = [tab.clone(), script, json!([41])];
+    let answer = dispatch(&broker, agent, "evaluate", &args).await.unwrap();
+    assert_eq!(answer["ran"], "((n) => n + 1)(...[41])", "{answer}");
+    let bad = [tab.clone(), json!({ "expression": "1" }), json!([2])];
+    let err = dispatch(&broker, agent, "evaluate", &bad)
+        .await
+        .unwrap_err();
+    assert_eq!(err, "evaluate: arguments need a function, not a string");
+    let other = dispatch(&broker, AgentId::new(), "evaluate", &args).await;
+    assert!(other.is_err(), "another agent's tab");
+}
+
+#[tokio::test]
 async fn a_request_for_the_human_pauses_the_tab_until_hand_back() {
     let (broker, actions) = support::broker(support::sign_in());
     let agent = AgentId::new();
