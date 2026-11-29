@@ -6,7 +6,9 @@
 //! tab's title and URL. The CEF engine will supply a view that hosts a
 //! Chromium browser instead.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -94,10 +96,15 @@ struct Placeholder {
     url: Retained<NSTextField>,
 }
 
+/// Each placeholder page's stand-in for the CEF browser view. Shared, so a demo can
+/// draw a prompt over a page after the chrome took the source.
+pub type PlaceholderBrowsers = Rc<RefCell<Vec<Retained<NSView>>>>;
+
 /// A stand-in page: the tab's title and URL on a plain background.
 #[derive(Default)]
 pub struct PlaceholderContent {
     pages: HashMap<TabId, Placeholder>,
+    browsers: PlaceholderBrowsers,
 }
 
 impl PlaceholderContent {
@@ -105,6 +112,12 @@ impl PlaceholderContent {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The pages' stand-ins for the CEF browser view, as they are made.
+    #[must_use]
+    pub fn browsers(&self) -> PlaceholderBrowsers {
+        Rc::clone(&self.browsers)
     }
 }
 
@@ -188,6 +201,20 @@ impl ContentSource for PlaceholderContent {
         center_text(&hint);
         centered(&hint, mid + 44.0, 16.0);
         page.addSubview(&hint);
+
+        // Stands in for the CEF browser's own view, which fills the page and sits
+        // above everything else in it. Prompt cards draw just above it.
+        let browser = NSView::new(mtm);
+        browser.setFrame(NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(BUILD_SIZE.0, BUILD_SIZE.1),
+        ));
+        browser.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        page.addSubview(&browser);
+        self.browsers.borrow_mut().push(browser);
 
         self.pages.insert(tab.id, Placeholder { title, url });
         Retained::into_super(page)

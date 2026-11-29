@@ -44,6 +44,8 @@ mod profiles;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod protected_media;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod telemetry;
