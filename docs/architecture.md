@@ -301,6 +301,17 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 - `scroll` turns the wheel one view at a time over the node or the page, and reads the box again after each turn, so pages that load more see it. If the wheel moves nothing, as over a fixed banner, it sets the box's `scrollTop`. The result's `note` says where it ended, such as `scrolled to 40%`.
 - After the input, `agent/settle` waits until no frame is loading, no request under 800 ms old is in flight, and layout (`Performance.getMetrics`) has not changed for 150 ms. It stops at 2 s, or 10 s while a frame loads.
 
+### Keyboard and form actions
+
+`type_text`, `press_key`, `fill_form`, `select_option` and `upload_file` live in `tandem-engine-cef/src/agent/forms/`. The key table, chords, page functions and option picking are pure and tested without CEF. `act.rs` and `fill.rs` send them.
+
+- Text goes in through `Input.insertText`, and keys through `Input.dispatchKeyEvent` with their `key`, `code` and virtual key code. `Emulation.setFocusEmulationEnabled` lets a page in a background window take them. `DOM.focus` focuses the node inside the page only, so the window and app keep their focus, and the takeover monitor never sees it.
+- Before typing, a page function selects the field's text for `replace`, or puts the caret at the end for `append`. Date, time, color and range inputs take no typing, so it sets their value and fires `input` and `change`.
+- On macOS, shortcuts such as Command or Control with A, C, V or Z name their editing command (`selectAll`, `paste`), since synthetic keys skip the system key bindings.
+- `select_option` sets a native `<select>` by value or label and fires `input` and `change`. A custom combobox gets the value typed or a click to open it, then the matching `option` from `Accessibility.queryAXTree` is clicked. A listbox or radio group is searched inside itself.
+- `fill_form` reads each field's role: text for textboxes, a click only if a checkbox or radio must change, the option for selects, and a number for sliders. An ARIA slider gets arrow keys until it reaches the number.
+- `upload_file` sets the input's files with `DOM.setFileInputFiles`. The broker checks each path first (`UploadPolicy`): it must be a file inside the agent downloads folder, a folder in the uploads settings, or one in `$TANDEM_UPLOAD_DIRS`. Paths are resolved, so `..` and symlinks can't leave a folder. Any other path fails with `upload_refused`, naming the allowed folders.
+
 ### Snapshots
 
 `snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
