@@ -185,6 +185,7 @@ impl Attempt<'_> {
         let mcp_config = dir.join("mcp.json");
         write(&mcp_config, &harness.mcp_config(&env))?;
 
+        let log = dir.join("transcript.jsonl");
         let job = Job {
             prompt: driver::prompt(
                 &task.render_goal(&self.state.files),
@@ -194,6 +195,7 @@ impl Attempt<'_> {
             allowed_tools: harness.allowed_tools(),
             max_turns: task.max_steps + 1,
             workdir: &workdir,
+            log: Some(&log),
         };
         let transcript = self.suite.driver.run(&job, |_tool| {}).await;
         if let Some(app) = app {

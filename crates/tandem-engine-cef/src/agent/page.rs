@@ -291,7 +291,12 @@ impl AgentPage {
             } => self.click(&target, button, count, &modifiers).await,
             Action::Hover { target } => self.hover(&target).await,
             Action::Drag { from, to } => self.drag(&from, &to).await,
-            Action::Scroll { target, to, pages } => self.scroll(target.as_ref(), to, pages).await,
+            Action::Scroll {
+                target,
+                to,
+                pages,
+                percent,
+            } => self.scroll(target.as_ref(), to, pages, percent).await,
             Action::Type {
                 target,
                 text,

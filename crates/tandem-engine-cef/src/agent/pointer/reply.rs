@@ -19,10 +19,9 @@ pub(crate) const RELATION_FN: &str = r"function (hit) {
   return 'elsewhere';
 }";
 
-/// Runs on a node, or the document element for the page. Finds the box that scrolls
-/// it, and returns `[scrollTop, scrollHeight, clientHeight]`. With a number argument,
-/// it first sets that box's `scrollTop`.
-pub(crate) const SCROLLER_FN: &str = r"function (top) {
+/// Runs on a node. Returns the box that scrolls it, or `null` for the page. A scroll
+/// finds the box once and keeps it, since a virtual list replaces the node it began on.
+pub(crate) const SCROLL_BOX_FN: &str = r"function () {
   const page = document.scrollingElement || document.documentElement;
   const scrolls = (e) => e.scrollHeight > e.clientHeight + 1 &&
     /(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY);
@@ -30,7 +29,15 @@ pub(crate) const SCROLLER_FN: &str = r"function (top) {
   while (e && e !== page && e !== document.body && !scrolls(e)) {
     e = e.parentElement || (e.getRootNode().host ?? null);
   }
-  const box = !e || e === document.body || e === page ? null : e;
+  return !e || e === document.body || e === page ? null : e;
+}";
+
+/// Runs on a scrolling box from [`SCROLL_BOX_FN`], or the document element for the
+/// page. Returns `[scrollTop, scrollHeight, clientHeight]`. With a number argument, it
+/// first sets `scrollTop`.
+pub(crate) const SCROLLER_FN: &str = r"function (top) {
+  const page = document.scrollingElement || document.documentElement;
+  const box = this === document.documentElement || this === page ? null : this;
   if (typeof top === 'number') (box || page).scrollTop = top;
   return box ? [box.scrollTop, box.scrollHeight, box.clientHeight]
              : [page.scrollTop, page.scrollHeight, innerHeight];
@@ -70,6 +77,12 @@ pub(crate) fn hit_node(reply: &Value) -> Option<i64> {
 /// The remote object in a `DOM.resolveNode` result.
 pub(crate) fn object_id(reply: &Value) -> Option<String> {
     let id = reply.get("object")?.get("objectId")?.as_str()?;
+    Some(id.to_owned())
+}
+
+/// The object a `Runtime.callFunctionOn` returned by reference. `None` for `null`.
+pub(crate) fn returned_object(reply: &Value) -> Option<String> {
+    let id = reply.get("result")?.get("objectId")?.as_str()?;
     Some(id.to_owned())
 }
 
@@ -218,6 +231,14 @@ mod tests {
         let threw = json!({ "result": {}, "exceptionDetails": { "text": "Uncaught",
             "exception": { "description": "TypeError: x is null\n    at <anonymous>" } } });
         assert_eq!(returned(&threw), Err("TypeError: x is null".to_owned()));
+    }
+
+    #[test]
+    fn a_returned_object_is_its_id_and_null_is_none() {
+        let box_ = json!({ "result": { "type": "object", "objectId": "b7" } });
+        assert_eq!(returned_object(&box_).as_deref(), Some("b7"));
+        let null = json!({ "result": { "type": "object", "subtype": "null", "value": null } });
+        assert_eq!(returned_object(&null), None);
     }
 
     #[test]

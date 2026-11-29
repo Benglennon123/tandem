@@ -1,0 +1,178 @@
+//! The CEF side of a scroll: wheel turns over the page or a box, a jump to a share of
+//! the way down, or a node brought into view.
+//!
+//! The box that scrolls is found once, at the start, and kept. A virtual list replaces
+//! its rows as it scrolls, so the node a scroll began on may be gone after one turn.
+
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tandem_core::action::ScrollTo;
+use tandem_core::{ActionResult, NodeRef};
+use tandem_engine::EngineError;
+
+use super::act::{join, layout_viewport, resolve};
+use super::mouse::MouseEvent;
+use super::reply::{self, SCROLL_BOX_FN, SCROLLER_FN};
+use super::wheel::{self, ScrollMetrics};
+use crate::agent::AgentPage;
+use crate::embed::devtools::DevTools;
+
+/// How long a scroll waits for the scrolled box to stop moving.
+const SCROLL_STILL: Duration = Duration::from_millis(1_000);
+
+/// How long a scroll waits for the box to start moving.
+const SCROLL_START: Duration = Duration::from_millis(300);
+
+/// How often a scroll checks whether the box has stopped.
+const SCROLL_POLL: Duration = Duration::from_millis(50);
+
+fn script(message: impl Into<String>) -> EngineError {
+    EngineError::Script(message.into())
+}
+
+impl AgentPage {
+    /// Scrolls the page, or the box that scrolls `target`.
+    pub(in crate::agent) async fn scroll(
+        &mut self,
+        target: Option<&NodeRef>,
+        to: ScrollTo,
+        pages: Option<u32>,
+        percent: Option<u8>,
+    ) -> Result<ActionResult, EngineError> {
+        let devtools = self.devtools().await?;
+        let jump = match (to, percent) {
+            (ScrollTo::Percent, Some(p)) if p <= 100 => Some(p),
+            (ScrollTo::Percent, _) => {
+                return Err(script("to percent needs percent, from 0 to 100"));
+            }
+            _ => None,
+        };
+        let (object, note, point) = match target {
+            Some(node_ref) => {
+                let located = self.locate(node_ref).await?;
+                let backend = json!({ "backendNodeId": located.backend });
+                if to == ScrollTo::IntoView {
+                    let watch = self.watch().await?;
+                    devtools.call("DOM.scrollIntoViewIfNeeded", backend).await?;
+                    self.settled(watch).await?;
+                    return self.noted(located.note).await;
+                }
+                let node = resolve(&devtools, located.backend).await?;
+                let point = self.point_on(&devtools, located.backend).await.ok();
+                (scroll_box(&devtools, &node).await?, located.note, point)
+            }
+            None if to == ScrollTo::IntoView => {
+                return Err(script(
+                    "into_view needs a ref. Pass the node to bring into view.",
+                ));
+            }
+            None => (None, None, None),
+        };
+        let view = layout_viewport(&devtools).await?;
+        let point = point.unwrap_or_else(|| view.centre());
+        let watch = self.watch().await?;
+        let mut now = scroller(&devtools, object.as_deref(), None).await?;
+        if let Some(p) = jump {
+            // Setting `scrollTop` fires the box's scroll event, so a virtual list renders
+            // the rows it lands on.
+            let top = Some(wheel::percent_top(p, now));
+            now = scroller(&devtools, object.as_deref(), top).await?;
+        }
+        for _ in 0..wheel::turn_count(to, pages) {
+            let Some(turn) = wheel::next_turn(to, now) else {
+                break;
+            };
+            let event = MouseEvent::wheel(point, turn);
+            devtools
+                .call("Input.dispatchMouseEvent", event.params())
+                .await?;
+            let before = now;
+            now = still(&devtools, object.as_deref(), before).await?;
+            if (now.top - before.top).abs() < 1.0 {
+                // The wheel landed on something that does not scroll, such as a fixed
+                // banner. Move the box itself, which still fires its scroll events.
+                let top = Some(before.top + turn);
+                now = scroller(&devtools, object.as_deref(), top).await?;
+                if (now.top - before.top).abs() < 1.0 {
+                    break;
+                }
+            }
+        }
+        let after = now;
+        self.settled(watch).await?;
+        let place = if after.scrollable() {
+            format!("scrolled to {}%", after.percent())
+        } else {
+            "nothing to scroll here".to_owned()
+        };
+        self.noted(join(note, Some(place))).await
+    }
+}
+
+/// The box that scrolls `node`, or `None` for the page.
+async fn scroll_box(devtools: &DevTools, node: &str) -> Result<Option<String>, EngineError> {
+    let params = json!({
+        "functionDeclaration": SCROLL_BOX_FN,
+        "objectId": node,
+    });
+    let reply = devtools.call("Runtime.callFunctionOn", params).await?;
+    if let Some(e) = reply.get("exceptionDetails") {
+        return Err(script(format!("cannot find what scrolls the node: {e}")));
+    }
+    Ok(reply::returned_object(&reply))
+}
+
+/// How far `object`, a box from [`scroll_box`], or the page is scrolled. With `top`,
+/// sets its `scrollTop` first.
+async fn scroller(
+    devtools: &DevTools,
+    object: Option<&str>,
+    top: Option<f64>,
+) -> Result<ScrollMetrics, EngineError> {
+    let arg = top.map_or(json!({}), |t| json!({ "value": t }));
+    let reply = match object {
+        Some(id) => {
+            let params = json!({
+                "functionDeclaration": SCROLLER_FN,
+                "objectId": id,
+                "arguments": [arg],
+                "returnByValue": true,
+            });
+            devtools.call("Runtime.callFunctionOn", params).await?
+        }
+        None => {
+            let top = top.map_or("undefined".to_owned(), |t| t.to_string());
+            let expression = format!("({SCROLLER_FN}).call(document.documentElement, {top})");
+            let params = json!({ "expression": expression, "returnByValue": true });
+            devtools.call("Runtime.evaluate", params).await?
+        }
+    };
+    let value: Value = reply::returned(&reply).map_err(script)?;
+    ScrollMetrics::from_value(&value)
+        .ok_or_else(|| script("the page did not say how far it scrolled"))
+}
+
+/// Waits for the box to stop moving after wheel turns, which may animate. Returns once
+/// it has moved and then held still for a poll, or if it has not moved by
+/// [`SCROLL_START`], or at [`SCROLL_STILL`].
+async fn still(
+    devtools: &DevTools,
+    object: Option<&str>,
+    before: ScrollMetrics,
+) -> Result<ScrollMetrics, EngineError> {
+    let start = Instant::now();
+    let mut last = before;
+    let mut moved = false;
+    loop {
+        tokio::time::sleep(SCROLL_POLL).await;
+        let now = scroller(devtools, object, None).await?;
+        let changed = (now.top - last.top).abs() >= 0.5;
+        moved |= changed;
+        let waited = start.elapsed();
+        if (moved && !changed) || (!moved && waited >= SCROLL_START) || waited >= SCROLL_STILL {
+            return Ok(now);
+        }
+        last = now;
+    }
+}

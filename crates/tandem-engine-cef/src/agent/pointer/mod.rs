@@ -10,7 +10,7 @@
 //! - [`drag`]: the steps of a drag, HTML5 drag and drop or a plain pointer drag.
 //! - [`reply`]: reading DevTools replies, and the functions run on nodes.
 //!
-//! `act` (macOS with CEF) drives them through the page's DevTools.
+//! `act` and `scroll` (macOS with CEF) drive them through the page's DevTools.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -20,4 +20,6 @@ pub(crate) mod geometry;
 pub(crate) mod hit;
 pub(crate) mod mouse;
 pub(crate) mod reply;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod scroll;
 pub(crate) mod wheel;

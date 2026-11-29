@@ -166,7 +166,7 @@ Each task run records:
 - human steps, for the tandem tasks
 - why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
 
-A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's full stream as `transcript.jsonl`, and the app's log for tandem sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`. Read the transcript to see what the agent wrote and what each tool answered. A code mode error counts by its message, such as `click: stale ref e4`, not by its JSON.
 
 ## Driver and models
 
