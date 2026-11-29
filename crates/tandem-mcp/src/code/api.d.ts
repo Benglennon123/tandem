@@ -55,6 +55,16 @@ declare const tandem: {
     tab: TabId, ref: Ref, text: string,
     options?: { mode?: "replace" | "append"; submit?: boolean },
   ): ActionResult;
+  /** Press a key or chord, such as "Enter", "Escape", "ArrowDown" or "Control+a", on the
+   *  focused node or on `ref`. */
+  pressKey(tab: TabId, key: string, options?: { ref?: Ref }): ActionResult;
+  /** Fill many fields at once. Text for textboxes, true or false for checkboxes, true to
+   *  pick a radio, the option for selects and comboboxes, a number for sliders. */
+  fillForm(tab: TabId, fields: { ref: Ref; value: string | boolean | number }[]): ActionResult;
+  /** Choose options in a select, combobox, listbox or radio group, by value or label. */
+  selectOption(tab: TabId, ref: Ref, values: string | string[]): ActionResult;
+  /** Choose files for a file input. Paths are absolute, in an allowed folder. */
+  uploadFile(tab: TabId, ref: Ref, paths: string | string[]): ActionResult;
   /** Ask the human to step in, for a login, CAPTCHA or 2FA. The tab pauses. */
   requestHuman(tab: TabId, reason: string): void;
   /** Take control back after `requestHuman`. */

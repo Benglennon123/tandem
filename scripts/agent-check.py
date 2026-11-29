@@ -5,7 +5,8 @@
 
 Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
 first `open_tab` returned, `$new` the last tab named in a result's `new_tabs`, and
-`$dl` the last download named in a result's `downloads`, and `${role name}` the ref of
+`$dl` the last download named in a result's `downloads` and `$file` its file name,
+`$profile` the app's temp profile, and `${role name}` the ref of
 the first node in the latest snapshot text with that role whose name starts with
 `name`, such as `${button Accept}`. Example:
 
@@ -15,7 +16,8 @@ the first node in the latest snapshot text with that role whose name starts with
 The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
 TANDEM_LAUNCH_BACKGROUND=1 as scripts/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
-benchmark runner does. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
+benchmark runner does. A CALL written `!tool` must fail, and the run fails if it
+doesn't. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
 characters. The app log is printed when a call fails or times out.
 """
 
@@ -46,6 +48,8 @@ def launch(app, dir_, early):
         "NO_COLOR": "1",
         "RUST_LOG": os.environ.get("RUST_LOG", "info"),
     }
+    if os.environ.get("TANDEM_UPLOAD_DIRS"):
+        env["TANDEM_UPLOAD_DIRS"] = os.environ["TANDEM_UPLOAD_DIRS"]
     args = ["open", "-g", "-n", "-a", app, "--stdout", log, "--stderr", log]
     for k, v in env.items():
         args += ["--env", f"{k}={v}"]
@@ -150,6 +154,9 @@ def main():
         client = Client(os.path.join(app, "Contents/MacOS/tandem-mcp"), sock)
         for call in a.calls:
             name, _, raw = call.partition(":")
+            expect_error = name.startswith("!")
+            name = name.lstrip("!")
+            raw = raw.replace("$profile", f"{dir_}/profile")
             if tab:
                 raw = raw.replace("$tab", tab)
             for key, value in seen.items():
@@ -166,9 +173,12 @@ def main():
             ms = int((time.time() - began) * 1000)
             result = msg.get("result") or {}
             text = "".join(c.get("text", "") for c in result.get("content", []))
-            if "error" in msg or result.get("isError"):
-                ok = False
+            failed = "error" in msg or result.get("isError")
+            if failed:
                 text = text or json.dumps(msg.get("error"))
+            if failed != expect_error:
+                ok = False
+                text = ("UNEXPECTED SUCCESS " if expect_error else "") + text
             print(f"{name} ({ms} ms, {len(text)} chars): {text[:2000]}")
             try:
                 parsed = json.loads(text)
@@ -183,6 +193,7 @@ def main():
                     seen["$new"] = parsed["new_tabs"][-1]
                 if parsed.get("downloads"):
                     seen["$dl"] = parsed["downloads"][-1]["id"]
+                    seen["$file"] = parsed["downloads"][-1]["name"]
             if name == "open_tab" and tab is None:
                 try:
                     tab = json.loads(text)["tab"]

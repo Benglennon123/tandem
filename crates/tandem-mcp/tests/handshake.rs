@@ -82,6 +82,10 @@ async fn agent_can_open_tab_and_snapshot() {
         "drag",
         "scroll",
         "type_text",
+        "press_key",
+        "fill_form",
+        "select_option",
+        "upload_file",
         "hand_back",
     ] {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");

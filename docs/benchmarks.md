@@ -188,7 +188,7 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
-The runner has `tandem` and `playwright` so far. Playwright MCP is pinned (`harness::PLAYWRIGHT_MCP`) and runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots.
+The runner has `tandem` and `playwright` so far. Playwright MCP is pinned (`harness::PLAYWRIGHT_MCP`) and runs headless Chrome with an in-memory profile. It reads upload files from anywhere, since `files/` sits outside its roots. tandem reads them because the runner adds `files/` to the app's upload folders through `TANDEM_UPLOAD_DIRS`.
 
 ### How the harnesses run
 

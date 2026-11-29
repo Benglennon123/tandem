@@ -21,6 +21,7 @@ mod archive;
 mod search;
 mod store;
 mod updates;
+mod uploads;
 
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +32,7 @@ pub use archive::AutoArchive;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
 pub use updates::UpdateSettings;
+pub use uploads::UploadSettings;
 
 /// Current file format version.
 pub const VERSION: u32 = 1;
@@ -55,6 +57,8 @@ pub struct Settings {
     pub updates: UpdateSettings,
     /// What tandem may report back to help improve it.
     pub telemetry: TelemetrySettings,
+    /// Folders agents may upload files from.
+    pub uploads: UploadSettings,
 }
 
 impl Default for Settings {
@@ -68,6 +72,7 @@ impl Default for Settings {
             welcome: WelcomeSettings::default(),
             updates: UpdateSettings::default(),
             telemetry: TelemetrySettings::default(),
+            uploads: UploadSettings::default(),
         }
     }
 }

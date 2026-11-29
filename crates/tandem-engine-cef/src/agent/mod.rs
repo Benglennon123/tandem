@@ -8,11 +8,12 @@
 //! modules and build without CEF, so their tests run in every build.
 //!
 //! Done so far: navigating to a URL, snapshots (`snapshot`, read by `read`), and
-//! pointer input (`pointer`), which waits for the page to settle (`settle`).
+//! pointer input (`pointer`) and keyboard and form input (`forms`), which wait for
+//! the page to settle (`settle`).
 //! After each action the result holds what changed since the agent's last snapshot.
-//! Other actions return [`tandem_engine::EngineError::Unsupported`] until they land.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
+pub(crate) mod forms;
 pub(crate) mod navigation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page;

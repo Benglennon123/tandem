@@ -50,6 +50,9 @@ pub enum BrokerError {
         /// Where the file is.
         path: PathBuf,
     },
+    /// An upload named a file outside the allowed folders, or no file.
+    #[error(transparent)]
+    Upload(#[from] crate::UploadRefused),
     /// The download could not be read from disk.
     #[error("download {id} could not be read: {source}")]
     DownloadIo {
@@ -62,7 +65,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 16] = [
+    pub const CODES: [&'static str; 17] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -79,6 +82,7 @@ impl BrokerError {
         "download_failed",
         "not_text",
         "download_io",
+        "upload_refused",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -102,6 +106,7 @@ impl BrokerError {
             Self::DownloadFailed(_) => "download_failed",
             Self::NotText { .. } => "not_text",
             Self::DownloadIo { .. } => "download_io",
+            Self::Upload(_) => "upload_refused",
         }
     }
 }
@@ -134,6 +139,7 @@ mod tests {
                 name: "Cookies".into(),
             }),
             BrokerError::Engine(EngineError::Timeout("text".into())),
+            BrokerError::Upload(crate::UploadRefused::NoPaths),
         ];
         for e in &errors {
             assert!(BrokerError::CODES.contains(&e.code()), "{e}");

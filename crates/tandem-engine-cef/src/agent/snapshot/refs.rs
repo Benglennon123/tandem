@@ -31,6 +31,8 @@ pub(crate) struct Located {
     pub(crate) backend: i64,
     /// Says so when the ref moved to another node.
     pub(crate) note: Option<String>,
+    /// The node's accessibility role, such as `checkbox`.
+    pub(crate) role: String,
 }
 
 impl Refs {
@@ -108,6 +110,7 @@ impl Entry {
             frame: self.frame.clone(),
             backend: self.backend,
             note,
+            role: self.role.clone(),
         }
     }
 }
