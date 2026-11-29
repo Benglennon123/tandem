@@ -14,6 +14,7 @@ interface Tab {
 }
 interface HumanTab { id: TabId; url: string; title: string; active: boolean }
 interface SnapshotNode {
+  /** `url` is a link's absolute URL. */
   ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
   children?: SnapshotNode[];
 }
@@ -36,7 +37,8 @@ declare const tandem: {
   openTab(): TabId;
   /** Your tabs. Act on one only while `control.state` is "agent". */
   listTabs(): Tab[];
-  /** Load a URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. */
+  /** Load a URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. A URL that
+   *  starts with `/` or `?` is relative to the tab's page. */
   navigate(tab: TabId, target: string | { to: "back" | "forward" | "reload" }): ActionResult;
   /** Read the page. Nodes you can act on carry a `ref`. */
   snapshot(tab: TabId, options?: SnapshotOptions): Snapshot;
