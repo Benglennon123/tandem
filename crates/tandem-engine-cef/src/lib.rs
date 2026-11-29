@@ -55,6 +55,8 @@ pub mod passkeys;
 mod popup;
 mod popup_rules;
 #[cfg(feature = "cef")]
+pub mod pressure;
+#[cfg(feature = "cef")]
 pub mod private;
 #[cfg(feature = "cef")]
 pub mod profile;
