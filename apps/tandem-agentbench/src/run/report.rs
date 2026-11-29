@@ -212,6 +212,8 @@ mod tests {
 
     fn results(runs: Vec<TaskRun>) -> Results {
         let mut r = Results {
+            schema: crate::run::results::SCHEMA,
+            base_context: None,
             started: "20261129T000000Z".to_owned(),
             model: "claude-opus-5-5".to_owned(),
             driver: "claude-code 2".to_owned(),

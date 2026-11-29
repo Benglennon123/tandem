@@ -119,6 +119,9 @@ pub enum Action {
         /// How many pages, for `down` and `up`. 1 by default.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pages: Option<u32>,
+        /// How far down to go, from 0 to 100, for `percent`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        percent: Option<u8>,
     },
     /// Set the files of a file input.
     Upload {
@@ -240,6 +243,8 @@ pub enum ScrollTo {
     Bottom,
     /// Until the node is on screen.
     IntoView,
+    /// Straight to `percent` of the way down, in one jump. For long and virtual lists.
+    Percent,
 }
 
 /// One field and its value, for [`Action::Fill`].

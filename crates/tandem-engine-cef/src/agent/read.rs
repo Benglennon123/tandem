@@ -1,7 +1,8 @@
 //! Reading an agent's page: its frames' accessibility trees, through DevTools.
 //!
-//! Same-process frames are read from the page's own DevTools session. A frame that
-//! cannot be read, such as one in another process, shows as an empty `iframe`.
+//! Same-process frames are read from the page's own DevTools session, and each
+//! out-of-process frame from its own (see `frames`). A frame that cannot be read
+//! shows as an empty `iframe`.
 
 use serde_json::{Value, json};
 use tandem_core::{NodeRef, Snapshot, SnapshotMode, SnapshotOptions};
@@ -11,12 +12,13 @@ use super::page::AgentPage;
 use super::snapshot::refs::Located;
 use super::snapshot::{self, RawFrame, RawPage, Read, diff};
 use crate::embed::devtools::DevTools;
+use crate::targets::FrameTarget;
 
 /// Where raw trees are logged at trace level, to capture test fixtures.
 const RAW_TARGET: &str = "tandem::ax_raw";
 
-/// The main frame's `draggable` elements, by `backendDOMNodeId`. Empty if they cannot
-/// be read: a snapshot without them only lacks refs for drag sources.
+/// The `draggable` elements of a session's root frame, by `backendDOMNodeId`. Empty
+/// if they cannot be read: a snapshot without them only lacks refs for drag sources.
 async fn draggable(devtools: &DevTools) -> Vec<i64> {
     let list = json!({ "expression": snapshot::DRAGGABLE_EXPR, "returnByValue": false });
     let Ok(reply) = devtools.call("Runtime.evaluate", list).await else {
@@ -47,20 +49,31 @@ async fn draggable(devtools: &DevTools) -> Vec<i64> {
     out
 }
 
-impl AgentPage {
-    /// Every frame's raw tree.
-    async fn raw_page(&mut self) -> Result<RawPage, EngineError> {
-        let devtools = self.devtools().await?;
-        if !self.ax_on {
-            devtools.call("DOM.enable", Value::Null).await?;
-            devtools.call("Accessibility.enable", Value::Null).await?;
-            self.ax_on = true;
-        }
-        let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
-        let mut raw = RawPage::default();
-        for (id, url, child) in snapshot::frames(&tree) {
-            let owner = if child {
-                let reply = devtools
+/// Reads the frames one session holds into `raw`: the page's for `None`, or an
+/// out-of-process frame's and the same-process frames inside it. A frame that cannot
+/// be read is left out, and shows as an empty `iframe`. Only the page's main frame
+/// failing is an error.
+async fn read_frames(
+    devtools: &DevTools,
+    target: Option<&FrameTarget>,
+    raw: &mut RawPage,
+) -> Result<(), EngineError> {
+    let session = devtools.session().map(str::to_owned);
+    let tree = devtools.call("Page.getFrameTree", Value::Null).await?;
+    for (id, url, child) in snapshot::frames(&tree) {
+        // The `iframe` element of this session's root frame is in the parent's
+        // session. The frames inside it have theirs here.
+        let (owner_in, owner_session) = match (child, target) {
+            (false, None) => {
+                raw.url = url;
+                (None, None)
+            }
+            (false, Some(t)) => (Some(devtools.at(t.parent.clone())), t.parent.clone()),
+            (true, _) => (Some(devtools.clone()), session.clone()),
+        };
+        let owner = match owner_in {
+            Some(parent) => {
+                let reply = parent
                     .call("DOM.getFrameOwner", json!({ "frameId": id }))
                     .await;
                 match reply {
@@ -70,35 +83,59 @@ impl AgentPage {
                         continue;
                     }
                 }
-            } else {
-                raw.url = url;
-                None
-            };
-            let nodes = devtools
-                .call("Accessibility.getFullAXTree", json!({ "frameId": id }))
-                .await;
-            let nodes = match nodes {
-                Ok(mut reply) => match reply.get_mut("nodes").map(Value::take) {
-                    Some(Value::Array(nodes)) => nodes,
-                    _ => Vec::new(),
-                },
-                Err(error) if child => {
-                    tracing::debug!(%error, "frame tree not read");
-                    continue;
-                }
-                Err(error) => return Err(error),
-            };
-            let draggable = if child {
-                Vec::new()
-            } else {
-                draggable(&devtools).await
-            };
-            raw.frames.push(RawFrame {
-                id,
-                owner,
-                nodes,
-                draggable,
-            });
+            }
+            None => None,
+        };
+        let nodes = devtools
+            .call("Accessibility.getFullAXTree", json!({ "frameId": id }))
+            .await;
+        let nodes = match nodes {
+            Ok(mut reply) => match reply.get_mut("nodes").map(Value::take) {
+                Some(Value::Array(nodes)) => nodes,
+                _ => Vec::new(),
+            },
+            Err(error) if child || target.is_some() => {
+                tracing::debug!(%error, "frame tree not read");
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        // `draggable` runs in the session's own document, its root frame.
+        let draggable = if child {
+            Vec::new()
+        } else {
+            draggable(devtools).await
+        };
+        raw.frames.push(RawFrame {
+            id,
+            owner,
+            session: session.clone(),
+            owner_session,
+            nodes,
+            draggable,
+        });
+    }
+    Ok(())
+}
+
+impl AgentPage {
+    /// Every frame's raw tree: the page's own frames, then each out-of-process frame
+    /// through its session.
+    async fn raw_page(&mut self) -> Result<RawPage, EngineError> {
+        let devtools = self.devtools().await?;
+        if !self.ax_on {
+            devtools.call("DOM.enable", Value::Null).await?;
+            devtools.call("Accessibility.enable", Value::Null).await?;
+            self.ax_on = true;
+        }
+        let targets = self.frame_targets().await?;
+        let mut raw = RawPage::default();
+        read_frames(&devtools, None, &mut raw).await?;
+        for target in &targets {
+            let frame = devtools.at(Some(target.session.clone()));
+            if let Err(error) = read_frames(&frame, Some(target), &mut raw).await {
+                tracing::debug!(%error, "frame session not read");
+            }
         }
         if tracing::enabled!(target: RAW_TARGET, tracing::Level::TRACE) {
             let json = serde_json::to_string(&raw).unwrap_or_default();

@@ -17,6 +17,8 @@
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
 //! - **Popups and downloads.** A page an agent tab opens becomes a tab of the same
 //!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
+//! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
+//!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
@@ -29,6 +31,7 @@ mod error;
 mod log;
 mod page_prompts;
 mod pages;
+mod recipes;
 mod screenshot;
 mod tab;
 mod taken;
@@ -76,6 +79,8 @@ pub struct Broker {
     default_session: SessionId,
     log: ActionLog,
     uploads: UploadPolicy,
+    recipes: Option<Arc<tandem_recipes::RecipeStore>>,
+    proven: Mutex<HashMap<AgentId, tandem_recipes::Proven>>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -99,6 +104,8 @@ impl Broker {
             default_session: SessionId::new(),
             log: ActionLog::default(),
             uploads: UploadPolicy::default(),
+            recipes: None,
+            proven: Mutex::default(),
         }
     }
 

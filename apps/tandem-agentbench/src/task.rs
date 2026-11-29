@@ -36,6 +36,21 @@ pub struct Task {
     /// The checks. All must pass.
     #[serde(deserialize_with = "one_or_many")]
     pub check: Vec<Check>,
+    /// New inputs for the replay run of `--replay`. Without it the replay repeats the
+    /// task as it is.
+    #[serde(default)]
+    pub replay: Option<Replay>,
+}
+
+/// The same task with other inputs, for the second run of a replay pair.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Replay {
+    /// The goal with the new inputs.
+    pub goal: String,
+    /// The checks for those inputs.
+    #[serde(deserialize_with = "one_or_many")]
+    pub check: Vec<Check>,
 }
 
 /// What the runner's scripted human does during a task.
@@ -67,10 +82,22 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<Check>, D:
 }
 
 impl Task {
-    /// The goal with `{files}` replaced by the input files directory.
-    pub fn render_goal(&self, files_dir: &Path) -> String {
-        self.goal
-            .replace("{files}", &files_dir.display().to_string())
+    /// The goal with `{files}` replaced by the input files directory. `replay` picks
+    /// the replay goal, when the task has one.
+    pub fn render_goal(&self, files_dir: &Path, replay: bool) -> String {
+        let goal = match (&self.replay, replay) {
+            (Some(r), true) => &r.goal,
+            _ => &self.goal,
+        };
+        goal.replace("{files}", &files_dir.display().to_string())
+    }
+
+    /// The checks for a run: the replay's when `replay` and the task has them.
+    pub fn checks(&self, replay: bool) -> &[Check] {
+        match (&self.replay, replay) {
+            (Some(r), true) => &r.check,
+            _ => &self.check,
+        }
     }
 
     /// The start URL for a run, given the server's origin, such as `http://127.0.0.1:8740`.
@@ -100,6 +127,11 @@ impl Task {
         }
         if self.check.is_empty() {
             return Err("a task needs at least one check".to_owned());
+        }
+        if let Some(r) = &self.replay
+            && (r.goal.trim().is_empty() || r.check.is_empty())
+        {
+            return Err("a replay needs a goal and a check".to_owned());
         }
         if let Some(human) = &self.human {
             for action in [&human.before, &human.on_request].into_iter().flatten() {
@@ -168,6 +200,21 @@ mod tests {
     "#;
 
     #[test]
+    fn a_replay_brings_its_own_goal_and_checks() {
+        let text = format!(
+            "{DOC_EXAMPLE}\n[replay]\ngoal = \"Show only blue shirts.\"\n[replay.check]\nkind = \"server\"\nexpect = {{ color = \"blue\" }}\n"
+        );
+        let task = parse(&text).unwrap();
+        let files = Path::new("/f");
+        assert_eq!(task.render_goal(files, true), "Show only blue shirts.");
+        assert!(task.render_goal(files, false).starts_with("Show only red"));
+        assert_eq!(task.checks(true).len(), 1);
+        assert_ne!(task.checks(true), task.checks(false));
+        let plain = parse(DOC_EXAMPLE).unwrap();
+        assert_eq!(plain.checks(true), plain.checks(false));
+    }
+
+    #[test]
     fn parses_the_doc_example() {
         let task = parse(DOC_EXAMPLE).unwrap();
         assert_eq!(task.id, "form-select");
@@ -190,7 +237,10 @@ mod tests {
     fn renders_the_goal_and_start_url() {
         let mut task = parse(DOC_EXAMPLE).unwrap();
         task.goal = "Upload {files}/cv.txt".to_owned();
-        assert_eq!(task.render_goal(Path::new("/in")), "Upload /in/cv.txt");
+        assert_eq!(
+            task.render_goal(Path::new("/in"), false),
+            "Upload /in/cv.txt"
+        );
         let run = crate::RunId::parse("abc").unwrap();
         assert_eq!(
             task.start_url("http://127.0.0.1:8740", &run),

@@ -63,11 +63,14 @@ pub struct ScrollArgs {
     /// The node to scroll, or to bring into view. The page by default.
     #[serde(default, rename = "ref")]
     pub target: Option<NodeRef>,
-    /// `down`, `up`, `top`, `bottom` or `into_view`.
+    /// `down`, `up`, `top`, `bottom`, `into_view` or `percent`.
     pub to: ScrollTo,
     /// Pages to move for `down` and `up`, 1 to 20. 1 by default.
     #[serde(default)]
     pub pages: Option<u32>,
+    /// For `percent`: how far down to jump, 0 to 100.
+    #[serde(default)]
+    pub percent: Option<u8>,
 }
 
 impl ClickArgs {
@@ -108,6 +111,7 @@ impl ScrollArgs {
             target: self.target,
             to: self.to,
             pages: self.pages,
+            percent: self.percent,
         }
     }
 }
@@ -156,8 +160,9 @@ impl TandemServer {
 
     #[tool(
         description = "Scroll the page, or the box holding `ref`, `to` down, up, top or \
-                       bottom, or bring `ref` into view. `note` says where it ended, as a \
-                       percentage."
+                       bottom, or bring `ref` into view. `to` percent with `percent` jumps \
+                       straight to that share of the way down, for long or virtual lists. \
+                       `note` says where it ended, as a percentage."
     )]
     async fn scroll(
         &self,
@@ -222,7 +227,8 @@ mod tests {
             Action::Scroll {
                 target: None,
                 to: ScrollTo::Bottom,
-                pages: None
+                pages: None,
+                percent: None,
             }
         );
         let bad =

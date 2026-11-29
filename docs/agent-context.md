@@ -48,6 +48,10 @@ Cancel order #4821 on a shop page. The diagram compares with Playwright MCP, the
 
 That is about 3,060 tokens against 69, roughly 44 times less. The counts are characters divided by 4 of page text only. They leave out the prompt, tool definitions and the model's own thinking. Real pages are usually larger than the mock. None of this is measured with a model yet.
 
+## Code mode
+
+With `execute`, the agent writes a short script against the same actions, and only what the script returns reaches the model. The script does the searching itself. So a snapshot there carries every node in full for code to filter, and the compact outline as `text` for a first look. Long lists fold into a count only in the text. Each action waits for the page to settle, so a loop over pages or rows needs no sleeps. `scroll` can jump to a percentage, so finding a row in a virtual list of thousands takes a few jumps instead of a wheel turn per page. When a script fails, its error quotes the failing line and counts the calls that ran first, so the agent knows what already changed on the page.
+
 ## Status
 
 - Being built: the parser, steady refs and changes-only answers, as part of the agent tooling on Chromium.

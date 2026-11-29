@@ -165,8 +165,49 @@ Each task run records:
 - tool errors by kind
 - human steps, for the tandem tasks
 - why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
+- where the tokens went, below
 
-A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's raw stream (`stream.jsonl`), and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`. Read the stream to see what the agent wrote and what each tool answered. A code mode error counts by its message, such as `click: stale ref e4`, not by its JSON.
+
+### Where tokens go
+
+Every turn is one model call, and each call sends the whole context again. The first turn's input is the fixed context: the system prompt, the tool definitions and the task. Each later turn sends that again, plus the history: earlier replies and tool results. So a run's input is turns times the fixed context, plus the history.
+
+Each run records:
+
+- `usage`: the main model's tokens by kind. `fresh` input, `cache_read`, `cache_write` (with `cache_write_1h`) and `output`, from the driver's final result.
+- `turn_usage`: the same per model call, with the tool result bytes and images that arrived before it. The stream reports a turn's output before the call ends, so it can be low. The run's total output is exact.
+- `split.fixed_context`: the first turn's input.
+- `split.tool_def_tokens`: the fixed context less the driver's baseline. Before the tasks, the runner makes one call with no tools and records its first-turn input as `base_context` in the results. The difference is off by the task prompt's length against the baseline's, tens of tokens. Claude Code's init message names the tools (`tool_count`) but not their size, so the size comes from this difference.
+- `split.fixed_tokens` and `split.history_tokens`: turns times the fixed context, and the rest of the input. `split.fixed_share` is the first over all input.
+- `split.tool_result_tokens`: an estimate of what the tool results added, each counted once. Each turn's growth, less the previous turn's output.
+- `split.tokens_per_turn`: input plus output, over the turns.
+- `screenshots`: images among the tool results. The stream gives no image token count. `split.image_turn_tokens`, the growth of the turns that read an image, bounds it from above.
+- `cost_split`: the main model's cost by kind of token, from the prices in `src/run/cost.rs`. It matches the driver's `cost_usd` for that model. A model with no prices there gets none.
+- `side_tokens`: tokens on other models the driver called, such as a small model for titles. They are outside `usage`.
+
+Each summary has a `tokens` block: medians of each figure, and the cost split summed over its runs. The command line prints the main ones per harness.
+
+Results files carry `schema: 2`. Schema 1 files have no `schema` field and none of these figures. Every schema 1 field kept its name and meaning.
+
+## Replay
+
+`--replay` measures [recipes](adr/0029-recipes-replay-a-task-without-the-model.md): what a repeat of a task costs once tandem has seen it work. Each tandem attempt becomes a pair on recipes turned on (`TANDEM_RECIPES=1`):
+
+1. **First run.** The task as usual. The prompt adds `run::replay::NOTE`: run a recipe that fits, else do the whole task in one `execute` call that reads its inputs from `params`, and save it.
+2. **The human approves.** The runner copies the profile's recipes out and approves them all, as the human would.
+3. **Replay run.** A fresh run, on a new app whose profile starts with those recipes, and the same note. A task's `[replay]` table gives it a new goal and checks, so a recipe that ignores its inputs fails.
+
+```toml
+[replay]
+goal = """Mark every Pending order from the customer Hana Kim as Shipped."""
+
+[replay.check]
+kind = "server"
+expect = { forms = { order-4137 = { status = "shipped" } } }
+```
+
+Each run records `phase`, `recipes_saved` and `recipe_ran`. The summary groups them as `tandem/first` and `tandem/replay`. Other harnesses run once, as usual. `chore-bulk`, `form-wizard` and `work-form` have replay inputs.
 
 ## Driver and models
 
@@ -232,7 +273,7 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
-- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1` and `--model claude-opus-5-5`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
 - `docs/baselines/`: the baselines we keep. See [Results](#results).
 
