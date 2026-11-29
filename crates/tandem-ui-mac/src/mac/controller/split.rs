@@ -84,7 +84,7 @@ impl State {
     /// Shows the active split, or puts the shown tab back across the whole
     /// sheet. Call after the pill syncs, as it overrides the sheet outline.
     pub(super) fn sync_split(&mut self, chrome: &ChromeLayout) {
-        if self.fullscreen.is_some() {
+        if self.fullscreen_tab().is_some() {
             return;
         }
         let pair = self.browser.active_split();

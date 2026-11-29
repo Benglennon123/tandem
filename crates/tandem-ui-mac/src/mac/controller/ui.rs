@@ -47,15 +47,29 @@ pub(super) fn fill_mask() -> NSAutoresizingMaskOptions {
 }
 
 /// A small icon button in the sidebar's bottom bar. Yours, so in ink.
+/// How a button in the sidebar's bottom bar looks.
+#[derive(Clone, Copy)]
+enum BarButton {
+    /// The "+": a small `ink-2` symbol on a dot-sized target.
+    Quiet,
+    /// The gear: `settings-gear` in `ink`.
+    Settings,
+}
+
 fn build_bar_button(
     mtm: MainThreadMarker,
     parent: &NSView,
     symbol: &str,
     tip: &str,
+    look: BarButton,
 ) -> Retained<Surface> {
     let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
-    let size = layout::DOT_TARGET;
-    let icon = symbol_view(mtm, symbol, ICON_TINY + 2.0, Weight::Medium, Color::Ink2);
+    let (size, point, color) = match look {
+        BarButton::Quiet => (layout::DOT_TARGET, ICON_TINY + 2.0, Color::Ink2),
+        // The one way into settings with the mouse: a toolbar button in ink.
+        BarButton::Settings => (layout::SETTINGS_GEAR, text::BODY.size, Color::Ink),
+    };
+    let icon = symbol_view(mtm, symbol, point, Weight::Medium, color);
     icon.setFrame(ns_rect(Rect::new(0.0, 0.0, size, size)));
     button.addSubview(&icon);
     button.setToolTip(Some(&NSString::from_str(tip)));
@@ -77,16 +91,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         | NSWindowStyleMask::Resizable
         | NSWindowStyleMask::FullSizeContentView;
     let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1280.0, 820.0));
-    // SAFETY: standard window initializer with valid arguments.
-    let window = unsafe {
-        NSWindow::initWithContentRect_styleMask_backing_defer(
-            NSWindow::alloc(mtm),
-            frame,
-            style,
-            NSBackingStoreType::Buffered,
-            false,
-        )
-    };
+    let window = crate::mac::views::BrowserWindow::create(mtm, frame, style);
     // SAFETY: we keep our own strong reference, so AppKit must not release it on close.
     unsafe { window.setReleasedWhenClosed(false) };
     window.setTitle(&NSString::from_str("tandem"));
@@ -169,8 +174,14 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
     let bar_tag = build_bar_tag(mtm, &sidebar);
-    let new_space = build_bar_button(mtm, &sidebar, "plus", "New space");
-    let settings = build_bar_button(mtm, &sidebar, "gearshape", "Settings  \u{2318},");
+    let new_space = build_bar_button(mtm, &sidebar, "plus", "New space", BarButton::Quiet);
+    let settings = build_bar_button(
+        mtm,
+        &sidebar,
+        "gearshape",
+        "Settings  \u{2318},",
+        BarButton::Settings,
+    );
     let strip = strip::build_strip(mtm, &sidebar);
 
     // Floats over the page, so it casts the one shadow.

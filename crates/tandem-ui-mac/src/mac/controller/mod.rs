@@ -114,7 +114,7 @@ use objc2::{
     AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSControl, NSControlSize,
+    NSApplication, NSAutoresizingMaskOptions, NSControl, NSControlSize,
     NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling, NSImageView,
     NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate,
     NSTextView, NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindow, NSWindowButton,
@@ -172,8 +172,8 @@ pub(crate) struct State {
     find: find::FindBar,
     glance: glance::GlanceCard,
     downloads: downloads::DownloadShelf,
-    /// The tab whose page is in HTML fullscreen.
-    fullscreen: Option<fullscreen::Fullscreen>,
+    /// The page in HTML fullscreen, and the window state it changed.
+    fullscreen: fullscreen::Fullscreen,
     /// The window's traffic lights, which slide with the sidebar.
     lights: lights::Lights,
     /// Whether the sidebar showed after the last render, to pick the curve.

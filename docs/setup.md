@@ -48,7 +48,7 @@ The shell uses our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on the last session. A fresh profile starts on the welcome. Pass a URL to open it in a new tab: `just shell https://github.com`.
 
-`just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
+`just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. Its first run copies cookies and site storage from your everyday tandem, so a new worktree starts signed in where you are. Agents that drive the dev build can then reach those accounts. `TANDEM_DEV_FRESH=1` starts it signed out. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
 
 `just shell` runs in the foreground and holds the terminal until the app quits. Press Cmd+Q or close the window to quit.
 

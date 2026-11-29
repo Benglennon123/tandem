@@ -7,6 +7,7 @@
 //! - Files in a `downloads/` directory are sent as attachments and recorded.
 //! - Pages under `auth/members/` need the run's sign-in cookie, and pages under
 //!   `auth/basic/` need HTTP basic auth.
+//! - `{{SEED}}` is the run's `seed` fact, or empty. `bench.js` seeds `Math.random` with it.
 //! - `{{XORIGIN}}` is the same server on another site: `localhost` for a page served on
 //!   `127.0.0.1`, and the other way round. A frame from it is cross-site, so Chromium
 //!   runs it in its own process.
@@ -101,8 +102,13 @@ async fn serve(
         .unwrap_or_default();
     let mime = content_type(ext);
     let body = if is_text(ext) {
+        let seed = state
+            .runs
+            .with(run, |r| r.get(SEED).and_then(serde_json::Value::as_u64))
+            .map_or_else(String::new, |n| n.to_string());
         fill(&String::from_utf8_lossy(&bytes), run)
             .replace("{{XORIGIN}}", &cross_origin(headers))
+            .replace("{{SEED}}", &seed)
             .into_bytes()
     } else {
         bytes
@@ -185,6 +191,10 @@ fn is_safe(rel: &str) -> bool {
             .split('/')
             .all(|part| part != ".." && !(part.starts_with('.') && !part.is_empty()))
 }
+
+/// The run fact that seeds the pages' `Math.random`, filled in as `{{SEED}}`. Only the
+/// size check sets it, so a shuffled page lays out the same on every run of it.
+pub const SEED: &str = "seed";
 
 /// Fills the per-run tokens into a text file.
 pub fn fill(text: &str, run: &RunId) -> String {
