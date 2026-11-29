@@ -33,6 +33,8 @@ pub(crate) mod requests;
 mod see;
 pub(crate) mod settle;
 pub(crate) mod snapshot;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod update;
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub use page::AgentPage;

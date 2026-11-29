@@ -6,14 +6,14 @@
 //! `generic`, give their children to their parent. Text that only repeats a node's
 //! name is dropped.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use serde::Deserialize;
 use serde_json::Value;
 
 use super::cells;
+use super::node::{AxNode, AxValue, Frame, normalize};
 use super::refs::Refs;
-use super::{Entry, Item, RawPage};
+use super::{Entry, Item};
 
 /// Roles an agent can act on.
 const ACTIONABLE: &[&str] = &[
@@ -73,133 +73,20 @@ const FIELDS: &[&str] = &["textbox", "searchbox", "spinbutton"];
 /// Roles that never show.
 const DROPPED: &[&str] = &["InlineTextBox", "LineBreak", "ListMarker"];
 
-/// Why a node is ignored, for the reasons that hide its whole subtree.
-const HIDDEN_REASONS: &[&str] = &[
-    "ariaHiddenElement",
-    "ariaHiddenSubtree",
-    "inertElement",
-    "inertSubtree",
-    "notRendered",
-    "notVisible",
-];
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AxNode {
-    node_id: String,
-    #[serde(default)]
-    ignored: bool,
-    #[serde(default)]
-    ignored_reasons: Vec<Prop>,
-    role: Option<AxValue>,
-    name: Option<AxValue>,
-    value: Option<AxValue>,
-    #[serde(default)]
-    properties: Vec<Prop>,
-    #[serde(default)]
-    child_ids: Vec<String>,
-    #[serde(rename = "backendDOMNodeId")]
-    backend: Option<i64>,
-    parent_id: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct AxValue {
-    value: Option<Value>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Prop {
-    name: String,
-    value: Option<AxValue>,
-}
-
-impl AxValue {
-    fn text(&self) -> String {
-        match &self.value {
-            Some(Value::String(s)) => normalize(s),
-            Some(Value::Number(n)) => n.to_string(),
-            Some(Value::Bool(b)) => b.to_string(),
-            _ => String::new(),
-        }
-    }
-}
-
-impl AxNode {
-    fn role(&self) -> &str {
-        match self.role.as_ref().and_then(|r| r.value.as_ref()) {
-            Some(Value::String(s)) => s,
-            _ => "",
-        }
-    }
-
-    fn prop(&self, name: &str) -> Option<&Value> {
-        self.properties
-            .iter()
-            .find(|p| p.name == name)
-            .and_then(|p| p.value.as_ref()?.value.as_ref())
-    }
-
-    fn flag(&self, name: &str) -> bool {
-        matches!(self.prop(name), Some(Value::Bool(true)))
-            || matches!(self.prop(name), Some(Value::String(s)) if s == "true")
-    }
-
-    fn hidden(&self) -> bool {
-        self.ignored_reasons.iter().any(|r| {
-            HIDDEN_REASONS.contains(&r.name.as_str())
-                && r.value
-                    .as_ref()
-                    .is_none_or(|v| v.value != Some(Value::Bool(false)))
-        })
-    }
-}
-
-/// Collapses runs of whitespace and trims.
-pub(crate) fn normalize(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-struct Frame {
-    id: String,
-    session: Option<String>,
-    index: usize,
-    nodes: HashMap<String, AxNode>,
-    root: Option<String>,
-    draggable: HashSet<i64>,
-}
-
-/// Builds the page's items and an index of every node that has a ref.
-pub(crate) fn build(raw: &RawPage, refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
-    let mut frames = Vec::new();
+/// Builds the page's items and an index of every node that has a ref. The main frame
+/// comes first.
+pub(crate) fn build(frames: &[&Frame], refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
     let mut owners = HashMap::new();
-    for (i, frame) in raw.frames.iter().enumerate() {
-        let index = refs.frame_index(&frame.id, i == 0);
-        let mut nodes = HashMap::new();
-        let mut root = None;
-        for value in &frame.nodes {
-            let Ok(node) = serde_json::from_value::<AxNode>(value.clone()) else {
-                continue;
-            };
-            if node.parent_id.is_none() && root.is_none() {
-                root = Some(node.node_id.clone());
-            }
-            nodes.insert(node.node_id.clone(), node);
-        }
+    let mut indexes = Vec::new();
+    for (i, frame) in frames.iter().enumerate() {
+        indexes.push(refs.frame_index(&frame.id, i == 0));
         if let Some(owner) = frame.owner {
-            owners.insert((frame.owner_session.clone(), owner), frames.len());
+            owners.insert((frame.owner_session.clone(), owner), i);
         }
-        frames.push(Frame {
-            id: frame.id.clone(),
-            session: frame.session.clone(),
-            index,
-            nodes,
-            root,
-            draggable: frame.draggable.iter().copied().collect(),
-        });
     }
     let mut walk = Walk {
-        frames: &frames,
+        frames,
+        indexes: &indexes,
         owners: &owners,
         refs,
         index: Vec::new(),
@@ -212,7 +99,9 @@ pub(crate) fn build(raw: &RawPage, refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
 }
 
 struct Walk<'a> {
-    frames: &'a [Frame],
+    frames: &'a [&'a Frame],
+    /// Each frame's number for its refs.
+    indexes: &'a [usize],
     /// Frames by the session and `backendDOMNodeId` of the `iframe` that holds them.
     owners: &'a HashMap<(Option<String>, i64), usize>,
     refs: &'a mut Refs,
@@ -220,6 +109,14 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    /// A frame's number for its refs.
+    fn index_of(&self, frame: &Frame) -> usize {
+        self.frames
+            .iter()
+            .position(|f| std::ptr::eq(*f, frame))
+            .map_or(0, |i| self.indexes[i])
+    }
+
     fn frame_children(&mut self, frame: &Frame) -> Vec<Item> {
         let Some(root) = frame.root.as_ref().and_then(|r| frame.nodes.get(r)) else {
             return Vec::new();
@@ -312,7 +209,8 @@ impl Walk<'_> {
             "PopUpButton" => "combobox",
             other => other,
         };
-        let node_ref = node.backend.map(|b| self.refs.make(frame.index, b));
+        let index = self.index_of(frame);
+        let node_ref = node.backend.map(|b| self.refs.make(index, b));
         if let (Some(r), Some(backend)) = (&node_ref, node.backend) {
             self.refs.remember(r, role, &name);
             self.index.push(Entry {
@@ -351,7 +249,7 @@ impl Walk<'_> {
         let frames = self.frames;
         let key = node.backend.map(|b| (frame.session.clone(), b));
         match key.and_then(|k| self.owners.get(&k)) {
-            Some(&i) => self.frame_children(&frames[i]),
+            Some(&i) => self.frame_children(frames[i]),
             None => Vec::new(),
         }
     }

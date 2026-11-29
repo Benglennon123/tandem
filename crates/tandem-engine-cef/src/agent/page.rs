@@ -18,6 +18,7 @@ use super::navigation::{self, Started};
 use super::requests;
 use super::snapshot::Entry;
 use super::snapshot::refs::Refs;
+use super::update::Kept;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
 
@@ -92,6 +93,8 @@ pub struct AgentPage {
     pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
     /// Every node with a ref at the last read, so an action on one skips a read.
     pub(super) known: Vec<Entry>,
+    /// The main frame's tree from the last read, for reading only what changed.
+    pub(super) kept: Option<Kept>,
 }
 
 impl AgentPage {
@@ -114,6 +117,7 @@ impl AgentPage {
             refs: Refs::default(),
             baseline: None,
             known: Vec::new(),
+            kept: None,
         }
     }
 
