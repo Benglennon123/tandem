@@ -170,10 +170,7 @@ fn error_kind(e: &McpError) -> &'static str {
 
 /// What the server tells agents. `execute` is the way in.
 const INSTRUCTIONS: &str = "tandem is a browser shared with a human. Drive it with \
-     execute, which runs JavaScript against the `tandem` API. Do a whole task, or a loop \
-     over every row, in one run. Tabs live on between runs, so return the IDs you need. \
-     Use screenshot to see what a snapshot cannot read, such as a canvas. Call \
-     tandem.requestHuman when blocked by a login, CAPTCHA or 2FA.";
+     execute. Do a whole task in one run.";
 
 /// What a build with recipes on adds to the instructions.
 const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \

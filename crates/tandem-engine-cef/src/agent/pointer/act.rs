@@ -133,23 +133,31 @@ impl AgentPage {
     /// Locates `target`, brings it into view if `reveal`, and finds the point to aim
     /// at. Fails with `Obscured` when something else is on top of that point.
     async fn aim(&mut self, target: &NodeRef, reveal: bool) -> Result<Aim, EngineError> {
-        let located = self.locate(target).await?;
+        let mut located = self.locate(target).await?;
         let page = self.devtools().await?;
-        let devtools = self.frame_devtools(&located).await?;
+        let mut devtools = self.frame_devtools(&located).await?;
         if reveal {
             let backend = json!({ "backendNodeId": located.backend });
             if let Err(error) = devtools.call("DOM.scrollIntoViewIfNeeded", backend).await {
                 tracing::debug!(%error, "scroll into view failed");
             }
         }
-        let offset = self.frame_offset(located.session.as_deref()).await?;
-        let point = point_on(&devtools, &page, located.backend, offset)
-            .await
-            .map_err(|_| {
-                script(format!(
-                    "{target} has no visible box. Take a new snapshot, or scroll to it first."
-                ))
-            })?;
+        let mut offset = self.frame_offset(located.session.as_deref()).await?;
+        let mut point = point_on(&devtools, &page, located.backend, offset).await;
+        if point.is_err() && reveal {
+            // A virtual list redraws on that scroll and can replace the node, so find
+            // it again by its role and name.
+            tracing::debug!(%target, "no box after scrolling, locating again");
+            located = self.locate(target).await?;
+            devtools = self.frame_devtools(&located).await?;
+            offset = self.frame_offset(located.session.as_deref()).await?;
+            point = point_on(&devtools, &page, located.backend, offset).await;
+        }
+        let point = point.map_err(|_| {
+            script(format!(
+                "{target} has no visible box. Take a new snapshot, or scroll to it first."
+            ))
+        })?;
         // The frame tests the point in its own viewport.
         self.check_hit(&devtools, &located, point.minus(offset))
             .await?;

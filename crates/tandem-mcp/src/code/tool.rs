@@ -16,29 +16,24 @@ use crate::TandemServer;
 /// Arguments for `execute`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct ExecuteArgs {
-    /// JavaScript, as the body of an async function. Do many steps, or a loop, in one
-    /// run: actions wait for the page, so no sleeps. `return` only what you need, as
-    /// JSON. To look at a page, return `snapshot(tab).text`. `console.log` lines come
-    /// back, even on failure. Calls are synchronous. A failed one throws and quotes your
-    /// line. No fetch, timers, require or files. Limits: 60 s, 128 MB of heap, 64 KB of
-    /// returned JSON.
+    /// The body of an async function, whose calls are synchronous. Actions wait for the
+    /// page and return what changed, so chain steps in one run, with no sleeps or fresh
+    /// snapshot between. `return` only what you need, as JSON. A failed call throws and
+    /// quotes your line. `console.log` lines come back. No fetch, timers, require or
+    /// files. Limits: 60 s, 128 MB of heap, 64 KB of returned JSON.
     ///
-    /// Change many rows in one run, not one run per row. For example, across pages:
+    /// Change many rows in one run, not one run per row:
     ///
     /// ```js
-    /// const done = [];
     /// for (;;) {
-    ///   const page = tandem.snapshot(tab);
-    ///   for (const row of tandem.find(page, { role: 'row', name: 'Pending' })) {
+    ///   for (const row of tandem.find(tandem.snapshot(tab), { role: 'row', name: 'Pending' })) {
     ///     const [edit] = tandem.find(row, { role: 'button', name: 'Edit' });
-    ///     // act on edit.ref, then
-    ///     done.push(row.name);
+    ///     // act on edit.ref
     ///   }
     ///   const [next] = tandem.find(tandem.snapshot(tab), { role: 'link', name: 'Next' });
     ///   if (!next) break;
     ///   tandem.click(tab, next.ref);
     /// }
-    /// return done;
     /// ```
     pub code: String,
     /// Inputs the code reads as `params`, such as `{ "customer": "Hana Kim" }`.
@@ -202,10 +197,7 @@ mod tests {
         let code = &tools[0].input_schema["properties"]["code"]["description"];
         let code = code.as_str().unwrap();
         assert!(code.contains("one run, not one run per row"), "{code}");
-        assert!(
-            code.contains("for (const row of tandem.find(page"),
-            "{code}"
-        );
+        assert!(code.contains("for (const row of tandem.find("), "{code}");
     }
 
     #[test]
