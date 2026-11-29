@@ -28,7 +28,7 @@ fn snap(name: &str, options: &SnapshotOptions) -> (Snapshot, Refs, Read) {
     (snapshot, refs, read)
 }
 
-fn full() -> SnapshotOptions {
+pub(super) fn full() -> SnapshotOptions {
     SnapshotOptions {
         mode: SnapshotMode::Full,
         max_bytes: Some(1 << 20),
@@ -171,7 +171,7 @@ fn frames_are_inlined_with_their_own_refs() {
 }
 
 /// A tree of `(nodeId, role, name, children)`, with `backendDOMNodeId` the node ID.
-fn tree(nodes: &[(&str, &str, &str, &[&str])]) -> Vec<Value> {
+pub(super) fn tree(nodes: &[(&str, &str, &str, &[&str])]) -> Vec<Value> {
     let mut out: Vec<Value> = nodes
         .iter()
         .map(|(id, role, name, kids)| {
