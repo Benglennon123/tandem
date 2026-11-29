@@ -2897,6 +2897,7 @@ dependencies = [
  "async-trait",
  "schemars",
  "serde",
+ "serde_json",
  "tandem-core",
  "tandem-engine",
  "tandem-session",
@@ -2948,6 +2949,8 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "serde",
+ "serde_json",
  "tandem-core",
  "tandem-engine",
  "tandem-session",
@@ -3001,6 +3004,7 @@ dependencies = [
 name = "tandem-mcp"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "rmcp",
  "schemars",
  "serde",
@@ -3109,6 +3113,7 @@ name = "tandem-shell"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "block2",
  "objc2",
  "objc2-app-kit",

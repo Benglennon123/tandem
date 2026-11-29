@@ -1,0 +1,92 @@
+//! A recording engine for the broker's own tests.
+//!
+//! It loads nothing and pretends nothing: each page writes down what it was asked,
+//! as text, and answers with the last URL it was sent to and an empty snapshot. The
+//! tests check the broker's rules, never page behaviour.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use async_trait::async_trait;
+use tandem_core::{Action, ActionResult, EngineKind, Snapshot, SnapshotOptions};
+use tandem_engine::{Attention, EngineBackend, EngineError, OpenPage, Page};
+use url::Url;
+
+/// What every page of one [`Recorder`] was asked, in order.
+pub(crate) type Calls = Arc<Mutex<Vec<String>>>;
+
+/// Records calls instead of loading pages.
+#[derive(Default)]
+pub(crate) struct Recorder {
+    calls: Calls,
+    prompt_on_open: Option<String>,
+}
+
+impl Recorder {
+    /// Pages report [`Attention::Needed`] with this reason as soon as they open.
+    pub(crate) fn prompt_on_open(reason: &str) -> Self {
+        Self {
+            prompt_on_open: Some(reason.to_owned()),
+            ..Self::default()
+        }
+    }
+
+    /// Entries look like `open claude-code`, `navigate https://a.test/`, `click e7`
+    /// and `snapshot`.
+    pub(crate) fn calls(&self) -> Calls {
+        Arc::clone(&self.calls)
+    }
+}
+
+fn push(calls: &Calls, call: String) {
+    calls
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(call);
+}
+
+#[async_trait]
+impl EngineBackend for Recorder {
+    fn kind(&self) -> EngineKind {
+        EngineKind::Cef
+    }
+
+    async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        push(&self.calls, format!("open {}", request.owner.agent));
+        if let Some(reason) = &self.prompt_on_open {
+            (request.owner.attention)(Attention::Needed {
+                reason: reason.clone(),
+            });
+        }
+        Ok(Box::new(RecordedPage {
+            calls: Arc::clone(&self.calls),
+            url: None,
+        }))
+    }
+}
+
+struct RecordedPage {
+    calls: Calls,
+    url: Option<Url>,
+}
+
+#[async_trait]
+impl Page for RecordedPage {
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        let call = match &action {
+            Action::Navigate { url } => {
+                self.url = Some(url.clone());
+                format!("navigate {url}")
+            }
+            Action::Click { target, .. } => format!("click {target}"),
+            Action::Type { target, text, .. } => format!("type {target} {text}"),
+            other => other.name().to_owned(),
+        };
+        push(&self.calls, call);
+        Ok(ActionResult::at(EngineKind::Cef, self.url.clone(), ""))
+    }
+
+    async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        push(&self.calls, "snapshot".to_owned());
+        Ok(Snapshot::default())
+    }
+}

@@ -2,15 +2,15 @@
 //!
 //! The browser and the MCP server are one process, so agents can reach tandem exactly
 //! while the browser is open. CEF owns the main thread, so the broker and the MCP
-//! server run on their own thread with a multi-threaded tokio runtime. CEF pages post
-//! their work to the UI thread themselves.
+//! server run on their own thread with a multi-threaded tokio runtime. Agent tabs open
+//! in the chrome, see [`crate::agent_tabs`]. Their pages post work to the UI thread
+//! themselves.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
 use tandem_broker::Broker;
-use tandem_engine_cef::CefEngine;
 use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
@@ -53,7 +53,6 @@ pub(crate) fn sessions() -> Arc<SessionStore> {
 /// so the chrome can report takeover and hand back. If the server cannot start, the
 /// browser keeps running and the error is logged.
 pub(crate) fn start(
-    cef: CefEngine,
     socket: PathBuf,
     sessions: Arc<SessionStore>,
     on_broker: impl FnOnce(Arc<Broker>) + Send + 'static,
@@ -61,7 +60,7 @@ pub(crate) fn start(
     let spawned = std::thread::Builder::new()
         .name("tandem-mcp".to_owned())
         .spawn(move || {
-            if let Err(error) = serve(cef, &socket, sessions, on_broker) {
+            if let Err(error) = serve(&socket, sessions, on_broker) {
                 crate::launch::mcp_failed();
                 tracing::error!(
                     error = %format!("{error:#}"),
@@ -76,7 +75,6 @@ pub(crate) fn start(
 }
 
 fn serve(
-    cef: CefEngine,
     socket: &Path,
     sessions: Arc<SessionStore>,
     on_broker: impl FnOnce(Arc<Broker>),
@@ -87,7 +85,8 @@ fn serve(
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker = Arc::new(Broker::new(sessions).with_backend(Arc::new(cef)));
+        let broker =
+            Arc::new(Broker::new(sessions).with_backend(Arc::new(crate::agent_tabs::AgentTabs)));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await

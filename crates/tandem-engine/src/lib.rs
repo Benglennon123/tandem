@@ -1,19 +1,20 @@
 //! The engine boundary.
 //!
 //! The broker talks to engines only through [`EngineBackend`] and [`Page`]. That keeps the
-//! broker free of Chromium, and lets its tests run on a fake engine.
+//! broker free of Chromium. A page does everything through [`Page::act`] and
+//! [`Page::snapshot`], with plain `tandem-core` types. See ADR 0027.
 //!
 //! Rules for implementors:
 //! - Cookies and storage live in `tandem-session`, never inside the engine.
 //! - Return [`EngineError::Unsupported`] for anything the engine cannot do yet.
-
-#[cfg(feature = "fake")]
-pub mod fake;
+//! - Protocol details, such as DevTools JSON, stay inside the engine crate.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tandem_core::{AxTree, EngineKind, SessionId};
+use tandem_core::{
+    Action, ActionResult, EngineKind, NodeRef, SessionId, Snapshot, SnapshotOptions, TabId,
+};
 use url::Url;
 
 /// Errors an engine can return.
@@ -41,6 +42,20 @@ pub enum EngineError {
     /// The page was closed.
     #[error("page closed")]
     Closed,
+    /// The node this ref pointed to is gone.
+    #[error("ref {0} is gone. Take a new snapshot.")]
+    StaleRef(NodeRef),
+    /// Something covers the target, so a click would land on it instead.
+    #[error("the target is covered by {by} \"{name}\". Close or scroll past it first.")]
+    Obscured {
+        /// Role of the covering node.
+        by: String,
+        /// Name of the covering node.
+        name: String,
+    },
+    /// The page did not reach the state asked for in time.
+    #[error("timed out waiting for {0}")]
+    Timeout(String),
 }
 
 /// A page's report that it needs the human, or no longer does.
@@ -75,36 +90,35 @@ impl std::fmt::Debug for PageOwner {
     }
 }
 
+/// What the broker asks for when an agent opens a tab.
+#[derive(Debug, Clone)]
+pub struct OpenPage {
+    /// The broker's ID for the tab. The app shows the page under it.
+    pub tab: TabId,
+    /// The session whose cookies and storage the page uses.
+    pub session: SessionId,
+    /// The agent driving the page. Dialogs and permission prompts name it, and report
+    /// [`Attention`] while the human answers.
+    pub owner: PageOwner,
+}
+
 /// A factory for pages. One instance per engine, shared by the broker.
 #[async_trait]
 pub trait EngineBackend: Send + Sync {
     /// Which engine this is.
     fn kind(&self) -> EngineKind;
 
-    /// Opens a blank page bound to a session's cookies and storage.
-    async fn open_page(&self, session: SessionId) -> Result<Box<dyn Page>, EngineError>;
+    /// Opens a blank page for an agent. Dropping the page closes it.
+    async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError>;
 }
 
 /// One live page in an engine.
 #[async_trait]
 pub trait Page: Send + Sync {
-    /// Loads a URL and waits until the page is ready for inspection.
-    async fn navigate(&mut self, url: &Url) -> Result<(), EngineError>;
+    /// Runs one action, lets the page settle, and reports where it ended up.
+    /// Variants the engine cannot do yet return [`EngineError::Unsupported`].
+    async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError>;
 
-    /// The current URL, if anything is loaded.
-    fn url(&self) -> Option<&Url>;
-
-    /// Builds the accessibility tree for the current document.
-    async fn accessibility_tree(&self) -> Result<AxTree, EngineError>;
-
-    /// Clicks the node with this accessibility reference.
-    async fn click(&mut self, node_ref: u64) -> Result<(), EngineError>;
-
-    /// Types text into the node with this accessibility reference.
-    async fn type_text(&mut self, node_ref: u64, text: &str) -> Result<(), EngineError>;
-
-    /// Tells the page which agent drives it. Engines that can show dialogs or
-    /// permission prompts name the agent on them and report [`Attention`] while the
-    /// human answers. Others ignore it.
-    fn set_owner(&mut self, _owner: PageOwner) {}
+    /// Reads the page, as [`SnapshotOptions`] asks.
+    async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError>;
 }

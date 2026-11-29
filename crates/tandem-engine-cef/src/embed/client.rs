@@ -8,6 +8,7 @@ wrap_client! {
         favicon: FaviconRequest,
         audible: PageAudio,
         slot: Slot<LiveBrowser>,
+        owner: OwnerSlot,
     }
 
     impl Client {
@@ -48,13 +49,13 @@ wrap_client! {
                 self.favicon.clone(),
             ))
         }
-        // Tabs in the chrome are the human's, so they have no owning agent.
+        // An agent's tab names the agent on its prompts. The human's tabs have none.
         fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
-            Some(crate::prompts::dialog_handler(Arc::default()))
+            Some(crate::prompts::dialog_handler(self.owner.clone()))
         }
 
         fn permission_handler(&self) -> Option<PermissionHandler> {
-            Some(crate::prompts::permission_handler(Arc::default()))
+            Some(crate::prompts::permission_handler(self.owner.clone()))
         }
 
         fn on_process_message_received(

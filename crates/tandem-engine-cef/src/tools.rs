@@ -13,7 +13,7 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
 use objc2_foundation::NSString;
 
-use crate::{embed, file_name, page};
+use crate::{browsers, embed, file_name};
 
 /// Chromium zoom levels are powers of 1.2: level 1 is 120 percent.
 const ZOOM_BASE: f64 = 1.2;
@@ -244,14 +244,14 @@ wrap_life_span_handler! {
             if let Some(browser) = browser {
                 DEVTOOLS.with(|d| d.borrow_mut().insert(self.inspected, browser.clone()));
                 // Registered so quitting waits for this window to close too.
-                page::register_browser(browser.clone());
+                browsers::register_browser(browser.clone());
             }
         }
 
         fn on_before_close(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
                 DEVTOOLS.with(|d| d.borrow_mut().remove(&self.inspected));
-                page::unregister_browser(browser.identifier(), embed::is_quitting());
+                browsers::unregister_browser(browser.identifier(), embed::is_quitting());
             }
         }
     }

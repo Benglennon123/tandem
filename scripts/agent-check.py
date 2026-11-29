@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Calls tandem's agent tools against a background-launched app, for quick checks.
+
+    scripts/agent-check.py [--app PATH] [--keep] [--early] CALL...
+
+Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
+first `open_tab` returned. Example:
+
+    scripts/agent-check.py open_tab 'navigate:{"tab":"$tab","url":"http://127.0.0.1:8765/read/table.html"}' \
+        'snapshot:{"tab":"$tab"}'
+
+The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
+TANDEM_LAUNCH_BACKGROUND=1 as scripts/launch-test.sh does, so it never takes focus.
+Calls start once CEF is up, or with --early as soon as the socket exists, as the
+benchmark runner does. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
+characters. The app log is printed when a call fails or times out.
+"""
+
+import argparse
+import json
+import os
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+CALL_TIMEOUT = 30
+
+
+def launch(app, dir_, early):
+    shell = os.path.join(app, "Contents/MacOS/tandem-shell")
+    log = os.path.join(dir_, "app.log")
+    env = {
+        "TANDEM_PROFILE": f"{dir_}/profile",
+        "TANDEM_SOCKET": f"{dir_}/tandem.sock",
+        "TANDEM_CEF_CACHE": f"{dir_}/cef",
+        "TANDEM_LAUNCH_BACKGROUND": "1",
+        "TANDEM_TELEMETRY": "off",
+        "NO_COLOR": "1",
+        "RUST_LOG": os.environ.get("RUST_LOG", "info"),
+    }
+    args = ["open", "-g", "-n", "-a", app, "--stdout", log, "--stderr", log]
+    for k, v in env.items():
+        args += ["--env", f"{k}={v}"]
+    before = newest_pid(shell)
+    subprocess.run(args, check=True)
+    pid = None
+    for _ in range(60):
+        pid = newest_pid(shell)
+        if pid and pid != before:
+            break
+        time.sleep(0.25)
+    else:
+        sys.exit("the app never started")
+    sock = env["TANDEM_SOCKET"]
+    for _ in range(240):
+        if os.path.exists(sock) and (early or "cef initialized" in open(log).read()):
+            return pid, log, sock
+        time.sleep(0.25)
+    sys.exit("the app never finished launching")
+
+
+def newest_pid(shell):
+    out = subprocess.run(["pgrep", "-n", "-f", f"^{shell}( |$)"], capture_output=True, text=True)
+    return out.stdout.strip() or None
+
+
+def stop(pid):
+    try:
+        os.kill(int(pid), signal.SIGTERM)
+    except ProcessLookupError:
+        print("the app had already exited")
+        return False
+    for _ in range(60):
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+class Client:
+    def __init__(self, mcp, sock):
+        env = dict(os.environ, TANDEM_SOCKET=sock)
+        self.proc = subprocess.Popen(
+            [mcp, "--no-launch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1,
+        )
+        self.next_id = 1
+        self.request("initialize", {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "agent-check", "version": "1"},
+        })
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def send(self, msg):
+        self.proc.stdin.write(json.dumps(msg) + "\n")
+        self.proc.stdin.flush()
+
+    def request(self, method, params, timeout=CALL_TIMEOUT):
+        id_ = self.next_id
+        self.next_id += 1
+        self.send({"jsonrpc": "2.0", "id": id_, "method": method, "params": params})
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            ready, _, _ = select.select([self.proc.stdout], [], [], deadline - time.time())
+            if not ready:
+                break
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError("the bridge closed")
+            msg = json.loads(line)
+            if msg.get("id") == id_:
+                return msg
+        raise TimeoutError(f"{method} did not answer in {timeout} s")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--app", default="target/bundle/tandem-shell.app")
+    p.add_argument("--keep", action="store_true")
+    p.add_argument("--early", action="store_true")
+    p.add_argument("calls", nargs="+")
+    a = p.parse_args()
+    app = os.path.abspath(a.app)
+    dir_ = tempfile.mkdtemp(prefix="tandem-check.", dir="/tmp")
+    pid, log, sock = launch(app, dir_, a.early)
+    ok = True
+    tab = None
+    try:
+        client = Client(os.path.join(app, "Contents/MacOS/tandem-mcp"), sock)
+        for call in a.calls:
+            name, _, raw = call.partition(":")
+            if tab:
+                raw = raw.replace("$tab", tab)
+            args = json.loads(raw) if raw else {}
+            began = time.time()
+            try:
+                msg = client.request("tools/call", {"name": name, "arguments": args})
+            except TimeoutError as e:
+                print(f"{name}: TIMEOUT {e}")
+                ok = False
+                break
+            ms = int((time.time() - began) * 1000)
+            result = msg.get("result") or {}
+            text = "".join(c.get("text", "") for c in result.get("content", []))
+            if "error" in msg or result.get("isError"):
+                ok = False
+                text = text or json.dumps(msg.get("error"))
+            print(f"{name} ({ms} ms, {len(text)} chars): {text[:2000]}")
+            if name == "open_tab" and tab is None:
+                try:
+                    tab = json.loads(text)["tab"]
+                except (ValueError, KeyError):
+                    pass
+    finally:
+        if not stop(pid):
+            print("the app did not quit on SIGTERM")
+            ok = False
+        if not ok:
+            with open(log) as f:
+                print("--- app log (last 60 lines) ---")
+                print("".join(f.readlines()[-60:]))
+        if a.keep:
+            print(f"kept {dir_}")
+        else:
+            shutil.rmtree(dir_, ignore_errors=True)
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

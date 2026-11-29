@@ -58,7 +58,9 @@ There is no tool that runs page JavaScript. Code mode (`execute`) stays, since i
 
 ### On CEF
 
-- The DevTools protocol runs inside the process, through `ExecuteDevToolsMethod` and a message observer, in a new `embed/devtools.rs` handler registered in `embed/client.rs` only.
+- Agent tabs open in the chrome, in the agent group of the window the human used last, under the broker's tab ID. They used to open as separate CEF Views windows that the chrome never saw, which never returned from `open_tab` in the background-launched app and would have taken focus.
+- The DevTools protocol runs inside the process, through `SendDevToolsMessage` and a message observer, in `embed/devtools.rs`. The observer is added the first time an agent drives a page, so the human's tabs never get one.
+- Navigation goes through `Page.navigate` and waits for the lifecycle `load` event of its loader. A `load_url` sent while a new browser was still loading `about:blank` was dropped.
 - Clicks scroll the node into view, take the centre of its box, check what is under that point, then send trusted mouse events. If an overlay covers the target, the click fails with `Obscured {by, name}`.
 - Keys and text use Chromium's key and text input calls. `select_option` sets the value on the node and fires `input` and `change`. `drag` uses Chromium's drag interception. Uploads set the file input's files. `scroll` sends a mouse wheel event over the box. `wait_for` polls the accessibility tree.
 - After each action the page settles before the result returns, without fixed sleeps.
@@ -76,5 +78,5 @@ The `human-*` benchmark tasks need someone to act as the human. A development-on
 - Agents see what changed after each action, so most tasks need fewer snapshots.
 - Without a page JavaScript tool, a task tandem cannot do shows as a failed task. That points at the missing tool.
 - Uploads cannot read arbitrary files, so an agent cannot send a file it was not given.
-- The engine trait changes, so the test engine behind the broker and MCP tests must change with it.
+- The engine trait changes. The shared fake engine is gone: the broker and MCP tests each keep a small recording engine that loads nothing, so they test rules, and page behaviour is tested in the engine's pure modules and a background run.
 - The human channel is test-only. It never ships in a release build.

@@ -1,28 +1,46 @@
 type TabId = string;
+type Ref = string;
 type Engine = "cef";
 type Control =
   | { state: "agent" }
   | { state: "awaiting_human"; reason: string }
   | { state: "human" };
 interface Tab { id: TabId; owner: string; engine: Engine; control: Control; url?: string }
-interface AxNode { node_ref: number; role: string; name?: string; children?: AxNode[] }
+interface SnapshotNode {
+  ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
+  children?: SnapshotNode[];
+}
+interface Snapshot { nodes: SnapshotNode[]; truncated: boolean }
+interface SnapshotOptions { mode?: "interactive" | "full"; ref?: Ref; query?: string; max_bytes?: number }
+/** What every action returns. `snapshot` holds only what changed. */
+interface ActionResult {
+  engine: Engine; url: string | null; title: string; new_tabs?: TabId[];
+  downloads?: { id: string; name: string }[]; snapshot?: { text: string };
+}
+type Modifier = "alt" | "control" | "meta" | "shift";
 
 declare const tandem: {
   /** Open a tab in your workspace. */
   openTab(): TabId;
   /** Your tabs. Act on one only while `control.state` is "agent". */
   listTabs(): Tab[];
-  /** Load an absolute URL and wait for it. */
-  navigate(tab: TabId, url: string): void;
-  /** The page's accessibility tree. Take a fresh one after the page changes. */
-  snapshot(tab: TabId): { root: AxNode };
+  /** Load an absolute URL, or go `{ to: "back" | "forward" | "reload" }`, and wait. */
+  navigate(tab: TabId, target: string | { to: "back" | "forward" | "reload" }): ActionResult;
+  /** Read the page. Nodes you can act on carry a `ref`. */
+  snapshot(tab: TabId, options?: SnapshotOptions): Snapshot;
   /** Nodes in a snapshot or subtree that match every given field, in document
    *  order, without their children. `name` matches a case-insensitive substring. */
-  find(tree: { root: AxNode } | AxNode, query: { role?: string; name?: string }): AxNode[];
-  /** Click a node, by its `node_ref` from a snapshot. */
-  click(tab: TabId, nodeRef: number): void;
-  /** Type into a field, by its `node_ref` from a snapshot. */
-  typeText(tab: TabId, nodeRef: number, text: string): void;
+  find(tree: Snapshot | SnapshotNode, query: { role?: string; name?: string }): SnapshotNode[];
+  /** Click a node by its `ref`. */
+  click(
+    tab: TabId, ref: Ref,
+    options?: { button?: "left" | "middle" | "right"; count?: number; modifiers?: Modifier[] },
+  ): ActionResult;
+  /** Type into a field by its `ref`. Replaces its text unless `mode` is "append". */
+  typeText(
+    tab: TabId, ref: Ref, text: string,
+    options?: { mode?: "replace" | "append"; submit?: boolean },
+  ): ActionResult;
   /** Ask the human to step in, for a login, CAPTCHA or 2FA. The tab pauses. */
   requestHuman(tab: TabId, reason: string): void;
   /** Take control back after `requestHuman`. */
