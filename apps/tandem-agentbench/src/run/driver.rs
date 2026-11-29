@@ -15,9 +15,11 @@ use tokio::process::Command;
 use super::transcript::Transcript;
 use crate::error::AgentbenchError;
 
-/// How long the driver may print nothing before the run counts as stalled, such as on a
-/// tool call that never returns.
+/// How long the agent and its tools may send no message before the run counts as
+/// stalled, such as on a tool call that never returns.
 const STALL_AFTER: Duration = Duration::from_secs(120);
+/// How often the stall check runs while the driver is quiet.
+const POLL: Duration = Duration::from_secs(5);
 
 /// The system prompt every harness gets.
 pub const SYSTEM_PROMPT: &str = "You control a web browser through the tools you have. \
@@ -122,18 +124,24 @@ impl Driver {
         let mut transcript = Transcript::default();
         let mut stalled = false;
         let read = async {
+            let mut seen = 0;
+            let mut last_progress = std::time::Instant::now();
             loop {
-                match tokio::time::timeout(STALL_AFTER, lines.next_line()).await {
+                match tokio::time::timeout(POLL, lines.next_line()).await {
                     Ok(Ok(Some(line))) => {
                         for tool in transcript.push_line(&line) {
                             on_tool(&tool);
                         }
                     }
                     Ok(_) => break,
-                    Err(_) => {
-                        stalled = true;
-                        break;
-                    }
+                    Err(_) => {}
+                }
+                if transcript.messages != seen {
+                    seen = transcript.messages;
+                    last_progress = std::time::Instant::now();
+                } else if last_progress.elapsed() > STALL_AFTER {
+                    stalled = true;
+                    break;
                 }
             }
         };

@@ -42,6 +42,10 @@ pub struct Transcript {
     pub cost_usd: f64,
     /// Why the run ended, such as `success` or `error_max_turns`.
     pub stop: Option<String>,
+    /// How many messages the agent and its tools have sent. Status lines, such as rate
+    /// limit notices, do not count, so a hung tool call stops this from growing.
+    #[serde(skip)]
+    pub messages: usize,
     #[serde(skip)]
     pending: BTreeMap<String, usize>,
 }
@@ -59,7 +63,11 @@ impl Transcript {
     /// Takes one event of the driver's output. Returns the tools it started.
     pub fn push(&mut self, event: &Value) -> Vec<String> {
         let mut started = Vec::new();
-        match event.get("type").and_then(Value::as_str) {
+        let kind = event.get("type").and_then(Value::as_str);
+        if matches!(kind, Some("assistant" | "user" | "result")) {
+            self.messages += 1;
+        }
+        match kind {
             Some("system") if event.get("subtype").and_then(Value::as_str) == Some("init") => {
                 self.model = text(event, "model");
             }
@@ -245,6 +253,7 @@ mod tests {
                "usage":{"input_tokens":10,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000,"output_tokens":7}}"#,
         );
         assert!(t.finished());
+        assert_eq!(t.messages, 5);
         assert_eq!(t.model.as_deref(), Some("claude-opus-5-5"));
         assert_eq!(t.calls[0].name, "snapshot");
         assert_eq!(t.calls[1].name, "browser_click");
