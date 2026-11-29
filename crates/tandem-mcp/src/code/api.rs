@@ -126,7 +126,7 @@ fn relative(broker: &Broker, agent: AgentId, args: &[Value]) -> Option<Value> {
         return Some(target.clone());
     };
     let tab = serde_json::from_value::<TabId>(args.first()?.clone()).ok();
-    let base = tab.and_then(|tab| broker.tabs(agent).into_iter().find(|t| t.id == tab)?.url);
+    let base = tab.and_then(|tab| crate::server::page_url(broker, agent, tab));
     let resolved = base.and_then(|base| tandem_recipes::site::resolve(base.as_str(), path));
     Some(resolved.map_or_else(|| target.clone(), Value::String))
 }
@@ -207,7 +207,11 @@ pub async fn dispatch(
             let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
                 .map_err(|e| format!("{op}: bad options: {e}"))?;
             let snapshot = broker.snapshot(agent, tab()?, options).await.map_err(err)?;
-            Ok(json!({ "nodes": snapshot.nodes, "truncated": snapshot.truncated }))
+            Ok(json!({
+                "nodes": snapshot.nodes,
+                "text": snapshot.text,
+                "truncated": snapshot.truncated,
+            }))
         }
         "click" => match args.get(1).filter(|a| a.is_object()) {
             Some(target) => {

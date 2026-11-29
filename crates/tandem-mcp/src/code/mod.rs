@@ -13,6 +13,8 @@
 //! [`recipes`]. Both kinds of run go through `run`.
 
 pub mod api;
+#[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
+mod progress;
 #[cfg(feature = "code-mode")]
 pub(crate) mod recipes;
 #[cfg(feature = "code-mode")]

@@ -13,8 +13,7 @@
         (query.role === undefined || node.role === query.role) &&
         (name === undefined || (node.name ?? '').toLowerCase().includes(name))
       ) {
-        const { children, ...rest } = node;
-        found.push(rest);
+        found.push(node);
       }
       for (const child of node.children ?? []) visit(child);
     };
