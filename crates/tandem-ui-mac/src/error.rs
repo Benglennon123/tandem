@@ -16,6 +16,9 @@ pub enum UiMacError {
     /// The tab exists but no agent owns it.
     #[error("tab {0} is not an agent tab")]
     NotAgentTab(TabId),
+    /// An agent already holds the tab, so another cannot take it.
+    #[error("tab {0} already has an agent")]
+    AgentHasTab(TabId),
     /// The tab has no tab in its space to show beside it.
     #[error("tab {0} has no tab to split with")]
     NoSplitPartner(TabId),

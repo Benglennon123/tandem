@@ -1,10 +1,34 @@
 //! Handoff and takeover on [`Broker`].
+//!
+//! The broker's record of who controls a tab is the only one. Every change, made by
+//! the agent, the human or the page, goes to the [`ControlHook`], so the chrome shows
+//! the same state the broker enforces.
+
+use std::sync::Arc;
 
 use tandem_core::{AgentId, Control, LogEntry, TabId};
 
-use crate::{Broker, BrokerError};
+use crate::{Broker, BrokerError, State, lock_state};
+
+/// Hears every change of who controls a tab. It runs with the broker locked, so it
+/// must not call the broker. Post the work elsewhere, as the shell does to the chrome.
+pub type ControlHook = Arc<dyn Fn(TabId, Control) + Send + Sync>;
+
+/// Tells the hook who controls `tab` now.
+pub(crate) fn notify(state: &State, tab: TabId) {
+    if let (Some(hook), Some(entry)) = (&state.on_control, state.tabs.get(&tab)) {
+        hook(tab, entry.control.clone());
+    }
+}
 
 impl Broker {
+    /// Sends every change of who controls a tab to `hook`. See [`ControlHook`].
+    #[must_use]
+    pub fn with_control_hook(self, hook: ControlHook) -> Self {
+        lock_state(&self.state).on_control = Some(hook);
+        self
+    }
+
     /// The agent asks for the human. The tab pauses until [`Broker::hand_back`].
     ///
     /// # Errors
@@ -25,6 +49,7 @@ impl Broker {
         entry.control = Control::AwaitingHuman {
             reason: reason.clone(),
         };
+        notify(&state, tab);
         drop(state);
         self.log.append(
             agent,
@@ -49,6 +74,7 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         entry.control = Control::Human;
         tracing::info!(%tab, owner = %entry.owner, "human took over");
+        notify(&state, tab);
         Ok(())
     }
 
@@ -75,6 +101,7 @@ impl Broker {
             Control::Human => return Err(BrokerError::Paused { tab }),
             Control::AwaitingHuman { .. } => entry.control = Control::Agent,
         }
+        notify(&state, tab);
         drop(state);
         self.log.append(agent, tab, LogEntry::HandBack);
         tracing::info!(%agent, %tab, "agent took control back");
@@ -93,6 +120,7 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         entry.control = Control::Agent;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
+        notify(&state, tab);
         Ok(())
     }
 }
@@ -235,5 +263,37 @@ mod tests {
                 .is_ok()
         );
         assert_eq!(control(&b, free), Control::Agent);
+    }
+
+    #[tokio::test]
+    async fn every_control_change_reaches_the_hook() {
+        let seen: Arc<std::sync::Mutex<Vec<Control>>> = Arc::default();
+        let hook: ControlHook = Arc::new({
+            let seen = Arc::clone(&seen);
+            move |_, control| seen.lock().unwrap().push(control)
+        });
+        let b = broker().with_control_hook(hook);
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        b.request_human(agent, tab, "2FA code").unwrap();
+        b.agent_hand_back(agent, tab).unwrap();
+        b.human_takeover(tab).unwrap();
+        b.hand_back(tab).unwrap();
+        b.page_needs_human(tab, "Allow camera?").unwrap();
+        b.page_resolved(tab).unwrap();
+        let awaiting = |reason: &str| Control::AwaitingHuman {
+            reason: reason.to_owned(),
+        };
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                awaiting("2FA code"),
+                Control::Agent,
+                Control::Human,
+                Control::Agent,
+                awaiting("Allow camera?"),
+                Control::Agent,
+            ]
+        );
     }
 }

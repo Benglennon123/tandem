@@ -323,6 +323,10 @@ pub enum LogEntry {
     HandBack,
     /// The agent closed the tab.
     CloseTab,
+    /// The agent took one of the human's tabs.
+    TakeTab,
+    /// The agent gave a tab it took back to the human.
+    ReleaseTab,
     /// A screenshot of the page.
     Screenshot,
 }

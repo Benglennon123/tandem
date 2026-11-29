@@ -44,7 +44,7 @@ impl Browser {
     /// last. A human tab hands over to another human tab when there is one, so an
     /// agent's tab never comes forward just because yours went away.
     pub(super) fn successor(&self, index: usize, tab: TabId) -> Option<TabId> {
-        let is_agent = |t: TabId| self.tabs.get(&t).is_some_and(|t| t.agent.is_some());
+        let is_agent = |t: TabId| self.tabs.get(&t).is_some_and(Tab::in_agent_group);
         let kind = is_agent(tab);
         let ordered: Vec<TabId> = self
             .essentials
@@ -214,7 +214,7 @@ impl Browser {
     /// Agent tabs join the agent group, others the end of the tab group.
     pub fn attach(&mut self, tab: Tab) -> TabId {
         let id = tab.id;
-        let section = if tab.agent.is_some() {
+        let section = if tab.in_agent_group() {
             Section::Agents
         } else {
             Section::Tabs

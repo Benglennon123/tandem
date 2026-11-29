@@ -50,6 +50,12 @@ pub enum BrokerError {
         /// Where the file is.
         path: PathBuf,
     },
+    /// The tab is the human's, taken by the agent. It can be given back, never closed.
+    #[error("tab {0} is the human's tab. Give it back with release_tab. It cannot be closed")]
+    HumansTab(TabId),
+    /// The agent tried to give back a tab it never took from the human.
+    #[error("tab {0} was not taken from the human. Close it with close_tab")]
+    NotTaken(TabId),
     /// An upload named a file outside the allowed folders, or no file.
     #[error(transparent)]
     Upload(#[from] crate::UploadRefused),
@@ -65,7 +71,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 18] = [
+    pub const CODES: [&'static str; 20] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -84,6 +90,8 @@ impl BrokerError {
         "not_text",
         "download_io",
         "upload_refused",
+        "humans_tab",
+        "not_taken",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -109,6 +117,8 @@ impl BrokerError {
             Self::NotText { .. } => "not_text",
             Self::DownloadIo { .. } => "download_io",
             Self::Upload(_) => "upload_refused",
+            Self::HumansTab(_) => "humans_tab",
+            Self::NotTaken(_) => "not_taken",
         }
     }
 }
@@ -143,6 +153,8 @@ mod tests {
             BrokerError::Engine(EngineError::Timeout("text".into())),
             BrokerError::Engine(EngineError::Refused("no".into())),
             BrokerError::Upload(crate::UploadRefused::NoPaths),
+            BrokerError::HumansTab(tab),
+            BrokerError::NotTaken(tab),
         ];
         for e in &errors {
             assert!(BrokerError::CODES.contains(&e.code()), "{e}");
