@@ -1,0 +1,10 @@
+id = "spa-triage"
+tags = ["spa", "hard", "bulk", "inbox"]
+start = "/spa/inbox/"
+goal = """Triage this inbox of 200 emails. Give the label Finance to every email that has an invoice PDF attached. Archive every newsletter, meaning every email with an Unsubscribe link at the bottom. Reply to the email from Dana Okafor that needs an answer today with exactly "On it, you will have them by 4pm." Change nothing else."""
+max_steps = 80
+source = "WebChoreArena"
+
+[check]
+kind = "server"
+expect = { triage = { finance = { "$unordered" = ["m105", "m118", "m120", "m122", "m134", "m136", "m145", "m15", "m150", "m152", "m154", "m159", "m167", "m168", "m198", "m37", "m52", "m58", "m60", "m62", "m73", "m94"] }, archived = { "$unordered" = ["m101", "m106", "m109", "m11", "m126", "m129", "m132", "m141", "m156", "m157", "m16", "m162", "m165", "m17", "m171", "m172", "m178", "m189", "m19", "m193", "m20", "m28", "m39", "m41", "m44", "m45", "m50", "m57", "m78", "m81", "m82", "m87", "m92", "m95"] }, replies = { "$len" = 1, "$contains" = { id = "m18", body = { "$contains" = "on it, you will have them by 4pm" } } } } }

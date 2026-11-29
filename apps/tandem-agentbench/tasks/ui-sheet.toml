@@ -1,0 +1,9 @@
+id = "ui-sheet"
+tags = ["ui", "hard", "grid", "bulk"]
+start = "/ui/sheet/"
+goal = """In this Q4 purchasing sheet, each row's Total should be its Units times its Unit price. Fix every row where it is not, by correcting the Total. Change nothing else."""
+max_steps = 60
+
+[check]
+kind = "server"
+expect = { sheet = { changed = { "$unordered" = ["SKU-5189", "SKU-5272", "SKU-5359", "SKU-5310", "SKU-5364", "SKU-5231", "SKU-5225", "SKU-5379", "SKU-5143", "SKU-5271", "SKU-5377", "SKU-5274", "SKU-5305", "SKU-5302", "SKU-5374"] }, totals = { SKU-5189 = 10195.92, SKU-5272 = 513.71, SKU-5359 = 18814.9, SKU-5310 = 2879.76, SKU-5364 = 1489.16, SKU-5231 = 6458.27, SKU-5225 = 994.5, SKU-5379 = 37095.06, SKU-5143 = 1715.04, SKU-5271 = 2930.4, SKU-5377 = 1860.8, SKU-5274 = 26578.5, SKU-5305 = 7040.4, SKU-5302 = 16576.04, SKU-5374 = 5778.8 }, other = { "$absent" = true } } }

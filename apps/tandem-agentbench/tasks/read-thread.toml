@@ -1,0 +1,15 @@
+id = "read-thread"
+tags = ["read", "hard", "long-page", "load-more"]
+start = "/read/thread/"
+goal = """On this issue, which storage backend did the maintainers finally decide on, and which maintainer approved the decision? End with a line `answer: <backend>, <username>`."""
+max_steps = 30
+
+[[check]]
+kind = "answer"
+expect = ["LMDB"]
+reject = ["RocksDB", "SQLite", "sled"]
+
+[[check]]
+kind = "answer"
+expect = ["tomas-v"]
+reject = ["tomas-w"]
