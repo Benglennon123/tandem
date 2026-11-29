@@ -46,6 +46,10 @@ wrap_client! {
             ))
         }
 
+        fn keyboard_handler(&self) -> Option<KeyboardHandler> {
+            Some(keyboard::EmbedKeyboardHandler::new())
+        }
+
         fn request_handler(&self) -> Option<RequestHandler> {
             Some(EmbedRequestHandler::new(self.events.clone()))
         }

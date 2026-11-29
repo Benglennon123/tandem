@@ -11,6 +11,7 @@ pub mod command;
 pub mod downloads;
 pub mod find;
 pub mod folder;
+pub mod fullscreen;
 pub mod fuzzy;
 pub mod glance;
 pub mod history;
