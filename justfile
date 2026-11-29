@@ -73,6 +73,14 @@ mcp: seed
     source scripts/dev-env.sh
     exec cargo run -q -p tandem-mcp-stdio -- --no-launch
 
+# Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
+agentbench-serve *ARGS: seed
+    cargo run -q -p tandem-agentbench -- serve {{ARGS}}
+
+# Check every agent benchmark task file and list the tasks.
+agentbench-tasks: seed
+    cargo run -q -p tandem-agentbench -- tasks
+
 # Run the perf budgets and print what each case measured. `just test` runs them too.
 perf: seed
     RUST_LOG=perf=info cargo test -q -p tandem-ui-mac --test perf -- --nocapture --test-threads 1

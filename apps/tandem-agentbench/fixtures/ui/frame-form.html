@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Claim form</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head>
+<body><main class="wrap"><h2>Missing parcel claim</h2>
+<form action="{{BASE}}/__submit/claim" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<label for="tracking">Tracking number</label><input id="tracking" name="tracking">
+<label for="value">Declared value ($)</label><input id="value" name="value" inputmode="decimal">
+<label for="reason">What happened?</label><select id="reason" name="reason"><option value="not-arrived">Not arrived</option><option value="damaged">Arrived damaged</option><option value="wrong-item">Wrong item</option></select>
+<p><button type="submit">File claim</button></p>
+</form></main></body></html>

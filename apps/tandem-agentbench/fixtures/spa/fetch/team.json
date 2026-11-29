@@ -1,0 +1,13 @@
+{
+  "company": "Kitewing",
+  "people": [
+    { "name": "Jonas Berg", "team": "Platform", "role": "Lead", "email": "jonas.berg@kitewing.test" },
+    { "name": "Mei Tanaka", "team": "Platform", "role": "Engineer", "email": "mei.tanaka@kitewing.test" },
+    { "name": "Noor Haddad", "team": "Design", "role": "Lead", "email": "noor.haddad@kitewing.test" },
+    { "name": "Sam Okafor", "team": "Design", "role": "Designer", "email": "sam.okafor@kitewing.test" },
+    { "name": "Elena Petrova", "team": "Design Systems", "role": "Lead", "email": "elena.petrova@kitewing.test" },
+    { "name": "Ravi Menon", "team": "Design Systems", "role": "Engineer", "email": "ravi.menon@kitewing.test" },
+    { "name": "Lucia Romero", "team": "Support", "role": "Lead", "email": "lucia.romero@kitewing.test" },
+    { "name": "Tom Becker", "team": "Support", "role": "Agent", "email": "tom.becker@kitewing.test" }
+  ]
+}

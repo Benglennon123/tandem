@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of service | Pallet</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>#terms{height:220px;overflow:auto;border:1px solid #d0d7de;border-radius:6px;padding:12px;background:#fff}</style></head>
+<body><header class="bar"><span class="brand">Pallet</span></header>
+<main class="wrap"><h1>Before you continue</h1><p>Read the terms to the end. The checkbox unlocks once you reach the bottom of the box.</p>
+<div id="terms" tabindex="0" role="region" aria-label="Terms of service"></div>
+<p><label><input type="checkbox" id="agree" disabled> I have read and agree to the terms</label></p>
+<p><button id="go" disabled>Continue</button></p><p id="status" role="status"></p></main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var box = document.getElementById('terms'), agree = document.getElementById('agree'), go = document.getElementById('go');
+  var clauses = ['Accounts', 'Payment', 'Shipping', 'Returns', 'Liability', 'Privacy', 'Termination', 'Disputes', 'Changes', 'Contact'];
+  box.innerHTML = clauses.map(function (c, i) {
+    return '<h3>' + (i + 1) + '. ' + c + '</h3><p>' + Array(6).join('These terms govern ' + c.toLowerCase() + ' for every Pallet account. ') + '</p>';
+  }).join('') + '<p id="end"><strong>End of terms.</strong></p>';
+  box.addEventListener('scroll', function () {
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4 && agree.disabled) {
+      agree.disabled = false; bench.set('ui.terms.scrolled', true);
+    }
+  });
+  agree.addEventListener('change', function () { go.disabled = !agree.checked; });
+  go.onclick = function () { document.getElementById('status').textContent = 'Thanks, you can continue.'; bench.set('ui.terms.accepted', true); };
+})();
+</script></body></html>

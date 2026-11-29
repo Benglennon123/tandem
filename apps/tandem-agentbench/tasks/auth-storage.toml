@@ -1,0 +1,9 @@
+id = "auth-storage"
+tags = ["auth", "storage", "tabs"]
+start = "/auth/storage.html"
+goal = """Add "Buy stamps" to the shopping list. Then open the list again in a new tab and tick Buy stamps off there."""
+max_steps = 14
+
+[check]
+kind = "server"
+expect = { storage = { done = { "$contains" = { text = "buy stamps", persisted = true } } } }

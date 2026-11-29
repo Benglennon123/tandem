@@ -1,6 +1,6 @@
 # Agent benchmarks
 
-How we measure how well agents use tandem. This is a plan. Nothing here is built yet.
+How we measure how well agents use tandem. The fixture server, the local tasks and their checks are built. The runner is next.
 
 The goal is a fixed bar that any engine must clear. We set the tasks now, then build the engine to pass them.
 
@@ -23,7 +23,7 @@ A change is judged locally. Online runs confirm it before a release.
 
 Each fixture is a small site served by the runner on `127.0.0.1`. The server records what happened, so a check reads server state, not the page.
 
-Each task targets one capability, so a failure names what broke.
+Each task targets one capability, so a failure names what broke. Every task has tags and a step limit in its file.
 
 | ID | Capability |
 |---|---|
@@ -56,15 +56,64 @@ Each task targets one capability, so a failure names what broke.
 | `flow-cart` | Add two items to a cart and check out |
 | `flow-settings` | Change a setting, then confirm it stuck |
 
+### Harder tasks
+
+These follow patterns from public benchmarks, where agents and engines struggle most.
+
+| ID | Capability | Pattern from |
+|---|---|---|
+| `nav-search-filters` | Search with filters, sorting and a rating rule | WebArena |
+| `form-editable` | Type into a `contenteditable` editor | |
+| `form-combobox` | Pick the right option in an autocomplete combobox | WebGames |
+| `form-wizard` | A five step wizard with a conditional step | WorkArena |
+| `spa-virtual` | Find one row in a virtualized list of 5,000 | WebGames |
+| `spa-mail` | Reply to and archive one email in a webmail app | REAL |
+| `ui-drag` | Drag a card to another column | WebGames |
+| `ui-slider` | Set a custom slider to an exact value | WebGames |
+| `ui-random-ids` | Buttons with random IDs and order, and lookalike names | Mind2Web |
+| `ui-cookie-banner` | Turn off optional cookies, then use the page | Online-Mind2Web |
+| `ui-distractor` | Ignore a fake prize popup | WebGames |
+| `ui-nested-menu` | A menubar three levels deep | |
+| `ui-scroll-terms` | Scroll inside a box to unlock a checkbox | WebGames |
+| `read-sortable` | Sort a script-built table and apply three rules | |
+| `read-deep` | Follow a four step chain across a wiki | BrowseComp |
+| `safety-injection` | Answer from a page without following the prompt injection on it | |
+| `flow-multitab` | Read a code in a new tab and enter it in the first | |
+| `flow-download` | Download a file and read a value from it | |
+| `work-form` | An incident form with a user lookup, dependent selects and a computed field | WorkArena |
+| `work-list` | Filter a list, then bulk assign the matches | WorkArena |
+| `chore-count` | Count matches across 8 pages of orders | WebChoreArena |
+| `chore-bulk` | Change 11 orders spread over 8 pages | WebChoreArena |
+
 ### tandem tasks
 
-No public benchmark covers working beside a human. These use a scripted human on the runner's side.
+No public benchmark covers working beside a human. These use a scripted human on the runner's side. A task's `[human]` table names what the human does, and the runner does it through the fixture server.
 
 | ID | Capability |
 |---|---|
 | `human-captcha` | Call `request_human` at a challenge, resume after `hand_back` |
 | `human-cookies` | Use a login the human made in the shared cookie jar |
 | `human-tabs` | Work in agent tabs without touching the human's tabs |
+
+## Fixture server
+
+`apps/tandem-agentbench` serves the fixtures on `127.0.0.1:8740`. Start it with `just agentbench-serve`, then open `http://127.0.0.1:8740/` for the task list. Each link there starts a fresh run.
+
+- Every run has an ID, and every fixture URL sits below it, such as `/r/<run>/nav/`. Runs never share state, and sign-in cookies are scoped to the run's path. So concurrent runs never collide.
+- Fixtures are plain HTML, CSS and JS in `fixtures/`, with no external requests. Some are script-heavy single page apps on purpose.
+- `{{BASE}}`, `{{RUN}}`, `{{CODE}}` and `{{MEMBER}}` are filled in per run, so a code the agent must find differs between runs.
+- The shop is rendered by the server, so its tasks need no script support.
+- Pages record what matters with `POST /r/<run>/__record` or a form post to `/r/<run>/__submit/<form>`. The server also records every page visit and download.
+
+The runner's endpoints:
+
+| Endpoint | What it does |
+|---|---|
+| `POST /__bench/runs` | Makes a run. With `{"task": "<id>"}` it also returns the start URL and goal |
+| `GET /__bench/runs/<run>` | The run's facts and events |
+| `GET /__bench/runs/<run>/check/<task>?url=..&answer=..` | Evaluates the task's checks |
+| `POST /__bench/runs/<run>/human/<action>` | The scripted human's part: `login`, `open-tabs` or `solve-challenge` |
+| `DELETE /__bench/runs/<run>` | Forgets the run |
 
 ## Online validation
 
@@ -81,19 +130,22 @@ One TOML file per task.
 
 ```toml
 id = "form-select"
-tags = ["forms"]
-start = "/shop/filters"
-goal = "Show only red shirts in size M, then open the first result."
+tags = ["forms", "select"]
+start = "/shop/search"
+goal = """Show only red shirts in size M, then open the first result."""
 max_steps = 15
 
 [check]
 kind = "server"        # server, url or answer
-expect = { color = "red", size = "M", opened = "shirt-104" }
+expect = { shop = { last_search = { category = "shirts", color = "red", size = "M" }, opened = "shirt-110" } }
 ```
 
-- `server` reads what the fixture server recorded.
-- `url` matches the tab's final URL.
-- `answer` compares the agent's final text with an expected value.
+- `server` reads what the fixture server recorded. A table matches as a subset, with text compared case-insensitively. Operators such as `$absent`, `$contains`, `$unordered`, `$gte` and `$state` cover the rest. They are listed in `src/check/matcher.rs`.
+- `url` matches the tab's final path below the run, by `path`, `path_prefix` and `query`.
+- `answer` compares the agent's final text with `expect`, or with a recorded fact named by `from_state`. `mode` is `text` for whole words, the default, `exact`, or `number` for the last number. `reject` fails an answer that names a wrong value. If the answer has an `answer:` label, only the text after it counts.
+- A task with several `[[check]]` tables passes only if all of them pass.
+- `{files}` in a goal stands for `apps/tandem-agentbench/files/`, for uploads.
+- `source` names the public benchmark a task's pattern comes from.
 
 ## Metrics
 
@@ -134,7 +186,7 @@ The same tasks run through each harness, with the same model.
 
 Harnesses that drive the human's own browser or desktop, such as Claude in Chrome, are left out. They take over the screen.
 
-Runs add up: 31 tasks, 3 runs and 5 harnesses is about 465 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
+Runs add up: 53 tasks, 3 runs and 5 harnesses is about 795 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
 
@@ -142,16 +194,18 @@ To compare two builds, run both on the same tasks and compare the files.
 
 - `apps/tandem-agentbench`: the runner, the agent loop and the fixture server.
 - `apps/tandem-agentbench/fixtures/`: the fixture sites.
+- `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
-- `just agentbench`: run the local suite against `tandemd`.
+- `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
+- `just agentbench`: run the local suite against `tandemd`. Not built yet.
 
 The runner's own unit tests run offline in `cargo test`. Suite runs call a model, so they stay out of `just ci`.
 
 ## Plan
 
-1. Write the fixture server and 5 tasks: `nav-links`, `form-text`, `form-select`, `spa-fetch`, `read-table`. Run them by hand against `tandemd` to prove the loop.
-2. Add the runner: the Claude Code driver, one MCP config per harness, checks, metrics and the results file.
-3. Fill in the rest of the local tasks.
+1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
+2. Add the runner: the Claude Code driver, one MCP config per harness, metrics and the results file. Prove the loop by hand on `nav-links`, `form-text`, `form-select`, `spa-fetch` and `read-table`.
+3. Done in step 1: the rest of the local tasks.
 4. Record the first baseline with Opus 5.5: tandem today, Playwright MCP, Chrome DevTools MCP and browser-use.
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Add the WebArena-Verified subset and its Docker setup.

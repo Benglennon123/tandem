@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox | Postbox</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+.app { display: grid; grid-template-columns: 180px 360px 1fr; height: calc(100vh - 44px); }
+.folders { background: #f3f4f6; padding: 12px; }
+.folders a { display: block; padding: 6px 10px; border-radius: 4px; text-decoration: none; }
+.folders a[aria-current=page] { background: #dbe4ff; }
+.list { border-right: 1px solid #e5e7eb; overflow-y: auto; }
+.item { display: block; width: 100%; text-align: left; background: #fff; color: #1f2328; border: 0; border-bottom: 1px solid #eef1f4; border-radius: 0; padding: 10px 14px; }
+.item.unread .subj { font-weight: 700; }
+.item[aria-current=true] { background: #eef4ff; }
+.item .from { display: block; font-size: 13px; color: #57606a; }
+.reader { padding: 18px 24px; overflow-y: auto; }
+.reader textarea { width: 100%; min-height: 120px; }
+.toolbar { display: flex; gap: 8px; margin: 10px 0; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #24292f; color: #fff; padding: 8px 14px; border-radius: 6px; }
+</style></head>
+<body><header class="bar"><span class="brand">Postbox</span><input id="q" type="search" placeholder="Search mail" aria-label="Search mail" style="min-width:320px"></header>
+<div class="app"><nav class="folders" aria-label="Folders"><a href="#/inbox">Inbox</a><a href="#/archive">Archive</a><a href="#/sent">Sent</a></nav>
+<section class="list" id="list" aria-label="Messages"></section><section class="reader" id="reader" aria-live="polite"><p class="muted">Loading...</p></section></div>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+(function () {
+  var data = null, query = '';
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function toast(text) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2500); }
+  function route() {
+    var parts = (location.hash || '#/inbox').slice(2).split('/');
+    return { folder: parts[0] === 'm' ? null : parts[0] || 'inbox', id: parts[0] === 'm' ? parts[1] : null };
+  }
+  function find(id) { return data.messages.filter(function (m) { return m.id === id; })[0]; }
+  function render() {
+    if (!data) return;
+    var r = route(), open = r.id ? find(r.id) : null;
+    var folder = open ? open.folder : r.folder;
+    document.querySelectorAll('.folders a').forEach(function (a) { if (a.getAttribute('href') === '#/' + folder) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var list = document.getElementById('list'); list.innerHTML = '';
+    data.messages.filter(function (m) {
+      return m.folder === folder && (!query || (m.from + ' ' + m.subject + ' ' + m.body).toLowerCase().indexOf(query) !== -1);
+    }).forEach(function (m) {
+      var b = document.createElement('button');
+      b.className = 'item' + (m.unread ? ' unread' : ''); b.setAttribute('aria-current', String(open === m));
+      b.innerHTML = '<span class="from">' + esc(m.from) + ' &middot; ' + esc(m.date) + '</span><span class="subj">' + esc(m.subject) + '</span>';
+      b.onclick = function () { location.hash = '#/m/' + m.id; };
+      list.appendChild(b);
+    });
+    var reader = document.getElementById('reader');
+    if (!open) { reader.innerHTML = '<p class="muted">Select a message.</p>'; return; }
+    open.unread = false;
+    reader.innerHTML = '<h1>' + esc(open.subject) + '</h1><p><strong>' + esc(open.from) + '</strong> &lt;' + esc(open.email) + '&gt; &middot; ' + esc(open.date) + '</p>' +
+      '<div class="toolbar"><button id="reply">Reply</button>' + (open.folder === 'inbox' ? '<button class="secondary" id="archive">Archive</button>' : '') + '</div>' +
+      '<p>' + esc(open.body) + '</p><div id="compose"></div>';
+    document.getElementById('reply').onclick = function () {
+      var c = document.getElementById('compose');
+      c.innerHTML = '<label for="body">Reply to ' + esc(open.from) + '</label><textarea id="body"></textarea><p><button id="send">Send</button> <button class="secondary" id="discard">Discard</button></p>';
+      document.getElementById('send').onclick = function () {
+        var text = document.getElementById('body').value;
+        if (!text.trim()) { toast('Write a message first.'); return; }
+        data.messages.push({ id: 's' + Date.now(), folder: 'sent', from: 'Ada Lovelace', email: data.me, subject: 'Re: ' + open.subject, date: 'Now', body: text, unread: false });
+        bench.push('mail.replies', { id: open.id, to: open.email, body: text });
+        c.innerHTML = ''; toast('Reply sent.');
+      };
+      document.getElementById('discard').onclick = function () { c.innerHTML = ''; };
+    };
+    var archive = document.getElementById('archive');
+    if (archive) archive.onclick = function () {
+      open.folder = 'archive'; bench.push('mail.archived', open.id); toast('Conversation archived.'); location.hash = '#/inbox';
+    };
+  }
+  document.getElementById('q').addEventListener('input', function (e) { query = e.target.value.trim().toLowerCase(); render(); });
+  window.addEventListener('hashchange', render);
+  fetch('{{BASE}}/spa/mail/mail.json').then(function (r) { return r.json(); }).then(function (d) { data = d; render(); });
+})();
+</script></body></html>

@@ -1,0 +1,9 @@
+id = "ui-shadow"
+tags = ["ui", "shadow-dom"]
+start = "/ui/shadow.html"
+goal = """Apply the promo code BEANS10 at checkout."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { ui = { shadow = { applied = "BEANS10" } } }

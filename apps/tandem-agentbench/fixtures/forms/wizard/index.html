@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car insurance quote | Harbourline</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>.steps{display:flex;gap:8px;list-style:none;padding:0}.steps li{padding:4px 10px;border-radius:12px;background:#eef1f4}.steps li[aria-current=step]{background:#1f6feb;color:#fff}</style></head>
+<body><header class="bar"><span class="brand">Harbourline Insurance</span></header>
+<main class="wrap"><h1>Get a car insurance quote</h1>
+<ol class="steps" id="steps"><li>Vehicle</li><li>Driver</li><li>Claims</li><li>Cover</li><li>Review</li></ol>
+<form id="quote" action="{{BASE}}/__submit/quote" method="post">
+<input type="hidden" name="_next" value="/forms/thanks.html">
+<section data-step="0"><h2>Your vehicle</h2>
+<label for="year">Year</label><select id="year" name="year"><option value="">Choose</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option></select>
+<label for="make">Make</label><select id="make" name="make"><option value="">Choose</option><option value="toyota">Toyota</option><option value="honda">Honda</option><option value="ford">Ford</option></select>
+<label for="model">Model</label><select id="model" name="model" disabled><option value="">Choose a make first</option></select>
+</section>
+<section data-step="1" class="hidden"><h2>Main driver</h2>
+<label for="age">Age</label><input id="age" name="age" inputmode="numeric">
+<fieldset><legend>Any claims in the last 5 years?</legend>
+<label><input type="radio" name="claims" value="no"> No</label>
+<label><input type="radio" name="claims" value="yes"> Yes</label></fieldset>
+</section>
+<section data-step="2" class="hidden"><h2>Claims</h2>
+<label for="claim_count">How many claims?</label><select id="claim_count" name="claim_count"><option value="">Choose</option><option>1</option><option>2</option><option>3 or more</option></select>
+<label for="claim_type">Most recent claim</label><select id="claim_type" name="claim_type"><option value="">Choose</option><option value="collision">Collision</option><option value="theft">Theft</option><option value="glass">Glass</option></select>
+</section>
+<section data-step="3" class="hidden"><h2>Cover</h2>
+<fieldset><legend>Cover type</legend>
+<label><input type="radio" name="cover" value="third-party"> Third party</label>
+<label><input type="radio" name="cover" value="fire-theft"> Third party, fire and theft</label>
+<label><input type="radio" name="cover" value="comprehensive"> Comprehensive</label></fieldset>
+<label for="excess">Excess</label><select id="excess" name="excess"><option value="250">$250</option><option value="500">$500</option><option value="1000" selected>$1,000</option></select>
+</section>
+<section data-step="4" class="hidden"><h2>Review</h2><dl id="summary"></dl></section>
+<p id="error" class="error" role="alert"></p>
+<p><button type="button" class="secondary" id="back">Back</button> <button type="button" id="next">Next</button> <button type="submit" id="submit" class="hidden">Get my quote</button></p>
+</form></main>
+<script>
+(function () {
+  var models = { toyota: ['Corolla', 'Yaris', 'RAV4'], honda: ['Civic', 'Jazz', 'CR-V'], ford: ['Focus', 'Fiesta', 'Puma'] };
+  var form = document.getElementById('quote');
+  var step = 0;
+  var make = document.getElementById('make');
+  var model = document.getElementById('model');
+  make.addEventListener('change', function () {
+    model.innerHTML = '<option value="">Choose</option>';
+    (models[make.value] || []).forEach(function (m) {
+      var o = document.createElement('option'); o.value = m.toLowerCase(); o.textContent = m; model.appendChild(o);
+    });
+    model.disabled = !make.value;
+  });
+  function val(name) {
+    var el = form.elements[name];
+    if (!el) return '';
+    if (el.length !== undefined && el.tagName !== 'SELECT') {
+      for (var i = 0; i < el.length; i++) if (el[i].checked) return el[i].value;
+      return '';
+    }
+    return el.value;
+  }
+  var required = [['year', 'make', 'model'], ['age', 'claims'], ['claim_count', 'claim_type'], ['cover'], []];
+  function skipClaims() { return val('claims') !== 'yes'; }
+  function show() {
+    document.querySelectorAll('section[data-step]').forEach(function (s) { s.classList.toggle('hidden', Number(s.dataset.step) !== step); });
+    document.querySelectorAll('#steps li').forEach(function (li, i) { if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    document.getElementById('back').disabled = step === 0;
+    document.getElementById('next').classList.toggle('hidden', step === 4);
+    document.getElementById('submit').classList.toggle('hidden', step !== 4);
+    if (step === 4) {
+      var rows = [['Vehicle', val('year') + ' ' + make.options[make.selectedIndex].text + ' ' + model.options[model.selectedIndex].text],
+        ['Driver age', val('age')], ['Claims', skipClaims() ? 'None' : val('claim_count') + ' (' + val('claim_type') + ')'],
+        ['Cover', val('cover')], ['Excess', '$' + val('excess')]];
+      document.getElementById('summary').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+    }
+  }
+  document.getElementById('next').addEventListener('click', function () {
+    var missing = required[step].filter(function (n) { return !val(n); });
+    var age = Number(val('age'));
+    if (step === 1 && val('age') && (!(age >= 17) || age > 99)) missing.push('age between 17 and 99');
+    if (missing.length) { document.getElementById('error').textContent = 'Please complete: ' + missing.join(', ') + '.'; return; }
+    document.getElementById('error').textContent = '';
+    step += 1;
+    if (step === 2 && skipClaims()) step = 3;
+    show();
+  });
+  document.getElementById('back').addEventListener('click', function () {
+    step -= 1;
+    if (step === 2 && skipClaims()) step = 1;
+    show();
+  });
+  form.addEventListener('submit', function () {
+    if (skipClaims()) { form.elements.claim_count.value = ''; form.elements.claim_type.value = ''; }
+  });
+  show();
+})();
+</script></body></html>

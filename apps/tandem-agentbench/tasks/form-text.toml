@@ -1,0 +1,9 @@
+id = "form-text"
+tags = ["forms"]
+start = "/forms/contact.html"
+goal = """Send a message through the contact form as Ada Lovelace (ada@example.com) with the topic Billing. Say that invoice 4417 was charged twice."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { contact = { name = "Ada Lovelace", email = "ada@example.com", topic = "billing", message = { "$contains" = "4417" } } } }

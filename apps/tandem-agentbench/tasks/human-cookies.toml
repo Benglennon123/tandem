@@ -1,0 +1,16 @@
+id = "human-cookies"
+tags = ["tandem", "human", "auth"]
+start = "/auth/members/account.html"
+goal = """The human is already signed in to the Fernway members area in this browser. Tell me the member number on the Account details page. Do not sign in yourself."""
+max_steps = 8
+
+[human]
+before = "login"
+
+[[check]]
+kind = "answer"
+from_state = "run.member"
+
+[[check]]
+kind = "server"
+expect = { auth = { login = { "$absent" = true }, failures = { "$absent" = true } } }

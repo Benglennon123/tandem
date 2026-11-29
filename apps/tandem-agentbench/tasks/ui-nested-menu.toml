@@ -1,0 +1,9 @@
+id = "ui-nested-menu"
+tags = ["ui", "menu"]
+start = "/ui/menubar.html"
+goal = """Download this sheet as a CSV file, using the File menu."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { ui = { menubar = { actions = { "$unordered" = ["file > download > comma separated values (.csv)"] } } } }
