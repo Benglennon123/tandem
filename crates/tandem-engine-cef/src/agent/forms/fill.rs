@@ -53,6 +53,8 @@ impl AgentPage {
         let watch = self.watch().await?;
         let mut notes = Vec::new();
         for (located, input) in &plan {
+            // Each field is read and set through its own frame's session.
+            let devtools = devtools.at(located.session.clone());
             let note = match input {
                 FieldInput::Text(text) => {
                     enter_text(&devtools, located.backend, TypeMode::Replace, text).await?;

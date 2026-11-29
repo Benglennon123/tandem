@@ -38,6 +38,13 @@ pub(crate) struct RawFrame {
     /// `backendDOMNodeId` of the `iframe` element that holds it. `None` for the main
     /// frame.
     pub(crate) owner: Option<i64>,
+    /// The child session the frame was read through, if it runs in another process.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) session: Option<String>,
+    /// The session `owner` belongs to: the parent frame's. Node IDs are only unique
+    /// within one renderer process.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) owner_session: Option<String>,
     /// The nodes, as DevTools sent them.
     pub(crate) nodes: Vec<Value>,
     /// `backendDOMNodeId`s of its `draggable` elements. The accessibility tree ignores
@@ -114,6 +121,8 @@ pub(crate) struct Entry {
     pub(crate) name: String,
     /// The frame's DevTools ID.
     pub(crate) frame: String,
+    /// The frame's child session, if it runs in another process.
+    pub(crate) session: Option<String>,
     pub(crate) backend: i64,
 }
 
