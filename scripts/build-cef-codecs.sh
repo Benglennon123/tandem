@@ -132,6 +132,9 @@ setup_env() {
   export CIPD_CACHE_DIR="$work/cache/cipd"
   export GIT_CACHE_PATH="$work/cache/git"
   export PYTHONPYCACHEPREFIX="$work/cache/pycache"
+  # Siso writes its logs, about 1 GB a build, to TMPDIR.
+  export TMPDIR="$work/tmp"
+  mkdir -p "$TMPDIR"
   export GN_DEFINES="$gn_defines"
   export GN_OUT_CONFIGS="$out_config"
   export CEF_ARCHIVE_FORMAT=tar.bz2
