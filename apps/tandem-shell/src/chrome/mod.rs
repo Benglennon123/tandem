@@ -143,6 +143,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
     crate::launch::step("startup settings", || crate::settings::install(mtm));
+    tandem_ui_mac::mac::probe::schedule_from_env();
     install_quit();
     Ok(())
 }
