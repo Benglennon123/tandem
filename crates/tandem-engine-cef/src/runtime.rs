@@ -125,6 +125,7 @@ pub fn run_browser(
         no_sandbox: 1,
         log_severity: LogSeverity::WARNING,
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
+        accept_language_list: CefString::from(accept_languages().as_str()),
         ..Default::default()
     };
     // On macOS `on_context_initialized` runs inside `initialize`, before the message
@@ -170,6 +171,14 @@ pub fn run_browser(
         "cef shut down"
     );
     Ok(())
+}
+
+/// The languages pages see, from macOS. Empty leaves Chromium's default.
+fn accept_languages() -> String {
+    #[cfg(target_os = "macos")]
+    return crate::languages::system_accept_list();
+    #[cfg(not(target_os = "macos"))]
+    String::new()
 }
 
 /// Asks every window to close. The message loop then ends and [`run_browser`] returns.

@@ -39,6 +39,8 @@ pub(crate) mod favicon;
 pub(crate) mod file_name;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
+#[cfg(any(test, feature = "cef"))]
+pub(crate) mod languages;
 pub mod live;
 pub(crate) mod load_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]
