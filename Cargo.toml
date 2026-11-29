@@ -30,6 +30,7 @@ tandem-memory = { path = "crates/tandem-memory" }
 tandem-v8 = { path = "crates/tandem-v8" }
 tandem-codemode = { path = "crates/tandem-codemode" }
 tandem-access = { path = "crates/tandem-access" }
+tandem-recipes = { path = "crates/tandem-recipes" }
 
 # Errors and logging.
 anyhow = "1.0.105"
