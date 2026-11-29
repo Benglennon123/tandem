@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ad</title>
+<style>body { margin: 0; overflow: hidden; }</style>
+<script src="common.js"></script>
+</head>
+<body>
+<canvas id="c" width="300" height="250"></canvas>
+<script>
+  // An animated ad, with the timers and frames an ad keeps running.
+  const slot = Number(new URLSearchParams(location.search).get('slot')) || 0;
+  const rand = seeded(100 + slot);
+  const frames = [];
+  for (let i = 0; i < 12; i++) frames.push(picture(rand, 300, 250));
+  const ctx = document.getElementById('c').getContext('2d');
+  let n = 0;
+  function draw() {
+    ctx.drawImage(frames[n++ % frames.length], 0, 0);
+    requestAnimationFrame(draw);
+  }
+  draw();
+  const beacons = [];
+  setInterval(() => beacons.push({ t: Date.now(), slot, data: words(rand, 50) }), 500);
+</script>
+</body>
+</html>
