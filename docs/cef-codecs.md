@@ -2,7 +2,7 @@
 
 The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on. See ADR 0026 for why.
 
-The official download stays the default. Our build is opt in, through `CEF_CODECS_PATH`.
+Dev builds use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it. Releases still ship the official build, until shipping H.264 and AAC is cleared for licensing (see below).
 
 ## Build it
 
@@ -24,15 +24,17 @@ Run a copy, not the file in the checkout. Bash reads a script as it runs, so edi
 
 The script runs five phases: `sync`, `gen`, `build`, `distrib` and `install`. Each is safe to run again. `--from build` resumes at a phase, and `--only distrib` runs one. Logs go to `$W/logs`, one per phase.
 
-It then prints the archive's SHA-256 and installs the distribution at `$W/cef/<cef version>/cef_macos_aarch64`, the layout `cef-dll-sys` reads.
+It then prints the archive's SHA-256 and installs the distribution at `~/.local/share/cef-codecs/<cef version>/cef_macos_aarch64`, the layout `cef-dll-sys` reads. `CEF_CODECS_INSTALL` installs it elsewhere. The install is 340 MB, so tandem builds work with the work disk unplugged.
 
 ## Build tandem against it
 
 ```sh
-CEF_CODECS_PATH=/Volumes/External-ssd/cef-build/cef just bundle-shell --release
+just bundle-shell
 ```
 
-`CEF_CODECS_PATH` works for `bundle-shell`, `dmg` and `release`. The bundle script refuses to run if the path holds no build, so it never falls back to the codec-free download by mistake. Switching between the official CEF and ours rebuilds `cef-dll-sys` and the crates that link it, which takes a few minutes.
+Every shell recipe uses it through `CEF_PATH`. The bundle script stops if `CEF_PATH` holds no build of ours, which it marks with `tandem-codecs.txt`, so a build never falls back to the codec-free download by mistake. On a Mac without our build, run `just build-cef-codecs` first, or set `CEF_PATH=$HOME/.local/share/cef` to use the official download without H.264 and AAC.
+
+`just release` sets `CEF_PATH` to the official download itself, in `scripts/release-macos.sh`. Switching between the two rebuilds `cef-dll-sys` and the crates that link it, which takes a few minutes.
 
 Check it worked:
 
@@ -104,6 +106,7 @@ H.264 and AAC are covered by patents. The official CEF build leaves them out for
 
 - Decode AAC, and maybe H.264, through Apple's AudioToolbox and VideoToolbox instead of FFmpeg. macOS holds the licenses for those, so tandem would not ship patented decoders.
 - Run the build on a CI Mac for each cef-rs bump, and publish the archive with its SHA-256 for release builds to download.
-- Make our build the default once it has been proven in daily use.
+- Host the archive, so other Macs and CI download it instead of building it.
+- Ship it in releases once the licensing question is answered, and drop the official path from `scripts/release-macos.sh`.
 
 DRM is separate. Widevine works with the official build already. See `docs/media.md`.

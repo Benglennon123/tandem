@@ -13,9 +13,11 @@
 #   gen      gn gen of out/Release_GN_arm64 with our GN_DEFINES
 #   build    autoninja of cefclient, which builds the framework and helpers
 #   distrib  the minimal distribution archive, and its SHA-256
-#   install  the archive laid out as $WORK/cef/<cef version>/cef_macos_aarch64
+#   install  the archive laid out as <install dir>/<cef version>/cef_macos_aarch64
 #
-# Then build tandem against it with CEF_CODECS_PATH=$WORK/cef just bundle-shell.
+# The install dir is ~/.local/share/cef-codecs, or CEF_CODECS_INSTALL. It is the
+# justfile's default CEF_PATH, so every dev build uses it. It holds only the 340 MB
+# distribution, so builds work with the work disk unplugged.
 #
 # Everything big goes under the work dir: sources, build output, depot_tools and its
 # caches, logs. Default /Volumes/External-ssd/cef-build, or CEF_BUILD_DIR.
@@ -38,7 +40,7 @@ while [[ $# -gt 0 ]]; do
     --jobs) jobs="$2"; shift 2 ;;
     --from) from="$2"; shift 2 ;;
     --only) only="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -67,7 +69,7 @@ depot_tools="$work/depot_tools"
 src="$download_dir/chromium/src"
 logs="$work/logs"
 artifacts="$work/distrib"
-install_root="$work/cef"
+install_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
 tools="$work/tools"
 
 log() {
@@ -286,6 +288,9 @@ phase_install() {
   "sha1": "$sha1"
 }
 JSON
+  # The bundle script checks for this, so the official download, which cef-dll-sys
+  # fetches into an empty CEF_PATH, is never taken for ours.
+  printf 'CEF %s built with %s\n' "$cef_version" "$gn_defines" > "$tree/tandem-codecs.txt"
   rm -rf "$dest"
   mv "$tree" "$dest"
   rm -rf "$staging"
@@ -293,7 +298,7 @@ JSON
   local plist="$dest/Chromium Embedded Framework.framework/Resources/Info.plist"
   log "installed $dest"
   log "framework version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null || echo unknown)"
-  log "build tandem against it: CEF_CODECS_PATH=$install_root just bundle-shell"
+  log "dev builds use it through the justfile's CEF_PATH. Run just bundle-shell."
 }
 
 check_host
