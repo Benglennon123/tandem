@@ -20,6 +20,10 @@ pub const OPS: &[&str] = &[
     "drag",
     "scroll",
     "typeText",
+    "pressKey",
+    "fillForm",
+    "selectOption",
+    "uploadFile",
     "requestHuman",
     "handBack",
     "waitFor",
@@ -49,6 +53,16 @@ fn action(op: &str, kind: &str, fields: Value, args: &[Value], i: usize) -> Resu
         all.insert("kind".to_owned(), json!(kind));
     }
     serde_json::from_value(all).map_err(|e| format!("{op}: bad arguments: {e}"))
+}
+
+/// One value or a list of them, as a list. `selectOption(tab, ref, "Red")` and
+/// `selectOption(tab, ref, ["Red"])` mean the same.
+fn list(value: Option<&Value>) -> Value {
+    match value {
+        Some(Value::Array(items)) => Value::Array(items.clone()),
+        Some(Value::Null) | None => json!([]),
+        Some(one) => json!([one]),
+    }
 }
 
 /// The action `navigate(tab, target)` asks for: a URL, or `{ to: "back" }`.
@@ -127,6 +141,23 @@ pub async fn dispatch(
             let fields = json!({ "ref": node()?, "text": text });
             act(action(op, "type", fields, args, 3)?).await
         }
+        "pressKey" => {
+            let key = arg::<String>(op, args, 1, "key")?;
+            act(action(op, "press_key", json!({ "key": key }), args, 2)?).await
+        }
+        "fillForm" => {
+            let fields = args.get(1).cloned().unwrap_or(Value::Null);
+            act(action(op, "fill", json!({ "fields": fields }), args, 2)?).await
+        }
+        "selectOption" => {
+            let values = list(args.get(2));
+            let fields = json!({ "ref": node()?, "values": values });
+            act(action(op, "select", fields, args, 3)?).await
+        }
+        "uploadFile" => {
+            let fields = json!({ "ref": node()?, "paths": list(args.get(2)) });
+            act(action(op, "upload", fields, args, 3)?).await
+        }
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
             broker.request_human(agent, tab()?, reason).map_err(err)?;
@@ -197,6 +228,15 @@ mod tests {
                 ..
             })
         ));
+        let args = [json!("tab"), json!("e2"), json!("Red")];
+        let fields = json!({ "ref": "e2", "values": list(args.get(2)) });
+        let select = action("selectOption", "select", fields, &args, 3).unwrap();
+        assert!(matches!(&select, Action::Select { values, .. } if values == &["Red"]));
+        let fields = json!({ "fields": [{ "ref": "e1", "value": true }] });
+        let fill = action("fillForm", "fill", fields, &[], 2).unwrap();
+        assert!(matches!(&fill, Action::Fill { fields } if fields[0].value == "true"));
+        let press = action("pressKey", "press_key", json!({ "key": "Enter" }), &[], 2).unwrap();
+        assert!(matches!(press, Action::PressKey { target: None, .. }));
         let err = wait("waitFor", json!({})).unwrap_err();
         assert_eq!(err, "waitFor: pass text, gone or ref");
     }

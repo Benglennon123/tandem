@@ -28,6 +28,7 @@ mod pages;
 mod tab;
 #[cfg(test)]
 mod test_engine;
+mod upload;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -45,6 +46,7 @@ pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
+pub use upload::{UploadPolicy, UploadRefused};
 
 use tab::TabEntry;
 
@@ -65,6 +67,7 @@ pub struct Broker {
     sessions: Arc<SessionStore>,
     default_session: SessionId,
     log: ActionLog,
+    uploads: UploadPolicy,
 }
 
 impl std::fmt::Debug for Broker {
@@ -87,7 +90,15 @@ impl Broker {
             sessions,
             default_session: SessionId::new(),
             log: ActionLog::default(),
+            uploads: UploadPolicy::default(),
         }
+    }
+
+    /// Sets the folders `upload_file` may read from. None by default.
+    #[must_use]
+    pub fn with_uploads(mut self, uploads: UploadPolicy) -> Self {
+        self.uploads = uploads;
+        self
     }
 
     /// Registers an engine. A later backend of the same kind replaces an earlier one.
@@ -224,9 +235,13 @@ impl Broker {
         &self,
         agent: AgentId,
         tab: TabId,
-        action: Action,
+        mut action: Action,
     ) -> Result<ActionResult, BrokerError> {
         self.record(agent, tab, LogEntry::Act(action.clone()))?;
+        if let Action::Upload { paths, .. } = &mut action {
+            // The page only ever sees files the policy resolved.
+            *paths = self.uploads.check(paths)?;
+        }
         if let Action::Navigate { url } = &action {
             self.set_url(tab, Some(url.clone()));
         }

@@ -269,12 +269,21 @@ impl AgentPage {
             Action::Hover { target } => self.hover(&target).await,
             Action::Drag { from, to } => self.drag(&from, &to).await,
             Action::Scroll { target, to, pages } => self.scroll(target.as_ref(), to, pages).await,
+            Action::Type {
+                target,
+                text,
+                mode,
+                submit,
+            } => self.type_text(&target, &text, mode, submit).await,
+            Action::PressKey { key, target } => self.press_key(&key, target.as_ref()).await,
+            Action::Fill { fields } => self.fill(&fields).await,
+            Action::Select { target, values } => self.select(&target, &values).await,
+            Action::Upload { target, paths } => self.upload(&target, &paths).await,
             Action::Wait { .. } => match WaitFor::of(&action) {
                 Some(Ok(wait)) => self.wait(wait).await,
                 Some(Err(e)) => Err(EngineError::Script(e.to_string())),
                 None => Err(unsupported("wait")),
             },
-            other => Err(unsupported(other.name())),
         }
     }
 }

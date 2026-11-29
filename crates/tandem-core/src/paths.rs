@@ -12,6 +12,23 @@ pub const PROFILE_ENV: &str = "TANDEM_PROFILE";
 /// Name of the folder inside a profile that holds files agents download.
 pub const AGENT_DOWNLOADS_DIR: &str = "agent-downloads";
 
+/// Environment variable that adds folders `upload_file` may read from, separated by `:`.
+/// The agent benchmark sets it to its fixture files. The agent downloads folder is
+/// always allowed besides these.
+pub const UPLOAD_DIRS_ENV: &str = "TANDEM_UPLOAD_DIRS";
+
+/// The folders named in `$TANDEM_UPLOAD_DIRS`, empty when it is not set.
+#[must_use]
+pub fn upload_dirs_from_env() -> Vec<PathBuf> {
+    std::env::var_os(UPLOAD_DIRS_ENV)
+        .map(|v| {
+            std::env::split_paths(&v)
+                .filter(|p| !p.as_os_str().is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Default profile directory. Holds persistent session state such as cookies.
 ///
 /// Order: `$TANDEM_PROFILE`, then `$XDG_DATA_HOME/tandem`, then `$HOME/.local/share/tandem`,

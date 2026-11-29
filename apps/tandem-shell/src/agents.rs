@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use tandem_broker::Broker;
+use tandem_broker::{Broker, UploadPolicy};
 use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
@@ -85,13 +85,27 @@ fn serve(
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker =
-            Arc::new(Broker::new(sessions).with_backend(Arc::new(crate::agent_tabs::AgentTabs)));
+        let broker = Arc::new(
+            Broker::new(sessions)
+                .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
+                .with_uploads(upload_policy()),
+        );
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await
             .context("mcp server")
     })
+}
+
+/// The folders agents may upload from: the agent downloads folder, the uploads
+/// settings, and `$TANDEM_UPLOAD_DIRS`. Read once at launch.
+fn upload_policy() -> UploadPolicy {
+    let profile = tandem_core::paths::default_profile_dir();
+    let settings = tandem_settings::SettingsStore::open(&profile).get().clone();
+    let folders = std::iter::once(tandem_core::paths::agent_downloads_dir(&profile))
+        .chain(settings.uploads.folders)
+        .chain(tandem_core::paths::upload_dirs_from_env());
+    UploadPolicy::new(folders)
 }
 
 /// Removes the socket file on exit, so the bridge sees tandem is gone at once.

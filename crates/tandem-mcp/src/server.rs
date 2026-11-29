@@ -10,8 +10,7 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::action::TypeMode;
-use tandem_core::{Action, AgentId, EngineKind, HistoryStep, NodeRef, SnapshotOptions, TabId};
+use tandem_core::{Action, AgentId, EngineKind, HistoryStep, SnapshotOptions, TabId};
 
 /// Arguments that name a tab.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -59,24 +58,6 @@ pub struct RequestHumanArgs {
     pub reason: String,
 }
 
-/// Arguments for `type_text`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct TypeTextArgs {
-    /// Tab ID.
-    pub tab: TabId,
-    /// `ref` of the field to type into, from a snapshot of this tab.
-    #[serde(rename = "ref")]
-    pub target: NodeRef,
-    /// Text to enter.
-    pub text: String,
-    /// `replace` what the field holds, or `append`. Replace by default.
-    #[serde(default)]
-    pub mode: TypeMode,
-    /// Press Enter afterwards.
-    #[serde(default)]
-    pub submit: bool,
-}
-
 /// MCP handler for one agent connection.
 #[derive(Debug, Clone)]
 pub struct TandemServer {
@@ -98,7 +79,8 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::NotOwner { .. }
         | BrokerError::NoBackend(_)
         | BrokerError::UnknownDownload(_)
-        | BrokerError::NotText { .. } => McpError::invalid_params(e.to_string(), data),
+        | BrokerError::NotText { .. }
+        | BrokerError::Upload(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
         | BrokerError::Engine(_)
         | BrokerError::DownloadPending(_)
@@ -118,7 +100,10 @@ impl TandemServer {
     /// Creates a handler for a new agent.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
-        let tool_router = Self::tool_router() + Self::tabs_router() + Self::pointer_router();
+        let tool_router = Self::tool_router()
+            + Self::tabs_router()
+            + Self::pointer_router()
+            + Self::forms_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
         Self {
@@ -217,24 +202,6 @@ impl TandemServer {
             .request_human(self.agent, args.tab, args.reason)
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "ok": true }))
-    }
-
-    #[tool(
-        description = "Type text into a field in a tab, by its `ref` from a snapshot. \
-                       Replaces what the field holds unless `mode` is `append`. `submit` \
-                       presses Enter afterwards. Fails while the tab is paused for the human."
-    )]
-    async fn type_text(
-        &self,
-        Parameters(args): Parameters<TypeTextArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let action = Action::Type {
-            target: args.target,
-            text: args.text,
-            mode: args.mode,
-            submit: args.submit,
-        };
-        self.act(args.tab, action).await
     }
 
     #[tool(
@@ -355,7 +322,7 @@ macro_rules! code_mode_hint {
 /// What the server tells agents. Builds with `execute` mention it.
 const INSTRUCTIONS: &str = concat!(
     "tandem is a browser shared with a human. Open a tab, navigate, read it with \
-     snapshot, then click, type_text, hover, drag and scroll by ref. Each action \
+     snapshot, then click, type_text, fill_form, press_key and the other tools by ref. Each action \
      returns what changed, so take a new snapshot only when you need more. Call \
      request_human when blocked by a login, CAPTCHA or 2FA, and \
      hand_back once the human is done. Check list_tabs for who has control.",
