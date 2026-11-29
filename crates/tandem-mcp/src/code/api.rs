@@ -83,7 +83,7 @@ fn point(target: &Value) -> Option<Value> {
     Some(json!({ "x": at("x")?, "y": at("y")? }))
 }
 
-fn navigation(op: &str, target: &Value) -> Result<Action, String> {
+fn navigation(op: &str, target: &Value, base: Option<&url::Url>) -> Result<Action, String> {
     let (url, to) = match target {
         Value::String(url) => (Some(url.as_str()), None),
         Value::Object(map) => {
@@ -96,7 +96,7 @@ fn navigation(op: &str, target: &Value) -> Result<Action, String> {
         }
         _ => return Err(format!("{op}: bad target: expected a URL or {{ to }}")),
     };
-    tandem_core::nav::action(url, to).map_err(|e| format!("{op}: {e}"))
+    tandem_core::nav::action(url, to, base).map_err(|e| format!("{op}: {e}"))
 }
 
 /// The action `waitFor(tab, condition)` asks for.
@@ -138,7 +138,11 @@ pub async fn dispatch(
             Ok(json!(tab))
         }
         "listTabs" => Ok(json!(broker.tabs(agent))),
-        "navigate" => act(navigation(op, args.get(1).unwrap_or(&Value::Null))?).await,
+        "navigate" => {
+            let base = crate::server::page_url(broker, agent, tab()?);
+            let target = args.get(1).unwrap_or(&Value::Null);
+            act(navigation(op, target, base.as_ref())?).await
+        }
         "snapshot" => {
             let options = serde_json::from_value::<SnapshotOptions>(options(args, 1))
                 .map_err(|e| format!("{op}: bad options: {e}"))?;
@@ -272,10 +276,10 @@ mod tests {
         );
         assert!(action("scroll", "scroll", json!({}), &[json!("tab")], 1).is_err());
         assert_eq!(
-            navigation("navigate", &json!({ "to": "back" })),
+            navigation("navigate", &json!({ "to": "back" }), None),
             Ok(Action::Back)
         );
-        assert!(navigation("navigate", &json!(5)).is_err());
+        assert!(navigation("navigate", &json!(5), None).is_err());
         let at = point(&json!({ "x": 10.6, "y": 4 })).unwrap();
         let click = action("click", "click_at", at, &[], 2).unwrap();
         assert!(
@@ -284,8 +288,8 @@ mod tests {
         );
         assert!(point(&json!({ "x": 1 })).is_none());
         assert!(point(&json!({ "x": -1, "y": 1 })).is_none());
-        assert!(navigation("navigate", &json!({ "to": "up" })).is_err());
-        assert!(navigation("navigate", &json!("javascript:alert(1)")).is_err());
+        assert!(navigation("navigate", &json!({ "to": "up" }), None).is_err());
+        assert!(navigation("navigate", &json!("javascript:alert(1)"), None).is_err());
         assert!(matches!(
             wait("waitFor", json!({ "gone": "Loading", "timeout_ms": 800 })),
             Ok(Action::Wait {

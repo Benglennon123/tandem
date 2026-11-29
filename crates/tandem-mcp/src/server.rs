@@ -24,7 +24,8 @@ pub struct TabArgs {
 pub struct NavigateArgs {
     /// Tab ID.
     pub tab: TabId,
-    /// URL to load. One with no scheme gets `https://`.
+    /// URL to load. One with no scheme gets `https://`. One that starts with `/`, `?` or
+    /// `./` is relative to the tab's page.
     #[serde(default)]
     pub url: Option<String>,
     /// Instead of a URL: `back`, `forward` or `reload`.
@@ -33,10 +34,20 @@ pub struct NavigateArgs {
 }
 
 impl NavigateArgs {
-    /// The action these arguments ask for. Exactly one of `url` and `to` must be set.
-    pub(crate) fn action(&self) -> Result<Action, String> {
-        tandem_core::nav::action(self.url.as_deref(), self.to).map_err(|e| e.to_string())
+    /// The action these arguments ask for, with relative URLs read against `base`.
+    /// Exactly one of `url` and `to` must be set.
+    pub(crate) fn action(&self, base: Option<&url::Url>) -> Result<Action, String> {
+        tandem_core::nav::action(self.url.as_deref(), self.to, base).map_err(|e| e.to_string())
     }
+}
+
+/// The page `agent`'s tab is on, for reading relative URLs.
+pub(crate) fn page_url(broker: &Broker, agent: AgentId, tab: TabId) -> Option<url::Url> {
+    broker
+        .tabs(agent)
+        .into_iter()
+        .find(|t| t.id == tab)
+        .and_then(|t| t.url)
 }
 
 /// Arguments for `snapshot`.
@@ -167,8 +178,9 @@ impl TandemServer {
         &self,
         Parameters(args): Parameters<NavigateArgs>,
     ) -> Result<CallToolResult, McpError> {
+        let base = page_url(&self.broker, self.agent, args.tab);
         let action = args
-            .action()
+            .action(base.as_ref())
             .map_err(|e| McpError::invalid_params(e, None))?;
         self.act(args.tab, action).await
     }
