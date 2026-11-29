@@ -110,6 +110,12 @@ mem-quick *ARGS:
 launch-test *ARGS:
     scripts/launch-test.sh {{ARGS}}
 
+# Draw each welcome step from inside a background run, then check for dialogs, hidden popups
+# and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
+# See docs/visual-checks.md.
+visual-check *ARGS:
+    scripts/visual-check.sh {{ARGS}}
+
 # Check which audio and video formats the visible tabs play, on a temp profile,
 # muted, without taking focus. A window shows while it runs. Build first with
 # `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,

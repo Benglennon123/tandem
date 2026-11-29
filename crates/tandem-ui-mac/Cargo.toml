@@ -36,7 +36,7 @@ objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
     "NSAccessibility", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
     "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
-    "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSImage", "NSImageView",
+    "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",
     "NSOpenPanel", "NSPanel", "NSParagraphStyle", "NSPopUpButton", "NSResponder", "NSRunningApplication",
     "NSSavePanel", "NSScreen", "NSScrollView", "NSClipView", "NSSecureTextField", "NSText", "NSTextField",

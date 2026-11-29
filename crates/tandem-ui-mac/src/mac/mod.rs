@@ -21,6 +21,7 @@ mod on_screen;
 mod page_veil;
 #[cfg(test)]
 mod pointer_guard;
+pub mod probe;
 mod problem;
 mod prompt;
 mod quit;
