@@ -40,7 +40,10 @@ wrap_client! {
         }
 
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
-            Some(crate::context_menu::handler(self.events.clone()))
+            Some(crate::context_menu::handler(
+                self.events.clone(),
+                self.owner.clone(),
+            ))
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {

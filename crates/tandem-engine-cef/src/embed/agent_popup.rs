@@ -93,6 +93,14 @@ wrap_client! {
             ))
         }
 
+        // An agent popup is the agent's page, so its right clicks get no native menu.
+        fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
+            Some(crate::context_menu::handler(
+                self.events.clone(),
+                self.owner.clone(),
+            ))
+        }
+
         // As the human's popups do. The page has no tab to draw a prompt over.
         fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
             Some(crate::prompts::dialog_handler(Arc::default()))

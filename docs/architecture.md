@@ -291,10 +291,21 @@ An agent's `open_tab` opens a tab in the agent group of the normal window the hu
 
 A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `list_tabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
 
+### Pointer actions
+
+`click`, `hover`, `drag` and `scroll` live in `tandem-engine-cef/src/agent/pointer/`. The parts that decide what to send are pure and tested without CEF. `act.rs` sends it.
+
+- Aiming: scroll the node into view, take the centre of its largest box in the viewport (`DOM.getContentQuads`, or the box model), and hit-test that point (`DOM.getNodeForLocation`). The node under the point must be the target, inside it, or its label. Anything else fails with `Obscured`, naming the nearest dialog or landmark above it, or the page's open dialog when the node on top is a bare backdrop.
+- Input is trusted mouse events (`Input.dispatchMouseEvent`). It goes straight to the renderer, so it never takes focus and the takeover monitor never sees it.
+- `drag` turns on `Input.setInterceptDrags`, presses over the source and moves towards the target. If the page starts an HTML5 drag, the drop is `Input.dispatchDragEvent` with the intercepted data. If not, the moves go on and the button comes up over the target, for pages that drag with pointer events.
+- `scroll` turns the wheel one view at a time over the node or the page, and reads the box again after each turn, so pages that load more see it. If the wheel moves nothing, as over a fixed banner, it sets the box's `scrollTop`. The result's `note` says where it ended, such as `scrolled to 40%`.
+- After the input, `agent/settle` waits until no frame is loading, no request under 800 ms old is in flight, and layout (`Performance.getMetrics`) has not changed for 150 ms. It stops at 2 s, or 10 s while a frame loads.
+
 ### Snapshots
 
 `snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
 
+- `draggable` elements get a ref and a `draggable` state, named by their text, so a drag has a source. The tree often ignores them. An unnamed focusable wrapper is named by its text.
 - Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
 - `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.
 - `interactive` keeps controls, headings, and the named containers around controls. `query` keeps matches with their ancestors. Lists over 60 items show 40 and a count. Text stops at `max_bytes`, 24 KB by default, with a marker.
