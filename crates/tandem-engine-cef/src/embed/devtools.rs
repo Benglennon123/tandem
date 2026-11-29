@@ -3,7 +3,8 @@
 //! Calls go out through the browser host's `send_dev_tools_message`. A message
 //! observer, added the first time an agent asks for a page's [`DevTools`], hands
 //! replies back to their callers and fans events out to subscribers. Human tabs never
-//! get an observer. Everything is keyed by CEF browser ID, and forgotten when the
+//! get an observer, and a tab an agent took loses its observer when it is given back
+//! (see [`release`]). Everything is keyed by CEF browser ID, and forgotten when the
 //! browser closes, which fails any call still waiting.
 //!
 //! Only this crate sees protocol JSON. The wire format is in [`crate::cdp`].
@@ -18,7 +19,7 @@ use serde_json::Value;
 use tandem_engine::EngineError;
 use tokio::sync::{broadcast, oneshot};
 
-use super::BrowserHandle;
+use super::{BrowserHandle, post_to_ui};
 use crate::cdp::{self, Incoming};
 
 pub(crate) use crate::cdp::Event;
@@ -141,6 +142,41 @@ impl DevTools {
             session.pending.remove(&call);
         }
     }
+}
+
+/// What an agent turns on that a human's page must not keep once it is given back.
+const RELEASE: &[(&str, &str)] = &[
+    ("Emulation.setFocusEmulationEnabled", r#"{"enabled":false}"#),
+    ("Input.setInterceptDrags", r#"{"enabled":false}"#),
+    ("Page.setLifecycleEventsEnabled", r#"{"enabled":false}"#),
+    ("Accessibility.disable", "null"),
+    ("DOM.disable", "null"),
+    ("Network.disable", "null"),
+    ("Performance.disable", "null"),
+    ("Page.disable", "null"),
+];
+
+/// Gives a page an agent took back to the human: it names no agent any more, and
+/// what the agent turned on is turned off before its observer goes. Safe from any
+/// thread. The replies are not awaited.
+pub(crate) fn release(browser: &BrowserHandle) {
+    *browser.owner.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    let slot = browser.slot.clone();
+    post_to_ui(move || {
+        slot.run(|live| {
+            let id = live.id();
+            if let Some(host) = live.browser.host() {
+                for (method, params) in RELEASE {
+                    let params = serde_json::from_str(params).unwrap_or(Value::Null);
+                    let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+                    let message = cdp::encode(call, method, params, None);
+                    host.send_dev_tools_message(Some(&message));
+                }
+            }
+            forget(id);
+            tracing::debug!(browser = id, "page given back to the human");
+        });
+    });
 }
 
 /// The browser closed. Fails its waiting calls and ends its event streams.

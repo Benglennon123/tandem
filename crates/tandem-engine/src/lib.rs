@@ -14,8 +14,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, NodeRef, Screenshot, ScreenshotOptions, SessionId, Snapshot,
-    SnapshotOptions, TabId,
+    Action, ActionResult, EngineKind, HumanTab, NodeRef, Screenshot, ScreenshotOptions, SessionId,
+    Snapshot, SnapshotOptions, TabId,
 };
 use url::Url;
 
@@ -174,6 +174,21 @@ pub trait EngineBackend: Send + Sync {
 
     /// Opens a blank page for an agent. Dropping the page closes it.
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError>;
+
+    /// The human's tabs an agent may take: tabs no agent holds, in normal windows only.
+    async fn human_tabs(&self) -> Vec<HumanTab> {
+        Vec::new()
+    }
+
+    /// Hands one of the human's tabs, `request.tab`, to an agent. The page stays where
+    /// it is. Dropping the page gives the tab back to the human and never closes it.
+    async fn take_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
+        let _ = request;
+        Err(EngineError::Unsupported {
+            engine: self.kind(),
+            what: "take_tab".to_owned(),
+        })
+    }
 }
 
 /// One live page in an engine.

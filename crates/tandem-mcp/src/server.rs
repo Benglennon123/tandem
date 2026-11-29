@@ -80,7 +80,9 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::NoBackend(_)
         | BrokerError::UnknownDownload(_)
         | BrokerError::NotText { .. }
-        | BrokerError::Upload(_) => McpError::invalid_params(e.to_string(), data),
+        | BrokerError::Upload(_)
+        | BrokerError::HumansTab(_)
+        | BrokerError::NotTaken(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
         | BrokerError::Engine(_)
         | BrokerError::DownloadPending(_)
@@ -326,7 +328,9 @@ const INSTRUCTIONS: &str = concat!(
      snapshot, then click, type_text, fill_form, press_key and the other tools by ref. Each action \
      returns what changed, so take a new snapshot only when you need more. Call \
      request_human when blocked by a login, CAPTCHA or 2FA, and \
-     hand_back once the human is done. Check list_tabs for who has control.",
+     hand_back once the human is done. Check list_tabs for who has control. To work in \
+     a tab the human already has open, find it with list_human_tabs, take_tab it, and \
+     release_tab when done.",
     code_mode_hint!(),
 );
 

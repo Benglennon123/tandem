@@ -463,6 +463,7 @@ mod tests {
             agent: agent.map(|(name, control)| AgentTab {
                 name: name.to_owned(),
                 control,
+                taken: false,
             }),
             favicon: None,
             audio: Default::default(),

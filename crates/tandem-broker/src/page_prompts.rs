@@ -91,6 +91,7 @@ pub(crate) fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attent
                 };
                 entry.paused_by_page = true;
                 tracing::info!(%tab, owner = %entry.owner, %reason, "page needs the human");
+                crate::control::notify(&state, tab);
             }
         }
         Attention::Resolved => {
@@ -102,6 +103,7 @@ pub(crate) fn page_attention(state: &Mutex<State>, tab: TabId, attention: Attent
             if matches!(entry.control, Control::AwaitingHuman { .. }) {
                 entry.control = Control::Agent;
                 tracing::info!(%tab, owner = %entry.owner, "page prompt answered, back to agent");
+                crate::control::notify(&state, tab);
             }
         }
     }

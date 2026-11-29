@@ -9,7 +9,10 @@ interface Tab {
   id: TabId; owner: string; engine: Engine; control: Control; url?: string;
   /** The tab whose page opened this one, such as a popup's. */
   opener?: TabId;
+  /** The human's tab, taken with `takeTab`. Give it back with `releaseTab`. */
+  taken?: boolean;
 }
+interface HumanTab { id: TabId; url: string; title: string; active: boolean }
 interface SnapshotNode {
   ref?: Ref; role: string; name?: string; states?: string[]; value?: string; url?: string;
   children?: SnapshotNode[];
@@ -80,6 +83,12 @@ declare const tandem: {
   ): ActionResult;
   /** Close one of your tabs, such as a popup you are done with. */
   closeTab(tab: TabId): void;
+  /** The human's own tabs that no agent holds. `active` is the one they are looking at. */
+  listHumanTabs(): HumanTab[];
+  /** Take one of the human's tabs. Drive it like your own. Their click takes it back. */
+  takeTab(tab: TabId): void;
+  /** Give a tab you took back to the human. It is never closed. */
+  releaseTab(tab: TabId): void;
   /** A download's text, up to 64 KB. Its ID comes in an action's `downloads`. */
   readDownload(id: string): { text: string; bytes: number; truncated: boolean };
   /** Answer the open dialog: OK or leave when `accept`, else Cancel or stay. `text` fills a prompt. */

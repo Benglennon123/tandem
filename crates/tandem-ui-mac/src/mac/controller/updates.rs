@@ -133,11 +133,41 @@ impl State {
         self.render(ROWS_DURATION);
     }
 
-    /// Closes an agent's tab because the agent closed it, or its page went away.
+    /// Closes an agent's tab because the agent closed it, or its page went away. A
+    /// tab the agent took from the human is never closed here.
     pub(crate) fn close_agent_tab(&mut self, tab: TabId) {
-        if self.browser.tab(tab).is_some_and(|t| t.agent.is_some()) {
+        if self
+            .browser
+            .tab(tab)
+            .is_some_and(crate::model::Tab::in_agent_group)
+        {
             self.close_tab(tab);
             self.render(ROWS_DURATION);
+        }
+    }
+
+    /// Hands one of the human's tabs to `agent`. Its page loads now if it had none,
+    /// so the agent can drive it at once. The human's view stays put.
+    pub(crate) fn take_for_agent(&mut self, tab: TabId, agent: &str) -> bool {
+        if let Err(error) = self.browser.take_for_agent(tab, agent) {
+            tracing::info!(%tab, %error, "tab not taken");
+            return false;
+        }
+        if let Some(model) = self.browser.tab(tab).cloned() {
+            let (mtm, profile) = (self.mtm, self.browser.profile_of(tab));
+            let content = &mut self.content;
+            self.tab_views
+                .view_for(tab, || content.view_for_tab(&model, profile, mtm));
+            self.note_view_profile(tab);
+        }
+        self.render(FADE_DURATION);
+        true
+    }
+
+    /// The agent let go of a tab it took. It is the human's again, still open.
+    pub(crate) fn give_back(&mut self, tab: TabId) {
+        if self.browser.give_back(tab) {
+            self.render(FADE_DURATION);
         }
     }
 }
