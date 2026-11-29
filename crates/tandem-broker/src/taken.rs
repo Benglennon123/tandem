@@ -114,6 +114,7 @@ impl Broker {
             tracing::info!(%agent, tabs = pages.len(), "agent gone. its taken tabs went back");
         }
         drop(pages);
+        self.forget_proven(agent);
     }
 }
 

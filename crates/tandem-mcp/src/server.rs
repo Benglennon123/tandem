@@ -109,6 +109,12 @@ impl TandemServer {
             + Self::see_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
+        #[cfg(feature = "code-mode")]
+        let tool_router = if broker.recipes().is_some() {
+            tool_router + Self::recipes_router()
+        } else {
+            tool_router
+        };
         Self {
             broker,
             agent: AgentId::new(),
@@ -273,7 +279,7 @@ impl ServerHandler for TandemServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(instructions(self.broker.recipes().is_some()))
     }
 }
 
@@ -334,9 +340,32 @@ const INSTRUCTIONS: &str = concat!(
     code_mode_hint!(),
 );
 
+/// What a build with recipes on adds to the instructions.
+const RECIPES_HINT: &str = " Recipes are on. Before a task, check list_recipes for the \
+     site and run_recipe one that fits, which costs one call. After a task that worked \
+     in one execute call, keep it with save_recipe so it can run again without you.";
+
+/// The instructions, with recipes when they are on and code mode is built.
+fn instructions(recipes: bool) -> String {
+    let mut out = INSTRUCTIONS.to_owned();
+    if recipes && cfg!(feature = "code-mode") {
+        out.push_str(RECIPES_HINT);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instructions_mention_recipes_only_when_on() {
+        assert!(!instructions(false).contains("recipe"));
+        assert_eq!(
+            instructions(true).contains("list_recipes"),
+            cfg!(feature = "code-mode")
+        );
+    }
 
     #[test]
     fn instructions_mention_execute_only_when_it_exists() {
