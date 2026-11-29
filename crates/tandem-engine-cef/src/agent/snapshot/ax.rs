@@ -161,7 +161,16 @@ impl Walk<'_> {
             || node.prop("editable").is_some()
             || (node.flag("focusable") && role != "RootWebArea" && role != "Iframe");
         if !actionable && name.is_empty() && WRAPPERS.contains(&role) {
-            return self.children(frame, node);
+            let mut items = self.children(frame, node);
+            if role == "paragraph" {
+                // A paragraph's text is its own, so a card's status never runs into
+                // the next card's heading.
+                items
+                    .iter_mut()
+                    .filter(|i| i.is_text())
+                    .for_each(|i| i.block = true);
+            }
+            return items;
         }
         let mut children = if role == "Iframe" {
             self.inlined(frame, node)
@@ -240,6 +249,8 @@ impl Walk<'_> {
             node_ref,
             actionable,
             cells: folded,
+            near: None,
+            block: false,
             children,
         }]
     }
@@ -301,11 +312,13 @@ fn repeats_name(children: &[Item], name: &str) -> bool {
     name.contains(&joined) || joined == name
 }
 
-/// Adds `item`, joining it to the text before it.
+/// Adds `item`, joining it to the text before it, unless either is a paragraph's.
 fn push_merging_text(out: &mut Vec<Item>, item: Item) {
     if item.is_text()
+        && !item.block
         && let Some(last) = out.last_mut()
         && last.is_text()
+        && !last.block
     {
         last.name = normalize(&format!("{} {}", last.name, item.name));
         return;
