@@ -59,7 +59,7 @@ wrap_request_handler! {
             _request_initiator: Option<&CefString>,
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
-            license_watch::for_request(request)
+            license_watch::for_request(request, &self.events)
         }
 
         fn on_open_urlfrom_tab(

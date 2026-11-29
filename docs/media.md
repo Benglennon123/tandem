@@ -73,6 +73,14 @@ Either way the release must be Developer ID signed and notarized, and a debug bu
 
 `just media-test --suite drm` prints whether the bundle has a VMP signature.
 
+### What you see
+
+When a site refuses tandem a license, a card appears near the top of the page: "open.spotify.com won't play here yet". It is the permission prompt's card. It does not block the page or take the keyboard. "More information" swaps it for a short explanation, and "Dismiss" closes it.
+
+It shows once per site until tandem quits, however many tracks the site tries. Closing it either way keeps that site quiet. A card for one site goes away when the tab moves to another. `just snapshot <png> --demo notice` and `--demo notice-more` draw both cards.
+
+The engine reports `PageEvent::ProtectedMediaRefused` for a license refused with a 4xx or 5xx, and for a page whose license update fails or whose key the CDM will not use. The copy and the once-per-site rule live in `tandem_ui_mac::model::protected_media`.
+
 ### Tracing a playback problem
 
 tandem logs what a page's DRM did under the `tandem::drm` target, without URLs or titles:

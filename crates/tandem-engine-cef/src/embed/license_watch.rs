@@ -4,13 +4,16 @@
 //! [`crate::drm::license_host`] takes for a license request, so other requests
 //! pay nothing. It changes nothing about the request. It logs the host, the HTTP
 //! status and the size of the answer under `tandem::drm`, never the URL or the
-//! license. A refused license shows as a 4xx or 5xx status here.
+//! license. A refused license shows as a 4xx or 5xx status here, and is reported as
+//! [`PageEvent::ProtectedMediaRefused`]. That runs on CEF's IO thread, which page
+//! events allow: the app's receiver moves them to the UI thread.
 
 use super::*;
 
 wrap_resource_request_handler! {
     pub(super) struct LicenseWatch {
         host: String,
+        events: PageEvents,
     }
 
     impl ResourceRequestHandler {
@@ -36,8 +39,10 @@ wrap_resource_request_handler! {
         ) {
             let http = response.map_or(0, |r| r.status());
             let request = sys::cef_urlrequest_status_t::from(status) as i32;
-            let refused = !(200..300).contains(&http);
-            if refused {
+            if crate::drm::refuses(http) {
+                (self.events)(PageEvent::ProtectedMediaRefused);
+            }
+            if !(200..300).contains(&http) {
                 tracing::warn!(
                     target: "tandem::drm",
                     host = %self.host,
@@ -60,7 +65,10 @@ wrap_resource_request_handler! {
 }
 
 /// A watch for `request` if it looks like a license request.
-pub(super) fn for_request(request: Option<&mut Request>) -> Option<ResourceRequestHandler> {
+pub(super) fn for_request(
+    request: Option<&mut Request>,
+    events: &PageEvents,
+) -> Option<ResourceRequestHandler> {
     let request = request?;
     let method = CefString::from(&request.method()).to_string();
     if !method.eq_ignore_ascii_case("POST") {
@@ -68,5 +76,5 @@ pub(super) fn for_request(request: Option<&mut Request>) -> Option<ResourceReque
     }
     let url = CefString::from(&request.url()).to_string();
     let host = crate::drm::license_host(&url, &method)?;
-    Some(LicenseWatch::new(host))
+    Some(LicenseWatch::new(host, events.clone()))
 }

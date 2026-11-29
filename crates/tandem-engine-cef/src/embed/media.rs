@@ -50,8 +50,8 @@ pub(super) fn audio_message(audible: &PageAudio, events: &PageEvents, message: &
 }
 
 /// Reads a console message. Returns true if it was a DRM event from the watcher,
-/// after logging it under `tandem::drm`.
-pub(super) fn drm_message(message: &str) -> bool {
+/// after logging it under `tandem::drm` and reporting one that stops playback.
+pub(super) fn drm_message(events: &PageEvents, message: &str) -> bool {
     let Some(event) = crate::drm::parse_event(message, media::marker()) else {
         return false;
     };
@@ -62,6 +62,9 @@ pub(super) fn drm_message(message: &str) -> bool {
         detail = %event.detail,
         "page drm event"
     );
+    if event.blocks_playback() {
+        events(PageEvent::ProtectedMediaRefused);
+    }
     true
 }
 
