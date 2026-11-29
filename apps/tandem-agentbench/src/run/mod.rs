@@ -224,12 +224,11 @@ impl Attempt<'_> {
         }
 
         let app = if harness.needs_app() {
-            // upload_file reads only from allowed folders. The fixtures' files are one.
+            // uploadFile reads only from allowed folders. The fixtures' files are one.
             let mut env = vec![(
                 "TANDEM_UPLOAD_DIRS".to_owned(),
                 self.state.files.display().to_string(),
             )];
-            env.extend(harness.app_env());
             if phase.recipes() {
                 env.push((tandem_recipes::FLAG.to_owned(), "1".to_owned()));
             }

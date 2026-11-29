@@ -104,7 +104,7 @@ impl Trace {
             if let Some((_, name)) = self.names.get(&r).filter(|(_, n)| secret_like(n)) {
                 if replay {
                     return Err(format!(
-                        "{op}: recipes never type into \"{name}\". Hand this step to the human with request_human"
+                        "{op}: recipes never type into \"{name}\". Hand this step to the human with tandem.requestHuman"
                     ));
                 }
                 self.typed_secret = Some(name.clone());

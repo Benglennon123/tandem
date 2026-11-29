@@ -3,24 +3,27 @@
 
     scripts/agent-check.py [--app PATH] [--keep] [--early] [--url URL] CALL...
 
-Each CALL is `tool` or `tool:{json args}`. `$tab` in the args becomes the tab the
-first `open_tab` returned, `$new` the last tab named in a result's `new_tabs`, and
-`$dl` the last download named in a result's `downloads` and `$file` its file name,
-`$profile` the app's temp profile, `$human` the first tab `list_human_tabs` returned,
-and `${role name}` the ref of
+Before the calls it opens one tab with `tandem.openTab()`. Each CALL is `js:CODE`, which
+runs CODE with `execute` and that tab as `tab`, or `tool:{json args}` for any tool, such
+as `screenshot`. In both, `$tab` becomes that tab, `$new` the last tab named in a
+result's `new_tabs`, `$dl` the last download named in a result's `downloads` and
+`$file` its file name, `$profile` the app's temp profile, and `${role name}` the ref of
 the first node in the latest snapshot text with that role whose name starts with
-`name`, such as `${button Accept}`. Example:
+`name`, such as `${button Accept}`. Snapshot text is what a call returns as a string,
+such as `return tandem.snapshot(tab).text`, plus the `snapshot.text` of an action's
+result. Example:
 
-    scripts/agent-check.py open_tab 'navigate:{"tab":"$tab","url":"http://127.0.0.1:8765/read/table.html"}' \
-        'snapshot:{"tab":"$tab"}'
+    scripts/agent-check.py 'js:tandem.navigate(tab, "http://127.0.0.1:8765/read/table.html");
+        return tandem.snapshot(tab).text' 'screenshot:{"tab":"$tab"}'
 
 The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
 TANDEM_LAUNCH_BACKGROUND=1 as scripts/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
-benchmark runner does. A CALL written `!tool` must fail, and the run fails if it
-doesn't. --url opens a tab of the human's at launch, as a link from another app
-would. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call prints its time, and its result cut to 2,000
-characters. The app log is printed when a call fails or times out.
+benchmark runner does. A CALL written `!js:` or `!tool` must fail, and the run fails if
+it doesn't. --url opens a tab of the human's at launch, as a link from another app
+would. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call
+prints its time, and its result cut to 2,000 characters. The app log is printed when a
+call fails or times out.
 """
 
 import argparse
@@ -152,22 +155,30 @@ def main():
     dir_ = tempfile.mkdtemp(prefix="tandem-check.", dir="/tmp")
     pid, log, sock = launch(app, dir_, a.early, a.url)
     ok = True
-    tab = None
     seen = {}
     last_text = ""
     try:
         client = Client(os.path.join(app, "Contents/MacOS/tandem-mcp"), sock)
+        opened = client.request("tools/call", {
+            "name": "execute", "arguments": {"code": "return tandem.openTab();"},
+        })
+        try:
+            tab = json.loads(opened["result"]["content"][0]["text"])["result"]
+        except (KeyError, IndexError, TypeError, ValueError):
+            sys.exit(f"could not open a tab: {opened}")
         for call in a.calls:
-            name, _, raw = call.partition(":")
-            expect_error = name.startswith("!")
-            name = name.lstrip("!")
-            raw = raw.replace("$profile", f"{dir_}/profile")
-            if tab:
-                raw = raw.replace("$tab", tab)
+            expect_error = call.startswith("!")
+            call = call.lstrip("!")
+            is_js = call.startswith("js:")
+            name, _, raw = ("execute", "", call[3:]) if is_js else call.partition(":")
+            raw = raw.replace("$profile", f"{dir_}/profile").replace("$tab", tab)
             for key, value in seen.items():
                 raw = raw.replace(key, value)
             raw = re.sub(r"\$\{(\S+) ([^}]*)\}", lambda m: find_ref(last_text, m[1], m[2]), raw)
-            args = json.loads(raw) if raw else {}
+            if is_js:
+                args = {"code": raw, "tab": tab}
+            else:
+                args = json.loads(raw) if raw else {}
             began = time.time()
             try:
                 msg = client.request("tools/call", {"name": name, "arguments": args})
@@ -189,10 +200,10 @@ def main():
                 parsed = json.loads(text)
             except ValueError:
                 parsed = None
-            if name == "snapshot":
-                last_text = text
-            if name == "list_human_tabs" and isinstance(parsed, list) and parsed:
-                seen["$human"] = parsed[0]["id"]
+            if name == "execute" and isinstance(parsed, dict):
+                parsed = parsed.get("result")
+            if isinstance(parsed, str):
+                last_text = parsed
             if isinstance(parsed, dict):
                 if isinstance(parsed.get("snapshot"), dict):
                     last_text = parsed["snapshot"].get("text", "") + "\n" + last_text
@@ -201,11 +212,6 @@ def main():
                 if parsed.get("downloads"):
                     seen["$dl"] = parsed["downloads"][-1]["id"]
                     seen["$file"] = parsed["downloads"][-1]["name"]
-            if name == "open_tab" and tab is None:
-                try:
-                    tab = json.loads(text)["tab"]
-                except (ValueError, KeyError):
-                    pass
     finally:
         if not stop(pid):
             print("the app did not quit on SIGTERM")

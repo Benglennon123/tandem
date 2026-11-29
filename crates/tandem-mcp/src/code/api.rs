@@ -1,7 +1,7 @@
 //! The broker calls behind code mode's `tandem` object.
 //!
 //! `api.js` turns each method into an op name and a list of arguments. [`dispatch`] reads
-//! them and calls the broker as the agent, with the same checks as the tools.
+//! them and calls the broker as the agent, with the same checks for every agent.
 
 use base64::Engine as _;
 use serde::de::DeserializeOwned;
@@ -118,6 +118,15 @@ fn wait(op: &str, condition: Value) -> Result<Action, String> {
         .map_err(|e| format!("{op}: {e}"))
 }
 
+/// The page `agent`'s tab is on, for reading relative URLs.
+fn page_url(broker: &Broker, agent: AgentId, tab: TabId) -> Option<url::Url> {
+    broker
+        .tabs(agent)
+        .into_iter()
+        .find(|t| t.id == tab)
+        .and_then(|t| t.url)
+}
+
 /// The navigate target, with a path such as `./page-2.html` resolved against the tab's
 /// page, so a script need not hold an ID it saw in a URL.
 fn relative(broker: &Broker, agent: AgentId, args: &[Value]) -> Option<Value> {
@@ -126,7 +135,7 @@ fn relative(broker: &Broker, agent: AgentId, args: &[Value]) -> Option<Value> {
         return Some(target.clone());
     };
     let tab = serde_json::from_value::<TabId>(args.first()?.clone()).ok();
-    let base = tab.and_then(|tab| crate::server::page_url(broker, agent, tab));
+    let base = tab.and_then(|tab| page_url(broker, agent, tab));
     let resolved = base.and_then(|base| tandem_recipes::site::resolve(base.as_str(), path));
     Some(resolved.map_or_else(|| target.clone(), Value::String))
 }

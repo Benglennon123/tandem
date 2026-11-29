@@ -44,7 +44,7 @@ impl std::fmt::Display for WaitArgError {
             Self::Missing => f.write_str("pass text, gone or ref"),
             Self::Timeout(ms) => write!(
                 f,
-                "timeout_ms {ms} is out of range. Pass 1 to {WAIT_MAX_MS}, and call wait_for again to wait longer"
+                "timeout_ms {ms} is out of range. Pass 1 to {WAIT_MAX_MS}, and call waitFor again to wait longer"
             ),
         }
     }

@@ -65,7 +65,7 @@ pub enum Event {
     },
     /// An agent called an MCP tool.
     AgentToolCalled {
-        /// The tool's name, such as `navigate`.
+        /// The tool's name, such as `execute`.
         tool: String,
         /// False when the tool returned an error.
         ok: bool,

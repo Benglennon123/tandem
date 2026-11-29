@@ -105,3 +105,74 @@ async fn screenshots_come_back_as_base64() {
     assert_eq!(shot["base64"], "/9g=");
     assert_eq!(shot["mime"], "image/jpeg");
 }
+
+#[tokio::test]
+async fn a_request_for_the_human_pauses_the_tab_until_hand_back() {
+    let (broker, actions) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let click = [tab.clone(), json!("e3"), json!({ "count": 2 })];
+    let result = dispatch(&broker, agent, "click", &click).await.unwrap();
+    assert_eq!(result["engine"], "cef", "{result}");
+    assert!(matches!(
+        &actions.lock().unwrap()[0],
+        Action::Click { target, count: 2, .. } if target.as_str() == "e3"
+    ));
+
+    let ask = [tab.clone(), json!("captcha")];
+    dispatch(&broker, agent, "requestHuman", &ask)
+        .await
+        .unwrap();
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert_eq!(tabs[0]["control"]["state"], "awaiting_human", "{tabs}");
+    let typed = [tab.clone(), json!("e2"), json!("x")];
+    let err = dispatch(&broker, agent, "typeText", &typed)
+        .await
+        .unwrap_err();
+    assert!(err.contains("paused"), "{err}");
+
+    dispatch(&broker, agent, "handBack", std::slice::from_ref(&tab))
+        .await
+        .unwrap();
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert_eq!(tabs[0]["control"]["state"], "agent", "{tabs}");
+}
+
+#[tokio::test]
+async fn navigate_takes_a_relative_url_or_one_history_step() {
+    let (broker, _) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let go = |target: serde_json::Value| [tab.clone(), target];
+    let page = "http://127.0.0.1:9/r/x/shop/search?category=mugs";
+    dispatch(&broker, agent, "navigate", &go(json!(page)))
+        .await
+        .unwrap();
+    let next = dispatch(
+        &broker,
+        agent,
+        "navigate",
+        &go(json!("?category=mugs&page=2")),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        next["url"],
+        "http://127.0.0.1:9/r/x/shop/search?category=mugs&page=2"
+    );
+    let item = dispatch(
+        &broker,
+        agent,
+        "navigate",
+        &go(json!("/r/x/shop/item/mug-258")),
+    )
+    .await
+    .unwrap();
+    assert_eq!(item["url"], "http://127.0.0.1:9/r/x/shop/item/mug-258");
+
+    let both = json!({ "url": page, "to": "back" });
+    let err = dispatch(&broker, agent, "navigate", &go(both))
+        .await
+        .unwrap_err();
+    assert!(err.starts_with("navigate: "), "{err}");
+}
