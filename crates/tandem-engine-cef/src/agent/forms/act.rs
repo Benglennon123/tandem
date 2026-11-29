@@ -165,6 +165,27 @@ impl AgentPage {
         self.noted(join([located.note, note])).await
     }
 
+    /// Chooses `target` when it is an option of a dropdown `<select>`, for a click that
+    /// could not reach it. `None` for any other node.
+    pub(in crate::agent) async fn click_option(
+        &mut self,
+        target: &NodeRef,
+    ) -> Result<Option<ActionResult>, EngineError> {
+        let located = self.locate(target).await?;
+        let devtools = self.input_devtools().await?.at(located.session.clone());
+        let object = resolve(&devtools, located.backend).await?;
+        let watch = self.watch().await?;
+        let chosen = call_on(&devtools, select::click_option(&object)).await?;
+        match Selected::read(&chosen) {
+            Selected::NotSelect => Ok(None),
+            Selected::Refused(why) => Err(script(why)),
+            Selected::Done(_) => {
+                self.settled(watch).await?;
+                self.noted(located.note).await.map(Some)
+            }
+        }
+    }
+
     /// Chooses `values` in a native `<select>`, or drives a custom one with clicks and
     /// keys. Returns a note when the result needs one.
     pub(super) async fn choose(

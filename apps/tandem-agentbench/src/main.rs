@@ -108,6 +108,10 @@ enum Command {
         /// Write the measured bytes as the new budgets.
         #[arg(long)]
         update: bool,
+        /// Run the scripts in this folder instead, and print each result, errors
+        /// included, with no budgets. For trying a change out.
+        #[arg(long)]
+        probe: Option<PathBuf>,
     },
     /// Tier 2: four gap tasks, one run each on tandem, set against the kept browser-use
     /// reference and tandem's last accepted run in `docs/baselines/gap/`.
@@ -276,7 +280,9 @@ async fn main() -> anyhow::Result<()> {
             std::fs::write(&out, text).with_context(|| format!("writing {}", out.display()))?;
             tracing::info!(redone, runs = results.runs.len(), file = %out.display(), "reanalysed");
         }
-        Command::Size { app, update } => commands::size(&app, update).await?,
+        Command::Size { app, update, probe } => {
+            commands::size(&app, update, probe.as_deref()).await?
+        }
         Command::Gap {
             reference,
             accept,
