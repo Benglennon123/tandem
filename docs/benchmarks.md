@@ -165,8 +165,30 @@ Each task run records:
 - tool errors by kind
 - human steps, for the tandem tasks
 - why the driver stopped: `success`, `error_max_turns`, `stalled` or `timeout`
+- where the tokens went, below
 
-A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`.
+A suite run reports the pass rate and the medians, by harness and by tag. Skipped runs count in neither. Each task runs 3 times by default. Results go to `target/agentbench/<time>.json` with the model, the driver's version, each harness's version, the commit and the OS. The file is written after every run. Each run's MCP config, the driver's raw stream (`stream.jsonl`), and the app's log for tandem, sit in `target/agentbench/<time>/<harness>-<task>-<attempt>/`.
+
+### Where tokens go
+
+Every turn is one model call, and each call sends the whole context again. The first turn's input is the fixed context: the system prompt, the tool definitions and the task. Each later turn sends that again, plus the history: earlier replies and tool results. So a run's input is turns times the fixed context, plus the history.
+
+Each run records:
+
+- `usage`: the main model's tokens by kind. `fresh` input, `cache_read`, `cache_write` (with `cache_write_1h`) and `output`, from the driver's final result.
+- `turn_usage`: the same per model call, with the tool result bytes and images that arrived before it. The stream reports a turn's output before the call ends, so it can be low. The run's total output is exact.
+- `split.fixed_context`: the first turn's input.
+- `split.tool_def_tokens`: the fixed context less the driver's baseline. Before the tasks, the runner makes one call with no tools and records its first-turn input as `base_context` in the results. The difference is off by the task prompt's length against the baseline's, tens of tokens. Claude Code's init message names the tools (`tool_count`) but not their size, so the size comes from this difference.
+- `split.fixed_tokens` and `split.history_tokens`: turns times the fixed context, and the rest of the input. `split.fixed_share` is the first over all input.
+- `split.tool_result_tokens`: an estimate of what the tool results added, each counted once. Each turn's growth, less the previous turn's output.
+- `split.tokens_per_turn`: input plus output, over the turns.
+- `screenshots`: images among the tool results. The stream gives no image token count. `split.image_turn_tokens`, the growth of the turns that read an image, bounds it from above.
+- `cost_split`: the main model's cost by kind of token, from the prices in `src/run/cost.rs`. It matches the driver's `cost_usd` for that model. A model with no prices there gets none.
+- `side_tokens`: tokens on other models the driver called, such as a small model for titles. They are outside `usage`.
+
+Each summary has a `tokens` block: medians of each figure, and the cost split summed over its runs. The command line prints the main ones per harness.
+
+Results files carry `schema: 2`. Schema 1 files have no `schema` field and none of these figures. Every schema 1 field kept its name and meaning.
 
 ## Driver and models
 

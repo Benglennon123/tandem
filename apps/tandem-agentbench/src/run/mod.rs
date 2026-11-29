@@ -6,10 +6,12 @@
 //! only through the harness's MCP tools.
 
 pub mod app;
+pub mod cost;
 pub mod driver;
 pub mod harness;
 pub mod results;
 pub mod transcript;
+pub mod usage;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -24,9 +26,11 @@ use crate::server::{self, AppState};
 use crate::state::RunId;
 use crate::task::Task;
 use app::App;
+use cost::CostSplit;
 use driver::{Driver, Job};
 use harness::{Harness, RunEnv};
 use results::{HarnessInfo, Results, TaskRun};
+use usage::Split;
 
 /// What one suite run covers.
 #[derive(Debug, Clone)]
@@ -63,7 +67,12 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
         .map_or(0, |d| d.as_secs());
     let started = results::utc_stamp(now);
     let file = suite.out.join(format!("{started}.json"));
+    let work = suite.out.join(&started);
+    let base_context = suite.driver.baseline(&work.join("baseline")).await;
+    tracing::info!(?base_context, "driver baseline measured");
     let mut results = Results {
+        schema: results::SCHEMA,
+        base_context,
         started: started.clone(),
         model: suite
             .driver
@@ -85,7 +94,6 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
         by_harness: Default::default(),
         by_tag: Default::default(),
     };
-    let work = suite.out.join(&started);
 
     for &harness in &suite.harnesses {
         for task in &suite.tasks {
@@ -95,6 +103,7 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
                     state: &state,
                     origin: &origin,
                     work: &work,
+                    base_context,
                 };
                 let run = ctx.run(harness, task, attempt).await;
                 tracing::info!(
@@ -119,6 +128,7 @@ struct Attempt<'a> {
     state: &'a AppState,
     origin: &'a str,
     work: &'a Path,
+    base_context: Option<u64>,
 }
 
 impl Attempt<'_> {
@@ -185,6 +195,7 @@ impl Attempt<'_> {
         let mcp_config = dir.join("mcp.json");
         write(&mcp_config, &harness.mcp_config(&env))?;
 
+        let stream_log = dir.join("stream.jsonl");
         let job = Job {
             prompt: driver::prompt(
                 &task.render_goal(&self.state.files),
@@ -194,6 +205,7 @@ impl Attempt<'_> {
             allowed_tools: harness.allowed_tools(),
             max_turns: task.max_steps + 1,
             workdir: &workdir,
+            stream_log: Some(&stream_log),
         };
         let transcript = self.suite.driver.run(&job, |_tool| {}).await;
         if let Some(app) = app {
@@ -216,6 +228,16 @@ impl Attempt<'_> {
         out.stop = transcript.stop.clone();
         out.answer = transcript.final_text.clone();
         out.cost_usd = transcript.cost_usd;
+        out.usage = transcript.usage;
+        out.split = Split::of(&transcript.turn_usage, self.base_context);
+        out.cost_split = transcript
+            .model
+            .as_deref()
+            .and_then(|model| CostSplit::of(&transcript.usage, model));
+        out.tool_count = transcript.tool_count;
+        out.screenshots = transcript.screenshots();
+        out.side_tokens = transcript.side_tokens;
+        out.turn_usage = transcript.turn_usage;
 
         let snap = self.state.runs.with(run_id, |r| r.clone());
         out.final_url = snap.last_location();

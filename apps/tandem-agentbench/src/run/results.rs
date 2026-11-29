@@ -2,10 +2,21 @@
 //!
 //! The file goes to `target/agentbench/<time>.json`. It is rewritten after every run,
 //! so a suite stopped halfway keeps what it measured.
+//!
+//! Schema 2 added where the tokens go: per-turn usage, the fixed context against the
+//! history, screenshots and the cost split. Every schema 1 field kept its name and
+//! meaning, so a reader of schema 1 files reads schema 2 ones. A file without
+//! `schema` is schema 1 and has none of the new fields.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+
+use super::cost::CostSplit;
+use super::usage::{Split, Turn, Usage};
+
+/// The results file's schema. See the module doc.
+pub const SCHEMA: u32 = 2;
 
 /// One task run.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -54,6 +65,81 @@ pub struct TaskRun {
     pub final_url: Option<String>,
     /// What the run cost by the driver's price list.
     pub cost_usd: f64,
+    /// The main model's tokens by kind. `tokens_in` is its `fresh`, `cache_read` and
+    /// `cache_write` together.
+    pub usage: Usage,
+    /// Each model call's usage, in order.
+    pub turn_usage: Vec<Turn>,
+    /// The input split into fixed context and history.
+    pub split: Split,
+    /// The main model's cost by kind of token, or `None` for a model without prices.
+    pub cost_split: Option<CostSplit>,
+    /// Tools the driver offered the model.
+    pub tool_count: usize,
+    /// Images among the tool results, such as screenshots.
+    pub screenshots: u32,
+    /// Tokens the driver spent on other models, outside `usage` and `cost_split`.
+    pub side_tokens: u64,
+}
+
+/// Where a group of runs' tokens went: medians per run, and the cost summed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TokenSummary {
+    /// Median uncached input tokens.
+    pub median_fresh: u64,
+    /// Median cache read tokens.
+    pub median_cache_read: u64,
+    /// Median cache write tokens.
+    pub median_cache_write: u64,
+    /// Median output tokens.
+    pub median_output: u64,
+    /// Median first-turn input: system prompt, tool definitions and task.
+    pub median_fixed_context: u64,
+    /// Median tool definition tokens, or `None` when no run measured them.
+    pub median_tool_def_tokens: Option<u64>,
+    /// Median input re-sent as history: earlier replies and tool results.
+    pub median_history_tokens: u64,
+    /// Median estimated tokens the tool results added, each counted once.
+    pub median_tool_result_tokens: u64,
+    /// Median input plus output per turn.
+    pub median_tokens_per_turn: u64,
+    /// Median share of input that was the fixed context, from 0 to 1.
+    pub median_fixed_share: f64,
+    /// Median screenshots per run.
+    pub median_screenshots: u64,
+    /// Median cost per run by the driver's price list.
+    pub median_cost_usd: f64,
+    /// The cost of every run with prices, summed by kind of token.
+    pub cost_split: CostSplit,
+}
+
+impl TokenSummary {
+    fn of(done: &[&TaskRun]) -> Self {
+        let m = |f: fn(&TaskRun) -> u64| median(done.iter().map(|r| f(r)).collect());
+        let defs: Vec<u64> = done
+            .iter()
+            .filter_map(|r| r.split.tool_def_tokens)
+            .collect();
+        let mut cost_split = CostSplit::default();
+        for split in done.iter().filter_map(|r| r.cost_split.as_ref()) {
+            cost_split.add(split);
+        }
+        Self {
+            median_fresh: m(|r| r.usage.fresh),
+            median_cache_read: m(|r| r.usage.cache_read),
+            median_cache_write: m(|r| r.usage.cache_write),
+            median_output: m(|r| r.usage.output),
+            median_fixed_context: m(|r| r.split.fixed_context),
+            median_tool_def_tokens: (!defs.is_empty()).then(|| median(defs)),
+            median_history_tokens: m(|r| r.split.history_tokens),
+            median_tool_result_tokens: m(|r| r.split.tool_result_tokens),
+            median_tokens_per_turn: m(|r| r.split.tokens_per_turn),
+            median_fixed_share: median_f64(done.iter().map(|r| r.split.fixed_share).collect()),
+            median_screenshots: m(|r| u64::from(r.screenshots)),
+            median_cost_usd: median_f64(done.iter().map(|r| r.cost_usd).collect()),
+            cost_split,
+        }
+    }
 }
 
 /// Pass rate and medians for a group of runs.
@@ -75,6 +161,8 @@ pub struct Summary {
     pub median_snapshot_bytes: u64,
     /// Median wall time.
     pub median_wall_ms: u64,
+    /// Where the tokens went.
+    pub tokens: TokenSummary,
 }
 
 impl Summary {
@@ -101,6 +189,7 @@ impl Summary {
             median_steps: median_of(|r| u64::from(r.steps)),
             median_snapshot_bytes: median_of(|r| r.snapshot_bytes as u64),
             median_wall_ms: median_of(|r| r.wall_ms),
+            tokens: TokenSummary::of(&done),
         }
     }
 }
@@ -110,6 +199,15 @@ pub fn median(mut values: Vec<u64>) -> u64 {
     values.sort_unstable();
     match values.len() {
         0 => 0,
+        n => values[(n - 1) / 2],
+    }
+}
+
+/// The median of floats, taking the lower middle. 0 when empty.
+pub fn median_f64(mut values: Vec<f64>) -> f64 {
+    values.sort_unstable_by(f64::total_cmp);
+    match values.len() {
+        0 => 0.0,
         n => values[(n - 1) / 2],
     }
 }
@@ -126,6 +224,8 @@ pub struct HarnessInfo {
 /// The whole results file.
 #[derive(Debug, Clone, Serialize)]
 pub struct Results {
+    /// The file's schema, [`SCHEMA`].
+    pub schema: u32,
     /// When the suite started, UTC, as `YYYYMMDDTHHMMSSZ`.
     pub started: String,
     /// The model asked for, or the driver's default.
@@ -138,6 +238,10 @@ pub struct Results {
     pub machine: String,
     /// The harnesses and their versions.
     pub harnesses: Vec<HarnessInfo>,
+    /// The driver's own first-turn input with no tools: its system prompt and a task.
+    /// Each run's tool definitions are its fixed context less this. `None` when the
+    /// baseline run failed.
+    pub base_context: Option<u64>,
     /// Every task run, in order.
     pub runs: Vec<TaskRun>,
     /// Per harness.
@@ -233,6 +337,8 @@ mod tests {
     #[test]
     fn groups_by_harness_and_tag() {
         let mut results = Results {
+            schema: SCHEMA,
+            base_context: None,
             started: String::new(),
             model: String::new(),
             driver: String::new(),
@@ -250,6 +356,28 @@ mod tests {
         assert_eq!(results.by_harness["playwright"].passed, 1);
         assert_eq!(results.by_harness["tandem"].passed, 0);
         assert_eq!(results.by_tag["playwright"]["forms"].runs, 1);
+    }
+
+    #[test]
+    fn token_summaries_take_medians_and_sum_cost() {
+        let mut a = run("tandem", &["read"], true, 0);
+        a.usage.cache_read = 100;
+        a.split.tool_def_tokens = Some(900);
+        a.split.fixed_share = 0.8;
+        a.cost_split = Some(CostSplit {
+            output: 0.5,
+            ..CostSplit::default()
+        });
+        let mut b = run("tandem", &["read"], true, 0);
+        b.usage.cache_read = 300;
+        b.split.fixed_share = 0.4;
+        b.cost_split = a.cost_split;
+        let t = Summary::of([&a, &b]).tokens;
+        assert_eq!(t.median_cache_read, 100);
+        assert_eq!(t.median_tool_def_tokens, Some(900));
+        assert_eq!(t.median_fixed_share, 0.4);
+        assert_eq!(t.cost_split.output, 1.0);
+        assert_eq!(Summary::of([]).tokens.median_tool_def_tokens, None);
     }
 
     #[test]
