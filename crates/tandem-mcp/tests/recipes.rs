@@ -15,7 +15,6 @@ use tandem_broker::Broker;
 use tandem_core::{Action, Snapshot, SnapshotNode};
 use tandem_mcp::TandemServer;
 use tandem_recipes::RecipeStore;
-use tandem_session::SessionStore;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 type Reader = BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>;
@@ -32,7 +31,7 @@ impl Client {
     async fn connect(snapshot: Snapshot, store: Option<Arc<RecipeStore>>) -> Self {
         let engine = support::Scripted::new(snapshot);
         let actions = engine.actions();
-        let mut broker = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+        let mut broker = Broker::new().with_backend(Arc::new(engine));
         if let Some(store) = store {
             broker = broker.with_recipes(store);
         }

@@ -39,7 +39,6 @@ impl BrowserHandle {
         });
         if !posted {
             return Err(tandem_engine::EngineError::Unsupported {
-                engine: tandem_core::EngineKind::Cef,
                 what: "cef runtime not running".to_owned(),
             });
         }

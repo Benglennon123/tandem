@@ -26,9 +26,6 @@ impl Broker {
 mod tests {
     use std::sync::Arc;
 
-    use tandem_core::EngineKind;
-    use tandem_session::SessionStore;
-
     use super::*;
     use crate::test_engine::Recorder;
 
@@ -36,9 +33,9 @@ mod tests {
     async fn screenshots_are_logged_and_only_for_the_owner() {
         let engine = Recorder::default();
         let calls = engine.calls();
-        let broker = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+        let broker = Broker::new().with_backend(Arc::new(engine));
         let (agent, other) = (AgentId::new(), AgentId::new());
-        let tab = broker.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = broker.open_tab(agent).await.unwrap();
         let shot = broker
             .screenshot(agent, tab, ScreenshotOptions::default())
             .await

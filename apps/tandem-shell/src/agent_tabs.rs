@@ -14,7 +14,7 @@
 
 use async_trait::async_trait;
 use tandem_core::{
-    Action, ActionResult, EngineKind, Evaluate, HumanTab, Screenshot, ScreenshotOptions, Snapshot,
+    Action, ActionResult, Evaluate, HumanTab, Screenshot, ScreenshotOptions, Snapshot,
     SnapshotOptions, TabId,
 };
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
@@ -28,10 +28,6 @@ pub(crate) struct AgentTabs;
 
 #[async_trait]
 impl EngineBackend for AgentTabs {
-    fn kind(&self) -> EngineKind {
-        EngineKind::Cef
-    }
-
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError> {
         let OpenPage { tab, owner, .. } = request;
         // Agent tabs use the profile's request context, as the human's tabs do, so
@@ -43,7 +39,6 @@ impl EngineBackend for AgentTabs {
         });
         if !posted {
             return Err(EngineError::Unsupported {
-                engine: EngineKind::Cef,
                 what: "cef runtime not running".to_owned(),
             });
         }
@@ -75,7 +70,6 @@ impl EngineBackend for AgentTabs {
         });
         if !posted {
             return Err(EngineError::Unsupported {
-                engine: EngineKind::Cef,
                 what: "cef runtime not running".to_owned(),
             });
         }

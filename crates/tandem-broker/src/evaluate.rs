@@ -35,8 +35,7 @@ mod tests {
     use std::sync::Arc;
 
     use serde_json::json;
-    use tandem_core::{EngineKind, Script};
-    use tandem_session::SessionStore;
+    use tandem_core::Script;
 
     use super::*;
     use crate::test_engine::Recorder;
@@ -49,9 +48,9 @@ mod tests {
     async fn scripts_are_logged_and_only_for_the_owner() {
         let engine = Recorder::default();
         let calls = engine.calls();
-        let broker = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+        let broker = Broker::new().with_backend(Arc::new(engine));
         let (agent, other) = (AgentId::new(), AgentId::new());
-        let tab = broker.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = broker.open_tab(agent).await.unwrap();
         let answer = broker.evaluate(agent, tab, script("document.title")).await;
         assert_eq!(answer.unwrap(), json!("document.title"));
         assert!(
@@ -71,10 +70,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_big_answer_fails() {
-        let broker =
-            Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()));
+        let broker = Broker::new().with_backend(Arc::new(Recorder::default()));
         let agent = AgentId::new();
-        let tab = broker.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = broker.open_tab(agent).await.unwrap();
         let big = "x".repeat(tandem_core::evaluate::MAX_ANSWER_BYTES);
         let err = broker.evaluate(agent, tab, script(&big)).await.unwrap_err();
         assert!(err.to_string().contains("return less"), "{err}");

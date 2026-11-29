@@ -98,12 +98,6 @@ impl Browser {
             .and_then(|s| s.profile)
     }
 
-    /// The session a tab's page uses: its profile's, or `default` for Default.
-    #[must_use]
-    pub fn session_of(&self, tab: TabId, default: SessionId) -> SessionId {
-        self.profile_of(tab).unwrap_or(default)
-    }
-
     /// Of tabs whose page was made in a given profile, the ones that belong to
     /// another profile now. Their pages must load again. Tabs gone are left out.
     pub fn stale_views(
@@ -135,20 +129,6 @@ mod tests {
         assert_eq!(b.set_space_profile(home, Some(work)), Ok(false));
         assert_eq!(b.active_space().profile(), Some(work));
         assert_eq!(b.set_space_profile(home, None), Ok(true));
-    }
-
-    #[test]
-    fn tabs_resolve_to_their_space_session() {
-        let mut b = Browser::default();
-        let work = b.add_profile("Work").unwrap();
-        let home_tab = b.open_tab("https://home.test/", "");
-        let space = b.new_space_in("Work", Some(work));
-        let work_tab = b.open_tab("https://work.test/", "");
-        let default = SessionId::new();
-        assert_eq!(b.space(space).unwrap().profile(), Some(work));
-        assert_eq!(b.session_of(home_tab, default), default);
-        assert_eq!(b.session_of(work_tab, default), work);
-        assert_eq!(b.session_of(TabId::new(), default), default);
     }
 
     #[test]

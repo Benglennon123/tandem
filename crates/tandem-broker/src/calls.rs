@@ -47,21 +47,18 @@ impl Broker {
 mod tests {
     use std::sync::Arc;
 
-    use tandem_core::EngineKind;
-    use tandem_session::SessionStore;
-
     use super::*;
     use crate::test_engine::Recorder;
 
     fn broker() -> Broker {
-        Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(Recorder::default()))
+        Broker::new().with_backend(Arc::new(Recorder::default()))
     }
 
     #[tokio::test]
     async fn keeps_the_owners_last_call_only() {
         let b = broker();
         let (owner, other) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(owner, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(owner).await.unwrap();
         assert_eq!(b.last_tool_call(tab), None);
 
         b.note_tool_call(owner, tab, "navigate");

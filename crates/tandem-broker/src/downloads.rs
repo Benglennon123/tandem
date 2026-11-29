@@ -133,7 +133,7 @@ pub(crate) fn news(state: &Mutex<State>, tab: TabId, news: DownloadNews) {
 
 #[cfg(test)]
 mod tests {
-    use tandem_core::{Action, EngineKind};
+    use tandem_core::Action;
 
     use super::*;
     use crate::test_engine::Recorder;
@@ -149,9 +149,9 @@ mod tests {
     #[tokio::test]
     async fn a_download_gets_an_id_and_reads_once_done() {
         let recorder = Recorder::default();
-        let b = Broker::new(Arc::default()).with_backend(Arc::new(recorder.clone()));
+        let b = Broker::new().with_backend(Arc::new(recorder.clone()));
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         let dir = std::env::temp_dir().join(format!("tandem-broker-dl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("statement-2026-10.csv");
@@ -193,9 +193,9 @@ mod tests {
     #[tokio::test]
     async fn a_binary_download_says_to_upload_it_instead() {
         let recorder = Recorder::default();
-        let b = Broker::new(Arc::default()).with_backend(Arc::new(recorder.clone()));
+        let b = Broker::new().with_backend(Arc::new(recorder.clone()));
         let agent = AgentId::new();
-        b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        b.open_tab(agent).await.unwrap();
         let dir = std::env::temp_dir().join(format!("tandem-broker-bin-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("report.pdf");
