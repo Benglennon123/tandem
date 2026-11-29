@@ -158,9 +158,28 @@ pub(crate) fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
     entries
 }
 
+/// How recent a real mouse event must be to count as the human asking for a menu.
+pub(crate) const HUMAN_CLICK_AGE: f64 = 1.0;
+
+/// Whether to show the native menu. A human's tab always gets it. On a page an agent
+/// drives, only a real mouse event in the last [`HUMAN_CLICK_AGE`] seconds counts,
+/// since an agent's input never passes through AppKit. A native menu runs a modal
+/// loop on the UI thread, which would stall the agent and the whole app.
+pub(crate) fn show_native_menu(agent_page: bool, last_mouse_event_age: Option<f64>) -> bool {
+    !agent_page || last_mouse_event_age.is_some_and(|age| (0.0..HUMAN_CLICK_AGE).contains(&age))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_agent_right_click_gets_no_native_menu() {
+        assert!(show_native_menu(false, None));
+        assert!(!show_native_menu(true, None));
+        assert!(show_native_menu(true, Some(0.2)));
+        assert!(!show_native_menu(true, Some(40.0)));
+    }
 
     fn actions(entries: &[MenuEntry]) -> Vec<Option<MenuAction>> {
         entries

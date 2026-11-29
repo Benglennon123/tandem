@@ -1,0 +1,186 @@
+//! Wheel deltas for a scroll, and where the scroll ended as a percentage.
+//!
+//! A scroll is mouse wheel turns over a node's box, or over the page, one at a time.
+//! Each turn moves at most one viewport, so pages that load more on scroll, or unlock a
+//! button at the end, see the scroll events they expect. A page is 90 percent of the visible
+//! height, so one line stays in view between pages.
+
+use serde_json::Value;
+use tandem_core::action::ScrollTo;
+
+/// How far a box is scrolled, in CSS pixels, as `scrollTop`, `scrollHeight` and
+/// `clientHeight` report it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ScrollMetrics {
+    /// Distance scrolled from the top.
+    pub top: f64,
+    /// Height of all the content.
+    pub height: f64,
+    /// Height of the visible part.
+    pub client: f64,
+}
+
+/// Share of the visible height one page scrolls.
+const PAGE_SHARE: f64 = 0.9;
+
+/// Most pages one scroll action moves.
+pub(crate) const MAX_PAGES: u32 = 20;
+
+impl ScrollMetrics {
+    /// Reads `[top, height, client]`, as the scroller script returns it.
+    pub(crate) fn from_value(value: &Value) -> Option<ScrollMetrics> {
+        let n = |i: usize| value.get(i)?.as_f64().filter(|v| v.is_finite());
+        Some(ScrollMetrics {
+            top: n(0)?,
+            height: n(1)?,
+            client: n(2)?,
+        })
+    }
+
+    /// How far the box can scroll in all.
+    pub(crate) fn range(self) -> f64 {
+        (self.height - self.client).max(0.0)
+    }
+
+    /// Whether there is anything to scroll.
+    pub(crate) fn scrollable(self) -> bool {
+        self.range() >= 1.0
+    }
+
+    /// How far down the box is, from 0 to 100. A box that cannot scroll is at 100,
+    /// since all of it is in view.
+    pub(crate) fn percent(self) -> u8 {
+        if !self.scrollable() {
+            return 100;
+        }
+        let share = (self.top / self.range()).clamp(0.0, 1.0);
+        // In range 0 to 100 after the clamp, so the cast cannot truncate.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let percent = (share * 100.0).round() as u8;
+        percent
+    }
+}
+
+/// The total wheel movement for a scroll, in CSS pixels down. Negative is up. It never
+/// goes past either end, so a scroll to the bottom stops at the bottom. `pages` is held
+/// between 1 and [`MAX_PAGES`].
+pub(crate) fn delta(to: ScrollTo, pages: u32, m: ScrollMetrics) -> f64 {
+    let page = m.client * PAGE_SHARE;
+    let pages = f64::from(pages.clamp(1, MAX_PAGES));
+    let wanted = match to {
+        ScrollTo::Down => page * pages,
+        ScrollTo::Up => -page * pages,
+        ScrollTo::Top => -m.top,
+        ScrollTo::Bottom => m.range() - m.top,
+        ScrollTo::IntoView => 0.0,
+    };
+    wanted.clamp(-m.top, (m.range() - m.top).max(0.0))
+}
+
+/// Smallest wheel turn when a box reports almost no visible height.
+const MIN_TURN: f64 = 100.0;
+
+/// How many wheel turns a scroll may take. A page is one turn. `top` and `bottom` take
+/// as many as they need, up to [`MAX_PAGES`].
+pub(crate) fn turn_count(to: ScrollTo, pages: Option<u32>) -> u32 {
+    match to {
+        ScrollTo::Down | ScrollTo::Up => pages.unwrap_or(1).clamp(1, MAX_PAGES),
+        ScrollTo::Top | ScrollTo::Bottom => MAX_PAGES,
+        ScrollTo::IntoView => 0,
+    }
+}
+
+/// The next wheel turn, in CSS pixels down, from where the box is now: one page, or
+/// at most one visible height towards an end. `None` once there is nowhere to go.
+/// Read the box again after each turn, since pages that load more on scroll grow.
+pub(crate) fn next_turn(to: ScrollTo, m: ScrollMetrics) -> Option<f64> {
+    let step = m.client.max(MIN_TURN);
+    let turn = delta(to, 1, m).clamp(-step, step);
+    (turn.abs() >= 1.0).then_some(turn)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MID: ScrollMetrics = ScrollMetrics {
+        top: 500.0,
+        height: 3000.0,
+        client: 1000.0,
+    };
+
+    #[test]
+    fn a_page_down_is_most_of_the_view() {
+        assert_eq!(delta(ScrollTo::Down, 1, MID), 900.0);
+        assert_eq!(delta(ScrollTo::Up, 1, MID), -500.0);
+    }
+
+    #[test]
+    fn pages_add_up_but_stop_at_the_end() {
+        let top = ScrollMetrics { top: 0.0, ..MID };
+        assert_eq!(delta(ScrollTo::Down, 2, top), 1800.0);
+        assert_eq!(delta(ScrollTo::Down, 5, top), 2000.0);
+        assert_eq!(delta(ScrollTo::Down, 0, top), 900.0);
+    }
+
+    #[test]
+    fn top_and_bottom_go_to_the_ends() {
+        assert_eq!(delta(ScrollTo::Top, 1, MID), -500.0);
+        assert_eq!(delta(ScrollTo::Bottom, 1, MID), 1500.0);
+        assert_eq!(delta(ScrollTo::IntoView, 1, MID), 0.0);
+    }
+
+    #[test]
+    fn a_box_that_cannot_scroll_does_not_move() {
+        let fits = ScrollMetrics {
+            top: 0.0,
+            height: 400.0,
+            client: 600.0,
+        };
+        assert_eq!(delta(ScrollTo::Down, 3, fits), 0.0);
+        assert_eq!(delta(ScrollTo::Bottom, 1, fits), 0.0);
+        assert!(!fits.scrollable());
+        assert_eq!(fits.percent(), 100);
+    }
+
+    #[test]
+    fn percent_is_share_of_the_range() {
+        assert_eq!(MID.percent(), 25);
+        assert_eq!(ScrollMetrics { top: 0.0, ..MID }.percent(), 0);
+        assert_eq!(ScrollMetrics { top: 2000.0, ..MID }.percent(), 100);
+        assert_eq!(ScrollMetrics { top: 2600.0, ..MID }.percent(), 100);
+    }
+
+    #[test]
+    fn metrics_read_from_the_script_result() {
+        let m = ScrollMetrics::from_value(&serde_json::json!([500, 3000.0, 1000]));
+        assert_eq!(m, Some(MID));
+        assert_eq!(ScrollMetrics::from_value(&serde_json::json!([1, 2])), None);
+        assert_eq!(ScrollMetrics::from_value(&serde_json::json!(null)), None);
+    }
+
+    #[test]
+    fn turns_go_one_view_at_a_time_until_the_end() {
+        assert_eq!(next_turn(ScrollTo::Bottom, MID), Some(1000.0));
+        assert_eq!(next_turn(ScrollTo::Down, MID), Some(900.0));
+        assert_eq!(next_turn(ScrollTo::Top, MID), Some(-500.0));
+        let end = ScrollMetrics { top: 2000.0, ..MID };
+        assert_eq!(next_turn(ScrollTo::Bottom, end), None);
+        assert_eq!(next_turn(ScrollTo::IntoView, MID), None);
+        let tiny = ScrollMetrics {
+            top: 0.0,
+            height: 900.0,
+            client: 0.0,
+        };
+        assert_eq!(next_turn(ScrollTo::Bottom, tiny), Some(100.0));
+    }
+
+    #[test]
+    fn pages_count_turns_and_ends_get_as_many_as_they_need() {
+        assert_eq!(turn_count(ScrollTo::Down, None), 1);
+        assert_eq!(turn_count(ScrollTo::Up, Some(3)), 3);
+        assert_eq!(turn_count(ScrollTo::Down, Some(99)), MAX_PAGES);
+        assert_eq!(turn_count(ScrollTo::Bottom, Some(1)), MAX_PAGES);
+        assert_eq!(turn_count(ScrollTo::IntoView, None), 0);
+    }
+}

@@ -10,7 +10,7 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::action::{Modifier, MouseButton, TypeMode};
+use tandem_core::action::TypeMode;
 use tandem_core::{Action, AgentId, EngineKind, HistoryStep, NodeRef, SnapshotOptions, TabId};
 
 /// Arguments that name a tab.
@@ -57,25 +57,6 @@ pub struct RequestHumanArgs {
     pub tab: TabId,
     /// What the human needs to do, for example "solve the CAPTCHA".
     pub reason: String,
-}
-
-/// Arguments for `click`.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct ClickArgs {
-    /// Tab ID.
-    pub tab: TabId,
-    /// `ref` of the node to click, from a snapshot of this tab.
-    #[serde(rename = "ref")]
-    pub target: NodeRef,
-    /// `left`, `middle` or `right`. Left by default.
-    #[serde(default)]
-    pub button: MouseButton,
-    /// 2 for a double click. 1 by default.
-    #[serde(default)]
-    pub count: Option<u8>,
-    /// Keys to hold: `alt`, `control`, `meta`, `shift`.
-    #[serde(default)]
-    pub modifiers: Vec<Modifier>,
 }
 
 /// Arguments for `type_text`.
@@ -137,7 +118,7 @@ impl TandemServer {
     /// Creates a handler for a new agent.
     #[must_use]
     pub fn new(broker: Arc<Broker>) -> Self {
-        let tool_router = Self::tool_router() + Self::tabs_router();
+        let tool_router = Self::tool_router() + Self::tabs_router() + Self::pointer_router();
         #[cfg(feature = "code-mode")]
         let tool_router = tool_router + Self::code_router();
         Self {
@@ -236,24 +217,6 @@ impl TandemServer {
             .request_human(self.agent, args.tab, args.reason)
             .map_err(to_mcp)?;
         json_result(&serde_json::json!({ "ok": true }))
-    }
-
-    #[tool(
-        description = "Click a node in a tab, by its `ref` from a snapshot. Returns the \
-                       page's url and title, and what changed. Fails while the tab is \
-                       paused for the human."
-    )]
-    async fn click(
-        &self,
-        Parameters(args): Parameters<ClickArgs>,
-    ) -> Result<CallToolResult, McpError> {
-        let action = Action::Click {
-            target: args.target,
-            button: args.button,
-            count: args.count.unwrap_or(1),
-            modifiers: args.modifiers,
-        };
-        self.act(args.tab, action).await
     }
 
     #[tool(
@@ -392,8 +355,8 @@ macro_rules! code_mode_hint {
 /// What the server tells agents. Builds with `execute` mention it.
 const INSTRUCTIONS: &str = concat!(
     "tandem is a browser shared with a human. Open a tab, navigate, read it with \
-     snapshot, then click and type_text by ref. Each action returns what changed, so \
-     take a new snapshot only when you need more. Call \
+     snapshot, then click, type_text, hover, drag and scroll by ref. Each action \
+     returns what changed, so take a new snapshot only when you need more. Call \
      request_human when blocked by a login, CAPTCHA or 2FA, and \
      hand_back once the human is done. Check list_tabs for who has control.",
     code_mode_hint!(),
