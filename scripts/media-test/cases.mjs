@@ -55,6 +55,20 @@ export const CASES = [
       audioCapabilities: [{ contentType: AAC }],
     }], 30000],
   },
+  // The AAC that open.spotify.com asks Widevine for, as seen in a background run in
+  // November 2026. It also offers FLAC and Opus, which work without codecs, so they
+  // are left out here: this case checks the AAC most tracks use.
+  {
+    suite: 'drm', name: 'Widevine with Spotify\'s audio', needs: ['codecs'],
+    call: ['widevine', [{
+      initDataTypes: ['cenc'],
+      audioCapabilities: [
+        { contentType: AAC, robustness: 'SW_SECURE_CRYPTO' },
+        { contentType: 'audio/mp4; codecs="mp4a.40.5"', robustness: 'SW_SECURE_CRYPTO' },
+      ],
+      distinctiveIdentifier: 'optional', persistentState: 'optional', sessionTypes: ['temporary'],
+    }], 30000],
+  },
   shaka('Encrypted VP9 and Opus stream (Shaka demo)', 'vp09', 'opus', []),
   shaka('Encrypted H.264 and AAC stream (Shaka demo)', 'avc1', 'mp4a', ['codecs']),
 

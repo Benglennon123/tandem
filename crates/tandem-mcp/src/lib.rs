@@ -132,10 +132,9 @@ pub async fn serve_unix_then(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tandem_session::SessionStore;
 
     fn broker() -> Arc<Broker> {
-        Arc::new(Broker::new(Arc::new(SessionStore::new())))
+        Arc::new(Broker::new())
     }
 
     #[tokio::test]

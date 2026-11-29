@@ -13,7 +13,7 @@ use super::page::AgentPage;
 use super::snapshot::live::Live;
 use super::snapshot::node::Frame;
 use super::snapshot::refs::Located;
-use super::snapshot::{self, RawFrame, RawPage, Read, diff};
+use super::snapshot::{self, Entry, RawFrame, RawPage, Read, diff};
 use super::update;
 use crate::embed::devtools::DevTools;
 use crate::targets::FrameTarget;
@@ -163,6 +163,7 @@ impl AgentPage {
         let url = raw.url;
         let mut frames: Vec<Frame> = raw.frames.into_iter().map(Frame::parse).collect();
         let read = snapshot::read_frames(&url, &frames.iter().collect::<Vec<_>>(), &mut self.refs);
+        self.known.clone_from(&read.entries);
         self.kept = kept.filter(|_| !frames.is_empty()).map(|mut kept| {
             kept.live = Live::new(frames.swap_remove(0));
             kept
@@ -181,6 +182,7 @@ impl AgentPage {
                         std::iter::once(&kept.live.frame).chain(&others).collect();
                     let read = snapshot::read_frames(&raw.url, &frames, &mut self.refs);
                     drop(frames);
+                    self.known.clone_from(&read.entries);
                     self.kept = Some(kept);
                     return Ok(read);
                 }
@@ -228,7 +230,16 @@ impl AgentPage {
 
     /// Where a ref points now, for actions. A gone node fails with `StaleRef`, or
     /// moves to the one node with its role and name, with a note that says so.
+    ///
+    /// A node the last read saw, and still in its document, is used as it was. Only
+    /// a ref whose node went needs a fresh read.
     pub(crate) async fn locate(&mut self, node_ref: &NodeRef) -> Result<Located, EngineError> {
+        let known = self.known.iter().find(|e| e.node_ref == *node_ref).cloned();
+        if let Some(entry) = known
+            && self.connected(&entry).await
+        {
+            return Ok(entry.located(None));
+        }
         let read = self.read_changed().await?;
         match self.refs.locate(&read.entries, node_ref) {
             Ok(located) if located.note.is_none() => Ok(located),
@@ -238,5 +249,32 @@ impl AgentPage {
                 self.refs.locate(&read.entries, node_ref)
             }
         }
+    }
+
+    /// True when the entry's node is still in its frame's document.
+    async fn connected(&mut self, entry: &Entry) -> bool {
+        let Ok(devtools) = self.devtools().await else {
+            return false;
+        };
+        let frame = devtools.at(entry.session.clone());
+        let node = json!({ "backendNodeId": entry.backend });
+        let Ok(reply) = frame.call("DOM.resolveNode", node).await else {
+            return false;
+        };
+        let Some(object) = reply.pointer("/object/objectId").and_then(Value::as_str) else {
+            return false;
+        };
+        let check = json!({
+            "objectId": object,
+            "functionDeclaration": "function() { return this.isConnected; }",
+            "returnByValue": true,
+        });
+        let alive = frame
+            .call("Runtime.callFunctionOn", check)
+            .await
+            .is_ok_and(|r| r.pointer("/result/value") == Some(&Value::Bool(true)));
+        let release = json!({ "objectId": object });
+        let _ = frame.call("Runtime.releaseObject", release).await;
+        alive
     }
 }

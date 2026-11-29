@@ -12,7 +12,6 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use tandem_broker::{Broker, UploadPolicy};
 use tandem_engine_cef::embed::post_to_ui;
-use tandem_session::SessionStore;
 
 /// The MCP socket this process will own.
 pub(crate) fn socket_path() -> PathBuf {
@@ -33,35 +32,16 @@ pub(crate) fn ensure_single_instance(socket: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Opens the shared session store from the profile, or an in-memory one if that fails.
-///
-/// The chrome and the broker share it. Private windows take their sessions from it
-/// too, and those never reach the broker.
-pub(crate) fn sessions() -> Arc<SessionStore> {
-    let profile = tandem_core::paths::default_profile_dir();
-    match SessionStore::open(&profile) {
-        Ok(store) => Arc::new(store),
-        Err(error) => {
-            tracing::warn!(%error, profile = %profile.display(), "cookies will not persist");
-            Arc::new(SessionStore::new())
-        }
-    }
-}
-
 /// Starts the broker and the MCP server on a background thread. Does not block.
 ///
 /// Call once from CEF's ready hook. `on_broker` gets the broker as soon as it exists,
 /// so the chrome can report takeover and hand back. If the server cannot start, the
 /// browser keeps running and the error is logged.
-pub(crate) fn start(
-    socket: PathBuf,
-    sessions: Arc<SessionStore>,
-    on_broker: impl FnOnce(Arc<Broker>) + Send + 'static,
-) {
+pub(crate) fn start(socket: PathBuf, on_broker: impl FnOnce(Arc<Broker>) + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("tandem-mcp".to_owned())
         .spawn(move || {
-            if let Err(error) = serve(&socket, sessions, on_broker) {
+            if let Err(error) = serve(&socket, on_broker) {
                 crate::launch::mcp_failed();
                 tracing::error!(
                     error = %format!("{error:#}"),
@@ -75,18 +55,14 @@ pub(crate) fn start(
     }
 }
 
-fn serve(
-    socket: &Path,
-    sessions: Arc<SessionStore>,
-    on_broker: impl FnOnce(Arc<Broker>),
-) -> anyhow::Result<()> {
+fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<()> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .thread_name("tandem-mcp-worker")
         .enable_all()
         .build()
         .context("building the mcp runtime")?;
     rt.block_on(async {
-        let broker = Broker::new(sessions)
+        let broker = Broker::new()
             .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
             .with_uploads(upload_policy())
             .with_control_hook(Arc::new(|tab, control| {

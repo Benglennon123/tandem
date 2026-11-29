@@ -6,8 +6,8 @@
 //!
 //! All windows share one map of Chromium browsers, keyed by tab, so a tab dragged to
 //! another window keeps its page. Private windows create their browsers in one shared
-//! in-memory request context, under a private `tandem-session` session. Both end when
-//! the last private window closes. See ADR 0010.
+//! in-memory request context. It ends when the last private
+//! window closes. See ADR 0010.
 
 mod content;
 mod live;
@@ -22,7 +22,6 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui;
-use tandem_session::SessionStore as Cookies;
 use tandem_ui_mac::mac::{BrowserChrome, BrowserWindows, ContentSource};
 use tandem_ui_mac::model::{SavedSession, WindowKind};
 use tandem_ui_mac::store::{self, SessionStore};
@@ -53,12 +52,7 @@ thread_local! {
 /// covers the window, then the command bar opens. Only the active tab loads now;
 /// the chrome asks for a page view the first time each other tab is shown.
 /// `reporter` tells the broker when the human takes over or hands back an agent's tab.
-/// Private windows take their sessions from `cookies`.
-pub(crate) fn open(
-    url: Option<&str>,
-    reporter: ControlReporter,
-    cookies: Arc<Cookies>,
-) -> anyhow::Result<()> {
+pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Result<()> {
     let mtm = MainThreadMarker::new().context("the chrome must run on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -85,7 +79,7 @@ pub(crate) fn open(
         let private = match kind {
             WindowKind::Normal => None,
             WindowKind::Private => {
-                let session = PrivateSession::shared(&private, &cookies);
+                let session = PrivateSession::shared(&private);
                 if session.is_none() {
                     tracing::error!("no private context. this private window cannot load pages");
                 }

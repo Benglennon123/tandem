@@ -82,22 +82,37 @@ fn interactive(mut item: Item) -> Vec<Item> {
 /// Keeps nodes whose text matches `query`, with their subtrees and ancestors.
 /// Matching ignores case.
 pub(crate) fn query(items: Vec<Item>, query: &str) -> Vec<Item> {
-    let query = query.to_lowercase();
-    items
-        .into_iter()
-        .filter_map(|item| matching(item, &query))
-        .collect()
+    matching_children(items, &query.to_lowercase())
 }
 
 fn matching(mut item: Item, query: &str) -> Option<Item> {
     if item.matches(query) {
         return Some(item);
     }
-    item.children = std::mem::take(&mut item.children)
-        .into_iter()
-        .filter_map(|c| matching(c, query))
-        .collect();
+    item.children = matching_children(std::mem::take(&mut item.children), query);
     (!item.children.is_empty()).then_some(item)
+}
+
+/// The children that match, each after the nearest heading before it, so a match
+/// says which section it is in.
+fn matching_children(children: Vec<Item>, query: &str) -> Vec<Item> {
+    let mut out = Vec::new();
+    let mut heading: Option<Item> = None;
+    for child in children {
+        if child.role == "heading" && !child.matches(query) {
+            heading = Some(child);
+            continue;
+        }
+        if let Some(kept) = matching(child, query) {
+            if kept.role != "heading" {
+                out.extend(heading.take());
+            } else {
+                heading = None;
+            }
+            out.push(kept);
+        }
+    }
+    out
 }
 
 /// Cuts long lists short, with a line that says how many were left out.
@@ -110,13 +125,61 @@ pub(crate) fn collapse(items: Vec<Item>) -> Vec<Item> {
         })
         .collect();
     if items.len() > COLLAPSE_AT {
-        let left: Vec<Item> = items.split_off(COLLAPSE_KEEP);
+        // What has focus stays, such as an editor a grid adds after its rows.
+        let (focused, left): (Vec<Item>, Vec<Item>) = items
+            .split_off(COLLAPSE_KEEP)
+            .into_iter()
+            .partition(Item::has_focus);
         items.push(Item::more(&left));
+        items.extend(focused);
     }
     items
 }
 
+/// `items` cut `depth` levels down. A node whose children are cut away gets one line
+/// that counts them, so the agent sees where to read on.
+pub(crate) fn outline(items: &[Item], depth: usize) -> Vec<Item> {
+    items
+        .iter()
+        .map(|item| {
+            let mut kept = Item {
+                children: Vec::new(),
+                ..item.clone()
+            };
+            if depth > 0 {
+                kept.children = outline(&item.children, depth - 1);
+            } else if !item.children.is_empty() {
+                let n: usize = item.children.iter().map(Item::count).sum();
+                kept.children = vec![Item {
+                    role: "more".to_owned(),
+                    name: format!("… {} inside", thousands(n)),
+                    ..Item::default()
+                }];
+            }
+            kept
+        })
+        .collect()
+}
+
+/// How many levels `items` go down.
+pub(crate) fn depth(items: &[Item]) -> usize {
+    items
+        .iter()
+        .map(|i| 1 + depth(&i.children))
+        .max()
+        .unwrap_or(0)
+}
+
 impl Item {
+    /// This node and every node below it.
+    fn count(&self) -> usize {
+        1 + self.children.iter().map(Item::count).sum::<usize>()
+    }
+
+    fn has_focus(&self) -> bool {
+        self.states.iter().any(|s| s == "focused") || self.children.iter().any(Item::has_focus)
+    }
+
     fn matches(&self, query: &str) -> bool {
         let has = |s: &str| s.to_lowercase().contains(query);
         has(&self.name)
@@ -204,10 +267,43 @@ mod tests {
                 node("row", "Iberia 4.2", vec![node("cell", "Iberia", vec![])]),
             ],
         )];
+        let section = vec![
+            node("heading", "4.3", vec![]),
+            node("list", "", vec![node("listitem", "ttl now 600", vec![])]),
+            node("heading", "4.2", vec![]),
+            node("list", "", vec![node("listitem", "other", vec![])]),
+        ];
+        let kept = query(section, "ttl");
+        let names: Vec<_> = kept.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["4.3", ""], "a match keeps its section's heading");
+
         let kept = query(page, "NORDICS");
         assert_eq!(kept[0].children.len(), 1);
         assert_eq!(kept[0].children[0].children[0].name, "Nordics");
         assert!(query(kept, "absent").is_empty());
+    }
+
+    #[test]
+    fn an_outline_counts_what_it_leaves_out() {
+        let page = vec![node(
+            "region",
+            "cache",
+            vec![
+                node("heading", "ttl", vec![]),
+                node(
+                    "list",
+                    "x",
+                    vec![node("link", "a", vec![]), node("link", "b", vec![])],
+                ),
+            ],
+        )];
+        assert_eq!(depth(&page), 3);
+        let top = outline(&page, 0);
+        assert_eq!(top[0].children.len(), 1);
+        assert_eq!(top[0].children[0].name, "… 4 inside");
+        let two = outline(&page, 1);
+        assert_eq!(two[0].children[1].children[0].name, "… 2 inside");
+        assert_eq!(outline(&page, 2), page);
     }
 
     #[test]
@@ -220,6 +316,24 @@ mod tests {
         assert_eq!(table.children.len(), COLLAPSE_KEEP + 1);
         assert_eq!(table.children[COLLAPSE_KEEP].name, "… 4,980 more rows");
         assert_eq!(thousands(999), "999");
+
+        let mut rows: Vec<Item> = (0..100)
+            .map(|i| node("row", &i.to_string(), vec![]))
+            .collect();
+        rows.push(Item {
+            states: vec!["focused".into()],
+            ..node("textbox", "Editor", vec![])
+        });
+        let kept = collapse(vec![node("grid", "Sheet", rows)]);
+        let names: Vec<_> = kept[0].children[COLLAPSE_KEEP..]
+            .iter()
+            .map(|i| i.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            ["… 60 more rows", "Editor"],
+            "focus survives the cut"
+        );
         assert_eq!(thousands(1_234_567), "1,234,567");
     }
 }

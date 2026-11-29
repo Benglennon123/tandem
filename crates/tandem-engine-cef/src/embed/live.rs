@@ -1,6 +1,8 @@
 //! Handles to an embedded page's browser: [`LiveBrowser`] on the UI thread, and
 //! [`BrowserHandle`] for any thread.
 
+use objc2::rc::Retained;
+
 use super::*;
 
 /// A page's browser, for use from any thread. Work runs on the CEF UI thread.
@@ -37,7 +39,6 @@ impl BrowserHandle {
         });
         if !posted {
             return Err(tandem_engine::EngineError::Unsupported {
-                engine: tandem_core::EngineKind::Cef,
                 what: "cef runtime not running".to_owned(),
             });
         }
@@ -134,6 +135,16 @@ impl LiveBrowser {
     #[must_use]
     pub fn tools(&self) -> crate::tools::PageTools {
         crate::tools::PageTools::new(self.browser.clone())
+    }
+
+    /// The browser's own view, inside the view the page was made in. Something drawn
+    /// above it in the same superview travels with the tab. `None` once closed.
+    #[must_use]
+    pub fn view(&self) -> Option<Retained<NSView>> {
+        let handle = self.browser.host()?.window_handle();
+        // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
+        // the browser is. Retaining keeps it valid for as long as we hold it.
+        unsafe { Retained::retain(handle.cast::<NSView>()) }
     }
 
     /// Tells Chromium the page left the screen, or came back.

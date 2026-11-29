@@ -42,12 +42,8 @@ mod upload;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use tandem_core::{
-    Action, ActionResult, AgentId, EngineKind, LogEntry, SessionId, Snapshot, SnapshotOptions,
-    TabId,
-};
+use tandem_core::{Action, ActionResult, AgentId, LogEntry, Snapshot, SnapshotOptions, TabId};
 use tandem_engine::{EngineBackend, OpenPage, Page};
-use tandem_session::SessionStore;
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
@@ -74,9 +70,7 @@ struct State {
 pub struct Broker {
     state: Arc<Mutex<State>>,
     names: Mutex<HashMap<AgentId, String>>,
-    backends: HashMap<EngineKind, Arc<dyn EngineBackend>>,
-    sessions: Arc<SessionStore>,
-    default_session: SessionId,
+    backend: Option<Arc<dyn EngineBackend>>,
     log: ActionLog,
     uploads: UploadPolicy,
     recipes: Option<Arc<tandem_recipes::RecipeStore>>,
@@ -86,22 +80,25 @@ pub struct Broker {
 impl std::fmt::Debug for Broker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Broker")
-            .field("backends", &self.backends.keys().collect::<Vec<_>>())
-            .field("default_session", &self.default_session)
+            .field("backend", &self.backend.is_some())
             .finish_non_exhaustive()
     }
 }
 
+impl Default for Broker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Broker {
-    /// Creates a broker with no engines. Add them with [`Broker::with_backend`].
+    /// Creates a broker with no engine. Add it with [`Broker::with_backend`].
     #[must_use]
-    pub fn new(sessions: Arc<SessionStore>) -> Self {
+    pub fn new() -> Self {
         Self {
             state: Arc::default(),
             names: Mutex::default(),
-            backends: HashMap::new(),
-            sessions,
-            default_session: SessionId::new(),
+            backend: None,
             log: ActionLog::default(),
             uploads: UploadPolicy::default(),
             recipes: None,
@@ -116,17 +113,11 @@ impl Broker {
         self
     }
 
-    /// Registers an engine. A later backend of the same kind replaces an earlier one.
+    /// Registers the engine. A later backend replaces an earlier one.
     #[must_use]
     pub fn with_backend(mut self, backend: Arc<dyn EngineBackend>) -> Self {
-        self.backends.insert(backend.kind(), backend);
+        self.backend = Some(backend);
         self
-    }
-
-    /// The shared session store.
-    #[must_use]
-    pub fn sessions(&self) -> &Arc<SessionStore> {
-        &self.sessions
     }
 
     /// The action log.
@@ -139,23 +130,19 @@ impl Broker {
         lock_state(&self.state)
     }
 
-    /// Opens a tab owned by `agent` in the given engine.
+    /// Opens a tab owned by `agent`.
     ///
-    /// All agents share one session by default, so a login done once is reused.
+    /// Agent tabs share the human's profile, so a login done once is reused.
     ///
     /// # Errors
-    /// [`BrokerError::NoBackend`] if the engine is not registered, or an engine error.
-    pub async fn open_tab(&self, agent: AgentId, engine: EngineKind) -> Result<TabId, BrokerError> {
-        let backend = self
-            .backends
-            .get(&engine)
-            .ok_or(BrokerError::NoBackend(engine))?;
+    /// [`BrokerError::NoBackend`] if no engine is registered, or an engine error.
+    pub async fn open_tab(&self, agent: AgentId) -> Result<TabId, BrokerError> {
+        let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
         let tab = TabId::new();
         // Register the tab first, so a prompt the page raises at once finds it.
-        self.state().tabs.insert(tab, TabEntry::new(agent, engine));
+        self.state().tabs.insert(tab, TabEntry::new(agent));
         let request = OpenPage {
             tab,
-            session: self.default_session,
             owner: self.page_owner(agent, tab),
         };
         let page = match backend.open_page(request).await {
@@ -168,7 +155,7 @@ impl Broker {
         self.state()
             .pages
             .insert(tab, Arc::new(AsyncMutex::new(page)));
-        tracing::info!(%agent, %tab, ?engine, "tab opened");
+        tracing::info!(%agent, %tab, "tab opened");
         Ok(tab)
     }
 
@@ -300,7 +287,7 @@ mod tests {
 
     fn recording_broker(engine: Recorder) -> (Broker, Calls) {
         let calls = engine.calls();
-        let b = Broker::new(Arc::new(SessionStore::new())).with_backend(Arc::new(engine));
+        let b = Broker::new().with_backend(Arc::new(engine));
         (b, calls)
     }
 
@@ -339,7 +326,7 @@ mod tests {
     async fn agents_only_see_and_drive_their_own_tabs() {
         let b = broker();
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(alice).await.unwrap();
 
         assert_eq!(b.tabs(alice).len(), 1);
         assert!(b.tabs(bob).is_empty());
@@ -354,7 +341,7 @@ mod tests {
     async fn request_human_pauses_until_hand_back() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
@@ -370,7 +357,7 @@ mod tests {
     async fn takeover_pauses_agent() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.human_takeover(tab).unwrap();
         assert!(matches!(
@@ -384,7 +371,7 @@ mod tests {
     async fn accepted_actions_are_logged_per_agent() {
         let b = broker();
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(alice).await.unwrap();
 
         snapshot(&b, alice, tab).await.unwrap();
         let _ = snapshot(&b, bob, tab).await;
@@ -395,19 +382,16 @@ mod tests {
 
     #[tokio::test]
     async fn missing_backend_is_an_error() {
-        let b = Broker::new(Arc::new(SessionStore::new()));
-        let err = b
-            .open_tab(AgentId::new(), EngineKind::Cef)
-            .await
-            .unwrap_err();
-        assert!(matches!(err, BrokerError::NoBackend(EngineKind::Cef)));
+        let b = Broker::new();
+        let err = b.open_tab(AgentId::new()).await.unwrap_err();
+        assert!(matches!(err, BrokerError::NoBackend));
     }
 
     #[tokio::test]
     async fn navigate_remembers_the_url() {
         let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
         let url = url::Url::parse("https://example.com/login").unwrap();
 
         b.act(agent, tab, Action::Navigate { url: url.clone() })
@@ -423,7 +407,7 @@ mod tests {
     async fn click_and_type_run_on_the_page_and_are_logged() {
         let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.act(agent, tab, click("e7")).await.unwrap();
         b.act(agent, tab, type_text("e8", "hi")).await.unwrap();
@@ -446,7 +430,7 @@ mod tests {
     async fn other_agents_cannot_click_or_type() {
         let (b, calls) = recording_broker(Recorder::default());
         let (alice, bob) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(alice, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(alice).await.unwrap();
 
         assert!(matches!(
             b.act(bob, tab, click("e1")).await,
@@ -468,7 +452,7 @@ mod tests {
     async fn paused_tabs_refuse_actions_until_handed_back() {
         let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.request_human(agent, tab, "captcha").unwrap();
         assert!(matches!(
@@ -493,7 +477,7 @@ mod tests {
     async fn agent_hand_back_undoes_only_its_own_request() {
         let b = broker();
         let (agent, other) = (AgentId::new(), AgentId::new());
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         // No-op while the agent already has control.
         b.agent_hand_back(agent, tab).unwrap();
@@ -530,9 +514,9 @@ mod tests {
         let (b, calls) = recording_broker(Recorder::default());
         let agent = AgentId::new();
         b.set_agent_name(agent, "claude-code");
-        b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        b.open_tab(agent).await.unwrap();
         let other = AgentId::new();
-        b.open_tab(other, EngineKind::Cef).await.unwrap();
+        b.open_tab(other).await.unwrap();
         let opened: Vec<String> = calls
             .lock()
             .unwrap()
@@ -547,7 +531,7 @@ mod tests {
     async fn a_page_prompt_pauses_the_agent_until_answered() {
         let (b, _) = recording_broker(Recorder::prompt_on_open("example.com says hi"));
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         assert_eq!(
             b.all_tabs()[0].control,
@@ -568,7 +552,7 @@ mod tests {
     async fn nested_prompts_resume_after_the_last() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         b.page_needs_human(tab, "a").unwrap();
         b.page_needs_human(tab, "b").unwrap();
@@ -585,7 +569,7 @@ mod tests {
     async fn a_page_never_hands_back_what_it_did_not_pause() {
         let b = broker();
         let agent = AgentId::new();
-        let tab = b.open_tab(agent, EngineKind::Cef).await.unwrap();
+        let tab = b.open_tab(agent).await.unwrap();
 
         // The agent asked for help first. The prompt keeps the agent's reason.
         b.request_human(agent, tab, "captcha").unwrap();

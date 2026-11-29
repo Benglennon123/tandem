@@ -15,6 +15,7 @@ fn fixture(name: &str) -> RawPage {
         "ui-iframe" => include_str!("../../../tests/fixtures/ax/ui-iframe.json"),
         "ui-shadow" => include_str!("../../../tests/fixtures/ax/ui-shadow.json"),
         "spa-virtual" => include_str!("../../../tests/fixtures/ax/spa-virtual.json"),
+        "ui-sheet" => include_str!("../../../tests/fixtures/ax/ui-sheet.json"),
         other => panic!("no fixture {other}"),
     };
     serde_json::from_str(json).unwrap()
@@ -118,7 +119,19 @@ fn a_long_page_is_read_by_query_or_cut_at_the_cap() {
     let (none, _, _) = snap("read-long", &query("zzzz"));
     assert_eq!(
         none.text,
-        "nothing matches \"zzzz\". Try a shorter query or mode full.\n"
+        "nothing matches \"zzzz\". Try a shorter query.\n"
+    );
+
+    // The default mode leaves prose out, so a query there reads the text as well.
+    let interactive = SnapshotOptions {
+        query: Some("x200 carries 5 years".to_owned()),
+        ..SnapshotOptions::default()
+    };
+    let (found, _, _) = snap("read-long", &interactive);
+    assert!(
+        found.text.contains("the Aurora X200 carries 5 years"),
+        "{}",
+        found.text
     );
 }
 
@@ -394,4 +407,85 @@ fn a_combobox_you_type_in_says_so() {
         snapshot.text,
         "- combobox \"To\" [editable] [ref=e2]\n- combobox \"Depart\" [ref=e3]\n"
     );
+}
+
+#[test]
+fn a_grid_shows_its_rows_and_gives_each_cell_a_ref() {
+    // The ui-sheet page, cut to its first 10 rows. Its cells are divs, not inputs.
+    let (snapshot, refs, read) = snap("ui-sheet", &SnapshotOptions::default());
+    let text = &snapshot.text;
+    assert!(text.contains("- grid \"Q4 purchasing\""), "{text}");
+    assert!(
+        text.contains("  - row \"1 | SKU-5100 | "),
+        "rows show in interactive mode: {text}"
+    );
+    assert!(
+        !text.contains("gridcell"),
+        "cells stay in the row's name: {text}"
+    );
+
+    let grid = &snapshot.nodes[0];
+    assert_eq!(grid.role, "grid", "only the grid has controls");
+    let header = &grid.children[0];
+    let row = &grid.children[1];
+    let names: Vec<_> = row.children.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, row.name.split(" | ").collect::<Vec<_>>());
+    assert_eq!(header.children.len(), row.children.len(), "columns line up");
+    assert_eq!(header.children[5].name, "Total");
+    let total = &row.children[5];
+    assert_eq!(total.role, "gridcell");
+    let total_ref = total.node_ref.clone().expect("a cell has a ref");
+    assert!(refs.locate(&read.entries, &total_ref).is_ok());
+}
+
+#[test]
+fn a_page_too_big_for_its_first_look_shows_an_outline() {
+    // Three sections of 30 links each.
+    let mut nodes = vec![serde_json::json!({
+        "nodeId": "1", "backendDOMNodeId": 1, "role": { "value": "RootWebArea" },
+        "name": { "value": "Reference" }, "childIds": ["100", "200", "300"],
+    })];
+    for section in [100, 200, 300] {
+        let kids: Vec<String> = (1..=30).map(|i| (section + i).to_string()).collect();
+        nodes.push(serde_json::json!({
+            "nodeId": section.to_string(), "backendDOMNodeId": section, "parentId": "1",
+            "role": { "value": "region" }, "name": { "value": format!("part {section}") },
+            "childIds": kids,
+        }));
+        for i in 1..=30 {
+            nodes.push(serde_json::json!({
+                "nodeId": (section + i).to_string(), "backendDOMNodeId": section + i,
+                "parentId": section.to_string(), "role": { "value": "link" },
+                "name": { "value": format!("setting {section}.{i}") }, "childIds": [],
+            }));
+        }
+    }
+    let raw = RawPage {
+        url: "https://docs.test/".into(),
+        frames: vec![RawFrame {
+            id: "main".into(),
+            nodes,
+            ..RawFrame::default()
+        }],
+    };
+    let mut refs = Refs::default();
+    let read = read(raw, &mut refs);
+    let small = SnapshotOptions {
+        max_bytes: Some(1024),
+        ..SnapshotOptions::default()
+    };
+    let outlined = read.snapshot(&refs, &small).unwrap();
+    assert!(outlined.truncated);
+    assert_eq!(
+        outlined.text,
+        "page too big to show whole: 93 lines, so this is its outline. Pass ref to read a \
+         part, or query.\n- region \"part 100\" [ref=e100]:\n  - … 30 inside\n- region \"part \
+         200\" [ref=e200]:\n  - … 30 inside\n- region \"part 300\" [ref=e300]:\n  - … 30 \
+         inside\n"
+    );
+    assert_eq!(outlined.nodes.len(), 3, "nodes stay whole for code");
+    assert_eq!(outlined.nodes[0].children.len(), 30);
+
+    let whole = read.snapshot(&refs, &SnapshotOptions::default()).unwrap();
+    assert!(!whole.truncated && whole.text.contains("setting 300.30"));
 }

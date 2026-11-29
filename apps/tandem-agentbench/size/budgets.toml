@@ -4,17 +4,19 @@
 # growth is meant. See docs/benchmarks.md.
 
 chore-bulk-pages = 2176
-chore-bulk-save = 8857
+chore-bulk-save = 8827
 chore-bulk-snapshot = 8219
 form-combobox-snapshot = 607
-read-reference-find = 837
-read-reference-snapshot = 25629
-read-thread-load = 12317
+read-reference-changelog = 741
+read-reference-find = 1062
+read-reference-snapshot = 2492
+read-thread-load = 12397
 spa-triage-read = 977
-spa-virtual-find = 17827
+spa-virtual-find = 17771
 spa-virtual-snapshot = 2146
-ui-nested-menu-csv = 2058
+ui-nested-menu-csv = 2013
 ui-nested-menu-snapshot = 296
-ui-random-ids-decide = 1016
+ui-random-ids-decide = 986
 ui-random-ids-snapshot = 1471
-ui-sheet-snapshot = 103
+ui-sheet-edit = 34
+ui-sheet-snapshot = 3817
