@@ -25,6 +25,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-mcp`: MCP tools. Thin layer over the broker. `code/` holds the code mode API.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
 - `crates/tandem-v8`: the one V8 platform per process. Call its `init`, never V8's.
+- `crates/tandem-recipes`: recipes, code mode scripts that worked, kept per site and replayed without the model. The format, the store, `locate` and the save rules. Behind `TANDEM_RECIPES=1`. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
@@ -118,7 +119,7 @@ cargo test --workspace
 
 For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
-If you touched `tandem-codemode`, `tandem-v8` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
+If you touched `tandem-codemode`, `tandem-v8`, `tandem-recipes` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`.
 
 ## Docs
 
