@@ -164,6 +164,7 @@ pub(crate) fn normalize(s: &str) -> String {
 
 struct Frame {
     id: String,
+    session: Option<String>,
     index: usize,
     nodes: HashMap<String, AxNode>,
     root: Option<String>,
@@ -188,10 +189,11 @@ pub(crate) fn build(raw: &RawPage, refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
             nodes.insert(node.node_id.clone(), node);
         }
         if let Some(owner) = frame.owner {
-            owners.insert(owner, frames.len());
+            owners.insert((frame.owner_session.clone(), owner), frames.len());
         }
         frames.push(Frame {
             id: frame.id.clone(),
+            session: frame.session.clone(),
             index,
             nodes,
             root,
@@ -213,7 +215,8 @@ pub(crate) fn build(raw: &RawPage, refs: &mut Refs) -> (Vec<Item>, Vec<Entry>) {
 
 struct Walk<'a> {
     frames: &'a [Frame],
-    owners: &'a HashMap<i64, usize>,
+    /// Frames by the session and `backendDOMNodeId` of the `iframe` that holds them.
+    owners: &'a HashMap<(Option<String>, i64), usize>,
     refs: &'a mut Refs,
     index: Vec<Entry>,
 }
@@ -266,7 +269,7 @@ impl Walk<'_> {
             return self.children(frame, node);
         }
         let mut children = if role == "Iframe" {
-            self.inlined(node)
+            self.inlined(frame, node)
         } else {
             self.children(frame, node)
         };
@@ -322,6 +325,7 @@ impl Walk<'_> {
                 role: role.to_owned(),
                 name: name.clone(),
                 frame: frame.id.clone(),
+                session: frame.session.clone(),
                 backend,
             });
         }
@@ -347,9 +351,10 @@ impl Walk<'_> {
     }
 
     /// The items of the frame an `iframe` node holds.
-    fn inlined(&mut self, node: &AxNode) -> Vec<Item> {
+    fn inlined(&mut self, frame: &Frame, node: &AxNode) -> Vec<Item> {
         let frames = self.frames;
-        match node.backend.and_then(|b| self.owners.get(&b)) {
+        let key = node.backend.map(|b| (frame.session.clone(), b));
+        match key.and_then(|k| self.owners.get(&k)) {
             Some(&i) => self.frame_children(&frames[i]),
             None => Vec::new(),
         }

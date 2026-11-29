@@ -3,7 +3,8 @@
 //! Text goes in through `Input.insertText` and keys through `Input.dispatchKeyEvent`,
 //! Chromium's own text and key input. Focus emulation lets a page that is not in the
 //! key window take them, so nothing here focuses the window or the app, and the chrome
-//! never sees the input as the human's.
+//! never sees the input as the human's. Calls about a node go to its frame's
+//! session, and the input itself to the page, which routes it to the focused frame.
 
 use std::path::PathBuf;
 
@@ -112,7 +113,7 @@ impl AgentPage {
         submit: bool,
     ) -> Result<ActionResult, EngineError> {
         let located = self.locate(target).await?;
-        let devtools = self.input_devtools().await?;
+        let devtools = self.input_devtools().await?.at(located.session.clone());
         let backend = json!({ "backendNodeId": located.backend });
         if let Err(error) = devtools.call("DOM.scrollIntoViewIfNeeded", backend).await {
             tracing::debug!(%error, "scroll into view failed");
@@ -139,7 +140,7 @@ impl AgentPage {
         };
         let devtools = self.input_devtools().await?;
         if let Some(l) = &located {
-            focus(&devtools, l.backend).await?;
+            focus(&devtools.at(l.session.clone()), l.backend).await?;
         }
         let watch = self.watch().await?;
         press(&devtools, &chord).await?;
@@ -157,7 +158,7 @@ impl AgentPage {
             return Err(script("select_option needs at least one value"));
         }
         let located = self.locate(target).await?;
-        let devtools = self.input_devtools().await?;
+        let devtools = self.input_devtools().await?.at(located.session.clone());
         let watch = self.watch().await?;
         let note = self.choose(&devtools, &located, values).await?;
         self.settled(watch).await?;
@@ -194,7 +195,7 @@ impl AgentPage {
         paths: &[PathBuf],
     ) -> Result<ActionResult, EngineError> {
         let located = self.locate(target).await?;
-        let devtools = self.devtools().await?;
+        let devtools = self.frame_devtools(&located).await?;
         let files: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
         let watch = self.watch().await?;
         let params = json!({ "files": files, "backendNodeId": located.backend });

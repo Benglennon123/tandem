@@ -1,5 +1,6 @@
 //! The CEF side of an agent's page.
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -81,6 +82,10 @@ pub struct AgentPage {
     pub(super) ax_on: bool,
     /// `Network.enable` and `Performance.enable` are on, for settling.
     pub(super) settle_on: bool,
+    /// `Target.setAutoAttach` is on, so out-of-process frames attach.
+    pub(super) attach_on: bool,
+    /// Frame sessions that have their domains on.
+    pub(super) prepared: HashSet<String>,
     /// Frame numbers and what each ref pointed to.
     pub(super) refs: Refs,
     /// The last snapshot's mode and lines, which action results diff against.
@@ -102,6 +107,8 @@ impl AgentPage {
             taken: false,
             ax_on: false,
             settle_on: false,
+            attach_on: false,
+            prepared: HashSet::new(),
             refs: Refs::default(),
             baseline: None,
         }
