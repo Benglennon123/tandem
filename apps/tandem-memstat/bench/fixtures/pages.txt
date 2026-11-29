@@ -1,0 +1,12 @@
+# The fixture pages `just mem-quick` opens, one tab each, in this order. The
+# benchmark serves this folder on a local port and fills in {port}. Each page is
+# on a site of its own, so each gets its own renderer, as real sites do. Pages
+# build their content from a fixed seed, so every run loads the same thing.
+# Change the list or a page in its own commit, since results from different
+# fixtures do not compare.
+http://wiki.localhost:{port}/article.html
+http://app.localhost:{port}/app.html
+http://news.localhost:{port}/feed.html
+http://photos.localhost:{port}/photos.html
+http://maps.localhost:{port}/map.html
+http://forum.localhost:{port}/forum.html

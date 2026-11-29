@@ -284,7 +284,7 @@ just mem-bench --browser tandem --browser chrome --browser brave --runs 5
 Each run:
 
 1. Makes a fresh, empty profile in a temp dir. The browser starts with no history, extensions or sync, so every browser starts equal. tandem gets its own profile, CEF cache and socket, and never touches the human's tandem.
-2. Starts the browser with one tab per page in `apps/tandem-memstat/bench/pages.txt`. Every tab loads, in every browser.
+2. Starts the browser with one tab per page in `apps/tandem-memstat/bench/pages.txt`. Every tab loads, in every browser. Browsers start through Launch Services without activating, as `open -g` does, with their environment passed by `--env`. tandem also gets `TANDEM_LAUNCH_BACKGROUND=1` and `TANDEM_TELEMETRY=off`.
 3. Puts each tab on screen for 2 seconds, one after another, as a person looking through them would. Chrome loads background tabs without painting them, so without this it would do less work than tandem. tandem opens its launch tabs one per `TANDEM_LAUNCH_TAB_GAP_MS`. A Chromium browser gets `--remote-debugging-port`, and the benchmark brings each tab to the front through DevTools. Firefox and Zen tabs are not visited yet.
 4. Samples the tree every 5 seconds for 90 seconds from launch, visits included. The settled total is the median of the last three samples.
 5. Quits the browser and waits for its helpers to exit, then rests 10 seconds.
@@ -304,7 +304,35 @@ Keep in mind:
 
 To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest results file's medians into `site/src/data/membench.json`, and the home page's performance section shows them. With no such file, the section does not render. Use a run of at least 3 runs per browser on a quiet Mac, and commit the JSON with the date it was measured.
 
-To compare a change to tandem, run the benchmark on each build with `--tandem-app` and the same pages. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
+To compare a change to tandem, use the quick loop below. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
+
+### The quick loop
+
+`just mem-quick` is for trying an idea: a Chromium switch, or a change to tandem. It runs tandem next to variants of itself on local fixture pages, in about 3 minutes. It launches in the background and keeps each window up for about 40 seconds, so agents may run it without asking.
+
+```sh
+just bundle-shell --release
+just mem-quick --variant lean="--disable-features=SpareRendererForSitePerProcess"
+just mem-quick --variant a="--switch-a" --variant b="--switch-b" --runs 3
+just mem-quick --browser tandem --browser /tmp/before/tandem-shell.app   # two builds
+```
+
+It is the same benchmark as `just mem-bench`, with `--quick`:
+
+- Pages are the fixtures in `apps/tandem-memstat/bench/fixtures/`, listed in its `pages.txt`. The benchmark serves the folder on a free local port. Each page has a site of its own, such as `news.localhost`, so each gets its own renderer, as real sites do. Every page builds its content from a fixed seed, so runs load the same bytes and need no network.
+- The pages cover the kinds of memory a browser holds: a long article (DOM and layout), a web app (JavaScript heap and timers), a news feed with ads in cross-site frames (more renderers), a photo grid (decoded images), a WebGL map (GPU) and a plain discussion page (the light end).
+- A variant is a name and the switches it adds, as `TANDEM_CHROMIUM_SWITCHES`. The plain `tandem` run is the baseline, and variants run after it. Without a variant, the switches are never passed on, so a variable left in your shell does not leak into the numbers.
+- A tandem bundle given by path, such as a build of `main`, runs under its file name, so two builds compare side by side.
+- Defaults are 2 runs, 30 seconds to settle, a sample every 3 seconds, 1 second per tab and 3 seconds of rest. Each flag of `just mem-bench` still works.
+- The table's last column shows the difference from the baseline in megabytes and percent. Switches for each variant print below it.
+- Results go to `target/membench/quick/`, out of the way of the website's import.
+
+Keep in mind:
+
+- Pages are on screen for 1 second each, then sit behind the next. That is less painting than real use, so GPU numbers read low. Confirm a win with `just mem-bench` on live sites before you claim it.
+- Fixtures have no ads to block, so content blocking needs live pages to measure.
+- A difference smaller than the range between runs is noise. Add runs before you trust it.
+- Change a fixture page in its own commit. Results from different fixtures do not compare.
 
 ### Release builds
 

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Article</title>
+<style>
+  body { font: 15px/1.6 Georgia, serif; max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  nav { float: right; width: 240px; font-size: 12px; margin-left: 24px; }
+  figure { float: right; margin: 0 0 12px 12px; }
+  table { border-collapse: collapse; font-size: 12px; }
+  td { border: 1px solid #ccc; padding: 2px 6px; }
+  sup a { text-decoration: none; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<h1>A long encyclopedia article</h1>
+<nav id="toc"></nav>
+<main id="body"></main>
+<script>
+  // Like a long encyclopedia page: many sections of text, links, references,
+  // figures and tables. Mostly DOM and layout.
+  const rand = seeded(1);
+  const body = document.getElementById('body');
+  const toc = document.getElementById('toc');
+  let html = '';
+  let contents = '<ol>';
+  for (let s = 0; s < 120; s++) {
+    contents += `<li><a href="#s${s}">${words(rand, 3)}</a></li>`;
+    html += `<h2 id="s${s}">${words(rand, 4)}</h2>`;
+    for (let p = 0; p < 12; p++) {
+      const text = paragraph(rand, 6).replace(/ (\w+) /g, (m, w) =>
+        rand() < 0.08 ? ` <a href="#${w}">${w}</a> ` : m);
+      html += `<p>${text}<sup><a href="#r${s}-${p}">[${p + 1}]</a></sup></p>`;
+    }
+    if (s % 6 === 0) {
+      html += '<table>';
+      for (let r = 0; r < 20; r++) {
+        html += '<tr>';
+        for (let c = 0; c < 6; c++) html += `<td>${words(rand, 2)}</td>`;
+        html += '</tr>';
+      }
+      html += '</table>';
+    }
+  }
+  body.innerHTML = html;
+  toc.innerHTML = contents + '</ol>';
+  for (let s = 0; s < 120; s += 3) {
+    const figure = document.createElement('figure');
+    figure.appendChild(pictureImage(rand, 320, 240));
+    document.getElementById(`s${s}`).after(figure);
+  }
+</script>
+</body>
+</html>

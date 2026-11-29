@@ -97,6 +97,13 @@ mem *ARGS:
 mem-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- {{ARGS}}
 
+# The quick memory loop: tandem and its variants on local fixture pages, launched in
+# the background, about 3 minutes. Agents may run it. Build the bundle first with
+# `just bundle-shell --release`. Pass --variant lean="--switches", --browser PATH.app
+# for another build, --runs 3. See docs/performance.md.
+mem-quick *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
+
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.

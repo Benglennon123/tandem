@@ -18,6 +18,8 @@ pub(crate) struct Summary {
     pub(crate) browser: String,
     /// Its version.
     pub(crate) version: String,
+    /// The Chromium switches a tandem variant added.
+    pub(crate) switches: Option<String>,
     /// Runs that finished.
     pub(crate) runs: usize,
     /// Median settled total.
@@ -61,6 +63,7 @@ pub(crate) fn summarize(browsers: &[Browser], results: &[RunResult]) -> Vec<Summ
             Some(Summary {
                 browser: b.name.clone(),
                 version: b.version.clone(),
+                switches: b.switches.clone(),
                 runs: runs.len(),
                 settled: median(&settled),
                 settled_min: settled.iter().copied().min().unwrap_or(0),
@@ -87,7 +90,7 @@ pub(crate) fn table(summaries: &[Summary]) -> String {
     for role in ROLES {
         let _ = write!(out, " {:>11}", role.label());
     }
-    let _ = writeln!(out, " {:>8}", "vs first");
+    let _ = writeln!(out, " {:>16}", "vs first");
     let base = summaries.first().map_or(0, |s| s.settled);
     for s in summaries {
         let range = format!(
@@ -109,19 +112,34 @@ pub(crate) fn table(summaries: &[Summary]) -> String {
         for (_, bytes) in &s.roles {
             let _ = write!(out, " {:>11}", megabytes(*bytes));
         }
-        let _ = writeln!(out, " {:>8}", relative(s.settled, base));
+        let _ = writeln!(out, " {:>16}", relative(s.settled, base));
+    }
+    for s in summaries {
+        if let Some(switches) = &s.switches {
+            let shown = if switches.is_empty() {
+                "(none)"
+            } else {
+                switches
+            };
+            let _ = writeln!(out, "{}: {shown}", s.browser);
+        }
     }
     out
 }
 
-/// `+18%` or `-7%` against `base`, blank for the baseline itself or no base.
+/// `+120 MB +18%` or `-41 MB -7%` against `base`, blank for the baseline itself
+/// or no base. Variants differ by little, so the megabytes show what the percent
+/// rounds away.
 fn relative(value: u64, base: u64) -> String {
     if base == 0 || value == base {
         return String::new();
     }
     #[allow(clippy::cast_precision_loss)] // Sizes far below 2^52 bytes.
-    let pct = (value as f64 / base as f64 - 1.0) * 100.0;
-    format!("{pct:+.0}%")
+    let (pct, mb) = (
+        (value as f64 / base as f64 - 1.0) * 100.0,
+        (value as f64 - base as f64) / f64::from(1 << 20),
+    );
+    format!("{mb:+.0} MB {pct:+.0}%")
 }
 
 #[cfg(test)]
@@ -168,6 +186,7 @@ mod tests {
             kind: crate::browser::Kind::Chromium,
             app: "/x.app".into(),
             version: "1.0".to_owned(),
+            switches: None,
         }
     }
 
@@ -202,12 +221,29 @@ mod tests {
         assert_eq!(s[1].settled, 140 << 20);
         assert_eq!(s[0].roles[0], (Role::Browser, 110 << 20));
         let table = table(&s);
-        assert!(table.lines().nth(2).is_some_and(|l| l.ends_with("+27%")));
+        assert!(
+            table
+                .lines()
+                .nth(2)
+                .is_some_and(|l| l.ends_with("+30 MB +27%"))
+        );
         assert!(
             table
                 .lines()
                 .nth(1)
-                .is_some_and(|l| l.ends_with("         "))
+                .is_some_and(|l| l.ends_with("                 "))
         );
+    }
+
+    #[test]
+    fn variants_list_their_switches_under_the_table() {
+        let mut lean = browser("lean");
+        lean.switches = Some("--x".into());
+        let mut base = browser("base");
+        base.switches = Some(String::new());
+        let results = vec![result("base", 1, &[100]), result("lean", 1, &[90])];
+        let table = table(&summarize(&[base, lean], &results));
+        assert!(table.contains("\nbase: (none)\nlean: --x\n"));
+        assert!(table.contains("-10 MB -10%"));
     }
 }
