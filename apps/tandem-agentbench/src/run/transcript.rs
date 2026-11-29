@@ -14,10 +14,16 @@ use serde_json::Value;
 use super::usage::{Turn, Usage};
 
 /// One tool call and what it returned.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ToolCall {
     /// The tool's name without the `mcp__<server>__` prefix.
     pub name: String,
+    /// The model call that made it, an index into `Transcript::turn_usage`.
+    pub turn: usize,
+    /// Bytes of its input as JSON, as the model wrote it.
+    pub input_bytes: usize,
+    /// Bytes of its `code` input, for code mode. 0 for other tools.
+    pub code_bytes: usize,
     /// The bytes of text the tool returned to the model.
     pub result_bytes: usize,
     /// The error's kind, if the tool failed.
@@ -40,6 +46,9 @@ pub struct Transcript {
     pub usage: Usage,
     /// Tokens the driver spent on other models, such as a small model for titles.
     pub side_tokens: u64,
+    /// The main model's thinking tokens, a part of `usage.output`, when the driver
+    /// reports them.
+    pub thinking: Option<u64>,
     /// The tool calls, in order. A call with no result yet has `result_bytes` 0.
     pub calls: Vec<ToolCall>,
     /// The agent's final text.
@@ -94,21 +103,23 @@ impl Transcript {
             }
             Some("assistant") => {
                 self.push_turn(event);
+                let turn = self.turn_usage.len().saturating_sub(1);
                 for block in content(event) {
-                    if block.get("type").and_then(Value::as_str) != Some("tool_use") {
-                        continue;
+                    match block.get("type").and_then(Value::as_str) {
+                        Some("thinking" | "redacted_thinking") => {
+                            if let Some(last) = self.turn_usage.last_mut() {
+                                last.thinking = true;
+                            }
+                        }
+                        Some("text") => {
+                            let bytes = text(block, "text").map_or(0, |t| t.len());
+                            if let Some(last) = self.turn_usage.last_mut() {
+                                last.text_bytes += bytes;
+                            }
+                        }
+                        Some("tool_use") => started.push(self.push_call(block, turn)),
+                        _ => {}
                     }
-                    let name = short_name(&text(block, "name").unwrap_or_default());
-                    if let Some(id) = text(block, "id") {
-                        self.pending.insert(id, self.calls.len());
-                    }
-                    self.calls.push(ToolCall {
-                        name: name.clone(),
-                        result_bytes: 0,
-                        error: None,
-                        images: 0,
-                    });
-                    started.push(name);
                 }
             }
             Some("user") => {
@@ -148,10 +159,52 @@ impl Transcript {
                     self.tokens_out = self.usage.output;
                 }
                 self.side_tokens = self.side_tokens(event);
+                self.thinking = self.thinking(event);
             }
             _ => {}
         }
         started
+    }
+
+    /// Records a `tool_use` block made in `turn`. Returns the tool's short name.
+    fn push_call(&mut self, block: &Value, turn: usize) -> String {
+        let name = short_name(&text(block, "name").unwrap_or_default());
+        if let Some(id) = text(block, "id") {
+            self.pending.insert(id, self.calls.len());
+        }
+        let input = block.get("input").cloned().unwrap_or(Value::Null);
+        let input_bytes = input.to_string().len();
+        if let Some(last) = self.turn_usage.last_mut() {
+            last.tool_input_bytes += input_bytes;
+        }
+        self.calls.push(ToolCall {
+            name: name.clone(),
+            turn,
+            input_bytes,
+            code_bytes: input
+                .get("code")
+                .and_then(Value::as_str)
+                .map_or(0, str::len),
+            ..ToolCall::default()
+        });
+        name
+    }
+
+    /// The main model's thinking tokens: its `modelUsage` entry, else the result's
+    /// `output_tokens_details`.
+    fn thinking(&self, event: &Value) -> Option<u64> {
+        let model = self.model.as_deref().and_then(|m| {
+            event
+                .get("modelUsage")?
+                .get(m)?
+                .get("thinkingTokens")?
+                .as_u64()
+        });
+        model.or_else(|| {
+            event
+                .pointer("/usage/output_tokens_details/thinking_tokens")
+                .and_then(Value::as_u64)
+        })
     }
 
     /// Records the usage of the call an assistant message came from. One call can
@@ -179,6 +232,7 @@ impl Transcript {
             result_bytes,
             images,
             id,
+            ..Turn::default()
         });
     }
 

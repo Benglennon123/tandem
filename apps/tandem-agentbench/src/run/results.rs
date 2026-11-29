@@ -7,16 +7,22 @@
 //! history, screenshots and the cost split. Every schema 1 field kept its name and
 //! meaning, so a reader of schema 1 files reads schema 2 ones. A file without
 //! `schema` is schema 1 and has none of the new fields.
+//!
+//! Schema 3 added each call with its tokens and cost (`calls`), code mode's inside view
+//! (`calls[].ops`), the output split (`output_split`), and a tool result estimate that
+//! no longer counts part of each script. Older files load with the new fields empty,
+//! and `reanalyse` fills them from the kept streams.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::calls::CallCost;
 use super::cost::CostSplit;
-use super::usage::{Split, Turn, Usage};
+use super::usage::{OutputSplit, Split, Turn, Usage};
 
 /// The results file's schema. See the module doc.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 /// One task run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -87,6 +93,10 @@ pub struct TaskRun {
     pub screenshots: u32,
     /// Tokens the driver spent on other models, outside `usage` and `cost_split`.
     pub side_tokens: u64,
+    /// Each tool call with its tokens and cost, in order.
+    pub calls: Vec<CallCost>,
+    /// The output by what the model wrote.
+    pub output_split: OutputSplit,
 }
 
 /// Where a group of runs' tokens went: medians per run, and the cost summed.
@@ -119,6 +129,8 @@ pub struct TokenSummary {
     pub median_cost_usd: f64,
     /// The cost of every run with prices, summed by kind of token.
     pub cost_split: CostSplit,
+    /// The output of every run, summed by what the model wrote.
+    pub output_split: OutputSplit,
 }
 
 impl TokenSummary {
@@ -131,6 +143,10 @@ impl TokenSummary {
         let mut cost_split = CostSplit::default();
         for split in done.iter().filter_map(|r| r.cost_split.as_ref()) {
             cost_split.add(split);
+        }
+        let mut output_split = OutputSplit::default();
+        for r in done {
+            output_split.add(&r.output_split);
         }
         Self {
             median_fresh: m(|r| r.usage.fresh),
@@ -146,6 +162,7 @@ impl TokenSummary {
             median_screenshots: m(|r| u64::from(r.screenshots)),
             median_cost_usd: median_f64(done.iter().map(|r| r.cost_usd).collect()),
             cost_split,
+            output_split,
         }
     }
 }

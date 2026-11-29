@@ -8,6 +8,7 @@ use tandem_codemode::{HostRequest, Limits, Outcome};
 use tandem_core::{AgentId, TabId};
 use tandem_recipes::{Locator, Mode, Trace};
 
+use super::bytes::CallBytes;
 use super::progress::Progress;
 use super::{BINDINGS, api};
 
@@ -41,7 +42,8 @@ impl Globals {
     }
 }
 
-/// Runs `code` as `agent` and returns how it ended and what it did.
+/// Runs `code` as `agent` and returns how it ended, what it did and what each call
+/// returned, for [`super::bytes`].
 ///
 /// # Errors
 /// An internal error when the run cannot start or its thread ends early. Errors in the
@@ -52,7 +54,7 @@ pub(crate) async fn run(
     code: &str,
     globals: Globals,
     mode: Mode,
-) -> Result<(Outcome, Trace), McpError> {
+) -> Result<(Outcome, Trace, CallBytes), McpError> {
     let url = globals.tab.and_then(|tab| {
         let info = broker.tabs(agent).into_iter().find(|t| t.id == tab)?;
         info.url.map(String::from)
@@ -67,6 +69,7 @@ pub(crate) async fn run(
     tandem_codemode::spawn(script, BINDINGS, limits, tx)
         .map_err(|e| McpError::internal_error(e.to_string(), None))?;
     let mut progress = Progress::default();
+    let mut bytes = CallBytes::default();
     while let Some(message) = rx.recv().await {
         match message {
             HostRequest::Call(call) => {
@@ -97,6 +100,7 @@ pub(crate) async fn run(
                 if let Ok(value) = &answer {
                     trace.after(&call.op, &call.args, value);
                 }
+                bytes.record(&call.op, &answer);
                 // The code may have hit its time limit and stopped waiting.
                 let _ = call.reply.send(answer);
             }
@@ -105,7 +109,7 @@ pub(crate) async fn run(
                     outcome.map_err(|e| McpError::internal_error(e.to_string(), None))?;
                 // A failed run says what it did first, since none of its work comes back.
                 outcome.result = outcome.result.map_err(|e| progress.after(&e));
-                return Ok((outcome, trace));
+                return Ok((outcome, trace, bytes));
             }
         }
     }
