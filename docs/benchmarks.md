@@ -273,6 +273,16 @@ The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each
 - tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
 - The tandem tasks need a human channel. A harness without one skips them.
 
+### Stopping a run
+
+Stop a runner with SIGTERM, SIGINT (Ctrl-C) or SIGHUP. It quits the app of the current task run with SIGTERM, waits up to 15 seconds, then kills it if it is still there. It removes that run's folder, logs what it cleaned, and exits with 128 plus the signal's number.
+
+- Each task run's app and folder, `/tmp/tandem-bench-<id>/`, belong to one guard in `src/run/app/`. It is the only way to launch. A finished run, a timeout, an error and a panic all quit the app and remove the folder the same way.
+- The app is launched by `open -g`, so its parent is launchd and killing the runner's process group never reaches it. The runner finds its PID by the run's socket, from the `TANDEM_SOCKET` in the main `tandem-shell` process's environment. It never signals a tandem without a bench socket, so the human's tandem is never touched.
+- Each run folder holds `runner.pid`, the runner that launched it.
+- At start, `run` logs any bench app or run folder left behind by a runner that is gone. `tandem-agentbench --clean-stale` quits those apps with SIGTERM and removes the folders. It works alone or before a command, as in `just agentbench --clean-stale --task nav-links`.
+- A folder from before `runner.pid` has no owner. Its app counts as left behind only while no other runner is running. An empty one counts once it is 2 minutes old.
+
 Runs add up: 57 tasks, 3 runs and 4 harnesses is about 684 runs per model. Run every harness on the local suite. Online subsets run tandem and one baseline unless a release needs more.
 
 To compare two builds, run both on the same tasks and compare the files.
