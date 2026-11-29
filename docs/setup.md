@@ -44,7 +44,7 @@ just ci
 just shell
 ```
 
-The first run downloads CEF (about 135 MB) to `~/.local/share/cef` and builds its wrapper. The archive stays next to the unpacked copy, so CEF takes about 500 MB on disk. That takes a while. Later runs are incremental. Set `CEF_PATH` to put CEF elsewhere.
+The shell uses our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs`. Build it once with `just build-cef-codecs`, which takes about 3 hours and 150 GB of free disk. See [cef-codecs.md](cef-codecs.md). To skip it, set `CEF_PATH=$HOME/.local/share/cef`: the first run then downloads the official CEF (about 135 MB), which cannot play H.264 or AAC. The first run also builds CEF's wrapper. Later runs are incremental.
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on the last session. A fresh profile starts on the welcome. Pass a URL to open it in a new tab: `just shell https://github.com`.
 

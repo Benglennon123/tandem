@@ -1,5 +1,7 @@
-# Where cef-dll-sys downloads and finds the CEF binary distribution.
-export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef")
+# Where cef-dll-sys finds the CEF binary distribution: our build with H.264 and AAC,
+# from `just build-cef-codecs`. See docs/cef-codecs.md. Releases use the official
+# download instead, set in scripts/release-macos.sh.
+export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef-codecs")
 
 # List recipes.
 default:

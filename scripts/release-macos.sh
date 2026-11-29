@@ -48,7 +48,9 @@ sign=1
 if [[ "$unsigned" == 1 ]]; then
   sign=0
 fi
-dmg="$(TANDEM_VERSION="$version" TANDEM_UPDATES=1 TANDEM_RELEASE_SIGN="$sign" \
+# Releases ship the official CEF, without H.264 and AAC, until shipping those decoders
+# is cleared for licensing. See docs/cef-codecs.md.
+dmg="$(CEF_PATH="$HOME/.local/share/cef" TANDEM_VERSION="$version" TANDEM_UPDATES=1 TANDEM_RELEASE_SIGN="$sign" \
   scripts/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
 

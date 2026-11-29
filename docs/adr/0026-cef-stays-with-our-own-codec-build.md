@@ -23,7 +23,8 @@ Keep CEF and cef-rs. Build CEF from source with proprietary codecs, at the exact
 - **Script.** `scripts/build-cef-codecs.sh` (`just build-cef-codecs`) runs CEF's own `automate-git.py` to sync and patch, then gn, autoninja and `make_distrib.py`. It builds arm64 Release with `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome` and no symbols.
 - **Same release as cef-rs.** The script pins the CEF version, branch and commit that `cef-dll-sys` pins. Bumping cef-rs means bumping those three values and running the script again.
 - **Drop-in layout.** The script installs the distribution as `<dir>/<cef version>/cef_macos_aarch64` with an `archive.json`, the layout `cef-dll-sys` reads. No Rust code changes.
-- **Opt in for now.** `CEF_CODECS_PATH` makes the bundle recipes (`bundle-shell`, `dmg`, `release`) use our build. `CEF_PATH` still defaults to the official download until our build has been proven in daily use.
+- **Default for dev builds.** The script installs to `~/.local/share/cef-codecs`, and the justfile points `CEF_PATH` there, so every shell recipe uses it. The bundle script stops if that holds no build of ours, rather than fall back to the codec-free download.
+- **Releases stay official for now.** `scripts/release-macos.sh` sets `CEF_PATH` to the official download until shipping H.264 and AAC is cleared for licensing.
 - **No third-party binaries.** We build from CEF and Chromium sources only. Built binaries are never committed.
 
 ## Consequences
@@ -36,6 +37,6 @@ Easier:
 Harder:
 
 - A build takes hours and about 150 GB of disk, and needs a recent Xcode. See `docs/cef-codecs.md`.
-- Every cef-rs bump now needs a codec build before release, or the release falls back to no codecs.
+- Every cef-rs bump now needs a codec build on each dev Mac before the shell builds again, until we host the archive.
 - Shipping FFmpeg's H.264 and AAC decoders raises patent licensing questions that the official build avoids. That needs an answer before a public release ships our build. Decoding through Apple's VideoToolbox and AudioToolbox instead is a possible follow-up.
 - We own the build's correctness. A wrong GN arg or a missed CEF patch is now our bug, not the CDN's.
