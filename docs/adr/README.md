@@ -39,3 +39,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0031](0031-code-mode-is-the-only-way-in.md) | Code mode is the only way in | Accepted |
 | [0032](0032-page-fullscreen-stays-on-its-space.md) | Page fullscreen stays on its Space | Proposed |
 | [0033](0033-agent-tabs-show-their-trail.md) | Agent tabs show their trail | Proposed |
+| [0034](0034-agent-tabs-keep-a-replay.md) | Agent tabs keep a replay | Proposed |

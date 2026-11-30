@@ -2,10 +2,11 @@
 //! point and take screenshots. See ADR 0027.
 
 use std::future::Future;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tandem_core::action::{Modifier, MouseButton};
+use tandem_core::trail::{Frame, MarkShape};
 use tandem_core::{
     ActionResult, DialogAnswer, NodeRef, OpenDialog, Screenshot, ScreenshotOptions, Snapshot,
 };
@@ -16,6 +17,8 @@ use super::capture::{self, Area, Region};
 use super::page::AgentPage;
 use super::pointer::geometry::{Point, Rect, shift};
 use super::pointer::{mouse, reply};
+use super::replay;
+use super::snapshot::refs::Located;
 use crate::embed::BrowserHandle;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::jsdialog;
@@ -172,13 +175,56 @@ impl AgentPage {
     /// A node's border box, in viewport CSS pixels.
     async fn node_box(&mut self, node_ref: &NodeRef) -> Result<Rect, EngineError> {
         let located = self.locate(node_ref).await?;
-        let devtools = self.frame_devtools(&located).await?;
+        self.box_of(&located)
+            .await?
+            .ok_or_else(|| script(format!("{node_ref} has no box on the page")))
+    }
+
+    /// A located node's border box, in viewport CSS pixels. `None` when it has none.
+    async fn box_of(&mut self, located: &Located) -> Result<Option<Rect>, EngineError> {
+        let devtools = self.frame_devtools(located).await?;
         let offset = self.frame_offset(located.session.as_deref()).await?;
         let node = json!({ "backendNodeId": located.backend });
         let model = devtools.call("DOM.getBoxModel", node).await?;
-        reply::border_quad(&model)
-            .and_then(|quad| Rect::from_quad(&shift(&quad, offset)))
-            .ok_or_else(|| script(format!("{node_ref} has no box on the page")))
+        Ok(reply::border_quad(&model).and_then(|quad| Rect::from_quad(&shift(&quad, offset))))
+    }
+
+    /// Notes the node an action acts on, so its frame can mark it.
+    pub(super) fn aimed_at(&mut self, located: &Located, shape: MarkShape) {
+        self.aimed = Some((located.clone(), shape));
+    }
+
+    /// Captures the viewport for the human's replay, marked where the last action
+    /// happened if its node is still in view. See ADR 0034.
+    pub(super) async fn replay_frame(&mut self) -> Result<Frame, EngineError> {
+        let started = Instant::now();
+        self.blocked().await?;
+        let devtools = self.devtools().await?;
+        let metrics = devtools.call("Page.getLayoutMetrics", Value::Null).await?;
+        let layout = capture::layout(&metrics).ok_or_else(|| script("the page has no layout"))?;
+        let plan = replay::plan(layout).map_err(EngineError::Refused)?;
+        let mut mark = None;
+        if let Some((located, shape)) = self.aimed.clone() {
+            // A node gone, as after a click that loaded a page, gets no mark.
+            if let Ok(Some(target)) = self.box_of(&located).await {
+                mark = replay::mark(shape, target, &plan);
+            }
+        }
+        let reply = devtools
+            .call("Page.captureScreenshot", capture::params(&plan))
+            .await?;
+        let jpeg = capture::image(&reply).map_err(EngineError::Script)?;
+        tracing::debug!(
+            ms = started.elapsed().as_millis(),
+            bytes = jpeg.len(),
+            "replay frame"
+        );
+        Ok(Frame {
+            jpeg,
+            width: plan.size.0,
+            height: plan.size.1,
+            mark,
+        })
     }
 }
 

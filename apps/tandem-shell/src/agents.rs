@@ -72,7 +72,8 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .with_trail_hook(Arc::new(|tab, step| {
                 // Each step lands in the tab's trail, for the human to read back.
                 post_to_ui(move || crate::chrome::agent_step(tab, step));
-            }));
+            }))
+            .with_frames(crate::replay::hook(), crate::replay::switch());
         let broker = Arc::new(with_recipes(broker));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)

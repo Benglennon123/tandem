@@ -277,6 +277,26 @@ What an agent did in its tab, step by step, so you never have to ask. See [ADR 0
 - The newest step sits at the bottom. Scroll to go back. Past 200 steps the oldest go, and the first line says how many.
 - Fade in and out over `fast`. Nothing moves.
 
+### The replay
+
+A short video of what an agent did in its tab: one frame per step, marked where it acted. See [ADR 0034](adr/0034-agent-tabs-keep-a-replay.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `replay-hold` | 0.8 s | How long each step shows. The last shows 1.6 s |
+| `replay-fade` | 200 ms | The cross-fade between steps. A cut with Reduce Motion |
+| `replay-width` | 1280 px | The widest the video gets |
+| `replay-band` | 56 px | The caption band under each frame, `sheet` |
+| `replay-caption` | 20 px mono | The step's trail line, in `ink`, the agent's voice |
+| `replay-mark` | 4 px accent stroke, 4 px pad | The ring for a click, or the box around a field |
+| `replay-header` | 28 pt | The card's header, "Replay" and "Close" |
+| `replay-inset` | 32 pt | Between the page sheet's edge and the card |
+
+- The control pill says "Replay" in `ink-2` between "Steps" and its action, once the tab has a frame. It is yours, so never the accent.
+- Pressing it puts the video together and plays it in a card over the page: a `sheet` with the 14 pt radius and the one shadow. "Replay" heads it in `caption` and `ink-3`, "Close" sits at its right in `caption` `ink-2`. While the video is made, the card shows the latest frame.
+- In the video, the mark is in the accent: it shows where the agent acted. The caption is the step's line from the trail, word for word.
+- Pressing the video plays it again. Fade the card in and out over `fast`. Nothing moves.
+
 ## Prompts
 
 Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?") appear as a card over the tab that asked. They never take over the window, so other tabs and the chrome stay usable.

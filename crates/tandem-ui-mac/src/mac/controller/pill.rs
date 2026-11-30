@@ -14,18 +14,26 @@ pub(super) struct PillViews {
     pub(super) message: Retained<NSTextField>,
     /// "Steps", which opens and closes the trail.
     pub(super) steps: Retained<NSTextField>,
+    /// "Replay", which plays the agent's steps as a video. Shown once there are frames.
+    pub(super) replay: Retained<NSTextField>,
     pub(super) action: Retained<NSTextField>,
     /// Where "Steps" sits across the pill, from its left edge.
     steps_span: std::cell::Cell<(f64, f64)>,
+    /// Where "Replay" sits, or nowhere while it is hidden.
+    replay_span: std::cell::Cell<(f64, f64)>,
 }
 
 impl State {
     /// The human pressed the control pill at `x`: "Steps" opens or closes the
-    /// trail. Anywhere else takes over from a working agent, or hands back.
+    /// trail, "Replay" plays the steps. Anywhere else takes over from a working
+    /// agent, or hands back.
     pub(super) fn pill_press(&mut self, x: f64) {
         let (from, to) = self.ui.pill.steps_span.get();
+        let (r_from, r_to) = self.ui.pill.replay_span.get();
         if (from..to).contains(&x) {
             self.toggle_trail();
+        } else if (r_from..r_to).contains(&x) {
+            self.open_replay();
         } else {
             self.pill_click();
         }
@@ -112,9 +120,18 @@ impl State {
         };
         let msg_w = text_width(&pill.message);
         let steps_w = text_width(&pill.steps);
+        let can_replay = self.can_replay();
+        // "Replay" and the gap after it, once there is something to play.
+        let replay_w = if can_replay {
+            text_width(&pill.replay)
+        } else {
+            0.0
+        };
+        let replay_room = if can_replay { replay_w + gap } else { 0.0 };
         let act_w = text_width(&pill.action);
         let max_w = (chrome.content.width - space::S48).max(160.0);
-        let width = (pad + dot_w + msg_w + gap + steps_w + gap + act_w + pad).min(max_w);
+        let width =
+            (pad + dot_w + msg_w + gap + steps_w + gap + replay_room + act_w + pad).min(max_w);
         let c = chrome.content;
         let frame = Rect::new(
             (c.x + (c.width - width) / 2.0).round(),
@@ -132,7 +149,8 @@ impl State {
             STATUS_DOT,
         )));
         let act_x = width - pad - act_w;
-        let steps_x = act_x - gap - steps_w;
+        let replay_x = act_x - replay_room;
+        let steps_x = replay_x - gap - steps_w;
         place_label(
             &pill.message,
             pad + dot_w,
@@ -140,11 +158,18 @@ impl State {
             PILL_HEIGHT,
         );
         place_label(&pill.steps, steps_x, steps_w, PILL_HEIGHT);
+        place_label(&pill.replay, replay_x, replay_w, PILL_HEIGHT);
+        pill.replay.setHidden(!can_replay);
         place_label(&pill.action, act_x, act_w, PILL_HEIGHT);
         // The gap either side of "Steps" is its target too.
         let half = gap / 2.0;
         pill.steps_span
             .set((steps_x - half, steps_x + steps_w + half));
+        pill.replay_span.set(if can_replay {
+            (replay_x - half, replay_x + replay_w + half)
+        } else {
+            (0.0, 0.0)
+        });
         pill.host.setHidden(false);
     }
 }
@@ -173,6 +198,9 @@ pub(super) fn build_pill(
     };
     let steps = label(mtm, "Steps", text::SMALL, Face::Ui, Color::Ink2);
     body.addSubview(&steps);
+    let replay = label(mtm, "Replay", text::SMALL, Face::Ui, Color::Ink2);
+    replay.setHidden(true);
+    body.addSubview(&replay);
     let action = label(mtm, "", action_style, Face::Ui, Color::Ink);
     body.addSubview(&action);
     root.addSubview(&host);
@@ -182,7 +210,9 @@ pub(super) fn build_pill(
         dot,
         message,
         steps,
+        replay,
         action,
         steps_span: std::cell::Cell::new((0.0, 0.0)),
+        replay_span: std::cell::Cell::new((0.0, 0.0)),
     }
 }

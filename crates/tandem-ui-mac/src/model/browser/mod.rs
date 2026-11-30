@@ -29,6 +29,7 @@ mod page;
 mod pinned;
 mod profiles;
 mod recent;
+mod replay;
 mod split;
 mod taken;
 
