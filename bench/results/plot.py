@@ -100,7 +100,7 @@ def median_by_tool(base: Path, out: Path) -> None:
         "Median cost per task, lower is cheaper",
         f"22 harder tasks, all passed by every tool. {meta['model']}, 1 run per task, build {meta['build']}.",
     )
-    footnote(fig, "Source: bench/baselines/20261129T171815Z.json. One run per task, so small gaps are within noise.")
+    footnote(fig, "Source: bench/baselines/20261129T171815Z.json. tandem before code mode was the only way in (24 tools). One run per task.")
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     fig.savefig(out / "median-cost-four-tools.png", facecolor=PAPER)
     plt.close(fig)
@@ -138,7 +138,7 @@ def per_task_ratio(base: Path, out: Path) -> None:
         "tandem's cost against the cheapest other tool, per task",
         f"Blue: tandem cheapest or even ({wins} of {len(rows)}). Clay: another tool was cheaper. Same run as the chart above.",
     )
-    footnote(fig, "Source: bench/baselines/20261129T171815Z.json. One run per task.")
+    footnote(fig, "Source: bench/baselines/20261129T171815Z.json. tandem before code mode was the only way in (24 tools). One run per task.")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(out / "per-task-vs-cheapest.png", facecolor=PAPER)
     plt.close(fig)
@@ -183,7 +183,7 @@ def full_suite_scatter(base: Path, out: Path) -> None:
         f"Below the line, tandem is cheaper: {wins} of {len(tasks)} tasks. Median \\${tm:.3f} vs \\${pm:.3f}. "
         f"Total \\${sum(ys):.2f} vs \\${sum(xs):.2f}.",
     )
-    footnote(fig, f"Source: bench/baselines/20261129T040043Z.json. {meta['model']}, 1 run per task, build {meta['build']}.")
+    footnote(fig, f"Source: bench/baselines/20261129T040043Z.json. {meta['model']}, 1 run per task, build {meta['build']}, before code mode was the only way in.")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(out / "full-suite-vs-playwright.png", facecolor=PAPER)
     plt.close(fig)

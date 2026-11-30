@@ -1,6 +1,6 @@
 # Cost per task: what the kept runs show
 
-Is tandem cheaper per task than other browser tools? On the runs we have kept, mostly no. The data is a day old and thin, so treat this page as a starting point, not a result.
+Is tandem cheaper per task than other browser tools? On the runs we have kept, mostly no. But the four-tool and full-suite runs measured tandem before code mode became the only way in ([ADR 0031](../../docs/adr/0031-code-mode-is-the-only-way-in.md)), when agents saw 24 tools. No kept run measures today's tandem on more than four tasks. Treat this page as a starting point, not a result.
 
 Every chart here is made from a results file in `bench/baselines/` by `plot.py`. Run `uv run bench/results/plot.py` to make them again.
 
@@ -38,7 +38,9 @@ Sonnet 5.5, one run each. tandem was cheaper on `ui-random-ids`, `chore-bulk` an
 ## How far to trust this
 
 - One run per task everywhere. Gaps of a few percent are within run-to-run noise.
-- The four-tool and full-suite runs are from tandem builds about 150 commits old. Around 58 of those commits changed the agent tools. The current build has not been measured on these tasks.
+- The four-tool and full-suite runs are from tandem builds about 150 commits old, before code mode was the only way in. Their tandem had 24 tools. Around 58 of the commits since changed the agent tools. The current build has not been measured on these tasks.
+- Code mode cut tokens far more than cost. ADR 0031 measured 57% fewer median tokens but a 12% lower median cost, because the tokens it removed were tool definitions, which after the first turn are cheap cache reads.
+- In the gap check, about three quarters of each run's cost, for tandem and browser-use alike, is cache writes: everything new entering the context, which is tool results and the model's own scripts. Cutting what tools return and how much the model writes is what moves cost.
 - Opus and Sonnet runs never compare with each other.
 - The tasks were written by the tandem team, and tandem's tools were tuned on some of them. Only the holdout tier is clean of that, and it has no recorded run yet.
 - No hard-tier or holdout baseline exists yet. Those tiers are the ones built to tell the tools apart.
