@@ -46,6 +46,8 @@ pub struct PromptSpec {
     pub accept: String,
     /// The button that declines, if there is a choice.
     pub decline: Option<String>,
+    /// A third, quieter way to accept, between the two, such as "Allow on this site".
+    pub also: Option<String>,
     /// Blocks the page with a scrim until answered.
     pub modal: bool,
     /// Takes keyboard focus when shown, so Return and Escape answer it. A notice
@@ -64,8 +66,27 @@ pub struct PromptField {
     pub secret: bool,
 }
 
-/// Called once with whether the human accepted, and each field's text in order.
-pub type OnAnswer = Box<dyn FnOnce(bool, Vec<String>)>;
+/// Which button the human chose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    /// The accept button, or Return.
+    Accept,
+    /// The [`PromptSpec::also`] button.
+    Also,
+    /// The decline button, or Escape.
+    Decline,
+}
+
+impl Choice {
+    /// True for the accept button.
+    #[must_use]
+    pub fn accepted(self) -> bool {
+        self == Self::Accept
+    }
+}
+
+/// Called once with the human's choice, and each field's text in order.
+pub type OnAnswer = Box<dyn FnOnce(Choice, Vec<String>)>;
 
 /// Height of a button and of the input field.
 const CONTROL_HEIGHT: f64 = 28.0;
@@ -83,7 +104,7 @@ const KEY_ENTER: u16 = 76;
 
 struct Button {
     view: Retained<NSView>,
-    accept: bool,
+    choice: Choice,
 }
 
 /// Instance variables of [`PromptView`].
@@ -95,7 +116,7 @@ pub(crate) struct PromptIvars {
     buttons: RefCell<Vec<Button>>,
     field_boxes: RefCell<Vec<Retained<NSView>>>,
     fields: RefCell<Vec<Retained<NSTextField>>>,
-    pressed: Cell<Option<bool>>,
+    pressed: Cell<Option<Choice>>,
     on_answer: RefCell<Option<OnAnswer>>,
 }
 
@@ -164,15 +185,15 @@ define_class!(
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
             let pressed = self.ivars().pressed.take();
-            if let Some(accept) = pressed.filter(|p| self.button_at(event) == Some(*p)) {
-                self.answer(accept);
+            if let Some(choice) = pressed.filter(|p| self.button_at(event) == Some(*p)) {
+                self.answer(choice);
             }
         }
 
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             match event.keyCode() {
-                KEY_RETURN | KEY_ENTER => self.answer(true),
+                KEY_RETURN | KEY_ENTER => self.answer(Choice::Accept),
                 KEY_ESCAPE => self.escape(),
                 // SAFETY: passes other keys on to NSView's own keyDown:.
                 _ => unsafe { msg_send![super(self), keyDown: event] },
@@ -188,7 +209,7 @@ define_class!(
         /// Return from inside the text field.
         #[unsafe(method(submit:))]
         fn submit(&self, _sender: Option<&AnyObject>) {
-            self.answer(true);
+            self.answer(Choice::Accept);
         }
     }
 
@@ -203,17 +224,21 @@ fn contains(rect: NSRect, p: NSPoint) -> bool {
 }
 
 impl PromptView {
-    fn button_at(&self, event: &NSEvent) -> Option<bool> {
+    fn button_at(&self, event: &NSEvent) -> Option<Choice> {
         let point = self.convertPoint_fromView(event.locationInWindow(), None);
         self.ivars().buttons.borrow().iter().find_map(|b| {
             let frame = b.view.convertRect_toView(b.view.bounds(), Some(self));
-            contains(frame, point).then_some(b.accept)
+            contains(frame, point).then_some(b.choice)
         })
     }
 
     fn escape(&self) {
         // An alert has nothing to decline. Escape closes it, as OK would.
-        self.answer(!self.ivars().has_decline);
+        self.answer(if self.ivars().has_decline {
+            Choice::Decline
+        } else {
+            Choice::Accept
+        });
     }
 
     /// Paints what `Surface` cannot: the scrim and the buttons. Runs again whenever
@@ -229,7 +254,7 @@ impl PromptView {
         }
         for button in self.ivars().buttons.borrow().iter() {
             if let Some(layer) = button.view.layer() {
-                let fill = if button.accept {
+                let fill = if button.choice.accepted() {
                     Color::Ink
                 } else {
                     Color::Wash
@@ -244,7 +269,7 @@ impl PromptView {
         }
     }
 
-    fn answer(&self, accept: bool) {
+    fn answer(&self, choice: Choice) {
         let Some(on_answer) = self.ivars().on_answer.take() else {
             return;
         };
@@ -261,7 +286,7 @@ impl PromptView {
         if let Some(window) = window {
             window.makeFirstResponder(Some(&self.ivars().over));
         }
-        on_answer(accept, text);
+        on_answer(choice, text);
     }
 }
 

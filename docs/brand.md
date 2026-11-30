@@ -329,6 +329,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
+- An approval card asks before an agent does what cannot be undone: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037.
 - Fade in with `fast`. Nothing moves.
 
 ## Glance

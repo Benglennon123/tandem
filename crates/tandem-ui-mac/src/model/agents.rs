@@ -59,7 +59,9 @@ impl GroupState {
         let mut state = Self::Yours;
         for control in controls {
             match control {
-                Control::AwaitingHuman { .. } => return Self::NeedsYou,
+                Control::AwaitingHuman { .. } | Control::AwaitingApproval { .. } => {
+                    return Self::NeedsYou;
+                }
                 Control::Agent => state = Self::Working,
                 Control::Human => {}
             }
@@ -83,8 +85,9 @@ impl GroupState {
 #[must_use]
 pub fn status_line(name: &str, control: &Control) -> String {
     let state = match control {
-        Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim(),
-        _ => GroupState::of([control]).label(),
+        Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim().to_owned(),
+        Control::AwaitingApproval { ask } => ask.status(),
+        _ => GroupState::of([control]).label().to_owned(),
     };
     format!("{name} · {state}")
 }

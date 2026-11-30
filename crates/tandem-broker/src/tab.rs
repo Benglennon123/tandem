@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 use tandem_core::action::Download;
-use tandem_core::{AgentId, Control, TabId};
+use tandem_core::{AgentId, Control, NodeRef, OpenDialog, TabId};
 use url::Url;
 
 use crate::BrokerError;
@@ -34,6 +34,14 @@ pub(crate) struct TabEntry {
     pub(crate) refs: crate::trail::Refs,
     /// The last page the trail reported, fragment aside.
     pub(crate) trail_page: Option<Url>,
+    /// The field the agent last clicked or typed in, where Enter lands.
+    pub(crate) focused: Option<NodeRef>,
+    /// The JavaScript dialog the last action left open.
+    pub(crate) dialog: Option<OpenDialog>,
+    /// What waits for the human's approval, while the tab is `AwaitingApproval`.
+    pub(crate) held: Option<crate::guard::Held>,
+    /// What the human chose about the last approval, for the agent's next result.
+    pub(crate) outcome: Option<String>,
 }
 
 impl TabEntry {
@@ -51,6 +59,10 @@ impl TabEntry {
             taken: false,
             refs: crate::trail::Refs::default(),
             trail_page: None,
+            focused: None,
+            dialog: None,
+            held: None,
+            outcome: None,
         }
     }
 
@@ -81,6 +93,7 @@ impl TabEntry {
             url: self.url.clone(),
             opener: self.opener,
             taken: self.taken,
+            note: self.outcome.clone(),
         }
     }
 }
@@ -102,4 +115,7 @@ pub struct TabInfo {
     /// The tab is the human's, taken with `take_tab`. `release_tab` gives it back.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub taken: bool,
+    /// What the human chose about the last approval, until the next action.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }

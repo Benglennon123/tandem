@@ -5,6 +5,7 @@
 //! state. No I/O, no async, no engine code.
 
 pub mod action;
+pub mod approval;
 pub mod control;
 pub mod dialog;
 pub mod evaluate;
@@ -20,6 +21,7 @@ pub mod trail;
 pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};
+pub use approval::{Answer, Ask, AskKind};
 pub use control::{Control, HumanTab};
 pub use dialog::{DialogAnswer, DialogKind, OpenDialog};
 pub use evaluate::{Evaluate, Script};

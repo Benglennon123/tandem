@@ -113,6 +113,23 @@ async fn page_scripts_run_with_their_arguments() {
     let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
     let script = json!({ "function": "(n) => n + 1" });
     let args = [tab.clone(), script, json!([41])];
+    // The human allows scripts on the site the first time.
+    let ask = dispatch(&broker, agent, "evaluate", &args)
+        .await
+        .unwrap_err();
+    assert!(ask.contains("waits for the human to approve"), "{ask}");
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert_eq!(tabs[0]["control"]["state"], "awaiting_approval", "{tabs}");
+    let id: tandem_core::TabId = serde_json::from_value(tab.clone()).unwrap();
+    broker
+        .answer(id, tandem_core::Answer::Always)
+        .await
+        .unwrap();
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert!(
+        tabs[0]["note"].as_str().unwrap().contains("allowed"),
+        "{tabs}"
+    );
     let answer = dispatch(&broker, agent, "evaluate", &args).await.unwrap();
     assert_eq!(answer["ran"], "((n) => n + 1)(...[41])", "{answer}");
     let bad = [tab.clone(), json!({ "expression": "1" }), json!([2])];
