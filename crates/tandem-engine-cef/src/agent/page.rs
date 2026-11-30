@@ -430,7 +430,15 @@ impl Page for AgentPage {
 
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
         if let Some(snapshot) = self.dialog_snapshot().await? {
-            return Ok(snapshot);
+            // Nothing can be clicked while a dialog holds the page.
+            return Ok(if options.at.is_some() {
+                Snapshot::default()
+            } else {
+                snapshot
+            });
+        }
+        if let Some((x, y)) = options.at {
+            return self.under_point(x, y).await;
         }
         self.take_snapshot(&options).await
     }

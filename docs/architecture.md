@@ -50,7 +50,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. Its `agent_tabs` backend opens agent tabs in the chrome. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
 | `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers on the same pages, on fresh profiles. `just mem-quick` compares tandem with variants of itself on local fixture pages. |
-| `apps/tandem-agentbench` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [benchmarks](benchmarks.md). Not shipped. |
+| `bench/runner` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [the methodology](../bench/docs/methodology.md). Not shipped. |
 
 ## Dependency rules
 
@@ -111,14 +111,11 @@ Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or
 
 `tandem.evaluate(tab, fn, ...args)` runs a function, or a string expression, in the tab's main frame, through `Runtime.evaluate` in the page's own world (`agent/evaluate.rs` in the engine). It returns JSON, at most 256 KB, within 10 s. It fails while a dialog is open. Recipes cannot use it: a replay refuses it, and a run that used it cannot be saved.
 
-**To do: guard rails.** It has none yet, and needs them before release. It works on every tab an agent holds, the human's taken tabs included, and agent tabs share the human's logins. A script, or a prompt injection that writes one, can read tokens and readable cookies and send them out. Checking the script's text for `fetch` or `document.cookie` is not a guard, since it is easy to get around. The plan:
+The human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
 
-- Ask the human per site the first time, as for camera or location: allow once, always or never, kept in settings.
-- Refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them.
-- Keep the script's source in the action log, which now records only `evaluate`.
-- Show in the tab, as agent activity, that a script ran.
+### Approvals
 
-Write an ADR with the guard rails. Until then, this section is the record.
+An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the shell draws a card over the page (`apps/tandem-shell/src/approvals.rs`). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=off` turns it off for test runs. See [ADR 0037](adr/0037-agents-ask-before-what-cannot-be-undone.md).
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 
@@ -316,7 +313,7 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 
 `click`, `hover`, `drag` and `scroll` live in `tandem-engine-cef/src/agent/pointer/`. The parts that decide what to send are pure and tested without CEF. `act.rs` sends it.
 
-- Aiming: scroll the node into view, take the centre of its largest box in the viewport (`DOM.getContentQuads`, or the box model), and hit-test that point (`DOM.getNodeForLocation`). The node under the point must be the target, inside it, its label, or a node with the target's role and name, which a virtual list or a re-render draws in its place. Anything else fails with `Obscured`, naming the nearest dialog or landmark above it, or the page's open dialog when the node on top is a bare backdrop. The error gives the cover's ref and up to six controls inside it, such as a cookie banner's buttons, so the agent can close it without a snapshot first.
+- Aiming: scroll the node into view, take the centre of its largest box in the viewport (`DOM.getContentQuads`, or the box model), and hit-test that point with `elementFromPoint` in the page, going down through shadow roots. A closed root is reached from the target's own side, since its host hides it from the page. The node under the point must be the target, inside it, its label, or a node with the target's role and name, which a virtual list or a re-render draws in its place. Anything else fails with `Obscured`, naming the nearest dialog or landmark above it, or the page's open dialog when the node on top is a bare backdrop. The error gives the cover's ref and up to six controls inside it, such as a cookie banner's buttons, so the agent can close it without a snapshot first.
 - Input is trusted mouse events (`Input.dispatchMouseEvent`). It goes straight to the renderer, so it never takes focus and the takeover monitor never sees it.
 - `drag` turns on `Input.setInterceptDrags`, presses over the source and moves towards the target. If the page starts an HTML5 drag, the drop is `Input.dispatchDragEvent` with the intercepted data. If not, the moves go on and the button comes up over the target, for pages that drag with pointer events.
 - `scroll` turns the wheel one view at a time over the node or the page, and reads the box again after each turn, so pages that load more see it. If the wheel moves nothing, as over a fixed banner, it sets the box's `scrollTop`. The result's `note` says where it ended, such as `scrolled to 40%`.
@@ -340,7 +337,9 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 `snapshot` reads Chromium's own accessibility tree, `Accessibility.getFullAXTree` for each frame, with each frame inlined under its `iframe`. Shadow DOM is already flat in that tree. The parser in `tandem-engine-cef/src/agent/snapshot/` is pure, and tested on trees captured from the benchmark's fixture pages in `tests/fixtures/ax/`.
 
 - A cross-site frame runs in its own process, which the page's DevTools session cannot see into. The first read turns on `Target.setAutoAttach` with flat sessions, so each such frame attaches as a child session on the same connection (`tandem-engine-cef/src/targets.rs`). Its tree is read through that session, and its `iframe` element is found in its parent's. Refs look the same, `f<frame>e<id>`, and know their frame's session.
-- Actions on a node in such a frame call DOM and Runtime methods in its session. Input always goes to the page, which routes it to the frame under the pointer or with focus. The frame's quads are moved by where its viewport sits in the page, which is the content box of each `iframe` around it (`agent/frames.rs`).
+- Actions on a node in such a frame call DOM and Runtime methods in its session. Mouse events for the node go to its session too, at its point in the frame's own viewport. Sent to the page, Chromium routes them by a hit test of drawn frames, which lags in an agent's tab, and a press could land on the page and its release in the frame. Key, text and drag input goes to the page, which routes it to the frame with focus or under the pointer. The frame's quads are moved by where its viewport sits in the page, which is the content box of each `iframe` around it (`agent/frames.rs`), to check what is on top and to mark the trail.
+- An `iframe` with `role="presentation"` or `"none"` is an `IframePresentational` in the tree, as on Apple's account pages. It holds its frame like any `iframe`.
+- A frame that moves to its own process mid-load stops loading in its own session, which the page's never hears. The page's session sends `Page.frameDetached` with reason `swap` for it, and the settle and the requests in flight drop the frame and its requests then. Without that, each load of such a page waited the whole 10 s load cap.
 - `draggable` elements get a ref and a `draggable` state, named by their text, so a drag has a source. The tree often ignores them. An unnamed focusable wrapper is named by its text.
 - Every node but text gets a ref: `e<backendDOMNodeId>`, or `f<frame>e<id>` inside a frame. A ref stays good for its node's life. A gone node fails with `StaleRef`, unless exactly one node now has its role and name.
 - `aria-hidden`, `inert` and unrendered subtrees, hidden inputs among them, are left out. Unnamed wrappers give their children to their parent. A row of plain cells reads as one line, `row "Nordics | 300 | 350"`.

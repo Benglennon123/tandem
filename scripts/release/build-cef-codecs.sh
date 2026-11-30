@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+# Builds CEF from source with proprietary codecs (H.264, AAC), for tandem's visible tabs.
+#
+#   scripts/release/build-cef-codecs.sh [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
+#
+# The official CEF download has no proprietary codecs, so Twitch, X, Vimeo and plain
+# .mp4 files fail. This builds the same CEF release that cef-rs pins, with
+# proprietary_codecs=true ffmpeg_branding=Chrome, and installs it where cef-dll-sys
+# can use it. See docs/cef-codecs.md.
+#
+# Phases, each safe to re-run:
+#   sync     depot_tools, Chromium and CEF at the pinned commit, CEF patches applied
+#   gen      gn gen of out/Release_GN_arm64 with our GN_DEFINES
+#   build    autoninja of cefclient, which builds the framework and helpers
+#   distrib  the minimal distribution archive, and its SHA-256
+#   install  the archive laid out as <install dir>/<cef version>/cef_macos_aarch64
+#
+# The install dir is ~/.local/share/cef-codecs, or CEF_CODECS_INSTALL. It is the
+# justfile's default CEF_PATH, so every dev build uses it. It holds only the 340 MB
+# distribution, so builds work with the work disk unplugged.
+#
+# Everything big goes under the work dir: sources, build output, depot_tools and its
+# caches, logs. Default /Volumes/External-ssd/cef-build, or CEF_BUILD_DIR.
+# Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
+set -euo pipefail
+
+# The CEF release cef-rs pins (cef-dll-sys 156.7.0+156.0.31). Bump all three together.
+cef_version="${CEF_CODECS_VERSION:-156.0.31}"
+cef_branch="${CEF_CODECS_BRANCH:-8078}"
+cef_commit="${CEF_CODECS_COMMIT:-e603d97dd5cb8b0e37d8f1daa2bc5c7eab1aa7a5}"
+
+work="${CEF_BUILD_DIR:-/Volumes/External-ssd/cef-build}"
+# 8 of 12 cores keeps a 24 GB Mac out of swap and leaves room for the human.
+jobs="${CEF_BUILD_JOBS:-8}"
+from=sync
+only=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --work) work="$2"; shift 2 ;;
+    --jobs) jobs="$2"; shift 2 ;;
+    --from) from="$2"; shift 2 ;;
+    --only) only="$2"; shift 2 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+phases=(sync gen build distrib install)
+if [[ -n "$only" ]]; then
+  from="$only"
+fi
+if [[ ! " ${phases[*]} " == *" $from "* ]]; then
+  echo "unknown phase: $from (one of ${phases[*]})" >&2
+  exit 2
+fi
+
+# Release build, arm64 only. Official for the optimizations Chrome ships with (LTO,
+# PGO). No symbols and no dSYMs, to save hours and tens of GB. Warnings stay
+# warnings, since this Xcode is newer than the one Chromium tests with.
+# Chromium sizes the link pool from RAM itself, and refuses concurrent_links with ThinLTO.
+gn_defines="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome"
+gn_defines+=" symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 enable_dsyms=false"
+gn_defines+=" treat_warnings_as_errors=false"
+gn_defines+="${CEF_CODECS_EXTRA_GN_DEFINES:+ $CEF_CODECS_EXTRA_GN_DEFINES}"
+out_config=Release_GN_arm64
+
+download_dir="$work/chromium_git"
+depot_tools="$work/depot_tools"
+src="$download_dir/chromium/src"
+logs="$work/logs"
+artifacts="$work/distrib"
+install_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
+tools="$work/tools"
+
+log() {
+  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+die() {
+  log "error: $*" >&2
+  exit 1
+}
+
+# Runs one phase if it is in range. Writes a stamp when it succeeds, for reports.
+run_phase() {
+  local name="$1"
+  local i started=0
+  for i in "${phases[@]}"; do
+    [[ "$i" == "$from" ]] && started=1
+    if [[ "$i" == "$name" ]]; then
+      break
+    fi
+  done
+  if [[ "$started" == 0 ]] || { [[ -n "$only" ]] && [[ "$only" != "$name" ]]; }; then
+    return 0
+  fi
+  log "phase $name: start"
+  local t0=$SECONDS
+  "phase_$name"
+  log "phase $name: done in $(( (SECONDS - t0) / 60 )) min"
+  date '+%Y-%m-%dT%H:%M:%S' > "$work/.done-$name"
+}
+
+check_host() {
+  [[ "$(uname -s)" == Darwin ]] || die "builds the macOS distribution, so it needs a Mac"
+  [[ "$(uname -m)" == arm64 ]] || die "builds arm64 on an arm64 Mac"
+  command -v python3 >/dev/null || die "needs python3"
+  command -v git >/dev/null || die "needs git"
+  command -v xcodebuild >/dev/null || die "needs Xcode, not just the command line tools"
+  # CEF branch 8078 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
+  local xcode sdk
+  xcode="$(xcodebuild -version | awk 'NR==1 {print $2}')"
+  sdk="$(xcrun --sdk macosx --show-sdk-version)"
+  log "Xcode $xcode, macOS SDK $sdk"
+  if [[ "${xcode%%.*}" -lt 27 ]]; then
+    die "CEF $cef_branch needs Xcode 27.0 or newer, found $xcode"
+  fi
+  mkdir -p "$work" "$logs" "$tools"
+  local free_gb
+  free_gb="$(df -g "$work" | awk 'NR==2 {print $4}')"
+  log "work dir $work, ${free_gb} GB free"
+  if [[ ! -d "$src/out/$out_config" ]] && [[ "$free_gb" -lt 150 ]]; then
+    die "a first build needs about 150 GB free in $work"
+  fi
+  # Siso checks each output's mtime against the sub-second time it logged. HFS+ keeps
+  # whole seconds, so every output looks stale and each run rebuilds everything.
+  local mount fs
+  mount="$(df "$work" | awk 'NR==2 {print $NF}')"
+  fs="$(diskutil info "$mount" 2>/dev/null | awk -F': *' '/Type \(Bundle\)/ {print $2}')"
+  if [[ -n "$fs" ]] && [[ "$fs" != apfs ]]; then
+    log "warning: $work is $fs, not APFS. Re-runs rebuild everything. See docs/cef-codecs.md."
+  fi
+}
+
+# Keeps depot_tools, vpython, CIPD and git caches on the work disk, off the home disk.
+setup_env() {
+  export PATH="$depot_tools:$PATH"
+  export DEPOT_TOOLS_UPDATE=0
+  export DEPOT_TOOLS_METRICS=0
+  export XDG_CACHE_HOME="$work/cache"
+  export VPYTHON_VIRTUALENV_ROOT="$work/cache/vpython-root"
+  export CIPD_CACHE_DIR="$work/cache/cipd"
+  export GIT_CACHE_PATH="$work/cache/git"
+  export PYTHONPYCACHEPREFIX="$work/cache/pycache"
+  # Siso writes its logs, about 1 GB a build, to TMPDIR.
+  export TMPDIR="$work/tmp"
+  mkdir -p "$TMPDIR"
+  export GN_DEFINES="$gn_defines"
+  export GN_OUT_CONFIGS="$out_config"
+  export CEF_ARCHIVE_FORMAT=tar.bz2
+  mkdir -p "$XDG_CACHE_HOME" "$CIPD_CACHE_DIR" "$GIT_CACHE_PATH" "$PYTHONPYCACHEPREFIX"
+}
+
+# CEF's automate-git.py at the pinned commit. It reads the Chromium tag and the
+# depot_tools commit from CEF's CHROMIUM_BUILD_COMPATIBILITY.txt.
+fetch_automate() {
+  local url="https://raw.githubusercontent.com/chromiumembedded/cef/$cef_commit/tools/automate/automate-git.py"
+  if [[ ! -s "$tools/automate-git-$cef_commit.py" ]]; then
+    curl -fsSL "$url" -o "$tools/automate-git-$cef_commit.py.part"
+    mv "$tools/automate-git-$cef_commit.py.part" "$tools/automate-git-$cef_commit.py"
+  fi
+}
+
+phase_sync() {
+  fetch_automate
+  # --no-build and --no-distrib: this phase only syncs and patches. The later phases
+  # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
+  # Re-runs fetch only what changed. A new CEF commit on the same branch is a small
+  # update, and a new Chromium tag a bigger one.
+  python3 "$tools/automate-git-$cef_commit.py" \
+    --download-dir="$download_dir" \
+    --depot-tools-dir="$depot_tools" \
+    --branch="$cef_branch" \
+    --checkout="$cef_commit" \
+    --no-chromium-history \
+    --with-pgo-profiles \
+    --arm64-build \
+    --no-debug-build \
+    --no-build \
+    --no-distrib \
+    2>&1 | tee "$logs/sync.log"
+  [[ -d "$src/cef" ]] || die "sync left no $src/cef"
+  local head
+  head="$(git -C "$src/cef" rev-parse HEAD)"
+  [[ "$head" == "$cef_commit" ]] || die "CEF is at $head, expected $cef_commit"
+}
+
+# DEPOT_TOOLS_UPDATE=0 also skips depot_tools' own Python setup, which gn and
+# autoninja need. Run it once by hand.
+bootstrap_depot_tools() {
+  if [[ ! -f "$depot_tools/python3_bin_reldir.txt" ]]; then
+    log "bootstrapping depot_tools"
+    "$depot_tools/ensure_bootstrap"
+  fi
+}
+
+phase_gen() {
+  [[ -d "$src/cef" ]] || die "no checkout at $src. Run the sync phase first."
+  bootstrap_depot_tools
+  # gclient_hook.py translates CEF's API, applies CEF's patches (skipping ones already
+  # applied) and runs gn gen for each config in GN_OUT_CONFIGS.
+  (cd "$src/cef" && python3 tools/gclient_hook.py) 2>&1 | tee "$logs/gen.log"
+  [[ -f "$src/out/$out_config/args.gn" ]] || die "gn gen wrote no $out_config/args.gn"
+  log "args.gn:"
+  sed 's/^/  /' "$src/out/$out_config/args.gn"
+}
+
+phase_build() {
+  [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
+  bootstrap_depot_tools
+  # cefclient pulls in the framework and every helper. On macOS make_distrib.py
+  # copies the framework out of cefclient.app, so cefsimple is not enough.
+  # autoninja hands -j to siso or ninja.
+  (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" cefclient) 2>&1 \
+    | tee "$logs/build.log"
+}
+
+framework_dir() {
+  printf '%s' "$src/out/$out_config/Chromium Embedded Framework.framework"
+}
+
+phase_distrib() {
+  [[ -d "$(framework_dir)" ]] || die "no built framework. Run the build phase first."
+  [[ -d "$src/out/$out_config/cefclient.app" ]] || die "no cefclient.app. Run the build phase first."
+  rm -rf "$artifacts"
+  mkdir -p "$artifacts"
+  (cd "$src/cef/tools" && python3 make_distrib.py \
+    --output-dir="$artifacts" \
+    --ninja-build \
+    --arm64-build \
+    --minimal \
+    --allow-partial \
+    --no-sandbox \
+    --no-symbols \
+    --no-docs) 2>&1 | tee "$logs/distrib.log"
+  local archive
+  archive="$(find "$artifacts" -maxdepth 1 -name 'cef_binary_*_macosarm64_minimal.tar.bz2' | head -n 1)"
+  [[ -n "$archive" ]] || die "make_distrib wrote no minimal archive in $artifacts"
+  local sha256
+  sha256="$(shasum -a 256 "$archive" | awk '{print $1}')"
+  printf '%s  %s\n' "$sha256" "$(basename "$archive")" > "$archive.sha256"
+  log "archive $archive"
+  log "sha256 $sha256"
+}
+
+# Lays the archive out the way cef-dll-sys finds it:
+# $CEF_PATH/<cef version>/cef_macos_aarch64, with an archive.json naming the archive.
+phase_install() {
+  local archive
+  archive="$(find "$artifacts" -maxdepth 1 -name 'cef_binary_*_macosarm64_minimal.tar.bz2' | head -n 1)"
+  [[ -n "$archive" ]] || die "no archive in $artifacts. Run the distrib phase first."
+  local name base
+  name="$(basename "$archive")"
+  base="${name%.tar.bz2}"
+  # download-cef reads the version from archive.json and needs it <= the pinned one.
+  local built="${name#cef_binary_}"
+  built="${built%%+*}"
+  [[ "$built" == "$cef_version" ]] || die "built CEF $built, expected $cef_version"
+
+  local versioned="$install_root/$cef_version"
+  local dest="$versioned/cef_macos_aarch64"
+  local staging="$versioned/.staging"
+  rm -rf "$staging"
+  mkdir -p "$staging"
+  tar -xjf "$archive" -C "$staging"
+  [[ -d "$staging/$base" ]] || die "archive did not hold $base/"
+  local need
+  for need in "Release/Chromium Embedded Framework.framework" cmake include libcef_dll CMakeLists.txt; do
+    [[ -e "$staging/$base/$need" ]] || die "archive is missing $need"
+  done
+
+  # cef-dll-sys wants the framework at the top, as download-cef lays it out.
+  local tree="$staging/tree"
+  mkdir -p "$tree"
+  mv "$staging/$base/Release/Chromium Embedded Framework.framework" "$tree/"
+  local entry
+  for entry in cmake include libcef_dll CMakeLists.txt CREDITS.html; do
+    if [[ -e "$staging/$base/$entry" ]]; then
+      mv "$staging/$base/$entry" "$tree/"
+    fi
+  done
+  local sha1
+  sha1="$(shasum -a 1 "$archive" | awk '{print $1}')"
+  cat > "$tree/archive.json" <<JSON
+{
+  "type": "minimal",
+  "name": "$name",
+  "sha1": "$sha1"
+}
+JSON
+  # The bundle script checks for this, so the official download, which cef-dll-sys
+  # fetches into an empty CEF_PATH, is never taken for ours.
+  printf 'CEF %s built with %s\n' "$cef_version" "$gn_defines" > "$tree/tandem-codecs.txt"
+  rm -rf "$dest"
+  mv "$tree" "$dest"
+  rm -rf "$staging"
+
+  local plist="$dest/Chromium Embedded Framework.framework/Resources/Info.plist"
+  log "installed $dest"
+  log "framework version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null || echo unknown)"
+  log "dev builds use it through the justfile's CEF_PATH. Run just bundle-shell."
+}
+
+check_host
+setup_env
+log "CEF $cef_version, branch $cef_branch, commit ${cef_commit:0:7}, $jobs jobs"
+log "GN_DEFINES=$GN_DEFINES"
+for phase in "${phases[@]}"; do
+  run_phase "$phase"
+done
+log "all done"

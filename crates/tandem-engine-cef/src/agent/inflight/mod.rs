@@ -34,10 +34,11 @@ pub(crate) enum Network {
     Unknown,
 }
 
-/// The page's requests in flight, by DevTools `requestId`.
+/// The page's requests in flight, by DevTools `requestId`, with when each started and
+/// the frame that sent it.
 #[derive(Debug, Clone)]
 pub(crate) struct Inflight {
-    requests: HashMap<String, Instant>,
+    requests: HashMap<String, (Instant, String)>,
     /// When a request last started or ended.
     last_activity: Instant,
     /// Until then the count may be missing requests, after events were lost.
@@ -70,11 +71,26 @@ impl Inflight {
             .get("requestId")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let frame = params
+            .get("frameId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         match method {
             "Network.requestWillBeSent" => {
                 // A redirect sends this again with the same ID and keeps its start.
-                self.requests.entry(id.to_owned()).or_insert(now);
+                self.requests
+                    .entry(id.to_owned())
+                    .or_insert_with(|| (now, frame.to_owned()));
                 self.last_activity = now;
+            }
+            // A frame gone from the page, or moved to its own process, which ends its
+            // requests in its own session. Either way they are not the page's now.
+            "Page.frameDetached" => {
+                let before = self.requests.len();
+                self.requests.retain(|_, (_, f)| f != frame);
+                if self.requests.len() != before {
+                    self.last_activity = now;
+                }
             }
             "Network.loadingFinished" | "Network.loadingFailed"
                 if self.requests.remove(id).is_some() =>
@@ -97,7 +113,7 @@ impl Inflight {
         let loading = self
             .requests
             .values()
-            .filter(|&&start| now.saturating_duration_since(start) < LONG_LIVED)
+            .filter(|(start, _)| now.saturating_duration_since(*start) < LONG_LIVED)
             .count();
         if loading > 0 {
             return Network::Busy(loading);
@@ -181,6 +197,19 @@ mod tests {
         // An end it never saw the start of changes nothing.
         done(&mut i, "9", t + ms(1300));
         assert_eq!(i.state(t + ms(1400)), Network::Quiet(ms(1200)));
+    }
+
+    #[test]
+    fn a_frame_that_moves_to_its_own_process_takes_its_requests() {
+        let t0 = Instant::now();
+        let mut i = Inflight::from_load(t0);
+        let sent_by = |id: &str, frame: &str| json!({ "requestId": id, "frameId": frame });
+        i.feed("Network.requestWillBeSent", &sent_by("doc", "F"), t0);
+        i.feed("Network.requestWillBeSent", &sent_by("img", "main"), t0);
+        assert_eq!(i.state(t0 + ms(10)), Network::Busy(2));
+        let swap = json!({ "frameId": "F", "reason": "swap" });
+        i.feed("Page.frameDetached", &swap, t0 + ms(20));
+        assert_eq!(i.state(t0 + ms(30)), Network::Busy(1));
     }
 
     #[test]

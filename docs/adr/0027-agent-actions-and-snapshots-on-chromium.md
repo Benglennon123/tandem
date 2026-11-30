@@ -7,7 +7,7 @@ Builds on [0026](0026-chromium-only.md). Its tools are now calls of code mode's 
 
 ## Context
 
-Every agent tab now runs in CEF, but CEF's `Page` returns `Unsupported` for `accessibility_tree`, `click` and `type_text`. Agents also lack tools for hover, drag, scrolling, keys, selects, uploads, history, waiting, downloads and closing tabs. On the [agent benchmark](../benchmarks.md) tandem scores about zero, while Playwright MCP passes most tasks.
+Every agent tab now runs in CEF, but CEF's `Page` returns `Unsupported` for `accessibility_tree`, `click` and `type_text`. Agents also lack tools for hover, drag, scrolling, keys, selects, uploads, history, waiting, downloads and closing tabs. On the [agent benchmark](../../bench/docs/methodology.md) tandem scores about zero, while Playwright MCP passes most tasks.
 
 Each new kind of input could be its own `Page` method and its own result type. That grows the engine trait with every tool and lets each tool report back in its own shape.
 
@@ -53,7 +53,7 @@ There is no call that runs page JavaScript. The agent's script runs in a sandbox
 
 - Compact text by default, one line per node, like Playwright's YAML. Code mode gets JSON.
 - A line has the role, the name, the ref, the states and `value=`, plus `url=` on links. States are checked, expanded, selected, pressed, disabled, required, invalid with its message, focused, level, a slider's min, max and now, and scrollable with a percentage.
-- Built from Chromium's own accessibility tree, one tree per frame, with frames and open shadow roots inlined. A cross-site frame in its own process is read through its own DevTools session, attached with `Target.setAutoAttach`, so it reads and acts like any other frame. Hidden inputs, `inert` and `aria-hidden` subtrees are left out.
+- Built from Chromium's own accessibility tree, one tree per frame, with frames and open shadow roots inlined. A cross-site frame in its own process is read through its own DevTools session, attached with `Target.setAutoAttach`, so it reads and acts like any other frame. Mouse events for a node in it go to that session, in the frame's own viewport. Routed through the page, Chromium's hit test of drawn frames lags in an agent's tab, and a press could land on the page and its release in the frame. Key, text and drag input still goes to the page, which gives it to the focused frame. Hidden inputs, `inert` and `aria-hidden` subtrees are left out.
 - Refs are opaque strings, such as `e123`, or `f2e45` inside a frame. Each is tied to one node for its lifetime through `backendDOMNodeId`, never built from DOM IDs.
 - A ref to a node that is gone fails with `StaleRef`. If exactly one node now has the same role and name, the broker points the ref there and says so.
 - `interactive` mode keeps only what an agent can act on, plus the headings and text that name it. Long lists collapse ("… 4,980 more rows"). `query` filters by text. `max_bytes`, 24 KB by default, caps the output and ends it with a truncation marker.

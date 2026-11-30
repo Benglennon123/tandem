@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The main app's Info.plist. scripts/bundle-shell-macos.sh copies it into the bundle
+<!-- The main app's Info.plist. scripts/release/bundle-shell-macos.sh copies it into the bundle
      and fills in each at-sign placeholder. The helpers get a plain plist of their own from the script.
      tests/bundle_plist.rs checks the privacy usage strings below. -->
 <plist version="1.0">

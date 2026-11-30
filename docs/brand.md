@@ -45,7 +45,7 @@ The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it i
 
 A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar, on a `wash` tile. The bar is the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
 
-The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/dmg/background.swift` draws it.
+The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/release/dmg/background.swift` draws it.
 
 ## Color
 
@@ -329,6 +329,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
+- An approval card asks before an agent does what cannot be undone: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037.
 - Fade in with `fast`. Nothing moves.
 
 ## Glance

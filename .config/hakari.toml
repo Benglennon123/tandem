@@ -1,6 +1,6 @@
 # Settings for `cargo hakari`, which keeps crates/tandem-workspace-hack. That crate pins one
 # feature set for every dependency, so `cargo test -p foo` and `--features` builds reuse
-# the workspace build instead of compiling their own copy. See docs/adr/0037.
+# the workspace build instead of compiling their own copy. See docs/adr/0038.
 # Docs: https://docs.rs/cargo-hakari/latest/cargo_hakari/config
 
 hakari-package = "tandem-workspace-hack"
