@@ -95,13 +95,16 @@ Gate 1 held through the trial, plus the following.
 
 The goal is the cheapest way for an agent to do real work in a browser: the lowest cost per task, in dollars, at the same pass rate, on tasks like modern work. Tokens and time follow from that. See [benchmarks](../bench/docs/methodology.md).
 
+Every public number on cost comes from a release benchmark report, quoted as written. See [release](../bench/docs/release.md).
+
 Tandem does not launch while another agent tool is cheaper. The launch bar is the lowest cost, or on par with the cheapest. On par means within 5%, at a pass rate at least as high.
 
 | Criterion | Measured by | Bar | Now |
 | --- | --- | --- | --- |
 | Gap tasks | `just bench-gap`, Sonnet | On par or cheaper than browser-use on each of the 4 tasks | 3 of 4. `spa-virtual` is $0.048 against $0.041. Total $0.155 against $0.190 |
 | Hard tier | `just bench-hard`, Sonnet | All 6 pass. On par or cheaper than browser-use in total | Not recorded |
-| Full local suite | `just agentbench`, Opus, every harness, 1 run. The human runs it | Pass rate at least the best baseline. Median cost per task the lowest, or on par. No area over 1.25 times the cheapest | Not recorded on today's tandem. One is being recorded |
+| Full local suite | `just agentbench`, every harness. The human runs it | Pass rate at least the best baseline. Median cost per task the lowest, or on par. No area over 1.25 times the cheapest | Sonnet, 1 run, 34 tasks (`20261130T213001Z`): all pass, median $0.035 against $0.044 for the next cheapest. One run per task, so not a claim yet |
+| Release benchmark | `just bench-release`, the protocol in `bench/release/protocol.toml`. The human runs it | Cheaper than each other harness with its interval below 1, at a pass rate no worse. See [release](../bench/docs/release.md) | Not run yet |
 | Live sites | `just bench-online webvoyager`. The human runs it | Pass rate at least browser-use's | Not recorded |
 | browser-bench | Our own suite, below, on every harness | The lowest cost, or on par, at the best pass rate | Not built |
 

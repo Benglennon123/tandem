@@ -1,7 +1,9 @@
 # Where cef-dll-sys finds the CEF binary distribution: our build with H.264 and AAC,
-# from `just build-cef-codecs`. See docs/cef-codecs.md. Releases use the official
-# download instead, set in scripts/release/release-macos.sh.
-export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef-codecs")
+# from `just build-cef-codecs`. See docs/cef-codecs.md. Without that build, the official
+# download, which has no H.264 or AAC but runs everything else, benchmarks included.
+# Releases use the official download too, set in scripts/release/release-macos.sh.
+cef_codecs := env_var("HOME") / ".local/share/cef-codecs"
+export CEF_PATH := env_var_or_default("CEF_PATH", if path_exists(cef_codecs) == "true" { cef_codecs } else { env_var("HOME") / ".local/share/cef" })
 
 # List recipes.
 default:
@@ -241,6 +243,14 @@ bench-gap *ARGS: seed
 bench-hard *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- run --tag hard --runs 1 --harness tandem --harness browser-use {{ARGS}}
+
+# The release benchmark: the pre-registered protocol in bench/release/protocol.toml, every
+# harness, 3 runs per task in a shuffled order, judged with intervals. About 408 Sonnet
+# runs, a few hours. The human runs it. Pass --dry-run for the plan, --resume FILE after
+# a usage limit, --from FILE to report again. See bench/docs/release.md.
+bench-release *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- release {{ARGS}}
 
 # Public benchmarks on the live web, scored by a judge model. BENCH is webvoyager (22
 # tasks) or mind2web (40, after bench/scripts/import-online-tasks.py mind2web). One Sonnet run

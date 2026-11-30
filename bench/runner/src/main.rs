@@ -132,6 +132,28 @@ enum Command {
         #[arg(long, default_value = "target/bundle/tandem-shell.app")]
         app: PathBuf,
     },
+    /// The release benchmark: the protocol in `bench/release/protocol.toml`, run in its
+    /// shuffled order, then what it supports. See `bench/docs/release.md`.
+    Release {
+        /// Finish this results file, stopped early, instead of starting a new run.
+        #[arg(long, conflicts_with = "from")]
+        resume: Option<PathBuf>,
+        /// Report on this results file, without running the model.
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// Run on a build with uncommitted changes. Its report makes no claim.
+        #[arg(long)]
+        allow_dirty: bool,
+        /// Print the plan and stop.
+        #[arg(long)]
+        dry_run: bool,
+        /// The `claude` executable.
+        #[arg(long, default_value = "claude")]
+        claude: PathBuf,
+        /// The tandem app bundle.
+        #[arg(long, default_value = "target/bundle/tandem-shell.app")]
+        app: PathBuf,
+    },
     /// Check every task file and list the tasks.
     Tasks {
         /// Task directory. Defaults to the crate's `tasks/`.
@@ -209,6 +231,9 @@ async fn main() -> anyhow::Result<()> {
                 out: root.join("target/agentbench"),
                 build: git_build(&root),
                 replay,
+                order: None,
+                resume: None,
+                protocol: None,
             };
             let results = drive(suite, AppState::from_bench(all)).await?;
             let mut out = std::io::stdout().lock();
@@ -290,6 +315,24 @@ async fn main() -> anyhow::Result<()> {
             claude,
             app,
         } => commands::gap(reference, accept, from, claude, &app).await?,
+        Command::Release {
+            resume,
+            from,
+            allow_dirty,
+            dry_run,
+            claude,
+            app,
+        } => {
+            commands::release(commands::Release {
+                resume,
+                from,
+                allow_dirty,
+                dry_run,
+                claude,
+                app,
+            })
+            .await?
+        }
         Command::Tasks { tasks } => {
             let dir = tasks.unwrap_or_else(|| tandem_agentbench::bench_dir().join("tasks"));
             let tasks = task::load_dir(&dir).context("loading tasks")?;

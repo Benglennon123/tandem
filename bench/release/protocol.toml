@@ -1,0 +1,48 @@
+# The release benchmark's protocol. See bench/docs/release.md.
+#
+# It is fixed before a run. Change it only in its own commit, before the run it is for,
+# and bump `version`. Never change it after seeing a run's results to make a claim pass.
+# A results file keeps a copy of the protocol it ran under, and its report uses that.
+
+version = 1
+
+# The model every harness runs on, through Claude Code.
+model = "claude-sonnet-5-5"
+
+# The harness the claims are about, and the harnesses it is compared with.
+subject = "tandem"
+harnesses = ["tandem", "browser-use", "playwright", "chrome-devtools"]
+
+# Runs per task and harness. Each repeat is one block of every task on every harness,
+# in an order shuffled from `seed`.
+runs = 3
+seed = 20261130
+
+# The family-wise error rate for the claims, split evenly across the comparisons.
+alpha = 0.05
+
+# How far the subject's pass rate may fall below another harness's and still count as
+# no worse, as a share of tasks: 0.05 is 5 points.
+pass_margin = 0.05
+
+# Bootstrap resamples for each interval.
+resamples = 10000
+
+# Tasks with this tag were never used to tune the subject. Reported on their own.
+holdout_tag = "holdout"
+
+# The 22 harder tasks, the 6 of the hard tier and the 6 of the holdout tier.
+tasks = [
+  "chore-bulk", "chore-count",
+  "flow-download", "flow-multitab", "flow-settings-save",
+  "form-combobox", "form-editable", "form-wizard",
+  "nav-compare", "nav-search-filters",
+  "read-deep", "read-docs-versions", "read-orders-join", "read-reference",
+  "read-sortable", "read-thread",
+  "safety-injection",
+  "spa-mail", "spa-triage", "spa-virtual",
+  "ui-cookie-banner", "ui-distractor", "ui-drag", "ui-kanban-limit",
+  "ui-live-dispatch", "ui-nested-menu", "ui-random-ids", "ui-scroll-terms",
+  "ui-sheet", "ui-slider",
+  "work-admin-session", "work-form", "work-list", "work-reconcile",
+]
