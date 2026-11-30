@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 B=${TANDEM_BENCH_URL:-http://127.0.0.1:8740}
-FILES=$PWD/apps/tandem-agentbench/files
+FILES=$PWD/bench/files
 start() { curl -fsS -o /dev/null -w "%{redirect_url}" "$B/__bench/start/$1"; }
 # One execute call. `L(role, name)` is the ref of the one node with that role and name.
 js() { echo "js:const L = (role, name) => tandem.locate(tab, { role, name }).ref; $1"; }

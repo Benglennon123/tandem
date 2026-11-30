@@ -7,7 +7,7 @@ Builds on [0026](0026-chromium-only.md). Its tools are now calls of code mode's 
 
 ## Context
 
-Every agent tab now runs in CEF, but CEF's `Page` returns `Unsupported` for `accessibility_tree`, `click` and `type_text`. Agents also lack tools for hover, drag, scrolling, keys, selects, uploads, history, waiting, downloads and closing tabs. On the [agent benchmark](../benchmarks.md) tandem scores about zero, while Playwright MCP passes most tasks.
+Every agent tab now runs in CEF, but CEF's `Page` returns `Unsupported` for `accessibility_tree`, `click` and `type_text`. Agents also lack tools for hover, drag, scrolling, keys, selects, uploads, history, waiting, downloads and closing tabs. On the [agent benchmark](../../bench/docs/methodology.md) tandem scores about zero, while Playwright MCP passes most tasks.
 
 Each new kind of input could be its own `Page` method and its own result type. That grows the engine trait with every tool and lets each tool report back in its own shape.
 
