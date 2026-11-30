@@ -20,7 +20,11 @@ use crate::embed::devtools::DevTools;
 /// How long a slider gets to show a key press before it counts as stuck.
 const SLIDER_LAG: Duration = Duration::from_millis(40);
 
-async fn read_state(devtools: &DevTools, backend: i64) -> Result<NodeState, EngineError> {
+/// What the control `backend` holds now.
+pub(super) async fn read_state(
+    devtools: &DevTools,
+    backend: i64,
+) -> Result<NodeState, EngineError> {
     let object = resolve(devtools, backend).await?;
     Ok(NodeState::read(&call_on(devtools, state(&object)).await?))
 }
@@ -57,7 +61,8 @@ impl AgentPage {
             let devtools = devtools.at(located.session.clone());
             let note = match input {
                 FieldInput::Text(text) => {
-                    enter_text(&devtools, located.backend, TypeMode::Replace, text).await?;
+                    self.enter_field(&devtools, located, TypeMode::Replace, text)
+                        .await?;
                     None
                 }
                 FieldInput::Check(want) => self.check(&devtools, located, *want).await?,

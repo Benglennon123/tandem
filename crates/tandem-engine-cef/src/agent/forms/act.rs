@@ -119,8 +119,8 @@ impl AgentPage {
             tracing::debug!(%error, "scroll into view failed");
         }
         let watch = self.watch().await?;
-        enter_text(&devtools, located.backend, mode, text).await?;
-        if submit {
+        let committed = self.enter_field(&devtools, &located, mode, text).await?;
+        if submit && !committed {
             press_named(&devtools, "Enter").await?;
         }
         self.settled(watch).await?;

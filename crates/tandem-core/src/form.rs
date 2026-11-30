@@ -43,7 +43,7 @@ enum Kind {
 fn kind(role: &str) -> Option<Kind> {
     let kind = match role.to_ascii_lowercase().as_str() {
         "textbox" | "searchbox" | "textfield" | "textarea" | "date" | "datetime" | "inputtime"
-        | "time" | "colorwell" => Kind::Text,
+        | "time" | "colorwell" | "gridcell" | "cell" => Kind::Text,
         "checkbox" | "switch" | "menuitemcheckbox" => Kind::Check,
         "radio" | "menuitemradio" => Kind::Radio,
         "combobox" | "listbox" | "radiogroup" | "popupbutton" => Kind::Choose,
@@ -55,7 +55,7 @@ fn kind(role: &str) -> Option<Kind> {
 
 /// What filling a field with this role and value means, or why the value doesn't fit.
 ///
-/// Text goes in textboxes, `true` or `false` in checkboxes and switches, `true` on a
+/// Text goes in textboxes and grid cells, `true` or `false` in checkboxes and switches, `true` on a
 /// radio picks it, an option name in a select, listbox or radio group, and a number in
 /// a slider or spinbutton.
 ///
@@ -65,7 +65,7 @@ fn kind(role: &str) -> Option<Kind> {
 pub fn field_input(role: &str, value: &str) -> Result<FieldInput, FieldError> {
     let Some(kind) = kind(role) else {
         return Err(FieldError(format!(
-            "fillForm can't fill a {role}. It fills textboxes, checkboxes, radios, selects and sliders"
+            "fillForm can't fill a {role}. It fills textboxes, checkboxes, radios, selects, sliders and grid cells"
         )));
     };
     match kind {
@@ -199,12 +199,20 @@ mod tests {
     }
 
     #[test]
+    fn a_grid_cell_takes_text() {
+        assert_eq!(
+            field_input("gridcell", "1715.04"),
+            Ok(FieldInput::Text("1715.04".into()))
+        );
+    }
+
+    #[test]
     fn other_roles_say_what_fill_form_fills() {
         let err = field_input("button", "x").err().map(|e| e.to_string());
         assert_eq!(
             err.as_deref(),
             Some(
-                "fillForm can't fill a button. It fills textboxes, checkboxes, radios, selects and sliders"
+                "fillForm can't fill a button. It fills textboxes, checkboxes, radios, selects, sliders and grid cells"
             )
         );
     }

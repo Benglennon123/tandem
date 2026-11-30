@@ -329,6 +329,7 @@ A page an agent's page opens, by `window.open` or a `target=_blank` link, become
 - On macOS, shortcuts such as Command or Control with A, C, V or Z name their editing command (`selectAll`, `paste`), since synthetic keys skip the system key bindings.
 - `selectOption` sets a native `<select>` by value or label and fires `input` and `change`. A custom combobox gets the value typed or a click to open it, then the matching `option` from `Accessibility.queryAXTree` is clicked. A listbox or radio group is searched inside itself.
 - `fillForm` reads each field's role: text for textboxes, a click only if a checkbox or radio must change, the option for selects, and a number for sliders. An ARIA slider gets arrow keys until it reaches the number.
+- `typeText` and `fillForm` also take a `gridcell` or `cell` (`forms/cell.rs`). One that is not editable itself gets a double click, or Enter when that opens nothing, and the text goes into the editor that took focus, which Enter commits.
 - `uploadFile` sets the input's files with `DOM.setFileInputFiles`. The broker checks each path first (`UploadPolicy`): it must be a file inside the agent downloads folder, a folder in the uploads settings, or one in `$TANDEM_UPLOAD_DIRS`. Paths are resolved, so `..` and symlinks can't leave a folder. Any other path fails with `upload_refused`, naming the allowed folders.
 
 ### Snapshots
