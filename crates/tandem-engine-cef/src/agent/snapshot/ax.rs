@@ -198,6 +198,11 @@ impl Walk<'_> {
         if FIELDS.contains(&role) {
             children.clear();
         }
+        let options = if is_dropdown(frame, node, role) {
+            fold_options(&mut children)
+        } else {
+            Vec::new()
+        };
         let mut row_states = Vec::new();
         let folded = role == "row" && cells::all_cells(&children);
         if folded {
@@ -240,12 +245,18 @@ impl Walk<'_> {
             Some(Value::String(u)) if role == "link" && !u.is_empty() => Some(u.clone()),
             _ => None,
         };
+        let mut states = [row_states, states(node, role), drag_state(draggable)].concat();
+        if !options.is_empty() {
+            // A closed dropdown always says so, which tells the agent nothing.
+            states.retain(|s| s != "expanded=false");
+        }
         vec![Item {
             role: role.to_owned(),
             name,
             value,
             url,
-            states: [row_states, states(node, role), drag_state(draggable)].concat(),
+            options,
+            states,
             node_ref,
             actionable,
             cells: folded,
@@ -273,6 +284,33 @@ fn drag_state(draggable: bool) -> Vec<String> {
     } else {
         Vec::new()
     }
+}
+
+/// A dropdown `<select>`, whose options Chromium lists under a `MenuListPopup`. A
+/// combobox you type in, or one with its own listbox, is not one.
+fn is_dropdown(frame: &Frame, node: &AxNode, role: &str) -> bool {
+    matches!(role, "combobox" | "PopUpButton")
+        && node.prop("editable").is_none()
+        && node.child_ids.iter().any(|id| {
+            frame
+                .nodes
+                .get(id)
+                .is_some_and(|c| c.role() == "MenuListPopup")
+        })
+}
+
+/// A dropdown's options as labels, the ones you can pick, in place of their lines. An
+/// option is picked by label with `selectOption`, so its line and ref only cost
+/// bytes. Left as they are when the list holds anything else, such as an `optgroup`.
+fn fold_options(children: &mut Vec<Item>) -> Vec<String> {
+    if children.is_empty() || !children.iter().all(|c| c.role == "option") {
+        return Vec::new();
+    }
+    std::mem::take(children)
+        .into_iter()
+        .filter(|c| !c.states.iter().any(|s| s == "disabled"))
+        .map(|c| c.name)
+        .collect()
 }
 
 /// Drops label text that the next control's name already says: `Email` before a
