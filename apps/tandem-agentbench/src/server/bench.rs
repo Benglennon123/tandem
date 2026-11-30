@@ -239,7 +239,13 @@ pub async fn record(
         Err(response) => return response,
     };
     let key = rec.key.trim();
-    if key.is_empty() || key == "run" || key.starts_with("run.") || key.len() > 200 {
+    // `hold.` facts belong to the holdout apps, which record them on the server.
+    if key.is_empty()
+        || key == "run"
+        || key.starts_with("run.")
+        || key.starts_with(super::hold::PREFIX)
+        || key.len() > 200
+    {
         return html::bad_request("That key cannot be recorded.");
     }
     let op = rec.op.as_deref().unwrap_or("set");

@@ -1,0 +1,9 @@
+id = "ui-kanban-limit"
+tags = ["ui", "holdout", "drag", "kanban"]
+start = "/hold/board/"
+goal = """Start work on "Migrate billing webhooks" by moving it into In progress. In progress holds at most 3 cards, so first move the In progress card with the lowest priority back to Backlog. Then order In progress by priority, highest first. P0 is the highest. Move nothing else."""
+max_steps = 25
+
+[check]
+kind = "server"
+expect = { hold = { board = { in_progress = ["k3", "k8", "k6"], backlog = { "$unordered" = ["k1", "k2", "k4", "k5", "k7"] }, review = ["k9", "k10"], done = ["k11", "k12"] } } }
