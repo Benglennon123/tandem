@@ -19,6 +19,36 @@ const REMOVED_MAX: usize = 6;
 /// one shows as one block.
 const MATCH_MAX: usize = 1 << 20;
 
+/// An action's result when its page did not change.
+pub(crate) const NOTHING: &str = "nothing changed\n";
+
+/// The same, when the same action did nothing just before too.
+const NOTHING_AGAIN: &str =
+    "nothing changed again. This does nothing here, so doing it again will not help\n";
+
+/// The same action doing nothing this many times in a row fails, so a script that
+/// loops on a dead button stops.
+pub(crate) const DEAD_END_AFTER: u32 = 3;
+
+/// True when `old` and `new` read the same, refs aside, as when a page draws the
+/// same list again.
+pub(crate) fn reads_same(old: &[String], new: &[String]) -> bool {
+    old.len() == new.len() && keys(old) == keys(new)
+}
+
+/// An action's result `text` when it did nothing `before` times in a row already:
+/// said plainly from the second time.
+pub(crate) fn note_repeat(text: &mut String, before: u32) {
+    if before > 0 {
+        NOTHING_AGAIN.clone_into(text);
+    }
+}
+
+/// The error for an action that did nothing [`DEAD_END_AFTER`] times in a row. The
+/// op's name comes before it.
+pub(crate) const DEAD_END: &str =
+    "changed nothing 3 times in a row. It does nothing here, so try something else";
+
 /// One changed spot: lines `old` became lines `new`.
 #[derive(Debug, PartialEq, Eq)]
 struct Hunk {
@@ -221,6 +251,21 @@ fn hunks(a: &[String], b: &[String]) -> Vec<Hunk> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_action_doing_nothing_twice_says_so() {
+        let mut text = NOTHING.to_owned();
+        note_repeat(&mut text, 0);
+        assert_eq!(text, NOTHING);
+        note_repeat(&mut text, 1);
+        assert!(text.starts_with("nothing changed again."), "{text}");
+        let old = lines(&["- button \"Next\" [ref=e1]", "- row \"A\" [ref=e2]"]);
+        let redrawn = lines(&["- button \"Next\" [ref=e1]", "- row \"A\" [ref=e9]"]);
+        let moved = lines(&["- button \"Next\" [ref=e1]", "- row \"B\" [ref=e9]"]);
+        assert!(reads_same(&old, &redrawn));
+        assert!(!reads_same(&old, &moved));
+        assert!(DEAD_END.starts_with(&format!("changed nothing {DEAD_END_AFTER} times")));
+    }
 
     fn lines(s: &[&str]) -> Vec<String> {
         s.iter().map(|l| (*l).to_owned()).collect()

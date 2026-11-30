@@ -142,6 +142,7 @@ impl WaitFor {
     }
 
     /// What never happened, to follow "timed out waiting for" in the engine's error.
+    /// The engine adds whether the page is still loading.
     #[must_use]
     pub fn describe(&self) -> String {
         let mut parts = Vec::new();
@@ -156,10 +157,7 @@ impl WaitFor {
             (Some(r), false) => format!("{} inside {r}", parts.join(" and ")),
             (None, _) => parts.join(" and "),
         };
-        format!(
-            "{what} for {} ms. Take a snapshot to see the page",
-            self.timeout_ms
-        )
+        format!("{what} for {} ms", self.timeout_ms)
     }
 }
 
@@ -319,7 +317,7 @@ mod tests {
         );
         assert_eq!(
             w.unwrap().describe(),
-            "\"Saved\" to show and \"Saving\" to go for 2000 ms. Take a snapshot to see the page"
+            "\"Saved\" to show and \"Saving\" to go for 2000 ms"
         );
         assert!(
             wait(None, None, Some("e2"))
