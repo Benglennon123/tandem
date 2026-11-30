@@ -23,6 +23,7 @@ mod progress;
 pub(crate) mod recipes;
 #[cfg(feature = "code-mode")]
 pub(crate) mod run;
+pub mod target;
 #[cfg(feature = "code-mode")]
 pub(crate) mod tool;
 

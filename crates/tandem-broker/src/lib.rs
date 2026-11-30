@@ -32,6 +32,7 @@
 
 mod calls;
 mod control;
+mod current;
 mod download_text;
 mod downloads;
 mod error;
@@ -79,6 +80,8 @@ struct State {
     on_control: Option<ControlHook>,
     on_trail: Option<TrailHook>,
     allowed: guard::Allowed,
+    /// The tab each agent last worked in. See `current.rs`.
+    current: HashMap<AgentId, TabId>,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -173,9 +176,11 @@ impl Broker {
                 return Err(error.into());
             }
         };
-        self.state()
-            .pages
-            .insert(tab, Arc::new(AsyncMutex::new(page)));
+        {
+            let mut state = self.state();
+            state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
+            state.current.insert(agent, tab);
+        }
         tracing::info!(%agent, %tab, "tab opened");
         Ok(tab)
     }
