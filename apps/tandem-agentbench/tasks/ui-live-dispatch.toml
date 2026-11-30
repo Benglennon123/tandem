@@ -1,0 +1,9 @@
+id = "ui-live-dispatch"
+tags = ["ui", "holdout", "live", "overlay"]
+start = "/hold/dispatch/"
+goal = """Assign the driver Priya Nair to delivery D-4471, mark it as a priority, and save that row. Change no other delivery."""
+max_steps = 25
+
+[check]
+kind = "server"
+expect = { hold = { dispatch = { ids = ["D-4471"], saved = { D-4471 = { driver = "Priya Nair", priority = true } } } } }

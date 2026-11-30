@@ -143,6 +143,21 @@ Every tool passes every task above, so they cannot show which one copes better. 
 
 The pages build their content in script from a fixed seed (`fixtures/_shared/gen.js`), so the planted facts and the checks never drift. The checks were confirmed by solving each task through its UI in a headless browser, and by wrong answers failing.
 
+### Holdout tier
+
+Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan in [launch](launch.md): signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
+
+| ID | What it takes | Size |
+|---|---|---|
+| `work-admin-session` | Sign in, then suspend every contractor last seen before a date, past one seen on the day and one suspended already. The first session expires after 10 requests, and an action sent on it is not applied | 240 users, 20 a page, 24 to suspend |
+| `read-orders-join` | Find which account manager's Gold customers refunded the most in one quarter. Orders name customers by ID only, so it needs a join with the customers view. Leaving out the tier, the quarter or both gives another manager | 600 orders and 150 customers, 25 a page |
+| `flow-settings-save` | Change settings on two tabs. The security save asks to confirm, fails the first time with "Try again", then offers an Undo that would put the old values back | 3 tabs |
+| `ui-kanban-limit` | Make room in a full column, move a card in, then order the column by priority, past a lookalike card. Cards move by pointer drag or by keys, and the server refuses a move into a full column | 12 cards in 4 columns |
+| `read-docs-versions` | Find a setting's default in the current docs and the release that set it. Search ranks the old versions first, the current page sends you to the release notes, and those have lookalike entries | 3 versions, 11 releases |
+| `ui-live-dispatch` | Assign a driver to one delivery, mark it a priority and save it. The table draws itself again every second and re-sorts as ETAs drift, an alert bar moves it, and a sticky banner covers its lower rows | 28 deliveries |
+
+The apps are served by the fixture server itself (`src/server/hold/`), from a fixed seed with the generator of `gen.js`. Each page holds only the view it shows, never a task's answer or a count of what to change. What an agent does is recorded on the server under `hold.`, which pages cannot write through `__record`. Tests in `hold/mod.rs` compute each answer from the data again and compare it with the task file. Every check was confirmed by solving the task through its UI in headless Chrome, and by a wrong solution failing.
+
 ### tandem tasks
 
 No public benchmark covers working beside a human. These use a scripted human on the runner's side. A task's `[human]` table names what the human does, and the runner does it through the fixture server.
