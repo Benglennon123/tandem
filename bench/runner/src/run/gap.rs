@@ -296,6 +296,7 @@ mod tests {
             }],
             base_context: None,
             stopped: None,
+            protocol: None,
             runs: TASKS
                 .iter()
                 .zip(usd)

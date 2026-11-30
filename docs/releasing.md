@@ -14,6 +14,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Make the repo public, then set up hosting. See hosting below.
 - [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
+- [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
 - [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Set `UPDATES_BASE_URL` and `DOWNLOAD_URL` on Vercel, and check `/appcast.xml` answers with the feed.
 
@@ -58,6 +59,8 @@ just release 0.2.0
 It needs a clean tree. It builds the release app with Sparkle, signs it, notarizes and staples the disk image, and zips the app as the update. Then it writes deltas from the last three releases and signs `appcast.xml`. Last, it tags the commit `v0.2.0`.
 
 Every archive and the appcast stay in `~/Library/Application Support/tandem-releases`, or `TANDEM_RELEASES_DIR`. Keep that folder. Deltas are made from it.
+
+If the release comes with a claim about cost, run `just bench-release` on the release commit first and quote only the claims its report states. A claim from an older build or another model does not carry over.
 
 Nothing is uploaded. The script prints what to upload: the disk image, the new zip, any new `.delta` files and `appcast.xml`. Then push the tag.
 

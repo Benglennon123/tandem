@@ -110,6 +110,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 - After every change to agent tools, run `just bench-size`. It needs no model and takes seconds.
 - When a change may alter what agents do, such as their number of turns, also run `just bench-gap`. It is four Sonnet runs, under $1.
 - The full agentbench suite is for release benchmarks only: `just agentbench` on many tasks, several harnesses, Opus, or `--runs` above 1. Never run it unless the human asks for it by name. It is not for checking that something works, or that a change is faster or cheaper.
+- `just bench-release` runs the pre-registered release benchmark, the only source of public cost claims. Never run it unless the human asks for it by name. Never change `bench/release/protocol.toml` after a run to make a claim pass. See `bench/docs/release.md`.
 - Start at `bench/README.md`. The method is in `bench/docs/methodology.md`. Kept results go in `bench/baselines/`.
 
 ## Before you finish

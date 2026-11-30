@@ -60,6 +60,9 @@ async fn a_usage_limit_stops_the_suite_and_keeps_the_runs_done() {
         out: dir.path().join("out"),
         build: "test".to_owned(),
         replay: false,
+        order: None,
+        resume: None,
+        protocol: None,
     };
     let results = run::run_suite(suite, Arc::new(AppState::from_bench(all)))
         .await

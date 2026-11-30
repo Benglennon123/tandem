@@ -42,6 +42,8 @@ just agentbench --harness tandem             # needs the app: just bundle-shell 
 just agentbench-report target/agentbench/<time>.json
 ```
 
+For a number to publish, run the release benchmark instead: `just bench-release`. It runs a protocol fixed in advance, 3 runs per task in a shuffled order, and reports which claims hold, with intervals. See [release](docs/release.md).
+
 Pass `--harness` more than once to run several tools on the same tasks. Sonnet 5.5 runs by default. `--model` picks another. Each run's stream and results go to `target/agentbench/`.
 
 A suite run calls the model for every task, tool and attempt, so it costs real money. Start with one task and `--runs 1`.
@@ -71,6 +73,8 @@ tandem-only today:
 - `probe/`: scripts `just bench-size --probe` runs with no budgets. `probe/signals/` checks how automated an agent's input looks to a page.
 - `baselines/`: kept results, with a Markdown summary of each. `baselines/gap/` holds the gap check's references.
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.
+- `release/protocol.toml`: the release benchmark's protocol, fixed before each run.
+- `docs/release.md`: how the release benchmark makes claims that hold.
 - `docs/methodology.md`: the full method. Tasks, checks, metrics, harnesses and how to keep a result.
 
 See [the methodology](docs/methodology.md) for the details.
