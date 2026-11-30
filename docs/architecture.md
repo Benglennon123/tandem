@@ -120,7 +120,7 @@ Write an ADR with the guard rails. Until then, this section is the record.
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 
-`execute` also takes `params` and `tab`, which the code reads as globals of those names. `tandem.locate(tab, { role, name, near })` finds one node by its role, its name and the text of a node around it, on a fresh outline, and throws with what is there when none or several match. `navigate` takes paths relative to the tab's page, such as `./page-2.html` or a bare `page-2.html`. A bare name is a path when it ends in a file extension or has no dot.
+`execute` also takes `params` and `tab`, which the code reads as globals of those names. `tandem.locate(tab, { role, name, near })` finds one node by its role, its name and the text of a node around it, on a fresh outline, and throws with what is there when none or several match. `navigate` takes paths relative to the tab's page, such as `./page-2.html` or a bare `page-2.html`. A bare name is a path when it ends in a file extension or has no dot. A snapshot the code returns whole comes back as its `text` and `truncated`, since its nodes are for code and many times bigger.
 
 ### Recipes
 
