@@ -58,6 +58,7 @@ tandem-only today:
 - The tandem harness launches the tandem app on macOS and cleans it up after each run.
 - The `human-*` tasks need a human channel, which only tandem has.
 - Tier 1, `just bench-size`, measures what tandem's own tools return, with no model.
+- The bot signals probe, `just bench-size --probe bench/probe/signals`, drives tandem with no model. Its task, `probe-signals`, is portable: any tool's run records the same signals.
 - The runner's harness list is closed. A new tool means a new entry in `runner/src/run/harness.rs`.
 
 ## Layout
@@ -67,6 +68,7 @@ tandem-only today:
 - `fixtures/`: the fixture sites.
 - `files/`: files a task asks the agent to upload.
 - `size/`: tier 1 scripts and their budgets, for tandem.
+- `probe/`: scripts `just bench-size --probe` runs with no budgets. `probe/signals/` checks how automated an agent's input looks to a page.
 - `baselines/`: kept results, with a Markdown summary of each. `baselines/gap/` holds the gap check's references.
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.
 - `docs/methodology.md`: the full method. Tasks, checks, metrics, harnesses and how to keep a result.
