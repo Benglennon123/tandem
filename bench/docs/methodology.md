@@ -364,7 +364,7 @@ Each run records `phase`, `recipes_saved` and `recipe_ran`. The summary groups t
 The runner does not hold its own agent loop. It drives Claude Code headless (`claude -p --output-format stream-json`) with one MCP config per harness under test. The loop is then the same for every harness, and the stream gives tokens and tool calls.
 
 - Claude Sonnet 5.5 runs by default, on the human's Claude Code subscription. No API key in the runner. Opus 5.5 used the subscription up too fast for routine runs, so pass `--model claude-opus-5-5` only for a baseline you mean to record.
-- Compare runs only on the same model. The Opus baselines below are not a before for a Sonnet run.
+- Compare runs only on the same model. An Opus baseline is not a before for a Sonnet run.
 - Open models, such as DeepSeek V4.1 Flash, run through the same driver with `ANTHROPIC_BASE_URL` and the model set by environment. A model without an Anthropic-compatible endpoint gets a second driver later.
 - Claude Code's own tools are all off (`--tools ""`), and no settings, skills or `CLAUDE.md` load. It runs in an empty directory with `--strict-mcp-config`, so only the harness under test can reach a page.
 - Every harness gets the same system prompt, task prompt, step limit and a fresh profile. The prompt is `bench/runner/src/run/driver.rs`. The step limit is the task's `max_steps` tool calls, plus one turn for the answer.
@@ -422,10 +422,7 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 - `<time>.json`: the results file, minified.
 - `<time>.md`: its summary, from `just agentbench-report bench/baselines/<time>.json > bench/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median cost (median tokens for a model without prices).
 
-| Baseline | Model | Build | Harnesses | Runs per task |
-|---|---|---|---|---|
-| [20261129T040043Z](../baselines/20261129T040043Z.md) | Opus 5.5 | `c5c8782` | tandem, Playwright MCP | 1 |
-| [20261129T171815Z](../baselines/20261129T171815Z.md) | Opus 5.5 | `a9cf910` | all four, on the 22 harder tasks only | 1 |
+No full baseline of today's tandem is kept yet. One is being recorded. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 
 The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
 
@@ -453,7 +450,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 1. Done: the fixture server, every local task and checks for `server`, `url` and `answer`.
 2. Done: the runner, with the Claude Code driver, one MCP config per harness, metrics and the results file.
 3. Done in step 1: the rest of the local tasks.
-4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
+4. Record the first full baseline of today's tandem with Opus 5.5, on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. Then the whole suite with `--runs 3`. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
 6. Started: the WebArena-Verified subset, its task files and its Docker setup, not run yet. Next: record a HAR per run and score with its own evaluator.
 7. Done: the WebVoyager subset and the judge. The Online-Mind2Web importer is ready, waiting on the gated data.
