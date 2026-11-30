@@ -66,7 +66,18 @@ Frames are pictures of pages, which can show anything the page shows, passwords 
 
 ## Measured
 
-Filled in from a background run, see the commit that adds this ADR.
+On November 30 2026, on a debug bundle with the official CEF, on hidden agent tabs, with the agentbench fixtures served on 127.0.0.1. One `execute` script per run typed into `forms/contact.html` eight times, loaded `read/long.html` and scrolled four pages, in a background run from `scripts/agent-check.py`. Times are from the engine's `replay frame` log line.
+
+| Run | Frames | Capture, ms |
+| --- | --- | --- |
+| First after launch | 1 | 1,232 |
+| Second | 9 | 29 to 414, median 50 |
+| Third | 12 | 37 to 65, median 50 |
+| Fourth | 12 | 19 to 43, median 38 |
+
+- A frame is 17 to 20 KB on the form and 88 KB on the long article. The 120 frame cap binds long before the 24 MB one on pages like these.
+- A typical capture is right at the 50 ms line, and the first after launch, or one during a busy moment, takes far longer. So the frame is taken after the result goes back, as above, and a capture never adds to the action the agent waits on.
+- In a script of actions in a row, the next action waits for the frame: about 40 ms each. Typing took 174 to 242 ms and scrolling 184 to 262 ms with frames on. Not yet compared with frames off on the same build.
 
 ## Consequences
 
