@@ -41,7 +41,8 @@ impl AgentPage {
             let devtools = devtools.at(located.session.clone());
             let note = match input {
                 FieldInput::Text(text) => {
-                    enter_text(&devtools, located.backend, TypeMode::Replace, text).await?;
+                    self.enter_field(&devtools, located, TypeMode::Replace, text)
+                        .await?;
                     None
                 }
                 FieldInput::Check(want) => self.check(&devtools, located, *want).await?,
