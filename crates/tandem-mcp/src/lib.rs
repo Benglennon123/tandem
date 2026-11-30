@@ -123,7 +123,7 @@ pub async fn serve_unix_then(
                 Err(e) => tracing::warn!(%agent, error = %e, "mcp handshake failed"),
             }
             tracing::info!(%agent, "agent disconnected");
-            // Tabs it took from the human go back to them.
+            // Its tabs go to the human, still open: taken ones back, opened ones done.
             names.agent_gone(agent);
         });
     }

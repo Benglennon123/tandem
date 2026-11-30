@@ -12,6 +12,8 @@
 //!   goes to the [`ControlHook`], so the chrome always shows what the broker enforces.
 //! - **Taken tabs.** An agent may take one of the human's own tabs with
 //!   [`Broker::take_tab`]. Letting go, or disconnecting, gives it back. It is never closed.
+//! - **Letting go.** When an agent disconnects or finishes, [`Broker::agent_gone`] hands
+//!   every tab it held to the human, still open. Only [`Broker::close_tab`] closes one.
 //! - **Page prompts.** When a page an agent drives opens a JavaScript dialog or a
 //!   permission prompt, the engine reports it through the tab's [`PageOwner`]. The tab
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.

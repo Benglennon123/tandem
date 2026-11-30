@@ -168,8 +168,21 @@ pub struct OpenPage {
 /// A factory for pages. One instance, shared by the broker.
 #[async_trait]
 pub trait EngineBackend: Send + Sync {
-    /// Opens a blank page for an agent. Dropping the page closes it.
+    /// Opens a blank page for an agent. Dropping the page hands its tab to the human,
+    /// still open. [`EngineBackend::close_page`] closes it.
     async fn open_page(&self, request: OpenPage) -> Result<Box<dyn Page>, EngineError>;
+
+    /// Closes the tab of a page an agent opened, because the agent asked to. Call it
+    /// before dropping the page. A taken tab is never closed.
+    ///
+    /// # Errors
+    /// [`EngineError::Unsupported`] if the engine cannot close tabs.
+    fn close_page(&self, tab: TabId) -> Result<(), EngineError> {
+        let _ = tab;
+        Err(EngineError::Unsupported {
+            what: "close_tab".to_owned(),
+        })
+    }
 
     /// The human's tabs an agent may take: tabs no agent holds, in normal windows only.
     async fn human_tabs(&self) -> Vec<HumanTab> {

@@ -32,6 +32,9 @@ pub struct AgentTab {
     pub trail: Trail,
     /// A frame after each step, for the replay. See ADR 0034.
     pub replay: Replay,
+    /// The agent finished or disconnected. The tab is the human's now, still open,
+    /// with its trail and replay. See ADR 0035.
+    pub done: bool,
 }
 
 impl AgentTab {
@@ -44,7 +47,22 @@ impl AgentTab {
             taken,
             trail: Trail::default(),
             replay: Replay::default(),
+            done: false,
         }
+    }
+
+    /// Who the pill hands the tab to when the human presses it: the human while the
+    /// agent works, the agent otherwise. `None` once the agent is done, as there is
+    /// no one to hand it back to.
+    #[must_use]
+    pub fn pill_next(&self) -> Option<Control> {
+        if self.done {
+            return None;
+        }
+        Some(match self.control {
+            Control::Agent => Control::Human,
+            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
+        })
     }
 }
 

@@ -349,6 +349,14 @@ pub(crate) fn agent_frame(tab: TabId, frame: tandem_core::trail::Frame) {
     }
 }
 
+/// The agent let go of a tab it opened, as when it disconnects. The tab stays open,
+/// done, and is the human's, in whichever window holds it.
+pub(crate) fn agent_done(tab: TabId) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.agent_done(tab));
+    }
+}
+
 /// Closes an agent's tab in whichever window holds it.
 pub(crate) fn close_agent_tab(tab: TabId) {
     if let Some(windows) = windows() {

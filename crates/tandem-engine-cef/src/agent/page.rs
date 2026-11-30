@@ -81,8 +81,6 @@ pub struct AgentPage {
     popup: Option<EmbeddedBrowser>,
     /// The last action's navigation was taken over, most likely by a download.
     maybe_download: bool,
-    /// The human's tab, taken by the agent. Dropping the page gives it back.
-    taken: bool,
     /// `DOM.enable` and `Accessibility.enable` are on.
     pub(super) ax_on: bool,
     /// `Network.enable` and `Performance.enable` are on, for settling.
@@ -109,8 +107,10 @@ pub struct AgentPage {
 }
 
 impl AgentPage {
-    /// Wraps the browser of an agent's tab. Its dialogs and permission prompts name
-    /// `owner`, and pause the agent while the human answers.
+    /// Wraps the browser of an agent's tab, one it opened or one it took. Its dialogs
+    /// and permission prompts name `owner`, and pause the agent while the human
+    /// answers. Dropping the page hands the tab to the human: it names no agent, and
+    /// loses what the agent turned on. See [`crate::embed::devtools::release`].
     #[must_use]
     pub fn new(browser: BrowserHandle, owner: PageOwner) -> Self {
         browser.set_owner(owner);
@@ -120,7 +120,6 @@ impl AgentPage {
             page_events_on: false,
             popup: None,
             maybe_download: false,
-            taken: false,
             ax_on: false,
             settle_on: false,
             attach_on: false,
@@ -133,16 +132,6 @@ impl AgentPage {
             idle_action: None,
             aimed: None,
         }
-    }
-
-    /// Wraps one of the human's tabs that an agent took. Dropping the page gives it
-    /// back: it names no agent, and loses what the agent turned on. See
-    /// [`crate::embed::devtools::release`].
-    #[must_use]
-    pub fn taken(browser: BrowserHandle, owner: PageOwner) -> Self {
-        let mut page = Self::new(browser, owner);
-        page.taken = true;
-        page
     }
 
     /// Wraps a popup an agent's page opened. Dropping the page closes the popup.
@@ -283,12 +272,12 @@ impl AgentPage {
 
 impl Drop for AgentPage {
     fn drop(&mut self) {
-        if self.taken {
-            crate::embed::devtools::release(&self.browser);
-        }
         if let Some(browser) = self.popup.take() {
             // Closing a browser is UI thread work.
             post_to_ui(move || drop(browser));
+        } else {
+            // A tab stays open for the human, opened by the agent or taken.
+            crate::embed::devtools::release(&self.browser);
         }
     }
 }
