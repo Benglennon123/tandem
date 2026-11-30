@@ -31,11 +31,14 @@ const CONTEXT: &[&str] = &[
     "region",
     "toolbar",
     "tree",
-    "alert",
     "search",
     "iframe",
     "article",
 ];
+
+/// Live regions, where a page says what an action did. Interactive mode keeps them
+/// whole, text included, so a status line such as "Saved" shows in action diffs.
+const LIVE: &[&str] = &["status", "alert"];
 
 /// The subtree whose root has this ref, if it is there.
 pub(crate) fn subtree(items: &[Item], node_ref: &NodeRef) -> Option<Item> {
@@ -68,6 +71,13 @@ pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
 fn interactive(mut item: Item) -> Vec<Item> {
     if item.is_text() {
         return Vec::new();
+    }
+    if LIVE.contains(&item.role.as_str()) {
+        return if item.children.is_empty() {
+            Vec::new()
+        } else {
+            vec![item]
+        };
     }
     let actionable = item.actionable;
     let children: Vec<Item> = std::mem::take(&mut item.children)
@@ -312,6 +322,22 @@ mod tests {
         assert_eq!(kept[0].children.len(), 2);
         assert_eq!(kept[0].children[0].name, "tomas-v wrote");
         assert_eq!(kept[0].children[1].name, "Decision: LMDB.");
+    }
+
+    #[test]
+    fn interactive_keeps_what_a_status_says() {
+        let page = vec![
+            node(
+                "status",
+                "",
+                vec![node("generic", "", vec![Item::text("Saved.".into())])],
+            ),
+            node("alert", "", vec![]),
+        ];
+        let kept = mode(page, SnapshotMode::Interactive);
+        assert_eq!(kept.len(), 1, "an empty alert says nothing");
+        assert_eq!(kept[0].role, "status");
+        assert_eq!(kept[0].children[0].children[0].name, "Saved.");
     }
 
     #[test]
