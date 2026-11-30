@@ -56,6 +56,7 @@ pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
         SnapshotMode::Full => items,
         SnapshotMode::Interactive => {
             let mut items = items;
+            super::record::name(&mut items);
             super::near::annotate(&mut items);
             items.into_iter().flat_map(interactive).collect()
         }
