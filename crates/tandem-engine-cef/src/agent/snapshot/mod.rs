@@ -9,6 +9,7 @@
 //! `tests/fixtures/ax/`.
 
 mod ax;
+pub(crate) mod baseline;
 mod cells;
 mod cover;
 pub(crate) mod diff;
@@ -150,6 +151,8 @@ pub(crate) struct Read {
     pub(crate) entries: Vec<Entry>,
     /// The page's URL, which link URLs are shown relative to.
     page: Option<url::Url>,
+    /// The page's URL, with its fragment, which a route in an app may change alone.
+    pub(crate) url: Option<String>,
 }
 
 /// Reads a page's raw trees. New refs are noted in `refs`.
@@ -168,10 +171,21 @@ pub(crate) fn read_frames(url: &str, frames: &[&Frame], refs: &mut Refs) -> Read
         items,
         entries,
         page,
+        url: (!url.is_empty()).then(|| url.to_owned()),
     }
 }
 
 impl Read {
+    /// A page of these items, for tests.
+    #[cfg(test)]
+    pub(crate) fn of_items(url: &str, items: Vec<Item>) -> Self {
+        Self {
+            items,
+            url: Some(url.to_owned()),
+            ..Self::default()
+        }
+    }
+
     /// The whole page in `mode`, line by line, for diffs.
     pub(crate) fn lines(&self, mode: SnapshotMode) -> Vec<String> {
         let items = view::collapse(view::mode(self.items.clone(), mode));
@@ -296,7 +310,8 @@ fn walk_frames(node: &Value, child: bool, out: &mut Vec<(String, String, bool)>)
             .unwrap_or_default()
             .to_owned()
     };
-    out.push((text("id"), text("url"), child));
+    // A fragment is part of where an app is, as in `#/inbox`.
+    out.push((text("id"), text("url") + &text("urlFragment"), child));
     for kid in node
         .get("childFrames")
         .and_then(Value::as_array)
