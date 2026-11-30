@@ -6,8 +6,8 @@
 //! back to the agent, so large intermediate results, such as a full accessibility tree,
 //! never enter its context.
 //!
-//! The sandbox has nothing but the JavaScript language, `console` and the bindings the
-//! host installs. No network, no file system, no timers. Every run gets its own isolate,
+//! The sandbox has nothing but the JavaScript language, `console`, the WHATWG `URL` and
+//! `URLSearchParams`, and the bindings the host installs. No network, no file system, no timers. Every run gets its own isolate,
 //! with a wall-clock limit, a heap limit and a cap on output. See [`Limits`].
 //!
 //! The host's bindings are plain JavaScript that call `__codeMode.call(op, args)`. That
@@ -21,6 +21,8 @@
 mod errors;
 #[cfg(feature = "v8")]
 mod runtime;
+#[cfg_attr(not(feature = "v8"), allow(dead_code))]
+mod url;
 
 use std::sync::mpsc;
 use std::time::Duration;
