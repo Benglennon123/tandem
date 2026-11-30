@@ -71,7 +71,8 @@ impl Locator {
 /// The one node a locator found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
-    /// The node, without its children. Its ref is good on today's page.
+    /// The node, without its children, except that a row keeps its cells. Its ref is
+    /// good on today's page.
     pub node: SnapshotNode,
     /// The node as one line, with its context, such as
     /// `button "Save" in row "#4014 | Kofi Mensah"`.
@@ -204,7 +205,14 @@ fn flatten(nodes: &[SnapshotNode]) -> Vec<Flat> {
     fn walk(node: &SnapshotNode, at: &mut Passed, out: &mut Vec<Flat>) {
         if node.node_ref.is_some() {
             let mut bare = node.clone();
-            bare.children = Vec::new();
+            // A row keeps its cells, so a script can reach one by its column.
+            if node.role == "row" {
+                for cell in &mut bare.children {
+                    cell.children = Vec::new();
+                }
+            } else {
+                bare.children = Vec::new();
+            }
             let kind = (node.role.clone(), node.name.clone());
             let from = at.last.insert(kind, at.texts.len()).unwrap_or(0);
             out.push(Flat {
@@ -397,6 +405,15 @@ mod tests {
         );
         let err = locate(&orders(), &loc("button", "Save", None)).unwrap_err();
         assert!(matches!(err, Miss::Ambiguous { count: 3, .. }), "{err:?}");
+    }
+
+    #[test]
+    fn a_row_keeps_its_cells_and_nothing_else_does() {
+        let row = locate(&orders(), &loc("row", "Kofi Mensah", None)).unwrap();
+        let cells: Vec<&str> = row.node.children.iter().map(|c| c.role.as_str()).collect();
+        assert_eq!(cells, ["combobox", "button"]);
+        let table = locate(&orders(), &loc("link", "Next", None)).unwrap();
+        assert!(table.node.children.is_empty());
     }
 
     #[test]

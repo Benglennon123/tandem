@@ -11,11 +11,13 @@
 //! - [`state`]: what a control holds, and stepping a custom slider.
 //! - [`pick`]: the option of a custom combobox, listbox or radio group to click.
 //!
-//! `act` and `fill` (macOS with CEF) drive them through the page's DevTools.
+//! `act`, `fill` and `cell` (macOS with CEF) drive them through the page's DevTools.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod act;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod cell;
 pub(crate) mod chord;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod fill;
