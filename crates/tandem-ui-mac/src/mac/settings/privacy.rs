@@ -1,5 +1,5 @@
-//! The privacy section: the usage and crash report switches, and a way to see
-//! exactly what was sent.
+//! The privacy section: the usage and crash report switches, a way to see exactly
+//! what was sent, and whether agent tabs keep a replay (ADR 0034).
 
 use std::rc::Rc;
 
@@ -17,6 +17,9 @@ const USAGE_HINT: &str = "Which features you use, such as split view or the comm
 /// Under the crash report switch.
 const CRASH_HINT: &str = "Where tandem crashed or logged an error, named by its own code. \
      Addresses, paths and emails are taken out first.";
+/// Under the replay switch.
+const REPLAY_HINT: &str = "A picture of the page after each step an agent takes, so you can \
+     watch what it did. Kept on this Mac until the tab closes. Never sent anywhere.";
 /// Under both switches in the welcome, which has room for one short line.
 const WELCOME_HINT: &str = "Never your pages, your searches or what you type. \
      You can change this any time in Settings.";
@@ -29,6 +32,8 @@ pub(super) struct PrivacySection {
     view: Retained<Flipped>,
     usage: Retained<NSButton>,
     crashes: Retained<NSButton>,
+    /// "Keep a replay of agent tabs". Not in the welcome.
+    replay: Option<Retained<NSButton>>,
 }
 
 impl PrivacySection {
@@ -66,10 +71,17 @@ impl PrivacySection {
                 view,
                 usage,
                 crashes,
+                replay: None,
             })
             .refreshed();
         }
         y += hint(cx, &view, CRASH_HINT, y) + space::S16;
+        let prefs = Rc::clone(&cx.prefs);
+        let replay = checkbox(cx, &view, "Keep a replay of agent tabs", y, move |on| {
+            prefs.update(|s| s.replay.frames = on);
+        });
+        y += ROW_STEP;
+        y += hint(cx, &view, REPLAY_HINT, y) + space::S16;
         if !tandem_telemetry::build_sends() {
             y += hint(cx, &view, LOCAL_ONLY, y + space::S4) + space::S16;
         }
@@ -89,6 +101,7 @@ impl PrivacySection {
             view,
             usage,
             crashes,
+            replay: Some(replay),
         })
         .refreshed()
     }
@@ -121,5 +134,8 @@ impl Section for PrivacySection {
         let t = self.cx.prefs.get().telemetry;
         set_checked(&self.usage, t.usage);
         set_checked(&self.crashes, t.crash_reports);
+        if let Some(replay) = &self.replay {
+            set_checked(replay, self.cx.prefs.get().replay.frames);
+        }
     }
 }

@@ -31,6 +31,8 @@ pub(crate) enum Source {
     Pill,
     /// The trail card under the control pill.
     Trail,
+    /// The replay card over the page.
+    Replay,
     /// The downloads shelf at the bottom of the sidebar.
     Downloads,
     /// The scrim behind a Glance, which dismisses it.

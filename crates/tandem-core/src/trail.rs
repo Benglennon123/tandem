@@ -2,7 +2,8 @@
 //!
 //! The broker makes a [`Step`] for each action that worked and the chrome words
 //! it. Nothing here holds a ref, and typed text only where the broker was sure
-//! the field was not secret. See ADR 0033.
+//! the field was not secret. See ADR 0033. A [`Frame`] is a picture of the tab
+//! after a step, for the replay. See ADR 0034.
 
 use crate::action::ScrollTo;
 
@@ -131,4 +132,53 @@ pub enum Step {
     Screenshot,
     /// Ran a script in the page.
     RanScript,
+}
+
+/// What a [`Mark`] draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkShape {
+    /// A ring around a point, for a click, a hover or a drop.
+    Ring,
+    /// A box around a node, for a field typed into, chosen in or uploaded to.
+    Box,
+}
+
+/// Where a step happened on its [`Frame`], in image pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mark {
+    /// Ring or box.
+    pub shape: MarkShape,
+    /// Left edge.
+    pub x: f64,
+    /// Top edge.
+    pub y: f64,
+    /// Width.
+    pub width: f64,
+    /// Height.
+    pub height: f64,
+}
+
+/// A picture of an agent's tab after a step, for the human's replay. It never
+/// leaves the Mac and no agent can read it. See ADR 0034.
+#[derive(Clone, PartialEq)]
+pub struct Frame {
+    /// The viewport as JPEG.
+    pub jpeg: Vec<u8>,
+    /// Image width in pixels.
+    pub width: u32,
+    /// Image height in pixels.
+    pub height: u32,
+    /// Where the step happened, when its target is still on the page.
+    pub mark: Option<Mark>,
+}
+
+impl std::fmt::Debug for Frame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Frame")
+            .field("bytes", &self.jpeg.len())
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("mark", &self.mark)
+            .finish()
+    }
 }

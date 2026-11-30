@@ -341,6 +341,14 @@ pub(crate) fn agent_step(tab: TabId, step: tandem_core::trail::Step) {
     }
 }
 
+/// Adds a picture of an agent's tab after a step to its replay, in whichever
+/// window holds the tab.
+pub(crate) fn agent_frame(tab: TabId, frame: tandem_core::trail::Frame) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.agent_frame(tab, frame));
+    }
+}
+
 /// Closes an agent's tab in whichever window holds it.
 pub(crate) fn close_agent_tab(tab: TabId) {
     if let Some(windows) = windows() {

@@ -68,6 +68,15 @@ pub(crate) struct Capture {
 
 /// Plans a capture, or says in one line why there is nothing to capture.
 pub(crate) fn plan(region: Region, layout: Layout) -> Result<Capture, String> {
+    plan_within(region, layout, MAX_WIDTH)
+}
+
+/// Plans a capture no wider than `max_width` image pixels.
+pub(crate) fn plan_within(
+    region: Region,
+    layout: Layout,
+    max_width: f64,
+) -> Result<Capture, String> {
     let view = layout.viewport;
     let page = Area {
         x: 0.0,
@@ -94,7 +103,7 @@ pub(crate) fn plan(region: Region, layout: Layout) -> Result<Capture, String> {
         ));
         clip.height = MAX_FULL_HEIGHT;
     }
-    let shrink = (MAX_WIDTH / clip.width).min(1.0);
+    let shrink = (max_width / clip.width).min(1.0);
     let device = if layout.device_scale > 0.0 {
         layout.device_scale
     } else {

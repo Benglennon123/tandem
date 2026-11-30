@@ -358,6 +358,32 @@ pub mod trail {
     pub const MAX_ROWS: usize = 14;
 }
 
+/// The replay: a short video of an agent's steps, one frame each. See ADR 0034.
+pub mod replay {
+    /// How long each step shows, in seconds.
+    pub const HOLD: f64 = 0.8;
+    /// How long the last step shows, so the video does not end on a cut.
+    pub const LAST_HOLD: f64 = 1.6;
+    /// The cross-fade between steps, in seconds. Within `fast` to `layout`.
+    pub const FADE: f64 = 0.2;
+    /// Video frames per second during a fade.
+    pub const FPS: u32 = 30;
+    /// The widest the video gets, in pixels.
+    pub const MAX_WIDTH: u32 = 1280;
+    /// Height of the caption band under each frame, in video pixels.
+    pub const BAND: f64 = 56.0;
+    /// Caption type size in video pixels. Mono, the agent's voice.
+    pub const CAPTION_SIZE: f64 = 20.0;
+    /// Stroke of the mark, in video pixels. The agent outline, at video scale.
+    pub const MARK_STROKE: f64 = 4.0;
+    /// Room around a box mark, so it does not cover the field's edge.
+    pub const MARK_PAD: f64 = 4.0;
+    /// Height of the card's header, which says "Replay" and "Close".
+    pub const HEADER: f64 = 28.0;
+    /// Room between the page sheet's edge and the card.
+    pub const INSET: f64 = 32.0;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

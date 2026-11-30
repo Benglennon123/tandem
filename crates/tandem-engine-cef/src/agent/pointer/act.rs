@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tandem_core::action::{Modifier, MouseButton};
+use tandem_core::trail::MarkShape;
 use tandem_core::{ActionResult, NodeRef};
 use tandem_engine::EngineError;
 
@@ -65,6 +66,7 @@ impl AgentPage {
             // An option of a dropdown select has no box. Choose it instead.
             Err(error) => return self.click_option(target).await?.ok_or(error),
         };
+        self.aimed_at(&aim.located, MarkShape::Ring);
         let events = mouse::click(aim.point, button, count, modifier_mask(modifiers));
         self.send_mouse(events).await?;
         Ok(aim.located.note)
@@ -86,6 +88,7 @@ impl AgentPage {
         target: &NodeRef,
     ) -> Result<Option<String>, EngineError> {
         let aim = self.aim(target, true).await?;
+        self.aimed_at(&aim.located, MarkShape::Ring);
         self.send_mouse(mouse::hover(aim.point)).await?;
         Ok(aim.located.note)
     }
@@ -99,6 +102,7 @@ impl AgentPage {
         let source = self.aim(from, true).await?;
         // Aim at the target without scrolling, so the source stays where it was.
         let drop = self.aim(to, false).await?;
+        self.aimed_at(&drop.located, MarkShape::Ring);
         let devtools = self.devtools().await?;
         let watch = self.watch().await?;
         let mut events = devtools.events()?;

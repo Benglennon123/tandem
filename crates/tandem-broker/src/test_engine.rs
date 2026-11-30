@@ -210,4 +210,14 @@ impl Page for RecordedPage {
         push(&self.calls, format!("evaluate {expression}"));
         Ok(Value::String(expression))
     }
+
+    async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
+        push(&self.calls, "frame".to_owned());
+        Ok(tandem_core::trail::Frame {
+            jpeg: vec![0xff, 0xd8],
+            width: 1,
+            height: 1,
+            mark: None,
+        })
+    }
 }

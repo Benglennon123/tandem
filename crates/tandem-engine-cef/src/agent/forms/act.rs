@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use tandem_core::action::TypeMode;
+use tandem_core::trail::MarkShape;
 use tandem_core::{ActionResult, NodeRef};
 use tandem_engine::EngineError;
 
@@ -123,6 +124,7 @@ impl AgentPage {
         submit: bool,
     ) -> Result<ActionResult, EngineError> {
         let located = self.locate(target).await?;
+        self.aimed_at(&located, MarkShape::Box);
         let devtools = self.input_devtools().await?.at(located.session.clone());
         let backend = json!({ "backendNodeId": located.backend });
         if let Err(error) = devtools.call("DOM.scrollIntoViewIfNeeded", backend).await {
@@ -150,6 +152,7 @@ impl AgentPage {
         };
         let devtools = self.input_devtools().await?;
         if let Some(l) = &located {
+            self.aimed_at(l, MarkShape::Box);
             focus(&devtools.at(l.session.clone()), l.backend).await?;
         }
         let watch = self.watch().await?;
@@ -168,6 +171,7 @@ impl AgentPage {
             return Err(script("selectOption needs at least one value"));
         }
         let located = self.locate(target).await?;
+        self.aimed_at(&located, MarkShape::Box);
         let devtools = self.input_devtools().await?.at(located.session.clone());
         let watch = self.watch().await?;
         let note = self.choose(&devtools, &located, values).await?;
@@ -220,6 +224,7 @@ impl AgentPage {
         paths: &[PathBuf],
     ) -> Result<ActionResult, EngineError> {
         let located = self.locate(target).await?;
+        self.aimed_at(&located, MarkShape::Box);
         let devtools = self.frame_devtools(&located).await?;
         let files: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
         let watch = self.watch().await?;
