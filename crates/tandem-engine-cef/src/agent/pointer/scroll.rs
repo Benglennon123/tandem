@@ -49,9 +49,12 @@ impl AgentPage {
         pages: Option<u32>,
         percent: Option<Percent>,
     ) -> Result<ActionResult, EngineError> {
-        // Calls about the node go to its frame. The viewport and the aim are the page's.
+        // Calls about the node go to its frame, and so does the wheel, at the node's
+        // point in that frame's viewport. The viewport the aim falls back on is the
+        // page's.
         let page = self.devtools().await?;
         let mut devtools = page.clone();
+        let mut offset = Point::ORIGIN;
         let jump = match (to, percent) {
             (ScrollTo::Percent, Some(p)) => Some(p),
             (ScrollTo::Percent, _) => {
@@ -71,7 +74,7 @@ impl AgentPage {
                     return self.noted(located.note).await;
                 }
                 let node = resolve(&devtools, located.backend).await?;
-                let offset = self.frame_offset(located.session.as_deref()).await?;
+                offset = self.frame_offset(located.session.as_deref()).await?;
                 let point = point_on(&devtools, &page, located.backend, offset)
                     .await
                     .ok();
@@ -85,7 +88,7 @@ impl AgentPage {
             None => (None, None, None),
         };
         let view = layout_viewport(&page).await?;
-        let point = point.unwrap_or_else(|| view.centre());
+        let point = point.unwrap_or_else(|| view.centre()).minus(offset);
         let mut watch = self.watch().await?;
         let mut now = scroller(&devtools, object.as_deref(), None).await?;
         if let Some(p) = jump {

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use super::cells;
-use super::node::{AxNode, AxValue, Frame, normalize};
+use super::node::{AxNode, AxValue, Frame, holds_frame, normalize};
 use super::refs::Refs;
 use super::{Entry, Item};
 
@@ -159,7 +159,7 @@ impl Walk<'_> {
         let actionable = draggable
             || ACTIONABLE.contains(&role)
             || node.prop("editable").is_some()
-            || (node.flag("focusable") && role != "RootWebArea" && role != "Iframe");
+            || (node.flag("focusable") && role != "RootWebArea" && !holds_frame(role));
         if !actionable && name.is_empty() && WRAPPERS.contains(&role) {
             let mut items = self.children(frame, node);
             if role == "paragraph" {
@@ -172,7 +172,7 @@ impl Walk<'_> {
             }
             return items;
         }
-        let mut children = if role == "Iframe" {
+        let mut children = if holds_frame(role) {
             self.inlined(frame, node)
         } else {
             self.children(frame, node)
@@ -216,7 +216,7 @@ impl Walk<'_> {
                 .join(" | ");
         }
         let role = match role {
-            "Iframe" => "iframe",
+            "Iframe" | "IframePresentational" => "iframe",
             "RootWebArea" => "document",
             "image" => "img",
             "MenuListOption" => "option",

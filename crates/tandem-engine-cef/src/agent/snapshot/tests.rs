@@ -199,13 +199,13 @@ pub(super) fn tree(nodes: &[(&str, &str, &str, &[&str])]) -> Vec<Value> {
     out
 }
 
-#[test]
-fn out_of_process_frames_are_inlined_and_keep_their_session() {
+/// An out-of-process frame, owned by node 7 of the page, whose `iframe` has `role`.
+fn out_of_process_frame(role: &str) {
     // The cross-site frame's renderer numbers its nodes on its own, so its nested
     // `iframe` has the same ID as the page's. Each must find only its own frame.
     let main = tree(&[
         ("1", "RootWebArea", "Returns", &["7"]),
-        ("7", "Iframe", "Return request", &[]),
+        ("7", role, "Return request", &[]),
     ]);
     let partner = tree(&[
         ("1", "RootWebArea", "Return request", &["5", "7"]),
@@ -243,6 +243,17 @@ fn out_of_process_frames_are_inlined_and_keep_their_session() {
     assert_eq!(located.session.as_deref(), Some("S1"));
     let page = refs.locate(&read.entries, &"e7".into()).unwrap();
     assert_eq!(page.session, None);
+}
+
+#[test]
+fn out_of_process_frames_are_inlined_and_keep_their_session() {
+    out_of_process_frame("Iframe");
+}
+
+#[test]
+fn a_presentational_iframe_still_shows_its_frame() {
+    // `<iframe role="presentation">`, as on Apple's account sign-up page.
+    out_of_process_frame("IframePresentational");
 }
 
 #[test]
