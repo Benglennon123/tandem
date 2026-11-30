@@ -1,0 +1,12 @@
+id = "wa-shopping-240"
+tags = ["online", "webarena", "shopping", "navigate", "verified-hard"]
+start = "http://localhost:7770"
+goal = """I am doing a market survey for one stop market, go to the product page for the most expensive men's Uniforms, Work & Safety
+
+If the site asks you to sign in, use `emma.lopez@gmail.com` and the password `Password.123`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: GET http://localhost:7770/arc-teryx-beta-sv-bib-men-s-versatile-durable-gore-tex-pro-bib-for-severe-conditions.html. The tool results must show the change or the page."""

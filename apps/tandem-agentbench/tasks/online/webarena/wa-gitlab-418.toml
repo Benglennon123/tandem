@@ -1,0 +1,12 @@
+id = "wa-gitlab-418"
+tags = ["online", "webarena", "gitlab", "mutate", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Set my gitlab status as Busy.
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: PUT http://localhost:8023/api/v4/user/status, with form or JSON data {"availability": "busy", "clear_status_after": null}. The tool results must show the change or the page."""

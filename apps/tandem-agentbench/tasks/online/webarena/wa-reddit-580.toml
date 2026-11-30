@@ -1,0 +1,12 @@
+id = "wa-reddit-580"
+tags = ["online", "webarena", "reddit", "mutate", "verified-hard"]
+start = "http://localhost:9999"
+goal = """Create a new forum with name and title "sci_fi", description "A wild place for sci-fi enthusiasts", and sidebar "**New**, Classic, *Movies*, Post my novel, Random"
+
+If the site asks you to sign in, use `MarvelsGrantMan136` and the password `test1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:9999/create_forum, with form or JSON data {"forum[name]": "sci_fi", "forum[title]": "sci_fi", "forum[description]": "A wild place for sci-fi enthusiasts", "forum[sidebar]": "**New**, Classic, *Movies*, Post my novel, Random"}. The tool results must show the change or the page."""

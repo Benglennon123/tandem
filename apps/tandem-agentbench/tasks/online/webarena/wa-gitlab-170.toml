@@ -1,0 +1,39 @@
+id = "wa-gitlab-170"
+tags = ["online", "webarena", "gitlab", "retrieve", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Get the project ID(s) of my personal project(s) that received the least stars
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["193"]
+mode = "number"
+
+[[check]]
+kind = "answer"
+expect = ["190"]
+mode = "number"
+
+[[check]]
+kind = "answer"
+expect = ["189"]
+mode = "number"
+
+[[check]]
+kind = "answer"
+expect = ["188"]
+mode = "number"
+
+[[check]]
+kind = "answer"
+expect = ["184"]
+mode = "number"
+
+[[check]]
+kind = "answer"
+expect = ["181"]
+mode = "number"
+

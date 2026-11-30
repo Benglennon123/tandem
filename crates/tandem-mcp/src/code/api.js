@@ -28,7 +28,12 @@
       openTab: () => call('openTab'),
       listTabs: () => call('listTabs'),
       navigate: (tab, target) => call('navigate', tab, target),
-      snapshot: (tab, options) => call('snapshot', tab, options),
+      // A snapshot returned whole comes back as its text: the nodes are for code.
+      snapshot: (tab, options) => {
+        const shot = call('snapshot', tab, options);
+        const { text, truncated } = shot;
+        return Object.defineProperty(shot, 'toJSON', { value: () => ({ text, truncated }) });
+      },
       find,
       locate: (tab, locator) => call('locate', tab, locator),
       click: (tab, target, options) => call('click', tab, target, options),
@@ -37,7 +42,7 @@
       scroll: (tab, options) => call('scroll', tab, options),
       typeText: (tab, ref, text, options) => call('typeText', tab, ref, text, options),
       pressKey: (tab, key, options) => call('pressKey', tab, key, options),
-      fillForm: (tab, fields) => call('fillForm', tab, fields),
+      fillForm: (tab, fields) => call('fillForm', tab, Object.entries(fields ?? {})),
       selectOption: (tab, ref, values) => call('selectOption', tab, ref, values),
       uploadFile: (tab, ref, paths) => call('uploadFile', tab, ref, paths),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),

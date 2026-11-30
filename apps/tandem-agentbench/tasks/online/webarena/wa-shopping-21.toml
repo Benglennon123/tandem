@@ -1,0 +1,25 @@
+id = "wa-shopping-21"
+tags = ["online", "webarena", "shopping", "retrieve", "verified-hard"]
+start = "http://localhost:7770/6s-wireless-headphones-over-ear-noise-canceling-hi-fi-bass-foldable-stereo-wireless-kid-headsets-earbuds-with-built-in-mic-micro-sd-tf-fm-for-iphone-samsung-ipad-pc-black-gold.html"
+goal = """Get name(s) of reviewer(s) who mention ear cups being small for the product on the current page
+
+If the site asks you to sign in, use `emma.lopez@gmail.com` and the password `Password.123`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["Catso"]
+
+[[check]]
+kind = "answer"
+expect = ["Dibbins"]
+
+[[check]]
+kind = "answer"
+expect = ["Anglebert Dinkherhump", "Anglebert", "Dinkherhump"]
+
+[[check]]
+kind = "answer"
+expect = ["Michelle Davis", "Michelle DavisMichelle Davis"]
+

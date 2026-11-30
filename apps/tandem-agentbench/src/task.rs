@@ -278,6 +278,27 @@ mod tests {
     }
 
     #[test]
+    fn webarena_tasks_start_on_the_sites_webarena_sh_serves() {
+        let dir = crate::crate_dir().join("tasks/online/webarena");
+        let tasks = load_dir(&dir).unwrap();
+        assert!(tasks.len() >= 25, "only {} tasks", tasks.len());
+        let ports = ["8023", "7780", "9999", "7770"];
+        for task in &tasks {
+            let port = task
+                .start
+                .strip_prefix("http://localhost:")
+                .unwrap_or_default();
+            assert!(
+                ports.iter().any(|p| port.starts_with(p)),
+                "{} starts at {}",
+                task.id,
+                task.start
+            );
+            assert_eq!(task.tags[1], "webarena", "{}", task.id);
+        }
+    }
+
+    #[test]
     fn an_online_start_is_used_as_it_is() {
         let task = parse(&DOC_EXAMPLE.replace("/shop/filters", "https://example.com/a")).unwrap();
         let run = crate::RunId::parse("abc").unwrap();

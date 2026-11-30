@@ -1,0 +1,12 @@
+id = "wa-gitlab-397"
+tags = ["online", "webarena", "gitlab", "mutate", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Fork MetaSeq.
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:8023/api/v4/projects/33/fork, with form or JSON data {"id": "33", "name": "metaseq", "namespace_id": 2505, "path": "metaseq"}. The tool results must show the change or the page."""

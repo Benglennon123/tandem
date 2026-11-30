@@ -108,6 +108,9 @@ pub struct SnapshotNode {
     /// A link's target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// A dropdown `<select>`'s options you can pick, by label.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
     /// Child nodes in document order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<SnapshotNode>,
