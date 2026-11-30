@@ -41,7 +41,7 @@ pub(crate) fn start() {
     LAST.with(|l| *l.borrow_mut() = Some(settings));
 }
 
-/// tandem's version as the bundle states it, which `scripts/bundle-shell-macos.sh`
+/// tandem's version as the bundle states it, which `scripts/release/bundle-shell-macos.sh`
 /// stamps from `TANDEM_VERSION`. Cargo's own version, which stays `0.0.0`, is
 /// only the fallback for a run from outside a bundle.
 fn version() -> String {

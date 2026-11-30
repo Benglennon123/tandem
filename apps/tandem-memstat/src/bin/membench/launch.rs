@@ -3,7 +3,7 @@
 //!
 //! The window still shows, so its pages are on screen and paint, but the app the
 //! human is using keeps the keyboard. Launch Services starts the app with a clean
-//! environment, so every variable goes by `--env`. See `scripts/launch-test.sh`,
+//! environment, so every variable goes by `--env`. See `scripts/dev/launch-test.sh`,
 //! which launches tandem the same way.
 
 use std::collections::HashSet;

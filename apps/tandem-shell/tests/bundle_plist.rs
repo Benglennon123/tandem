@@ -70,8 +70,8 @@ fn read_dict(name: &str) -> Dictionary {
 }
 
 fn bundle_script() -> String {
-    let path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../scripts/bundle-shell-macos.sh");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/release/bundle-shell-macos.sh");
     std::fs::read_to_string(&path)
         .unwrap_or_else(|err| panic!("cannot read {}: {err}", path.display()))
 }

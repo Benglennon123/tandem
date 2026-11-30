@@ -53,7 +53,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 ## File size and modules
 
 - Split code by responsibility, not by convenience. One file owns one thing.
-- A file holds at most 500 lines of non-test code. `scripts/check-file-size.sh` enforces this in `just ci`. Aim for under 300.
+- A file holds at most 500 lines of non-test code. `scripts/check/check-file-size.sh` enforces this in `just ci`. Aim for under 300.
 - When a file nears the limit, turn it into a directory module (`foo/mod.rs` plus one file per part) before adding more.
 - A new chrome feature gets its own module under `crates/tandem-ui-mac/src/mac/controller/`, with its views, its build function and its own `impl State` block. Don't grow `controller/mod.rs`.
 - A new CEF handler gets its own file under `crates/tandem-engine-cef/src/embed/`. Register it in `embed/client.rs` only.
@@ -78,7 +78,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Cross-crate or end-to-end tests go in `crates/<name>/tests/`.
 - Async tests use `#[tokio::test]`.
 - Tests must not need network or CEF. V8 tests run only with `--features v8` (or `code-mode` in `tandem-mcp`).
-- Code that reads or builds DevTools messages goes in a pure module, such as `tandem-engine-cef/src/agent/navigation.rs` or `cdp.rs`, so its tests run without CEF. `scripts/agent-check.py` calls agent tools on a background-launched app.
+- Code that reads or builds DevTools messages goes in a pure module, such as `tandem-engine-cef/src/agent/navigation.rs` or `cdp.rs`, so its tests run without CEF. `scripts/check/agent-check.py` calls agent tools on a background-launched app.
 
 ## Code style
 
@@ -92,11 +92,11 @@ The human is almost always working on the same Mac at the same time. Work in the
 
 - Use the `tandem` MCP server's `execute` tool, which runs JavaScript against the `tandem` API (`tandem.openTab()`, `tandem.navigate`, `tandem.snapshot`, `tandem.click`, `tandem.typeText`). Read pages through `tandem.snapshot`, not screenshots.
 - For development, run the app in the background as described below and reach it over MCP on its socket. There is no headless daemon.
-- Each checkout runs on its own profile and socket (`scripts/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
-- Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
+- Each checkout runs on its own profile and socket (`scripts/dev/dev-env.sh`), so builds from different worktrees run side by side and never touch the human's everyday tandem. `TANDEM_DEV_SHARED=1` opts back into the shared defaults.
+- Every worktree has its own `target/`. A new one starts from the main checkout's build (`scripts/dev/seed-target.sh`): an APFS clone, with unchanged files given the base's timestamps, so only crates you change and their dependents compile. Run `just setup` once per clone of the repo to enable the hook that does this. Build recipes in the justfile seed too. A pull in the main checkout rebuilds the base in the background, and `just warm-base` does it by hand.
 - `just ci` frees the `target/` of merged or idle worktrees on its own. `just clean-stale` lists them and `just clean-stale --yes` deletes them by hand. Sizes it prints count cloned files in full, so the real disk freed can be less.
 - Never use desktop controls. That means no `osascript` or System Events, no simulated keys or clicks, no `cliclick`, no computer-use tools, no `screencapture`, and no focusing, moving, hiding or quitting windows or apps.
-- You may run the real app without asking, as long as it launches in the background. Launch it through Launch Services without activating (`open -g`), with `TANDEM_LAUNCH_BACKGROUND=1` and a temp profile, socket and CEF cache passed by `--env`, as `scripts/launch-test.sh` does. Reach it over MCP on that socket. Quit it with SIGTERM when you are done, never by killing it. Its window still shows in front of the human's work while it runs, so keep each run short.
+- You may run the real app without asking, as long as it launches in the background. Launch it through Launch Services without activating (`open -g`), with `TANDEM_LAUNCH_BACKGROUND=1` and a temp profile, socket and CEF cache passed by `--env`, as `scripts/dev/launch-test.sh` does. Reach it over MCP on that socket. Quit it with SIGTERM when you are done, never by killing it. Its window still shows in front of the human's work while it runs, so keep each run short.
 - Never launch the app in a way that takes focus. That means no `just shell`, no `just chrome` and no plain `open`.
 - `just launch-test` times and checks launches this way. Measure launch with it, not with a script of your own. See `docs/performance.md`.
 - Verify UI changes with unit tests on the model in `crates/tandem-ui-mac/src/model/`, plus logs, plus a background run when the change needs the real app. When something needs a human eye, such as a look or a feel, build it and ask the human to check, listing exactly what to look at.
@@ -117,7 +117,7 @@ Run `just ci`, or the same by hand:
 
 ```sh
 cargo fmt --all -- --check
-scripts/check-file-size.sh
+scripts/check/check-file-size.sh
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```

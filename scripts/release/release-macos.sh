@@ -4,7 +4,7 @@
 #
 # It stops before anything leaves this Mac. The last lines say what to upload.
 #
-# Usage: scripts/release-macos.sh <version> [--unsigned]
+# Usage: scripts/release/release-macos.sh <version> [--unsigned]
 #   version     such as 0.2.0. Tags the commit v<version>.
 #   --unsigned  ad hoc signing, no notarization and no tag. For trying updates on
 #               this Mac only. Another Mac refuses the result.
@@ -16,7 +16,7 @@
 #   TANDEM_RELEASES_DIR     where every release's archive is kept, for deltas. Optional.
 set -euo pipefail
 
-version="${1:?usage: scripts/release-macos.sh <version> [--unsigned]}"
+version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned]}"
 unsigned=0
 if [[ "${2:-}" == "--unsigned" ]]; then
   unsigned=1
@@ -51,7 +51,7 @@ fi
 # Releases ship the official CEF, without H.264 and AAC, until shipping those decoders
 # is cleared for licensing. See docs/cef-codecs.md.
 dmg="$(CEF_PATH="$HOME/.local/share/cef" TANDEM_VERSION="$version" TANDEM_UPDATES=1 TANDEM_RELEASE_SIGN="$sign" \
-  scripts/make-dmg-macos.sh "$out")"
+  scripts/release/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
 
 if [[ "$unsigned" == 0 ]]; then
@@ -74,7 +74,7 @@ rm -rf "$stage"
 
 # Writes appcast.xml and deltas from the last few archives. It signs each entry with
 # the private key `just update-keys` put in the login keychain.
-sparkle_dir="$(scripts/sparkle.sh)"
+sparkle_dir="$(scripts/release/sparkle.sh)"
 "$sparkle_dir/bin/generate_appcast" \
   --download-url-prefix "${TANDEM_SITE_URL%/}/updates/" \
   --maximum-deltas 3 \

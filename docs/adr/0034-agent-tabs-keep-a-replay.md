@@ -66,7 +66,7 @@ Frames are pictures of pages, which can show anything the page shows, passwords 
 
 ## Measured
 
-On November 30 2026, on a debug bundle with the official CEF, on hidden agent tabs, with the agentbench fixtures served on 127.0.0.1. One `execute` script per run typed into `forms/contact.html` eight times, loaded `read/long.html` and scrolled four pages, in a background run from `scripts/agent-check.py`. Times are from the engine's `replay frame` log line.
+On November 30 2026, on a debug bundle with the official CEF, on hidden agent tabs, with the agentbench fixtures served on 127.0.0.1. One `execute` script per run typed into `forms/contact.html` eight times, loaded `read/long.html` and scrolled four pages, in a background run from `scripts/check/agent-check.py`. Times are from the engine's `replay frame` log line.
 
 | Run | Frames | Capture, ms |
 | --- | --- | --- |

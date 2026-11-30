@@ -5,7 +5,7 @@
 set -euo pipefail
 
 MAX="${MAX_FILE_LINES:-500}"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 status=0
 while IFS= read -r file; do

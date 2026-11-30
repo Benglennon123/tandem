@@ -20,7 +20,7 @@ tandem runs on one engine for now: Chromium through CEF, for the human's tabs an
 - Delete `crates/tandem-engine-lite` and its network layer. Nothing else used its redirects, charsets or cookie handling.
 - Remove escalation: the `escalate` MCP tool and its code mode binding, `Broker::escalate`, the retry on `Unsupported`, `CannotEscalate`, `Action::Escalate` and the "escalated first" handoff step. `click` and `type_text` no longer report an engine.
 - Keep `EngineError::Unsupported`. CEF still returns it for what it cannot do yet. It is now an error, not a signal to move.
-- Delete `apps/tandemd`, `just run` and `just mcp`. Development runs the app in the background, as `scripts/launch-test.sh` does.
+- Delete `apps/tandemd`, `just run` and `just mcp`. Development runs the app in the background, as `scripts/dev/launch-test.sh` does.
 - Broker and MCP tests run on small recording engines of their own, which load nothing. ADR 0027 removed the shared fake engine once agent tabs ran in Chromium.
 - Keep `tandem-v8` and `tandem-codemode`. Code mode still runs on V8.
 - Keep the `EngineBackend` and `Page` traits and `EngineKind`, which now has only `Cef`. The broker stays free of Chromium, and its tests stay fast.

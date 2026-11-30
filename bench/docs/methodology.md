@@ -398,7 +398,7 @@ The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each
 
 ### How the harnesses run
 
-- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
+- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/dev/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
 - The tandem tasks need a human channel. A harness without one skips them.
 
 ### Stopping a run

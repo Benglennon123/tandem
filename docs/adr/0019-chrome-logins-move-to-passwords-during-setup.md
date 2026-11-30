@@ -58,10 +58,10 @@ Where a Chrome passkey lives decides whether it comes across.
 
 iCloud Keychain passkeys already work in tandem's code path. What blocks them today is signing, not code.
 
-- `/Applications/tandem.app` is signed ad hoc: identifier `com.tandem.shell`, no team identifier, no `embedded.provisionprofile`, no entitlements. `scripts/make-dmg-macos.sh` signs ad hoc unless `TANDEM_PASSKEYS_ENTITLED=1`.
+- `/Applications/tandem.app` is signed ad hoc: identifier `com.tandem.shell`, no team identifier, no `embedded.provisionprofile`, no entitlements. `scripts/release/make-dmg-macos.sh` signs ad hoc unless `TANDEM_PASSKEYS_ENTITLED=1`.
 - None of the provisioning profiles installed on this Mac carry `com.apple.developer.web-browser.public-key-credential`, and none is for `com.tandem.shell`.
 - So `system::entitled()` returns false, `apps/tandem-shell/src/passkeys.rs` logs "passkeys off" and never installs the WebAuthn shim. Pages see CEF's default WebAuthn, which has no platform authenticator. The tester's passkeys could not have worked.
-- The entitled path in `scripts/bundle-shell-macos.sh` signs without the hardened runtime or a secure timestamp, and nothing notarizes. A Developer ID build handed to someone else needs both, or Gatekeeper blocks it.
+- The entitled path in `scripts/release/bundle-shell-macos.sh` signs without the hardened runtime or a secure timestamp, and nothing notarizes. A Developer ID build handed to someone else needs both, or Gatekeeper blocks it.
 
 ### Arc, Brave and other Chromium browsers
 
@@ -93,7 +93,7 @@ For the setup step. The welcome flow is being rebuilt separately, so items 2 to 
 2. **Passwords step model.** In `crates/tandem-ui-mac/src/model/`, plain data: per browser, the count, its export address, the steps, and a done state the human sets. Unit tested.
 3. **Passwords step view.** One row per browser with a count: "Chrome has 156 saved passwords." Steps: open the browser's password settings and export, open Passwords and choose File > Import Passwords, then delete the file. Buttons open Passwords (`/System/Applications/Passwords.app`) and reveal or trash the CSV through `NSWorkspace`. tandem cannot see the Passwords store, so the human marks the step done.
 4. **Passkeys note.** One short line in the same step, from decision 6.
-5. **Sign the shipping build.** Apply for the Web Browser Public Key Credential entitlement if not already done (ADR 0011, What the human must do). Then make `scripts/make-dmg-macos.sh` sign with Developer ID, `--options runtime` and `--timestamp`, and notarize and staple. Without this, items 3 and 4 move passwords but passkeys still fail.
+5. **Sign the shipping build.** Apply for the Web Browser Public Key Credential entitlement if not already done (ADR 0011, What the human must do). Then make `scripts/release/make-dmg-macos.sh` sign with Developer ID, `--options runtime` and `--timestamp`, and notarize and staple. Without this, items 3 and 4 move passwords but passkeys still fail.
 6. **Log the passkey state at setup.** Setup reads `system::entitled()` and, when false, leaves the passkeys line out rather than promise something the build cannot do.
 
 ### Later
