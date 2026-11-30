@@ -2,11 +2,15 @@
 //!
 //! The human allows it per site the first time, see [`crate::guard`] and ADR 0037.
 
+use std::time::Instant;
+
 use serde_json::Value;
 use tandem_core::evaluate::check_answer;
+use tandem_core::trail::Step;
 use tandem_core::{AgentId, Evaluate, LogEntry, TabId};
 use tandem_engine::EngineError;
 
+use crate::trail::script;
 use crate::{Broker, BrokerError};
 
 impl Broker {
@@ -27,9 +31,16 @@ impl Broker {
         self.record(agent, tab, LogEntry::Evaluate)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        let answer = page.evaluate(script).await?;
+        let started = Instant::now();
+        let answer = page.evaluate(script::watched(&script)).await;
+        let slow = started.elapsed().as_millis() >= script::SLOW_MS;
+        // Stops the watcher even when the script failed. Its report is only for the
+        // trail, so a failure here costs the agent nothing.
+        let report = page.evaluate(script::end()).await.unwrap_or(Value::Null);
+        let answer = answer?;
         check_answer(&answer).map_err(EngineError::Script)?;
-        self.trail_read(tab, tandem_core::trail::Step::RanScript, None);
+        let did = script::did(&report, &answer, slow);
+        self.trail_read(tab, Step::Ran(did), None);
         Ok(answer)
     }
 }
@@ -38,7 +49,6 @@ impl Broker {
 mod tests {
     use std::sync::Arc;
 
-    use serde_json::json;
     use tandem_core::Script;
 
     use super::*;
@@ -58,13 +68,16 @@ mod tests {
         let (agent, other) = (AgentId::new(), AgentId::new());
         let tab = broker.open_tab(agent).await.unwrap();
         let answer = broker.evaluate(agent, tab, script("document.title")).await;
-        assert_eq!(answer.unwrap(), json!("document.title"));
+        // The recording engine answers with what it ran: the watcher, then the script.
+        let answer = answer.unwrap();
         assert!(
-            calls
-                .lock()
-                .unwrap()
-                .contains(&"evaluate document.title".to_owned())
+            answer.as_str().unwrap().ends_with("\ndocument.title"),
+            "{answer}"
         );
+        let calls = calls.lock().unwrap().clone();
+        let ran: Vec<&String> = calls.iter().filter(|c| c.starts_with("evaluate")).collect();
+        assert_eq!(ran.len(), 2, "the script, then the watcher's report");
+        assert!(ran[0].ends_with("\ndocument.title"));
         let refused = broker.evaluate(other, tab, script("1")).await;
         assert!(
             matches!(refused, Err(BrokerError::NotOwner { .. })),

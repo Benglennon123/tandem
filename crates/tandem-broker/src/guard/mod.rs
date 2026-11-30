@@ -105,6 +105,10 @@ impl Broker {
         let Some(entry) = tabs.get_mut(&tab) else {
             return Ok(());
         };
+        entry.point = match action {
+            Action::ClickAt { x, y, .. } => at_point.clone().map(|t| ((*x, *y), t)),
+            _ => None,
+        };
         let seen = commit::Seen {
             refs: &entry.refs,
             focused: entry.focused.as_ref(),

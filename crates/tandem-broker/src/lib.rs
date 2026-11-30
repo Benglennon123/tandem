@@ -249,10 +249,18 @@ impl Broker {
         options: SnapshotOptions,
     ) -> Result<Snapshot, BrokerError> {
         self.record(agent, tab, LogEntry::Snapshot)?;
+        let step = self.look_step(
+            tab,
+            trail::Look {
+                root: options.root.as_ref(),
+                query: options.query.as_deref(),
+                ..trail::Look::default()
+            },
+        );
         let page = self.page(tab)?;
         let mut page = page.lock().await;
         let snapshot = page.snapshot(options).await?;
-        self.trail_read(tab, tandem_core::trail::Step::Read, Some(&snapshot));
+        self.trail_read(tab, step, Some(&snapshot));
         Ok(snapshot)
     }
 

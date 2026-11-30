@@ -16,10 +16,19 @@ impl Broker {
         options: ScreenshotOptions,
     ) -> Result<Screenshot, BrokerError> {
         self.record(agent, tab, LogEntry::Screenshot)?;
+        let step = self.look_step(
+            tab,
+            crate::trail::Look {
+                root: options.node_ref.as_ref(),
+                shot: true,
+                full: options.full_page,
+                ..crate::trail::Look::default()
+            },
+        );
         let page = self.page(tab)?;
         let mut page = page.lock().await;
         let shot = page.screenshot(options).await?;
-        self.trail_read(tab, tandem_core::trail::Step::Screenshot, None);
+        self.trail_read(tab, step, None);
         Ok(shot)
     }
 }

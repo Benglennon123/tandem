@@ -46,3 +46,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0038](0038-one-feature-set-per-dependency.md) | One feature set per dependency | Accepted |
 | [0039](0039-line-tables-only-incremental-stays-on.md) | Line tables only for our crates, incremental stays on | Accepted |
 | [0040](0040-agent-tabs-stay-open-when-the-agent-is-done.md) | Agent tabs stay open when the agent is done | Proposed |
+| [0041](0041-scripts-say-what-they-did.md) | Scripts say what they did | Proposed |
