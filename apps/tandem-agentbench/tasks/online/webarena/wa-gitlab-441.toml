@@ -1,0 +1,12 @@
+id = "wa-gitlab-441"
+tags = ["online", "webarena", "gitlab", "mutate", "verified-hard"]
+start = "http://localhost:8023/byteblaze/gimmiethat.space"
+goal = """Update and commit (to the default branch) the website code for the current project using the simple online file editor to change the browser tab title to "GIVE ME SPACE"
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:8023/byteblaze/gimmiethat.space/-/update/main/index.html, with form or JSON data {"_method": "put", "file_path": "index.html", "branch_name": "main", "original_branch": "main", "content": "^<\\\\!doctype html>.*<head>.*<title>GIVE ME SPACE</title>.*</head>.*</html>$"}. The tool results must show the change or the page."""

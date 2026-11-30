@@ -15,6 +15,7 @@ use tandem_engine::EngineError;
 
 use super::chord::Chord;
 use super::select::{self, Selected};
+use super::state::{NodeState, state};
 use super::text::{self, Insert, Prepared};
 use crate::agent::AgentPage;
 use crate::agent::pointer::reply;
@@ -28,6 +29,15 @@ pub(super) fn script(message: impl Into<String>) -> EngineError {
 pub(super) fn join(notes: impl IntoIterator<Item = Option<String>>) -> Option<String> {
     let notes: Vec<String> = notes.into_iter().flatten().collect();
     (!notes.is_empty()).then(|| notes.join(". "))
+}
+
+/// What the control `backend` holds now.
+pub(super) async fn read_state(
+    devtools: &DevTools,
+    backend: i64,
+) -> Result<NodeState, EngineError> {
+    let object = resolve(devtools, backend).await?;
+    Ok(NodeState::read(&call_on(devtools, state(&object)).await?))
 }
 
 /// A remote object for a node, for `Runtime.callFunctionOn`.
@@ -119,8 +129,8 @@ impl AgentPage {
             tracing::debug!(%error, "scroll into view failed");
         }
         let watch = self.watch().await?;
-        enter_text(&devtools, located.backend, mode, text).await?;
-        if submit {
+        let committed = self.enter_field(&devtools, &located, mode, text).await?;
+        if submit && !committed {
             press_named(&devtools, "Enter").await?;
         }
         self.settled(watch).await?;
@@ -166,11 +176,11 @@ impl AgentPage {
     }
 
     /// Chooses `target` when it is an option of a dropdown `<select>`, for a click that
-    /// could not reach it. `None` for any other node.
+    /// could not reach it, and returns its note. `None` for any other node.
     pub(in crate::agent) async fn click_option(
         &mut self,
         target: &NodeRef,
-    ) -> Result<Option<ActionResult>, EngineError> {
+    ) -> Result<Option<Option<String>>, EngineError> {
         let located = self.locate(target).await?;
         let devtools = self.input_devtools().await?.at(located.session.clone());
         let object = resolve(&devtools, located.backend).await?;
@@ -181,7 +191,7 @@ impl AgentPage {
             Selected::Refused(why) => Err(script(why)),
             Selected::Done(_) => {
                 self.settled(watch).await?;
-                self.noted(located.note).await.map(Some)
+                Ok(Some(located.note))
             }
         }
     }
@@ -199,13 +209,7 @@ impl AgentPage {
         match Selected::read(&chosen) {
             Selected::Done(_) => Ok(None),
             Selected::Refused(why) => Err(script(why)),
-            Selected::NotSelect => match values {
-                [value] => self.choose_custom(devtools, located, value).await,
-                _ => Err(script(format!(
-                    "a {} takes one option at a time",
-                    located.role
-                ))),
-            },
+            Selected::NotSelect => self.choose_custom(devtools, located, values).await,
         }
     }
 

@@ -1,0 +1,12 @@
+id = "wa-gitlab-415"
+tags = ["online", "webarena", "gitlab", "mutate", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Reply on the merge request assigned to me for verification functions: if the last comment is from the author, reply "Thank you"; otherwise tag the author (e.g., @user) as a reminder.
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:8023/byteblaze/a11y-webring.club/notes?target_id=138783&target_type=merge_request, with form or JSON data {"$.note.noteable_type": "MergeRequest", "$.note.note": "^.*@davepgreene.*$"}. The tool results must show the change or the page."""

@@ -46,12 +46,15 @@ pub enum EngineError {
     #[error("ref {0} is gone. Take a new snapshot.")]
     StaleRef(NodeRef),
     /// Something covers the target, so a click would land on it instead.
-    #[error("the target is covered by {by} \"{name}\". Close or scroll past it first.")]
+    #[error("the target is covered by {by} \"{name}\"{inside}. Close or scroll past it first.")]
     Obscured {
         /// Role of the covering node.
         by: String,
         /// Name of the covering node.
         name: String,
+        /// Its ref and the controls inside it, such as `[ref=e30], with link "No
+        /// thanks" [ref=e35]`, or empty.
+        inside: String,
     },
     /// The page cannot take this action now, with why, in one line.
     #[error("{0}")]

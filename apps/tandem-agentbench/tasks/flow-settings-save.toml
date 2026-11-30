@@ -1,0 +1,9 @@
+id = "flow-settings-save"
+tags = ["flow", "holdout", "settings", "retry"]
+start = "/hold/settings/"
+goal = """In the Juniper workspace settings, set the email digest to weekly, sign members out after 8 hours, and require two-factor sign-in. Make sure the changes are saved. Change nothing else."""
+max_steps = 25
+
+[check]
+kind = "server"
+expect = { hold = { settings = { saved = { name = "Juniper", language = "English", digest = "weekly", mentions = true, timeout = "8h", two_factor = true, domains = "juniper.example" } } } }

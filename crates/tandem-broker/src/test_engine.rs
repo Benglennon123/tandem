@@ -167,6 +167,10 @@ impl Page for RecordedPage {
                 self.url = Some(url.clone());
                 format!("navigate {url}")
             }
+            // A button that closes its own page, as a popup's "Allow" does.
+            Action::Click { target, .. } if target.as_str() == "closes" => {
+                return Err(EngineError::Closed);
+            }
             Action::Click { target, .. } => format!("click {target}"),
             Action::Type { target, text, .. } => format!("type {target} {text}"),
             Action::Upload { paths, .. } => format!("upload {}", paths[0].display()),

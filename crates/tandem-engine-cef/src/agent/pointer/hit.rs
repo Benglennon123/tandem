@@ -65,6 +65,18 @@ fn specific(n: &AxLabel) -> bool {
     !VAGUE_ROLES.contains(&n.role.as_str()) && !PAGE_ROLES.contains(&n.role.as_str())
 }
 
+/// Whether the node on top is the target drawn again: the nearest node with a
+/// specific role has the target's role and name. A virtual list or a re-render can
+/// swap the target for a copy between aiming and clicking, and a click there reaches
+/// that copy, the control the agent meant.
+pub(crate) fn is_redrawn(chain: &[AxLabel], role: &str, name: &str) -> bool {
+    !name.is_empty()
+        && chain
+            .iter()
+            .find(|n| specific(n))
+            .is_some_and(|n| n.role == role && n.name == name)
+}
+
 /// The node to report as covering. `chain` holds the role and name of the node on top,
 /// then each of its ancestors, nearest first. `dialogs` are the dialogs open on the
 /// page. When the node on top says nothing about itself, such as a modal's backdrop,
@@ -172,6 +184,21 @@ mod tests {
             }
         );
         assert!(!is_vague(&[n("button", "Chat")]));
+    }
+
+    #[test]
+    fn a_copy_of_the_target_is_not_covering_it() {
+        let chain = [
+            n("StaticText", "Flag"),
+            n("button", "Flag order A-4721"),
+            n("row", "A-4721"),
+        ];
+        assert!(is_redrawn(&chain, "button", "Flag order A-4721"));
+        assert!(!is_redrawn(&chain, "button", "Flag order A-4722"));
+        assert!(!is_redrawn(&chain, "link", "Flag order A-4721"));
+        assert!(!is_redrawn(&[n("button", "")], "button", ""));
+        let modal = [n("button", "Close"), n("dialog", "Offer")];
+        assert!(!is_redrawn(&modal, "button", "Flag order A-4721"));
     }
 
     #[test]

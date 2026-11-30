@@ -7,9 +7,11 @@ use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
+
+use super::fields;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode, SnapshotNode,
     SnapshotOptions, TabId,
 };
 
@@ -166,7 +168,7 @@ pub async fn locate(
             .map_err(|e| format!("{op}: {e}"))?;
         match tandem_recipes::locate(&snapshot.nodes, &locator) {
             Ok(found) => {
-                let mut node = json!(found.node);
+                let mut node = json!(subtree(&snapshot.nodes, &found.node));
                 node["line"] = json!(found.line);
                 return Ok(node);
             }
@@ -180,6 +182,51 @@ pub async fn locate(
     }
     let message = miss.map_or_else(String::new, |m| m.message(&locator, seen));
     Err(format!("{op}: {message}"))
+}
+
+/// `found` with its children, as `find` gives them, so a script can find the controls
+/// in a row it located.
+fn subtree<'a>(nodes: &'a [SnapshotNode], found: &'a SnapshotNode) -> &'a SnapshotNode {
+    fn walk<'a>(nodes: &'a [SnapshotNode], node_ref: &NodeRef) -> Option<&'a SnapshotNode> {
+        nodes.iter().find_map(|n| {
+            (n.node_ref.as_ref() == Some(node_ref))
+                .then_some(n)
+                .or_else(|| walk(&n.children, node_ref))
+        })
+    }
+    found
+        .node_ref
+        .as_ref()
+        .and_then(|r| walk(nodes, r))
+        .unwrap_or(found)
+}
+
+/// `fillForm(tab, fields)`: `api.js` sends the object's entries in order. Labels are
+/// found in the tab's interactive outline. Labels not there come back in `missing`.
+async fn fill(broker: &Broker, agent: AgentId, args: &[Value]) -> Result<Value, String> {
+    let op = "fillForm";
+    let tab = arg::<TabId>(op, args, 0, "tab")?;
+    let pairs = arg::<Vec<(String, Value)>>(op, args, 1, "fields")
+        .map_err(|_| format!("{op}: pass {{ label or ref: value }}"))?;
+    let nodes = if pairs.iter().all(|(key, _)| fields::is_ref(key)) {
+        Vec::new()
+    } else {
+        let options = SnapshotOptions::default();
+        let snapshot = broker.snapshot(agent, tab, options).await;
+        snapshot.map_err(|e| format!("{op}: {e}"))?.nodes
+    };
+    let plan = fields::resolve(&nodes, &pairs).map_err(|e| format!("{op}: {e}"))?;
+    let mut result = if plan.fields.is_empty() {
+        json!({ "note": "no field here has these labels" })
+    } else {
+        let fill = action(op, "fill", json!({ "fields": plan.fields }), args, 2)?;
+        let done = broker.act(agent, tab, fill).await;
+        json!(done.map_err(|e| format!("{op}: {e}"))?)
+    };
+    if !plan.missing.is_empty() {
+        result["missing"] = json!(plan.missing);
+    }
+    Ok(result)
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -263,10 +310,7 @@ pub async fn dispatch(
             let key = arg::<String>(op, args, 1, "key")?;
             act(action(op, "press_key", json!({ "key": key }), args, 2)?).await
         }
-        "fillForm" => {
-            let fields = args.get(1).cloned().unwrap_or(Value::Null);
-            act(action(op, "fill", json!({ "fields": fields }), args, 2)?).await
-        }
+        "fillForm" => fill(broker, agent, args).await,
         "selectOption" => {
             let values = list(args.get(2));
             let fields = json!({ "ref": node()?, "values": values });
@@ -316,6 +360,25 @@ pub async fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_located_node_keeps_its_children() {
+        let node = |r: &str, role: &str, children| SnapshotNode {
+            node_ref: Some(r.into()),
+            role: role.into(),
+            children,
+            ..SnapshotNode::default()
+        };
+        let page = vec![node(
+            "e1",
+            "table",
+            vec![node("e2", "row", vec![node("e3", "button", vec![])])],
+        )];
+        let bare = node("e2", "row", vec![]);
+        assert_eq!(subtree(&page, &bare).children[0].role, "button");
+        let gone = node("e9", "row", vec![]);
+        assert_eq!(subtree(&page, &gone), &gone);
+    }
 
     #[test]
     fn every_op_is_bound_and_declared() {

@@ -9,11 +9,14 @@
 //! `tests/fixtures/ax/`.
 
 mod ax;
+pub(crate) mod baseline;
 mod cells;
+mod cover;
 pub(crate) mod diff;
 pub(crate) mod live;
 mod near;
 pub(crate) mod node;
+mod record;
 pub(crate) mod refs;
 mod text;
 mod view;
@@ -85,6 +88,9 @@ pub(crate) struct Item {
     pub(crate) name: String,
     pub(crate) value: Option<String>,
     pub(crate) url: Option<String>,
+    /// A dropdown `<select>`'s options, by label. Its option nodes keep their refs but
+    /// get no lines.
+    pub(crate) options: Vec<String>,
     pub(crate) states: Vec<String>,
     pub(crate) node_ref: Option<NodeRef>,
     /// An agent can act on it.
@@ -119,6 +125,7 @@ impl Item {
             states: self.states.clone(),
             value: self.value.clone(),
             url: self.url.clone(),
+            options: self.options.clone(),
             children: self.children.iter().map(Item::node).collect(),
         }
     }
@@ -143,7 +150,10 @@ pub(crate) struct Read {
     items: Vec<Item>,
     /// Every node with a ref.
     pub(crate) entries: Vec<Entry>,
-    origin: Option<String>,
+    /// The page's URL, which link URLs are shown relative to.
+    page: Option<url::Url>,
+    /// The page's URL, with its fragment, which a route in an app may change alone.
+    pub(crate) url: Option<String>,
 }
 
 /// Reads a page's raw trees. New refs are noted in `refs`.
@@ -157,22 +167,30 @@ pub(crate) fn read(raw: RawPage, refs: &mut Refs) -> Read {
 pub(crate) fn read_frames(url: &str, frames: &[&Frame], refs: &mut Refs) -> Read {
     let (items, entries) = ax::build(frames, refs);
     let items = cells::place(items);
-    let origin = url::Url::parse(url)
-        .ok()
-        .map(|u| u.origin().ascii_serialization())
-        .filter(|o| o != "null");
+    let page = url::Url::parse(url).ok().filter(|u| u.origin().is_tuple());
     Read {
         items,
         entries,
-        origin,
+        page,
+        url: (!url.is_empty()).then(|| url.to_owned()),
     }
 }
 
 impl Read {
+    /// A page of these items, for tests.
+    #[cfg(test)]
+    pub(crate) fn of_items(url: &str, items: Vec<Item>) -> Self {
+        Self {
+            items,
+            url: Some(url.to_owned()),
+            ..Self::default()
+        }
+    }
+
     /// The whole page in `mode`, line by line, for diffs.
     pub(crate) fn lines(&self, mode: SnapshotMode) -> Vec<String> {
         let items = view::collapse(view::mode(self.items.clone(), mode));
-        text::lines(&items, self.origin.as_deref())
+        text::lines(&items, self.page.as_ref())
     }
 
     /// Every node in `mode`, with no list cut short and no cap, for polling.
@@ -227,9 +245,11 @@ impl Read {
         // goes to the model as it is, cuts long lists short.
         let nodes = items.iter().map(Item::node).collect();
         let items = view::collapse(items);
-        let mut lines = text::lines(&items, self.origin.as_deref());
-        let outlined = options.mode == SnapshotMode::Interactive
-            && query.is_none()
+        let mut lines = text::lines(&items, self.page.as_ref());
+        // Too big, a first look is an outline, since a cut shows only the top of the
+        // page and costs the most. Full mode cuts instead when the agent set a cap.
+        let outlined = query.is_none()
+            && (options.mode == SnapshotMode::Interactive || options.max_bytes.is_none())
             && text::bytes(&lines) > options.max_bytes();
         if outlined {
             lines = self.outline(&items, lines.len(), options.max_bytes());
@@ -255,7 +275,7 @@ impl Read {
     fn outline(&self, items: &[Item], total: usize, max_bytes: usize) -> Vec<String> {
         let cap = max_bytes.min(OUTLINE_BYTES);
         for depth in (0..view::depth(items).saturating_sub(1)).rev() {
-            let lines = text::lines(&view::outline(items, depth), self.origin.as_deref());
+            let lines = text::lines(&view::outline(items, depth), self.page.as_ref());
             if text::bytes(&lines) <= cap {
                 let mut out = vec![format!(
                     "page too big to show whole: {} lines, so this is its outline. Pass ref \
@@ -266,7 +286,7 @@ impl Read {
                 return out;
             }
         }
-        text::lines(items, self.origin.as_deref())
+        text::lines(items, self.page.as_ref())
     }
 }
 
@@ -291,7 +311,8 @@ fn walk_frames(node: &Value, child: bool, out: &mut Vec<(String, String, bool)>)
             .unwrap_or_default()
             .to_owned()
     };
-    out.push((text("id"), text("url"), child));
+    // A fragment is part of where an app is, as in `#/inbox`.
+    out.push((text("id"), text("url") + &text("urlFragment"), child));
     for kid in node
         .get("childFrames")
         .and_then(Value::as_array)
@@ -306,3 +327,5 @@ fn walk_frames(node: &Value, child: bool, out: &mut Vec<(String, String, bool)>)
 mod tests;
 #[cfg(test)]
 mod tests_blocks;
+#[cfg(test)]
+mod tests_outline;
