@@ -228,6 +228,18 @@ impl AgentPage {
         }))
     }
 
+    /// The ref of what covers a target and the controls inside it, for an
+    /// `Obscured` error. Empty when the page cannot be read.
+    pub(super) async fn covering(&mut self, role: &str, name: &str) -> String {
+        match self.read_changed().await {
+            Ok(read) => read.covering(role, name),
+            Err(error) => {
+                tracing::debug!(%error, "cover not read");
+                String::new()
+            }
+        }
+    }
+
     /// Where a ref points now, for actions. A gone node fails with `StaleRef`, or
     /// moves to the one node with its role and name, with a note that says so.
     ///
