@@ -11,6 +11,7 @@ pub mod basic;
 pub mod bench;
 pub mod files;
 pub mod forms;
+pub mod hold;
 pub mod html;
 pub mod shop;
 
@@ -82,6 +83,7 @@ pub fn router(state: Shared) -> Router {
         .route("/r/{run}/__auth/login", post(auth::login))
         .route("/r/{run}/__auth/logout", post(auth::logout))
         .merge(shop::routes())
+        .merge(hold::routes())
         .route("/r/{run}", get(files::bare_run))
         .route("/r/{run}/", get(files::run_root))
         .route("/r/{run}/{*path}", get(files::file))
