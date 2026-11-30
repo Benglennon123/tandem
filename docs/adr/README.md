@@ -40,3 +40,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0032](0032-page-fullscreen-stays-on-its-space.md) | Page fullscreen stays on its Space | Proposed |
 | [0033](0033-agent-tabs-show-their-trail.md) | Agent tabs show their trail | Proposed |
 | [0034](0034-agent-tabs-keep-a-replay.md) | Agent tabs keep a replay | Proposed |
+| [0035](0035-agent-panel-and-marks.md) | The agent panel, and agents' marks | Accepted |
+| [0036](0036-bundle-id.md) | The bundle id is com.tandem-browser.tandem | Accepted |
