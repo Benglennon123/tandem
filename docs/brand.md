@@ -259,6 +259,24 @@ The core of tandem is showing who is in control. Every agent tab is in one of th
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
 
+### The trail
+
+What an agent did in its tab, step by step, so you never have to ask. See [ADR 0033](adr/0033-agent-tabs-show-their-trail.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `trail-width` | 480 pt | The trail card |
+| `trail-row` | 20 pt | One step |
+| `trail-header` | 28 pt | The header that says "Steps" |
+| `trail-rows` | 14 | The most steps shown at once. Older ones scroll |
+
+- The control pill says "Steps" in `ink-2` between its message and its action. Pressing it opens and closes the trail for every agent tab. It starts open.
+- The card hangs 8 pt under the pill, centred on it: a `sheet` with the 14 pt radius and the one shadow. "Steps" heads it in `caption` and `ink-3`.
+- Steps are `small` mono in `ink-2`, the agent's voice. While the agent works, its latest step is in the accent. The page each run of steps landed on heads it in `small` `ink`, the interface face. Your own steps, such as "you took over", are `small` `ink-2` in the interface face.
+- Steps read as short lines in the past tense: `typed "tandem bicycle" into Search and pressed Enter`, `clicked History`, `read the page`. Never a ref, never JSON, never a password.
+- The newest step sits at the bottom. Scroll to go back. Past 200 steps the oldest go, and the first line says how many.
+- Fade in and out over `fast`. Nothing moves.
+
 ## Prompts
 
 Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?") appear as a card over the tab that asked. They never take over the window, so other tabs and the chrome stay usable.

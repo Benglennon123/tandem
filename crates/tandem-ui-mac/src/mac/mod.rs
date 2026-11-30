@@ -229,6 +229,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_control(tab, control));
     }
 
+    /// Adds a step an agent took to its tab's trail, as the broker reports it.
+    pub fn agent_step(&self, tab: TabId, step: tandem_core::trail::Step) {
+        self.controller.with_state(|s| s.agent_step(tab, step));
+    }
+
     /// Opens a tab in the active space and shows it, as a link to a new window would.
     pub fn open_tab(&self, url: &str) -> Option<TabId> {
         self.controller.with_state(|s| s.open_tab(url))

@@ -26,6 +26,7 @@ impl Broker {
         let mut page = page.lock().await;
         let answer = page.evaluate(script).await?;
         check_answer(&answer).map_err(EngineError::Script)?;
+        self.trail_read(tab, tandem_core::trail::Step::RanScript, None);
         Ok(answer)
     }
 }

@@ -173,18 +173,13 @@ mod tests {
     fn visitor_reads_the_tab() {
         let mut tab = Tab::new("https://a.test/", "");
         assert_eq!(visitor(&tab), Visitor::Human);
-        tab.agent = Some(AgentTab {
-            name: "Codex".into(),
-            control: Control::Agent,
-            taken: false,
-        });
+        tab.agent = Some(AgentTab::new("Codex", false));
         assert_eq!(visitor(&tab), Visitor::Agent("Codex".into()));
         tab.agent = Some(AgentTab {
-            name: "Codex".into(),
             control: Control::AwaitingHuman {
                 reason: "captcha".into(),
             },
-            taken: false,
+            ..AgentTab::new("Codex", false)
         });
         assert_eq!(visitor(&tab), Visitor::Human);
     }

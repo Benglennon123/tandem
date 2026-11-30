@@ -15,7 +15,8 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
                  tandem-mcp            one connection = one agent
                       |
                 tandem-broker          tabs, ownership, handoff,
-                      |                takeover, action log
+                      |                takeover, action log,
+                      |                trail (ADR 0033)
                       |
                tandem-engine-cef       implements the
                (every tab)             tandem-engine traits

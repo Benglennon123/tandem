@@ -24,6 +24,7 @@
 //! - `recent`: ending a Ctrl+Tab cycle when Control comes up.
 //! - `toolbar`: toolbar buttons and the address bar.
 //! - `pill`: the control pill over an agent's page.
+//! - `trail`: the card under the pill that shows what the agent did in the tab.
 //! - `command`: the command bar. `command_feed`: its history rows, suggestions
 //!   and inline completion, which arrive from other threads.
 //! - `toast`: brief confirmations, such as a copied link.
@@ -85,6 +86,7 @@ mod tab_menu;
 mod takeover;
 mod toast;
 mod toolbar;
+mod trail;
 mod ui;
 mod unload;
 mod updates;
@@ -409,6 +411,7 @@ impl State {
 
         self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
+        self.sync_trail(&chrome);
         self.sync_split(&chrome);
         self.sync_find(&chrome);
         self.sync_glance(&chrome);

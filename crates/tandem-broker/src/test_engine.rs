@@ -28,6 +28,7 @@ pub(crate) struct Recorder {
     prompt_on_open: Option<String>,
     owners: Arc<Mutex<Vec<PageOwner>>>,
     human: Arc<Mutex<Vec<HumanTab>>>,
+    snapshot: Arc<Mutex<Snapshot>>,
 }
 
 impl Recorder {
@@ -37,6 +38,11 @@ impl Recorder {
             prompt_on_open: Some(reason.to_owned()),
             ..Self::default()
         }
+    }
+
+    /// Every page's snapshot answers with `snapshot` from now on.
+    pub(crate) fn set_snapshot(&self, snapshot: Snapshot) {
+        *self.snapshot.lock().unwrap_or_else(PoisonError::into_inner) = snapshot;
     }
 
     /// Entries look like `open claude-code`, `navigate https://a.test/`, `click e7`
@@ -93,6 +99,7 @@ impl Recorder {
             calls: Arc::clone(&self.calls),
             url: None,
             taken,
+            snapshot: Arc::clone(&self.snapshot),
         })
     }
 }
@@ -142,6 +149,7 @@ struct RecordedPage {
     calls: Calls,
     url: Option<Url>,
     taken: bool,
+    snapshot: Arc<Mutex<Snapshot>>,
 }
 
 impl Drop for RecordedPage {
@@ -174,7 +182,11 @@ impl Page for RecordedPage {
 
     async fn snapshot(&mut self, _options: SnapshotOptions) -> Result<Snapshot, EngineError> {
         push(&self.calls, "snapshot".to_owned());
-        Ok(Snapshot::default())
+        Ok(self
+            .snapshot
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone())
     }
 
     async fn screenshot(&mut self, _options: ScreenshotOptions) -> Result<Screenshot, EngineError> {

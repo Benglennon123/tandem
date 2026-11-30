@@ -461,9 +461,8 @@ mod tests {
             title: String::new(),
             nav: NavState::default(),
             agent: agent.map(|(name, control)| AgentTab {
-                name: name.to_owned(),
                 control,
-                taken: false,
+                ..AgentTab::new(name, false)
             }),
             favicon: None,
             audio: Default::default(),

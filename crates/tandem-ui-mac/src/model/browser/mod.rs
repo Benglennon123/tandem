@@ -34,8 +34,10 @@ mod taken;
 
 use std::collections::HashMap;
 
+use tandem_core::trail::Step;
 use tandem_core::{Control, TabId};
 
+use super::trail::Entry;
 use crate::UiMacError;
 
 pub use self::closing::CloseOutcome;
@@ -324,11 +326,9 @@ impl Browser {
     ) -> TabId {
         let mut tab = Tab::new(url, title);
         tab.id = id;
-        tab.agent = Some(AgentTab {
-            name: agent.into(),
-            control: Control::Agent,
-            taken: false,
-        });
+        let mut agent = AgentTab::new(agent, false);
+        agent.trail.push(Entry::Opened);
+        tab.agent = Some(agent);
         let id = tab.id;
         // An agent's tabs sit together in the sidebar.
         let list = self.spaces[self.active_space].section(Section::Agents);
@@ -349,7 +349,18 @@ impl Browser {
     pub fn set_control(&mut self, tab: TabId, control: Control) -> Result<(), UiMacError> {
         let t = self.tab_mut(tab)?;
         let agent = t.agent.as_mut().ok_or(UiMacError::NotAgentTab(tab))?;
+        if let Some(entry) = Entry::for_control(&agent.control, &control) {
+            agent.trail.push(entry);
+        }
         agent.control = control;
+        Ok(())
+    }
+
+    /// Adds a step to an agent tab's trail. Fails for tabs no agent owns.
+    pub fn push_step(&mut self, tab: TabId, step: Step) -> Result<(), UiMacError> {
+        let t = self.tab_mut(tab)?;
+        let agent = t.agent.as_mut().ok_or(UiMacError::NotAgentTab(tab))?;
+        agent.trail.push(Entry::Agent(step));
         Ok(())
     }
 }

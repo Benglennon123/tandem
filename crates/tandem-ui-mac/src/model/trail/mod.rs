@@ -1,0 +1,281 @@
+//! The trail of an agent tab: what was done in it so far, in order, worded for the
+//! human. Reading back only, never running again. See ADR 0033.
+//!
+//! The broker sends the agent's steps on the page. The chrome adds what it sees
+//! itself: the tab opening, a take, and changes of control.
+
+mod view;
+mod words;
+
+use std::collections::VecDeque;
+
+use tandem_core::Control;
+use tandem_core::trail::Step;
+
+pub use view::{TrailView, card_height, rows_that_fit};
+pub use words::{MAX_QUOTE, words};
+
+/// The most entries a tab keeps. Older ones are dropped and counted.
+pub const MAX_ENTRIES: usize = 200;
+
+/// One thing that happened in an agent tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Entry {
+    /// The agent opened the tab.
+    Opened,
+    /// The agent took the tab from the human.
+    Took,
+    /// A step the agent took on the page.
+    Agent(Step),
+    /// The agent asked for the human, with its reason.
+    Asked(String),
+    /// The human took over.
+    YouTookOver,
+    /// Control went back to the agent.
+    BackToAgent,
+}
+
+impl Entry {
+    /// The entry a change of control from `from` to `to` adds, if any.
+    #[must_use]
+    pub fn for_control(from: &Control, to: &Control) -> Option<Self> {
+        if from == to {
+            return None;
+        }
+        Some(match to {
+            Control::AwaitingHuman { reason } => Self::Asked(reason.trim().to_owned()),
+            Control::Human => Self::YouTookOver,
+            Control::Agent => Self::BackToAgent,
+        })
+    }
+}
+
+/// How a line shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineKind {
+    /// "12 earlier steps", in `ink-3`.
+    Earlier,
+    /// The page the steps under it were taken on, in `ink`.
+    Page,
+    /// A step the agent took, in mono `ink-2`.
+    Step,
+    /// The agent's latest step while it works, in mono and the accent.
+    Latest,
+    /// A change of control or the tab arriving, in the interface face, `ink-2`.
+    Control,
+}
+
+/// One line of the trail card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    /// What it says.
+    pub text: String,
+    /// How it shows.
+    pub kind: LineKind,
+}
+
+/// What happened in one agent tab, oldest first, at most [`MAX_ENTRIES`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Trail {
+    entries: VecDeque<Entry>,
+    earlier: usize,
+}
+
+impl Trail {
+    /// Adds an entry. Reading the page, a screenshot or a script again, right after
+    /// the same, adds nothing: the line already says so.
+    pub fn push(&mut self, entry: Entry) {
+        let again = matches!(
+            (&entry, self.entries.back()),
+            (Entry::Agent(a @ (Step::Read | Step::Screenshot | Step::RanScript)), Some(Entry::Agent(b))) if a == b
+        );
+        if again {
+            return;
+        }
+        self.entries.push_back(entry);
+        while self.entries.len() > MAX_ENTRIES {
+            self.entries.pop_front();
+            self.earlier += 1;
+        }
+    }
+
+    /// True when nothing has happened yet.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty() && self.earlier == 0
+    }
+
+    /// The card's lines, oldest first. `agent` names the agent, and `working` marks
+    /// its latest step in the accent.
+    #[must_use]
+    pub fn lines(&self, agent: &str, working: bool) -> Vec<Line> {
+        let mut out = Vec::with_capacity(self.entries.len() + 1);
+        if self.earlier > 0 {
+            let steps = if self.earlier == 1 { "step" } else { "steps" };
+            out.push(Line {
+                text: format!("{} earlier {steps}", self.earlier),
+                kind: LineKind::Earlier,
+            });
+        }
+        for entry in &self.entries {
+            let (text, kind) = match entry {
+                Entry::Opened => (format!("{agent} opened this tab"), LineKind::Control),
+                Entry::Took => (format!("{agent} took this tab from you"), LineKind::Control),
+                Entry::Agent(step @ Step::Landed { .. }) => (words(step), LineKind::Page),
+                Entry::Agent(step) => (words(step), LineKind::Step),
+                Entry::Asked(reason) if reason.is_empty() => {
+                    ("asked for you".to_owned(), LineKind::Control)
+                }
+                Entry::Asked(reason) => (format!("asked for you: {reason}"), LineKind::Control),
+                Entry::YouTookOver => ("you took over".to_owned(), LineKind::Control),
+                Entry::BackToAgent => (format!("back to {agent}"), LineKind::Control),
+            };
+            out.push(Line { text, kind });
+        }
+        if working && let Some(last) = out.iter_mut().rev().find(|l| l.kind == LineKind::Step) {
+            last.kind = LineKind::Latest;
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tandem_core::trail::Target;
+
+    use super::*;
+
+    fn kinds(lines: &[Line]) -> Vec<LineKind> {
+        lines.iter().map(|l| l.kind).collect()
+    }
+
+    #[test]
+    fn a_trail_reads_in_order_with_pages_as_headings() {
+        let mut trail = Trail::default();
+        trail.push(Entry::Opened);
+        trail.push(Entry::Agent(Step::Went {
+            to: "en.wikipedia.org/wiki/Main_Page".into(),
+        }));
+        trail.push(Entry::Agent(Step::Landed {
+            title: "Wikipedia".into(),
+            place: "en.wikipedia.org/wiki/Main_Page".into(),
+        }));
+        trail.push(Entry::Agent(Step::Read));
+        trail.push(Entry::Agent(Step::Read));
+        trail.push(Entry::Agent(Step::Clicked {
+            target: Some(Target::new("link", "History")),
+        }));
+        trail.push(Entry::Agent(Step::Read));
+        let lines = trail.lines("claude", true);
+        let text: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(
+            text,
+            [
+                "claude opened this tab",
+                "went to en.wikipedia.org/wiki/Main_Page",
+                "Wikipedia",
+                "read the page",
+                "clicked History",
+                "read the page",
+            ]
+        );
+        assert_eq!(
+            kinds(&lines),
+            [
+                LineKind::Control,
+                LineKind::Step,
+                LineKind::Page,
+                LineKind::Step,
+                LineKind::Step,
+                LineKind::Latest,
+            ]
+        );
+        assert_eq!(kinds(&trail.lines("claude", false))[5], LineKind::Step);
+    }
+
+    #[test]
+    fn old_entries_go_and_are_counted() {
+        let mut trail = Trail::default();
+        assert!(trail.is_empty());
+        for i in 0..MAX_ENTRIES + 12 {
+            let to = format!("example.com/{i}");
+            trail.push(Entry::Agent(Step::Went { to }));
+        }
+        let lines = trail.lines("claude", false);
+        assert_eq!(lines.len(), MAX_ENTRIES + 1);
+        assert_eq!(lines[0].text, "12 earlier steps");
+        assert_eq!(lines[0].kind, LineKind::Earlier);
+        assert_eq!(lines[1].text, "went to example.com/12");
+    }
+
+    #[test]
+    fn the_browser_fills_an_agent_tabs_trail() {
+        let mut b = crate::model::Browser::default();
+        let tab = b.open_agent_tab("claude", "https://example.com/", "Example");
+        b.push_step(tab, Step::Read).unwrap();
+        b.set_control(tab, Control::Human).unwrap();
+        b.set_control(tab, Control::Human).unwrap();
+        b.set_control(tab, Control::Agent).unwrap();
+        let agent = b.tab(tab).unwrap().agent.clone().unwrap();
+        let text: Vec<String> = agent
+            .trail
+            .lines(&agent.name, false)
+            .into_iter()
+            .map(|l| l.text)
+            .collect();
+        assert_eq!(
+            text,
+            [
+                "claude opened this tab",
+                "read the page",
+                "you took over",
+                "back to claude"
+            ]
+        );
+
+        let yours = b.open_tab("https://example.org/", "Yours");
+        assert!(b.push_step(yours, Step::Read).is_err());
+        b.take_for_agent(yours, "codex").unwrap();
+        let taken = b.tab(yours).unwrap().agent.clone().unwrap();
+        assert_eq!(
+            taken.trail.lines("codex", false)[0].text,
+            "codex took this tab from you"
+        );
+        // Given back, the tab is the human's again and its trail goes.
+        assert!(b.give_back(yours));
+        assert!(b.tab(yours).unwrap().agent.is_none());
+    }
+
+    #[test]
+    fn control_changes_read_as_who_has_the_tab() {
+        let wait = Control::AwaitingHuman {
+            reason: " sign in ".into(),
+        };
+        assert_eq!(Entry::for_control(&Control::Agent, &Control::Agent), None);
+        assert_eq!(
+            Entry::for_control(&Control::Agent, &wait),
+            Some(Entry::Asked("sign in".into()))
+        );
+        assert_eq!(
+            Entry::for_control(&wait, &Control::Human),
+            Some(Entry::YouTookOver)
+        );
+        assert_eq!(
+            Entry::for_control(&Control::Human, &Control::Agent),
+            Some(Entry::BackToAgent)
+        );
+        let mut trail = Trail::default();
+        trail.push(Entry::Asked(String::new()));
+        trail.push(Entry::Asked("sign in".into()));
+        trail.push(Entry::BackToAgent);
+        let text: Vec<String> = trail
+            .lines("codex", true)
+            .into_iter()
+            .map(|l| l.text)
+            .collect();
+        assert_eq!(
+            text,
+            ["asked for you", "asked for you: sign in", "back to codex"]
+        );
+    }
+}
