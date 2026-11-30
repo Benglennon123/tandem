@@ -86,7 +86,7 @@ impl AgentPage {
         };
         let view = layout_viewport(&page).await?;
         let point = point.unwrap_or_else(|| view.centre());
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
         let mut now = scroller(&devtools, object.as_deref(), None).await?;
         if let Some(p) = jump {
             // Setting `scrollTop` fires the box's scroll event, so a virtual list renders
@@ -124,6 +124,10 @@ impl AgentPage {
             now = scroller(&devtools, object.as_deref(), Some(top)).await?;
         }
         let after = now;
+        // A feed loads more once a scroll reaches its end, often after a timer.
+        if wheel::at_end(to, after) {
+            watch.expect_late();
+        }
         self.settled(watch).await?;
         let place = wheel::place_note(after, object.is_none());
         self.noted(join(note, Some(place))).await

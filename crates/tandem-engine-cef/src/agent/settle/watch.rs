@@ -10,7 +10,7 @@ use serde_json::Value;
 use tandem_engine::EngineError;
 use tokio::sync::broadcast::{self, error::RecvError, error::TryRecvError};
 
-use super::{Poll, Settle, layout_sample};
+use super::{LOADING_FN, Poll, Settle, layout_sample};
 use crate::agent::AgentPage;
 use crate::embed::devtools::{DevTools, Event};
 
@@ -22,6 +22,27 @@ const SAMPLE: Duration = Duration::from_millis(50);
 pub(crate) struct Watch {
     events: broadcast::Receiver<Event>,
     settle: Settle,
+    late: bool,
+}
+
+impl Watch {
+    /// Says the action likely brings a late change, as a scroll to the end of a feed
+    /// does. The settle then waits for it, once.
+    pub(crate) fn expect_late(&mut self) {
+        self.late = true;
+    }
+
+    /// Says the input was a document load, which has its own short quiet window.
+    pub(crate) fn after_load(&mut self) {
+        self.settle.after_load();
+    }
+}
+
+/// Whether the page says it is still loading. No answer reads as no.
+async fn says_loading(devtools: &DevTools) -> bool {
+    let params = serde_json::json!({ "expression": LOADING_FN, "returnByValue": true });
+    let reply = devtools.call("Runtime.evaluate", params).await;
+    reply.is_ok_and(|r| r.pointer("/result/value") == Some(&Value::Bool(true)))
 }
 
 async fn sample(devtools: &DevTools) -> Option<(u64, u64)> {
@@ -43,7 +64,11 @@ impl AgentPage {
         if let Some(s) = sample(&devtools).await {
             settle.layout(s, Instant::now());
         }
-        Ok(Watch { events, settle })
+        Ok(Watch {
+            events,
+            settle,
+            late: false,
+        })
     }
 
     /// Waits until the page has settled after the input, or the cap runs out. A
@@ -53,8 +78,9 @@ impl AgentPage {
         let Watch {
             mut events,
             mut settle,
+            late,
         } = watch;
-        settle.changed(Instant::now());
+        settle.restart(Instant::now());
         loop {
             loop {
                 match events.try_recv() {
@@ -68,6 +94,11 @@ impl AgentPage {
                 settle.layout(s, Instant::now());
             }
             let wait = match settle.poll(Instant::now()) {
+                Poll::Settled if !settle.expected() && (late || says_loading(&devtools).await) => {
+                    tracing::debug!(late, "waiting for a late change");
+                    settle.expect_change(Instant::now());
+                    continue;
+                }
                 Poll::Settled => return Ok(()),
                 Poll::Capped => {
                     tracing::debug!("page still busy at the settle cap");

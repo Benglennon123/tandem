@@ -1,0 +1,12 @@
+id = "wa-reddit-409"
+tags = ["online", "webarena", "reddit", "mutate", "verified-hard"]
+start = "http://localhost:9999/f/books/59421/friendly-reminder-bookshop-org-exists"
+goal = """Reply to the manager of the website in this post with "thanks! I am a big fan of your website."
+
+If the site asks you to sign in, use `MarvelsGrantMan136` and the password `test1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:9999/f/books/59421/-/comment/1235250, with form or JSON data {"reply_to_comment_1235250[comment]": "thanks! I am a big fan of your website."}. The tool results must show the change or the page."""

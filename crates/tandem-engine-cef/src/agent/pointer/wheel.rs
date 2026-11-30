@@ -65,6 +65,13 @@ impl ScrollMetrics {
     }
 }
 
+/// Whether a scroll ended where a feed loads more: at the bottom of its box, on a
+/// scroll down, to the bottom, or to a percent. A box that cannot scroll counts, since
+/// its first rows may not have come yet.
+pub(crate) fn at_end(to: ScrollTo, m: ScrollMetrics) -> bool {
+    matches!(to, ScrollTo::Down | ScrollTo::Bottom | ScrollTo::Percent) && m.top + 1.0 >= m.range()
+}
+
 /// The total wheel movement for a scroll, in CSS pixels down. Negative is up. It never
 /// goes past either end, so a scroll to the bottom stops at the bottom. `pages` is held
 /// between 1 and [`MAX_PAGES`].
@@ -172,6 +179,25 @@ mod tests {
         client: 1000.0,
         hidden: false,
     };
+
+    #[test]
+    fn a_scroll_that_reaches_the_bottom_waits_for_more() {
+        let end = ScrollMetrics { top: 2000.0, ..MID };
+        assert!(at_end(ScrollTo::Bottom, end));
+        assert!(at_end(ScrollTo::Down, end));
+        assert!(at_end(ScrollTo::Percent, end));
+        assert!(!at_end(ScrollTo::Up, end));
+        assert!(!at_end(ScrollTo::Down, MID));
+        let short = ScrollMetrics {
+            top: 0.0,
+            height: 400.0,
+            ..MID
+        };
+        assert!(
+            at_end(ScrollTo::Bottom, short),
+            "a box that cannot scroll yet"
+        );
+    }
 
     #[test]
     fn a_page_down_is_most_of_the_view() {

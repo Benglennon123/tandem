@@ -5,7 +5,7 @@
 //! a header that says where. When nothing is shared, as after loading a new page, only
 //! the new lines show.
 //!
-//! Lines are matched without their refs. A list drawn again with new nodes reads the
+//! Lines are matched without their refs or focus. A list drawn again with new nodes reads the
 //! same, so it shows as one note, not as every row removed and added. An action moves
 //! a gone ref to the one node with its role and name.
 
@@ -18,6 +18,36 @@ const REMOVED_MAX: usize = 6;
 /// The largest middle, in old lines times new lines, matched line by line. A bigger
 /// one shows as one block.
 const MATCH_MAX: usize = 1 << 20;
+
+/// An action's result when its page did not change.
+pub(crate) const NOTHING: &str = "nothing changed\n";
+
+/// The same, when the same action did nothing just before too.
+const NOTHING_AGAIN: &str =
+    "nothing changed again. This does nothing here, so doing it again will not help\n";
+
+/// The same action doing nothing this many times in a row fails, so a script that
+/// loops on a dead button stops.
+pub(crate) const DEAD_END_AFTER: u32 = 3;
+
+/// True when `old` and `new` read the same, refs aside, as when a page draws the
+/// same list again.
+pub(crate) fn reads_same(old: &[String], new: &[String]) -> bool {
+    old.len() == new.len() && keys(old) == keys(new)
+}
+
+/// An action's result `text` when it did nothing `before` times in a row already:
+/// said plainly from the second time.
+pub(crate) fn note_repeat(text: &mut String, before: u32) {
+    if before > 0 {
+        NOTHING_AGAIN.clone_into(text);
+    }
+}
+
+/// The error for an action that did nothing [`DEAD_END_AFTER`] times in a row. The
+/// op's name comes before it.
+pub(crate) const DEAD_END: &str =
+    "changed nothing 3 times in a row. It does nothing here, so try something else";
 
 /// One changed spot: lines `old` became lines `new`.
 #[derive(Debug, PartialEq, Eq)]
@@ -113,9 +143,14 @@ pub(crate) fn diff(old: &[String], new: &[String]) -> Option<String> {
     Some(text)
 }
 
-/// A line without its ref, for matching.
+/// A line without its ref or focus, for matching. Focus moving onto the node an
+/// action touched says nothing new.
 fn keys(lines: &[String]) -> Vec<String> {
-    lines.iter().map(|l| without_ref(l)).collect()
+    lines.iter().map(|l| unfocused(&without_ref(l))).collect()
+}
+
+fn unfocused(line: &str) -> String {
+    line.replacen(" [focused]", "", 1)
 }
 
 fn without_ref(line: &str) -> String {
@@ -135,7 +170,11 @@ fn moved_refs(
     a: std::ops::Range<usize>,
     b: std::ops::Range<usize>,
 ) -> usize {
-    old[a].iter().zip(&new[b]).filter(|(x, y)| x != y).count()
+    old[a]
+        .iter()
+        .zip(&new[b])
+        .filter(|(x, y)| unfocused(x) != unfocused(y))
+        .count()
 }
 
 /// The same count for the lines between the changed spots of the middle.
@@ -221,6 +260,21 @@ fn hunks(a: &[String], b: &[String]) -> Vec<Hunk> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_action_doing_nothing_twice_says_so() {
+        let mut text = NOTHING.to_owned();
+        note_repeat(&mut text, 0);
+        assert_eq!(text, NOTHING);
+        note_repeat(&mut text, 1);
+        assert!(text.starts_with("nothing changed again."), "{text}");
+        let old = lines(&["- button \"Next\" [ref=e1]", "- row \"A\" [ref=e2]"]);
+        let redrawn = lines(&["- button \"Next\" [ref=e1]", "- row \"A\" [ref=e9]"]);
+        let moved = lines(&["- button \"Next\" [ref=e1]", "- row \"B\" [ref=e9]"]);
+        assert!(reads_same(&old, &redrawn));
+        assert!(!reads_same(&old, &moved));
+        assert!(DEAD_END.starts_with(&format!("changed nothing {DEAD_END_AFTER} times")));
+    }
 
     fn lines(s: &[&str]) -> Vec<String> {
         s.iter().map(|l| (*l).to_owned()).collect()
@@ -308,12 +362,25 @@ mod tests {
         old.extend((0..40).map(|i| format!("  - row \"{i}\"")));
         old.push("  - … 261 more items".to_owned());
         let mut new = old.clone();
-        new[0] = "- grid \"Sheet\" [focused] [ref=e1]:".to_owned();
+        new[0] = "- grid \"Sheet\" [disabled] [ref=e1]:".to_owned();
         new[41] = "  - … 260 more rows".to_owned();
         assert_eq!(
             diff(&old, &new).unwrap(),
-            "changed at line 1 of 42:\nremoved:\n- grid \"Sheet\" [ref=e1]:\nadded:\n- grid \"Sheet\" [focused] [ref=e1]:\n\
+            "changed at line 1 of 42:\nremoved:\n- grid \"Sheet\" [ref=e1]:\nadded:\n- grid \"Sheet\" [disabled] [ref=e1]:\n\
              changed at line 42 of 42:\nremoved:\n  - … 261 more items\nadded:\n  - … 260 more rows\n"
         );
+    }
+
+    #[test]
+    fn focus_alone_is_no_change() {
+        let old = lines(&[
+            "- link \"Download CSV\" [ref=e27]",
+            "- button \"Save\" [ref=e28]",
+        ]);
+        let new = lines(&[
+            "- link \"Download CSV\" [focused] [ref=e27]",
+            "- button \"Save\" [ref=e28]",
+        ]);
+        assert_eq!(diff(&old, &new), None);
     }
 }

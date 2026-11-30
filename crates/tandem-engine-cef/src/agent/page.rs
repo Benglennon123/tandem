@@ -14,9 +14,12 @@ use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
 use url::Url;
 
+use super::inflight::Tracked;
 use super::navigation::{self, Started};
 use super::requests;
 use super::snapshot::Entry;
+use super::snapshot::baseline::Baseline;
+use super::snapshot::diff;
 use super::snapshot::refs::Refs;
 use super::update::Kept;
 use crate::embed::devtools::{DevTools, Event};
@@ -89,12 +92,17 @@ pub struct AgentPage {
     pub(super) prepared: HashSet<String>,
     /// Frame numbers and what each ref pointed to.
     pub(super) refs: Refs,
-    /// The last snapshot's mode and lines, which action results diff against.
-    pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
+    /// The last snapshot's lines, which action results diff against.
+    pub(super) baseline: Option<Baseline>,
     /// Every node with a ref at the last read, so an action on one skips a read.
     pub(super) known: Vec<Entry>,
     /// The main frame's tree from the last read, for reading only what changed.
     pub(super) kept: Option<Kept>,
+    /// The page's requests in flight, once `Network` events are on.
+    pub(super) network: Option<Tracked>,
+    /// The last action, when its result said nothing changed, and how many times in a
+    /// row it did.
+    pub(super) idle_action: Option<(Action, u32)>,
 }
 
 impl AgentPage {
@@ -118,6 +126,8 @@ impl AgentPage {
             baseline: None,
             known: Vec::new(),
             kept: None,
+            network: None,
+            idle_action: None,
         }
     }
 
@@ -161,10 +171,14 @@ impl AgentPage {
         Ok(devtools)
     }
 
-    /// Loads `url` and waits for its document's `load`.
+    /// Loads `url`, waits for its document's `load`, then for the page to settle, as
+    /// an app that fetches or draws its content after `load` does.
     async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
         // A new document, maybe in a new process, numbers its nodes afresh.
         self.known.clear();
+        self.track_network(true).await?;
+        let mut watch = self.watch().await?;
+        watch.after_load();
         let devtools = self.page_events().await?;
         // Subscribe first: the load can fire before the reply is read.
         let mut events = devtools.events()?;
@@ -185,6 +199,7 @@ impl AgentPage {
                     navigation::is_load(method, params, &frame, &loader)
                 })
                 .await?;
+                self.settled(watch).await?;
             }
         }
         self.result().await
@@ -237,8 +252,14 @@ impl AgentPage {
             if wait.is_met(&snapshot.nodes) {
                 return self.result().await;
             }
+            // Read as it goes, so a long wait loses no events.
+            let network = self.network().await;
             if Instant::now() + WAIT_POLL > deadline {
-                return Err(EngineError::Timeout(wait.describe()));
+                let after = network.after_timeout();
+                return Err(EngineError::Timeout(format!(
+                    "{}. {after}",
+                    wait.describe()
+                )));
             }
             tokio::time::sleep(WAIT_POLL).await;
         }
@@ -358,18 +379,46 @@ impl Page for AgentPage {
         }
         let events = self.page_events().await?.events()?;
         let browser = self.browser.clone();
-        let ran = Self::unless_dialog(browser, events, self.run(action)).await?;
+        // A click on a dead button. Scrolls, keys and clicks at a point can do what
+        // the outline does not show.
+        let asked = matches!(action, Action::Click { .. }).then(|| action.clone());
+        let ran = match Self::unless_dialog(browser, events, self.run(action)).await {
+            Err(EngineError::Obscured { by, name, .. }) => {
+                let inside = self.covering(&by, &name).await;
+                return Err(EngineError::Obscured { by, name, inside });
+            }
+            ran => ran?,
+        };
         let mut result = match ran {
             Some(result) => result,
             // A dialog opened mid-action. The page is held until the agent answers.
             None => self.result().await?,
         };
         result.dialog = self.open_dialog().await?;
+        let mut idle = false;
         if result.dialog.is_none() {
             match self.changes().await {
-                Ok(changes) => result.snapshot = changes,
+                Ok(changes) => {
+                    idle = changes.as_ref().is_some_and(|(_, same)| *same);
+                    result.snapshot = changes.map(|(snapshot, _)| snapshot);
+                }
                 Err(error) => tracing::debug!(%error, "no changes for the result"),
             }
+        }
+        let before = match (&asked, &self.idle_action) {
+            (Some(now), Some((last, times))) if now == last => *times,
+            _ => 0,
+        };
+        if let Some(changes) = result.snapshot.as_mut().filter(|_| idle) {
+            diff::note_repeat(&mut changes.text, before);
+        }
+        self.idle_action = asked.filter(|_| idle).map(|a| (a, before + 1));
+        if self
+            .idle_action
+            .as_ref()
+            .is_some_and(|(_, times)| *times >= diff::DEAD_END_AFTER)
+        {
+            return Err(EngineError::Refused(diff::DEAD_END.to_owned()));
         }
         Ok(result)
     }

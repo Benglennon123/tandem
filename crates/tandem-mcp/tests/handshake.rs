@@ -165,6 +165,17 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
         "{out}"
     );
 
+    // A snapshot returned whole is its text. Its nodes stay for code.
+    let code = r#"
+        const tab = tandem.listTabs()[0].id;
+        const tree = tandem.snapshot(tab);
+        return { tree, nodes: tree.nodes.length > 0 };
+    "#;
+    let out = body(&call(&mut rd, &mut wr, 11, "execute", json!({ "code": code })).await);
+    let keys: Vec<&String> = out["result"]["tree"].as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["text", "truncated"], "{out}");
+    assert_eq!(out["result"]["nodes"], true, "{out}");
+
     // A function goes to the page as its source, with its arguments.
     let code = r#"
         const tab = tandem.listTabs()[0].id;
