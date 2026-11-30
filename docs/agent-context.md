@@ -1,6 +1,6 @@
 # Agent context
 
-How tandem plans to give agents only the page content they need. This is a first explainer and a bet, not a result. The [agent benchmark](benchmarks.md) decides if it holds.
+How tandem plans to give agents only the page content they need. This is a first explainer and a bet, not a result. The [agent benchmark](../bench/docs/methodology.md) decides if it holds.
 
 ![Playwright MCP and tandem side by side on one task, with the model's context as it runs](diagrams/agent-context.png)
 
@@ -8,7 +8,7 @@ The diagram source is [`diagrams/agent-context.excalidraw`](diagrams/agent-conte
 
 ## The goal
 
-Two numbers, measured on the local benchmark against every baseline harness in [benchmarks](benchmarks.md#baselines), such as Playwright MCP, Chrome DevTools MCP and browser-use, with the same model and tasks:
+Two numbers, measured on the local benchmark against every baseline harness in [benchmarks](../bench/docs/methodology.md#baselines), such as Playwright MCP, Chrome DevTools MCP and browser-use, with the same model and tasks:
 
 - Fewer tokens per task.
 - More tasks completed.

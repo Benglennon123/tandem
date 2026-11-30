@@ -46,11 +46,13 @@ pub(crate) fn encode(id: i32, method: &str, params: Value, session: Option<&str>
     Value::Object(message).to_string().into_bytes()
 }
 
-/// The session a call goes to. Input always goes to the page, in the page's viewport
-/// coordinates: Chromium routes it to the frame under the pointer or with focus, as it
-/// does a person's input. Every other call goes to the frame's own session.
+/// The session a call goes to. Key, text and drag input go to the page, which routes
+/// it to the frame with focus or under the pointer, as it does a person's. Mouse
+/// events go where they are aimed, in that frame's viewport coordinates: routed by
+/// the page, a press can land on the page and its release in the frame. Every other
+/// call goes to the frame's own session.
 pub(crate) fn session_for<'a>(method: &str, session: Option<&'a str>) -> Option<&'a str> {
-    if method.starts_with("Input.") {
+    if method.starts_with("Input.") && method != "Input.dispatchMouseEvent" {
         None
     } else {
         session
@@ -101,7 +103,11 @@ mod tests {
 
     #[test]
     fn input_goes_to_the_page_and_the_rest_to_the_frame() {
-        assert_eq!(session_for("Input.dispatchMouseEvent", Some("s1")), None);
+        assert_eq!(
+            session_for("Input.dispatchMouseEvent", Some("s1")),
+            Some("s1")
+        );
+        assert_eq!(session_for("Input.dispatchDragEvent", Some("s1")), None);
         assert_eq!(session_for("Input.insertText", Some("s1")), None);
         assert_eq!(session_for("DOM.focus", Some("s1")), Some("s1"));
         assert_eq!(session_for("DOM.focus", None), None);

@@ -28,9 +28,15 @@ pub(crate) const HIT_FN: &str = r"function (x, y) {
       y -= r.top + f.clientTop + parseFloat(s.paddingTop);
     }
   } catch (_) {}
+  // The target's own shadow roots, by host. A closed one is reachable only from
+  // inside it, and `elementFromPoint` stops at its host.
+  const roots = new Map();
+  for (let r = t.getRootNode(); r && r.host; r = r.host.getRootNode()) roots.set(r.host, r);
   let hit = doc.elementFromPoint(x, y);
-  while (hit && hit.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(x, y);
+  while (hit) {
+    const root = hit.shadowRoot || roots.get(hit);
+    if (!root) break;
+    const inner = root.elementFromPoint(x, y);
     if (!inner || inner === hit) break;
     hit = inner;
   }
