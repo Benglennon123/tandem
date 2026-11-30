@@ -7,23 +7,38 @@ export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/shar
 default:
     @just --list
 
-# One-time setup: enable the repo's git hooks, so new worktrees reuse a sibling's build.
+# One-time setup: enable the repo's git hooks, so new worktrees reuse a sibling's build,
+# and the background clean that keeps parallel worktrees from filling the disk.
 setup:
     git config core.hooksPath .githooks
+    scripts/auto-clean.sh install
 
-# Reuse another checkout's compiled dependencies if this one has no build yet.
+# Make room if the disk is low, then reuse another checkout's compiled dependencies if
+# this one has no build yet.
 [private]
 seed:
+    @scripts/clean-stale.sh --if-low --yes --quiet || true
     @scripts/seed-target.sh
 
+# Covers every variant the checks and benchmarks build, so worktrees clone them rather
+# than compile their own. One that fails doesn't stop the rest.
 # Build the main checkout, the base that new worktrees reuse. Leaves its files alone.
 warm-base:
     #!/usr/bin/env bash
-    set -euo pipefail
-    main="$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')"
+    set -uo pipefail
+    main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
     cd "$main"
-    cargo clippy --workspace --all-targets -q
-    cargo test --workspace --no-run -q
+    build() { cargo "$@" -q || echo "warm-base: cargo $* failed" >&2; }
+    build clippy --workspace --all-targets
+    build test --workspace --no-run
+    build clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets
+    build clippy -p tandem-mcp --features code-mode --all-targets
+    build test -p tandem-codemode --features v8 --no-run
+    build test -p tandem-mcp --features code-mode --no-run
+    build build -p tandem-agentbench
+    if [[ -d "$CEF_PATH" ]]; then
+        build clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets
+    fi
 
 # Format all code.
 fmt:
@@ -56,10 +71,16 @@ check-v8: seed
 file-size:
     scripts/check-file-size.sh
 
-# What CI runs. Then frees build output of merged or idle worktrees, so parallel
-# worktrees don't fill the disk. It never fails the run.
-ci: fmt-check file-size lint test
-    -@scripts/clean-stale.sh --yes --quiet
+# Fail if crates/tandem-workspace-hack no longer matches the dependency tree.
+hakari-check:
+    scripts/check-hakari.sh
+
+# Regenerate crates/tandem-workspace-hack after changing dependencies or features.
+hakari:
+    scripts/check-hakari.sh --fix
+
+# What CI runs.
+ci: fmt-check file-size hakari-check lint test
 
 # Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
 agentbench-serve *ARGS: seed
@@ -123,9 +144,11 @@ visual-check *ARGS:
 media-test *ARGS:
     scripts/media-test.sh {{ARGS}}
 
-# Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
+# Show what the background clean would free now, and whether it is on. Pass --yes to
+# free it now. It runs on its own every 15 minutes once `just setup` has run.
 clean-stale *ARGS:
     scripts/clean-stale.sh {{ARGS}}
+    @scripts/auto-clean.sh status
 
 # Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space|agent|trail|notice, --dark or --light.
 chrome *ARGS: seed
