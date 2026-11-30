@@ -6,7 +6,7 @@ How a release is built and how copies of tandem update themselves. The reasons a
 
 Do all of these before anyone outside gets a build. Some can never change once a release ships, because copies already out there would stop updating.
 
-- [x] Choose the final bundle id. It is `com.tandem-browser.tandem`, set in `scripts/bundle-shell-macos.sh`. Changing it after a release strands every copy. See ADR 0036.
+- [x] Choose the final bundle id. It is `com.tandem-browser.tandem`, set in `scripts/release/bundle-shell-macos.sh`. Changing it after a release strands every copy. See ADR 0036.
 - [x] Choose the final site domain for `TANDEM_SITE_URL`. It is `https://tandem-browser.com`. The feed URL is baked into every build, so it can't change once a release ships.
 - [ ] Get a Developer ID Application certificate and a notarytool profile. See one time setup below.
 - [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
@@ -39,7 +39,7 @@ Dev builds never update. Settings, Updates says so, and Check for updates is hid
    git add apps/tandem-shell/sparkle-public-key
    ```
 
-   The private key stays in the login keychain. Back it up with `generate_keys -x <file>` from `$(scripts/sparkle.sh)/bin`. If it is lost, every copy out there stops updating.
+   The private key stays in the login keychain. Back it up with `generate_keys -x <file>` from `$(scripts/release/sparkle.sh)/bin`. If it is lost, every copy out there stops updating.
 
 4. Export these in your shell, for example in `~/.zshrc`:
 
@@ -63,7 +63,7 @@ Nothing is uploaded. The script prints what to upload: the disk image, the new z
 
 ## Download size
 
-The disk image is about 123 MB, nearly all of it Chromium. Two things keep it there. The image is LZMA compressed (`ULMO`), a quarter smaller than zlib. The app ships only CEF's `en.lproj`, which saves about 10 MB, so Chromium's own text is in English. Pages still see the languages set in macOS, from `tandem-engine-cef/src/languages.rs`. When tandem gets another language, keep its `.lproj` in `scripts/bundle-shell-macos.sh`.
+The disk image is about 123 MB, nearly all of it Chromium. Two things keep it there. The image is LZMA compressed (`ULMO`), a quarter smaller than zlib. The app ships only CEF's `en.lproj`, which saves about 10 MB, so Chromium's own text is in English. Pages still see the languages set in macOS, from `tandem-engine-cef/src/languages.rs`. When tandem gets another language, keep its `.lproj` in `scripts/release/bundle-shell-macos.sh`.
 
 `tandem-shell` keeps its symbols, because crash reports name frames from them. Link-time optimization saved about 1 MB of the image, so the release profile does without it.
 

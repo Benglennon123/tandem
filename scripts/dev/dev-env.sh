@@ -2,7 +2,7 @@
 # Gives this checkout its own tandem state, so builds from different worktrees
 # run side by side and never touch the profile of the tandem you browse with.
 #
-# Source it: `source scripts/dev-env.sh`. It exports:
+# Source it: `source scripts/dev/dev-env.sh`. It exports:
 #   TANDEM_DEV_DIR    this checkout's state, under ~/Library/Application Support/tandem/dev
 #   TANDEM_PROFILE    cookies, settings and session, inside TANDEM_DEV_DIR
 #   TANDEM_CEF_CACHE  CEF's own profile, inside TANDEM_DEV_DIR
@@ -36,7 +36,7 @@ export TANDEM_APP_ICON="${TANDEM_APP_ICON:-AppIconDev}"
 export TANDEM_BUNDLE_ID="${TANDEM_BUNDLE_ID:-com.tandem-browser.tandem.dev.$_tandem_hash}"
 mkdir -p "$TANDEM_DEV_DIR"
 # Best effort: a failed copy only means signing in again.
-"$_tandem_root/scripts/seed-dev-profile.sh" "$TANDEM_CEF_CACHE" || true
+"$_tandem_root/scripts/dev/seed-dev-profile.sh" "$TANDEM_CEF_CACHE" || true
 # Lets the cleanup script find the checkout this state belongs to.
 printf '%s\n' "$_tandem_root" > "$TANDEM_DEV_DIR/checkout"
 unset _tandem_root _tandem_name _tandem_hash _tandem_branch

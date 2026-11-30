@@ -5,7 +5,7 @@
 # generate_keys, sign_update and generate_appcast. The download is checked against a
 # pinned hash, so a changed file never reaches a build.
 #
-# Usage: scripts/sparkle.sh
+# Usage: scripts/release/sparkle.sh
 set -euo pipefail
 
 version=2.10.1

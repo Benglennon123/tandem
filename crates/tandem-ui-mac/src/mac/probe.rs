@@ -4,7 +4,7 @@
 //! With `TANDEM_PROBE_DIR` set, the app writes, a set time after launch, each of its
 //! windows as a PNG and every window and view as `probe.json`. It draws its own
 //! views, so it needs no screen recording permission and reads nothing of the
-//! human's screen. Chromium pages may draw blank. `scripts/visual-check.sh` reads
+//! human's screen. Chromium pages may draw blank. `scripts/check/visual-check.sh` reads
 //! the files. See `docs/visual-checks.md`.
 
 use std::path::{Path, PathBuf};

@@ -42,10 +42,10 @@ One browser, shared by me and my agents.
 
 Setting up a new Mac: see [docs/setup.md](docs/setup.md).
 
-Needs stable Rust and [just](https://github.com/casey/just). The `just` recipes for the workspace are plain `cargo` commands you can run by hand. The shell recipes are not: the justfile sets `CEF_PATH`, and `scripts/bundle-shell-macos.sh` stops with `set CEF_PATH` without it. To run the script directly, set it yourself:
+Needs stable Rust and [just](https://github.com/casey/just). The `just` recipes for the workspace are plain `cargo` commands you can run by hand. The shell recipes are not: the justfile sets `CEF_PATH`, and `scripts/release/bundle-shell-macos.sh` stops with `set CEF_PATH` without it. To run the script directly, set it yourself:
 
 ```sh
-CEF_PATH="$HOME/.local/share/cef-codecs" scripts/bundle-shell-macos.sh
+CEF_PATH="$HOME/.local/share/cef-codecs" scripts/release/bundle-shell-macos.sh
 ```
 
 ```sh

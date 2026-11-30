@@ -6,7 +6,7 @@
 # they meet, one line in the serif and the agent's reply in mono. dmgbuild writes the Finder
 # data directly, so no Finder window opens and the build works headless.
 #
-# Usage: scripts/make-dmg-macos.sh [--debug] [output-dir]
+# Usage: scripts/release/make-dmg-macos.sh [--debug] [output-dir]
 #   --debug     a debug build, for trying the packaging without a release build
 #   output-dir  where the image lands. Default target/bundle
 #
@@ -45,14 +45,14 @@ fi
 unset TANDEM_APP_NAME TANDEM_APP_ICON TANDEM_BUNDLE_ID
 app_dir="$out_dir/dmg-app"
 # Prints its progress on stderr, so stdout is only the app path.
-app="$(TANDEM_VERSION="$version" scripts/bundle-shell-macos.sh \
+app="$(TANDEM_VERSION="$version" scripts/release/bundle-shell-macos.sh \
   ${bundle_args[@]+"${bundle_args[@]}"} "$app_dir")"
 
 # With a Developer ID, sign for notarization. See ADR 0023. Without one, seal the
 # whole bundle with an ad hoc signature. A copied app with a broken seal reads as
 # damaged; a sealed one only asks to be allowed once.
 if [[ -n "${TANDEM_SIGN_IDENTITY:-}" && "${TANDEM_RELEASE_SIGN:-}" == 1 ]]; then
-  scripts/sign-macos.sh "$app"
+  scripts/release/sign-macos.sh "$app"
 elif [[ "${TANDEM_PASSKEYS_ENTITLED:-}" != 1 ]]; then
   codesign --force --deep --sign - "$app"
 fi
@@ -81,8 +81,8 @@ mkdir -p "$work"
 # Draw the background at 1x and 2x, so it stays sharp on Retina displays.
 bg_bin="$out_dir/dmg-tools/background"
 mkdir -p "$out_dir/dmg-tools"
-if [[ ! -x "$bg_bin" || scripts/dmg/background.swift -nt "$bg_bin" ]]; then
-  swiftc -O scripts/dmg/background.swift -o "$bg_bin"
+if [[ ! -x "$bg_bin" || scripts/release/dmg/background.swift -nt "$bg_bin" ]]; then
+  swiftc -O scripts/release/dmg/background.swift -o "$bg_bin"
 fi
 "$bg_bin" 1 "$work/background.png" "$version" "$commit"
 "$bg_bin" 2 "$work/background@2x.png" "$version" "$commit"

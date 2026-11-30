@@ -8,7 +8,7 @@
 #   - it has no uncommitted changes to tracked files
 #   - its branch is merged into origin/main, or it has not built in STALE_DAYS days
 #
-# Usage: scripts/clean-stale.sh [--yes] [--quiet]. Without --yes it only lists what it
+# Usage: scripts/dev/clean-stale.sh [--yes] [--quiet]. Without --yes it only lists what it
 # would free. --quiet prints one line, and only when something was freed. `just ci` runs
 # it with both, so disk is reclaimed as a matter of course.
 set -euo pipefail

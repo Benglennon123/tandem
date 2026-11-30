@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Checks which audio and video formats tandem's visible tabs play, without taking focus.
 #
-#   scripts/media-test.sh [--app PATH] [--suite local|drm|sites|all] [--only TEXT]
+#   scripts/check/media-test.sh [--app PATH] [--suite local|drm|sites|all] [--only TEXT]
 #                         [--require codecs] [--json FILE] [--keep]
 #
 # Launches the app bundle on its own temp profile through Launch Services without
 # activating (`open -g`), muted, with Chromium's DevTools port open on localhost.
-# scripts/media-test/run.mjs then plays each case and prints a pass, fail or
-# known gap per case. Cases live in scripts/media-test/cases.mjs.
+# scripts/check/media-test/run.mjs then plays each case and prints a pass, fail or
+# known gap per case. Cases live in scripts/check/media-test/cases.mjs.
 #
 # Suites: local (default) plays checked-in files and needs no network. drm checks
 # Widevine and needs the network. sites opens real sites and needs the network.

@@ -11,7 +11,7 @@
 set -euo pipefail
 
 key_file="apps/tandem-shell/sparkle-public-key"
-sparkle_dir="$(scripts/sparkle.sh)"
+sparkle_dir="$(scripts/release/sparkle.sh)"
 # With a key in the keychain, -p prints it. Without one, generate_keys makes it.
 if ! public_key="$("$sparkle_dir/bin/generate_keys" -p 2>/dev/null)"; then
   "$sparkle_dir/bin/generate_keys" >&2

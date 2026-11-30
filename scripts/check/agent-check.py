@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Calls tandem's agent tools against a background-launched app, for quick checks.
 
-    scripts/agent-check.py [--app PATH] [--keep] [--early] [--url URL] CALL...
+    scripts/check/agent-check.py [--app PATH] [--keep] [--early] [--url URL] CALL...
 
 Before the calls it opens one tab with `tandem.openTab()`. Each CALL is `js:CODE`, which
 runs CODE with `execute` and that tab as `tab`, or `tool:{json args}` for any tool, such
@@ -13,11 +13,11 @@ the first node in the latest snapshot text with that role whose name starts with
 such as `return tandem.snapshot(tab).text`, plus the `snapshot.text` of an action's
 result. Example:
 
-    scripts/agent-check.py 'js:tandem.navigate(tab, "http://127.0.0.1:8765/read/table.html");
+    scripts/check/agent-check.py 'js:tandem.navigate(tab, "http://127.0.0.1:8765/read/table.html");
         return tandem.snapshot(tab).text' 'screenshot:{"tab":"$tab"}'
 
 The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
-TANDEM_LAUNCH_BACKGROUND=1 as scripts/launch-test.sh does, so it never takes focus.
+TANDEM_LAUNCH_BACKGROUND=1 as scripts/dev/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
 benchmark runner does. A CALL written `!js:` or `!tool` must fail, and the run fails if
 it doesn't. --url opens a tab of the human's at launch, as a link from another app
