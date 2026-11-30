@@ -1,0 +1,9 @@
+id = "work-admin-session"
+tags = ["work", "holdout", "auth", "session", "bulk"]
+start = "/hold/admin/"
+goal = """Sign in to the Corvid admin console as ops-admin, with the password heron-7-lantern. Suspend every contractor who has not signed in since 1 June 2026, meaning their last sign-in is before that date. Leave every other account as it is."""
+max_steps = 60
+
+[check]
+kind = "server"
+expect = { hold = { admin = { changed = { "$unordered" = ["U-1005", "U-1009", "U-1013", "U-1032", "U-1041", "U-1059", "U-1067", "U-1074", "U-1092", "U-1102", "U-1107", "U-1128", "U-1130", "U-1132", "U-1134", "U-1171", "U-1172", "U-1182", "U-1186", "U-1187", "U-1202", "U-1218", "U-1221", "U-1235"] } } } }

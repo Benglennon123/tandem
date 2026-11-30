@@ -1,0 +1,15 @@
+id = "read-orders-join"
+tags = ["read", "holdout", "join", "large-table"]
+start = "/hold/sales/"
+goal = """Which account manager's Gold tier customers had the largest total of refunded orders in the third quarter of 2026, July to September? End with a line `answer: <manager>, <total>`."""
+max_steps = 40
+
+[[check]]
+kind = "answer"
+expect = ["Priya Raman"]
+reject = ["Ines Albrecht", "Marcus Oyelaran", "Tomasz Wilk", "Hiro Matsuda", "Delia Ferro"]
+
+[[check]]
+kind = "answer"
+mode = "number"
+expect = ["6714.67"]
