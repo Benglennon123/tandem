@@ -42,3 +42,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0034](0034-agent-tabs-keep-a-replay.md) | Agent tabs keep a replay | Proposed |
 | [0035](0035-agent-panel-and-marks.md) | The agent panel, and agents' marks | Accepted |
 | [0036](0036-bundle-id.md) | The bundle id is com.tandem-browser.tandem | Accepted |
+| [0037](0037-one-feature-set-per-dependency.md) | One feature set per dependency | Accepted |

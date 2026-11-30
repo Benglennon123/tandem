@@ -48,6 +48,7 @@ tokio = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+tandem-workspace-hack.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tandem-ui-mac = { workspace = true, optional = true }

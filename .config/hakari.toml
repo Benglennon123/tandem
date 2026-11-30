@@ -1,0 +1,19 @@
+# Settings for `cargo hakari`, which keeps crates/tandem-workspace-hack. That crate pins one
+# feature set for every dependency, so `cargo test -p foo` and `--features` builds reuse
+# the workspace build instead of compiling their own copy. See docs/adr/0037.
+# Docs: https://docs.rs/cargo-hakari/latest/cargo_hakari/config
+
+hakari-package = "tandem-workspace-hack"
+dep-format-version = "4"
+resolver = "2"
+
+# tandem is macOS on Apple silicon only.
+platforms = ["aarch64-apple-darwin"]
+
+# Build scripts and proc macros run on the host, which is the target here. Give them the
+# same features, so crates like syn and serde build once rather than once per side.
+unify-target-host = "replicate-target-on-host"
+
+# Members depend on it as `tandem-workspace-hack.workspace = true`, like every other
+# internal crate.
+workspace-hack-line-style = "workspace-dotted"

@@ -16,6 +16,7 @@ fixtures = []
 rusqlite.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+tandem-workspace-hack.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
