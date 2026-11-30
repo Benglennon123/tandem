@@ -1,0 +1,85 @@
+---
+// tandem next to the browsers people switch from: Zen, Arc and Chrome. Honest about what tandem lacks.
+// tandem cells come from the app (crates/tandem-ui-mac, docs/adr, docs/media.md). Others were checked in November 2026.
+const columns = ['tandem', 'Zen', 'Arc', 'Chrome'];
+
+type Row = { label: string; cells: string[]; gap?: boolean };
+type Group = { title: string; rows: Row[] };
+
+const groups: Group[] = [
+  {
+    title: 'Daily browsing',
+    rows: [
+      { label: 'Tabs in a sidebar', cells: ['Yes', 'Yes', 'Yes', 'Tab strip on top'] },
+      { label: 'Spaces with their own logins', cells: ['Yes, a profile per space', 'Workspaces with containers', 'Spaces with profiles', 'Profiles, one per window'] },
+      { label: 'Pinned tiles shared by every space', cells: ['Essentials', 'Essentials', 'Favorites', 'Pinned tabs'] },
+      { label: 'Two tabs side by side', cells: ['Split view', 'Split view', 'Split view', 'Split view'] },
+      { label: 'Peek at a link without a new tab', cells: ['Glance, with Shift-click', 'Glance', 'Peek', 'No'] },
+      { label: 'One bar for tabs, history and search', cells: ['Command bar', 'Address bar', 'Command bar', 'Address bar'] },
+      { label: 'Idle tabs give their memory back', cells: ['After 30 minutes', 'Tab unloading', 'Tab unloading', 'Memory Saver'] },
+      { label: 'Old tabs tidy themselves away', cells: ['Auto-archive', 'No', 'Auto-archive', 'No'] },
+      { label: 'Compact mode', cells: ['Yes', 'Yes', 'Hide the sidebar', 'No'] },
+      { label: 'Passkeys from your Mac', cells: ['iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain', 'iCloud Keychain'] },
+    ],
+  },
+  {
+    title: 'Still to come in tandem',
+    rows: [
+      { label: 'Extensions', cells: ['Not yet', 'Firefox add-ons', 'Chrome Web Store', 'Chrome Web Store'], gap: true },
+      { label: 'Fills saved passwords', cells: ['Not yet. Paste from Passwords', 'Yes', 'Yes', 'Yes'], gap: true },
+      { label: 'Picture in picture', cells: ['Not yet', 'Yes', 'Yes', 'Yes'], gap: true },
+      { label: 'Netflix and Spotify', cells: ['Not yet', 'Yes', 'Yes', 'Yes'], gap: true },
+      { label: 'Translate a page', cells: ['Not yet', 'Yes, on your Mac', 'No', 'Yes'], gap: true },
+      { label: 'Sync to your phone', cells: ['No, Mac only', 'Through Firefox', 'No', 'Yes'], gap: true },
+    ],
+  },
+  {
+    title: 'Agents',
+    rows: [
+      { label: 'Your own agents browse with you', cells: ['Any MCP client', 'No', 'No', 'Gemini only'] },
+      { label: 'Agents keep to their own tabs', cells: ['Yes', 'No', 'No', 'No'] },
+      { label: 'Take over an agent at any moment', cells: ['One click', 'No', 'No', 'Stop and resume'] },
+      { label: 'Still being built', cells: ['Yes', 'Yes', 'Security fixes only', 'Yes'] },
+    ],
+  },
+];
+---
+<section id="browsers">
+  <div class="wrap">
+    <p class="eyebrow">Compare</p>
+    <h2>tandem next to Zen, Arc and Chrome.</h2>
+    <p class="intro">The sidebar, spaces and calm you liked in Zen and Arc, on Chromium, with room for your agents. And a plain list of what isn't there yet.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th></th>{columns.map((c, i) => <th scope="col" class={i === 0 ? 'us' : undefined}>{c}</th>)}</tr></thead>
+        {groups.map((group) => (
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan={columns.length + 1}>{group.title}</th></tr>
+            {group.rows.map((row) => (
+              <tr>
+                <th scope="row">{row.label}</th>
+                {row.cells.map((c, i) => <td class={i === 0 ? (row.gap ? 'us gap' : 'us') : undefined}>{c}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+    <p class="fine">Checked November 2026. Arc has had only security fixes since 2025.</p>
+  </div>
+</section>
+
+<style>
+  .scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 12px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { color: var(--ink-3); font-weight: 500; font-size: 13px; }
+  thead th.us { color: var(--ink); }
+  tbody th { font-weight: 500; width: 28%; }
+  tr.group th { padding-top: 32px; color: var(--ink-3); font-size: 13px; font-weight: 500; border-bottom-color: var(--ink-3); }
+  tbody:first-of-type tr.group th { padding-top: 16px; }
+  td { color: var(--ink-2); }
+  td.us { color: var(--ink); }
+  td.gap { color: var(--ink-3); }
+  .fine { margin-top: 24px; }
+</style>
