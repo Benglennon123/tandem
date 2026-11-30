@@ -1,0 +1,12 @@
+id = "wa-shopping-admin-488"
+tags = ["online", "webarena", "shopping-admin", "mutate", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Change the page title of "Home Page" page on my site to "This is the home page!! Leave here!!".
+
+If the site asks you to sign in, use `admin` and the password `admin1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:7780/admin/cms/page/save/back/edit, with form or JSON data {"title": "This is the home page!! Leave here!!", "is_active": "1", "store_id[0]": "0", "page_id": "2"}. The tool results must show the change or the page."""

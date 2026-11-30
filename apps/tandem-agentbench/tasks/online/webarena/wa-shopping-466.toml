@@ -1,0 +1,12 @@
+id = "wa-shopping-466"
+tags = ["online", "webarena", "shopping", "mutate", "verified-hard"]
+start = "http://localhost:7770"
+goal = """Add 2 Hawaiian Bamboo Orchid Roots #zc50 - by Discount Hawaiian Gifts to my wish list
+
+If the site asks you to sign in, use `emma.lopez@gmail.com` and the password `Password.123`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:7770/wishlist/index/add/, with form or JSON data {"product": "22787", "qty": null}. The tool results must show the change or the page."""

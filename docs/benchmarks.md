@@ -184,7 +184,7 @@ These are the public benchmarks people quote to say how good a browser agent is.
 |---|---|---|---|
 | [WebVoyager](https://github.com/MinorJerry/WebVoyager) | 22 of 643, live web | In `tasks/online/webvoyager/` | Leading agents report close to 90% |
 | [Online-Mind2Web](https://huggingface.co/datasets/osunlp/Online-Mind2Web) | 40 of 300, live web | Importer ready. The data is gated, so the human downloads it | Harder. Leading agents report about 60%, many under 40% |
-| WebArena-Verified | About 100, self-hosted in Docker | Not built | |
+| [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) | 29 of 812, self-hosted in Docker | In `tasks/online/webarena/`. Docker setup in `scripts/webarena.sh`. Not run yet | Its Hard subset tells agents apart |
 
 `just bench-online webvoyager` runs a subset once on tandem and browser-use. Like the full suite, run it only when the human asks.
 
@@ -193,6 +193,52 @@ These are the public benchmarks people quote to say how good a browser agent is.
 - They are scored by a `judge` check. After the run, a separate Sonnet 5.5 call (`run::judge`) reads the task, the benchmark's reference answer if it has one, every tool call's input and the text it returned, and the final reply. It passes the run only if the tool results show the task done. The reasons are kept as the run's `judge`, and in `<run>/judge/`. The judge model is fixed, whatever model ran the task, so verdicts compare.
 - The judge reads text, not screenshots, so its numbers are close to the published ones but not the same. Compare tandem with the baseline run beside it, not with a paper.
 - Live sites change and sometimes block automated browsers. Read a failure's judge reason before blaming the tools, and compare over several runs, never one.
+
+### WebVoyager morning run
+
+A cheap first look at live sites: 8 of the 22 tasks, one Sonnet run each on tandem and browser-use, with a judge call per run.
+
+```sh
+just bench-online webvoyager --task wv-arxiv-6 --task wv-wolfram-alpha-0 \
+  --task wv-cambridge-dictionary-0 --task wv-github-3 --task wv-bbc-news-5 \
+  --task wv-allrecipes-10 --task wv-apple-12 --task wv-coursera-39
+```
+
+- Why these: each answer is fixed and checkable, and each site is a real page of the size where tandem's snapshots differ from browser-use's. One per site: a paper, a computed result, a dictionary entry, a pricing table, a long article, a recipe collection, a support page and a course page in a single page app.
+- Left out: Amazon, which often shows automated browsers a captcha, and tasks whose answer drifts by the day, such as ESPN counts, GitHub's most starred search result and Hugging Face's most downloaded dataset.
+- Cost: 16 runs at about $0.10 to $0.15 each, from the hard tier's $0.09 a run on smaller pages, plus 16 judge calls at about $0.04 each. About $2.50 in all, $4 at most. About 20 minutes.
+- Read each failure's judge reason in `<run>/judge/` before blaming the tools. One run on live sites is a first look, not a baseline.
+
+### WebArena-Verified
+
+[WebArena-Verified](https://github.com/ServiceNow/webarena-verified) is WebArena with its tasks and checks audited, from ServiceNow, under Apache-2.0. Its sites run in Docker on this Mac, so tasks repeat like the fixtures, on real apps: GitLab, a Magento store and its admin, and a Reddit-like forum.
+
+The subset is 29 tasks, all from its Hard subset, weighted to work apps:
+
+| Site | Port | Retrieve | Change | Open a page | Account |
+|---|---|---|---|---|---|
+| GitLab | 8023 | 4 | 5 | 2 | `byteblaze`, `hello1234` |
+| Shopping admin | 7780 (`/admin`) | 4 | 4 | 1 | `admin`, `admin1234` |
+| Forum (Postmill) | 9999 | 1 | 4 | 0 | `MarvelsGrantMan136`, `test1234` |
+| Shopping | 7770 | 2 | 1 | 1 | `emma.lopez@gmail.com`, `Password.123` |
+
+- `scripts/import-online-tasks.py webarena` writes the task files from a pinned commit of the dataset. It takes the Hard subset first, then by ID, one task per template, and only tasks on one site with one start page that end in success. Wikipedia and Map are left out: they need about 160 GB of data, and Map's tasks are in models' training data.
+- The runner reaches the sites as any page: a task's `start` is `http://localhost:<port>/...`. There is no proxy. The sites' own links name these ports, so keep them. To run the sites on another machine, forward the ports with `ssh -L`.
+- A retrieve task gets one `answer` check per value it must find. A value with several accepted spellings, such as a full name and a first name, is one check that takes any of them. The goal asks for a final `answer:` line.
+- A change or a page task gets a `judge` check. Its reference names the request WebArena-Verified expects, such as the `POST` that adds a comment, with its data. WebArena-Verified itself checks a HAR of the run's network traffic, which our harnesses do not record. So these verdicts are close to the published ones but not the same. Capturing a HAR and running its own `webarena-verified eval-tasks` is the next step.
+- The goal gives the account to sign in with. WebArena starts agents signed in, so these runs take a few more turns.
+- `just bench-webarena` checks that every site answers, resets the sites, runs tandem, resets them again, then runs browser-use. A reset makes new containers from the images, since each site keeps its state in its container. So changes made by one harness never reach the other.
+- Cost: 58 runs at about $0.15 to $0.30 each, plus 34 judge calls at about $0.04. About $10 to $20 in all. Two to three hours, most of it the agent runs, plus up to 15 minutes per reset while GitLab starts.
+
+What the human does, once:
+
+1. Install Docker Desktop. In Settings, turn on "Use Rosetta for x86_64/amd64 emulation on Apple Silicon", since the images are amd64 only. Give Docker at least 12 GB of memory, 4 CPUs and 100 GB of disk.
+2. `scripts/webarena.sh pull`. It downloads about 33 GB, 56 GB unpacked, from Docker Hub. No account is needed.
+3. `scripts/webarena.sh start`. GitLab can take 10 minutes to answer the first time. `scripts/webarena.sh check` says when all four answer.
+4. Open each site once to see it works: <http://localhost:8023>, <http://localhost:7780/admin>, <http://localhost:9999> and <http://localhost:7770>. Sign in with the accounts above.
+5. `just bench-webarena`. Then `scripts/webarena.sh stop` to free the memory.
+
+The first run is a shakedown. These task files were written from the dataset without the sites running. Read every failure before blaming the tools: an answer check may need another spelling the dataset did not list.
 
 ## Task format
 
@@ -375,6 +421,7 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `apps/tandem-agentbench/files/`: files the agent is asked to upload.
 - `apps/tandem-agentbench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
+- `scripts/webarena.sh`: the WebArena-Verified sites in Docker. `just bench-webarena` runs its subset. See [WebArena-Verified](#webarena-verified).
 - `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` (Sonnet 5.5 otherwise) and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
 - `just agentbench-reanalyse <file>`: recompute a results file from its runs' kept streams and logs.
@@ -393,7 +440,7 @@ The runner's own unit tests run offline in `cargo test`. Suite runs call a model
 3. Done in step 1: the rest of the local tasks.
 4. Record the first full baseline with Opus 5.5 on tandem, Playwright MCP, Chrome DevTools MCP and browser-use. All four harnesses run. A partial baseline covers the 22 harder tasks with 1 run each. The whole suite with `--runs 3` is still to do. See [Results](#results).
 5. Repeat the baseline with DeepSeek V4.1 Flash.
-6. Add the WebArena-Verified subset and its Docker setup.
+6. Started: the WebArena-Verified subset, its task files and its Docker setup, not run yet. Next: record a HAR per run and score with its own evaluator.
 7. Done: the WebVoyager subset and the judge. The Online-Mind2Web importer is ready, waiting on the gated data.
 8. Use the local suite to judge the new engine as it lands.
 
