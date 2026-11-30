@@ -114,8 +114,10 @@ impl Trace {
             }
             self.ran_page_script = true;
         }
-        for r in typed_refs(op, args) {
-            if let Some((_, name)) = self.names.get(&r).filter(|(_, n)| secret_like(n)) {
+        for key in typed_keys(op, args) {
+            // A fillForm key is a ref, or the field's label itself.
+            let name = self.names.get(&key).map_or(key, |(_, name)| name.clone());
+            if secret_like(&name) {
                 if replay {
                     return Err(format!(
                         "{op}: recipes never type into \"{name}\". Hand this step to the human with tandem.requestHuman"
@@ -229,15 +231,16 @@ impl Trace {
     }
 }
 
-/// The refs a call types into.
-fn typed_refs(op: &str, args: &[Value]) -> Vec<String> {
+/// The refs a call types into, or for `fillForm` its keys: refs or labels, sent as
+/// `[key, value]` pairs.
+fn typed_keys(op: &str, args: &[Value]) -> Vec<String> {
     let text = |v: Option<&Value>| v.and_then(Value::as_str).map(str::to_owned);
     match op {
         "typeText" => text(args.get(1)).into_iter().collect(),
         "fillForm" => args
             .get(1)
             .and_then(Value::as_array)
-            .map(|fields| fields.iter().filter_map(|f| text(f.get("ref"))).collect())
+            .map(|fields| fields.iter().filter_map(|f| text(f.get(0))).collect())
             .unwrap_or_default(),
         _ => Vec::new(),
     }
@@ -276,11 +279,8 @@ mod tests {
         t.after("snapshot", std::slice::from_ref(&tab), &snapshot());
         t.before("typeText", &[tab.clone(), json!("e2"), json!("a@b.c")])
             .unwrap();
-        t.before(
-            "fillForm",
-            &[tab.clone(), json!([{ "ref": "e3", "value": "x" }])],
-        )
-        .unwrap();
+        t.before("fillForm", &[tab.clone(), json!([["e3", "x"]])])
+            .unwrap();
         let locator = json!({ "role": "button", "name": "Save" });
         let found = json!({ "ref": "e9", "role": "button", "name": "Save", "line": "button \"Save\" [e9]" });
         t.after("locate", &[tab.clone(), locator.clone()], &found);

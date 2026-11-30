@@ -37,8 +37,8 @@ declare const tandem: {
   typeText(tab: TabId, ref: Ref, text: string, o?: { mode?: "replace" | "append"; submit?: boolean }): Result;
   /** Such as "Enter" or "Control+a", on the focused node or `ref`. */
   pressKey(tab: TabId, key: string, o?: { ref?: Ref }): Result;
-  /** Text, a checkbox's true or false, true for a radio, an option, a slider number. */
-  fillForm(tab: TabId, fields: { ref: Ref; value: string | boolean | number }[]): Result;
+  /** By label or ref. Labels not shown go in `missing`, so one object fills each step. */
+  fillForm(tab: TabId, fields: Record<string, string | boolean | number>): Result;
   /** By value or label. A menu takes a path. */
   selectOption(tab: TabId, ref: Ref, values: string | string[]): Result;
   /** Absolute paths in an allowed folder. */

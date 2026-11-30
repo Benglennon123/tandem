@@ -53,6 +53,12 @@ fn kind(role: &str) -> Option<Kind> {
     Some(kind)
 }
 
+/// Whether `fillForm` can fill a node with this role.
+#[must_use]
+pub fn fillable(role: &str) -> bool {
+    kind(role).is_some()
+}
+
 /// What filling a field with this role and value means, or why the value doesn't fit.
 ///
 /// Text goes in textboxes, `true` or `false` in checkboxes and switches, `true` on a
