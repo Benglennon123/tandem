@@ -16,7 +16,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 
 ## Layout
 
-- `crates/` holds libraries. `apps/` holds binaries.
+- `crates/` holds libraries. `apps/` holds binaries. `bench/` holds the agent benchmark, its runner included.
 - `crates/tandem-core`: shared plain-data types, including the agent contract (`action.rs`, `snapshot.rs`). No I/O, no async.
 - `crates/tandem-engine`: engine traits only. A page does everything through `Page::act` and `Page::snapshot`.
 - `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
@@ -38,7 +38,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it. `just mem-quick` compares tandem with variants of itself on local fixture pages, in the background, so agents may run it.
-- `apps/tandem-agentbench`: the agent benchmark. Fixture sites on 127.0.0.1, task files and checks. See `docs/benchmarks.md`.
+- `bench/`: the agent benchmark, kept apart so it can stand alone. `bench/runner` is its Rust crate, `tandem-agentbench`: the fixture server on 127.0.0.1, checks and the runner. `bench/tasks`, `bench/fixtures`, `bench/files` and `bench/size` hold its data, and `bench/baselines` the kept results. Start at `bench/README.md`. The method is in `bench/docs/methodology.md`.
 - `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.
 
@@ -109,7 +109,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 - After every change to agent tools, run `just bench-size`. It needs no model and takes seconds.
 - When a change may alter what agents do, such as their number of turns, also run `just bench-gap`. It is four Sonnet runs, under $1.
 - The full agentbench suite is for release benchmarks only: `just agentbench` on many tasks, several harnesses, Opus, or `--runs` above 1. Never run it unless the human asks for it by name. It is not for checking that something works, or that a change is faster or cheaper.
-- See `docs/benchmarks.md`.
+- Start at `bench/README.md`. The method is in `bench/docs/methodology.md`. Kept results go in `bench/baselines/`.
 
 ## Before you finish
 
