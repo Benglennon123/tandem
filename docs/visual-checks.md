@@ -4,9 +4,9 @@
 
 ## How it works
 
-- `scripts/visual-check.sh` launches the app bundle once per welcome step, in the background, on a fresh temp profile. It starts each run at a step by writing a welcome left open there into `settings.json`.
+- `scripts/check/visual-check.sh` launches the app bundle once per welcome step, in the background, on a fresh temp profile. It starts each run at a step by writing a welcome left open there into `settings.json`.
 - `TANDEM_PROBE_DIR` arms the probe in `crates/tandem-ui-mac/src/mac/probe.rs`. 2.5 seconds after launch, the app draws each visible window to a PNG and writes every window and view to `probe.json`. It draws its own views, so it needs no screen recording permission and never reads the human's screen. Chromium pages may draw blank.
-- `scripts/visual-rules.py` checks the probe files and writes `target/visual/report.md`, with the PNGs beside it.
+- `scripts/check/visual-rules.py` checks the probe files and writes `target/visual/report.md`, with the PNGs beside it.
 
 ## Rules
 
@@ -22,4 +22,4 @@ Each window in `probe.json` names the framework that owns it, under `owner`, so 
 
 - Looks and feel still need a person or a model to read the PNGs against `docs/brand.md`.
 - A background run never makes tandem active, so anything that shows only for the key window is reported as a hidden popup, not seen.
-- System prompts from other processes, such as permission prompts, are not tandem's windows. `scripts/visual-check.sh` does not see them yet.
+- System prompts from other processes, such as permission prompts, are not tandem's windows. `scripts/check/visual-check.sh` does not see them yet.

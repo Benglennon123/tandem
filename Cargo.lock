@@ -2959,6 +2959,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
+ "tandem-session",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror",

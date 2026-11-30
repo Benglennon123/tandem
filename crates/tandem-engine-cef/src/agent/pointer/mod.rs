@@ -11,6 +11,7 @@
 //! - [`reply`]: reading DevTools replies, and the functions run on nodes.
 //!
 //! `act` and `scroll` (macOS with CEF) drive them through the page's DevTools.
+//! `under` names what a click at a point would press, for the broker's approvals.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -22,4 +23,6 @@ pub(crate) mod mouse;
 pub(crate) mod reply;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod scroll;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod under;
 pub(crate) mod wheel;
