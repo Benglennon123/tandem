@@ -167,7 +167,12 @@ impl Settle {
                 self.request_finished(text("requestId"), now);
             }
             "Page.frameStartedLoading" => self.loading(text("frameId"), true, now),
-            "Page.frameStoppedLoading" => self.loading(text("frameId"), false, now),
+            // A cross-site frame that moves to its own process detaches here, with
+            // reason "swap", and stops loading in its own session, which this page's
+            // session never hears.
+            "Page.frameStoppedLoading" | "Page.frameDetached" => {
+                self.loading(text("frameId"), false, now);
+            }
             "Page.frameNavigated" | "Page.navigatedWithinDocument" | "DOM.documentUpdated" => {
                 self.changed(now);
             }
@@ -292,6 +297,24 @@ mod tests {
         assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(9_500)));
         assert_eq!(s.poll(t0 + LOAD_CAP), Poll::Capped);
         s.loading("main", false, t0 + ms(600));
+        assert_eq!(s.poll(t0 + ms(750)), Poll::Settled);
+    }
+
+    #[test]
+    fn a_frame_that_moves_to_its_own_process_stops_holding_the_settle() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.feed(
+            "Page.frameStartedLoading",
+            &serde_json::json!({ "frameId": "F" }),
+            t0,
+        );
+        assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(9_500)));
+        s.feed(
+            "Page.frameDetached",
+            &serde_json::json!({ "frameId": "F", "reason": "swap" }),
+            t0 + ms(600),
+        );
         assert_eq!(s.poll(t0 + ms(750)), Poll::Settled);
     }
 
