@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `site`, the website's hero, or `notice` and
+//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `site`, the website's hero, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
@@ -70,6 +70,9 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
+    if demo.as_deref() == Some("trail") {
+        trail_demo(&mut browser)?;
+    }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -117,7 +120,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent" | "site" | "notice" | "notice-more") => {}
+        Some("agent" | "trail" | "site" | "notice" | "notice-more") => {}
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }
@@ -221,6 +224,46 @@ fn main() -> anyhow::Result<()> {
     }
 
     // Spaces and tabs to look at.
+    // An agent tab that searched Wikipedia, shown with its trail.
+    fn trail_demo(b: &mut Browser) -> anyhow::Result<()> {
+        use tandem_core::trail::{Step, Target};
+
+        let tab = b.open_agent_tab(
+            "claude",
+            "https://en.wikipedia.org/wiki/Tandem_bicycle#History",
+            "Tandem bicycle - Wikipedia",
+        );
+        let wiki = "en.wikipedia.org/wiki";
+        for step in [
+            Step::Went {
+                to: format!("{wiki}/Main_Page"),
+            },
+            Step::Landed {
+                title: "Wikipedia, the free encyclopedia".into(),
+                place: format!("{wiki}/Main_Page"),
+            },
+            Step::Read,
+            Step::Typed {
+                into: Some(Target::new("searchbox", "Search Wikipedia")),
+                text: Some("tandem bicycle".into()),
+                submitted: true,
+            },
+            Step::Landed {
+                title: "Tandem bicycle - Wikipedia".into(),
+                place: format!("{wiki}/Tandem_bicycle"),
+            },
+            Step::Read,
+            Step::Clicked {
+                target: Some(Target::new("link", "History")),
+            },
+            Step::Read,
+        ] {
+            b.push_step(tab, step)?;
+        }
+        b.activate(tab)?;
+        Ok(())
+    }
+
     fn demo_browser() -> anyhow::Result<Browser> {
         let mut b = Browser::new("Personal");
         let personal = b.active_space().id();

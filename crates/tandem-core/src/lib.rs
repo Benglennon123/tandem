@@ -16,6 +16,7 @@ pub mod paths;
 pub mod permission;
 pub mod screenshot;
 pub mod snapshot;
+pub mod trail;
 pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};

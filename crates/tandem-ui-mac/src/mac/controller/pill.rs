@@ -12,13 +12,27 @@ pub(super) struct PillViews {
     pub(super) body: Retained<Surface>,
     pub(super) dot: Retained<Surface>,
     pub(super) message: Retained<NSTextField>,
+    /// "Steps", which opens and closes the trail.
+    pub(super) steps: Retained<NSTextField>,
     pub(super) action: Retained<NSTextField>,
+    /// Where "Steps" sits across the pill, from its left edge.
+    steps_span: std::cell::Cell<(f64, f64)>,
 }
 
 impl State {
-    /// The human pressed the control pill: take over from a working agent, or
-    /// hand the tab back to the agent.
-    pub(super) fn pill_click(&mut self) {
+    /// The human pressed the control pill at `x`: "Steps" opens or closes the
+    /// trail. Anywhere else takes over from a working agent, or hands back.
+    pub(super) fn pill_press(&mut self, x: f64) {
+        let (from, to) = self.ui.pill.steps_span.get();
+        if (from..to).contains(&x) {
+            self.toggle_trail();
+        } else {
+            self.pill_click();
+        }
+    }
+
+    /// Takes over from a working agent, or hands the tab back to the agent.
+    fn pill_click(&mut self) {
         let Some((tab, control)) = self
             .browser
             .active_tab()
@@ -68,6 +82,13 @@ impl State {
         };
         set_text(&pill.message, &message);
         set_text(&pill.action, action);
+        // Your control, so ink: brighter while the trail shows.
+        let steps_tint = if self.trail_open() {
+            Color::Ink
+        } else {
+            Color::Ink2
+        };
+        pill.steps.setTextColor(Some(&color(steps_tint)));
         self.ui.card.set_outline(tone.map(|color| Outline {
             color,
             width: SHEET_OUTLINE,
@@ -90,9 +111,10 @@ impl State {
             0.0
         };
         let msg_w = text_width(&pill.message);
+        let steps_w = text_width(&pill.steps);
         let act_w = text_width(&pill.action);
         let max_w = (chrome.content.width - space::S48).max(160.0);
-        let width = (pad + dot_w + msg_w + gap + act_w + pad).min(max_w);
+        let width = (pad + dot_w + msg_w + gap + steps_w + gap + act_w + pad).min(max_w);
         let c = chrome.content;
         let frame = Rect::new(
             (c.x + (c.width - width) / 2.0).round(),
@@ -110,13 +132,19 @@ impl State {
             STATUS_DOT,
         )));
         let act_x = width - pad - act_w;
+        let steps_x = act_x - gap - steps_w;
         place_label(
             &pill.message,
             pad + dot_w,
-            act_x - gap - pad - dot_w,
+            steps_x - gap - pad - dot_w,
             PILL_HEIGHT,
         );
+        place_label(&pill.steps, steps_x, steps_w, PILL_HEIGHT);
         place_label(&pill.action, act_x, act_w, PILL_HEIGHT);
+        // The gap either side of "Steps" is its target too.
+        let half = gap / 2.0;
+        pill.steps_span
+            .set((steps_x - half, steps_x + steps_w + half));
         pill.host.setHidden(false);
     }
 }
@@ -143,6 +171,8 @@ pub(super) fn build_pill(
         weight: Weight::Medium,
         ..text::SMALL
     };
+    let steps = label(mtm, "Steps", text::SMALL, Face::Ui, Color::Ink2);
+    body.addSubview(&steps);
     let action = label(mtm, "", action_style, Face::Ui, Color::Ink);
     body.addSubview(&action);
     root.addSubview(&host);
@@ -151,6 +181,8 @@ pub(super) fn build_pill(
         body,
         dot,
         message,
+        steps,
         action,
+        steps_span: std::cell::Cell::new((0.0, 0.0)),
     }
 }
