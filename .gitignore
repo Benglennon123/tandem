@@ -8,3 +8,4 @@
 .vscode/
 *.sock
 .vercel
+__pycache__/
