@@ -217,6 +217,7 @@ impl Item {
         has(&self.name)
             || self.value.as_deref().is_some_and(has)
             || self.url.as_deref().is_some_and(has)
+            || self.options.iter().any(|o| has(o))
     }
 
     /// The line standing in for collapsed items, such as `… 4,980 more rows`.

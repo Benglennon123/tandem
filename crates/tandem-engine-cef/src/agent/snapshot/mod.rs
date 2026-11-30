@@ -85,6 +85,9 @@ pub(crate) struct Item {
     pub(crate) name: String,
     pub(crate) value: Option<String>,
     pub(crate) url: Option<String>,
+    /// A dropdown `<select>`'s options, by label. Its option nodes keep their refs but
+    /// get no lines.
+    pub(crate) options: Vec<String>,
     pub(crate) states: Vec<String>,
     pub(crate) node_ref: Option<NodeRef>,
     /// An agent can act on it.
@@ -119,6 +122,7 @@ impl Item {
             states: self.states.clone(),
             value: self.value.clone(),
             url: self.url.clone(),
+            options: self.options.clone(),
             children: self.children.iter().map(Item::node).collect(),
         }
     }
