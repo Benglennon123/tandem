@@ -165,7 +165,7 @@ impl AgentPage {
     }
 
     /// Checks that a click at `point` reaches the target: the element on top there is
-    /// the target, inside it or its label. `devtools` and `point` are the target
+    /// the target, inside it, its label or a copy of it drawn again. `devtools` and `point` are the target
     /// frame's.
     async fn check_hit(
         &self,
@@ -207,6 +207,10 @@ impl AgentPage {
             }
             None => Vec::new(),
         };
+        if hit::is_redrawn(&chain, &located.role, &located.name) {
+            tracing::debug!(role = %located.role, "target redrawn under the point, clicking the copy");
+            return Ok(());
+        }
         let dialogs = if hit::is_vague(&chain) {
             open_dialogs(devtools).await
         } else {
