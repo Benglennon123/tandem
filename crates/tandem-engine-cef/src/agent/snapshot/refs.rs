@@ -35,6 +35,8 @@ pub(crate) struct Located {
     pub(crate) note: Option<String>,
     /// The node's accessibility role, such as `checkbox`.
     pub(crate) role: String,
+    /// The node's accessible name, possibly empty.
+    pub(crate) name: String,
 }
 
 impl Refs {
@@ -115,6 +117,7 @@ impl Entry {
             backend: self.backend,
             note,
             role: self.role.clone(),
+            name: self.name.clone(),
         }
     }
 }
