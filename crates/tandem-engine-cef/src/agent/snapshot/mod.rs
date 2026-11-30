@@ -10,6 +10,7 @@
 
 mod ax;
 mod cells;
+mod cover;
 pub(crate) mod diff;
 pub(crate) mod live;
 mod near;

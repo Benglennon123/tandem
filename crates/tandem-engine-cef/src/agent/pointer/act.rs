@@ -246,6 +246,7 @@ impl AgentPage {
         Err(EngineError::Obscured {
             by: c.by,
             name: c.name,
+            inside: String::new(),
         })
     }
 
