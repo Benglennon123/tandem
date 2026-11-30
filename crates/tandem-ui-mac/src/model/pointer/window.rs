@@ -31,6 +31,8 @@ pub enum ChromePart {
     Pill,
     /// The trail card under the control pill.
     Trail,
+    /// The replay card over the page.
+    Replay,
     /// The find bar.
     FindBar,
     /// The dimmed sheet around a Glance. A click dismisses the Glance.
@@ -78,6 +80,8 @@ pub struct Overlays {
     pub pill: Option<Rect>,
     /// The trail card under the pill.
     pub trail: Option<Rect>,
+    /// The replay card over the page.
+    pub replay: Option<Rect>,
     /// The find bar.
     pub find: Option<Rect>,
     /// The Glance card. Its scrim covers the sheet.
@@ -210,6 +214,11 @@ fn push_floating(out: &mut PointerScene, overlays: &Overlays, content: Rect, win
     if let Some(trail) = overlays.trail {
         out.push(
             Layer::clicks(clip(trail, window), chrome(ChromePart::Trail)).rounded(radius::SHEET),
+        );
+    }
+    if let Some(replay) = overlays.replay {
+        out.push(
+            Layer::clicks(clip(replay, window), chrome(ChromePart::Replay)).rounded(radius::SHEET),
         );
     }
     if let Some(find) = overlays.find {
@@ -643,6 +652,28 @@ mod tests {
         let (x, y) = trail.center();
         assert_eq!(w.target_at(x, y), part(ChromePart::Trail));
         assert_eq!(w.target_at(x, trail.max_y() + 4.0), page(tab));
+    }
+
+    #[test]
+    fn the_replay_card_takes_its_frame_over_the_page_and_the_trail() {
+        let (mut w, tab) = tab_window(Mode::Expanded, SidebarSide::Left);
+        let c = w.chrome.content;
+        let trail = Rect::new(c.x + 340.0, c.y + 52.0, 360.0, 200.0);
+        let replay = Rect::new(c.x + 32.0, c.y + 100.0, 600.0, 400.0);
+        w.overlays.trail = Some(trail);
+        w.overlays.replay = Some(replay);
+        assert_eq!(
+            w.target_at(c.x + 400.0, c.y + 150.0),
+            part(ChromePart::Replay)
+        );
+        assert_eq!(
+            w.target_at(c.x + 400.0, c.y + 60.0),
+            part(ChromePart::Trail)
+        );
+        assert_eq!(
+            w.target_at(replay.x + 10.0, replay.max_y() + 4.0),
+            page(tab)
+        );
     }
 
     #[test]

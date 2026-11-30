@@ -52,6 +52,7 @@ impl State {
             downloads: shown_in(self.downloads.host(), root),
             pill: shown_in(&self.ui.pill.host, root),
             trail: shown_in(&self.ui.trail.host, root),
+            replay: shown_in(&self.ui.replay.host, root),
             find: shown_in(self.find.host(), root),
             glance: self.tab_views.glance().and_then(|tab| {
                 shown_in(self.glance.host(), root).map(|card| GlanceLayer { tab, card })

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use tandem_core::{Control, TabId};
 
+use super::replay::Replay;
 use super::trail::Trail;
 
 /// Loading and history state, as the page reports it.
@@ -29,6 +30,8 @@ pub struct AgentTab {
     pub taken: bool,
     /// What was done in the tab so far. See ADR 0033.
     pub trail: Trail,
+    /// A frame after each step, for the replay. See ADR 0034.
+    pub replay: Replay,
 }
 
 impl AgentTab {
@@ -40,6 +43,7 @@ impl AgentTab {
             control: Control::Agent,
             taken,
             trail: Trail::default(),
+            replay: Replay::default(),
         }
     }
 }

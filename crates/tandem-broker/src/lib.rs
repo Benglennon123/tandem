@@ -22,6 +22,8 @@
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
+//! - **Replay.** After each action that worked, a picture of the tab goes to the
+//!   [`FrameHook`] for the human's replay, never to an agent. See ADR 0034.
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
@@ -31,6 +33,7 @@ mod download_text;
 mod downloads;
 mod error;
 mod evaluate;
+mod frames;
 mod log;
 mod page_prompts;
 mod pages;
@@ -54,6 +57,7 @@ pub use calls::ToolCall;
 pub use control::ControlHook;
 pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
+pub use frames::FrameHook;
 pub use log::ActionLog;
 pub use tab::TabInfo;
 pub use trail::TrailHook;
@@ -81,6 +85,7 @@ pub struct Broker {
     uploads: UploadPolicy,
     recipes: Option<Arc<tandem_recipes::RecipeStore>>,
     proven: Mutex<HashMap<AgentId, tandem_recipes::Proven>>,
+    frames: Option<frames::Frames>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -109,6 +114,7 @@ impl Broker {
             uploads: UploadPolicy::default(),
             recipes: None,
             proven: Mutex::default(),
+            frames: None,
         }
     }
 
@@ -256,14 +262,17 @@ impl Broker {
         if let Action::Navigate { url } = &action {
             self.set_url(tab, Some(url.clone()));
         }
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
+        let mut page = self.page(tab)?.lock_owned().await;
+        let mut closed = false;
         let mut result = match page.act(action).await {
             // A popup closes itself once it is done, as on a sign-in's "Allow".
-            Err(EngineError::Closed) => ActionResult {
-                note: Some(CLOSED_NOTE.to_owned()),
-                ..ActionResult::at(None, "")
-            },
+            Err(EngineError::Closed) => {
+                closed = true;
+                ActionResult {
+                    note: Some(CLOSED_NOTE.to_owned()),
+                    ..ActionResult::at(None, "")
+                }
+            }
             other => other?,
         };
         // A click may have navigated. Keep the last URL current, and name the tabs
@@ -276,6 +285,9 @@ impl Broker {
             result.downloads.append(&mut entry.downloads);
         }
         self.trail_acted(tab, step, &result);
+        if !closed {
+            self.take_frame(tab, page);
+        }
         Ok(result)
     }
 

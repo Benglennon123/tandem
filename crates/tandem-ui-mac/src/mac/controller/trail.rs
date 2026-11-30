@@ -69,7 +69,10 @@ impl State {
         let trail = &self.ui.trail;
         let shown = self.browser.active_tab().and_then(|tab| {
             let agent = tab.agent.as_ref()?;
-            let open = trail.view.get().is_open() && !self.ui.pill.host.isHidden();
+            // The replay card covers the page, so the trail gives way to it.
+            let open = trail.view.get().is_open()
+                && !self.ui.pill.host.isHidden()
+                && !self.replay_showing();
             (open && !agent.trail.is_empty()).then_some((tab.id, agent))
         });
         let Some((tab, agent)) = shown else {

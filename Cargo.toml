@@ -88,6 +88,9 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-location = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std"] }
+# The replay's MP4 encoder (tandem-ui-mac). See docs/adr/0034-agent-tabs-keep-a-replay.md.
+objc2-core-video = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-core-media = { version = "0.3.2", default-features = false, features = ["std"] }
 
 # Passkeys through the system manager (tandem-passkeys). See docs/adr/0011-passwords-and-passkeys-through-the-system-manager.md.
 objc2-authentication-services = { version = "0.3.2", default-features = false, features = ["std"] }

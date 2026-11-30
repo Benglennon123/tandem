@@ -29,6 +29,7 @@ pub mod pointer;
 pub mod problem;
 pub mod profile;
 pub mod protected_media;
+pub mod replay;
 pub mod saved;
 pub mod settings_page;
 pub mod settings_preview;

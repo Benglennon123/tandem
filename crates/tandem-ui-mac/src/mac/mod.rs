@@ -25,6 +25,7 @@ pub mod probe;
 mod problem;
 mod prompt;
 mod quit;
+mod replay;
 mod settings;
 mod style;
 mod timing;
@@ -232,6 +233,26 @@ impl BrowserChrome {
     /// Adds a step an agent took to its tab's trail, as the broker reports it.
     pub fn agent_step(&self, tab: TabId, step: tandem_core::trail::Step) {
         self.controller.with_state(|s| s.agent_step(tab, step));
+    }
+
+    /// Adds a picture of an agent's tab after a step to its replay. See ADR 0034.
+    pub fn agent_frame(&self, tab: TabId, frame: tandem_core::trail::Frame) {
+        self.controller.with_state(|s| s.agent_frame(tab, frame));
+    }
+
+    /// Keeps frames for replays, or drops every one and stops keeping them.
+    pub fn set_replay_frames(&self, on: bool) {
+        self.controller.with_state(|s| s.set_replay_frames(on));
+    }
+
+    /// Sets the folder replay videos go in, for a demo or a test.
+    pub fn set_replay_dir(&self, dir: std::path::PathBuf) {
+        self.controller.with_state(|s| s.set_replay_dir(dir));
+    }
+
+    /// Opens the active agent tab's replay, as "Replay" on the pill does.
+    pub fn open_replay(&self) {
+        self.controller.with_state(|s| s.open_replay());
     }
 
     /// Opens a tab in the active space and shows it, as a link to a new window would.

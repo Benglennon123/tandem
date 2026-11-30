@@ -18,6 +18,7 @@
 
 mod appearance;
 mod archive;
+mod replay;
 mod search;
 mod store;
 mod updates;
@@ -29,6 +30,7 @@ pub use appearance::{
     AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
 pub use archive::AutoArchive;
+pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
 pub use updates::UpdateSettings;
@@ -59,6 +61,8 @@ pub struct Settings {
     pub telemetry: TelemetrySettings,
     /// Folders agents may upload files from.
     pub uploads: UploadSettings,
+    /// Whether agent tabs keep a replay.
+    pub replay: ReplaySettings,
 }
 
 impl Default for Settings {
@@ -73,6 +77,7 @@ impl Default for Settings {
             updates: UpdateSettings::default(),
             telemetry: TelemetrySettings::default(),
             uploads: UploadSettings::default(),
+            replay: ReplaySettings::default(),
         }
     }
 }

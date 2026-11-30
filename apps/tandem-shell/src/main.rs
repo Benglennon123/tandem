@@ -46,6 +46,8 @@ mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod protected_media;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod replay;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod telemetry;
@@ -103,6 +105,8 @@ fn run() -> anyhow::Result<()> {
     // Only the browser process owns the socket.
     if !std::env::args().any(|a| a.starts_with("--type=")) {
         agents::ensure_single_instance(&socket)?;
+        // A run that crashed may have left replay videos. None outlives a run.
+        replay::remove_videos();
     }
 
     let cache = cache_dir()?;
@@ -124,6 +128,7 @@ fn run() -> anyhow::Result<()> {
                 elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),
                 "final session flush done"
             );
+            replay::remove_videos();
             telemetry::shutdown();
             tracing::info!(
                 elapsed_ms = tandem_engine_cef::runtime::quit_elapsed_ms(),

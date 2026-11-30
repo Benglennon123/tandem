@@ -51,6 +51,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_search(&store.get().search);
     apply_unload(store.get().tabs);
     apply_appearance(store.get().appearance);
+    crate::replay::apply(store.get().replay.frames);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -63,6 +64,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_search(&settings.search);
         apply_unload(settings.tabs);
         apply_appearance(settings.appearance);
+        crate::replay::apply(settings.replay.frames);
         set_automatic_updates(settings.updates.automatic);
     });
     window.set_import_hook(crate::imports::apply_import);
