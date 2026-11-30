@@ -118,7 +118,7 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 
 - Google Sans Flex carries all interface text.
 - Mono is the agent's voice: status lines, tool calls, logs, URLs being typed. If you see mono, an agent said it.
-- The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting. Never in the chrome.
+- The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting, and an agent's name at the top of its panel. Nowhere else in the chrome.
 
 ### Scale
 
@@ -129,6 +129,7 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 | `body` | 13 / 18 | 400 | Tab titles, menus, most UI text |
 | `title` | 15 / 20 | 500 | Panel titles, command bar input |
 | `heading` | 20 / 26 | 500 | Settings sections |
+| `name` | 22 / 28 | 400 | An agent's name at the top of its panel, serif |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
 | `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
 
@@ -296,6 +297,23 @@ A short video of what an agent did in its tab: one frame per step, marked where 
 - Pressing it puts the video together and plays it in a card over the page: a `sheet` with the 14 pt radius and the one shadow. "Replay" heads it in `caption` and `ink-3`, "Close" sits at its right in `caption` `ink-2`. While the video is made, the card shows the latest frame.
 - In the video, the mark is in the accent: it shows where the agent acted. The caption is the step's line from the trail, word for word.
 - Pressing the video plays it again. Fade the card in and out over `fast`. Nothing moves.
+
+### The agent panel
+
+An agent tab's controls, trail and replay sit in one panel docked beside the page. See [ADR 0035](adr/0035-agent-panel-and-marks.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `name` | 22 / 28 serif, 400 | The agent's name |
+| `mark` | 28 pt, 24 pt on the rail | The agent's mark beside its name |
+
+- The panel is warm charcoal, the Ink `paper`, in both modes. It sits across from the sidebar: sidebar on the left puts it on the right, and the other way round. With tabs on top it goes on the right. The fold icon mirrors with it.
+- Its header is the agent's mark, then its name in the serif, then the status line under it with the working dot.
+- A known agent shows its maker's mark in the maker's own color, and its maker's name: `gemini-cli-mcp-client` reads "Gemini". A maker's color too dark to read on charcoal (under 3:1) is drawn in `ink` instead. This is the one place a color other than ours appears in the chrome. It names the agent, so it never means activity.
+- Any other agent gets tandem's open ring, the agent half of the logo, with its initial in the serif. Its name drops the words clients add, such as "mcp" and "client".
+- Steps in the panel use the interface face. The status line and the sidebar rows keep mono.
+- Folded, the panel becomes a rail: the mark, the dot, then fold, take over and replay.
+- The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
 
 ## Prompts
 

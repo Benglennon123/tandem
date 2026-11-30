@@ -60,34 +60,16 @@ impl State {
                 }
                 true
             }
-            (
-                Source::Pill,
-                ViewEvent::Pointer {
-                    kind: Pointer::Down,
-                    x,
-                    ..
-                },
-            ) => {
-                self.pill_press(x);
-                true
-            }
+            (Source::Pill, ViewEvent::Pointer { kind, x, y, .. }) => self.pill_pointer(kind, x, y),
+            (Source::Pill, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
             (Source::Trail, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
             // The card takes its own clicks, so they never reach the page.
             (Source::Trail, ViewEvent::Pointer { .. }) => true,
-            (
-                Source::Replay,
-                ViewEvent::Pointer {
-                    kind: Pointer::Down,
-                    x,
-                    y,
-                    ..
-                },
-            ) => {
-                self.replay_press(x, y);
-                true
+            (Source::Replay, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.replay_pointer(kind, x, y)
             }
             // The card takes its own clicks and scrolls, so they never reach the page.
-            (Source::Replay, ViewEvent::Pointer { .. } | ViewEvent::Scroll { .. }) => true,
+            (Source::Replay, ViewEvent::Scroll { .. }) => true,
             (
                 Source::Scrim,
                 ViewEvent::Pointer {
