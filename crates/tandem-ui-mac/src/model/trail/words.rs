@@ -71,8 +71,25 @@ pub fn words(step: &Step) -> String {
         Step::AnsweredDialog { accepted: true } => "answered a dialog with OK".to_owned(),
         Step::AnsweredDialog { accepted: false } => "answered a dialog with Cancel".to_owned(),
         Step::Read => "read the page".to_owned(),
-        Step::Screenshot => "took a screenshot".to_owned(),
-        Step::RanScript => "ran a script on the page".to_owned(),
+        Step::ReadPart { part, query } => read_part(part.as_ref(), query.as_deref()),
+        Step::Screenshot { part: Some(t), .. } => {
+            format!("took a screenshot of {}", name(Some(t)))
+        }
+        Step::Screenshot {
+            full_page: true, ..
+        } => "took a screenshot of the whole page".to_owned(),
+        Step::Screenshot { .. } => "took a screenshot".to_owned(),
+        Step::Ran(did) => super::script::ran(did),
+    }
+}
+
+fn read_part(part: Option<&Target>, query: Option<&str>) -> String {
+    let within = part.map(|t| name(Some(t)));
+    match (query.map(one_line).filter(|q| !q.is_empty()), within) {
+        (Some(q), Some(w)) => format!("looked for \"{}\" in {w}", cut(&q, MAX_QUOTE)),
+        (Some(q), None) => format!("looked for \"{}\"", cut(&q, MAX_QUOTE)),
+        (None, Some(w)) => format!("read {w}"),
+        (None, None) => "read part of the page".to_owned(),
     }
 }
 
@@ -91,7 +108,7 @@ fn scrolled(to: ScrollTo, target: Option<&Target>) -> String {
     }
 }
 
-fn filled(fields: &[Option<Target>]) -> String {
+pub(super) fn filled(fields: &[Option<Target>]) -> String {
     let names: Vec<String> = fields.iter().map(|f| field(f.as_ref())).collect();
     match names.as_slice() {
         [] => "filled a form".to_owned(),
@@ -103,7 +120,7 @@ fn filled(fields: &[Option<Target>]) -> String {
 }
 
 /// A target by its name, or by its role when it has none.
-fn name(target: Option<&Target>) -> String {
+pub(super) fn name(target: Option<&Target>) -> String {
     match target {
         Some(t) if !t.name.trim().is_empty() => cut(&one_line(&t.name), MAX_QUOTE),
         Some(t) => role_words(&t.role),
@@ -141,7 +158,7 @@ fn one_line(text: &str) -> String {
 }
 
 /// `text` cut to `max` characters, ending in an ellipsis when cut.
-fn cut(text: &str, max: usize) -> String {
+pub(super) fn cut(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_owned();
     }
@@ -253,6 +270,28 @@ mod tests {
             }),
             "example.com"
         );
+    }
+
+    #[test]
+    fn looks_say_what_they_looked_at() {
+        let part = |part, query: Option<&str>| {
+            words(&Step::ReadPart {
+                part,
+                query: query.map(str::to_owned),
+            })
+        };
+        assert_eq!(part(t("list", "Results"), None), "read Results");
+        assert_eq!(part(t("table", ""), None), "read a table");
+        assert_eq!(part(None, None), "read part of the page");
+        assert_eq!(part(None, Some("price")), "looked for \"price\"");
+        assert_eq!(
+            part(t("list", "Results"), Some(" in\nstock ")),
+            "looked for \"in stock\" in Results"
+        );
+        let shot = |part, full_page| words(&Step::Screenshot { part, full_page });
+        assert_eq!(shot(None, false), "took a screenshot");
+        assert_eq!(shot(None, true), "took a screenshot of the whole page");
+        assert_eq!(shot(t("img", "Chart"), false), "took a screenshot of Chart");
     }
 
     #[test]

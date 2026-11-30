@@ -183,11 +183,15 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
         return [tandem.evaluate(tab, (a, b) => a + b, 1, 2), tandem.evaluate(tab, 'document.title')];
     "#;
     let out = body(&call(&mut rd, &mut wr, 10, "execute", json!({ "code": code })).await);
-    assert_eq!(
-        out["result"],
-        json!([{ "ran": "((a, b) => a + b)(...[1,2])" }, { "ran": "document.title" }]),
-        "{out}"
-    );
+    // The broker runs its trail watcher first, in the same call. See ADR 0041.
+    let ran = |i: usize| {
+        out["result"][i]["ran"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(ran(0).ends_with("\n((a, b) => a + b)(...[1,2])"), "{out}");
+    assert!(ran(1).ends_with("\ndocument.title"), "{out}");
 
     // The tab it opened lives on for the next run, and screenshot can see it.
     let code = "return tandem.listTabs().map((t) => t.id);";

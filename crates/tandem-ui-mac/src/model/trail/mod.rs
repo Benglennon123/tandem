@@ -4,6 +4,7 @@
 //! The broker sends the agent's steps on the page. The chrome adds what it sees
 //! itself: the tab opening, a take, and changes of control.
 
+mod script;
 mod view;
 mod words;
 
@@ -87,12 +88,15 @@ pub struct Trail {
 }
 
 impl Trail {
-    /// Adds an entry. Reading the page, a screenshot or a script again, right after
-    /// the same, adds nothing: the line already says so.
+    /// Adds an entry. A look or a script again, right after the same one, adds
+    /// nothing: the line already says so.
     pub fn push(&mut self, entry: Entry) {
         let again = matches!(
             (&entry, self.entries.back()),
-            (Entry::Agent(a @ (Step::Read | Step::Screenshot | Step::RanScript)), Some(Entry::Agent(b))) if a == b
+            (
+                Entry::Agent(a @ (Step::Read | Step::ReadPart { .. } | Step::Screenshot { .. } | Step::Ran(_))),
+                Some(Entry::Agent(b)),
+            ) if a == b
         );
         if again {
             return;

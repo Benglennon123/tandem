@@ -260,7 +260,7 @@ The core of tandem is showing who is in control. Every agent tab is in one of fo
 - With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
-- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0040](adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
+- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0041](adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
 
 ### The trail
 
@@ -276,7 +276,7 @@ What an agent did in its tab, step by step, so you never have to ask. See [ADR 0
 - The control pill says "Steps" in `ink-2` between its message and its action. Pressing it opens and closes the trail for every agent tab. It starts open.
 - The card hangs 8 pt under the pill, centred on it: a `sheet` with the 14 pt radius and the one shadow. "Steps" heads it in `caption` and `ink-3`.
 - Steps are `small` mono in `ink-2`, the agent's voice. While the agent works, its latest step is in the accent. The page each run of steps landed on heads it in `small` `ink`, the interface face. Your own steps, such as "you took over", are `small` `ink-2` in the interface face.
-- Steps read as short lines in the past tense: `typed "tandem bicycle" into Search and pressed Enter`, `clicked History`, `read the page`. Never a ref, never JSON, never a password.
+- Steps read as short lines in the past tense: `typed "tandem bicycle" into Search and pressed Enter`, `clicked History`, `read the page`. A script says what it did, such as `read the title of 115 videos`, never "ran a script". Never a ref, never JSON, never a password.
 - The newest step sits at the bottom. Scroll to go back. Past 200 steps the oldest go, and the first line says how many.
 - Fade in and out over `fast`. Nothing moves.
 
