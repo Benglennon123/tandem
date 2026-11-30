@@ -9,7 +9,7 @@ use tandem_core::paths::SOCKET_ENV;
 use tokio::net::UnixStream;
 
 /// Bundle ID of the macOS app. Used when this command does not run from inside it.
-const BUNDLE_ID: &str = "com.tandem.shell";
+const BUNDLE_ID: &str = "com.tandem-browser.tandem";
 
 /// Environment variable naming the app to start: a `.app` bundle on macOS, or the shell
 /// executable elsewhere.

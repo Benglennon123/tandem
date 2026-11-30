@@ -41,7 +41,7 @@ fi
 name="tandem-shell"
 helper_bin="tandem-shell-helper"
 # Dev builds set these, so each worktree shows under its own name and icon. See dev-env.sh.
-bundle_id="${TANDEM_BUNDLE_ID:-com.tandem.shell}"
+bundle_id="${TANDEM_BUNDLE_ID:-com.tandem-browser.tandem}"
 display_name="${TANDEM_APP_NAME:-tandem}"
 icon_name="${TANDEM_APP_ICON:-AppIcon}"
 version="${TANDEM_VERSION:-0.0.0}"

@@ -70,7 +70,7 @@ There is no public macOS API for a third-party browser to save a password into i
 
 ## What the human must do
 
-1. Enroll in the Apple Developer Program, if not already, and pick a bundle ID for shipping. The script uses `com.tandem.shell`.
+1. Enroll in the Apple Developer Program, if not already, The shipping bundle ID is `com.tandem-browser.tandem`. See ADR 0036.
 2. As Account Holder, apply for the Web Browser Public Key Credential entitlement on the macOS Browsers Passkeys request form.
 3. Once Apple grants it, enable the capability on the App ID. Create a Developer ID or Apple Development certificate and a provisioning profile that includes it.
 4. Build with `TANDEM_SIGN_IDENTITY`, `TANDEM_PROVISIONING_PROFILE` and `TANDEM_PASSKEYS_ENTITLED=1` set.

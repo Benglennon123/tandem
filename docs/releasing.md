@@ -6,7 +6,7 @@ How a release is built and how copies of tandem update themselves. The reasons a
 
 Do all of these before anyone outside gets a build. Some can never change once a release ships, because copies already out there would stop updating.
 
-- [ ] Choose the final bundle id. It is `com.tandem.shell` in `scripts/bundle-shell-macos.sh` now. Changing it after a release strands every copy.
+- [x] Choose the final bundle id. It is `com.tandem-browser.tandem`, set in `scripts/bundle-shell-macos.sh`. Changing it after a release strands every copy. See ADR 0036.
 - [x] Choose the final site domain for `TANDEM_SITE_URL`. It is `https://tandem-browser.com`. The feed URL is baked into every build, so it can't change once a release ships.
 - [ ] Get a Developer ID Application certificate and a notarytool profile. See one time setup below.
 - [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
@@ -72,9 +72,9 @@ The disk image is about 123 MB, nearly all of it Chromium. Two things keep it th
 `just release 0.2.0 --unsigned` makes an ad hoc signed release without notarizing or tagging. To check the flow end to end without a host:
 
 1. Install an older unsigned release into `/Applications`.
-2. Point it at the local feed: `defaults write com.tandem.shell SUFeedURL "file://$HOME/Library/Application%20Support/tandem-releases/appcast.xml"`.
+2. Point it at the local feed: `defaults write com.tandem-browser.tandem SUFeedURL "file://$HOME/Library/Application%20Support/tandem-releases/appcast.xml"`.
 3. Open tandem and choose Check for updates in the tandem menu.
-4. Remove the override afterwards: `defaults delete com.tandem.shell SUFeedURL`.
+4. Remove the override afterwards: `defaults delete com.tandem-browser.tandem SUFeedURL`.
 
 The appcast's download links still point at the site, so a local test of the download step also needs the archives served there.
 
