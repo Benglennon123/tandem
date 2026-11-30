@@ -85,6 +85,7 @@ Each task targets one capability, so a failure names what broke. Every task has 
 | `ui-hover` | A menu that opens on hover |
 | `ui-iframe` | A form inside an iframe |
 | `ui-iframe-cross-origin` | A form inside a cross-site iframe, run in its own process |
+| `ui-iframe-signup` | A sign-up form inside a cross-site iframe with `role="presentation"`, as on Apple's account page |
 | `ui-dialog` | Answer a `confirm` and a `prompt` |
 | `ui-canvas` | Click a target drawn on a canvas, by position after a screenshot |
 | `ui-shadow` | A control inside shadow DOM |
