@@ -52,6 +52,28 @@ const LANDMARK_ROLES: &[&str] = &["banner", "region", "complementary", "contenti
 /// Roles of the page itself, never worth naming as what covers a target.
 const PAGE_ROLES: &[&str] = &["RootWebArea", "WebArea", "document", "main"];
 
+/// Roles a click acts on, for naming what a click at a point would press.
+const CLICKABLE_ROLES: &[&str] = &[
+    "button",
+    "link",
+    "menuitem",
+    "menuitemradio",
+    "menuitemcheckbox",
+    "tab",
+    "checkbox",
+    "radio",
+    "switch",
+    "option",
+];
+
+/// The nearest node a click acts on in `chain`, from the hit node up to the page.
+pub(crate) fn clickable(chain: &[AxLabel]) -> Option<&AxLabel> {
+    chain
+        .iter()
+        .take_while(|n| !PAGE_ROLES.contains(&n.role.as_str()))
+        .find(|n| CLICKABLE_ROLES.contains(&n.role.as_str()))
+}
+
 /// Whether the covering node needs the page's dialogs to explain it.
 pub(crate) fn is_vague(chain: &[AxLabel]) -> bool {
     !chain.iter().any(|n| {
@@ -115,6 +137,25 @@ mod tests {
             role: role.to_owned(),
             name: name.to_owned(),
         }
+    }
+
+    #[test]
+    fn a_click_at_a_point_presses_the_nearest_control() {
+        let chain = [
+            n("StaticText", "Send"),
+            n("generic", ""),
+            n("button", "Send"),
+            n("form", ""),
+            n("RootWebArea", "Mail"),
+        ];
+        assert_eq!(clickable(&chain), Some(&n("button", "Send")));
+        let canvas = [n("canvas", ""), n("main", ""), n("link", "Home")];
+        assert_eq!(
+            clickable(&canvas),
+            None,
+            "the page's own landmarks end the climb"
+        );
+        assert_eq!(clickable(&[]), None);
     }
 
     #[test]

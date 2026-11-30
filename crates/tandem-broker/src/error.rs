@@ -56,6 +56,25 @@ pub enum BrokerError {
     /// The agent tried to give back a tab it never took from the human.
     #[error("tab {0} was not taken from the human. Close it with closeTab")]
     NotTaken(TabId),
+    /// The action cannot be undone, or runs a script on a new site. It waits for the
+    /// human.
+    #[error(
+        "tab {tab} waits for the human to approve: {what}. Nothing ran yet. End this run and \
+         tell the user. Once they answer, listTabs shows the tab back with \"agent\" and a note \
+         saying what they chose"
+    )]
+    NeedsApproval {
+        /// Tab in question.
+        tab: TabId,
+        /// The action in a few words.
+        what: String,
+    },
+    /// The human does not let agents run scripts on this site.
+    #[error("the human does not allow scripts on {site}. Use snapshot and the actions instead")]
+    ScriptsRefused {
+        /// The site.
+        site: String,
+    },
     /// An upload named a file outside the allowed folders, or no file.
     #[error(transparent)]
     Upload(#[from] crate::UploadRefused),
@@ -71,7 +90,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 20] = [
+    pub const CODES: [&'static str; 22] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -92,6 +111,8 @@ impl BrokerError {
         "upload_refused",
         "humans_tab",
         "not_taken",
+        "needs_approval",
+        "scripts_refused",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -119,6 +140,8 @@ impl BrokerError {
             Self::Upload(_) => "upload_refused",
             Self::HumansTab(_) => "humans_tab",
             Self::NotTaken(_) => "not_taken",
+            Self::NeedsApproval { .. } => "needs_approval",
+            Self::ScriptsRefused { .. } => "scripts_refused",
         }
     }
 }
@@ -153,6 +176,13 @@ mod tests {
             BrokerError::Upload(crate::UploadRefused::NoPaths),
             BrokerError::HumansTab(tab),
             BrokerError::NotTaken(tab),
+            BrokerError::NeedsApproval {
+                tab,
+                what: "click \"Send\"".into(),
+            },
+            BrokerError::ScriptsRefused {
+                site: "mail.example".into(),
+            },
         ];
         for e in &errors {
             assert!(BrokerError::CODES.contains(&e.code()), "{e}");

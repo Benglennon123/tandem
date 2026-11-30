@@ -72,6 +72,7 @@ impl Broker {
             .tabs
             .get_mut(&tab)
             .ok_or(BrokerError::UnknownTab(tab))?;
+        crate::guard::drop_held(entry);
         entry.control = Control::Human;
         tracing::info!(%tab, owner = %entry.owner, "human took over");
         notify(&state, tab);
@@ -100,6 +101,11 @@ impl Broker {
             Control::Agent => return Ok(()),
             Control::Human => return Err(BrokerError::Paused { tab }),
             Control::AwaitingHuman { .. } => entry.control = Control::Agent,
+            // The agent takes back what it asked to do. Nothing runs.
+            Control::AwaitingApproval { .. } => {
+                entry.held = None;
+                entry.control = Control::Agent;
+            }
         }
         notify(&state, tab);
         drop(state);
@@ -118,6 +124,7 @@ impl Broker {
             .tabs
             .get_mut(&tab)
             .ok_or(BrokerError::UnknownTab(tab))?;
+        crate::guard::drop_held(entry);
         entry.control = Control::Agent;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
         notify(&state, tab);

@@ -38,6 +38,8 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::HumansTab(_)
         | BrokerError::NotTaken(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
+        | BrokerError::NeedsApproval { .. }
+        | BrokerError::ScriptsRefused { .. }
         | BrokerError::Engine(_)
         | BrokerError::DownloadPending(_)
         | BrokerError::DownloadFailed(_)

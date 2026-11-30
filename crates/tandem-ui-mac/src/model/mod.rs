@@ -6,6 +6,7 @@
 pub mod agent_mark;
 pub mod agents;
 pub mod appearance;
+pub mod approval;
 pub mod archive;
 pub mod browser;
 pub mod command;

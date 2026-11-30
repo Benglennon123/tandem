@@ -13,6 +13,12 @@ pub enum Control {
         /// Reason the agent gave.
         reason: String,
     },
+    /// The agent tried something that cannot be undone, or page JavaScript on a new
+    /// site. The tab waits until the human answers. See [`crate::approval`].
+    AwaitingApproval {
+        /// What the human is asked to approve.
+        ask: crate::approval::Ask,
+    },
     /// The human clicked in and took over. The agent is paused.
     Human,
 }
