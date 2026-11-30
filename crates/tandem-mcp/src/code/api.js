@@ -28,7 +28,12 @@
       openTab: () => call('openTab'),
       listTabs: () => call('listTabs'),
       navigate: (tab, target) => call('navigate', tab, target),
-      snapshot: (tab, options) => call('snapshot', tab, options),
+      // A snapshot returned whole comes back as its text: the nodes are for code.
+      snapshot: (tab, options) => {
+        const shot = call('snapshot', tab, options);
+        const { text, truncated } = shot;
+        return Object.defineProperty(shot, 'toJSON', { value: () => ({ text, truncated }) });
+      },
       find,
       locate: (tab, locator) => call('locate', tab, locator),
       click: (tab, target, options) => call('click', tab, target, options),
