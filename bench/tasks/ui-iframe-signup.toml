@@ -1,0 +1,9 @@
+id = "ui-iframe-signup"
+tags = ["ui", "iframe"]
+start = "/ui/iframe-signup.html"
+goal = """Create an account for Ada Lovelace in Ireland, with the email ada@example.com."""
+max_steps = 12
+
+[check]
+kind = "server"
+expect = { forms = { signup = { first = "Ada", last = "Lovelace", country = "ie", email = "ada@example.com" } } }
