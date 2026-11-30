@@ -29,6 +29,8 @@ pub enum Entry {
     Agent(Step),
     /// The agent asked for the human, with its reason.
     Asked(String),
+    /// The agent waits for the human to approve something, in a few words.
+    Approval(String),
     /// The human took over.
     YouTookOver,
     /// Control went back to the agent.
@@ -46,6 +48,7 @@ impl Entry {
         }
         Some(match to {
             Control::AwaitingHuman { reason } => Self::Asked(reason.trim().to_owned()),
+            Control::AwaitingApproval { ask } => Self::Approval(ask.what.clone()),
             Control::Human => Self::YouTookOver,
             Control::Agent => Self::BackToAgent,
         })
@@ -117,6 +120,18 @@ impl Trail {
         self.entries.is_empty() && self.earlier == 0
     }
 
+    /// How many steps the agent took, counting ones too old to keep. Arriving on
+    /// a page is not a step of its own.
+    #[must_use]
+    pub fn step_count(&self) -> usize {
+        self.earlier
+            + self
+                .entries
+                .iter()
+                .filter(|e| matches!(e, Entry::Agent(s) if !matches!(s, Step::Landed { .. })))
+                .count()
+    }
+
     /// The card's lines, oldest first. `agent` names the agent, and `working` marks
     /// its latest step in the accent.
     #[must_use]
@@ -139,6 +154,9 @@ impl Trail {
                     ("asked for you".to_owned(), LineKind::Control)
                 }
                 Entry::Asked(reason) => (format!("asked for you: {reason}"), LineKind::Control),
+                Entry::Approval(what) => {
+                    (format!("asked you to approve: {what}"), LineKind::Control)
+                }
                 Entry::YouTookOver => ("you took over".to_owned(), LineKind::Control),
                 Entry::BackToAgent => (format!("back to {agent}"), LineKind::Control),
                 Entry::Done => (format!("{agent} is done"), LineKind::Control),
@@ -290,5 +308,20 @@ mod tests {
             text,
             ["asked for you", "asked for you: sign in", "back to codex"]
         );
+    }
+
+    #[test]
+    fn steps_are_counted_without_pages_or_changes_of_hands() {
+        let mut trail = Trail::default();
+        assert_eq!(trail.step_count(), 0);
+        trail.push(Entry::Opened);
+        trail.push(Entry::Agent(Step::Read));
+        trail.push(Entry::Agent(Step::Landed {
+            title: "Wikipedia".into(),
+            place: "en.wikipedia.org".into(),
+        }));
+        trail.push(Entry::YouTookOver);
+        trail.push(Entry::Agent(Step::Clicked { target: None }));
+        assert_eq!(trail.step_count(), 2);
     }
 }

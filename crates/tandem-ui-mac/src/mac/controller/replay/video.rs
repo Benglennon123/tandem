@@ -50,6 +50,20 @@ pub(super) fn restart(replay: &ReplayViews) {
     }
 }
 
+/// Pauses a playing video, or plays a paused one.
+pub(super) fn toggle(replay: &ReplayViews) {
+    if let Some((player, _)) = replay.player.borrow().as_ref() {
+        // SAFETY: plain AVFoundation calls on the main thread.
+        unsafe {
+            if player.rate() > 0.0 {
+                player.pause();
+            } else {
+                player.play();
+            }
+        }
+    }
+}
+
 /// Sizes the player's layer to the screen.
 pub(super) fn fit(replay: &ReplayViews) {
     if let Some((_, layer)) = replay.player.borrow().as_ref() {

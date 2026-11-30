@@ -18,7 +18,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSNotification, NSObject, NSRect, NSString};
 use tandem_core::TabId;
 
-use super::{ChromeController, PILL_HEIGHT, State};
+use super::{ChromeController, State};
 use crate::mac::style::{
     FADE_DURATION, animate, color, font, label, ns_rect, place_label, set_text, symbol,
 };
@@ -30,7 +30,7 @@ use crate::tokens::{Color, Face, Weight, radius, space, text};
 /// Width of the find bar.
 const BAR_WIDTH: f64 = 360.0;
 /// Height of the find bar. Matches the control pill.
-const BAR_HEIGHT: f64 = PILL_HEIGHT;
+const BAR_HEIGHT: f64 = space::S32;
 /// Width kept for the match count, enough for "999 of 999".
 const COUNT_WIDTH: f64 = 72.0;
 /// Size of each icon button.
@@ -332,7 +332,6 @@ impl State {
         let browser = &self.browser;
         self.find.finds.retain(|t| browser.tab(t).is_some());
         let active = self.browser.active_tab();
-        let below_pill = active.is_some_and(|t| t.agent.is_some());
         let open = active.map(|t| t.id).and_then(|t| {
             self.find
                 .finds
@@ -362,12 +361,7 @@ impl State {
         set_text(&bar.count, &find.label());
 
         let c = chrome.content;
-        // Clear of the control pill on an agent's tab.
-        let top = if below_pill {
-            space::S12 + PILL_HEIGHT + space::S8
-        } else {
-            space::S12
-        };
+        let top = space::S12;
         let frame = Rect::new(
             (c.x + c.width - BAR_WIDTH - space::S12).max(c.x),
             c.y + top,

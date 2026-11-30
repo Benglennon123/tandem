@@ -16,6 +16,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
+tandem-workspace-hack.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true

@@ -118,4 +118,4 @@ Chromium itself does not pause audible media in a hidden tab or an occluded wind
 
 Cases that need H.264 and AAC are known gaps on a build without proprietary codecs, so the suite passes on today's build. Pass `--require codecs` to check a codec build: then those cases must play. `--only TEXT` runs matching cases, `--json FILE` writes the results, and `--app PATH` tests another bundle.
 
-Cases live in `scripts/media-test/cases.mjs`. Regenerate the media files with `scripts/media-test/make-fixtures.sh`, which needs ffmpeg.
+Cases live in `scripts/check/media-test/cases.mjs`. Regenerate the media files with `scripts/check/media-test/make-fixtures.sh`, which needs ffmpeg.

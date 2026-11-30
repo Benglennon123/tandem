@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use objc2::MainThreadMarker;
 use tandem_core::TabId;
 use tandem_engine_cef::embed::LiveBrowser;
-use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{Choice, PromptSpec, TabPrompt};
 use tandem_ui_mac::model::protected_media::{self, NoticeCopy, Notices};
 
 #[derive(Default)]
@@ -106,10 +106,12 @@ fn show(tab: TabId, copy: &NoticeCopy, first: bool) {
         fields: Vec::new(),
         accept: copy.accept.to_owned(),
         decline: copy.decline.map(str::to_owned),
+        also: None,
         modal: false,
         takes_focus: false,
     };
-    let on_answer = Box::new(move |accepted: bool, _: Vec<String>| {
+    let on_answer = Box::new(move |choice: Choice, _: Vec<String>| {
+        let accepted = choice.accepted();
         let card = STATE.with(|s| s.borrow_mut().cards.remove(&tab));
         drop(card);
         if first && accepted {

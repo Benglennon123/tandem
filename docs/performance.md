@@ -99,7 +99,7 @@ Each DevTools call an agent's page makes logs `devtools call answered` at debug 
 
 ```sh
 RUST_LOG="info,tandem_engine_cef::embed::devtools=debug,tandem::perf=debug" \
-  scripts/agent-check.py --keep 'js:...'
+  scripts/check/agent-check.py --keep 'js:...'
 ```
 
 Replies are parsed on a thread of their own, `tandem-devtools`, in the order they came, never on the UI thread. A reply over 1 MB logs `what=devtools parse` under `tandem::perf` with `bytes` and `elapsed_us`.
@@ -532,7 +532,7 @@ Measured November 29 2026 on a release bundle, on the quick loop's fixture pages
 
 #### An action reads only what it changed
 
-Since November 29 2026 an action's result reads only the parts of the page that changed, and the whole tree only after a new document (`agent/update.rs`, see [architecture](architecture.md#snapshots)). Measured the same day on a release bundle, with the fixtures served by `python3 -m http.server` on 127.0.0.1, in one `scripts/agent-check.py` call, two runs each. Times are from inside the `execute` script.
+Since November 29 2026 an action's result reads only the parts of the page that changed, and the whole tree only after a new document (`agent/update.rs`, see [architecture](architecture.md#snapshots)). Measured the same day on a release bundle, with the fixtures served by `python3 -m http.server` on 127.0.0.1, in one `scripts/check/agent-check.py` call, two runs each. Times are from inside the `execute` script.
 
 | Step on `article.html`, after a snapshot | Before | After |
 | --- | --- | --- |

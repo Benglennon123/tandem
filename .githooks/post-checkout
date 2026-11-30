@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-# A new worktree checks out from the null commit. Seed its build from a sibling's.
-# Enabled by `just setup`, which points core.hooksPath here.
+# A new worktree checks out from the null commit. Seed its build from a sibling's, and
+# make room first if the disk is low. Enabled by `just setup`, which points
+# core.hooksPath here. Also turns on the background clean if it is not on yet.
 if [[ "${1:-}" =~ ^0+$ ]]; then
-  [[ -x scripts/seed-target.sh ]] && scripts/seed-target.sh || true
+  log="$HOME/Library/Logs/tandem/clean-stale.log"
+  mkdir -p "$(dirname "$log")"
+  [[ -x scripts/dev/clean-stale.sh ]] && scripts/dev/clean-stale.sh --if-low --yes --quiet >>"$log" 2>&1
+  [[ -x scripts/dev/seed-target.sh ]] && scripts/dev/seed-target.sh || true
+  if [[ -x scripts/dev/auto-clean.sh && ! -f "$HOME/Library/LaunchAgents/com.tandem-browser.clean-stale.plist" ]]; then
+    scripts/dev/auto-clean.sh install || true
+  fi
 fi

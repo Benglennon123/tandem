@@ -123,8 +123,8 @@ impl DevTools {
             .unwrap_or_default()
     }
 
-    /// Calls `method` and waits for its result. Input goes to the page, anything else
-    /// to this frame's session (see [`cdp::session_for`]).
+    /// Calls `method` and waits for its result. Key, text and drag input goes to the
+    /// page, anything else to this frame's session (see [`cdp::session_for`]).
     pub(crate) async fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
         let session = cdp::session_for(method, self.session.as_deref());
         let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);

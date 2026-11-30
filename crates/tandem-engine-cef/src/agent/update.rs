@@ -20,6 +20,7 @@ use tandem_engine::EngineError;
 use super::navigation;
 use super::page::AgentPage;
 use super::snapshot::live::{Live, Put};
+use super::snapshot::node::holds_frame;
 use crate::embed::devtools::DevTools;
 
 /// The tracker, run once per document in its own world.
@@ -200,7 +201,7 @@ async fn children_of(devtools: &DevTools, level: &[Value]) -> Result<Vec<Value>,
         let Some(id) = node.get("nodeId").and_then(Value::as_str) else {
             continue;
         };
-        if empty || matches!(role, Some("StaticText" | "Iframe")) {
+        if empty || role.is_some_and(|r| r == "StaticText" || holds_frame(r)) {
             continue;
         }
         let devtools = devtools.clone();

@@ -44,7 +44,7 @@ just ci
 just shell
 ```
 
-The shell uses our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs`. Build it once with `just build-cef-codecs`, which takes about 3 hours and 150 GB of free disk. See [cef-codecs.md](cef-codecs.md). To skip it, set `CEF_PATH=$HOME/.local/share/cef`: the first run then downloads the official CEF (about 135 MB), which cannot play H.264 or AAC. The first run also builds CEF's wrapper. Later runs are incremental.
+The shell uses our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs`. Build it once with `just build-cef-codecs`, which takes about 3 hours and 150 GB of free disk. See [cef-codecs.md](cef-codecs.md). Without it, the justfile uses `~/.local/share/cef`, and the first run downloads the official CEF there (about 135 MB). That build cannot play H.264 or AAC, but runs everything else, the benchmarks included. The first run also builds CEF's wrapper. Later runs are incremental.
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on the last session. A fresh profile starts on the welcome. Pass a URL to open it in a new tab: `just shell https://github.com`.
 

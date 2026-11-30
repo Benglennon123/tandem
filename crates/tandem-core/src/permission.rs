@@ -18,17 +18,21 @@ pub enum SitePermission {
     Notifications,
     /// Reading the clipboard.
     Clipboard,
+    /// Running an agent's JavaScript in the site's pages. Asked by tandem, never by
+    /// the site. See ADR 0037.
+    AgentScripts,
 }
 
 impl SitePermission {
     /// Every permission, in prompt order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Camera,
         Self::Microphone,
         Self::ScreenShare,
         Self::Location,
         Self::Notifications,
         Self::Clipboard,
+        Self::AgentScripts,
     ];
 }
 

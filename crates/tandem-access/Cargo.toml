@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 tracing.workspace = true
+tandem-workspace-hack.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tandem-passkeys.workspace = true

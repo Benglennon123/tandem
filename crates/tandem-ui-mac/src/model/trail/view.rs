@@ -1,10 +1,11 @@
-//! Whether the trail card shows, which of its lines are in view, and its height.
+//! Whether the agent panel is open, which of the trail's lines are in view, and
+//! the room they take.
 
 use std::ops::Range;
 
 use tandem_core::TabId;
 
-use crate::tokens::{space, trail};
+use crate::tokens::trail;
 
 /// The trail card's state in one window: open or closed, and how far back the
 /// human scrolled.
@@ -87,7 +88,7 @@ impl TrailView {
 /// How many rows fit in `height` points, at most [`trail::MAX_ROWS`].
 #[must_use]
 pub fn rows_that_fit(height: f64) -> usize {
-    let room = ((height - trail::HEADER - space::S8) / trail::ROW).floor();
+    let room = (height / trail::ROW).floor();
     if room <= 0.0 {
         return 0;
     }
@@ -97,13 +98,13 @@ pub fn rows_that_fit(height: f64) -> usize {
     rows.min(trail::MAX_ROWS)
 }
 
-/// The card's height for `rows` rows: the header, the rows, and a little room under.
+/// The height `rows` rows take.
 #[must_use]
 pub fn card_height(rows: usize) -> f64 {
     // A handful of rows, so the cast is exact.
     #[allow(clippy::cast_precision_loss)]
     let rows = rows as f64;
-    trail::HEADER + rows * trail::ROW + space::S8
+    rows * trail::ROW
 }
 
 #[cfg(test)]

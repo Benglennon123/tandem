@@ -77,6 +77,8 @@ pub(crate) struct Settle {
     last_change: Instant,
     loading: HashSet<String>,
     requests: HashMap<String, Instant>,
+    /// The frame that sent each request, by `requestId`, when the event said.
+    senders: HashMap<String, String>,
     layout: Option<(u64, u64)>,
     /// From when a late change is expected, and until when.
     expect: Option<(Instant, Instant)>,
@@ -91,6 +93,7 @@ impl Settle {
             last_change: now,
             loading: HashSet::new(),
             requests: HashMap::new(),
+            senders: HashMap::new(),
             layout: None,
             expect: None,
             quiet: QUIET,
@@ -129,6 +132,7 @@ impl Settle {
 
     /// A request finished or failed.
     pub(crate) fn request_finished(&mut self, id: &str, now: Instant) {
+        self.senders.remove(id);
         if self.requests.remove(id).is_some() {
             self.last_change = now;
         }
@@ -162,12 +166,33 @@ impl Settle {
     pub(crate) fn feed(&mut self, method: &str, params: &Value, now: Instant) {
         let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default();
         match method {
-            "Network.requestWillBeSent" => self.request_started(text("requestId"), now),
+            "Network.requestWillBeSent" => {
+                self.request_started(text("requestId"), now);
+                self.senders
+                    .insert(text("requestId").to_owned(), text("frameId").to_owned());
+            }
             "Network.loadingFinished" | "Network.loadingFailed" => {
                 self.request_finished(text("requestId"), now);
             }
             "Page.frameStartedLoading" => self.loading(text("frameId"), true, now),
+            // A cross-site frame that moves to its own process detaches here, with
+            // reason "swap", and stops loading in its own session, which this page's
+            // session never hears.
             "Page.frameStoppedLoading" => self.loading(text("frameId"), false, now),
+            // The frame's requests end in its own session too.
+            "Page.frameDetached" => {
+                let frame = text("frameId");
+                self.loading(frame, false, now);
+                let gone: Vec<String> = self
+                    .senders
+                    .iter()
+                    .filter(|(_, f)| *f == frame)
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                for id in gone {
+                    self.request_finished(&id, now);
+                }
+            }
             "Page.frameNavigated" | "Page.navigatedWithinDocument" | "DOM.documentUpdated" => {
                 self.changed(now);
             }
@@ -292,6 +317,29 @@ mod tests {
         assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(9_500)));
         assert_eq!(s.poll(t0 + LOAD_CAP), Poll::Capped);
         s.loading("main", false, t0 + ms(600));
+        assert_eq!(s.poll(t0 + ms(750)), Poll::Settled);
+    }
+
+    #[test]
+    fn a_frame_that_moves_to_its_own_process_stops_holding_the_settle() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.feed(
+            "Page.frameStartedLoading",
+            &serde_json::json!({ "frameId": "F" }),
+            t0,
+        );
+        s.feed(
+            "Network.requestWillBeSent",
+            &serde_json::json!({ "requestId": "doc", "frameId": "F" }),
+            t0 + ms(400),
+        );
+        assert_eq!(s.poll(t0 + ms(500)), Poll::Wait(ms(9_500)));
+        s.feed(
+            "Page.frameDetached",
+            &serde_json::json!({ "frameId": "F", "reason": "swap" }),
+            t0 + ms(600),
+        );
         assert_eq!(s.poll(t0 + ms(750)), Poll::Settled);
     }
 

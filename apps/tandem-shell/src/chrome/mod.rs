@@ -321,6 +321,8 @@ pub(crate) fn take_human_tab(
 
 /// Gives a tab an agent took back to the human, in whichever window holds it.
 pub(crate) fn give_back(tab: TabId) {
+    // No agent is left to approve for.
+    crate::approvals::control_changed(tab, &tandem_core::Control::Human);
     if let Some(windows) = windows() {
         windows.with_tab(tab, |chrome| chrome.give_back(tab));
     }
@@ -352,6 +354,8 @@ pub(crate) fn agent_frame(tab: TabId, frame: tandem_core::trail::Frame) {
 /// The agent let go of a tab it opened, as when it disconnects. The tab stays open,
 /// done, and is the human's, in whichever window holds it.
 pub(crate) fn agent_done(tab: TabId) {
+    // No agent is left to approve for.
+    crate::approvals::control_changed(tab, &tandem_core::Control::Human);
     if let Some(windows) = windows() {
         windows.with_tab(tab, |chrome| chrome.agent_done(tab));
     }

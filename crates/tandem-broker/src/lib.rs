@@ -17,6 +17,9 @@
 //! - **Page prompts.** When a page an agent drives opens a JavaScript dialog or a
 //!   permission prompt, the engine reports it through the tab's [`PageOwner`]. The tab
 //!   moves to `AwaitingHuman` until the human answers, then goes back to the agent.
+//! - **Approvals.** An action that cannot be undone, such as sending a message, waits
+//!   in `AwaitingApproval` until the human allows it, and page JavaScript asks once
+//!   per site. See [`Broker::answer`] and ADR 0037.
 //! - **Popups and downloads.** A page an agent tab opens becomes a tab of the same
 //!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
@@ -31,11 +34,13 @@
 
 mod calls;
 mod control;
+mod current;
 mod download_text;
 mod downloads;
 mod error;
 mod evaluate;
 mod frames;
+mod guard;
 mod log;
 mod page_prompts;
 mod pages;
@@ -76,6 +81,9 @@ struct State {
     downloads: downloads::Downloads,
     on_control: Option<ControlHook>,
     on_trail: Option<TrailHook>,
+    allowed: guard::Allowed,
+    /// The tab each agent last worked in. See `current.rs`.
+    current: HashMap<AgentId, TabId>,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -88,6 +96,8 @@ pub struct Broker {
     recipes: Option<Arc<tandem_recipes::RecipeStore>>,
     proven: Mutex<HashMap<AgentId, tandem_recipes::Proven>>,
     frames: Option<frames::Frames>,
+    approvals: bool,
+    sites: Arc<tandem_session::SitePermissions>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -117,6 +127,8 @@ impl Broker {
             recipes: None,
             proven: Mutex::default(),
             frames: None,
+            approvals: true,
+            sites: Arc::default(),
         }
     }
 
@@ -166,9 +178,11 @@ impl Broker {
                 return Err(error.into());
             }
         };
-        self.state()
-            .pages
-            .insert(tab, Arc::new(AsyncMutex::new(page)));
+        {
+            let mut state = self.state();
+            state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
+            state.current.insert(agent, tab);
+        }
         tracing::info!(%agent, %tab, "tab opened");
         Ok(tab)
     }
@@ -242,20 +256,44 @@ impl Broker {
         Ok(snapshot)
     }
 
-    /// Runs one action on a tab's page.
+    /// Runs one action on a tab's page. An action that cannot be undone waits for the
+    /// human first, see ADR 0037.
     ///
     /// A navigation's URL is remembered as the tab's last URL even if loading fails,
     /// so the tab list shows where the agent was headed.
     ///
     /// # Errors
-    /// Authorization errors, or an engine error.
+    /// Authorization errors, [`BrokerError::NeedsApproval`], or an engine error.
     pub async fn act(
         &self,
         agent: AgentId,
         tab: TabId,
+        action: Action,
+    ) -> Result<ActionResult, BrokerError> {
+        self.authorize(agent, tab)?;
+        self.hold_commit(agent, tab, &action).await?;
+        self.record(agent, tab, LogEntry::Act(action.clone()))?;
+        let mut result = self.run(tab, action).await?;
+        let outcome = self
+            .state()
+            .tabs
+            .get_mut(&tab)
+            .and_then(|entry| entry.outcome.take());
+        if let Some(outcome) = outcome {
+            result.note = Some(match result.note.take() {
+                Some(note) => format!("{outcome}. {note}"),
+                None => outcome,
+            });
+        }
+        Ok(result)
+    }
+
+    /// Runs an action the broker already let through, logged by the caller.
+    pub(crate) async fn run(
+        &self,
+        tab: TabId,
         mut action: Action,
     ) -> Result<ActionResult, BrokerError> {
-        self.record(agent, tab, LogEntry::Act(action.clone()))?;
         let step = self.trail_step(tab, &action);
         if let Action::Upload { paths, .. } = &mut action {
             // The page only ever sees files the policy resolved.
@@ -264,6 +302,11 @@ impl Broker {
         if let Action::Navigate { url } = &action {
             self.set_url(tab, Some(url.clone()));
         }
+        let focus = match &action {
+            Action::Click { target, .. } | Action::Type { target, .. } => Some(target.clone()),
+            Action::PressKey { target, .. } => target.clone(),
+            _ => None,
+        };
         let mut page = self.page(tab)?.lock_owned().await;
         let mut closed = false;
         let mut result = match page.act(action).await {
@@ -285,6 +328,10 @@ impl Broker {
             }
             result.new_tabs.append(&mut entry.new_tabs);
             result.downloads.append(&mut entry.downloads);
+            entry.dialog.clone_from(&result.dialog);
+            if focus.is_some() {
+                entry.focused = focus;
+            }
         }
         self.trail_acted(tab, step, &result);
         if !closed {

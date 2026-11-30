@@ -113,6 +113,23 @@ async fn page_scripts_run_with_their_arguments() {
     let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
     let script = json!({ "function": "(n) => n + 1" });
     let args = [tab.clone(), script, json!([41])];
+    // The human allows scripts on the site the first time.
+    let ask = dispatch(&broker, agent, "evaluate", &args)
+        .await
+        .unwrap_err();
+    assert!(ask.contains("waits for the human to approve"), "{ask}");
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert_eq!(tabs[0]["control"]["state"], "awaiting_approval", "{tabs}");
+    let id: tandem_core::TabId = serde_json::from_value(tab.clone()).unwrap();
+    broker
+        .answer(id, tandem_core::Answer::Always)
+        .await
+        .unwrap();
+    let tabs = dispatch(&broker, agent, "listTabs", &[]).await.unwrap();
+    assert!(
+        tabs[0]["note"].as_str().unwrap().contains("allowed"),
+        "{tabs}"
+    );
     let answer = dispatch(&broker, agent, "evaluate", &args).await.unwrap();
     assert_eq!(answer["ran"], "((n) => n + 1)(...[41])", "{answer}");
     let bad = [tab.clone(), json!({ "expression": "1" }), json!([2])];
@@ -193,4 +210,48 @@ async fn navigate_takes_a_relative_url_or_one_history_step() {
         .await
         .unwrap_err();
     assert!(err.starts_with("navigate: "), "{err}");
+}
+
+#[tokio::test]
+async fn a_tab_left_out_is_the_current_one() {
+    use tandem_mcp::code::target::fill_tab;
+    let (broker, _) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let mut args = vec![json!(null), json!("e1")];
+    let err = fill_tab(&broker, agent, "click", &mut args)
+        .await
+        .unwrap_err();
+    assert!(err.contains("no tab yet"), "{err}");
+
+    // A first navigate opens one.
+    let mut args = vec![json!(null), json!("https://example.com/")];
+    fill_tab(&broker, agent, "navigate", &mut args)
+        .await
+        .unwrap();
+    let opened = broker.current_tab(agent).unwrap();
+    assert_eq!(args[0], json!(opened));
+
+    let mut args = vec![];
+    fill_tab(&broker, agent, "snapshot", &mut args)
+        .await
+        .unwrap();
+    assert_eq!(args, vec![json!(opened)]);
+
+    // A tab given is used and becomes current.
+    let second = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let mut args = vec![json!(opened)];
+    fill_tab(&broker, agent, "snapshot", &mut args)
+        .await
+        .unwrap();
+    assert_eq!(
+        broker.current_tab(agent),
+        Some(serde_json::from_value(json!(opened)).unwrap())
+    );
+    assert_ne!(json!(opened), second);
+
+    let mut args = vec![];
+    fill_tab(&broker, agent, "listTabs", &mut args)
+        .await
+        .unwrap();
+    assert!(args.is_empty());
 }
