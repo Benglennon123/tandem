@@ -75,11 +75,37 @@ pub(crate) enum Fill {
     Scrim,
     /// One agent accent, whichever is chosen. For the accent picker's previews.
     Swatch(Accent),
+    /// A quiet button on the control pill and its cards: clear at rest.
+    Ghost {
+        /// The pointer is over it.
+        hovered: bool,
+        /// It is held down.
+        pressed: bool,
+        /// What it opens is open.
+        on: bool,
+    },
+    /// The one strong button on a surface, filled with ink.
+    Primary {
+        /// The pointer is over it.
+        hovered: bool,
+        /// It is held down.
+        pressed: bool,
+    },
+    /// A thin track, such as the replay's progress, in `rule`.
+    Track,
+    /// The `paper` that dims the page behind the replay, deeper than [`Fill::Scrim`].
+    Dim,
 }
 
 /// Opacity of `wash` on a row the pointer is over but that is not selected,
 /// so hover reads lighter than selection.
 const HOVER_WASH: f64 = 0.6;
+
+/// Opacity of a primary button's ink under the pointer, so it lifts a little.
+const PRIMARY_HOVER: f64 = 0.86;
+
+/// Opacity of a primary button's ink while held.
+const PRIMARY_PRESSED: f64 = 0.72;
 
 impl Fill {
     /// The token and opacity this fill paints, or `None` for nothing.
@@ -92,9 +118,15 @@ impl Fill {
                 hovered: false,
             }
             | Self::Result { selected: false }
-            | Self::Tool { hovered: false } => None,
+            | Self::Tool { hovered: false }
+            | Self::Ghost {
+                hovered: false,
+                pressed: false,
+                on: false,
+            } => None,
             Self::Paper => Some((Color::Paper, 1.0)),
             Self::Scrim => Some((Color::Paper, crate::tokens::prompt::SCRIM_OPACITY)),
+            Self::Dim => Some((Color::Paper, crate::tokens::replay::DIM)),
             Self::PrivatePaper => Some((Color::PrivatePaper, 1.0)),
             // A selected row is cut from the page: the same sheet, joined to it.
             Self::Sheet | Self::Address { hovered: false } | Self::Row { selected: true, .. } => {
@@ -113,6 +145,12 @@ impl Fill {
             Self::Dot { active: true } | Self::AgentBadge => Some((Color::Ink, 1.0)),
             Self::Dot { active: false } => Some((Color::Ink3, 1.0)),
             Self::Status(color) => Some((color, 1.0)),
+            Self::Ghost { pressed: true, .. } | Self::Track => Some((Color::Rule, 1.0)),
+            Self::Ghost { on: true, .. } => Some((Color::Wash, 1.0)),
+            Self::Ghost { .. } => Some((Color::Wash, HOVER_WASH)),
+            Self::Primary { pressed: true, .. } => Some((Color::Ink, PRIMARY_PRESSED)),
+            Self::Primary { hovered: true, .. } => Some((Color::Ink, PRIMARY_HOVER)),
+            Self::Primary { .. } => Some((Color::Ink, 1.0)),
         }
     }
 }

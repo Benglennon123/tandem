@@ -1,30 +1,42 @@
-//! The trail card: what an agent did in its tab, under the control pill.
+//! The trail: what an agent did in its tab, step by step, in the agent panel.
 //!
-//! A `sheet` card with the one shadow, headed "Steps", then one line per step,
-//! newest at the bottom. Steps are mono, the agent's voice. The latest is in
-//! the accent while the agent works. Pages are in ink in the interface face.
-//! The model is [`crate::model::trail`]. See ADR 0033.
+//! One line per step on a timeline, newest at the bottom. A hairline runs down
+//! the markers. Pages head the steps taken on them, in ink with a square marker.
+//! The latest step is in ink with the accent dot, which breathes while the agent
+//! works. The model is [`crate::model::trail`]. See ADR 0033.
 
 use std::cell::{Cell, RefCell};
 
 use tandem_core::trail::Step;
 
+use super::pill::STEPS_TOP;
 use super::*;
-use crate::model::trail::{Line, LineKind, TrailView, card_height, rows_that_fit};
+use crate::model::layout::Dock;
+use crate::model::trail::{Line, LineKind, TrailView, rows_that_fit};
 use crate::model::{Tone, agents::GroupState};
+use crate::tokens::agent_panel::PAD;
 use crate::tokens::trail as tokens;
 
-/// The trail card's views, and whether it is open.
+/// The trail's views, and whether the panel is open.
 pub(super) struct TrailViews {
     pub(super) host: Retained<EventView>,
-    body: Retained<Surface>,
-    header: Retained<NSTextField>,
-    rows: RefCell<Vec<Retained<NSTextField>>>,
-    /// Open or closed, and how far back the human scrolled.
+    /// The hairline the step markers sit on.
+    rail: Retained<Surface>,
+    rows: RefCell<Vec<(Retained<NSTextField>, Retained<Surface>)>>,
+    /// Open or folded, and how far back the human scrolled.
     view: Cell<TrailView>,
     /// Lines and rows of room at the last sync, for scrolling.
     extent: Cell<(usize, usize)>,
 }
+
+/// The column the step markers sit in.
+const MARKER_COLUMN: f64 = 12.0;
+
+/// A step's marker.
+const STEP_MARK: f64 = 5.0;
+
+/// A page's marker, a small square.
+const PAGE_MARK: f64 = 7.0;
 
 impl State {
     /// The broker reports a step an agent took in `tab`.
@@ -34,17 +46,19 @@ impl State {
             return;
         }
         if self.browser.active_tab().is_some_and(|t| t.id == tab) {
-            self.sync_trail(&self.chrome_now());
+            let chrome = self.chrome_now();
+            self.sync_pill(&chrome);
+            self.sync_trail(&chrome);
         }
     }
 
-    /// The human pressed "Steps" on the pill: open or close the trail.
-    pub(super) fn toggle_trail(&mut self) {
+    /// The human folded or opened the panel.
+    pub(crate) fn toggle_trail(&mut self) {
         let mut view = self.ui.trail.view.get();
         view.toggle();
         self.ui.trail.view.set(view);
-        tracing::debug!(open = view.is_open(), "trail toggled");
-        self.render(FADE_DURATION);
+        tracing::debug!(open = view.is_open(), "agent panel toggled");
+        self.render(ROWS_DURATION);
     }
 
     /// Scrolls the trail by `dy` points, to older steps when positive.
@@ -59,24 +73,21 @@ impl State {
         true
     }
 
-    /// True when "Steps" shows the trail is open.
+    /// True while the panel is open rather than folded.
     pub(super) fn trail_open(&self) -> bool {
         self.ui.trail.view.get().is_open()
     }
 
-    /// Shows the active agent tab's trail under the pill, or hides the card.
-    pub(super) fn sync_trail(&self, chrome: &ChromeLayout) {
+    /// Shows the active agent tab's steps in its open panel, or hides them.
+    pub(super) fn sync_trail(&self, _chrome: &ChromeLayout) {
         let trail = &self.ui.trail;
+        let panel = self.ui.pill.docked.get().filter(|(_, d)| *d == Dock::Open);
         let shown = self.browser.active_tab().and_then(|tab| {
             let agent = tab.agent.as_ref()?;
-            // The replay card covers the page, so the trail gives way to it.
-            let open = trail.view.get().is_open()
-                && !self.ui.pill.host.isHidden()
-                && !self.replay_showing();
-            (open && !agent.trail.is_empty()).then_some((tab.id, agent))
+            Some((tab.id, agent, panel?.0))
         });
-        let Some((tab, agent)) = shown else {
-            fade_out(&trail.host);
+        let Some((tab, agent, panel)) = shown else {
+            trail.host.setHidden(true);
             return;
         };
         let mut view = trail.view.get();
@@ -85,125 +96,132 @@ impl State {
 
         let live = self.appearance.tone(GroupState::of([&agent.control])) == Tone::Live;
         let lines = agent.trail.lines(&agent.name, live);
-        let pill = self.ui.pill.host.frame();
-        let c = chrome.content;
-        let top = pill.origin.y + pill.size.height + space::S8;
-        let fits = rows_that_fit(c.max_y() - top - space::S12);
+        let room = (panel.height - STEPS_TOP - PAD).max(0.0);
+        let fits = rows_that_fit(room);
         trail.extent.set((lines.len(), fits));
         let range = view.range(lines.len(), fits);
-        let width = tokens::WIDTH.min(c.width - space::S48).max(0.0);
-        let height = card_height(range.len());
-        let x = (pill.origin.x + pill.size.width / 2.0 - width / 2.0).round();
-        trail
-            .host
-            .setFrame(ns_rect(Rect::new(x, top, width, height)));
-        trail
-            .body
-            .setFrame(ns_rect(Rect::new(0.0, 0.0, width, height)));
-        place_label(
-            &trail.header,
-            space::S16,
-            width - space::S32,
-            tokens::HEADER,
-        );
-        self.place_rows(&lines[range], width);
-        fade_in(&trail.host);
+        let frame = Rect::new(panel.x, panel.y + STEPS_TOP, panel.width, room);
+        trail.host.setFrame(ns_rect(frame));
+        self.place_rows(&lines[range], frame.width, live);
+        trail.host.setHidden(false);
     }
 
-    /// Fills the card's rows with `lines`, making rows as needed and hiding spares.
-    fn place_rows(&self, lines: &[Line], width: f64) {
+    /// Fills the rows with `lines`, making rows as needed and hiding spares.
+    fn place_rows(&self, lines: &[Line], width: f64, live: bool) {
         let trail = &self.ui.trail;
         let mut rows = trail.rows.borrow_mut();
         while rows.len() < lines.len() {
-            let row = label(self.mtm, "", text::SMALL, Face::Mono, Color::Ink2);
-            trail.body.addSubview(&row);
-            rows.push(row);
+            let row = label(self.mtm, "", text::BODY, Face::Ui, Color::Ink2);
+            trail.host.addSubview(&row);
+            let marker = Surface::new(self.mtm, Fill::Status(Color::Ink3), 0.0);
+            marker.set_passive(true);
+            trail.host.addSubview(&marker);
+            rows.push((row, marker));
         }
-        for (i, row) in rows.iter().enumerate() {
+        let rail_x = PAD + MARKER_COLUMN / 2.0;
+        let text_x = PAD + MARKER_COLUMN + space::S12;
+        for (i, (row, marker)) in rows.iter().enumerate() {
             let Some(line) = lines.get(i) else {
                 row.setHidden(true);
+                marker.setHidden(true);
+                breathe(marker, false);
                 continue;
             };
-            let (face, tint) = look(line.kind);
-            row.setFont(Some(&font(self.mtm, text::SMALL, face)));
+            let (style, tint) = look(line.kind);
+            row.setFont(Some(&font(self.mtm, style, Face::Ui)));
             row.setTextColor(Some(&color(tint)));
             set_text(row, &line.text);
             row.setToolTip(Some(&NSString::from_str(&line.text)));
             // A handful of rows, so the cast is exact.
             #[allow(clippy::cast_precision_loss)]
-            let y = tokens::HEADER + i as f64 * tokens::ROW;
+            let y = i as f64 * tokens::ROW;
             let h = row.intrinsicContentSize().height.ceil();
             row.setFrame(ns_rect(Rect::new(
-                space::S16,
+                text_x,
                 y + ((tokens::ROW - h) / 2.0).round(),
-                (width - space::S32).max(0.0),
+                (width - text_x - PAD).max(0.0),
                 h,
             )));
             row.setHidden(false);
+            let (size, fill, round) = marker_of(line.kind);
+            marker.set_fill(fill);
+            marker.set_radius(round);
+            marker.setFrame(ns_rect(Rect::new(
+                (rail_x - size / 2.0).round(),
+                (y + (tokens::ROW - size) / 2.0).round(),
+                size,
+                size,
+            )));
+            marker.setHidden(size == 0.0);
+            breathe(marker, live && line.kind == LineKind::Latest);
         }
-    }
-}
-
-/// The face and color a line shows in.
-fn look(kind: LineKind) -> (Face, Color) {
-    match kind {
-        LineKind::Earlier => (Face::Ui, Color::Ink3),
-        LineKind::Page => (Face::Ui, Color::Ink),
-        LineKind::Step => (Face::Mono, Color::Ink2),
-        LineKind::Latest => (Face::Mono, Color::Accent),
-        LineKind::Control => (Face::Ui, Color::Ink2),
-    }
-}
-
-/// Fades a hidden card in over `fast`.
-fn fade_in(host: &EventView) {
-    if host.isHidden() || host.alphaValue() < 1.0 {
-        if host.isHidden() {
-            host.setAlphaValue(0.0);
-            host.setHidden(false);
-        }
-        animate(FADE_DURATION, || host.setAlphaValue(1.0));
-    }
-}
-
-/// Fades a shown card out over `fast`, then hides it unless it came back.
-fn fade_out(host: &Retained<EventView>) {
-    if host.isHidden() {
-        return;
-    }
-    let after = host.clone();
-    animate_then(
-        FADE_DURATION,
-        Ease::In,
-        || host.setAlphaValue(0.0),
-        move || {
-            if after.alphaValue() <= 0.0 {
-                after.setHidden(true);
+        // The rail runs from the first marker to the last.
+        let first = lines.iter().position(|l| l.kind != LineKind::Earlier);
+        let rail = &trail.rail;
+        match first {
+            Some(first) if lines.len() - first >= 2 => {
+                #[allow(clippy::cast_precision_loss)]
+                let (from, to) = (
+                    first as f64 * tokens::ROW + tokens::ROW / 2.0,
+                    (lines.len() - 1) as f64 * tokens::ROW + tokens::ROW / 2.0,
+                );
+                rail.setFrame(ns_rect(Rect::new(
+                    rail_x - HAIRLINE / 2.0,
+                    from,
+                    HAIRLINE,
+                    to - from,
+                )));
+                rail.setHidden(false);
             }
-        },
-    );
+            _ => rail.setHidden(true),
+        }
+    }
 }
 
-/// The trail card, hidden until an agent tab with steps shows.
+/// The type and color a line shows in.
+fn look(kind: LineKind) -> (TypeStyle, Color) {
+    let medium = TypeStyle {
+        weight: Weight::Medium,
+        ..text::BODY
+    };
+    match kind {
+        LineKind::Earlier | LineKind::Control => (text::SMALL, Color::Ink3),
+        LineKind::Page => (medium, Color::Ink),
+        LineKind::Step => (text::BODY, Color::Ink2),
+        LineKind::Latest => (text::BODY, Color::Ink),
+    }
+}
+
+/// A line's marker: its size, fill and corner radius. Earlier lines have none.
+fn marker_of(kind: LineKind) -> (f64, Fill, f64) {
+    match kind {
+        LineKind::Earlier => (0.0, Fill::Clear, 0.0),
+        LineKind::Page => (PAGE_MARK, Fill::Status(Color::Ink2), 2.0),
+        LineKind::Step | LineKind::Control => {
+            (STEP_MARK, Fill::Status(Color::Ink3), STEP_MARK / 2.0)
+        }
+        LineKind::Latest => (STATUS_DOT, Fill::Status(Color::Accent), STATUS_DOT / 2.0),
+    }
+}
+
+/// The trail, in the agent panel. Hidden until an agent tab's panel is open.
 pub(super) fn build_trail(
     mtm: MainThreadMarker,
     controller: &ChromeController,
     root: &NSView,
 ) -> TrailViews {
-    // Takes clicks and scrolls, so they never reach the page under it.
+    // Takes clicks and scrolls, so they never reach the page.
     let host = EventView::new(mtm, Source::Trail, true, false);
     host.set_handler(handler(controller));
     host.setHidden(true);
-    let body = Surface::new(mtm, Fill::Sheet, radius::SHEET);
-    body.set_shadow(true);
-    host.addSubview(&body);
-    let header = label(mtm, "Steps", text::CAPTION, Face::Ui, Color::Ink3);
-    body.addSubview(&header);
+    super::pill::dark(&host);
+    let rail = Surface::new(mtm, Fill::Separator, 0.0);
+    rail.set_passive(true);
+    host.addSubview(&rail);
     root.addSubview(&host);
     TrailViews {
         host,
-        body,
-        header,
+        rail,
         rows: RefCell::new(Vec::new()),
         view: Cell::new(TrailView::default()),
         extent: Cell::new((0, 0)),

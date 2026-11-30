@@ -250,6 +250,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_replay_dir(dir));
     }
 
+    /// Folds the agent panel to its rail, or opens it again.
+    pub fn toggle_agent_panel(&self) {
+        self.controller.with_state(|s| s.toggle_trail());
+    }
+
     /// Opens the active agent tab's replay, as "Replay" on the pill does.
     pub fn open_replay(&self) {
         self.controller.with_state(|s| s.open_replay());
