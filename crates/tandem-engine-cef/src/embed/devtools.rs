@@ -217,7 +217,7 @@ fn detach_frames(id: i32, host: &BrowserHost) {
     }
 }
 
-/// Gives a page an agent took back to the human: it names no agent any more, and
+/// Hands a page an agent drove to the human: it names no agent any more, and
 /// what the agent turned on is turned off before its observer goes. Safe from any
 /// thread. The replies are not awaited.
 pub(crate) fn release(browser: &BrowserHandle) {

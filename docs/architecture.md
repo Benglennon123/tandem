@@ -308,7 +308,7 @@ See [ADR 0027](adr/0027-agent-actions-and-snapshots-on-chromium.md).
 
 ### Agent tabs in the chrome
 
-An agent's `tandem.openTab()` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader, then a settle with a 50 ms quiet window, as below, since an app fetches or draws its content after `load`. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `waitFor` polls the snapshot every 100 ms. The page's requests in flight are tracked from `Network` events for its life (`agent/inflight/`), so a `waitFor` that times out says whether the page has settled, with no request in flight for a second or more, or is still loading. A request in flight over 5 s is taken for a long poll and stops counting. Nothing takes focus. Dropping the page, as `closeTab` does, closes its tab.
+An agent's `tandem.openTab()` opens a tab in the agent group of the normal window the human used last, under the broker's tab ID. Its page loads at once, shown or not. The shell's `agent_tabs` backend hands the tab's browser to `tandem_engine_cef::agent::AgentPage`, which drives it through the page's own DevTools: `Page.navigate`, then the lifecycle `load` event of that loader, then a settle with a 50 ms quiet window, as below, since an app fetches or draws its content after `load`. `back`, `forward` and `reload` wait for the main frame's `load`, a move within the document, or a back-forward cache restore. `waitFor` polls the snapshot every 100 ms. The page's requests in flight are tracked from `Network` events for its life (`agent/inflight/`), so a `waitFor` that times out says whether the page has settled, with no request in flight for a second or more, or is still loading. A request in flight over 5 s is taken for a long poll and stops counting. Nothing takes focus. `closeTab` closes its tab through `EngineBackend::close_page`. Dropping the page, as when the agent disconnects, leaves the tab open and hands it to the human. See [ADR 0035](adr/0035-agent-tabs-stay-open-when-the-agent-is-done.md).
 
 A page an agent's page opens, by `window.open` or a `target=_blank` link, becomes a CEF popup browser with a hidden native window (`embed::agent_popup`). It keeps `window.opener`, never takes focus, and is told it is visible so its timers run. The engine reports it with `PageReport::Opened`, and the broker registers it as a tab of the same agent with `opener` set. The opener's next action result names it in `new_tabs`, and `listTabs` shows `opener`. A page that closes, by `window.close()` or because the human closed its tab, reports `PageReport::Closed` and leaves the broker. The human does not see agent popups yet.
 
@@ -380,9 +380,19 @@ The broker's record of control is the only one. Every change, from the agent (`r
 An agent may work in a tab the human already has open. See [ADR 0028](adr/0028-agents-take-the-humans-tabs.md).
 
 1. `tandem.listHumanTabs()` lists the tabs in normal windows that no agent holds, with `active` on the shown one. Private windows are never listed.
-2. `takeTab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::taken`.
+2. `takeTab` makes the tab the agent's under its own ID. The chrome marks it taken (`AgentTab::taken`): it keeps its place in the sidebar and in the saved session, and shows the pill like any agent tab. The engine wraps its browser with `AgentPage::new`, as for a tab the agent opened.
 3. The usual rules apply. Only that agent may act. The human's click or key takes it over. `closeTab` is refused with `humans_tab`.
 4. `releaseTab`, or the agent disconnecting, gives it back. `AgentPage` clears the page's agent owner, turns off what it turned on (focus emulation, drag interception, the DevTools domains) and removes its DevTools observer. The chrome removes the agent and leaves the tab open.
+
+## When the agent is done
+
+When an agent disconnects or finishes, `Broker::agent_gone` lets go of every tab it held. None of them closes. See [ADR 0035](adr/0035-agent-tabs-stay-open-when-the-agent-is-done.md).
+
+1. A taken tab goes back to the human, as above.
+2. A tab the agent opened stays open. `AgentPage` releases it the same way. The shell posts `agent_done` to the chrome, which sets `AgentTab::done`: control goes to the human, the trail ends with "claude is done", and the trail and replay stay.
+3. The sidebar says "claude · done" in `ink-3` with no dot. The pill says "claude is done" and has no action.
+4. A popup the agent drove closes.
+5. Only `closeTab` closes an agent's tab.
 
 ## Page prompt flow
 

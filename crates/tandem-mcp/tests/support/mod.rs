@@ -78,6 +78,10 @@ impl EngineBackend for Scripted {
             url: None,
         }))
     }
+
+    fn close_page(&self, _tab: tandem_core::TabId) -> Result<(), EngineError> {
+        Ok(())
+    }
 }
 
 struct ScriptedPage {

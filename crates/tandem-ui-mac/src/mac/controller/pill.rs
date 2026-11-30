@@ -41,16 +41,13 @@ impl State {
 
     /// Takes over from a working agent, or hands the tab back to the agent.
     fn pill_click(&mut self) {
-        let Some((tab, control)) = self
+        // A done tab has no one to hand back to, so the pill does nothing.
+        let Some((tab, next)) = self
             .browser
             .active_tab()
-            .and_then(|t| t.agent.as_ref().map(|a| (t.id, a.control.clone())))
+            .and_then(|t| Some((t.id, t.agent.as_ref()?.pill_next()?)))
         else {
             return;
-        };
-        let next = match control {
-            Control::Agent => Control::Human,
-            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
         };
         tracing::info!(%tab, ?next, "human changed agent control");
         if self.browser.set_control(tab, next.clone()).is_ok() {
@@ -71,6 +68,8 @@ impl State {
         };
         // The state's color: the accent while the agent works, needs-you while it waits.
         let (message, action, tone) = match &agent.control {
+            // The agent left. Nothing to hand back, so no action.
+            _ if agent.done => (format!("{} is done", agent.name), "", None),
             Control::Agent => (
                 format!("{} is working in this tab", agent.name),
                 "Take over",
@@ -127,11 +126,16 @@ impl State {
         } else {
             0.0
         };
-        let replay_room = if can_replay { replay_w + gap } else { 0.0 };
-        let act_w = text_width(&pill.action);
+        let replay_room = if can_replay { gap + replay_w } else { 0.0 };
+        // A done tab's pill has no action, and no gap for one.
+        let act_w = if action.is_empty() {
+            0.0
+        } else {
+            text_width(&pill.action)
+        };
+        let act_room = if action.is_empty() { 0.0 } else { gap + act_w };
         let max_w = (chrome.content.width - space::S48).max(160.0);
-        let width =
-            (pad + dot_w + msg_w + gap + steps_w + gap + replay_room + act_w + pad).min(max_w);
+        let width = (pad + dot_w + msg_w + gap + steps_w + replay_room + act_room + pad).min(max_w);
         let c = chrome.content;
         let frame = Rect::new(
             (c.x + (c.width - width) / 2.0).round(),
@@ -149,8 +153,8 @@ impl State {
             STATUS_DOT,
         )));
         let act_x = width - pad - act_w;
-        let replay_x = act_x - replay_room;
-        let steps_x = replay_x - gap - steps_w;
+        let replay_x = width - pad - act_room - replay_w;
+        let steps_x = width - pad - act_room - replay_room - steps_w;
         place_label(
             &pill.message,
             pad + dot_w,
@@ -161,6 +165,7 @@ impl State {
         place_label(&pill.replay, replay_x, replay_w, PILL_HEIGHT);
         pill.replay.setHidden(!can_replay);
         place_label(&pill.action, act_x, act_w, PILL_HEIGHT);
+        pill.action.setHidden(action.is_empty());
         // The gap either side of "Steps" is its target too.
         let half = gap / 2.0;
         pill.steps_span

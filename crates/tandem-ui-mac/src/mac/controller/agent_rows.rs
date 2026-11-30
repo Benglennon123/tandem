@@ -36,7 +36,7 @@ impl State {
             place_label(title, TITLE_X, width, size.height);
             return;
         };
-        set_text(line, &status_line(&agent.name, &agent.control));
+        set_text(line, &status_line(agent));
         let tint = match self.agent_tone(agent) {
             Tone::Alert => Color::NeedsYou,
             Tone::Live => Color::Accent,

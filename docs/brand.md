@@ -242,13 +242,14 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ## Agents in the interface
 
-The core of tandem is showing who is in control. Every agent tab is in one of three states.
+The core of tandem is showing who is in control. Every agent tab is in one of four states.
 
 | State | Sidebar row | Page | Pill |
 | --- | --- | --- | --- |
 | Agent working | "claude · working" in the accent under the title, and a breathing accent dot | Accent outline around the page sheet | "Take over" |
 | Needs you | The reason in `needs-you` under the title, and a still `needs-you` dot | `needs-you` outline | "Hand back" with the reason |
 | You have control | "claude · you have it" in `ink-3`, no dot | No outline | "Hand back" |
+| Done | "claude · done" in `ink-3`, no dot | No outline | "claude is done", with "Steps" and "Replay" and no action |
 
 - Agent names and status lines use mono.
 - Agent tabs sit below your tabs, under one `rule` hairline. No panel and no outline: the words and the dot say who is in control.
@@ -258,6 +259,7 @@ The core of tandem is showing who is in control. Every agent tab is in one of th
 - With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
+- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0035](adr/0035-agent-tabs-stay-open-when-the-agent-is-done.md).
 
 ### The trail
 
