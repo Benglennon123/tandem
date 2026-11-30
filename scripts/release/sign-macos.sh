@@ -5,12 +5,12 @@
 # Signs inside out, as codesign requires: Sparkle's helpers, the frameworks, the CEF
 # helpers, tandem-mcp, then the app. Every piece gets a secure timestamp.
 #
-# Usage: scripts/sign-macos.sh <app>
+# Usage: scripts/release/sign-macos.sh <app>
 # Needs TANDEM_SIGN_IDENTITY, such as "Developer ID Application: Name (TEAMID)".
 # TANDEM_PASSKEYS_ENTITLED=1 adds the passkey entitlement and the provisioning profile.
 set -euo pipefail
 
-app="${1:?usage: scripts/sign-macos.sh <app>}"
+app="${1:?usage: scripts/release/sign-macos.sh <app>}"
 : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to a Developer ID Application identity}"
 
 runtime="apps/tandem-shell/bundle/runtime.entitlements"

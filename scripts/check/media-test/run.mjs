@@ -1,5 +1,5 @@
 // Drives a running tandem through the DevTools protocol and runs the media cases.
-// scripts/media-test.sh launches the app and calls this. No npm packages: it
+// scripts/check/media-test.sh launches the app and calls this. No npm packages: it
 // uses Node's built-in fetch, WebSocket and http.
 //
 //   node run.mjs --port N [--suite local|drm|sites|all] [--only TEXT] [--require codecs] [--json FILE]

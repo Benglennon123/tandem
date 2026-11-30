@@ -20,11 +20,11 @@ The options were to leave CEF for another engine, to use someone else's codec bu
 
 Keep CEF and cef-rs. Build CEF from source with proprietary codecs, at the exact CEF commit cef-rs pins.
 
-- **Script.** `scripts/build-cef-codecs.sh` (`just build-cef-codecs`) runs CEF's own `automate-git.py` to sync and patch, then gn, autoninja and `make_distrib.py`. It builds arm64 Release with `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome` and no symbols.
+- **Script.** `scripts/release/build-cef-codecs.sh` (`just build-cef-codecs`) runs CEF's own `automate-git.py` to sync and patch, then gn, autoninja and `make_distrib.py`. It builds arm64 Release with `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome` and no symbols.
 - **Same release as cef-rs.** The script pins the CEF version, branch and commit that `cef-dll-sys` pins. Bumping cef-rs means bumping those three values and running the script again.
 - **Drop-in layout.** The script installs the distribution as `<dir>/<cef version>/cef_macos_aarch64` with an `archive.json`, the layout `cef-dll-sys` reads. No Rust code changes.
 - **Default for dev builds.** The script installs to `~/.local/share/cef-codecs`, and the justfile points `CEF_PATH` there, so every shell recipe uses it. The bundle script stops if that holds no build of ours, rather than fall back to the codec-free download.
-- **Releases stay official for now.** `scripts/release-macos.sh` sets `CEF_PATH` to the official download until shipping H.264 and AAC is cleared for licensing.
+- **Releases stay official for now.** `scripts/release/release-macos.sh` sets `CEF_PATH` to the official download until shipping H.264 and AAC is cleared for licensing.
 - **No third-party binaries.** We build from CEF and Chromium sources only. Built binaries are never committed.
 
 ## Consequences

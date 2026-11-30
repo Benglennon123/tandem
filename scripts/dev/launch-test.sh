@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Times tandem's launch and checks that it worked, without taking focus.
 #
-#   scripts/launch-test.sh [--app PATH] [--tabs N] [--runs N] [--web] [--keep]
+#   scripts/dev/launch-test.sh [--app PATH] [--tabs N] [--runs N] [--web] [--keep]
 #
 # Runs the app bundle on its own temp profile, never the human's tandem. It
 # launches through Launch Services without activating (`open -g`), with

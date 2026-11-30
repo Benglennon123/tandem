@@ -13,7 +13,7 @@
 # writes the feed and signing key into Info.plist. It needs TANDEM_SITE_URL and the
 # public key in apps/tandem-shell/sparkle-public-key, which `just update-keys` writes.
 #
-# Usage: scripts/bundle-shell-macos.sh [--release] [output-dir]
+# Usage: scripts/release/bundle-shell-macos.sh [--release] [output-dir]
 # Needs CEF_PATH. The justfile points it at our codec build (docs/cef-codecs.md).
 set -euo pipefail
 
@@ -57,7 +57,7 @@ if [[ "${TANDEM_UPDATES:-}" == 1 ]]; then
     echo "no $key_file. Run just update-keys once to make the signing key." >&2
     exit 1
   fi
-  sparkle_dir="$(scripts/sparkle.sh)"
+  sparkle_dir="$(scripts/release/sparkle.sh)"
 fi
 
 cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins

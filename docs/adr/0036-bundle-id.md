@@ -12,7 +12,7 @@ Until now the id was `com.tandem.shell`, a placeholder on a domain we do not own
 ## Decision
 
 - The shipping bundle id is `com.tandem-browser.tandem`. It is reverse DNS on our domain, and the last part names the app, not the crate.
-- CEF helpers keep the `<id>.helper` suffixes `scripts/bundle-shell-macos.sh` gives them.
+- CEF helpers keep the `<id>.helper` suffixes `scripts/release/bundle-shell-macos.sh` gives them.
 - Dev builds use `com.tandem-browser.tandem.dev.<hash>`, one per checkout, as before.
 - The `tandem-mcp` bridge opens the app by this id when it runs outside the bundle.
 
