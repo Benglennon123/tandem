@@ -225,6 +225,12 @@ pub mod text {
         line: 26.0,
         weight: Weight::Medium,
     };
+    /// An agent's name at the top of its panel. Serif.
+    pub const NAME: TypeStyle = TypeStyle {
+        size: 22.0,
+        line: 28.0,
+        weight: Weight::Regular,
+    };
     /// Onboarding and empty states, in the serif.
     pub const DISPLAY: TypeStyle = TypeStyle {
         size: 32.0,
@@ -346,16 +352,28 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
-/// The trail card under the control pill. See ADR 0033.
+/// The trail: the agent's steps in its panel. See ADR 0033.
 pub mod trail {
-    /// Width of the card.
-    pub const WIDTH: f64 = 480.0;
     /// Height of one step.
-    pub const ROW: f64 = 20.0;
-    /// Height of the header that says "Steps".
-    pub const HEADER: f64 = 28.0;
-    /// The most steps the card shows at once. Older ones scroll.
-    pub const MAX_ROWS: usize = 14;
+    pub const ROW: f64 = 30.0;
+    /// The most steps shown at once. Older ones scroll.
+    pub const MAX_ROWS: usize = 40;
+}
+
+/// The agent panel docked beside an agent's page.
+pub mod agent_panel {
+    /// The open panel's width.
+    pub const WIDTH: f64 = 320.0;
+    /// The folded panel's width: a rail of icons.
+    pub const RAIL: f64 = 52.0;
+    /// Between the page sheet and the panel. The desk shows through.
+    pub const GAP: f64 = 8.0;
+    /// The narrowest the page gets beside the panel before the panel folds.
+    pub const MIN_PAGE: f64 = 480.0;
+    /// Room inside the panel's edges.
+    pub const PAD: f64 = 16.0;
+    /// "Take over" and "Hand back": the panel's one strong button.
+    pub const ACTION: f64 = 36.0;
 }
 
 /// The replay: a short video of an agent's steps, one frame each. See ADR 0034.
@@ -382,6 +400,12 @@ pub mod replay {
     pub const HEADER: f64 = 28.0;
     /// Room between the page sheet's edge and the card.
     pub const INSET: f64 = 32.0;
+    /// Opacity of the Ink `paper` that dims the page behind the replay.
+    pub const DIM: f64 = 0.9;
+    /// The gap between two steps' ticks on the replay's transport.
+    pub const TICK_GAP: f64 = 2.0;
+    /// The thinnest a tick gets before the gaps close up.
+    pub const TICK_MIN: f64 = 3.0;
 }
 
 #[cfg(test)]

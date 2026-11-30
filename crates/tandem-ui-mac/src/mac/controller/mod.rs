@@ -379,6 +379,7 @@ impl State {
             self.window_fullscreen(),
         );
         self.cover_lights(&mut chrome);
+        let chrome = self.dock_agent(chrome);
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
