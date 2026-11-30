@@ -26,20 +26,20 @@ pub(crate) struct ExecuteArgs {
     ///
     /// ```js
     /// for (;;) {
-    ///   for (const row of tandem.find(tandem.snapshot(tab), { role: 'row', name: 'Pending' })) {
+    ///   for (const row of tandem.find(tandem.snapshot(), { role: 'row', name: 'Pending' })) {
     ///     const [edit] = tandem.find(row, { role: 'button', name: 'Edit' });
     ///     // act on edit.ref
     ///   }
-    ///   const [next] = tandem.find(tandem.snapshot(tab), { role: 'link', name: 'Next' });
+    ///   const [next] = tandem.find(tandem.snapshot(), { role: 'link', name: 'Next' });
     ///   if (!next) break;
-    ///   tandem.click(tab, next.ref);
+    ///   tandem.click(next.ref);
     /// }
     /// ```
     pub code: String,
     /// Inputs the code reads as `params`, such as `{ "customer": "Hana Kim" }`.
     #[serde(default)]
     pub params: Option<Map<String, Value>>,
-    /// A tab the code reads as `tab`.
+    /// A tab the code reads as `tab`, and calls that leave their tab out work in.
     #[serde(default)]
     pub tab: Option<TabId>,
 }

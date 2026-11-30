@@ -385,7 +385,8 @@ mod tests {
         let bindings = super::super::BINDINGS;
         let declarations = super::super::DECLARATIONS;
         for op in OPS {
-            assert!(bindings.contains(&format!("call('{op}'")), "{op} not bound");
+            let bound = [format!("call('{op}'"), format!("page('{op}'")];
+            assert!(bound.iter().any(|b| bindings.contains(b)), "{op} not bound");
             assert!(
                 declarations.contains(&format!("  {op}(")),
                 "{op} not declared"
@@ -393,7 +394,8 @@ mod tests {
         }
         // `find` runs in the sandbox, with no op behind it.
         assert!(declarations.contains("  find("));
-        assert_eq!(bindings.matches("call('").count(), OPS.len());
+        let bound = bindings.matches("call('").count() + bindings.matches("page('").count();
+        assert_eq!(bound, OPS.len());
     }
 
     #[test]
