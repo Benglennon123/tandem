@@ -39,15 +39,15 @@ declare const tandem: {
   pressKey(tab: TabId, key: string, o?: { ref?: Ref }): Result;
   /** Text, a checkbox's true or false, true for a radio, an option, a slider number. */
   fillForm(tab: TabId, fields: { ref: Ref; value: string | boolean | number }[]): Result;
-  /** By value or label. */
+  /** By value or label. A menu takes a path. */
   selectOption(tab: TabId, ref: Ref, values: string | string[]): Result;
   /** Absolute paths in an allowed folder. */
   uploadFile(tab: TabId, ref: Ref, paths: string | string[]): Result;
-  /** Until `text` shows, `gone` goes or `ref` goes. 5 s by default, 10 s at most. */
+  /** Until `text` shows, `gone` goes or `ref` goes. 5 s default, 10 s max. */
   waitFor(tab: TabId, c: { text?: string; gone?: string; ref?: Ref; timeout_ms?: number }): Result;
   /** OK or leave when `accept`. `text` fills a prompt. */
   handleDialog(tab: TabId, accept: boolean, text?: string): Result;
-  /** Pause the tab for the human, for a login, CAPTCHA or 2FA. */
+  /** Pause for the human, for a login, CAPTCHA or 2FA. */
   requestHuman(tab: TabId, reason: string): void;
   handBack(tab: TabId): void;
   closeTab(tab: TabId): void;
@@ -55,9 +55,9 @@ declare const tandem: {
   listHumanTabs(): { id: TabId; url: string; title: string; active: boolean }[];
   takeTab(tab: TabId): void;
   releaseTab(tab: TabId): void;
-  /** Up to 64 KB of a download's text. */
+  /** A download's text, up to 64 KB. */
   readDownload(id: string): { text: string; truncated: boolean };
-  /** Base64 you cannot see. To look, use the screenshot tool. */
+  /** Base64 you cannot see. Look with the screenshot tool. */
   screenshot(tab: TabId, o?: { ref?: Ref; full_page?: boolean }): { base64: string };
   /** Runs fn(...args) or an expression in the page. fn sees only args. For bulk reads. */
   evaluate(tab: TabId, fn: string | Function, ...args: any[]): any;
