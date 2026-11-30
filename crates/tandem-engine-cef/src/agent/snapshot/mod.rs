@@ -14,6 +14,7 @@ pub(crate) mod diff;
 pub(crate) mod live;
 mod near;
 pub(crate) mod node;
+mod record;
 pub(crate) mod refs;
 mod text;
 mod view;
