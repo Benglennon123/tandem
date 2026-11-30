@@ -118,6 +118,7 @@ mod tests {
             states: Vec::new(),
             value: value.map(str::to_owned),
             url: None,
+            options: Vec::new(),
             children: Vec::new(),
         }
     }
