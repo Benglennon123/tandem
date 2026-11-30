@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css"></head><body><main class="wrap"><h2>Partner form</h2>
+<label for="code">Code</label><input id="code">
+<div contenteditable="true" role="textbox" aria-label="Note" style="border:1px solid #999;min-height:2em"></div>
+<button id="save">Save</button> <button id="del">Delete</button> <button id="pop">Sign in with partner</button>
+<p id="out">Not saved</p>
+<script>
+save.onclick = () => out.textContent = "Saved " + code.value + " " + document.querySelector('[aria-label=Note]').textContent;
+del.onclick = () => out.textContent = confirm("Delete it?") ? "Deleted" : "Kept";
+pop.onclick = () => window.open("{{BASE}}/frames/f-popup.html", "partner", "width=400,height=400");
+</script></main></body></html>

@@ -2,9 +2,11 @@
 //!
 //! Every pointer action aims the same way: scroll the node into view, take the centre
 //! of its largest visible box, and check what is under that point. Then it sends
-//! trusted input through `Input.dispatchMouseEvent`, which goes straight to the page.
-//! A node in an out-of-process frame is found and checked through that frame's
-//! session, and its point moved by the frame's offset into the page's viewport.
+//! trusted input through `Input.dispatchMouseEvent`. A node in an out-of-process frame
+//! is found, checked and clicked through that frame's session, at its point in the
+//! frame's own viewport. Sent to the page instead, Chromium routes the input by a hit
+//! test of the frames it has drawn, which lags in an agent's tab that is never on
+//! screen, and can give a press to the page and its release to the frame.
 //! It never focuses the window or app, and the chrome never sees it as the human's.
 
 use std::time::{Duration, Instant};
@@ -35,7 +37,19 @@ fn script(message: impl Into<String>) -> EngineError {
 /// A located node and the point to aim at on it.
 struct Aim {
     located: Located,
+    /// In the page's viewport.
     point: Point,
+    /// Where the viewport of the node's frame sits in the page's.
+    offset: Point,
+    /// The node's frame, where mouse input for it goes.
+    devtools: DevTools,
+}
+
+impl Aim {
+    /// The point in the viewport of the node's frame.
+    fn local(&self) -> Point {
+        self.point.minus(self.offset)
+    }
 }
 
 impl AgentPage {
@@ -67,8 +81,8 @@ impl AgentPage {
             Err(error) => return self.click_option(target).await?.ok_or(error),
         };
         self.aimed_at(&aim.located, MarkShape::Ring);
-        let events = mouse::click(aim.point, button, count, modifier_mask(modifiers));
-        self.send_mouse(events).await?;
+        let events = mouse::click(aim.local(), button, count, modifier_mask(modifiers));
+        self.send_mouse(&aim.devtools, events).await?;
         Ok(aim.located.note)
     }
 
@@ -89,7 +103,8 @@ impl AgentPage {
     ) -> Result<Option<String>, EngineError> {
         let aim = self.aim(target, true).await?;
         self.aimed_at(&aim.located, MarkShape::Ring);
-        self.send_mouse(mouse::hover(aim.point)).await?;
+        self.send_mouse(&aim.devtools, mouse::hover(aim.local()))
+            .await?;
         Ok(aim.located.note)
     }
 
@@ -191,7 +206,12 @@ impl AgentPage {
         // The frame tests the point in its own viewport.
         self.check_hit(&devtools, &located, point.minus(offset))
             .await?;
-        Ok(Aim { located, point })
+        Ok(Aim {
+            located,
+            point,
+            offset,
+            devtools,
+        })
     }
 
     /// Checks that a click at `point` reaches the target: the element on top there is
@@ -260,13 +280,18 @@ impl AgentPage {
         events: Vec<MouseEvent>,
         note: Option<String>,
     ) -> Result<ActionResult, EngineError> {
-        self.send_mouse(events).await?;
+        let page = self.devtools().await?;
+        self.send_mouse(&page, events).await?;
         self.noted(note).await
     }
 
-    /// Sends mouse events and waits for the page to settle.
-    async fn send_mouse(&mut self, events: Vec<MouseEvent>) -> Result<(), EngineError> {
-        let devtools = self.devtools().await?;
+    /// Sends mouse events to `devtools`, the page or a frame, in its own viewport,
+    /// and waits for the page to settle.
+    async fn send_mouse(
+        &mut self,
+        devtools: &DevTools,
+        events: Vec<MouseEvent>,
+    ) -> Result<(), EngineError> {
         let watch = self.watch().await?;
         for event in events {
             devtools

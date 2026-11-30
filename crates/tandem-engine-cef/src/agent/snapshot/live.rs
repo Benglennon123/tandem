@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use super::node::{AxNode, Frame};
+use super::node::{AxNode, Frame, holds_frame};
 
 /// Roles whose name can come from what they hold, so a change inside renames them.
 const NAMED_BY_CONTENT: &[&str] = &[
@@ -142,7 +142,7 @@ impl Live {
         let mut out = Vec::new();
         self.walk(|node| {
             let missing = !node.has_only_text_runs()
-                && node.role() != "Iframe"
+                && !holds_frame(node.role())
                 && node.child_ids.iter().any(|c| !self.has(c));
             if missing {
                 out.push(node.node_id.clone());
