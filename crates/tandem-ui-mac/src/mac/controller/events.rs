@@ -64,12 +64,16 @@ impl State {
                 Source::Pill,
                 ViewEvent::Pointer {
                     kind: Pointer::Down,
+                    x,
                     ..
                 },
             ) => {
-                self.pill_click();
+                self.pill_press(x);
                 true
             }
+            (Source::Trail, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
+            // The card takes its own clicks, so they never reach the page.
+            (Source::Trail, ViewEvent::Pointer { .. }) => true,
             (
                 Source::Scrim,
                 ViewEvent::Pointer {

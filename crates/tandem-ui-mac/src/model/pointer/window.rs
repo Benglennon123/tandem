@@ -2,7 +2,7 @@
 //!
 //! The order matches the window's view tree, bottom first: the paper
 //! backdrop, the page sheet with its pages and their dialogs, the sidebar and its downloads
-//! shelf, the control pill, the find bar, the Glance, the command bar, a page
+//! shelf, the control pill and its trail card, the find bar, the Glance, the command bar, a page
 //! in HTML fullscreen, then a cover over the whole window. Views that only
 //! paint, like the link pill and the page's corner band, sit among them and
 //! take nothing.
@@ -29,6 +29,8 @@ pub enum ChromePart {
     Downloads,
     /// The control pill over an agent's tab.
     Pill,
+    /// The trail card under the control pill.
+    Trail,
     /// The find bar.
     FindBar,
     /// The dimmed sheet around a Glance. A click dismisses the Glance.
@@ -74,6 +76,8 @@ pub struct Overlays {
     pub downloads: Option<Rect>,
     /// The control pill.
     pub pill: Option<Rect>,
+    /// The trail card under the pill.
+    pub trail: Option<Rect>,
     /// The find bar.
     pub find: Option<Rect>,
     /// The Glance card. Its scrim covers the sheet.
@@ -201,6 +205,11 @@ fn push_floating(out: &mut PointerScene, overlays: &Overlays, content: Rect, win
     if let Some(pill) = overlays.pill {
         out.push(
             Layer::clicks(clip(pill, window), chrome(ChromePart::Pill)).rounded(radius::CONTROL),
+        );
+    }
+    if let Some(trail) = overlays.trail {
+        out.push(
+            Layer::clicks(clip(trail, window), chrome(ChromePart::Trail)).rounded(radius::SHEET),
         );
     }
     if let Some(find) = overlays.find {
@@ -623,6 +632,17 @@ mod tests {
             w.target_at(pill.x + 0.2, pill.y + 0.2),
             part(ChromePart::Pill)
         );
+    }
+
+    #[test]
+    fn the_trail_card_takes_its_frame_over_the_page() {
+        let (mut w, tab) = tab_window(Mode::Expanded, SidebarSide::Left);
+        let c = w.chrome.content;
+        let trail = Rect::new(c.x + 340.0, c.y + 52.0, 360.0, 200.0);
+        w.overlays.trail = Some(trail);
+        let (x, y) = trail.center();
+        assert_eq!(w.target_at(x, y), part(ChromePart::Trail));
+        assert_eq!(w.target_at(x, trail.max_y() + 4.0), page(tab));
     }
 
     #[test]

@@ -18,7 +18,9 @@ impl Broker {
         self.record(agent, tab, LogEntry::Screenshot)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        Ok(page.screenshot(options).await?)
+        let shot = page.screenshot(options).await?;
+        self.trail_read(tab, tandem_core::trail::Step::Screenshot, None);
+        Ok(shot)
     }
 }
 

@@ -20,6 +20,8 @@
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
 //!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
+//! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
+//!   can read, with its target named and secrets left out.
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
@@ -38,6 +40,7 @@ mod tab;
 mod taken;
 #[cfg(test)]
 mod test_engine;
+mod trail;
 mod upload;
 
 use std::collections::HashMap;
@@ -53,6 +56,7 @@ pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use log::ActionLog;
 pub use tab::TabInfo;
+pub use trail::TrailHook;
 pub use upload::{UploadPolicy, UploadRefused};
 
 use tab::TabEntry;
@@ -65,6 +69,7 @@ struct State {
     pages: HashMap<TabId, PageHandle>,
     downloads: downloads::Downloads,
     on_control: Option<ControlHook>,
+    on_trail: Option<TrailHook>,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -224,7 +229,9 @@ impl Broker {
         self.record(agent, tab, LogEntry::Snapshot)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        Ok(page.snapshot(options).await?)
+        let snapshot = page.snapshot(options).await?;
+        self.trail_read(tab, tandem_core::trail::Step::Read, Some(&snapshot));
+        Ok(snapshot)
     }
 
     /// Runs one action on a tab's page.
@@ -241,6 +248,7 @@ impl Broker {
         mut action: Action,
     ) -> Result<ActionResult, BrokerError> {
         self.record(agent, tab, LogEntry::Act(action.clone()))?;
+        let step = self.trail_step(tab, &action);
         if let Action::Upload { paths, .. } = &mut action {
             // The page only ever sees files the policy resolved.
             *paths = self.uploads.check(paths)?;
@@ -267,6 +275,7 @@ impl Broker {
             result.new_tabs.append(&mut entry.new_tabs);
             result.downloads.append(&mut entry.downloads);
         }
+        self.trail_acted(tab, step, &result);
         Ok(result)
     }
 

@@ -35,6 +35,8 @@ pub(super) struct Ui {
     /// The gear at the left of the bottom bar that opens settings.
     pub(super) settings: Retained<Surface>,
     pub(super) pill: PillViews,
+    /// What the agent did in the active tab, under the pill.
+    pub(super) trail: super::trail::TrailViews,
     pub(super) dots: Vec<Retained<Surface>>,
     pub(super) command: CommandViews,
     pub(super) mounted: Option<(TabId, Retained<NSView>)>,
@@ -191,6 +193,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     root.addSubview(&shelf_card);
 
     let pill = build_pill(mtm, controller, &root);
+    let trail = super::trail::build_trail(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
 
     window.setContentView(Some(&root));
@@ -220,6 +223,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         new_space,
         settings,
         pill,
+        trail,
         dots: Vec::new(),
         command,
         mounted: None,

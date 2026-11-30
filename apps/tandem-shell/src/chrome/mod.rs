@@ -334,6 +334,13 @@ pub(crate) fn set_control(tab: TabId, control: tandem_core::Control) {
     }
 }
 
+/// Adds a step an agent took to its tab's trail, in whichever window holds it.
+pub(crate) fn agent_step(tab: TabId, step: tandem_core::trail::Step) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.agent_step(tab, step));
+    }
+}
+
 /// Closes an agent's tab in whichever window holds it.
 pub(crate) fn close_agent_tab(tab: TabId) {
     if let Some(windows) = windows() {
