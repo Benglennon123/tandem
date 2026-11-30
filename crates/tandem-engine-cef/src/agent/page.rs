@@ -440,7 +440,13 @@ impl Page for AgentPage {
         if let Some((x, y)) = options.at {
             return self.under_point(x, y).await;
         }
-        self.take_snapshot(&options).await
+        let mut snapshot = self.take_snapshot(&options).await?;
+        // A whole-page look also lists a form's steps not shown yet, so one look plans
+        // the whole form.
+        if options.root.is_none() && options.query.is_none() {
+            snapshot.text.push_str(&self.hidden_steps().await);
+        }
+        Ok(snapshot)
     }
 
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
