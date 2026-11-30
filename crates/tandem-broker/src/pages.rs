@@ -22,16 +22,22 @@ impl Broker {
         owner_for(&self.state, self.agent_name(agent), tab)
     }
 
-    /// Closes one of the agent's tabs. Dropping its page closes the page.
+    /// Closes one of the agent's tabs, because it asked to. This is the only way an
+    /// agent's tab closes on the agent's side. Letting go of it, as when the agent
+    /// disconnects, leaves it open for the human. See ADR 0040.
     ///
     /// # Errors
     /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`], [`BrokerError::Paused`],
-    /// or [`BrokerError::HumansTab`] for a tab taken from the human.
+    /// [`BrokerError::HumansTab`] for a tab taken from the human, or an engine error
+    /// if the engine cannot close it.
     pub fn close_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         self.authorize(agent, tab)?;
         if self.state().tabs.get(&tab).is_some_and(|t| t.taken) {
             return Err(BrokerError::HumansTab(tab));
         }
+        let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
+        // Close first. Dropping the page after only lets go of a tab already closing.
+        backend.close_page(tab)?;
         self.record(agent, tab, LogEntry::CloseTab)?;
         let page = remove(&self.state, tab);
         tracing::info!(%agent, %tab, "tab closed by agent");
@@ -180,13 +186,8 @@ mod tests {
         b.hand_back(tab).unwrap();
         b.close_tab(agent, tab).unwrap();
         assert!(b.tabs(agent).is_empty());
-        assert!(
-            recorder
-                .calls()
-                .lock()
-                .unwrap()
-                .contains(&"drop".to_owned())
-        );
+        let calls = recorder.calls().lock().unwrap().clone();
+        assert_eq!(calls[calls.len() - 2..], ["close", "drop"]);
         assert!(matches!(
             b.close_tab(agent, tab),
             Err(BrokerError::UnknownTab(_))

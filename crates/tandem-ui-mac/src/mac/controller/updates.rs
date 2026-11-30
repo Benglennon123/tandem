@@ -170,4 +170,11 @@ impl State {
             self.render(FADE_DURATION);
         }
     }
+
+    /// The agent let go of a tab it opened. It stays open and done, the human's now.
+    pub(crate) fn agent_done(&mut self, tab: TabId) {
+        if self.browser.agent_done(tab) {
+            self.render(FADE_DURATION);
+        }
+    }
 }

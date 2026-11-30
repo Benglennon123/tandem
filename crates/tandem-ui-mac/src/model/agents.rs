@@ -3,6 +3,8 @@
 
 use tandem_core::{Control, TabId};
 
+use super::AgentTab;
+
 /// Splits a list of agent tabs into runs that share an agent, in order.
 /// `agent_of` names a tab's agent. A tab with no agent starts its own run.
 #[must_use]
@@ -81,15 +83,17 @@ impl GroupState {
 }
 
 /// The mono line under an agent tab's title: the agent's name, then how the
-/// tab is going. A tab waiting on you says why, when the agent gave a reason.
+/// tab is going. A tab waiting on you says why, when the agent gave a reason. A
+/// tab the agent left says it is done.
 #[must_use]
-pub fn status_line(name: &str, control: &Control) -> String {
-    let state = match control {
+pub fn status_line(agent: &AgentTab) -> String {
+    let state = match &agent.control {
+        _ if agent.done => "done".to_owned(),
         Control::AwaitingHuman { reason } if !reason.trim().is_empty() => reason.trim().to_owned(),
         Control::AwaitingApproval { ask } => ask.status(),
-        _ => GroupState::of([control]).label().to_owned(),
+        control => GroupState::of([control]).label().to_owned(),
     };
-    format!("{name} · {state}")
+    format!("{} · {state}", agent.name)
 }
 
 #[cfg(test)]
@@ -140,17 +144,38 @@ mod tests {
         assert_eq!(GroupState::NeedsYou.label(), "needs you");
     }
 
+    fn agent(name: &str, control: Control) -> AgentTab {
+        AgentTab {
+            control,
+            ..AgentTab::new(name, false)
+        }
+    }
+
     #[test]
     fn the_status_line_names_the_agent_then_the_state() {
-        assert_eq!(status_line("claude", &Control::Agent), "claude · working");
-        assert_eq!(status_line("codex", &Control::Human), "codex · you have it");
+        assert_eq!(
+            status_line(&agent("claude", Control::Agent)),
+            "claude · working"
+        );
+        assert_eq!(
+            status_line(&agent("codex", Control::Human)),
+            "codex · you have it"
+        );
         let wait = |reason: &str| Control::AwaitingHuman {
             reason: reason.into(),
         };
         assert_eq!(
-            status_line("claude", &wait(" needs a code ")),
+            status_line(&agent("claude", wait(" needs a code "))),
             "claude · needs a code"
         );
-        assert_eq!(status_line("claude", &wait("  ")), "claude · needs you");
+        assert_eq!(
+            status_line(&agent("claude", wait("  "))),
+            "claude · needs you"
+        );
+        let done = AgentTab {
+            done: true,
+            ..agent("claude", Control::Human)
+        };
+        assert_eq!(status_line(&done), "claude · done");
     }
 }

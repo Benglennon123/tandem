@@ -3,8 +3,9 @@
 //! An agent's `tandem.openTab()` becomes a tab in the agent group of the normal window the
 //! human used last, under the broker's tab ID, so takeover and hand back reach the
 //! right tab. Its page loads at once, shown or not, and the agent drives it through
-//! [`AgentPage`]. Opening a tab never takes focus. Dropping the page, as
-//! `tandem.closeTab` does, closes the tab.
+//! [`AgentPage`]. Opening a tab never takes focus. `tandem.closeTab` closes the tab.
+//! Dropping the page, as when the agent disconnects, leaves it open and hands it to
+//! the human, with its trail and replay. See ADR 0040.
 //!
 //! An agent may also take one of the human's tabs in a normal window. It stays where
 //! it is, with its page and logins as they are, and dropping the page gives it back.
@@ -51,6 +52,16 @@ impl EngineBackend for AgentTabs {
         }))
     }
 
+    fn close_page(&self, tab: TabId) -> Result<(), EngineError> {
+        if post_to_ui(move || crate::chrome::close_agent_tab(tab)) {
+            Ok(())
+        } else {
+            Err(EngineError::Unsupported {
+                what: "cef runtime not running".to_owned(),
+            })
+        }
+    }
+
     async fn human_tabs(&self) -> Vec<HumanTab> {
         let (tx, rx) = oneshot::channel();
         if !post_to_ui(move || {
@@ -81,14 +92,14 @@ impl EngineBackend for AgentTabs {
         tracing::info!(%tab, "agent took a human tab");
         Ok(Box::new(ChromeAgentPage {
             tab,
-            page: AgentPage::taken(browser, owner),
+            page: AgentPage::new(browser, owner),
             taken: true,
         }))
     }
 }
 
-/// An agent's page in a chrome tab. When dropped, closes a tab the agent opened, and
-/// gives a taken tab back to the human.
+/// An agent's page in a chrome tab. When dropped, hands a tab the agent opened to the
+/// human, still open, and gives a taken tab back.
 struct ChromeAgentPage {
     tab: TabId,
     page: AgentPage,
@@ -121,11 +132,11 @@ impl Page for ChromeAgentPage {
 impl Drop for ChromeAgentPage {
     fn drop(&mut self) {
         let tab = self.tab;
-        // The tab may be gone already, if the human closed it.
+        // The tab may be gone already, if the human or the agent closed it.
         if self.taken {
             post_to_ui(move || crate::chrome::give_back(tab));
         } else {
-            post_to_ui(move || crate::chrome::close_agent_tab(tab));
+            post_to_ui(move || crate::chrome::agent_done(tab));
         }
     }
 }

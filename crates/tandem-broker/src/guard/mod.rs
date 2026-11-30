@@ -39,7 +39,7 @@ pub(crate) struct Held {
 #[derive(Debug, Default)]
 pub(crate) struct Allowed {
     /// Commits allowed on the site until the agent disconnects.
-    commits: HashSet<(AgentId, String)>,
+    pub(crate) commits: HashSet<(AgentId, String)>,
     /// One script allowed on the site, used by the agent's next `evaluate`.
     script_once: HashSet<(AgentId, String)>,
 }

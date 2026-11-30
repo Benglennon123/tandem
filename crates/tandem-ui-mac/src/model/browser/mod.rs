@@ -22,6 +22,7 @@
 mod arrange;
 mod below;
 mod closing;
+mod done;
 mod essentials;
 mod folders;
 mod imported;
