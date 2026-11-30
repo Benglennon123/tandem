@@ -315,15 +315,15 @@ fn fold_options(children: &mut Vec<Item>) -> Vec<String> {
 
 /// Drops label text that the next control's name already says: `Email` before a
 /// textbox named `Email`, or the end of `Subtotal: $38 Promo code` before one named
-/// `Promo code`.
+/// `Promo code`. A box ticked by its label, as in `<label><input> Analytics</label>`,
+/// has its label after it, so the start of the text after one goes too.
 fn drop_labels(items: &mut Vec<Item>) {
     let mut i = 0;
     while i + 1 < items.len() {
-        let next = items[i + 1].name.clone();
-        let next_is_text = items[i + 1].is_text();
-        let item = &mut items[i];
-        if item.is_text() && !next.is_empty() && !next_is_text {
-            if let Some(rest) = item.name.strip_suffix(next.as_str()) {
+        let (before, after) = items.split_at_mut(i + 1);
+        let (item, next) = (&mut before[i], &mut after[0]);
+        if item.is_text() && !next.name.is_empty() && !next.is_text() {
+            if let Some(rest) = item.name.strip_suffix(next.name.as_str()) {
                 item.name = rest.trim_end().to_owned();
             }
             if item.name.is_empty() {
@@ -331,9 +331,21 @@ fn drop_labels(items: &mut Vec<Item>) {
                 continue;
             }
         }
+        if next.is_text() && !item.name.is_empty() && LABELLED_AFTER.contains(&item.role.as_str()) {
+            if let Some(rest) = next.name.strip_prefix(item.name.as_str()) {
+                next.name = rest.trim_start_matches([',', ':', ' ']).to_owned();
+            }
+            if next.name.is_empty() {
+                items.remove(i + 1);
+                continue;
+            }
+        }
         i += 1;
     }
 }
+
+/// Controls whose label most often comes after them.
+const LABELLED_AFTER: &[&str] = &["checkbox", "radio", "switch"];
 
 /// True when the children are only text that says the name again.
 fn repeats_name(children: &[Item], name: &str) -> bool {

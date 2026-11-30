@@ -358,7 +358,13 @@ impl Page for AgentPage {
         }
         let events = self.page_events().await?.events()?;
         let browser = self.browser.clone();
-        let ran = Self::unless_dialog(browser, events, self.run(action)).await?;
+        let ran = match Self::unless_dialog(browser, events, self.run(action)).await {
+            Err(EngineError::Obscured { by, name, .. }) => {
+                let inside = self.covering(&by, &name).await;
+                return Err(EngineError::Obscured { by, name, inside });
+            }
+            ran => ran?,
+        };
         let mut result = match ran {
             Some(result) => result,
             // A dialog opened mid-action. The page is held until the agent answers.

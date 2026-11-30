@@ -40,6 +40,24 @@ const CONTEXT: &[&str] = &[
 /// whole, text included, so a status line such as "Saved" shows in action diffs.
 const LIVE: &[&str] = &["status", "alert"];
 
+/// Roles that hold a part of a page rather than name one control. Focusable or not,
+/// their text is prose.
+const SECTIONS: &[&str] = &[
+    "region",
+    "group",
+    "tabpanel",
+    "article",
+    "document",
+    "main",
+    "form",
+    "navigation",
+    "search",
+    "complementary",
+    "contentinfo",
+    "banner",
+    "toolbar",
+];
+
 /// The subtree whose root has this ref, if it is there.
 pub(crate) fn subtree(items: &[Item], node_ref: &NodeRef) -> Option<Item> {
     for item in items {
@@ -79,11 +97,13 @@ fn interactive(mut item: Item) -> Vec<Item> {
             vec![item]
         };
     }
-    let actionable = item.actionable;
+    // A focusable section, such as a scrolling box of terms with `tabindex`, is
+    // not a control, so its prose goes as any other prose does.
+    let own_text = item.actionable && !SECTIONS.contains(&item.role.as_str());
     let children: Vec<Item> = std::mem::take(&mut item.children)
         .into_iter()
         .flat_map(|child| {
-            if actionable && child.is_text() {
+            if own_text && child.is_text() {
                 vec![child]
             } else {
                 interactive(child)

@@ -146,6 +146,7 @@ mod tests {
             BrokerError::Engine(EngineError::Obscured {
                 by: "dialog".into(),
                 name: "Cookies".into(),
+                inside: String::new(),
             }),
             BrokerError::Engine(EngineError::Timeout("text".into())),
             BrokerError::Engine(EngineError::Refused("no".into())),
