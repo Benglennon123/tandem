@@ -75,6 +75,7 @@ tandem-only today:
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.
 - `release/protocol.toml`: the release benchmark's protocol, fixed before each run.
 - `docs/release.md`: how the release benchmark makes claims that hold.
+- `experiments/`: ideas tried and not shipped, with what to change before trying again.
 - `docs/methodology.md`: the full method. Tasks, checks, metrics, harnesses and how to keep a result.
 
 See [the methodology](docs/methodology.md) for the details.
