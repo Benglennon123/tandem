@@ -68,6 +68,10 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .with_control_hook(Arc::new(|tab, control| {
                 // The chrome shows what the broker enforces, whoever changed it.
                 post_to_ui(move || crate::chrome::set_control(tab, control));
+            }))
+            .with_trail_hook(Arc::new(|tab, step| {
+                // Each step lands in the tab's trail, for the human to read back.
+                post_to_ui(move || crate::chrome::agent_step(tab, step));
             }));
         let broker = Arc::new(with_recipes(broker));
         on_broker(Arc::clone(&broker));

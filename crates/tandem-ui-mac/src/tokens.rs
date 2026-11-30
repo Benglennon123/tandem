@@ -346,6 +346,18 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// The trail card under the control pill. See ADR 0033.
+pub mod trail {
+    /// Width of the card.
+    pub const WIDTH: f64 = 480.0;
+    /// Height of one step.
+    pub const ROW: f64 = 20.0;
+    /// Height of the header that says "Steps".
+    pub const HEADER: f64 = 28.0;
+    /// The most steps the card shows at once. Older ones scroll.
+    pub const MAX_ROWS: usize = 14;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -29,6 +29,8 @@ pub(crate) enum Source {
     Scrim,
     /// The control pill over an agent's page.
     Pill,
+    /// The trail card under the control pill.
+    Trail,
     /// The downloads shelf at the bottom of the sidebar.
     Downloads,
     /// The scrim behind a Glance, which dismisses it.

@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use tandem_core::{Control, TabId};
 
+use super::trail::Trail;
+
 /// Loading and history state, as the page reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct NavState {
@@ -25,6 +27,21 @@ pub struct AgentTab {
     /// The agent took this tab from the human. It keeps its place, and goes back to
     /// the human when the agent lets go, instead of closing.
     pub taken: bool,
+    /// What was done in the tab so far. See ADR 0033.
+    pub trail: Trail,
+}
+
+impl AgentTab {
+    /// An agent tab for `name`, driven by the agent, with an empty trail.
+    #[must_use]
+    pub fn new(name: impl Into<String>, taken: bool) -> Self {
+        Self {
+            name: name.into(),
+            control: Control::Agent,
+            taken,
+            trail: Trail::default(),
+        }
+    }
 }
 
 /// Whether a tab makes sound, as the page reports it, and whether the human muted it.

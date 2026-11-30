@@ -30,6 +30,10 @@ pub(crate) struct TabEntry {
     pub(crate) downloads: Vec<Download>,
     /// The agent took this tab from the human. Letting go gives it back, never closes it.
     pub(crate) taken: bool,
+    /// What each ref the agent was shown named, for the trail.
+    pub(crate) refs: crate::trail::Refs,
+    /// The last page the trail reported, fragment aside.
+    pub(crate) trail_page: Option<Url>,
 }
 
 impl TabEntry {
@@ -45,6 +49,8 @@ impl TabEntry {
             new_tabs: Vec::new(),
             downloads: Vec::new(),
             taken: false,
+            refs: crate::trail::Refs::default(),
+            trail_page: None,
         }
     }
 

@@ -4,10 +4,11 @@
 //! agent holds it, it shows the agent like any agent tab, and the human's click takes
 //! it over. Letting go removes the agent and leaves the tab open, never closed.
 
-use tandem_core::{Control, HumanTab, TabId};
+use tandem_core::{HumanTab, TabId};
 
 use super::{AgentTab, Browser};
 use crate::UiMacError;
+use crate::model::trail::Entry;
 
 impl Browser {
     /// The tabs no agent holds, for an agent to choose from. `active` marks the one
@@ -38,11 +39,9 @@ impl Browser {
         if t.agent.is_some() {
             return Err(UiMacError::AgentHasTab(tab));
         }
-        t.agent = Some(AgentTab {
-            name: agent.to_owned(),
-            control: Control::Agent,
-            taken: true,
-        });
+        let mut agent = AgentTab::new(agent, true);
+        agent.trail.push(Entry::Took);
+        t.agent = Some(agent);
         tracing::debug!(%tab, "agent took a human tab");
         Ok(())
     }
@@ -66,6 +65,7 @@ impl Browser {
 mod tests {
     use super::*;
     use crate::model::{PageInput, SavedSession, Section};
+    use tandem_core::Control;
 
     fn browser() -> (Browser, TabId, TabId) {
         let mut b = Browser::new("Personal");
