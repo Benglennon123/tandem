@@ -7,14 +7,14 @@ How a release is built and how copies of tandem update themselves. The reasons a
 Do all of these before anyone outside gets a build. Some can never change once a release ships, because copies already out there would stop updating.
 
 - [ ] Choose the final bundle id. It is `com.tandem.shell` in `scripts/bundle-shell-macos.sh` now. Changing it after a release strands every copy.
-- [ ] Choose the final site domain for `TANDEM_SITE_URL`. The feed URL is baked into every build.
+- [x] Choose the final site domain for `TANDEM_SITE_URL`. It is `https://tandem-browser.com`. The feed URL is baked into every build, so it can't change once a release ships.
 - [ ] Get a Developer ID Application certificate and a notarytool profile. See one time setup below.
 - [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [ ] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Make the repo public, then set up hosting. See hosting below.
 - [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
-- [ ] Set the repo's homepage on GitHub to the site domain.
+- [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Set `UPDATES_BASE_URL` and `DOWNLOAD_URL` on Vercel, and check `/appcast.xml` answers with the feed.
 
 ## How updates work
@@ -44,7 +44,7 @@ Dev builds never update. Settings, Updates says so, and Check for updates is hid
 4. Export these in your shell, for example in `~/.zshrc`:
 
    ```sh
-   export TANDEM_SITE_URL=https://<site>
+   export TANDEM_SITE_URL=https://tandem-browser.com
    export TANDEM_SIGN_IDENTITY="Developer ID Application: <Name> (<TEAM>)"
    export TANDEM_NOTARY_PROFILE=tandem
    ```
@@ -79,5 +79,7 @@ The disk image is about 123 MB, nearly all of it Chromium. Two things keep it th
 The appcast's download links still point at the site, so a local test of the download step also needs the archives served there.
 
 ## Hosting
+
+The site is the Vercel project `tandem`, with root directory `site`. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
 
 Waits for the repo to go public. Then the plan is GitHub Releases, with `UPDATES_BASE_URL` and `DOWNLOAD_URL` set on Vercel. GitHub puts each release's files under its own tag, so `/updates/<file>` will need to map a file to its tag, or every release's files go on one release. Until then `UPDATES_BASE_URL` stays empty, `/appcast.xml` answers 503 and release builds quietly find nothing.
