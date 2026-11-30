@@ -256,6 +256,7 @@ mod tests {
             build: "abc123".to_owned(),
             machine: "macos aarch64".to_owned(),
             stopped: None,
+            protocol: None,
             harnesses: ["tandem", "playwright"]
                 .map(|name| HarnessInfo {
                     name: name.to_owned(),

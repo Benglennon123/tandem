@@ -90,6 +90,9 @@ pub(crate) async fn gap(
                 out: root.join("target/agentbench"),
                 build: git_build(&root),
                 replay: false,
+                order: None,
+                resume: None,
+                protocol: None,
             };
             let results = drive(suite, AppState::from_bench(all)).await?;
             stopped(&results)?;
@@ -188,4 +191,107 @@ impl StopSignals {
             _ = self.hup.recv() => ("SIGHUP", 1),
         }
     }
+}
+
+/// What `release` was asked to do.
+pub(crate) struct Release {
+    /// A results file to finish.
+    pub resume: Option<PathBuf>,
+    /// A results file to report on, without the model.
+    pub from: Option<PathBuf>,
+    /// Run on a dirty build anyway.
+    pub allow_dirty: bool,
+    /// Print the plan and stop.
+    pub dry_run: bool,
+    /// The `claude` executable.
+    pub claude: PathBuf,
+    /// The tandem app bundle.
+    pub app: PathBuf,
+}
+
+/// Runs the release benchmark, or reports on a run of it, and prints its report.
+pub(crate) async fn release(args: Release) -> anyhow::Result<()> {
+    use run::release::{self, Protocol, report};
+    let read = |file: &std::path::Path| -> anyhow::Result<run::results::Results> {
+        let text =
+            std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+        serde_json::from_str(&text).context("parsing the results file")
+    };
+    if let Some(file) = &args.from {
+        let results = read(file)?;
+        let protocol = results
+            .protocol
+            .clone()
+            .context("this results file is not from a release run")?;
+        let md = report::markdown(&results, &protocol, &file.display().to_string());
+        std::io::stdout()
+            .lock()
+            .write_all(md.as_bytes())
+            .context("writing the report")?;
+        return Ok(());
+    }
+
+    let root = workspace_root()?;
+    let bench = tandem_agentbench::bench_dir();
+    let protocol =
+        Protocol::load(&bench.join(release::PROTOCOL)).context("loading the protocol")?;
+    let harnesses = protocol.harness_list().map_err(anyhow::Error::msg)?;
+    let all = task::load_dir(&bench.join("tasks")).context("loading tasks")?;
+    let tasks = protocol
+        .tasks
+        .iter()
+        .map(|id| {
+            all.iter()
+                .find(|t| &t.id == id)
+                .cloned()
+                .with_context(|| format!("the protocol names no task {id}"))
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    let build = git_build(&root);
+    anyhow::ensure!(
+        args.allow_dirty || !build.ends_with("-dirty"),
+        "the build {build} has uncommitted changes. Commit first, so the run names the exact code it measured, or pass --allow-dirty for a run that makes no claim"
+    );
+    let resume = args.resume.as_deref().map(read).transpose()?;
+    let order = release::order(&protocol, &harnesses, tasks.len());
+    let done = resume.as_ref().map_or(0, |r| r.runs.len());
+    writeln!(
+        std::io::stdout().lock(),
+        "Release benchmark, protocol version {}: {} tasks on {} harnesses, {} runs each, {} runs in all, {} left, on {}. Each tandem run shows a window for a few seconds.",
+        protocol.version,
+        tasks.len(),
+        harnesses.len(),
+        protocol.runs,
+        order.len(),
+        order.len().saturating_sub(done),
+        protocol.model,
+    )
+    .context("writing the plan")?;
+    if args.dry_run {
+        return Ok(());
+    }
+    let suite = Suite {
+        harnesses,
+        tasks,
+        repeats: protocol.runs,
+        driver: Driver {
+            claude: args.claude,
+            model: Some(protocol.model.clone()),
+            timeout: Duration::from_secs(600),
+        },
+        app: std::path::absolute(&args.app).context("resolving the app path")?,
+        out: root.join("target/agentbench"),
+        build,
+        replay: false,
+        order: Some(order),
+        resume,
+        protocol: Some(protocol.clone()),
+    };
+    let results = drive(suite, AppState::from_bench(all)).await?;
+    let file = format!("target/agentbench/{}.json", results.started);
+    std::io::stdout()
+        .lock()
+        .write_all(report::markdown(&results, &protocol, &file).as_bytes())
+        .context("writing the report")?;
+    stopped(&results)
 }
