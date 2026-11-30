@@ -138,8 +138,9 @@ fn dynamic(token: Color) -> Retained<NSColor> {
 /// when none is installed.
 const UI_FAMILIES: [&str; 3] = ["Google Sans Flex", "Google Sans", "Google Sans Text"];
 
-/// The display serif, then the serif every Mac ships with.
-const DISPLAY_FAMILIES: [&str; 2] = ["Newsreader", "Georgia"];
+/// The display serif. When it is not installed, the system's own serif, New
+/// York, stands in, then Georgia.
+const DISPLAY_FAMILIES: [&str; 1] = ["Newsreader"];
 
 /// The agent's typeface, in order of preference. SF Mono stands in when none is
 /// installed. The Nerd Font builds share JetBrains Mono's metrics.
@@ -224,12 +225,29 @@ fn resolve_font(mtm: MainThreadMarker, size: f64, weight: Weight, face: Face) ->
                 size,
             )
         })
+        .or_else(|| {
+            (face == Face::Display)
+                .then(|| system_serif(size, weight))
+                .flatten()
+        })
         .unwrap_or_else(|| match face {
             Face::Ui | Face::Display => {
                 NSFont::systemFontOfSize_weight(size, system_weight(weight))
             }
             Face::Mono => NSFont::monospacedSystemFontOfSize_weight(size, system_weight(weight)),
         })
+}
+
+/// The system's serif, New York, or Georgia where it is missing.
+fn system_serif(size: f64, weight: Weight) -> Option<Retained<NSFont>> {
+    use objc2_app_kit::NSFontDescriptorSystemDesignSerif;
+    let base = NSFont::systemFontOfSize_weight(size, system_weight(weight));
+    // SAFETY: reading an immutable framework constant.
+    let serif = unsafe { NSFontDescriptorSystemDesignSerif };
+    base.fontDescriptor()
+        .fontDescriptorWithDesign(serif)
+        .and_then(|d| NSFont::fontWithDescriptor_size(&d, size))
+        .or_else(|| NSFont::fontWithName_size(&NSString::from_str("Georgia"), size))
 }
 
 /// An SF Symbol, sized for the chrome. `None` if the system lacks the symbol.

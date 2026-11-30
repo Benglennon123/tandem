@@ -45,7 +45,7 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 objc2-quartz-core = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAMediaTimingFunction",
-    "CAAnimation", "CAMediaTiming", "CATransaction",
+    "CAAnimation", "CAMediaTiming", "CAShapeLayer", "CATransaction",
 ] }
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { workspace = true, features = [

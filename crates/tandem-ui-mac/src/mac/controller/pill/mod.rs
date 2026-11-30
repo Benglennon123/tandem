@@ -1,0 +1,408 @@
+//! The agent panel docked beside an agent's page: who drives the tab, the one
+//! strong button that takes over or hands back, and the agent's steps.
+//!
+//! The panel is always Ink, a charcoal sheet in both appearances, so it reads
+//! against any page. The page sheet narrows to make room for it, see
+//! [`crate::model::layout::dock`]. Folded, it is a rail of icons. The steps are
+//! drawn by `trail`, over the panel's lower part.
+
+pub(super) mod button;
+mod mark;
+
+use std::cell::{Cell, RefCell};
+
+use self::button::{BUTTON, Button, Kind};
+use self::mark::MarkView;
+use super::*;
+use crate::model::agent_mark::{mark_for, title_for};
+use crate::model::layout::{Dock, PanelSide, dock};
+use crate::model::pill::{Part, Press, hit};
+use crate::tokens::agent_panel::{ACTION, PAD};
+
+/// The panel's views and what the pointer is doing to its controls.
+pub(super) struct PillViews {
+    pub(super) host: Retained<EventView>,
+    pub(super) body: Retained<Surface>,
+    pub(super) dot: Retained<Surface>,
+    /// The agent's own mark, for agents tandem knows.
+    mark: MarkView,
+    /// The agent's name.
+    name: Retained<NSTextField>,
+    /// What it is doing, in the state's color.
+    status: Retained<NSTextField>,
+    /// Folds the panel to a rail and opens it again.
+    fold: Button,
+    /// "Take over" or "Hand back", across the panel.
+    action: Button,
+    /// The same, as an icon on the rail.
+    action_icon: Button,
+    /// Plays the agent's steps as a video. Shown once there are frames.
+    pub(super) replay: Button,
+    /// "Steps", heading the trail.
+    steps: Retained<NSTextField>,
+    /// How many steps.
+    count: Retained<NSTextField>,
+    /// The hairline under the action.
+    rule: Retained<Surface>,
+    spots: RefCell<Vec<(Part, Rect)>>,
+    press: Cell<Press>,
+    /// Where the panel went at the last render, and how it shows.
+    pub(super) docked: Cell<Option<(Rect, Dock)>>,
+}
+
+/// The agent's mark in the open panel.
+const MARK: f64 = 28.0;
+
+/// Top of "Take over" in the open panel.
+const ACTION_TOP: f64 = 80.0;
+
+/// Top of the steps in the open panel.
+pub(super) const STEPS_TOP: f64 = 172.0;
+
+impl State {
+    /// How the active tab wants its panel: `None` on a tab no agent owns.
+    fn wanted_dock(&self) -> Option<Dock> {
+        self.browser.active_tab()?.agent.as_ref()?;
+        if self.cover_open() {
+            return None;
+        }
+        Some(if self.trail_open() {
+            Dock::Open
+        } else {
+            Dock::Rail
+        })
+    }
+
+    /// `chrome` with the page narrowed for the agent panel, if the active tab has one.
+    pub(super) fn dock_agent(&self, chrome: ChromeLayout) -> ChromeLayout {
+        let side = PanelSide::across_from(self.sidebar.side());
+        let docked = dock(chrome, self.wanted_dock(), side);
+        self.ui.pill.docked.set(docked.panel.zip(docked.dock));
+        docked.chrome
+    }
+
+    /// The pointer did `kind` at `x`, `y` on the panel.
+    pub(super) fn pill_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
+        let pill = &self.ui.pill;
+        let over = hit(&pill.spots.borrow(), x, y);
+        let mut press = pill.press.get();
+        let clicked = match kind {
+            Pointer::Moved | Pointer::Dragged => {
+                press.moved(over);
+                None
+            }
+            Pointer::Exited => {
+                press.left();
+                None
+            }
+            Pointer::Down => {
+                press.down(over);
+                None
+            }
+            Pointer::Up => press.up(over),
+            _ => return false,
+        };
+        pill.press.set(press);
+        self.show_pill_buttons();
+        match clicked {
+            Some(Part::Fold) => self.toggle_trail(),
+            Some(Part::Replay) => {
+                if self.replay_showing() {
+                    self.close_replay();
+                } else {
+                    self.open_replay();
+                }
+            }
+            Some(Part::Action) => self.pill_click(),
+            _ => {}
+        }
+        true
+    }
+
+    /// Paints each button's hover, press and on state.
+    fn show_pill_buttons(&self) {
+        let pill = &self.ui.pill;
+        let press = pill.press.get();
+        pill.replay.set_on(self.replay_showing());
+        pill.fold.show(press, Part::Fold);
+        pill.replay.show(press, Part::Replay);
+        pill.action.show(press, Part::Action);
+        pill.action_icon.show(press, Part::Action);
+    }
+
+    /// Takes over from a working agent, or hands the tab back to the agent.
+    fn pill_click(&mut self) {
+        let Some((tab, control)) = self
+            .browser
+            .active_tab()
+            .and_then(|t| t.agent.as_ref().map(|a| (t.id, a.control.clone())))
+        else {
+            return;
+        };
+        let next = match control {
+            Control::Agent => Control::Human,
+            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
+        };
+        tracing::info!(%tab, ?next, "human changed agent control");
+        if self.browser.set_control(tab, next.clone()).is_ok() {
+            self.content.control_changed(tab, &next);
+            self.render(FADE_DURATION);
+        }
+    }
+
+    /// Shows the panel and the page outline while the active tab belongs to an agent.
+    pub(super) fn sync_pill(&self, _chrome: &ChromeLayout) {
+        let pill = &self.ui.pill;
+        let agent = self.browser.active_tab().and_then(|t| t.agent.as_ref());
+        let (Some(agent), Some((frame, dock))) = (agent, pill.docked.get()) else {
+            pill.host.setHidden(true);
+            self.ui.card.set_outline(None);
+            breathe(&pill.dot, false);
+            return;
+        };
+        // The state's color: the accent while the agent works, needs-you while it waits.
+        let (status, action, icon, tone) = match &agent.control {
+            Control::Agent => (
+                "Working in this tab".to_owned(),
+                "Take over",
+                "hand.raised.fill",
+                Some(Color::Accent),
+            ),
+            Control::AwaitingHuman { reason } if reason.trim().is_empty() => (
+                "Needs you".to_owned(),
+                "Hand back",
+                "arrow.uturn.backward",
+                Some(Color::NeedsYou),
+            ),
+            Control::AwaitingHuman { reason } => (
+                format!("Needs you: {reason}"),
+                "Hand back",
+                "arrow.uturn.backward",
+                Some(Color::NeedsYou),
+            ),
+            Control::Human => (
+                "You have control".to_owned(),
+                "Hand back",
+                "arrow.uturn.backward",
+                None,
+            ),
+        };
+        set_text(&pill.name, &title_for(&agent.name));
+        set_text(&pill.status, &status);
+        pill.status
+            .setTextColor(Some(&color(tone.unwrap_or(Color::Ink3))));
+        pill.action.set_word(action);
+        pill.action.set_icon(icon);
+        pill.action_icon.set_word(action);
+        pill.action_icon.set_icon(icon);
+        self.ui.card.set_outline(tone.map(|color| Outline {
+            color,
+            width: SHEET_OUTLINE,
+        }));
+        if let Some(tone) = tone {
+            pill.dot.set_fill(Fill::Status(tone));
+        }
+        pill.dot.setHidden(tone.is_none());
+        breathe(&pill.dot, matches!(agent.control, Control::Agent));
+        let can_replay = self.can_replay();
+        pill.replay.body.setHidden(!can_replay);
+        let steps = agent.trail.step_count();
+        set_text(
+            &pill.count,
+            &if steps == 0 {
+                String::new()
+            } else {
+                steps.to_string()
+            },
+        );
+
+        pill.host.setFrame(ns_rect(frame));
+        let (w, h) = (frame.width, frame.height);
+        pill.body.setFrame(ns_rect(Rect::new(0.0, 0.0, w, h)));
+        let open = dock == Dock::Open;
+        for view in [&pill.name, &pill.status, &pill.steps, &pill.count] {
+            view.setHidden(!open);
+        }
+        pill.action.body.setHidden(!open);
+        pill.rule.setHidden(!open);
+        pill.action_icon.body.setHidden(open);
+        // The fold's icon shows the panel's own edge, so it mirrors with the panel.
+        let on_right = PanelSide::across_from(self.sidebar.side()) == PanelSide::Right;
+        pill.fold.set_icon(if open == on_right {
+            "sidebar.right"
+        } else {
+            "sidebar.left"
+        });
+        pill.fold.set_word(if open { "Fold" } else { "Show steps" });
+        let mut spots = Vec::new();
+        let mark = mark_for(&agent.name);
+        let (fold, action, replay) = if open {
+            // The mark, then the name in the serif, then the status line under it.
+            pill.mark.show(self.mtm, mark, PAD, PAD, MARK);
+            let text_x = PAD + MARK + space::S12;
+            let fold = Rect::new(w - PAD - BUTTON + space::S4, PAD, BUTTON, BUTTON);
+            place_at(
+                &pill.name,
+                text_x,
+                PAD - 2.0,
+                fold.x - text_x - space::S8,
+                30.0,
+            );
+            let status_y = PAD + 28.0;
+            pill.dot.setFrame(ns_rect(Rect::new(
+                text_x,
+                status_y + ((18.0 - STATUS_DOT) / 2.0).round(),
+                STATUS_DOT,
+                STATUS_DOT,
+            )));
+            let status_x = if tone.is_some() {
+                text_x + STATUS_DOT + space::S8
+            } else {
+                text_x
+            };
+            place_at(&pill.status, status_x, status_y, w - status_x - PAD, 18.0);
+            let action = Rect::new(PAD, ACTION_TOP, w - PAD * 2.0, ACTION);
+            let rule_y = action.max_y() + space::S16;
+            pill.rule
+                .setFrame(ns_rect(Rect::new(0.0, rule_y, w, HAIRLINE)));
+            let row = Rect::new(
+                PAD,
+                rule_y + HAIRLINE,
+                w - PAD * 2.0,
+                STEPS_TOP - rule_y - HAIRLINE,
+            );
+            let steps_w = text_width(&pill.steps);
+            place_at(&pill.steps, row.x, row.y, steps_w, row.height);
+            place_at(
+                &pill.count,
+                row.x + steps_w + space::S8,
+                row.y,
+                text_width(&pill.count),
+                row.height,
+            );
+            let replay_w = pill.replay.width();
+            let replay = Rect::new(
+                row.max_x() - replay_w + space::S8,
+                row.y + ((row.height - BUTTON) / 2.0).round(),
+                replay_w,
+                BUTTON,
+            );
+            pill.action.place_box(action);
+            (fold, action, replay)
+        } else {
+            // The rail: the mark, the dot, then fold, the action and replay.
+            let x = ((w - BUTTON) / 2.0).round();
+            let rail_mark = MARK - space::S4;
+            let mark_x = ((w - rail_mark) / 2.0).round();
+            pill.mark.show(self.mtm, mark, mark_x, PAD, rail_mark);
+            let dot_y = PAD + rail_mark + space::S12;
+            pill.dot.setFrame(ns_rect(Rect::new(
+                ((w - STATUS_DOT) / 2.0).round(),
+                dot_y,
+                STATUS_DOT,
+                STATUS_DOT,
+            )));
+            let fold = Rect::new(x, dot_y + STATUS_DOT + space::S16, BUTTON, BUTTON);
+            let action = Rect::new(x, fold.max_y() + space::S12, BUTTON, BUTTON);
+            let replay = Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON);
+            pill.action_icon.place_box(action);
+            (fold, action, replay)
+        };
+        pill.fold.place_box(fold);
+        pill.replay.place_box(replay);
+        spots.push((Part::Fold, fold));
+        spots.push((Part::Action, action));
+        if can_replay {
+            spots.push((Part::Replay, replay));
+        }
+        *pill.spots.borrow_mut() = spots;
+        self.show_pill_buttons();
+        pill.host.setHidden(false);
+    }
+}
+
+/// Puts a label at `x`, centred in a row `row` high starting at `top`.
+fn place_at(label: &NSTextField, x: f64, top: f64, width: f64, row: f64) {
+    place_label(label, x, width, row);
+    let y = label.frame().origin.y + top;
+    label.setFrameOrigin(NSPoint::new(x, y));
+}
+
+/// The agent panel. Hidden until an agent's tab shows.
+pub(super) fn build_pill(
+    mtm: MainThreadMarker,
+    controller: &ChromeController,
+    root: &NSView,
+) -> PillViews {
+    let host = EventView::new(mtm, Source::Pill, true, false);
+    host.set_handler(handler(controller));
+    host.track_pointer();
+    host.setHidden(true);
+    dark(&host);
+    // Ink in both appearances, a sheet on the desk beside the page.
+    let body = Surface::new(mtm, Fill::Paper, radius::SHEET);
+    body.set_shadow(true);
+    host.addSubview(&body);
+    let dot = Surface::new(mtm, Fill::Status(Color::Accent), STATUS_DOT / 2.0);
+    body.addSubview(&dot);
+    let medium = |style: TypeStyle| TypeStyle {
+        weight: Weight::Medium,
+        ..style
+    };
+    let mark = MarkView::new(mtm, &body);
+    // The agent's name, in the serif: the one warm, personal line in the panel.
+    let name = label(mtm, "", text::NAME, Face::Display, Color::Ink);
+    body.addSubview(&name);
+    let status = label(mtm, "", text::SMALL, Face::Ui, Color::Accent);
+    body.addSubview(&status);
+    let fold = Button::new(mtm, &body, Kind::Icon, Some("sidebar.right"), "Fold");
+    let action = Button::new(
+        mtm,
+        &body,
+        Kind::Primary,
+        Some("hand.raised.fill"),
+        "Take over",
+    );
+    let action_icon = Button::new(
+        mtm,
+        &body,
+        Kind::PrimaryIcon,
+        Some("hand.raised.fill"),
+        "Take over",
+    );
+    let rule = Surface::new(mtm, Fill::Separator, 0.0);
+    rule.set_passive(true);
+    body.addSubview(&rule);
+    let steps = label(mtm, "Steps", medium(text::SMALL), Face::Ui, Color::Ink2);
+    body.addSubview(&steps);
+    let count = label(mtm, "", text::SMALL, Face::Ui, Color::Ink3);
+    body.addSubview(&count);
+    let replay = Button::new(mtm, &body, Kind::Ghost, Some("play.fill"), "Replay");
+    root.addSubview(&host);
+    PillViews {
+        host,
+        body,
+        dot,
+        mark,
+        name,
+        status,
+        fold,
+        action,
+        action_icon,
+        replay,
+        steps,
+        count,
+        rule,
+        spots: RefCell::new(Vec::new()),
+        press: Cell::new(Press::default()),
+        docked: Cell::new(None),
+    }
+}
+
+/// Draws `view` and all inside it in Ink, whatever the window's appearance.
+pub(super) fn dark(view: &NSView) {
+    use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua};
+    // SAFETY: reading an immutable framework constant.
+    let name = unsafe { NSAppearanceNameDarkAqua };
+    view.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+}

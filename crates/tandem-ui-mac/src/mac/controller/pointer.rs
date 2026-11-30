@@ -30,12 +30,12 @@ impl State {
     pub(super) fn pointer_scene(&self) -> WindowScene {
         let root: &NSView = &self.ui.root;
         let size = root.bounds().size;
-        let chrome = layout::chrome_layout(
+        let chrome = self.dock_agent(layout::chrome_layout(
             size.width,
             size.height,
             &self.sidebar,
             self.window_fullscreen(),
-        );
+        ));
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         let split = self
             .browser

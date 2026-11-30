@@ -194,9 +194,10 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     shelf_card.setHidden(true);
     root.addSubview(&shelf_card);
 
+    // The replay lays the page back under the pill, so the pill stays in reach.
+    let replay = super::replay::build_replay(mtm, controller, &root);
     let pill = build_pill(mtm, controller, &root);
     let trail = super::trail::build_trail(mtm, controller, &root);
-    let replay = super::replay::build_replay(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
 
     window.setContentView(Some(&root));

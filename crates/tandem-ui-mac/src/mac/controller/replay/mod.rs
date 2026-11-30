@@ -6,6 +6,7 @@
 //! the agent tab, see [`crate::model::replay`]. Making and playing the video, and
 //! its files, are in `video`. See ADR 0034.
 
+mod transport;
 mod video;
 
 use std::cell::{Cell, RefCell};
@@ -13,16 +14,26 @@ use std::cell::{Cell, RefCell};
 use objc2_av_foundation::{AVPlayer, AVPlayerLayer};
 use tandem_core::trail::Frame;
 
+use self::transport::{FOOT, HEADER, Spots, press_off};
+use super::pill::button::{BUTTON, Button, Kind};
 use super::*;
-use crate::model::replay::{VideoLayout, Videos, card_rect};
-use crate::tokens::replay as tokens;
+use crate::model::pill::{Part, Press};
+use crate::model::replay::{VideoLayout, Videos, player};
 
 /// The replay card's views, the video playing, and the videos made so far.
 pub(super) struct ReplayViews {
     pub(super) host: Retained<EventView>,
+    /// Lays the page back, so the card stands off it whatever the page shows.
+    scrim: Retained<Surface>,
     body: Retained<Surface>,
     header: Retained<NSTextField>,
-    close: Retained<NSTextField>,
+    /// How many steps the video shows.
+    count: Retained<NSTextField>,
+    close: Button,
+    /// Rounds the video's corners.
+    frame: Retained<Surface>,
+    /// The transport under the video.
+    transport: transport::Transport,
     /// The newest picture, shown until the video plays.
     poster: Retained<NSImageView>,
     /// Holds the player's layer.
@@ -33,8 +44,9 @@ pub(super) struct ReplayViews {
     /// The tab and frames a video is being made of.
     making: Cell<Option<(TabId, u64)>>,
     videos: RefCell<Videos>,
-    /// Where "Close" sits across the card.
-    close_span: Cell<(f64, f64)>,
+    /// Where the card and its controls sit, in the host's coordinates.
+    spots: RefCell<Spots>,
+    press: Cell<Press>,
     /// Frames are kept. The human can turn this off in settings.
     on: Cell<bool>,
     controller: Weak<ChromeController>,
@@ -122,16 +134,42 @@ impl State {
         self.sync_trail(&self.chrome_now());
     }
 
-    /// A press on the card at `x`, `y`: "Close" closes it, the video plays again.
-    pub(super) fn replay_press(&mut self, x: f64, y: f64) {
-        let (from, to) = self.ui.replay.close_span.get();
-        if y < tokens::HEADER {
-            if (from..to).contains(&x) {
-                self.close_replay();
+    /// The pointer did `kind` at `x`, `y` over the replay. "Close" and a press
+    /// off the card close it, play pauses or plays, the video plays again.
+    pub(super) fn replay_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
+        let replay = &self.ui.replay;
+        let spots = replay.spots.borrow().clone();
+        let over = spots.part_at(x, y);
+        let mut press = replay.press.get();
+        let clicked = match kind {
+            Pointer::Moved | Pointer::Dragged => {
+                press.moved(over);
+                None
             }
-            return;
+            Pointer::Exited => {
+                press.left();
+                None
+            }
+            Pointer::Down => {
+                press.down(over);
+                None
+            }
+            Pointer::Up => press.up(over),
+            _ => return true,
+        };
+        replay.press.set(press);
+        replay.close.show(press, Part::Close);
+        replay.transport.play.show(press, Part::Play);
+        match clicked {
+            Some(Part::Close) => self.close_replay(),
+            Some(Part::Play) => video::toggle(&self.ui.replay),
+            _ if kind == Pointer::Up && press_off(&spots, x, y) => self.close_replay(),
+            _ if kind == Pointer::Up && spots.screen.contains(x, y) => {
+                video::restart(&self.ui.replay);
+            }
+            _ => {}
         }
-        video::restart(&self.ui.replay);
+        true
     }
 
     /// Lays out the card over the active tab's page, or hides it when that tab has
@@ -158,28 +196,52 @@ impl State {
         let Some(layout) = self.video_layout(tab) else {
             return;
         };
-        let card = card_rect(chrome.content, (layout.width, layout.height));
-        replay.host.setFrame(ns_rect(card));
+        let c = chrome.content;
+        let pad = space::S8;
+        let p = player(c, c.y, (layout.width, layout.height), HEADER, FOOT, pad);
+        replay.host.setFrame(ns_rect(c));
         replay
-            .body
-            .setFrame(ns_rect(Rect::new(0.0, 0.0, card.width, card.height)));
-        let pad = space::S16;
-        let close_w = text_width(&replay.close);
-        place_label(&replay.header, pad, card.width / 2.0, tokens::HEADER);
-        let close_x = card.width - pad - close_w;
-        place_label(&replay.close, close_x, close_w, tokens::HEADER);
-        replay
-            .close_span
-            .set((close_x - space::S8, close_x + close_w + space::S8));
-        let screen = Rect::new(
-            0.0,
-            tokens::HEADER,
-            card.width,
-            card.height - tokens::HEADER,
+            .scrim
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, c.width, c.height)));
+        let card = Rect::new(p.card.x - c.x, p.card.y - c.y, p.card.width, p.card.height);
+        replay.body.setFrame(ns_rect(card));
+        let steps = self
+            .browser
+            .tab(tab)
+            .and_then(|t| t.agent.as_ref())
+            .map_or(0, |a| a.replay.len());
+        set_text(&replay.count, &format!("{steps} steps"));
+        let edge = ((HEADER - BUTTON) / 2.0).round();
+        let lead = space::S16;
+        let title_w = text_width(&replay.header);
+        place_label(&replay.header, lead, title_w, HEADER);
+        place_label(
+            &replay.count,
+            lead + title_w + space::S8,
+            text_width(&replay.count),
+            HEADER,
         );
-        replay.screen.setFrame(ns_rect(screen));
-        replay.poster.setFrame(ns_rect(screen));
+        let close_x = card.width - BUTTON - edge;
+        replay.close.place_in(close_x, 0.0, HEADER);
+        replay.frame.setFrame(ns_rect(p.screen));
+        let inner = Rect::new(0.0, 0.0, p.screen.width, p.screen.height);
+        replay.screen.setFrame(ns_rect(inner));
+        replay.poster.setFrame(ns_rect(inner));
         video::fit(replay);
+        let shots: Vec<crate::model::replay::Shot> = self
+            .browser
+            .tab(tab)
+            .and_then(|t| t.agent.as_ref())
+            .map(|a| a.replay.shots())
+            .unwrap_or_default();
+        let at = |r: Rect| Rect::new(r.x + card.x, r.y + card.y, r.width, r.height);
+        let play = self.place_transport(&shots, p.transport);
+        *replay.spots.borrow_mut() = Spots {
+            card,
+            screen: at(p.screen),
+            close: Rect::new(card.x + close_x, card.y + edge, BUTTON, BUTTON),
+            play: play.map(at),
+        };
         fade_in(&replay.host);
     }
 
@@ -230,26 +292,52 @@ pub(super) fn build_replay(
     // Takes clicks and scrolls, so they never reach the page under it.
     let host = EventView::new(mtm, Source::Replay, true, false);
     host.set_handler(handler(controller));
+    host.track_pointer();
     host.setHidden(true);
-    let body = Surface::new(mtm, Fill::Sheet, radius::SHEET);
+    // Ink, like the agent panel: the page dims, the player stands out of it.
+    super::pill::dark(&host);
+    let scrim = Surface::new(mtm, Fill::Dim, radius::SHEET);
+    scrim.set_passive(true);
+    host.addSubview(&scrim);
+    let body = Surface::new(mtm, Fill::Paper, radius::SHEET);
+    body.set_passive(true);
     body.set_shadow(true);
     host.addSubview(&body);
-    let header = label(mtm, "Replay", text::CAPTION, Face::Ui, Color::Ink3);
+    let header = label(
+        mtm,
+        "Replay",
+        TypeStyle {
+            weight: Weight::Medium,
+            ..text::SMALL
+        },
+        Face::Ui,
+        Color::Ink,
+    );
     body.addSubview(&header);
-    let close = label(mtm, "Close", text::CAPTION, Face::Ui, Color::Ink2);
-    body.addSubview(&close);
+    let count = label(mtm, "", text::SMALL, Face::Ui, Color::Ink3);
+    body.addSubview(&count);
+    let close = Button::new(mtm, &body, Kind::Icon, Some("xmark"), "Close");
+    let frame = Surface::new(mtm, Fill::Clear, radius::ROW);
+    frame.set_passive(true);
+    frame.set_clips(true);
+    body.addSubview(&frame);
     let poster = NSImageView::initWithFrame(NSImageView::alloc(mtm), NSRect::ZERO);
     poster.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
-    body.addSubview(&poster);
+    frame.addSubview(&poster);
     let screen = NSView::initWithFrame(NSView::alloc(mtm), NSRect::ZERO);
     screen.setWantsLayer(true);
-    body.addSubview(&screen);
+    frame.addSubview(&screen);
+    let transport = transport::build(mtm, &body);
     root.addSubview(&host);
     ReplayViews {
         host,
+        scrim,
         body,
         header,
+        count,
         close,
+        frame,
+        transport,
         poster,
         screen,
         player: RefCell::new(None),
@@ -258,7 +346,8 @@ pub(super) fn build_replay(
         videos: RefCell::new(Videos::new(tandem_core::paths::replay_dir(
             &tandem_core::paths::default_profile_dir(),
         ))),
-        close_span: Cell::new((0.0, 0.0)),
+        spots: RefCell::new(Spots::default()),
+        press: Cell::new(Press::default()),
         on: Cell::new(true),
         controller: Weak::from(controller),
     }

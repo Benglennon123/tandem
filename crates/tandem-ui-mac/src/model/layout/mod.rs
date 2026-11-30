@@ -8,6 +8,7 @@
 mod agents;
 mod chrome;
 mod corners;
+mod dock;
 mod essentials;
 mod hold;
 mod page;
@@ -17,6 +18,7 @@ mod strip;
 pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};
 pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
+pub use self::dock::{Dock, Docked, PanelSide, dock};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, ESSENTIAL_MIN, EssentialsGrid, TILE_MARKER,
     columns as essential_columns, tile_marker,

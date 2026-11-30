@@ -6,6 +6,7 @@
 //! tandem quits. They are never written anywhere but the video's temp file.
 
 mod layout;
+mod player;
 mod timeline;
 mod videos;
 
@@ -14,6 +15,7 @@ use std::collections::VecDeque;
 use tandem_core::trail::Frame;
 
 pub use layout::{Placed, VideoLayout, card_rect};
+pub use player::{Player, player, step_at, ticks};
 pub use timeline::{Picture, timeline};
 pub use videos::Videos;
 
