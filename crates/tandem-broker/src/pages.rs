@@ -24,7 +24,7 @@ impl Broker {
 
     /// Closes one of the agent's tabs, because it asked to. This is the only way an
     /// agent's tab closes on the agent's side. Letting go of it, as when the agent
-    /// disconnects, leaves it open for the human. See ADR 0035.
+    /// disconnects, leaves it open for the human. See ADR 0040.
     ///
     /// # Errors
     /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`], [`BrokerError::Paused`],

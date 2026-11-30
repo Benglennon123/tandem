@@ -45,7 +45,7 @@ The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it i
 
 A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar, on a `wash` tile. The bar is the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
 
-The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/dmg/background.swift` draws it.
+The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/release/dmg/background.swift` draws it.
 
 ## Color
 
@@ -118,7 +118,7 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 
 - Google Sans Flex carries all interface text.
 - Mono is the agent's voice: status lines, tool calls, logs, URLs being typed. If you see mono, an agent said it.
-- The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting. Never in the chrome.
+- The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting, and an agent's name at the top of its panel. Nowhere else in the chrome.
 
 ### Scale
 
@@ -129,6 +129,7 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 | `body` | 13 / 18 | 400 | Tab titles, menus, most UI text |
 | `title` | 15 / 20 | 500 | Panel titles, command bar input |
 | `heading` | 20 / 26 | 500 | Settings sections |
+| `name` | 22 / 28 | 400 | An agent's name at the top of its panel, serif |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
 | `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
 
@@ -249,7 +250,7 @@ The core of tandem is showing who is in control. Every agent tab is in one of fo
 | Agent working | "claude · working" in the accent under the title, and a breathing accent dot | Accent outline around the page sheet | "Take over" |
 | Needs you | The reason in `needs-you` under the title, and a still `needs-you` dot | `needs-you` outline | "Hand back" with the reason |
 | You have control | "claude · you have it" in `ink-3`, no dot | No outline | "Hand back" |
-| Done | "claude · done" in `ink-3`, no dot | No outline | "claude is done", with "Steps" and "Replay" and no action |
+| Done | "claude · done" in `ink-3`, no dot | No outline | The panel says "Done" in `ink-3`, no dot, and has no action. Its steps and replay stay |
 
 - Agent names and status lines use mono.
 - Agent tabs sit below your tabs, under one `rule` hairline. No panel and no outline: the words and the dot say who is in control.
@@ -259,7 +260,7 @@ The core of tandem is showing who is in control. Every agent tab is in one of fo
 - With "Only when it needs me", a working tab's line turns `ink-3` and its dot hides.
 - An agent tab never steals focus from you. It never opens a window or plays a sound unless it needs you.
 - When an agent needs you, say why in one short line.
-- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0035](adr/0035-agent-tabs-stay-open-when-the-agent-is-done.md).
+- When an agent finishes or disconnects, its tabs stay open and become yours. They keep their trail and replay. The trail ends with "claude is done". Nothing moves and nothing flashes. See [ADR 0040](adr/0040-agent-tabs-stay-open-when-the-agent-is-done.md).
 
 ### The trail
 
@@ -299,6 +300,23 @@ A short video of what an agent did in its tab: one frame per step, marked where 
 - In the video, the mark is in the accent: it shows where the agent acted. The caption is the step's line from the trail, word for word.
 - Pressing the video plays it again. Fade the card in and out over `fast`. Nothing moves.
 
+### The agent panel
+
+An agent tab's controls, trail and replay sit in one panel docked beside the page. See [ADR 0035](adr/0035-agent-panel-and-marks.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `name` | 22 / 28 serif, 400 | The agent's name |
+| `mark` | 28 pt, 24 pt on the rail | The agent's mark beside its name |
+
+- The panel is warm charcoal, the Ink `paper`, in both modes. It sits across from the sidebar: sidebar on the left puts it on the right, and the other way round. With tabs on top it goes on the right. The fold icon mirrors with it.
+- Its header is the agent's mark, then its name in the serif, then the status line under it with the working dot.
+- A known agent shows its maker's mark in the maker's own color, and its maker's name: `gemini-cli-mcp-client` reads "Gemini". A maker's color too dark to read on charcoal (under 3:1) is drawn in `ink` instead. This is the one place a color other than ours appears in the chrome. It names the agent, so it never means activity.
+- Any other agent gets tandem's open ring, the agent half of the logo, with its initial in the serif. Its name drops the words clients add, such as "mcp" and "client".
+- Steps in the panel use the interface face. The status line and the sidebar rows keep mono.
+- Folded, the panel becomes a rail: the mark, the dot, then fold, take over and replay.
+- The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
+
 ## Prompts
 
 Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?") appear as a card over the tab that asked. They never take over the window, so other tabs and the chrome stay usable.
@@ -313,6 +331,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
+- An approval card asks before an agent does what cannot be undone: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037.
 - Fade in with `fast`. Nothing moves.
 
 ## Glance

@@ -30,12 +30,12 @@ impl State {
     /// The window's chrome layout right now.
     pub(super) fn chrome_now(&self) -> ChromeLayout {
         let bounds = self.ui.root.bounds().size;
-        layout::chrome_layout(
+        self.dock_agent(layout::chrome_layout(
             bounds.width,
             bounds.height,
             &self.sidebar,
             self.window_fullscreen(),
-        )
+        ))
     }
 
     /// Right edge and vertical centre of the traffic lights where they rest in

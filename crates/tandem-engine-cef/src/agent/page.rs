@@ -419,9 +419,23 @@ impl Page for AgentPage {
 
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
         if let Some(snapshot) = self.dialog_snapshot().await? {
-            return Ok(snapshot);
+            // Nothing can be clicked while a dialog holds the page.
+            return Ok(if options.at.is_some() {
+                Snapshot::default()
+            } else {
+                snapshot
+            });
         }
-        self.take_snapshot(&options).await
+        if let Some((x, y)) = options.at {
+            return self.under_point(x, y).await;
+        }
+        let mut snapshot = self.take_snapshot(&options).await?;
+        // A whole-page look also lists a form's steps not shown yet, so one look plans
+        // the whole form.
+        if options.root.is_none() && options.query.is_none() {
+            snapshot.text.push_str(&self.hidden_steps().await);
+        }
+        Ok(snapshot)
     }
 
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {

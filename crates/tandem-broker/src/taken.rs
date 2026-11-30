@@ -7,7 +7,7 @@
 //! does the agent disconnecting. A taken tab is never closed by the agent.
 //!
 //! [`Broker::agent_gone`] lets go of every tab an agent held, the ones it opened too.
-//! None of them closes. See ADR 0035.
+//! None of them closes. See ADR 0040.
 
 use std::sync::Arc;
 
@@ -96,7 +96,7 @@ impl Broker {
     /// The agent disconnected or finished. It lets go of every tab it held, and none
     /// of them closes: tabs it took go back to the human, and tabs it opened stay
     /// open as the human's, so they can see what it left. The chrome keeps their
-    /// trail and replay. A popup it drove closes with it. See ADR 0035.
+    /// trail and replay. A popup it drove closes with it. See ADR 0040.
     pub fn agent_gone(&self, agent: AgentId) {
         let pages: Vec<PageHandle> = {
             let mut state = self.state();
@@ -115,6 +115,7 @@ impl Broker {
         }
         // Dropping the pages hands the tabs over. Outside the lock, as it posts to the UI.
         drop(pages);
+        self.state().allowed.forget(agent);
         self.forget_proven(agent);
     }
 }

@@ -65,6 +65,11 @@ pub struct SnapshotOptions {
     /// Most bytes of text. [`DEFAULT_MAX_BYTES`] by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_bytes: Option<usize>,
+    /// Only what a click at this viewport point, in CSS pixels, would act on: the
+    /// nearest button, link or other control under it, without a ref. Set by the
+    /// broker to judge a click at a point before it runs, never by an agent.
+    #[serde(skip)]
+    pub at: Option<(u32, u32)>,
 }
 
 impl SnapshotOptions {

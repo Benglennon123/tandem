@@ -5,7 +5,7 @@
 //! right tab. Its page loads at once, shown or not, and the agent drives it through
 //! [`AgentPage`]. Opening a tab never takes focus. `tandem.closeTab` closes the tab.
 //! Dropping the page, as when the agent disconnects, leaves it open and hands it to
-//! the human, with its trail and replay. See ADR 0035.
+//! the human, with its trail and replay. See ADR 0040.
 //!
 //! An agent may also take one of the human's tabs in a normal window. It stays where
 //! it is, with its page and logins as they are, and dropping the page gives it back.

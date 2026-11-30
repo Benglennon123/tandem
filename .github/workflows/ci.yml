@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/check-file-size.sh
+      - run: scripts/check/check-file-size.sh
 
   clippy:
     strategy:

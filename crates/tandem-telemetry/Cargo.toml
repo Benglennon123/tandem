@@ -16,6 +16,7 @@ thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+tandem-workspace-hack.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

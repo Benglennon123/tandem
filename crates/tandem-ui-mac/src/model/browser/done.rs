@@ -2,7 +2,7 @@
 //!
 //! The tab stays open where it was, in the agent group, and is the human's now. It
 //! keeps its trail and replay, so the human can look through what happened. It shows
-//! "done", with no dot, no outline and nothing to hand back. See ADR 0035.
+//! "done", with no dot, no outline and nothing to hand back. See ADR 0040.
 
 use tandem_core::{Control, TabId};
 

@@ -50,7 +50,7 @@ pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
-pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
+pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
 pub use self::settings::SettingsUi;
 pub use self::updater::{
@@ -254,6 +254,11 @@ impl BrowserChrome {
     /// Sets the folder replay videos go in, for a demo or a test.
     pub fn set_replay_dir(&self, dir: std::path::PathBuf) {
         self.controller.with_state(|s| s.set_replay_dir(dir));
+    }
+
+    /// Folds the agent panel to its rail, or opens it again.
+    pub fn toggle_agent_panel(&self) {
+        self.controller.with_state(|s| s.toggle_trail());
     }
 
     /// Opens the active agent tab's replay, as "Replay" on the pill does.

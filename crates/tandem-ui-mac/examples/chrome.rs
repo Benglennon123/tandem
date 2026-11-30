@@ -6,10 +6,11 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `replay`, its replay
+//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
-//! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
+//! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
+//! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
@@ -74,8 +75,14 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
-    if demo.as_deref() == Some("trail") {
-        trail_demo(&mut browser)?;
+    // The agent the trail demo shows, as its MCP client names it.
+    let agent = args
+        .iter()
+        .position(|a| a == "--agent")
+        .and_then(|i| args.get(i + 1))
+        .map_or("claude", String::as_str);
+    if matches!(demo.as_deref(), Some("trail" | "rail")) {
+        trail_demo(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
@@ -128,6 +135,7 @@ fn main() -> anyhow::Result<()> {
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("agent" | "trail" | "site" | "notice" | "notice-more") => {}
+        Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
             chrome.set_replay_dir(std::env::temp_dir().join("tandem-replay-demo"));
@@ -198,6 +206,7 @@ fn main() -> anyhow::Result<()> {
             fields: Vec::new(),
             accept: copy.accept.to_owned(),
             decline: copy.decline.map(str::to_owned),
+            also: None,
             modal: false,
             takes_focus: false,
         };
@@ -238,11 +247,11 @@ fn main() -> anyhow::Result<()> {
 
     // Spaces and tabs to look at.
     // An agent tab that searched Wikipedia, shown with its trail.
-    fn trail_demo(b: &mut Browser) -> anyhow::Result<()> {
+    fn trail_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
         use tandem_core::trail::{Step, Target};
 
         let tab = b.open_agent_tab(
-            "claude",
+            agent,
             "https://en.wikipedia.org/wiki/Tandem_bicycle#History",
             "Tandem bicycle - Wikipedia",
         );

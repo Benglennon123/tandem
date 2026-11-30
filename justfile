@@ -1,29 +1,46 @@
 # Where cef-dll-sys finds the CEF binary distribution: our build with H.264 and AAC,
-# from `just build-cef-codecs`. See docs/cef-codecs.md. Releases use the official
-# download instead, set in scripts/release-macos.sh.
-export CEF_PATH := env_var_or_default("CEF_PATH", env_var("HOME") / ".local/share/cef-codecs")
+# from `just build-cef-codecs`. See docs/cef-codecs.md. Without that build, the official
+# download, which has no H.264 or AAC but runs everything else, benchmarks included.
+# Releases use the official download too, set in scripts/release/release-macos.sh.
+cef_codecs := env_var("HOME") / ".local/share/cef-codecs"
+export CEF_PATH := env_var_or_default("CEF_PATH", if path_exists(cef_codecs) == "true" { cef_codecs } else { env_var("HOME") / ".local/share/cef" })
 
 # List recipes.
 default:
     @just --list
 
-# One-time setup: enable the repo's git hooks, so new worktrees reuse a sibling's build.
+# One-time setup: enable the repo's git hooks, so new worktrees reuse a sibling's build,
+# and the background clean that keeps parallel worktrees from filling the disk.
 setup:
     git config core.hooksPath .githooks
+    scripts/dev/auto-clean.sh install
 
-# Reuse another checkout's compiled dependencies if this one has no build yet.
+# Make room if the disk is low, then reuse another checkout's compiled dependencies if
+# this one has no build yet.
 [private]
 seed:
-    @scripts/seed-target.sh
+    @scripts/dev/clean-stale.sh --if-low --yes --quiet || true
+    @scripts/dev/seed-target.sh
 
+# Covers every variant the checks and benchmarks build, so worktrees clone them rather
+# than compile their own. One that fails doesn't stop the rest.
 # Build the main checkout, the base that new worktrees reuse. Leaves its files alone.
 warm-base:
     #!/usr/bin/env bash
-    set -euo pipefail
-    main="$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')"
+    set -uo pipefail
+    main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
     cd "$main"
-    cargo clippy --workspace --all-targets -q
-    cargo test --workspace --no-run -q
+    build() { cargo "$@" -q || echo "warm-base: cargo $* failed" >&2; }
+    build clippy --workspace --all-targets
+    build test --workspace --no-run
+    build clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets
+    build clippy -p tandem-mcp --features code-mode --all-targets
+    build test -p tandem-codemode --features v8 --no-run
+    build test -p tandem-mcp --features code-mode --no-run
+    build build -p tandem-agentbench
+    if [[ -d "$CEF_PATH" ]]; then
+        build clippy -p tandem-engine-cef -p tandem-shell --features tandem-shell/cef --all-targets
+    fi
 
 # Format all code.
 fmt:
@@ -54,12 +71,18 @@ check-v8: seed
 
 # Fail on any Rust file over the size limit. See AGENTS.md.
 file-size:
-    scripts/check-file-size.sh
+    scripts/check/check-file-size.sh
 
-# What CI runs. Then frees build output of merged or idle worktrees, so parallel
-# worktrees don't fill the disk. It never fails the run.
-ci: fmt-check file-size lint test
-    -@scripts/clean-stale.sh --yes --quiet
+# Fail if crates/tandem-workspace-hack no longer matches the dependency tree.
+hakari-check:
+    scripts/check/check-hakari.sh
+
+# Regenerate crates/tandem-workspace-hack after changing dependencies or features.
+hakari:
+    scripts/check/check-hakari.sh --fix
+
+# What CI runs.
+ci: fmt-check file-size hakari-check lint test
 
 # Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
 agentbench-serve *ARGS: seed
@@ -70,11 +93,11 @@ agentbench-tasks: seed
     cargo run -q -p tandem-agentbench -- tasks
 
 # Run agent benchmark tasks through harnesses. Build the app first with `just bundle-shell`.
-# Pass --harness tandem|playwright|chrome-devtools|browser-use, --task ID, --tag TAG, --runs N, --model ID. See docs/benchmarks.md.
+# Pass --harness tandem|playwright|chrome-devtools|browser-use, --task ID, --tag TAG, --runs N, --model ID. See bench/docs/methodology.md.
 agentbench *ARGS: seed
     cargo run -q -p tandem-agentbench -- run {{ARGS}}
 
-# Print an agentbench results file as the Markdown summary kept in docs/baselines/.
+# Print an agentbench results file as the Markdown summary kept in bench/baselines/.
 agentbench-report FILE:
     cargo run -q -p tandem-agentbench -- report {{FILE}}
 
@@ -108,24 +131,26 @@ mem-quick *ARGS:
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
 launch-test *ARGS:
-    scripts/launch-test.sh {{ARGS}}
+    scripts/dev/launch-test.sh {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
 # See docs/visual-checks.md.
 visual-check *ARGS:
-    scripts/visual-check.sh {{ARGS}}
+    scripts/check/visual-check.sh {{ARGS}}
 
 # Check which audio and video formats the visible tabs play, on a temp profile,
 # muted, without taking focus. A window shows while it runs. Build first with
 # `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,
 # --require codecs, --app PATH. See docs/media.md.
 media-test *ARGS:
-    scripts/media-test.sh {{ARGS}}
+    scripts/check/media-test.sh {{ARGS}}
 
-# Free build output of worktrees nobody uses. Lists first. Pass --yes to delete.
+# Show what the background clean would free now, and whether it is on. Pass --yes to
+# free it now. It runs on its own every 15 minutes once `just setup` has run.
 clean-stale *ARGS:
-    scripts/clean-stale.sh {{ARGS}}
+    scripts/dev/clean-stale.sh {{ARGS}}
+    @scripts/dev/auto-clean.sh status
 
 # Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space|agent|trail|notice, --dark or --light.
 chrome *ARGS: seed
@@ -150,30 +175,30 @@ site:
 
 # Build the macOS app bundle for the visible shell.
 bundle-shell *ARGS: seed
-    scripts/bundle-shell-macos.sh {{ARGS}}
+    scripts/release/bundle-shell-macos.sh {{ARGS}}
 
 # Build CEF from source with H.264 and AAC, in the background for hours. Takes --work DIR, --jobs N, --from PHASE. See docs/cef-codecs.md.
 build-cef-codecs *ARGS:
-    scripts/build-cef-codecs.sh {{ARGS}}
+    scripts/release/build-cef-codecs.sh {{ARGS}}
 
 # Build the release app and package it as a disk image, ready for another Mac.
 # Pass --debug to try the packaging without a release build. See docs/setup.md.
 dmg *ARGS: seed
-    scripts/make-dmg-macos.sh {{ARGS}}
+    scripts/release/make-dmg-macos.sh {{ARGS}}
 
 # Build a signed, notarized release that updates itself, and its appcast. The human
 # runs it. Pass --unsigned to try updates on this Mac only. See docs/releasing.md.
 release VERSION *ARGS: seed
-    scripts/release-macos.sh {{VERSION}} {{ARGS}}
+    scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
 
 # Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
 update-keys:
-    scripts/update-keys.sh
+    scripts/release/update-keys.sh
 
 # Point an agent tool at the bundled tandem-mcp: claude-code, claude-desktop, cursor, codex or print.
 # Builds the bundle only if it is missing, so it never replaces a running app.
 connect CLIENT:
-    @test -x target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp || scripts/bundle-shell-macos.sh
+    @test -x target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp || scripts/release/bundle-shell-macos.sh
     target/bundle/tandem-shell.app/Contents/MacOS/tandem-mcp setup {{CLIENT}}
 
 # TANDEM_DEV_SHARED=1 uses your everyday profile instead of this checkout's own.
@@ -181,8 +206,8 @@ connect CLIENT:
 shell URL="": seed
     #!/usr/bin/env bash
     set -euo pipefail
-    source scripts/dev-env.sh
-    scripts/bundle-shell-macos.sh
+    source scripts/dev/dev-env.sh
+    scripts/release/bundle-shell-macos.sh
     # Through Launch Services, so the window comes to the front and outlives this shell.
     envs=()
     for var in TANDEM_PROFILE TANDEM_CEF_CACHE TANDEM_SOCKET RUST_LOG; do
@@ -196,44 +221,52 @@ shell URL="": seed
     echo "opened ${TANDEM_APP_NAME:-tandem-shell}. Log: $log" >&2
 
 # Tier 1 of the quick benchmark: what tandem's tools return, in bytes, with no model.
-# Builds the bundle, runs the scripts in apps/tandem-agentbench/size/ on a background
+# Builds the bundle, runs the scripts in bench/size/ on a background
 # app and checks them against its budgets.toml. Pass --update to set the budgets.
-# Run it after every change to agent tools. See docs/benchmarks.md.
+# Run it after every change to agent tools. See bench/docs/methodology.md.
 bench-size *ARGS: seed
-    scripts/bundle-shell-macos.sh
+    scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- size {{ARGS}}
 
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
-# the kept browser-use reference and tandem's last accepted run in docs/baselines/gap/.
+# the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.
 # A few minutes and well under $1. Pass --accept to keep this run as the accepted one,
 # --reference to re-measure browser-use after its pinned version changes, or
-# --from FILE to report on a results file without the model. See docs/benchmarks.md.
+# --from FILE to report on a results file without the model. See bench/docs/methodology.md.
 bench-gap *ARGS: seed
-    scripts/bundle-shell-macos.sh
+    scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- gap {{ARGS}}
 
 # The hard tier: the six `hard` tasks, with large pages and long jobs, one Sonnet run each
 # on tandem and browser-use. 12 model runs, a few dollars. Run it when a change may alter
-# how agents cope with big pages or many steps. See docs/benchmarks.md.
+# how agents cope with big pages or many steps. See bench/docs/methodology.md.
 bench-hard *ARGS: seed
-    scripts/bundle-shell-macos.sh
+    scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- run --tag hard --runs 1 --harness tandem --harness browser-use {{ARGS}}
 
+# The release benchmark: the pre-registered protocol in bench/release/protocol.toml, every
+# harness, 3 runs per task in a shuffled order, judged with intervals. About 408 Sonnet
+# runs, a few hours. The human runs it. Pass --dry-run for the plan, --resume FILE after
+# a usage limit, --from FILE to report again. See bench/docs/release.md.
+bench-release *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- release {{ARGS}}
+
 # Public benchmarks on the live web, scored by a judge model. BENCH is webvoyager (22
-# tasks) or mind2web (40, after scripts/import-online-tasks.py mind2web). One Sonnet run
+# tasks) or mind2web (40, after bench/scripts/import-online-tasks.py mind2web). One Sonnet run
 # each on tandem and browser-use, plus a judge call per run: tens of dollars for both.
-# Only when the human asks. See docs/benchmarks.md.
+# Only when the human asks. See bench/docs/methodology.md.
 bench-online BENCH *ARGS: seed
-    scripts/bundle-shell-macos.sh
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}
 
 # The WebArena-Verified subset (29 tasks) on its sites in Docker, after
-# scripts/webarena.sh pull and start. One Sonnet run each on tandem, then browser-use,
+# bench/scripts/webarena.sh pull and start. One Sonnet run each on tandem, then browser-use,
 # with the sites reset before each. Two results files. Only when the human asks.
 bench-webarena *ARGS: seed
-    scripts/webarena.sh check
-    scripts/bundle-shell-macos.sh
-    scripts/webarena.sh reset
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness tandem {{ARGS}}
-    scripts/webarena.sh reset
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness browser-use {{ARGS}}
+    bench/scripts/webarena.sh check
+    scripts/release/bundle-shell-macos.sh
+    bench/scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/webarena --runs 1 --harness tandem {{ARGS}}
+    bench/scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/webarena --runs 1 --harness browser-use {{ARGS}}

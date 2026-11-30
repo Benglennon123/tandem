@@ -58,7 +58,7 @@ There is no public macOS API for a third-party browser to save a password into i
 2. **Off unless entitled.** At startup the shell reads its own entitlements with `SecTaskCopyValueForEntitlement`. Without the passkey entitlement it does not install the script, and pages see CEF's default behaviour. Setting `TANDEM_PASSKEYS=1` forces the bridge on for development. Requests then fail cleanly with `NotAllowedError`.
 3. **Humans only.** Only tabs in the chrome get the script, flagged when the browser is created. Pages agents drive in their own windows never do. Before every request the shell checks the tab: if an agent owns it and is in control, the request fails with `NotAllowedError` and the agent should call `request_human`. A tab the human took over, or one awaiting the human, may sign in. The system sheet needs the human's presence: Touch ID, a password, or a phone. Agents never see key material or the sheet.
 4. **Passwords: not built.** We do not read or write iCloud Keychain passwords, and we do not build our own vault. Login forms work as they do now. The human types or pastes from the Passwords app.
-5. **Signing.** `scripts/bundle-shell-macos.sh` already declares the `http` and `https` URL schemes. When `TANDEM_SIGN_IDENTITY`, `TANDEM_PROVISIONING_PROFILE` and `TANDEM_PASSKEYS_ENTITLED=1` are set, it embeds the profile and signs with `apps/tandem-shell/bundle/tandem-shell.entitlements`. Otherwise the bundle stays unsigned.
+5. **Signing.** `scripts/release/bundle-shell-macos.sh` already declares the `http` and `https` URL schemes. When `TANDEM_SIGN_IDENTITY`, `TANDEM_PROVISIONING_PROFILE` and `TANDEM_PASSKEYS_ENTITLED=1` are set, it embeds the profile and signs with `apps/tandem-shell/bundle/tandem-shell.entitlements`. Otherwise the bundle stays unsigned.
 
 ### Later
 
@@ -70,7 +70,7 @@ There is no public macOS API for a third-party browser to save a password into i
 
 ## What the human must do
 
-1. Enroll in the Apple Developer Program, if not already, and pick a bundle ID for shipping. The script uses `com.tandem.shell`.
+1. Enroll in the Apple Developer Program, if not already, The shipping bundle ID is `com.tandem-browser.tandem`. See ADR 0036.
 2. As Account Holder, apply for the Web Browser Public Key Credential entitlement on the macOS Browsers Passkeys request form.
 3. Once Apple grants it, enable the capability on the App ID. Create a Developer ID or Apple Development certificate and a provisioning profile that includes it.
 4. Build with `TANDEM_SIGN_IDENTITY`, `TANDEM_PROVISIONING_PROFILE` and `TANDEM_PASSKEYS_ENTITLED=1` set.
