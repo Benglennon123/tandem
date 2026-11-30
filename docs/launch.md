@@ -101,11 +101,9 @@ Tandem does not launch while another agent tool is cheaper. The launch bar is th
 | --- | --- | --- | --- |
 | Gap tasks | `just bench-gap`, Sonnet | On par or cheaper than browser-use on each of the 4 tasks | 3 of 4. `spa-virtual` is $0.048 against $0.041. Total $0.155 against $0.190 |
 | Hard tier | `just bench-hard`, Sonnet | All 6 pass. On par or cheaper than browser-use in total | Not recorded |
-| Full local suite | `just agentbench`, Opus, every harness, 1 run. The human runs it | Pass rate at least the best baseline. Median cost per task the lowest, or on par. No area over 1.25 times the cheapest | Not met. On the 22 harder tasks at `a9cf910`, all pass, but tandem's median is 71.4k tokens against browser-use's 26.5k. `chore-bulk` is 315.6k against 72.7k |
+| Full local suite | `just agentbench`, Opus, every harness, 1 run. The human runs it | Pass rate at least the best baseline. Median cost per task the lowest, or on par. No area over 1.25 times the cheapest | Not recorded on today's tandem. One is being recorded |
 | Live sites | `just bench-online webvoyager`. The human runs it | Pass rate at least browser-use's | Not recorded |
 | browser-bench | Our own suite, below, on every harness | The lowest cost, or on par, at the best pass rate | Not built |
-
-The Opus baseline predates #136 and #137, which cut what big pages cost. Run it again before reading too much into the gap.
 
 ### browser-bench
 

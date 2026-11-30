@@ -2957,6 +2957,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
+ "tandem-session",
  "tempfile",
  "thiserror",
  "tokio",

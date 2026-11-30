@@ -140,7 +140,8 @@ impl State {
             return;
         };
         let next = match control {
-            Control::Agent => Control::Human,
+            // Taking over drops what waits for approval. The human acts instead.
+            Control::Agent | Control::AwaitingApproval { .. } => Control::Human,
             Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
         };
         tracing::info!(%tab, ?next, "human changed agent control");
@@ -178,6 +179,13 @@ impl State {
                 format!("Needs you: {reason}"),
                 "Hand back",
                 "arrow.uturn.backward",
+                Some(Color::NeedsYou),
+            ),
+            // The card over the page asks. The panel says what for, and offers to take over.
+            Control::AwaitingApproval { ask } => (
+                ask.status(),
+                "Take over",
+                "hand.raised.fill",
                 Some(Color::NeedsYou),
             ),
             Control::Human => (
