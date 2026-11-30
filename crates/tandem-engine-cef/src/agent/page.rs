@@ -17,6 +17,7 @@ use url::Url;
 use super::navigation::{self, Started};
 use super::requests;
 use super::snapshot::Entry;
+use super::snapshot::baseline::Baseline;
 use super::snapshot::refs::Refs;
 use super::update::Kept;
 use crate::embed::devtools::{DevTools, Event};
@@ -89,8 +90,8 @@ pub struct AgentPage {
     pub(super) prepared: HashSet<String>,
     /// Frame numbers and what each ref pointed to.
     pub(super) refs: Refs,
-    /// The last snapshot's mode and lines, which action results diff against.
-    pub(super) baseline: Option<(SnapshotMode, Vec<String>)>,
+    /// The last snapshot's lines, which action results diff against.
+    pub(super) baseline: Option<Baseline>,
     /// Every node with a ref at the last read, so an action on one skips a read.
     pub(super) known: Vec<Entry>,
     /// The main frame's tree from the last read, for reading only what changed.
@@ -161,10 +162,13 @@ impl AgentPage {
         Ok(devtools)
     }
 
-    /// Loads `url` and waits for its document's `load`.
+    /// Loads `url`, waits for its document's `load`, then for the page to settle, as
+    /// an app that fetches or draws its content after `load` does.
     async fn navigate(&mut self, url: Url) -> Result<ActionResult, EngineError> {
         // A new document, maybe in a new process, numbers its nodes afresh.
         self.known.clear();
+        let mut watch = self.watch().await?;
+        watch.after_load();
         let devtools = self.page_events().await?;
         // Subscribe first: the load can fire before the reply is read.
         let mut events = devtools.events()?;
@@ -185,6 +189,7 @@ impl AgentPage {
                     navigation::is_load(method, params, &frame, &loader)
                 })
                 .await?;
+                self.settled(watch).await?;
             }
         }
         self.result().await

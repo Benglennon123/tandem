@@ -8,6 +8,11 @@
 //! The driver feeds events in as they arrive: network requests from the `Network`
 //! domain, layout and DOM changes, and main frame loads. Between events it asks
 //! [`Settle::poll`], which says how long it may wait for the next one.
+//!
+//! Some pages change late, after a timer or a debounce: a feed that loads more at
+//! the end of a scroll, or a page that says it is loading. When that is likely, the
+//! driver calls [`Settle::expect_change`] once, and the settle waits up to [`LATE`]
+//! for a first change before it counts the page as settled.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -21,11 +26,35 @@ use serde_json::Value;
 /// How long nothing may change before the page counts as settled.
 pub(crate) const QUIET: Duration = Duration::from_millis(150);
 
+/// The quiet window after a document's `load`. Requests the page started while it
+/// loaded are already counted, and a page that says it is loading waits for a late
+/// change, so a short window is enough.
+pub(crate) const LOAD_QUIET: Duration = Duration::from_millis(50);
+
 /// The longest a settle waits, however busy the page is.
 pub(crate) const CAP: Duration = Duration::from_millis(2_000);
 
 /// The longest a settle waits while a frame is loading, as after a click on a link.
 pub(crate) const LOAD_CAP: Duration = Duration::from_millis(10_000);
+
+/// How long a settle that expects a late change waits for it.
+pub(crate) const LATE: Duration = Duration::from_millis(1_000);
+
+/// Runs in the page and says whether it shows that it is still loading: a busy region,
+/// a progress bar, or a short visible text that starts with "Loading", as an SPA shell
+/// or a feed's last line does. It reads at most 2,000 text nodes.
+pub(crate) const LOADING_FN: &str = r#"(() => {
+  const seen = (el) => !!el && el.getClientRects().length > 0;
+  const busy = document.querySelector('[aria-busy="true"], [role="progressbar"], progress');
+  if (seen(busy)) return true;
+  if (!document.body) return false;
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n, i = 0; (n = walk.nextNode()) && i < 2000; i++) {
+    const t = n.data.trim();
+    if (t.length <= 40 && /^loading\b/i.test(t) && seen(n.parentElement)) return true;
+  }
+  return false;
+})()"#;
 
 /// A request in flight this long no longer holds the settle up.
 pub(crate) const STALE_REQUEST: Duration = Duration::from_millis(800);
@@ -49,6 +78,9 @@ pub(crate) struct Settle {
     loading: HashSet<String>,
     requests: HashMap<String, Instant>,
     layout: Option<(u64, u64)>,
+    /// From when a late change is expected, and until when.
+    expect: Option<(Instant, Instant)>,
+    quiet: Duration,
 }
 
 impl Settle {
@@ -60,7 +92,33 @@ impl Settle {
             loading: HashSet::new(),
             requests: HashMap::new(),
             layout: None,
+            expect: None,
+            quiet: QUIET,
         }
+    }
+
+    /// Uses [`LOAD_QUIET`], for a settle after a document's `load`.
+    pub(crate) fn after_load(&mut self) {
+        self.quiet = LOAD_QUIET;
+    }
+
+    /// Expects a change from `now`, as on a page that loads more late. Until one comes
+    /// the page has not settled, for [`LATE`] at most. Once it comes, the settle goes
+    /// on as usual, with its cap counted afresh from `now`.
+    pub(crate) fn expect_change(&mut self, now: Instant) {
+        self.expect = Some((now, now + LATE));
+    }
+
+    /// Whether a late change was expected already, so it is expected only once.
+    pub(crate) fn expected(&self) -> bool {
+        self.expect.is_some()
+    }
+
+    /// Starts the wait at `now`, once the action's input is sent: the quiet window and
+    /// the cap count from here. Requests and loads seen since the watch began stay.
+    pub(crate) fn restart(&mut self, now: Instant) {
+        self.started = now;
+        self.last_change = now;
     }
 
     /// A request started. Its ID is the DevTools `requestId`.
@@ -118,7 +176,18 @@ impl Settle {
     }
     /// Whether the page has settled at `now`.
     pub(crate) fn poll(&self, now: Instant) -> Poll {
-        let elapsed = now.saturating_duration_since(self.started);
+        let mut started = self.started;
+        if let Some((from, until)) = self.expect {
+            if self.last_change <= from && self.requests.is_empty() {
+                // Nothing came yet. The page as it is counts as settled once it is late.
+                return match until.checked_duration_since(now) {
+                    Some(left) if !left.is_zero() => Poll::Wait(left),
+                    _ => Poll::Settled,
+                };
+            }
+            started = from;
+        }
+        let elapsed = now.saturating_duration_since(started);
         let cap = if self.loading.is_empty() {
             CAP
         } else {
@@ -139,7 +208,7 @@ impl Settle {
         if let Some(until) = busy_until {
             return Poll::Wait((until - now).min(cap_left));
         }
-        let quiet_at = self.last_change + QUIET;
+        let quiet_at = self.last_change + self.quiet;
         if now >= quiet_at {
             return Poll::Settled;
         }
@@ -262,6 +331,45 @@ mod tests {
         assert_eq!(s.poll(t0 + ms(200)), Poll::Wait(ms(110)));
         s.layout((4, 100), t0 + ms(300));
         assert_eq!(s.poll(t0 + ms(310)), Poll::Settled);
+    }
+
+    #[test]
+    fn an_expected_change_holds_the_settle_until_it_comes() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        assert_eq!(s.poll(t0 + QUIET), Poll::Settled);
+        assert!(!s.expected());
+        s.expect_change(t0 + QUIET);
+        assert!(s.expected());
+        assert_eq!(s.poll(t0 + ms(400)), Poll::Wait(ms(750)));
+        s.changed(t0 + ms(650));
+        assert_eq!(s.poll(t0 + ms(700)), Poll::Wait(ms(100)));
+        assert_eq!(s.poll(t0 + ms(800)), Poll::Settled);
+    }
+
+    #[test]
+    fn an_expected_change_that_never_comes_ends_late_not_capped() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.expect_change(t0 + ms(1_900));
+        assert_eq!(s.poll(t0 + ms(2_100)), Poll::Wait(ms(800)));
+        assert_eq!(s.poll(t0 + ms(2_900)), Poll::Settled);
+        let mut fetch = Settle::new(t0);
+        fetch.expect_change(t0);
+        fetch.request_started("1", t0);
+        assert!(
+            matches!(fetch.poll(t0 + ms(500)), Poll::Wait(_)),
+            "a fetch counts"
+        );
+    }
+
+    #[test]
+    fn after_a_load_the_quiet_window_is_short() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.after_load();
+        assert_eq!(s.poll(t0 + ms(20)), Poll::Wait(ms(30)));
+        assert_eq!(s.poll(t0 + LOAD_QUIET), Poll::Settled);
     }
 
     #[test]
