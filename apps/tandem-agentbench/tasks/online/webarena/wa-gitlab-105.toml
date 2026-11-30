@@ -1,0 +1,12 @@
+id = "wa-gitlab-105"
+tags = ["online", "webarena", "gitlab", "navigate", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Navigate to the page showing the list of not yet closed issues in the OpenAPITools/openapi-generator repository that have labels related to OpenAPI Generator CLI
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: GET http://localhost:8023/OpenAPITools/openapi-generator/-/issues.*$; then POST http://localhost:8023/api/graphql. The tool results must show the change or the page."""

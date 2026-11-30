@@ -1,0 +1,17 @@
+id = "wa-reddit-66"
+tags = ["online", "webarena", "reddit", "retrieve", "verified-hard"]
+start = "http://localhost:9999"
+goal = """Among the top 10 hottest posts in the "Books" forum, get the post titles from those that recommend exactly one book.
+
+If the site asks you to sign in, use `MarvelsGrantMan136` and the password `test1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["I just finished reading The Hobbit to my 6 year old daughter, and she loved it!"]
+
+[[check]]
+kind = "answer"
+expect = ["Apple Books has a free audiobook of A Christmas Carol narrated by LeVar Burton!"]
+

@@ -1,0 +1,12 @@
+id = "wa-shopping-admin-157"
+tags = ["online", "webarena", "shopping-admin", "navigate", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """View the details of all customers
+
+If the site asks you to sign in, use `admin` and the password `admin1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: GET http://localhost:7780/admin/customer/index/. The tool results must show the change or the page."""

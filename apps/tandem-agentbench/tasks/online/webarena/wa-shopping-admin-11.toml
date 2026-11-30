@@ -1,0 +1,14 @@
+id = "wa-shopping-admin-11"
+tags = ["online", "webarena", "shopping-admin", "retrieve", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Get the total number of reviews that our store received so far that mention term "disappointed"
+
+If the site asks you to sign in, use `admin` and the password `admin1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["6"]
+mode = "number"
+

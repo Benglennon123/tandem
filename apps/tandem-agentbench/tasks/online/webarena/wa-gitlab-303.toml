@@ -1,0 +1,14 @@
+id = "wa-gitlab-303"
+tags = ["online", "webarena", "gitlab", "retrieve", "verified-hard"]
+start = "http://localhost:8023/a11yproject/a11yproject.com"
+goal = """How many commits did Kilian make during 2023 in the current repository?
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["1"]
+mode = "number"
+

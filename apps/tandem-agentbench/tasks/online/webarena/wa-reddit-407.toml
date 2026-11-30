@@ -1,0 +1,12 @@
+id = "wa-reddit-407"
+tags = ["online", "webarena", "reddit", "mutate", "verified-hard"]
+start = "http://localhost:9999"
+goal = """Upvote the newest post in the deep learning forum
+
+If the site asks you to sign in, use `MarvelsGrantMan136` and the password `test1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:9999/sv/125036.json, with form or JSON data {"choice": "1"}. The tool results must show the change or the page."""
