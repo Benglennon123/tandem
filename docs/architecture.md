@@ -111,14 +111,11 @@ Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or
 
 `tandem.evaluate(tab, fn, ...args)` runs a function, or a string expression, in the tab's main frame, through `Runtime.evaluate` in the page's own world (`agent/evaluate.rs` in the engine). It returns JSON, at most 256 KB, within 10 s. It fails while a dialog is open. Recipes cannot use it: a replay refuses it, and a run that used it cannot be saved.
 
-**To do: guard rails.** It has none yet, and needs them before release. It works on every tab an agent holds, the human's taken tabs included, and agent tabs share the human's logins. A script, or a prompt injection that writes one, can read tokens and readable cookies and send them out. Checking the script's text for `fetch` or `document.cookie` is not a guard, since it is easy to get around. The plan:
+The human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
 
-- Ask the human per site the first time, as for camera or location: allow once, always or never, kept in settings.
-- Refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them.
-- Keep the script's source in the action log, which now records only `evaluate`.
-- Show in the tab, as agent activity, that a script ran.
+### Approvals
 
-Write an ADR with the guard rails. Until then, this section is the record.
+An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the shell draws a card over the page (`apps/tandem-shell/src/approvals.rs`). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=off` turns it off for test runs. See [ADR 0037](adr/0037-agents-ask-before-what-cannot-be-undone.md).
 
 The app always has the tool. `cargo test --workspace` builds `tandem-mcp` without V8, so it tests the API mapping in `code/api.rs` but not `execute` itself, and the server offers only `screenshot`. `just check-v8` runs the rest: `cargo test -p tandem-mcp --features code-mode`.
 

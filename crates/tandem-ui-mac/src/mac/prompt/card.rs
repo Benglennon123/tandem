@@ -7,7 +7,9 @@ use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use super::super::style::{center_text, color, font, label, text_width};
 use super::super::views::{Fill, Surface};
-use super::{Button, CONTROL_HEIGHT, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec, PromptView};
+use super::{
+    Button, CONTROL_HEIGHT, Choice, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec, PromptView,
+};
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
 /// A label that wraps onto as many lines as it needs, up to `max_height`.
@@ -155,11 +157,17 @@ pub(super) fn build_card(
         ..text::BODY
     };
     let mut right = width - pad;
-    let choices = std::iter::once((spec.accept.as_str(), true))
-        .chain(spec.decline.as_deref().map(|d| (d, false)));
-    for (title, accept) in choices {
+    // From the right: accept, then the quieter accept, then decline.
+    let choices = std::iter::once((spec.accept.as_str(), Choice::Accept))
+        .chain(spec.also.as_deref().map(|a| (a, Choice::Also)))
+        .chain(spec.decline.as_deref().map(|d| (d, Choice::Decline)));
+    for (title, choice) in choices {
         // Your answer is your action, so the buttons are ink, never the accent.
-        let tint = if accept { Color::Sheet } else { Color::Ink };
+        let tint = if choice.accepted() {
+            Color::Sheet
+        } else {
+            Color::Ink
+        };
         let name = label(mtm, title, button_style, Face::Ui, tint);
         let w = (text_width(&name) + 2.0 * space::S16).max(MIN_BUTTON);
         right -= w;
@@ -181,7 +189,7 @@ pub(super) fn build_card(
         card.addSubview(&button);
         view.ivars().buttons.borrow_mut().push(Button {
             view: button,
-            accept,
+            choice,
         });
         right -= space::S8;
     }

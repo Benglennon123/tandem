@@ -206,6 +206,7 @@ fn main() -> anyhow::Result<()> {
             fields: Vec::new(),
             accept: copy.accept.to_owned(),
             decline: copy.decline.map(str::to_owned),
+            also: None,
             modal: false,
             takes_focus: false,
         };

@@ -65,9 +65,14 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
         let broker = Broker::new()
             .with_backend(Arc::new(crate::agent_tabs::AgentTabs))
             .with_uploads(upload_policy())
+            .with_approvals(approvals_on())
+            .with_site_permissions(crate::prompts::store())
             .with_control_hook(Arc::new(|tab, control| {
                 // The chrome shows what the broker enforces, whoever changed it.
-                post_to_ui(move || crate::chrome::set_control(tab, control));
+                post_to_ui(move || {
+                    crate::approvals::control_changed(tab, &control);
+                    crate::chrome::set_control(tab, control);
+                });
             }))
             .with_trail_hook(Arc::new(|tab, step| {
                 // Each step lands in the tab's trail, for the human to read back.
@@ -80,6 +85,16 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .await
             .context("mcp server")
     })
+}
+
+/// Approvals are on unless `TANDEM_APPROVALS=off`, which test runs on fixture sites
+/// set with a temp profile. See ADR 0037.
+fn approvals_on() -> bool {
+    let off = std::env::var("TANDEM_APPROVALS").is_ok_and(|v| v == "off");
+    if off {
+        tracing::warn!("approvals are off. agents act without asking");
+    }
+    !off
 }
 
 /// Recipes, when `TANDEM_RECIPES` turns them on, kept in the profile. See

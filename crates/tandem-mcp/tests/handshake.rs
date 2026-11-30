@@ -90,7 +90,8 @@ async fn connect() -> (
     BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>,
     tokio::io::WriteHalf<tokio::io::DuplexStream>,
 ) {
-    let (broker, _) = support::broker(support::sign_in());
+    // These tests are of the plumbing. Approvals have their own in `code_api`.
+    let (broker, _) = support::with_approvals(support::sign_in(), false);
     let (client, server_io) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
         let running = TandemServer::new(broker).serve(server_io).await.unwrap();

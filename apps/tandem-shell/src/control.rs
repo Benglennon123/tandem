@@ -5,25 +5,53 @@
 //! window opens, so the reporter holds it in a slot that fills once it exists.
 //!
 //! Agent tabs in the chrome use the broker's tab IDs. A tab the broker does not know
-//! is logged and skipped.
+//! is logged and skipped. The human's answers to approval cards go the same way.
 
 use std::sync::{Arc, OnceLock};
 
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::{Control, TabId};
+use tandem_core::{Answer, Control, TabId};
 
 /// Shared handle the chrome uses to report takeover and hand back. Cheap to clone.
 #[derive(Clone, Default)]
 pub(crate) struct ControlReporter {
     broker: Arc<OnceLock<Arc<Broker>>>,
+    /// The broker's runtime, where an allowed action runs.
+    runtime: Arc<OnceLock<tokio::runtime::Handle>>,
 }
 
 impl ControlReporter {
-    /// Connects the reporter to the broker once it is running.
+    /// Connects the reporter to the broker once it is running. Call on the broker's
+    /// runtime.
     pub(crate) fn attach(&self, broker: Arc<Broker>) {
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let _ = self.runtime.set(handle);
+        }
         if self.broker.set(broker).is_err() {
             tracing::warn!("control reporter already has a broker");
         }
+    }
+
+    /// The name of the agent that holds `tab`, for the approval card.
+    pub(crate) fn agent_name(&self, tab: TabId) -> Option<String> {
+        let broker = self.broker.get()?;
+        let owner = broker.all_tabs().into_iter().find(|t| t.id == tab)?.owner;
+        Some(broker.agent_name(owner))
+    }
+
+    /// Passes the human's answer on an approval card to the broker. An allowed
+    /// action runs on the broker's runtime, never on the main thread.
+    pub(crate) fn answer(&self, tab: TabId, answer: Answer) {
+        let (Some(broker), Some(runtime)) = (self.broker.get(), self.runtime.get()) else {
+            tracing::warn!(%tab, "broker not running. approval not passed on");
+            return;
+        };
+        let broker = Arc::clone(broker);
+        runtime.spawn(async move {
+            if let Err(error) = broker.answer(tab, answer).await {
+                tracing::warn!(%tab, %error, "broker refused the approval answer");
+            }
+        });
     }
 
     /// Tells the broker who now controls `tab`. Agent calls return `Paused` until the
@@ -46,8 +74,8 @@ impl ControlReporter {
         let result = match control {
             Control::Human => broker.human_takeover(tab),
             Control::Agent => broker.hand_back(tab),
-            // Only the agent asks for the human. The chrome never sets this.
-            Control::AwaitingHuman { .. } => return,
+            // Only the agent or the broker sets these. The chrome never does.
+            Control::AwaitingHuman { .. } | Control::AwaitingApproval { .. } => return,
         };
         match result {
             Ok(()) => {
