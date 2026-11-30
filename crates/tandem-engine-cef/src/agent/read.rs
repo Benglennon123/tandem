@@ -213,19 +213,22 @@ impl AgentPage {
         })
     }
 
-    /// What changed since the last snapshot or action, if the agent took a snapshot.
-    pub(super) async fn changes(&mut self) -> Result<Option<Snapshot>, EngineError> {
+    /// What changed since the last snapshot or action, if the agent took a snapshot,
+    /// and whether the page reads the same, refs aside.
+    pub(super) async fn changes(&mut self) -> Result<Option<(Snapshot, bool)>, EngineError> {
         let Some((mode, old)) = self.baseline.take() else {
             return Ok(None);
         };
         let read = self.read_changed().await?;
         let new = read.lines(mode);
-        let text = diff::diff(&old, &new).unwrap_or_else(|| "nothing changed\n".to_owned());
+        let text = diff::diff(&old, &new).unwrap_or_else(|| diff::NOTHING.to_owned());
+        let same = diff::reads_same(&old, &new);
         self.baseline = Some((mode, new));
-        Ok(Some(Snapshot {
+        let changes = Snapshot {
             text,
             ..Snapshot::default()
-        }))
+        };
+        Ok(Some((changes, same)))
     }
 
     /// The ref of what covers a target and the controls inside it, for an
