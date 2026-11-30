@@ -5,7 +5,7 @@
 //! a header that says where. When nothing is shared, as after loading a new page, only
 //! the new lines show.
 //!
-//! Lines are matched without their refs. A list drawn again with new nodes reads the
+//! Lines are matched without their refs or focus. A list drawn again with new nodes reads the
 //! same, so it shows as one note, not as every row removed and added. An action moves
 //! a gone ref to the one node with its role and name.
 
@@ -113,9 +113,14 @@ pub(crate) fn diff(old: &[String], new: &[String]) -> Option<String> {
     Some(text)
 }
 
-/// A line without its ref, for matching.
+/// A line without its ref or focus, for matching. Focus moving onto the node an
+/// action touched says nothing new.
 fn keys(lines: &[String]) -> Vec<String> {
-    lines.iter().map(|l| without_ref(l)).collect()
+    lines.iter().map(|l| unfocused(&without_ref(l))).collect()
+}
+
+fn unfocused(line: &str) -> String {
+    line.replacen(" [focused]", "", 1)
 }
 
 fn without_ref(line: &str) -> String {
@@ -135,7 +140,11 @@ fn moved_refs(
     a: std::ops::Range<usize>,
     b: std::ops::Range<usize>,
 ) -> usize {
-    old[a].iter().zip(&new[b]).filter(|(x, y)| x != y).count()
+    old[a]
+        .iter()
+        .zip(&new[b])
+        .filter(|(x, y)| unfocused(x) != unfocused(y))
+        .count()
 }
 
 /// The same count for the lines between the changed spots of the middle.
@@ -308,12 +317,25 @@ mod tests {
         old.extend((0..40).map(|i| format!("  - row \"{i}\"")));
         old.push("  - … 261 more items".to_owned());
         let mut new = old.clone();
-        new[0] = "- grid \"Sheet\" [focused] [ref=e1]:".to_owned();
+        new[0] = "- grid \"Sheet\" [disabled] [ref=e1]:".to_owned();
         new[41] = "  - … 260 more rows".to_owned();
         assert_eq!(
             diff(&old, &new).unwrap(),
-            "changed at line 1 of 42:\nremoved:\n- grid \"Sheet\" [ref=e1]:\nadded:\n- grid \"Sheet\" [focused] [ref=e1]:\n\
+            "changed at line 1 of 42:\nremoved:\n- grid \"Sheet\" [ref=e1]:\nadded:\n- grid \"Sheet\" [disabled] [ref=e1]:\n\
              changed at line 42 of 42:\nremoved:\n  - … 261 more items\nadded:\n  - … 260 more rows\n"
         );
+    }
+
+    #[test]
+    fn focus_alone_is_no_change() {
+        let old = lines(&[
+            "- link \"Download CSV\" [ref=e27]",
+            "- button \"Save\" [ref=e28]",
+        ]);
+        let new = lines(&[
+            "- link \"Download CSV\" [focused] [ref=e27]",
+            "- button \"Save\" [ref=e28]",
+        ]);
+        assert_eq!(diff(&old, &new), None);
     }
 }

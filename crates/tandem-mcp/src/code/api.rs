@@ -7,6 +7,8 @@ use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tandem_broker::Broker;
+
+use super::fields;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
     Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
@@ -182,6 +184,34 @@ pub async fn locate(
     Err(format!("{op}: {message}"))
 }
 
+/// `fillForm(tab, fields)`: `api.js` sends the object's entries in order. Labels are
+/// found in the tab's interactive outline. Labels not there come back in `missing`.
+async fn fill(broker: &Broker, agent: AgentId, args: &[Value]) -> Result<Value, String> {
+    let op = "fillForm";
+    let tab = arg::<TabId>(op, args, 0, "tab")?;
+    let pairs = arg::<Vec<(String, Value)>>(op, args, 1, "fields")
+        .map_err(|_| format!("{op}: pass {{ label or ref: value }}"))?;
+    let nodes = if pairs.iter().all(|(key, _)| fields::is_ref(key)) {
+        Vec::new()
+    } else {
+        let options = SnapshotOptions::default();
+        let snapshot = broker.snapshot(agent, tab, options).await;
+        snapshot.map_err(|e| format!("{op}: {e}"))?.nodes
+    };
+    let plan = fields::resolve(&nodes, &pairs).map_err(|e| format!("{op}: {e}"))?;
+    let mut result = if plan.fields.is_empty() {
+        json!({ "note": "no field here has these labels" })
+    } else {
+        let fill = action(op, "fill", json!({ "fields": plan.fields }), args, 2)?;
+        let done = broker.act(agent, tab, fill).await;
+        json!(done.map_err(|e| format!("{op}: {e}"))?)
+    };
+    if !plan.missing.is_empty() {
+        result["missing"] = json!(plan.missing);
+    }
+    Ok(result)
+}
+
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
 /// thrown `Error`.
 pub async fn dispatch(
@@ -263,10 +293,7 @@ pub async fn dispatch(
             let key = arg::<String>(op, args, 1, "key")?;
             act(action(op, "press_key", json!({ "key": key }), args, 2)?).await
         }
-        "fillForm" => {
-            let fields = args.get(1).cloned().unwrap_or(Value::Null);
-            act(action(op, "fill", json!({ "fields": fields }), args, 2)?).await
-        }
+        "fillForm" => fill(broker, agent, args).await,
         "selectOption" => {
             let values = list(args.get(2));
             let fields = json!({ "ref": node()?, "values": values });

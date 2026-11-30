@@ -26,22 +26,22 @@ done
 
 TANDEM_UPLOAD_DIRS=$FILES python3 scripts/agent-check.py "$@" \
     "$(nav "$url_form_check")" \
-    "$(js "tandem.fillForm(tab, [{ ref: L('checkbox', 'Weekly news'), value: false }, { ref: L('checkbox', 'Product releases'), value: true }, { ref: L('checkbox', 'Events'), value: true }, { ref: L('checkbox', 'Partner'), value: false }, { ref: L('radio', 'Weekly'), value: true }]); return tandem.click(tab, L('button', 'Save'));")" \
+    "$(js "tandem.fillForm(tab, { 'Weekly news': false, 'Product releases': true, Events: true, Partner: false, Weekly: true }); return tandem.click(tab, L('button', 'Save'));")" \
     "$(nav "$url_form_editable")" \
     "$(js "tandem.typeText(tab, L('textbox', 'Title'), 'Grocer'); tandem.typeText(tab, L('textbox', 'Title'), 'ies', { mode: 'append' }); tandem.typeText(tab, L('textbox', 'Body'), 'eggs, flour, butter'); return tandem.click(tab, L('button', 'Save'));")" \
     "$(nav "$url_form_combobox")" \
     "$(js "return tandem.selectOption(tab, L('combobox', 'To'), ['Portland, Maine']);")" \
     "!$(js "return tandem.selectOption(tab, L('combobox', 'Depart'), ['June']);")" \
-    "$(js "tandem.fillForm(tab, [{ ref: L('combobox', 'Depart'), value: 'March' }]); return tandem.click(tab, L('button', 'Search'));")" \
+    "$(js "tandem.fillForm(tab, { [L('combobox', 'Depart')]: 'March' }); return tandem.click(tab, L('button', 'Search'));")" \
     "$(nav "$url_ui_slider")" \
-    "$(js "tandem.fillForm(tab, [{ ref: L('slider', 'Target'), value: 21 }]); tandem.pressKey(tab, 'ArrowRight', { ref: L('slider', 'Target') }); return tandem.click(tab, L('button', 'Set'));")" \
+    "$(js "tandem.fillForm(tab, { Target: 21 }); tandem.pressKey(tab, 'ArrowRight', { ref: L('slider', 'Target') }); return tandem.click(tab, L('button', 'Set'));")" \
     "$(nav "$B/r/forms-check/flow/reports/")" \
     "$(js "return tandem.click(tab, L('link', 'Download CSV'));")" \
     "$(nav "$url_form_upload")" \
     "!$(js "return tandem.uploadFile(tab, L('button', 'CV'), ['/etc/hosts']);")" \
     "!$(js "return tandem.uploadFile(tab, L('textbox', 'Full name'), ['$FILES/cv-ada-lovelace.txt']);")" \
     "$(js "return tandem.uploadFile(tab, L('button', 'CV'), ['\$profile/agent-downloads/\$file']);")" \
-    "$(js "tandem.uploadFile(tab, L('button', 'CV'), ['$FILES/cv-ada-lovelace.txt']); tandem.fillForm(tab, [{ ref: L('textbox', 'Full name'), value: 'Ada Lovelace' }, { ref: L('textbox', 'Email'), value: 'ada@example.com' }]); return tandem.click(tab, L('button', 'Submit'));")"
+    "$(js "tandem.uploadFile(tab, L('button', 'CV'), ['$FILES/cv-ada-lovelace.txt']); tandem.fillForm(tab, { 'Full name': 'Ada Lovelace', Email: 'ada@example.com' }); return tandem.click(tab, L('button', 'Submit'));")"
 
 ok=0
 for t in $TASKS; do
