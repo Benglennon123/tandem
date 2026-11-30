@@ -44,7 +44,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tandem_core::{Action, ActionResult, AgentId, LogEntry, Snapshot, SnapshotOptions, TabId};
-use tandem_engine::{EngineBackend, OpenPage, Page};
+use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use tokio::sync::Mutex as AsyncMutex;
 
 pub use calls::ToolCall;
@@ -250,7 +250,14 @@ impl Broker {
         }
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        let mut result = page.act(action).await?;
+        let mut result = match page.act(action).await {
+            // A popup closes itself once it is done, as on a sign-in's "Allow".
+            Err(EngineError::Closed) => ActionResult {
+                note: Some(CLOSED_NOTE.to_owned()),
+                ..ActionResult::at(None, "")
+            },
+            other => other?,
+        };
         // A click may have navigated. Keep the last URL current, and name the tabs
         // and downloads the page started since the last result.
         if let Some(entry) = self.state().tabs.get_mut(&tab) {
@@ -269,6 +276,9 @@ impl Broker {
         }
     }
 }
+
+/// The note on an action whose tab closed as it ran.
+const CLOSED_NOTE: &str = "the tab closed. Go on in the tab that opened it";
 
 pub(crate) fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
     // State updates are single assignments, so a poisoned lock still holds valid data.
@@ -336,6 +346,15 @@ mod tests {
             b.authorize(bob, tab),
             Err(BrokerError::NotOwner { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_click_that_closes_its_tab_says_so() {
+        let b = broker();
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        let done = b.act(agent, tab, click("closes")).await.unwrap();
+        assert_eq!(done.note.as_deref(), Some(CLOSED_NOTE));
     }
 
     #[tokio::test]

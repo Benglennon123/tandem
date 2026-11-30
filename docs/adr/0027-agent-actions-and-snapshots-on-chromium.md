@@ -33,7 +33,7 @@ Kept: `openTab`, `listTabs` (it gains `opener`), `requestHuman` and `handBack`.
 | `snapshot` | `tab, { mode: interactive or full, ref?, query? }` |
 | `click` | `tab, ref, { button?, count?, modifiers? }` |
 | `typeText` | `tab, ref, text, { mode: replace or append, submit? }` |
-| `fillForm` | `tab, [{ ref, value }]`. What a value means depends on the field's role |
+| `fillForm` | `tab, { label or ref: value }`. What a value means depends on the field's role |
 | `selectOption` | `tab, ref, values` |
 | `hover` | `tab, ref` |
 | `drag` | `tab, from, to`. Real HTML5 drag and drop |
