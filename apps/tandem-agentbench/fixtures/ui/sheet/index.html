@@ -110,5 +110,17 @@
     else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); open(e.key); }
   });
   draw();
+  // Saved edits come back from the server, as a sheet's would after a reload.
+  var bySku = {};
+  rows.forEach(function (o) { bySku[o.sku] = o; });
+  Promise.all([bench.state('sheet.totals'), bench.state('sheet.other')]).then(function (saved) {
+    var t = saved[0] || {}, rest = saved[1] || {};
+    Object.keys(t).forEach(function (sku) { if (bySku[sku]) { bySku[sku].total = t[sku]; totals[sku] = t[sku]; } });
+    Object.keys(rest).forEach(function (k) {
+      var parts = k.split(' '), o = bySku[parts[0]];
+      if (o && parts[1] in o) { o[parts[1]] = rest[k]; other[k] = rest[k]; }
+    });
+    if (Object.keys(t).length || Object.keys(rest).length) draw();
+  });
 })();
 </script></body></html>

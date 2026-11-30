@@ -70,5 +70,14 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
     close(); draw();
   };
   draw();
+  // Saved disputes come back from the server, as an app's would after a reload.
+  bench.state('ledger.disputes').then(function (saved) {
+    if (!saved || typeof saved !== 'object') return;
+    Object.keys(saved).forEach(function (id) {
+      var inv = data.filter(function (i) { return i.id === id; })[0];
+      if (inv) { inv.status = 'Disputed'; disputes[id] = saved[id]; }
+    });
+    draw();
+  });
 })();
 </script></body></html>
