@@ -1,0 +1,23 @@
+# Result bytes per size script, from `just bench-size --update`. The check fails
+# when a result grows past its budget by more than 2% (at least 16 bytes).
+# Lower a budget when a change makes a result smaller. Raise one only when the
+# growth is meant. See bench/docs/methodology.md.
+
+chore-bulk-pages = 2176
+chore-bulk-save = 791
+chore-bulk-snapshot = 4031
+form-combobox-snapshot = 450
+read-reference-changelog = 741
+read-reference-find = 1062
+read-reference-snapshot = 2434
+read-thread-load = 8078
+spa-triage-read = 977
+spa-virtual-find = 6850
+spa-virtual-snapshot = 2146
+ui-frames-cases = 182
+ui-nested-menu-csv = 244
+ui-nested-menu-snapshot = 296
+ui-random-ids-decide = 727
+ui-random-ids-snapshot = 1260
+ui-sheet-edit = 34
+ui-sheet-snapshot = 3817

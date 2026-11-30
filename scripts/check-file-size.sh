@@ -14,6 +14,6 @@ while IFS= read -r file; do
         echo "$file: $lines lines of non-test code, limit is $MAX. Split it by responsibility." >&2
         status=1
     fi
-done < <(find crates apps -name '*.rs' -not -path '*/target/*')
+done < <(find crates apps bench -name '*.rs' -not -path '*/target/*')
 
 exit "$status"
