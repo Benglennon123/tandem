@@ -1,6 +1,6 @@
 //! Launching the tandem app in the background for one task run, and quitting it.
 //!
-//! Follows `scripts/launch-test.sh`: Launch Services without activating (`open -g`),
+//! Follows `scripts/dev/launch-test.sh`: Launch Services without activating (`open -g`),
 //! `TANDEM_LAUNCH_BACKGROUND=1`, and a temp profile, socket and CEF cache passed by
 //! `--env`, so a run never touches the human's tandem or takes focus. The app quits
 //! with SIGTERM. Its window still shows while it runs, so runs stay serial and short.

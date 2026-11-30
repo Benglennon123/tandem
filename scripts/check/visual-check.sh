@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Checks what tandem draws, with nobody at the Mac.
 #
-#   scripts/visual-check.sh [--app PATH] [--out DIR] [--steps a,b,c]
+#   scripts/check/visual-check.sh [--app PATH] [--out DIR] [--steps a,b,c]
 #
 # Launches the app bundle once per welcome step, in the background, on a fresh
 # temp profile, with TANDEM_PROBE_DIR set. The app writes its windows as PNGs and
 # its windows and views as probe.json (crates/tandem-ui-mac/src/mac/probe.rs).
-# scripts/visual-rules.py then checks them. Exits 1 if a rule failed.
+# scripts/check/visual-rules.py then checks them. Exits 1 if a rule failed.
 # The PNGs stay in --out for a person or a model to look at. See docs/visual-checks.md.
 set -euo pipefail
 

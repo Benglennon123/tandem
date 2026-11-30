@@ -2,15 +2,15 @@
 # Checks the keyboard and form tools in a background app, against the fixtures.
 #
 #   just agentbench-serve &   # in another shell, or in the background
-#   scripts/forms-check.sh [--app PATH]
+#   scripts/check/forms-check.sh [--app PATH]
 #
 # Fills preferences, a note, a custom combobox, an ARIA slider and a job form with
 # fillForm, typeText, selectOption, pressKey and uploadFile, in execute calls through
-# scripts/agent-check.py (open -g, TANDEM_LAUNCH_BACKGROUND=1, temp profile, SIGTERM).
+# scripts/check/agent-check.py (open -g, TANDEM_LAUNCH_BACKGROUND=1, temp profile, SIGTERM).
 # It uploads a file it just downloaded, and checks refused uploads fail. Then it asks
 # the fixture server whether each task's form arrived as expected.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 B=${TANDEM_BENCH_URL:-http://127.0.0.1:8740}
 FILES=$PWD/bench/files
@@ -24,7 +24,7 @@ for t in $TASKS; do
     eval "url_${t//-/_}=\$(start $t)"
 done
 
-TANDEM_UPLOAD_DIRS=$FILES python3 scripts/agent-check.py "$@" \
+TANDEM_UPLOAD_DIRS=$FILES python3 scripts/check/agent-check.py "$@" \
     "$(nav "$url_form_check")" \
     "$(js "tandem.fillForm(tab, { 'Weekly news': false, 'Product releases': true, Events: true, Partner: false, Weekly: true }); return tandem.click(tab, L('button', 'Save'));")" \
     "$(nav "$url_form_editable")" \

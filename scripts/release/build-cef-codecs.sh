@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds CEF from source with proprietary codecs (H.264, AAC), for tandem's visible tabs.
 #
-#   scripts/build-cef-codecs.sh [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
+#   scripts/release/build-cef-codecs.sh [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
 #
 # The official CEF download has no proprietary codecs, so Twitch, X, Vimeo and plain
 # .mp4 files fail. This builds the same CEF release that cef-rs pins, with

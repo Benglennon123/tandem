@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the probe files scripts/visual-check.sh collected.
+"""Checks the probe files scripts/check/visual-check.sh collected.
 
-    scripts/visual-rules.py DIR
+    scripts/check/visual-rules.py DIR
 
 DIR holds one folder per run, each with probe.json and window PNGs. Prints each
 problem and a summary to stdout, writes DIR/report.md, and exits 1 on a problem.

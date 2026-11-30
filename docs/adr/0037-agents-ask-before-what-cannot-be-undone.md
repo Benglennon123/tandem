@@ -23,7 +23,7 @@ Agent tabs share the human's logins, and agents can take the human's own tabs. S
 - Once allowed, the broker runs the held action itself, so the agent cannot swap in another. "Allow on this site" lets that agent's commits on the site through until it disconnects. A payment is only ever allowed once.
 - `evaluate` asks once per site: Allow once, Always allow or Don't allow. Always and never are kept in the profile's `permissions.json` as `agent_scripts`.
 - Taking over the tab drops what was held. The agent's next result, and `listTabs` as `note`, say what the human chose.
-- `TANDEM_APPROVALS=off` turns all of this off, for test runs on fixture sites with a temp profile. agentbench and `scripts/agent-check.py` set it. The app logs a warning when it is off.
+- `TANDEM_APPROVALS=off` turns all of this off, for test runs on fixture sites with a temp profile. agentbench and `scripts/check/agent-check.py` set it. The app logs a warning when it is off.
 
 ## Consequences
 
