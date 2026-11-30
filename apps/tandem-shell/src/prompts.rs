@@ -7,13 +7,13 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use objc2::MainThreadMarker;
 use tandem_core::SitePermission;
 use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
 use tandem_session::SitePermissions;
-use tandem_ui_mac::mac::{PromptField, PromptSpec, TabPrompt};
+use tandem_ui_mac::mac::{Choice, PromptField, PromptSpec, TabPrompt};
 
 use crate::notifications;
 
@@ -22,14 +22,23 @@ thread_local! {
     static OPEN: RefCell<HashMap<PromptId, (i32, TabPrompt)>> = RefCell::new(HashMap::new());
 }
 
+/// The profile's site permissions, opened once and shared by page prompts and the
+/// broker's approvals.
+pub(crate) fn store() -> Arc<SitePermissions> {
+    static STORE: OnceLock<Arc<SitePermissions>> = OnceLock::new();
+    Arc::clone(STORE.get_or_init(|| {
+        let profile = tandem_core::paths::default_profile_dir();
+        let store = SitePermissions::open(&profile).unwrap_or_else(|error| {
+            tracing::warn!(%error, profile = %profile.display(), "site permissions will not persist");
+            SitePermissions::new()
+        });
+        Arc::new(store)
+    }))
+}
+
 /// Installs the host. Call on the main thread from CEF's ready hook, before any tab.
 pub(crate) fn install() {
-    let profile = tandem_core::paths::default_profile_dir();
-    let store = SitePermissions::open(&profile).unwrap_or_else(|error| {
-        tracing::warn!(%error, profile = %profile.display(), "site permissions will not persist");
-        SitePermissions::new()
-    });
-    prompts::install(Rc::new(Host), Arc::new(store));
+    prompts::install(Rc::new(Host), store());
 }
 
 /// Gives keyboard focus to the open prompt of a browser, if it has one.
@@ -78,10 +87,12 @@ impl PromptHost for Host {
                 .collect(),
             accept: copy.accept,
             decline: copy.decline,
+            also: None,
             modal: kind.blocks_page(),
             takes_focus: true,
         };
-        let on_answer = Box::new(move |accepted: bool, fields: Vec<String>| {
+        let on_answer = Box::new(move |choice: Choice, fields: Vec<String>| {
+            let accepted = choice.accepted();
             let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
             drop(closed);
             if accepted && asks_notifications {

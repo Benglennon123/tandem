@@ -50,7 +50,7 @@ pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
-pub use self::prompt::{OnAnswer, PromptField, PromptSpec, TabPrompt};
+pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
 pub use self::settings::SettingsUi;
 pub use self::updater::{
