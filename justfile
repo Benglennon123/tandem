@@ -70,11 +70,11 @@ agentbench-tasks: seed
     cargo run -q -p tandem-agentbench -- tasks
 
 # Run agent benchmark tasks through harnesses. Build the app first with `just bundle-shell`.
-# Pass --harness tandem|playwright|chrome-devtools|browser-use, --task ID, --tag TAG, --runs N, --model ID. See docs/benchmarks.md.
+# Pass --harness tandem|playwright|chrome-devtools|browser-use, --task ID, --tag TAG, --runs N, --model ID. See bench/docs/methodology.md.
 agentbench *ARGS: seed
     cargo run -q -p tandem-agentbench -- run {{ARGS}}
 
-# Print an agentbench results file as the Markdown summary kept in docs/baselines/.
+# Print an agentbench results file as the Markdown summary kept in bench/baselines/.
 agentbench-report FILE:
     cargo run -q -p tandem-agentbench -- report {{FILE}}
 
@@ -196,44 +196,44 @@ shell URL="": seed
     echo "opened ${TANDEM_APP_NAME:-tandem-shell}. Log: $log" >&2
 
 # Tier 1 of the quick benchmark: what tandem's tools return, in bytes, with no model.
-# Builds the bundle, runs the scripts in apps/tandem-agentbench/size/ on a background
+# Builds the bundle, runs the scripts in bench/size/ on a background
 # app and checks them against its budgets.toml. Pass --update to set the budgets.
-# Run it after every change to agent tools. See docs/benchmarks.md.
+# Run it after every change to agent tools. See bench/docs/methodology.md.
 bench-size *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- size {{ARGS}}
 
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
-# the kept browser-use reference and tandem's last accepted run in docs/baselines/gap/.
+# the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.
 # A few minutes and well under $1. Pass --accept to keep this run as the accepted one,
 # --reference to re-measure browser-use after its pinned version changes, or
-# --from FILE to report on a results file without the model. See docs/benchmarks.md.
+# --from FILE to report on a results file without the model. See bench/docs/methodology.md.
 bench-gap *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- gap {{ARGS}}
 
 # The hard tier: the six `hard` tasks, with large pages and long jobs, one Sonnet run each
 # on tandem and browser-use. 12 model runs, a few dollars. Run it when a change may alter
-# how agents cope with big pages or many steps. See docs/benchmarks.md.
+# how agents cope with big pages or many steps. See bench/docs/methodology.md.
 bench-hard *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- run --tag hard --runs 1 --harness tandem --harness browser-use {{ARGS}}
 
 # Public benchmarks on the live web, scored by a judge model. BENCH is webvoyager (22
-# tasks) or mind2web (40, after scripts/import-online-tasks.py mind2web). One Sonnet run
+# tasks) or mind2web (40, after bench/scripts/import-online-tasks.py mind2web). One Sonnet run
 # each on tandem and browser-use, plus a judge call per run: tens of dollars for both.
-# Only when the human asks. See docs/benchmarks.md.
+# Only when the human asks. See bench/docs/methodology.md.
 bench-online BENCH *ARGS: seed
     scripts/bundle-shell-macos.sh
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}
 
 # The WebArena-Verified subset (29 tasks) on its sites in Docker, after
-# scripts/webarena.sh pull and start. One Sonnet run each on tandem, then browser-use,
+# bench/scripts/webarena.sh pull and start. One Sonnet run each on tandem, then browser-use,
 # with the sites reset before each. Two results files. Only when the human asks.
 bench-webarena *ARGS: seed
-    scripts/webarena.sh check
+    bench/scripts/webarena.sh check
     scripts/bundle-shell-macos.sh
-    scripts/webarena.sh reset
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness tandem {{ARGS}}
-    scripts/webarena.sh reset
-    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness browser-use {{ARGS}}
+    bench/scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/webarena --runs 1 --harness tandem {{ARGS}}
+    bench/scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks bench/tasks/online/webarena --runs 1 --harness browser-use {{ARGS}}

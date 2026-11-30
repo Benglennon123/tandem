@@ -93,7 +93,7 @@ Gate 1 held through the trial, plus the following.
 
 ### Agent tools
 
-The goal is the cheapest way for an agent to do real work in a browser: the lowest cost per task, in dollars, at the same pass rate, on tasks like modern work. Tokens and time follow from that. See [benchmarks](benchmarks.md).
+The goal is the cheapest way for an agent to do real work in a browser: the lowest cost per task, in dollars, at the same pass rate, on tasks like modern work. Tokens and time follow from that. See [benchmarks](../bench/docs/methodology.md).
 
 Tandem does not launch while another agent tool is cheaper. The launch bar is the lowest cost, or on par with the cheapest. On par means within 5%, at a pass rate at least as high.
 
@@ -114,8 +114,8 @@ The local suite is easy: every tool passes every task, so it shows cost but not 
 - Tasks come from real work: what trialists asked their agents to do, and the jobs agents fail at in the hard tier today.
 - Long jobs over big pages, signed-in apps, state across many steps, and pages that fight automation.
 - Fixture sites on 127.0.0.1, seeded, so results repeat. Live sites stay in the online runs.
-- Every harness runs the same tasks with the same model, as in [baselines](benchmarks.md#baselines). It is built to be fair to them, so others can trust and quote it.
-- The hard tier in `apps/tandem-agentbench` is its start.
+- Every harness runs the same tasks with the same model, as in [baselines](../bench/docs/methodology.md#baselines). It is built to be fair to them, so others can trust and quote it.
+- The hard tier in `bench/` is its start.
 
 ### Signing and passkeys
 
