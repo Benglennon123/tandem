@@ -1,4 +1,4 @@
-//! Picking an option of a custom combobox, listbox or radio group by its name.
+//! Picking an option of a custom combobox, listbox, radio group or menu by its name.
 //!
 //! The options come from `Accessibility.queryAXTree`. A name matches exactly first,
 //! ignoring case and spacing. Otherwise the one option whose name starts with, then
@@ -43,6 +43,35 @@ pub(crate) fn choices(reply: &Value) -> Vec<Choice> {
             })
         })
         .collect()
+}
+
+/// What could be chosen on the page at one moment, as [`opened`] compares it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Showing {
+    /// Menu items and options.
+    pub(crate) items: Vec<Choice>,
+    /// Links and buttons, which a menu built without ARIA is made of.
+    pub(crate) plain: Vec<Choice>,
+}
+
+/// The choices a popup opened between `before` and `after`: the new menu items and
+/// options, else the new links and buttons, else every menu item and option showing,
+/// for a menu that was open already.
+pub(crate) fn opened(before: &Showing, after: Showing) -> Vec<Choice> {
+    let fresh = |was: &[Choice], now: Vec<Choice>| -> Vec<Choice> {
+        now.into_iter()
+            .filter(|c| !was.iter().any(|w| w.backend == c.backend))
+            .collect()
+    };
+    let items = fresh(&before.items, after.items.clone());
+    if !items.is_empty() {
+        return items;
+    }
+    let plain = fresh(&before.plain, after.plain);
+    if !plain.is_empty() {
+        return plain;
+    }
+    after.items
 }
 
 fn norm(s: &str) -> String {
@@ -131,6 +160,37 @@ mod tests {
         assert_eq!(pick(&c, "portland  pwm"), Picked::One(2));
         assert_eq!(pick(&c, "PWM"), Picked::One(2));
         assert!(matches!(pick(&c, "Portland"), Picked::Refused(s) if s.contains("more than one")));
+    }
+
+    #[test]
+    fn a_popup_offers_what_it_opened() {
+        let menubar = some(&["File", "Edit"]);
+        let open = some(&["File", "Edit", "New", "Download"]);
+        let mut before = Showing {
+            items: menubar.clone(),
+            plain: some(&["Help"]),
+        };
+        let names = |c: Vec<Choice>| c.into_iter().map(|c| c.name).collect::<Vec<_>>();
+        let after = Showing {
+            items: open.clone(),
+            plain: before.plain.clone(),
+        };
+        assert_eq!(names(opened(&before, after)), ["New", "Download"]);
+
+        // A menu of plain links that opened on hover.
+        let links = Showing {
+            items: menubar.clone(),
+            plain: some(&["Help", "Starter", "Team"]),
+        };
+        assert_eq!(names(opened(&before, links)), ["Starter", "Team"]);
+
+        // Open already: everything showing.
+        before.items = open.clone();
+        let same = Showing {
+            items: open,
+            plain: before.plain.clone(),
+        };
+        assert_eq!(names(opened(&before, same)).len(), 4);
     }
 
     #[test]

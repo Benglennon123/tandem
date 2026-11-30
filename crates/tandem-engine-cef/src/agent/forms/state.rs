@@ -17,7 +17,8 @@ pub(crate) const STATE: &str = r"function() {
   const checked = box ? el.checked : (aria('aria-checked') === 'true' || aria('aria-pressed') === 'true');
   const native = input && (el.type === 'range' || el.type === 'number');
   const now = native ? Number(el.value) : Number(aria('aria-valuenow'));
-  return { native, editable, checked, now: aria('aria-valuenow') === null && !native ? null : now };
+  const expanded = aria('aria-expanded') === 'true';
+  return { native, editable, checked, expanded, now: aria('aria-valuenow') === null && !native ? null : now };
 }";
 
 /// The `Runtime.callFunctionOn` parameters that run [`STATE`] on a node.
@@ -38,6 +39,8 @@ pub(crate) struct NodeState {
     pub(crate) editable: bool,
     /// Checked, or pressed for a toggle button.
     pub(crate) checked: bool,
+    /// Its popup or submenu is open, by `aria-expanded`.
+    pub(crate) expanded: bool,
     /// The number it holds, for sliders and spinbuttons.
     pub(crate) now: Option<f64>,
 }
@@ -50,6 +53,7 @@ impl NodeState {
             native: flag("native"),
             editable: flag("editable"),
             checked: flag("checked"),
+            expanded: flag("expanded"),
             now: value["now"].as_f64().filter(|n| n.is_finite()),
         }
     }
@@ -92,8 +96,8 @@ mod tests {
                 ..NodeState::default()
             }
         );
-        let s = NodeState::read(&json!({ "checked": true, "now": 18.5 }));
-        assert!(s.checked);
+        let s = NodeState::read(&json!({ "checked": true, "expanded": true, "now": 18.5 }));
+        assert!(s.checked && s.expanded);
         assert_eq!(s.now, Some(18.5));
         assert_eq!(NodeState::read(&Value::Null), NodeState::default());
         assert_eq!(state("o")["objectId"], "o");
