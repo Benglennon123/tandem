@@ -112,6 +112,7 @@ mod tests {
             states: Vec::new(),
             value: None,
             url: None,
+            options: Vec::new(),
             children: Vec::new(),
         }
     }
