@@ -112,6 +112,10 @@ impl Page for ChromeAgentPage {
     async fn evaluate(&mut self, script: Evaluate) -> Result<serde_json::Value, EngineError> {
         self.page.evaluate(script).await
     }
+
+    async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
+        self.page.frame().await
+    }
 }
 
 impl Drop for ChromeAgentPage {

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
+use tandem_core::trail::{Frame, MarkShape};
 use tandem_core::wait::{WAIT_POLL, WaitFor};
 use tandem_core::{
     Action, ActionResult, DialogAnswer, Evaluate, Screenshot, ScreenshotOptions, Snapshot,
@@ -20,7 +21,7 @@ use super::requests;
 use super::snapshot::Entry;
 use super::snapshot::baseline::Baseline;
 use super::snapshot::diff;
-use super::snapshot::refs::Refs;
+use super::snapshot::refs::{Located, Refs};
 use super::update::Kept;
 use crate::embed::devtools::{DevTools, Event};
 use crate::embed::{BrowserHandle, EmbeddedBrowser, LiveBrowser, post_to_ui, started_in};
@@ -103,6 +104,8 @@ pub struct AgentPage {
     /// The last action, when its result said nothing changed, and how many times in a
     /// row it did.
     pub(super) idle_action: Option<(Action, u32)>,
+    /// The node the last action acted on, and how its frame marks it.
+    pub(super) aimed: Option<(Located, MarkShape)>,
 }
 
 impl AgentPage {
@@ -128,6 +131,7 @@ impl AgentPage {
             kept: None,
             network: None,
             idle_action: None,
+            aimed: None,
         }
     }
 
@@ -366,6 +370,7 @@ impl AgentPage {
 #[async_trait]
 impl Page for AgentPage {
     async fn act(&mut self, action: Action) -> Result<ActionResult, EngineError> {
+        self.aimed = None;
         // While a dialog is open, the only action is to answer it. The answer goes
         // first, so the race below sees only a dialog the page opens next.
         if let Action::HandleDialog { accept, text } = &action {
@@ -436,5 +441,9 @@ impl Page for AgentPage {
 
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError> {
         self.run_script(script).await
+    }
+
+    async fn frame(&mut self) -> Result<Frame, EngineError> {
+        self.replay_frame().await
     }
 }

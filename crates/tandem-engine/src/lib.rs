@@ -201,4 +201,12 @@ pub trait Page: Send + Sync {
 
     /// Runs agent JavaScript in the page and returns its answer as JSON.
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError>;
+
+    /// Captures the page after the last action, for the human's replay, marked
+    /// where that action happened. Never handed to an agent. See ADR 0034.
+    async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
+        Err(EngineError::Unsupported {
+            what: "frame".to_owned(),
+        })
+    }
 }

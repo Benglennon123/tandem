@@ -99,6 +99,16 @@ impl Trail {
         }
     }
 
+    /// The latest step the agent took on the page, not counting where it landed.
+    #[must_use]
+    pub fn last_step(&self) -> Option<&Step> {
+        self.entries.iter().rev().find_map(|e| match e {
+            Entry::Agent(Step::Landed { .. }) => None,
+            Entry::Agent(step) => Some(step),
+            _ => None,
+        })
+    }
+
     /// True when nothing has happened yet.
     #[must_use]
     pub fn is_empty(&self) -> bool {

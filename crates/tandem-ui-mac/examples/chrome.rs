@@ -6,13 +6,17 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `site`, the website's hero, or `notice` and
+//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `replay`, its replay
+//! playing, `site`, the website's hero, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--dark` and `--light` force an appearance.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
+#[cfg(target_os = "macos")]
+#[path = "support/replay_demo.rs"]
+mod replay_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/site_demo.rs"]
 mod site_demo;
@@ -73,6 +77,9 @@ fn main() -> anyhow::Result<()> {
     if demo.as_deref() == Some("trail") {
         trail_demo(&mut browser)?;
     }
+    if demo.as_deref() == Some("replay") {
+        replay_demo::replay_tab(&mut browser)?;
+    }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -121,6 +128,11 @@ fn main() -> anyhow::Result<()> {
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("agent" | "trail" | "site" | "notice" | "notice-more") => {}
+        Some("replay") => {
+            // Its own folder, never a running tandem's.
+            chrome.set_replay_dir(std::env::temp_dir().join("tandem-replay-demo"));
+            chrome.open_replay();
+        }
         Some(other) => tracing::warn!(demo = other, "unknown demo state"),
         None => {}
     }
@@ -146,6 +158,7 @@ fn main() -> anyhow::Result<()> {
         settle(std::time::Duration::from_millis(600));
         snapshot(&window, &path)?;
         tracing::info!(%path, "snapshot written");
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("tandem-replay-demo"));
         return Ok(());
     }
 

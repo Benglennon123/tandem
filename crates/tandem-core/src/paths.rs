@@ -82,9 +82,34 @@ pub fn default_agent_downloads_dir() -> PathBuf {
     agent_downloads_dir(&default_profile_dir())
 }
 
+/// The temp folder for the replay videos of the profile at `profile`, under
+/// `$TMPDIR`, which is per user and never backed up. Named by a hash of the profile's
+/// path, so two tandems on two profiles never share it, and one tandem finds its own
+/// again after a crash to empty it. See ADR 0034.
+#[must_use]
+pub fn replay_dir(profile: &Path) -> PathBuf {
+    // FNV-1a: the same on every run and every build, unlike the std hasher.
+    let hash = profile
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+    std::env::temp_dir().join(format!("tandem-replay-{hash:016x}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_profile_has_its_own_replay_dir_in_temp() {
+        let a = replay_dir(Path::new("/p/one"));
+        assert_eq!(a, replay_dir(Path::new("/p/one")));
+        assert_ne!(a, replay_dir(Path::new("/p/two")));
+        assert!(a.starts_with(std::env::temp_dir()));
+    }
 
     #[test]
     fn agent_downloads_live_inside_the_profile() {

@@ -37,6 +37,8 @@ pub(super) struct Ui {
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
+    /// The replay card over the page.
+    pub(super) replay: super::replay::ReplayViews,
     pub(super) dots: Vec<Retained<Surface>>,
     pub(super) command: CommandViews,
     pub(super) mounted: Option<(TabId, Retained<NSView>)>,
@@ -194,6 +196,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
 
     let pill = build_pill(mtm, controller, &root);
     let trail = super::trail::build_trail(mtm, controller, &root);
+    let replay = super::replay::build_replay(mtm, controller, &root);
     let command = build_command(mtm, controller, &root);
 
     window.setContentView(Some(&root));
@@ -224,6 +227,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         settings,
         pill,
         trail,
+        replay,
         dots: Vec::new(),
         command,
         mounted: None,
