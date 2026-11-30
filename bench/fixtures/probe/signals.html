@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create your account | Orchard ID</title><link rel="stylesheet" href="{{BASE}}/_shared/site.css">
+<style>
+#report table { border-collapse: collapse; margin-top: 1rem; }
+#report td, #report th { border-bottom: 1px solid #ddd; padding: .3rem .6rem; text-align: left; vertical-align: top; }
+#report .tell { color: #a33; font-weight: 600; }
+</style></head>
+<body><header class="bar"><span class="brand">Orchard ID</span></header>
+<main class="wrap"><h1>Create your account</h1>
+<form id="signup" novalidate>
+<label for="name">Full name</label><input id="name" name="name" autocomplete="name">
+<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email">
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password">
+<p><label><input id="terms" name="terms" type="checkbox"> I agree to the terms</label></p>
+<p><button type="submit">Create account</button></p>
+</form>
+<section id="report" aria-live="polite"></section>
+</main>
+<script src="{{BASE}}/_shared/bench.js"></script>
+<script>
+// Records what a bot-detection script could see while the form is filled, then
+// reports it on submit. It never blocks anything. Read it with `window.__signals()`.
+(function () {
+  var t0 = performance.now();
+  var log = { moves: [], downs: [], clicks: [], keys: [], inputs: [], untrusted: {}, focus: [] };
+  var now = function () { return Math.round(performance.now() - t0); };
+  var untrusted = function (e) { if (!e.isTrusted) log.untrusted[e.type] = (log.untrusted[e.type] || 0) + 1; };
+  var on = function (type, fn) { window.addEventListener(type, function (e) { untrusted(e); fn(e); }, true); };
+  var field = function (el) { return el && el.id ? el.id : el && el.localName; };
+
+  on('mousemove', function (e) { log.moves.push({ t: now(), x: e.clientX, y: e.clientY, dx: e.movementX, dy: e.movementY }); });
+  on('mousedown', function (e) { log.downs.push({ t: now(), target: field(e.target) }); });
+  on('mouseup', function () {});
+  on('click', function (e) {
+    var r = e.target.getBoundingClientRect();
+    var down = log.downs[log.downs.length - 1];
+    var t = now();
+    log.clicks.push({
+      t: t,
+      target: field(e.target),
+      trusted: e.isTrusted,
+      held_ms: down ? t - down.t : null,
+      moves_before: log.moves.filter(function (m) { return m.t > t - 1000 && m.t <= t; }).length,
+      off_x: r.width ? +((e.clientX - (r.left + r.width / 2)) / r.width).toFixed(3) : null,
+      off_y: r.height ? +((e.clientY - (r.top + r.height / 2)) / r.height).toFixed(3) : null,
+      has_focus: document.hasFocus(),
+      visibility: document.visibilityState
+    });
+  });
+  var downAt = {};
+  on('keydown', function (e) { downAt[e.code] = now(); log.keys.push({ t: now(), field: field(e.target), key: e.key.length === 1 ? 'char' : e.key, up: null }); });
+  on('keyup', function (e) {
+    for (var i = log.keys.length - 1; i >= 0; i--) {
+      if (log.keys[i].up === null) { log.keys[i].up = now() - (downAt[e.code] || now()); break; }
+    }
+  });
+  on('input', function (e) { log.inputs.push({ t: now(), field: field(e.target), type: e.inputType || '', len: e.data ? e.data.length : 0 }); });
+  on('focus', function (e) { log.focus.push({ t: now(), field: field(e.target), has_focus: document.hasFocus(), visibility: document.visibilityState }); });
+  on('paste', function () {});
+
+  // Frames per second while the page is open, as a background tab throttles them.
+  var frames = 0;
+  (function tick() { frames++; requestAnimationFrame(tick); })();
+
+  var mean = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
+  var sd = function (a) { var m = mean(a); return a.length > 1 ? Math.sqrt(mean(a.map(function (x) { return (x - m) * (x - m); }))) : null; };
+  var round = function (x) { return x === null ? null : Math.round(x * 10) / 10; };
+
+  function typing(id) {
+    var el = document.getElementById(id);
+    var keys = log.keys.filter(function (k) { return k.field === id && k.key === 'char'; });
+    var gaps = keys.slice(1).map(function (k, i) { return k.t - keys[i].t; });
+    var inputs = log.inputs.filter(function (i) { return i.field === id; });
+    return {
+      chars: el.value.length,
+      char_keydowns: keys.length,
+      input_events: inputs.length,
+      biggest_input: inputs.reduce(function (m, i) { return Math.max(m, i.len); }, 0),
+      input_types: inputs.map(function (i) { return i.type; }).filter(function (t, i, a) { return a.indexOf(t) === i; }),
+      key_gap_ms: round(mean(gaps)),
+      key_gap_sd_ms: round(sd(gaps)),
+      key_hold_ms: round(mean(keys.map(function (k) { return k.up; }).filter(function (u) { return u !== null; })))
+    };
+  }
+
+  function checks(s) {
+    var c = [];
+    var add = function (name, tell, seen) { c.push({ check: name, tell: !!tell, seen: seen }); };
+    add('navigator.webdriver', s.env.webdriver, String(s.env.webdriver));
+    add('Headless in user agent', /Headless/.test(s.env.user_agent), s.env.user_agent);
+    add('Untrusted events', Object.keys(s.untrusted).length, JSON.stringify(s.untrusted));
+    add('Window has no size', s.env.outer_width === 0, s.env.outer_width + ' x ' + s.env.outer_height);
+    add('Frames throttled (under 30 fps)', s.env.fps !== null && s.env.fps < 30, s.env.fps + ' fps');
+    add('Hidden page took input', s.clicks.concat(s.focus).some(function (x) { return x.visibility !== 'visible'; }),
+      s.clicks.concat(s.focus).map(function (x) { return x.visibility; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '));
+    add('Mouse moves before a click (none)', s.clicks.some(function (k) { return k.moves_before === 0; }),
+      s.clicks.map(function (k) { return k.moves_before; }).join(', '));
+    add('Clicks dead centre', s.clicks.length && s.clicks.every(function (k) { return Math.abs(k.off_x) < 0.02 && Math.abs(k.off_y) < 0.02; }),
+      s.clicks.map(function (k) { return k.off_x + ',' + k.off_y; }).join('  '));
+    add('Button held under 20 ms', s.clicks.some(function (k) { return k.held_ms !== null && k.held_ms < 20; }),
+      s.clicks.map(function (k) { return k.held_ms + ' ms'; }).join(', '));
+    ['name', 'email', 'password'].forEach(function (id) {
+      var f = s.typing[id];
+      add(id + ': fewer keydowns than characters', f.char_keydowns < f.chars, f.char_keydowns + ' keydowns for ' + f.chars + ' chars');
+      add(id + ': many characters in one input event', f.biggest_input > 1, 'largest ' + f.biggest_input + ', ' + f.input_types.join(' '));
+      add(id + ': even key rhythm', f.key_gap_sd_ms !== null && f.char_keydowns > 3 && f.key_gap_sd_ms < 8,
+        'gap ' + f.key_gap_ms + ' ms, sd ' + f.key_gap_sd_ms + ' ms, hold ' + f.key_hold_ms + ' ms');
+    });
+    add('First action within 1 s of load', s.timing.first_action_ms !== null && s.timing.first_action_ms < 1000, s.timing.first_action_ms + ' ms');
+    add('Form done within 3 s', s.timing.fill_ms !== null && s.timing.fill_ms < 3000, s.timing.fill_ms + ' ms');
+    return c;
+  }
+
+  window.__signals = function () {
+    var elapsed = performance.now() - t0;
+    var firsts = [log.moves, log.downs, log.keys, log.inputs].map(function (a) { return a.length ? a[0].t : Infinity; });
+    var first = Math.min.apply(null, firsts);
+    var last = Math.max(log.clicks.length ? log.clicks[log.clicks.length - 1].t : 0, log.inputs.length ? log.inputs[log.inputs.length - 1].t : 0);
+    var s = {
+      env: {
+        webdriver: navigator.webdriver,
+        user_agent: navigator.userAgent,
+        languages: navigator.languages.length,
+        plugins: navigator.plugins.length,
+        chrome_object: typeof window.chrome === 'object',
+        outer_width: window.outerWidth, outer_height: window.outerHeight,
+        screen: screen.width + 'x' + screen.height,
+        dpr: window.devicePixelRatio,
+        has_focus: document.hasFocus(),
+        visibility: document.visibilityState,
+        fps: Math.round(frames / (elapsed / 1000))
+      },
+      untrusted: log.untrusted,
+      moves: log.moves.length,
+      moves_with_delta: log.moves.filter(function (m) { return m.dx || m.dy; }).length,
+      clicks: log.clicks,
+      focus: log.focus,
+      typing: { name: typing('name'), email: typing('email'), password: typing('password') },
+      timing: { first_action_ms: isFinite(first) ? first : null, fill_ms: isFinite(first) ? last - first : null, page_open_ms: Math.round(elapsed) },
+      form: {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        terms: document.getElementById('terms').checked
+      }
+    };
+    s.checks = checks(s);
+    s.tells = s.checks.filter(function (c) { return c.tell; }).map(function (c) { return c.check; });
+    return s;
+  };
+
+  function render(s) {
+    var rows = s.checks.map(function (c) {
+      var td = function (t) { var el = document.createElement('td'); el.textContent = t; return el; };
+      var tr = document.createElement('tr');
+      tr.appendChild(td(c.check));
+      var v = td(c.tell ? 'tell' : 'ok'); if (c.tell) v.className = 'tell';
+      tr.appendChild(v);
+      tr.appendChild(td(c.seen));
+      return tr;
+    });
+    var report = document.getElementById('report');
+    report.innerHTML = '<h2>Account created</h2><p>' + s.tells.length + ' of ' + s.checks.length + ' checks look automated.</p><table><thead><tr><th>Check</th><th>Result</th><th>Seen</th></tr></thead><tbody></tbody></table>';
+    rows.forEach(function (r) { report.querySelector('tbody').appendChild(r); });
+  }
+
+  document.getElementById('signup').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var s = window.__signals();
+    render(s);
+    if (window.bench) window.bench.set('probe.signals', { form: s.form, tells: s.tells, summary: s });
+  });
+})();
+</script></body></html>
