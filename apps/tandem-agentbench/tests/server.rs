@@ -453,6 +453,31 @@ async fn cross_origin_frames_point_at_the_other_site() {
 }
 
 #[tokio::test]
+async fn the_presentational_sign_up_frame_is_on_the_other_site() {
+    let app = app();
+    let request = Request::get("/r/x2/ui/iframe-signup.html")
+        .header(header::HOST, "127.0.0.1:8740")
+        .body(Body::empty())
+        .unwrap();
+    let page = send(&app, request).await;
+    assert!(
+        page.body.contains(
+            "role=\"presentation\" title=\"Create your account\" src=\"http://localhost:8740/r/x2/ui/frame-signup.html\""
+        ),
+        "{}",
+        page.body
+    );
+    post_form(
+        &app,
+        "/r/x2/__submit/signup",
+        "first=Ada&last=Lovelace&country=ie&email=ada%40example.com",
+    )
+    .await;
+    let verdict = verdict(&app, "x2", "ui-iframe-signup", "").await;
+    assert_eq!(verdict["passed"], true, "{verdict}");
+}
+
+#[tokio::test]
 async fn dialog_and_canvas_tasks_pass_on_their_records() {
     let app = app();
     record(&app, "d1", "push", "ui.dialog.deleted", json!("Vega")).await;

@@ -7,8 +7,10 @@
 //! the frames inside it.
 //!
 //! A node's ref says which frame holds it, and the frame says which session to call.
-//! Input still goes to the page, in the page's viewport. A frame's quads are in its
-//! own viewport, so [`AgentPage::frame_offset`] says where that viewport sits.
+//! Mouse events for a node go to its frame's session too, in the frame's viewport.
+//! Key, text and drag input goes to the page. A frame's quads are in its own
+//! viewport, so [`AgentPage::frame_offset`] says where that viewport sits in the
+//! page's, for checks and marks in the page's viewport.
 
 use serde_json::{Value, json};
 use tandem_engine::EngineError;
