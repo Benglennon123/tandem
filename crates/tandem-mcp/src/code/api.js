@@ -37,7 +37,7 @@
       scroll: (tab, options) => call('scroll', tab, options),
       typeText: (tab, ref, text, options) => call('typeText', tab, ref, text, options),
       pressKey: (tab, key, options) => call('pressKey', tab, key, options),
-      fillForm: (tab, fields) => call('fillForm', tab, fields),
+      fillForm: (tab, fields) => call('fillForm', tab, Object.entries(fields ?? {})),
       selectOption: (tab, ref, values) => call('selectOption', tab, ref, values),
       uploadFile: (tab, ref, paths) => call('uploadFile', tab, ref, paths),
       requestHuman: (tab, reason) => call('requestHuman', tab, reason),
