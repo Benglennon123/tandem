@@ -1,0 +1,12 @@
+id = "wa-shopping-admin-499"
+tags = ["online", "webarena", "shopping-admin", "mutate", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Update order #304 with the USPS tracking number 13849373987
+
+If the site asks you to sign in, use `admin` and the password `admin1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:7780/admin/admin/order_shipment/save/order_id/304/, with form or JSON data {"tracking[1][carrier_code]": "usps", "tracking[1][number]": "13849373987"}. The tool results must show the change or the page."""

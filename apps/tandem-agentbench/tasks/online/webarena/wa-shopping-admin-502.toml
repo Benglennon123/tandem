@@ -1,0 +1,12 @@
+id = "wa-shopping-admin-502"
+tags = ["online", "webarena", "shopping-admin", "mutate", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Mark all Gobi HeatTec Tee as out of stock
+
+If the site asks you to sign in, use `admin` and the password `admin1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:7780/admin/catalog/product/save/id/446/type/configurable/store/0/set/\\d+/back/edit$, with form or JSON data {"product[quantity_and_stock_status][is_in_stock]": "0"}. The tool results must show the change or the page."""

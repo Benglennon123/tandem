@@ -1,0 +1,12 @@
+id = "wa-shopping-admin-493"
+tags = ["online", "webarena", "shopping-admin", "mutate", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Notify Grace Nguyen in their most recent pending order with message "sorry we are bankrupt, please contact our customer service for refund"
+
+If the site asks you to sign in, use `admin` and the password `admin1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:7780/admin/sales/order/addComment/order_id/65, with form or JSON data {"history[comment]": "sorry we are bankrupt, please contact our customer service for refund", "history[is_customer_notified]": "1"}. The tool results must show the change or the page."""
