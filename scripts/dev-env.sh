@@ -33,7 +33,7 @@ export TANDEM_APP_NAME="${TANDEM_APP_NAME:-tandem · ${_tandem_branch#t3/}}"
 # The everyday app keeps the plain icon. A dev build gets the badged one, so the two
 # sit apart in the Dock even before you read the name.
 export TANDEM_APP_ICON="${TANDEM_APP_ICON:-AppIconDev}"
-export TANDEM_BUNDLE_ID="${TANDEM_BUNDLE_ID:-com.tandem.shell.dev.$_tandem_hash}"
+export TANDEM_BUNDLE_ID="${TANDEM_BUNDLE_ID:-com.tandem-browser.tandem.dev.$_tandem_hash}"
 mkdir -p "$TANDEM_DEV_DIR"
 # Best effort: a failed copy only means signing in again.
 "$_tandem_root/scripts/seed-dev-profile.sh" "$TANDEM_CEF_CACHE" || true
