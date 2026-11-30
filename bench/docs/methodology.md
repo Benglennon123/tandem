@@ -30,6 +30,14 @@ The full suite is never the way to check that something works, or that a change 
 - Each result and the app's log are kept in `target/agentbench/size/`, so a change shows as a diff.
 - `just bench-size --probe <folder>` runs the scripts in that folder instead, in the same way, and prints each result, errors included, with no budgets. Use it to reproduce what an agent hit in a gap run, and to check a fix, without a model. Results and the log go to `target/agentbench/probe/`.
 
+### Bot signals probe
+
+`just bench-size --probe bench/probe/signals` fills a sign-up form (`fixtures/probe/signals.html`, task `probe-signals`) the way an agent does. It returns what a bot-detection script on the page saw: `navigator.webdriver`, untrusted events, frame rate, page visibility, mouse moves before each click, where and how long each click landed, keydowns per character, characters per input event, key rhythm and how fast the form was done. Each check reads `ok` or `TELL`.
+
+It measures something the other tiers do not: whether a site could tell an agent is at the controls. Real sites such as account sign-ups block input that looks automated, whatever it costs.
+
+For a human baseline, run `just agentbench-serve`, open the `probe-signals` task from the list and fill the form by hand. The page shows the same table on submit. Any harness can run the task, and the page records its result under `probe.signals` on the fixture server, so tools can be compared on it.
+
 It stands alone rather than inside `just check-cef`. It launches a window, and `check-cef` is a lint that never does. Its job also differs: it fails when what the agent reads grows, which a change to `tandem-mcp` code mode can do without touching the engine.
 
 ### Tier 2: the gap check
