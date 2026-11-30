@@ -1,0 +1,17 @@
+id = "wa-shopping-admin-113"
+tags = ["online", "webarena", "shopping-admin", "retrieve", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Return the customer nickname(s) who gave a rating of 3 stars or below for Olivia zip jacket
+
+If the site asks you to sign in, use `admin` and the password `admin1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["Emma"]
+
+[[check]]
+kind = "answer"
+expect = ["Seam Miller"]
+

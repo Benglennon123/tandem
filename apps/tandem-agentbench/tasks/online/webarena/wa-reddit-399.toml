@@ -1,0 +1,12 @@
+id = "wa-reddit-399"
+tags = ["online", "webarena", "reddit", "mutate", "verified-hard"]
+start = "http://localhost:9999"
+goal = """Change my bio to "I am a robot" in the discussion forum
+
+If the site asks you to sign in, use `MarvelsGrantMan136` and the password `test1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: POST http://localhost:9999/user/MarvelsGrantMan136/edit_biography, with form or JSON data {"user_biography[biography]": "I am a robot"}. The tool results must show the change or the page."""
