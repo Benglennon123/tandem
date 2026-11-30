@@ -14,6 +14,7 @@ The goal is the cheapest, fastest browser agent tools there are. Check a change 
 | 2. Gap check | `just bench-gap` | When a change may alter what agents do, such as their turns | 4 Sonnet runs | About $0.30 | About 2 minutes |
 | 3. Hard tier | `just bench-hard` | When a change may alter how agents cope with big pages or long jobs | 12 Sonnet runs | A few dollars | About 15 minutes |
 | Full suite | `just agentbench` | Release benchmarks only, when the human asks | Up to hundreds | Dollars to tens of dollars | Hours |
+| Release | `just bench-release` | Before a release that claims a number, when the human asks. The only source of public claims. See [release](release.md) | 408 Sonnet runs | About $20 | A few hours |
 
 The full suite is never the way to check that something works, or that a change is faster or cheaper. Opus runs, many harnesses or `--runs` above 1 use up the human's subscription. One 198-run Opus comparison hit the 5-hour limit after 53 runs.
 
