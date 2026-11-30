@@ -30,7 +30,7 @@ impl Read {
         let said: Vec<String> = controls
             .into_iter()
             .take(MAX_CONTROLS)
-            .map(|c| one_line(c, self.origin.as_deref()))
+            .map(|c| one_line(c, self.page.as_ref()))
             .collect();
         if let Some((last, rest)) = said.split_last() {
             out.push_str(", with ");
@@ -71,8 +71,8 @@ fn actionable(items: &[Item], out: &mut Vec<Item>) {
     }
 }
 
-fn one_line(item: Item, origin: Option<&str>) -> String {
-    let lines = text::lines(&[item], origin);
+fn one_line(item: Item, page: Option<&url::Url>) -> String {
+    let lines = text::lines(&[item], page);
     let line = lines.first().map(String::as_str).unwrap_or_default();
     line.trim_start_matches("- ")
         .trim_end_matches(':')
