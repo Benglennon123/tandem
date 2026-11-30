@@ -14,6 +14,7 @@ read-thread-load = 8078
 spa-triage-read = 977
 spa-virtual-find = 6850
 spa-virtual-snapshot = 2146
+ui-frames-cases = 182
 ui-nested-menu-csv = 244
 ui-nested-menu-snapshot = 296
 ui-random-ids-decide = 727
