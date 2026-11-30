@@ -13,6 +13,7 @@ use tandem_v8::v8;
 use crate::{CodeModeError, HostCall, HostRequest, Limits, Logs, Outcome};
 
 const PRELUDE: &str = include_str!("prelude.js");
+const URL_JS: &str = include_str!("url.js");
 
 use crate::errors::{SCRIPT_NAME, explain};
 
@@ -135,7 +136,11 @@ fn run_in_isolate(
     let scope = &mut v8::ContextScope::new(scope, context);
 
     install_natives(scope).ok_or_else(|| CodeModeError::Setup("natives failed".into()))?;
-    for (name, source) in [("tandem:prelude", PRELUDE), ("tandem:bindings", bindings)] {
+    for (name, source) in [
+        ("tandem:prelude", PRELUDE),
+        ("tandem:url", URL_JS),
+        ("tandem:bindings", bindings),
+    ] {
         match evaluate(scope, name, source) {
             Ok(_) => {}
             Err(Fail::Terminated) => return Ok(Err(Fail::Terminated)),
@@ -174,9 +179,10 @@ fn run_in_isolate(
 
 fn install_natives(scope: &mut v8::PinScope<'_, '_>) -> Option<()> {
     let global = scope.get_current_context().global(scope);
-    let natives: [(&str, v8::Local<'_, v8::Function>); 2] = [
+    let natives: [(&str, v8::Local<'_, v8::Function>); 3] = [
         ("__host", v8::Function::new(scope, host)?),
         ("__log", v8::Function::new(scope, log)?),
+        ("__url", v8::Function::new(scope, url)?),
     ];
     for (name, f) in natives {
         let key = v8::String::new(scope, name)?;
@@ -284,6 +290,26 @@ fn ask(state: &Shared, op: String, args: Vec<Value>) -> Result<Value, String> {
         Ok(result) => result,
         Err(mpsc::RecvTimeoutError::Timeout) => Err("time limit reached".into()),
         Err(mpsc::RecvTimeoutError::Disconnected) => Err("the host went away".into()),
+    }
+}
+
+/// `__url(op, argsJson)`: one URL op, as `{"ok": value}` or `{"error": message}`.
+fn url(
+    scope: &mut v8::PinScope<'_, '_>,
+    args: v8::FunctionCallbackArguments<'_>,
+    mut rv: v8::ReturnValue<'_, v8::Value>,
+) {
+    let op = args.get(0).to_rust_string_lossy(scope);
+    let raw = args.get(1).to_rust_string_lossy(scope);
+    let answer = serde_json::from_str::<Vec<Value>>(&raw)
+        .map_err(|e| format!("URL: arguments are not JSON: {e}"))
+        .and_then(|call_args| crate::url::call(&op, &call_args));
+    let reply = match answer {
+        Ok(value) => json!({ "ok": value }),
+        Err(message) => json!({ "error": message }),
+    };
+    if let Some(s) = v8::String::new(scope, &reply.to_string()) {
+        rv.set(s.into());
     }
 }
 
@@ -403,9 +429,38 @@ const ref = rows[0].ref;");
     fn the_sandbox_has_no_outside_world() {
         let out = run(
             "return [typeof fetch, typeof setTimeout, typeof require, typeof process, \
-             typeof __host, typeof __log];",
+             typeof __host, typeof __log, typeof __url];",
         );
-        assert_eq!(out.result, Ok(json!(vec!["undefined"; 6])));
+        assert_eq!(out.result, Ok(json!(vec!["undefined"; 7])));
+    }
+
+    #[test]
+    fn urls_work_as_in_a_browser() {
+        let out = run(
+            "const u = new URL('../wiki/b.html?x=1#top', 'http://127.0.0.1:8740/r/a/read/index.html');
+             u.searchParams.append('q', 'a b');
+             u.hash = '';
+             const p = new URLSearchParams({ n: 'é', m: 2 });
+             p.sort();
+             return [u.href, u.origin, u.pathname, u.searchParams.get('x'), String(p),
+               [...new URLSearchParams('?a=1&a=2').getAll('a')], URL.canParse('nope'),
+               JSON.stringify({ u: new URL('https://a.example') })];",
+        );
+        assert_eq!(
+            out.result,
+            Ok(json!([
+                "http://127.0.0.1:8740/r/a/wiki/b.html?x=1&q=a+b",
+                "http://127.0.0.1:8740",
+                "/r/a/wiki/b.html",
+                "1",
+                "m=2&n=%C3%A9",
+                ["1", "2"],
+                false,
+                "{\"u\":\"https://a.example/\"}"
+            ]))
+        );
+        let err = run("new URL('nope');").result.unwrap_err();
+        assert!(err.starts_with("TypeError: Invalid URL: nope"), "{err}");
     }
 
     #[test]
