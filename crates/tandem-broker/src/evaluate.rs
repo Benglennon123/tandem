@@ -1,7 +1,6 @@
 //! Page JavaScript an agent runs in its tab.
 //!
-//! To do: guard rails, such as asking the human per site. It has none yet. See
-//! `docs/architecture.md`, page JavaScript.
+//! The human allows it per site the first time, see [`crate::guard`] and ADR 0037.
 
 use serde_json::Value;
 use tandem_core::evaluate::check_answer;
@@ -14,13 +13,17 @@ impl Broker {
     /// Runs `script` in a tab's page and returns its answer.
     ///
     /// # Errors
-    /// Authorization errors, an engine error, or an answer over the size limit.
+    /// Authorization errors, [`BrokerError::NeedsApproval`] or
+    /// [`BrokerError::ScriptsRefused`] while the human has not allowed scripts on the
+    /// site, an engine error, or an answer over the size limit.
     pub async fn evaluate(
         &self,
         agent: AgentId,
         tab: TabId,
         script: Evaluate,
     ) -> Result<Value, BrokerError> {
+        self.authorize(agent, tab)?;
+        self.check_script(agent, tab)?;
         self.record(agent, tab, LogEntry::Evaluate)?;
         let page = self.page(tab)?;
         let mut page = page.lock().await;
@@ -49,7 +52,9 @@ mod tests {
     async fn scripts_are_logged_and_only_for_the_owner() {
         let engine = Recorder::default();
         let calls = engine.calls();
-        let broker = Broker::new().with_backend(Arc::new(engine));
+        let broker = Broker::new()
+            .with_backend(Arc::new(engine))
+            .with_approvals(false);
         let (agent, other) = (AgentId::new(), AgentId::new());
         let tab = broker.open_tab(agent).await.unwrap();
         let answer = broker.evaluate(agent, tab, script("document.title")).await;
@@ -71,7 +76,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_big_answer_fails() {
-        let broker = Broker::new().with_backend(Arc::new(Recorder::default()));
+        let broker = Broker::new()
+            .with_backend(Arc::new(Recorder::default()))
+            .with_approvals(false);
         let agent = AgentId::new();
         let tab = broker.open_tab(agent).await.unwrap();
         let big = "x".repeat(tandem_core::evaluate::MAX_ANSWER_BYTES);

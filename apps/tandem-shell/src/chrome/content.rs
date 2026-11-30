@@ -215,6 +215,7 @@ impl PageStart {
             page_tools::set_tools(id, live.tools());
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
+            crate::approvals::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
         });
         self.pages.borrow_mut().insert(id, page);
@@ -282,6 +283,7 @@ impl ContentSource for CefContent {
         page_tools::detach(tab);
         problems::detach(tab);
         protected_media::detach(tab);
+        crate::approvals::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);

@@ -63,9 +63,17 @@ pub fn sign_in() -> Snapshot {
 
 /// A broker with one scripted engine behind it, and the actions its pages get.
 pub fn broker(snapshot: Snapshot) -> (Arc<Broker>, Actions) {
+    with_approvals(snapshot, true)
+}
+
+/// The same, with approvals on or off, for tests of the plumbing alone.
+#[allow(dead_code)]
+pub fn with_approvals(snapshot: Snapshot, on: bool) -> (Arc<Broker>, Actions) {
     let engine = Scripted::new(snapshot);
     let actions = engine.actions();
-    let broker = Broker::new().with_backend(Arc::new(engine));
+    let broker = Broker::new()
+        .with_backend(Arc::new(engine))
+        .with_approvals(on);
     (Arc::new(broker), actions)
 }
 

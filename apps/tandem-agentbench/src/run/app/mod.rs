@@ -91,6 +91,8 @@ impl App {
             ("TANDEM_CEF_CACHE".to_owned(), path(&guard.dir.join("cef"))),
             ("TANDEM_LAUNCH_BACKGROUND".to_owned(), "1".to_owned()),
             ("TANDEM_TELEMETRY".to_owned(), "off".to_owned()),
+            // No human answers approval cards in a benchmark. See ADR 0037.
+            ("TANDEM_APPROVALS".to_owned(), "off".to_owned()),
             ("NO_COLOR".to_owned(), "1".to_owned()),
             ("RUST_LOG".to_owned(), "info".to_owned()),
         ];
