@@ -423,7 +423,11 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 - `<time>.json`: the results file, minified.
 - `<time>.md`: its summary, from `just agentbench-report bench/baselines/<time>.json > bench/baselines/<time>.md`. It gives the versions and commit, the pass rate and medians by harness and by area (a task's first tag), each task's passes per harness, and the tasks where tandem loses: fewer passes than the best baseline, or as many passes for over 10% more median cost (median tokens for a model without prices).
 
-No full baseline of today's tandem is kept yet. One is being recorded. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
+| Baseline | Model | Build | Harnesses | Tasks | Runs per task |
+|---|---|---|---|---|---|
+| [20261130T213001Z](../baselines/20261130T213001Z.md) | Sonnet 5.5 | `d3bf05b` | all four | the 22 harder tasks, the hard tier and the holdout tier, 34 in all | 1 |
+
+`20261130T213001Z` is the first baseline of tandem with code mode as the only way in. Baselines from before code mode were removed. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 
 The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
 
