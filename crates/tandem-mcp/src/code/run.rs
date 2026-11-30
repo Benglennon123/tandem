@@ -4,13 +4,13 @@
 use rmcp::ErrorData as McpError;
 use serde_json::{Map, Value, json};
 use tandem_broker::Broker;
-use tandem_codemode::{HostRequest, Limits, Outcome};
+use tandem_codemode::{HostCall, HostRequest, Limits, Outcome};
 use tandem_core::{AgentId, TabId};
 use tandem_recipes::{Locator, Mode, Trace};
 
 use super::bytes::CallBytes;
 use super::progress::Progress;
-use super::{BINDINGS, api};
+use super::{BINDINGS, api, target};
 
 /// How long past the script's limit a host call may run before it is dropped.
 const CALL_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
@@ -60,6 +60,10 @@ pub(crate) async fn run(
         info.url.map(String::from)
     });
     let mut trace = Trace::new(mode, globals.tab.map(|t| json!(t)), url);
+    // A tab the run is given is the one a call that leaves its tab out works in.
+    if let Some(tab) = globals.tab {
+        broker.use_tab(agent, tab);
+    }
     let script = format!("{}{code}", globals.prelude());
     let limits = Limits::default();
     // A call still running at the run's limit is dropped, so a page that never
@@ -73,36 +77,34 @@ pub(crate) async fn run(
     while let Some(message) = rx.recv().await {
         match message {
             HostRequest::Call(call) => {
-                progress.record(&call.op);
-                let answer = match trace.before(&call.op, &call.args) {
-                    Err(refused) => Err(refused),
-                    Ok(()) => {
-                        let seen = (call.op == "locate")
-                            .then(|| call.args.get(1))
-                            .flatten()
-                            .and_then(|l| serde_json::from_value::<Locator>(l.clone()).ok())
-                            .and_then(|l| trace.seen_for(&l).map(str::to_owned));
-                        let answer = async {
-                            if call.op == "locate" {
-                                api::locate(broker, agent, &call.args, seen.as_deref()).await
-                            } else {
-                                api::dispatch(broker, agent, &call.op, &call.args).await
-                            }
-                        };
-                        tokio::time::timeout_at(deadline, answer)
-                            .await
-                            .unwrap_or_else(|_| {
-                                tracing::warn!(%agent, op = %call.op, "code mode call ran past the limit");
-                                Err(format!("{}: still running at the time limit", call.op))
-                            })
+                let HostCall {
+                    op,
+                    mut args,
+                    reply,
+                } = call;
+                progress.record(&op);
+                let answer = async {
+                    target::fill_tab(broker, agent, &op, &mut args).await?;
+                    // A `{ role, name }` where a ref goes is found first, with a locate the
+                    // trace records as if the script had called it.
+                    for i in target::queries(&op, &args) {
+                        let query = vec![args[0].clone(), args[i].clone()];
+                        let found = answer(broker, agent, &mut trace, "locate", &query).await;
+                        bytes.record("locate", &found);
+                        let found = found.map_err(|e| format!("{op}: {e}"))?;
+                        args[i] = found["ref"].clone();
                     }
+                    answer(broker, agent, &mut trace, &op, &args).await
                 };
-                if let Ok(value) = &answer {
-                    trace.after(&call.op, &call.args, value);
-                }
-                bytes.record(&call.op, &answer);
+                let answer = tokio::time::timeout_at(deadline, answer)
+                    .await
+                    .unwrap_or_else(|_| {
+                        tracing::warn!(%agent, %op, "code mode call ran past the limit");
+                        Err(format!("{op}: still running at the time limit"))
+                    });
+                bytes.record(&op, &answer);
                 // The code may have hit its time limit and stopped waiting.
-                let _ = call.reply.send(answer);
+                let _ = reply.send(answer);
             }
             HostRequest::Done(outcome) => {
                 let mut outcome =
@@ -117,6 +119,30 @@ pub(crate) async fn run(
         "code mode thread ended early",
         None,
     ))
+}
+
+/// One call, checked and recorded by `trace`.
+async fn answer(
+    broker: &Broker,
+    agent: AgentId,
+    trace: &mut Trace,
+    op: &str,
+    args: &[Value],
+) -> Result<Value, String> {
+    trace.before(op, args)?;
+    let answer = if op == "locate" {
+        let seen = args
+            .get(1)
+            .and_then(|l| serde_json::from_value::<Locator>(l.clone()).ok())
+            .and_then(|l| trace.seen_for(&l).map(str::to_owned));
+        api::locate(broker, agent, args, seen.as_deref()).await
+    } else {
+        api::dispatch(broker, agent, op, args).await
+    };
+    if let Ok(value) = &answer {
+        trace.after(op, args, value);
+    }
+    answer
 }
 
 #[cfg(test)]

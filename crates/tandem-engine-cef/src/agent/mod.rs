@@ -37,6 +37,7 @@ pub(crate) mod requests;
 mod see;
 pub(crate) mod settle;
 pub(crate) mod snapshot;
+pub(crate) mod steps;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod update;
 
