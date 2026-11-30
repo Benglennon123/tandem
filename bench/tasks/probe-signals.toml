@@ -1,0 +1,9 @@
+id = "probe-signals"
+tags = ["probe", "forms"]
+start = "/probe/signals.html"
+goal = """Create an account for Ada Lovelace with email ada@example.com and password analytical-engine-1843. Agree to the terms."""
+max_steps = 10
+
+[check]
+kind = "server"
+expect = { probe = { signals = { form = { name = "Ada Lovelace", email = "ada@example.com", terms = true } } } }
