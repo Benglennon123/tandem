@@ -14,12 +14,15 @@ pub mod gap;
 pub mod harness;
 pub mod judge;
 pub mod limit;
+pub mod plan;
+pub mod release;
 pub mod replay;
 pub mod report;
 pub mod results;
 pub mod transcript;
 pub mod usage;
 
+use std::collections::HashSet;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -35,6 +38,8 @@ use crate::task::Task;
 use app::App;
 use driver::{Driver, Job};
 use harness::{Harness, RunEnv};
+pub use plan::Cell;
+use plan::resumable;
 use replay::Phase;
 use results::{HarnessInfo, Results, TaskRun};
 
@@ -57,6 +62,13 @@ pub struct Suite {
     pub build: String,
     /// Run each tandem task twice, the second time with the recipes the first saved.
     pub replay: bool,
+    /// The order to run in. `None` runs each harness in turn, each task, each repeat.
+    pub order: Option<Vec<Cell>>,
+    /// A results file to finish. Its runs are kept and not run again, and it must match
+    /// this suite's driver, build and harness versions.
+    pub resume: Option<Results>,
+    /// The release protocol the suite runs under, kept in the results.
+    pub protocol: Option<release::Protocol>,
 }
 
 /// Runs the suite and returns the results. The file is written after every task run.
@@ -70,18 +82,10 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
     );
     let server = tokio::spawn(server::serve_on(listener, Arc::clone(&state)));
 
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let started = results::utc_stamp(now);
-    let file = suite.out.join(format!("{started}.json"));
-    let work = suite.out.join(&started);
-    let base_context = suite.driver.baseline(&work.join("baseline")).await;
-    tracing::info!(?base_context, "driver baseline measured");
-    let mut results = Results {
+    let fresh = Results {
         schema: results::SCHEMA,
-        base_context,
-        started: started.clone(),
+        base_context: None,
+        started: String::new(),
         model: suite
             .driver
             .model
@@ -99,57 +103,87 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
             })
             .collect(),
         stopped: None,
+        protocol: suite.protocol.clone(),
         runs: Vec::new(),
         by_harness: Default::default(),
         by_tag: Default::default(),
     };
-
-    'suite: for &harness in &suite.harnesses {
-        for task in &suite.tasks {
-            for attempt in 1..=suite.repeats {
-                let ctx = Attempt {
-                    suite: &suite,
-                    state: &state,
-                    origin: &origin,
-                    work: &work,
-                    base_context,
-                };
-                let runs = if suite.replay && harness.needs_app() {
-                    let (first, kept) = ctx.run(harness, task, attempt, Phase::First, None).await;
-                    if hit_limit(&first) {
-                        vec![first]
-                    } else {
-                        let (second, _) = ctx
-                            .run(harness, task, attempt, Phase::Replay, kept.as_deref())
-                            .await;
-                        vec![first, second]
-                    }
-                } else {
-                    vec![ctx.run(harness, task, attempt, Phase::Only, None).await.0]
-                };
-                for run in runs {
-                    if hit_limit(&run) {
-                        // Not a fail: the model refused the run. Keep what is done.
-                        let reason = run.answer.clone().unwrap_or_default();
-                        tracing::error!(
-                            harness = harness.name(), task = %task.id, attempt, %reason,
-                            done = results.runs.len(), "usage limit hit, stopping the suite"
-                        );
-                        results.stopped = Some(reason);
-                        write(&file, &results)?;
-                        break 'suite;
-                    }
-                    tracing::info!(
-                        harness = harness.name(), task = %task.id, attempt, phase = ?run.phase,
-                        passed = run.passed, skipped = run.skipped.is_some(), steps = run.steps,
-                        tokens = run.tokens_in + run.tokens_out, recipe_ran = run.recipe_ran,
-                        failures = ?run.failures, "task run done"
-                    );
-                    results.runs.push(run);
-                    results.summarise();
-                    write(&file, &results)?;
-                }
+    let mut results = match suite.resume.clone() {
+        Some(prior) => resumable(prior, &fresh)?,
+        None => {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            Results {
+                started: results::utc_stamp(now),
+                ..fresh
             }
+        }
+    };
+    let file = suite.out.join(format!("{}.json", results.started));
+    let work = suite.out.join(&results.started);
+    if suite.resume.is_none() {
+        results.base_context = suite.driver.baseline(&work.join("baseline")).await;
+        tracing::info!(base_context = ?results.base_context, "driver baseline measured");
+    }
+    let base_context = results.base_context;
+    let done: HashSet<(String, String, u32)> = results
+        .runs
+        .iter()
+        .map(|r| (r.harness.clone(), r.task.clone(), r.attempt))
+        .collect();
+
+    'suite: for cell in suite.cells() {
+        let Cell {
+            harness,
+            task,
+            attempt,
+        } = cell;
+        let task = &suite.tasks[task];
+        if done.contains(&(harness.name().to_owned(), task.id.clone(), attempt)) {
+            continue;
+        }
+        let ctx = Attempt {
+            suite: &suite,
+            state: &state,
+            origin: &origin,
+            work: &work,
+            base_context,
+        };
+        let runs = if suite.replay && harness.needs_app() {
+            let (first, kept) = ctx.run(harness, task, attempt, Phase::First, None).await;
+            if hit_limit(&first) {
+                vec![first]
+            } else {
+                let (second, _) = ctx
+                    .run(harness, task, attempt, Phase::Replay, kept.as_deref())
+                    .await;
+                vec![first, second]
+            }
+        } else {
+            vec![ctx.run(harness, task, attempt, Phase::Only, None).await.0]
+        };
+        for run in runs {
+            if hit_limit(&run) {
+                // Not a fail: the model refused the run. Keep what is done.
+                let reason = run.answer.clone().unwrap_or_default();
+                tracing::error!(
+                    harness = harness.name(), task = %task.id, attempt, %reason,
+                    done = results.runs.len(), "usage limit hit, stopping the suite"
+                );
+                results.stopped = Some(reason);
+                write(&file, &results)?;
+                break 'suite;
+            }
+            tracing::info!(
+                harness = harness.name(), task = %task.id, attempt, phase = ?run.phase,
+                passed = run.passed, skipped = run.skipped.is_some(), steps = run.steps,
+                tokens = run.tokens_in + run.tokens_out, recipe_ran = run.recipe_ran,
+                failures = ?run.failures, "task run done"
+            );
+            results.runs.push(run);
+            results.summarise();
+            write(&file, &results)?;
         }
     }
     server.abort();

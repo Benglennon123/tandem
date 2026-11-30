@@ -12,6 +12,9 @@
 //! (`calls[].ops`), the output split (`output_split`), and a tool result estimate that
 //! no longer counts part of each script. Older files load with the new fields empty,
 //! and `reanalyse` fills them from the kept streams.
+//!
+//! Schema 4 added `protocol`: the release protocol a release run ran under. Other runs
+//! have none.
 
 use std::collections::BTreeMap;
 
@@ -22,7 +25,7 @@ use super::cost::CostSplit;
 use super::usage::{OutputSplit, Split, Turn, Usage};
 
 /// The results file's schema. See the module doc.
-pub const SCHEMA: u32 = 3;
+pub const SCHEMA: u32 = 4;
 
 /// One task run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -285,6 +288,9 @@ pub struct Results {
     /// when every chosen run ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<String>,
+    /// The release protocol the run ran under, for a release run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<super::release::Protocol>,
     /// Every task run, in order.
     pub runs: Vec<TaskRun>,
     /// Per harness, with `/first` or `/replay` for the runs of replay pairs.
@@ -389,6 +395,7 @@ mod tests {
             machine: String::new(),
             harnesses: Vec::new(),
             stopped: None,
+            protocol: None,
             runs: vec![
                 run("tandem", &["nav"], false, 1),
                 run("playwright", &["nav", "forms"], true, 1),
