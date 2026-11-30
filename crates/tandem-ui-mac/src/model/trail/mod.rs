@@ -35,6 +35,8 @@ pub enum Entry {
     YouTookOver,
     /// Control went back to the agent.
     BackToAgent,
+    /// The agent finished or disconnected, and left the tab to the human.
+    Done,
 }
 
 impl Entry {
@@ -157,6 +159,7 @@ impl Trail {
                 }
                 Entry::YouTookOver => ("you took over".to_owned(), LineKind::Control),
                 Entry::BackToAgent => (format!("back to {agent}"), LineKind::Control),
+                Entry::Done => (format!("{agent} is done"), LineKind::Control),
             };
             out.push(Line { text, kind });
         }

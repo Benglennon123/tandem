@@ -150,12 +150,14 @@ async fn allowing_a_site_lets_commits_through_but_never_payments() {
         Err(BrokerError::NeedsApproval { .. })
     ));
 
-    // Disconnecting forgets the site.
+    // Disconnecting forgets the site, and hands the tab to the human.
     b.agent_hand_back(agent, tab).unwrap();
+    assert!(!b.state().allowed.commits.is_empty());
     b.agent_gone(agent);
+    assert!(b.state().allowed.commits.is_empty());
     assert!(matches!(
         b.act(agent, tab, click("e1")).await,
-        Err(BrokerError::NeedsApproval { .. })
+        Err(BrokerError::UnknownTab(_))
     ));
 }
 

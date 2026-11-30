@@ -143,6 +143,11 @@ impl EngineBackend for Recorder {
         push(&self.calls, format!("take {}", request.owner.agent));
         Ok(self.page_of(request.owner, true))
     }
+
+    fn close_page(&self, _tab: tandem_core::TabId) -> Result<(), EngineError> {
+        push(&self.calls, "close".to_owned());
+        Ok(())
+    }
 }
 
 struct RecordedPage {
@@ -152,6 +157,8 @@ struct RecordedPage {
     snapshot: Arc<Mutex<Snapshot>>,
 }
 
+/// Dropping a page writes `release` for a taken tab and `drop` for one the agent
+/// opened. Neither closes it: only `close_page`, written `close`, does.
 impl Drop for RecordedPage {
     fn drop(&mut self) {
         let call = if self.taken { "release" } else { "drop" };

@@ -225,6 +225,12 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.give_back(tab));
     }
 
+    /// The agent let go of a tab it opened, as when it finished or disconnected. It
+    /// stays open, done, with its trail and replay.
+    pub fn agent_done(&self, tab: TabId) {
+        self.controller.with_state(|s| s.agent_done(tab));
+    }
+
     /// Sets who controls an agent's tab, as the broker reports it.
     pub fn set_agent_control(&self, tab: TabId, control: Control) {
         self.controller.with_state(|s| s.set_control(tab, control));

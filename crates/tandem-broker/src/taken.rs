@@ -5,6 +5,9 @@
 //! While the agent holds it, the usual rules apply: the human's click takes it over,
 //! and only the agent that took it may act. [`Broker::release_tab`] gives it back, as
 //! does the agent disconnecting. A taken tab is never closed by the agent.
+//!
+//! [`Broker::agent_gone`] lets go of every tab an agent held, the ones it opened too.
+//! None of them closes. See ADR 0040.
 
 use std::sync::Arc;
 
@@ -90,33 +93,35 @@ impl Broker {
         Ok(())
     }
 
-    /// The agent disconnected. Every tab it took goes back to the human. Tabs it
-    /// opened stay, so the human can see what it left.
+    /// The agent disconnected or finished. It lets go of every tab it held, and none
+    /// of them closes: tabs it took go back to the human, and tabs it opened stay
+    /// open as the human's, so they can see what it left. The chrome keeps their
+    /// trail and replay. A popup it drove closes with it. See ADR 0040.
     pub fn agent_gone(&self, agent: AgentId) {
         let pages: Vec<PageHandle> = {
             let mut state = self.state();
-            let taken: Vec<TabId> = state
+            let held: Vec<TabId> = state
                 .tabs
                 .iter()
-                .filter(|(_, t)| t.owner == agent && t.taken)
+                .filter(|(_, t)| t.owner == agent)
                 .map(|(id, _)| *id)
                 .collect();
-            taken
-                .into_iter()
+            held.into_iter()
                 .filter_map(|tab| release(&mut state, tab))
                 .collect()
         };
         if !pages.is_empty() {
-            tracing::info!(%agent, tabs = pages.len(), "agent gone. its taken tabs went back");
+            tracing::info!(%agent, tabs = pages.len(), "agent gone. its tabs went to the human");
         }
+        // Dropping the pages hands the tabs over. Outside the lock, as it posts to the UI.
         drop(pages);
         self.state().allowed.forget(agent);
         self.forget_proven(agent);
     }
 }
 
-/// Takes a taken tab out of the broker. Dropping its page tells the chrome, which
-/// removes the agent from the tab, so the hook hears nothing here.
+/// Takes a tab out of the broker. Dropping its page tells the chrome, which gives a
+/// taken tab back or marks an opened one done, so the hook hears nothing here.
 fn release(state: &mut crate::State, tab: TabId) -> Option<PageHandle> {
     state.tabs.remove(&tab);
     state.pages.remove(&tab)
@@ -234,14 +239,50 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn disconnecting_gives_taken_tabs_back_and_keeps_opened_ones() {
+    async fn disconnecting_hands_every_tab_to_the_human_and_closes_none() {
         let (b, recorder, _) = broker();
-        let (agent, taken) = (AgentId::new(), TabId::new());
+        let (agent, other, taken) = (AgentId::new(), AgentId::new(), TabId::new());
         recorder.set_human_tabs(&[taken]);
         b.take_tab(agent, taken).await.unwrap();
         let opened = b.open_tab(agent).await.unwrap();
+        let kept = b.open_tab(other).await.unwrap();
+        recorder.calls().lock().unwrap().clear();
+
         b.agent_gone(agent);
-        let left: Vec<TabId> = b.tabs(agent).iter().map(|t| t.id).collect();
-        assert_eq!(left, vec![opened]);
+        assert!(b.tabs(agent).is_empty());
+        let mut calls = recorder.calls().lock().unwrap().clone();
+        calls.sort();
+        // Let go of, both of them. Never closed.
+        assert_eq!(calls, ["drop", "release"]);
+        // The agent can no longer reach them. Another agent's tab is untouched.
+        assert!(matches!(
+            b.act(agent, opened, navigate()).await,
+            Err(BrokerError::UnknownTab(_))
+        ));
+        assert!(matches!(
+            b.close_tab(agent, opened),
+            Err(BrokerError::UnknownTab(_))
+        ));
+        let left: Vec<TabId> = b.tabs(other).iter().map(|t| t.id).collect();
+        assert_eq!(left, vec![kept]);
+    }
+
+    #[tokio::test]
+    async fn a_tab_held_by_the_human_or_waiting_on_them_is_handed_over_too() {
+        let (b, recorder, seen) = broker();
+        let agent = AgentId::new();
+        let mine = b.open_tab(agent).await.unwrap();
+        let waiting = b.open_tab(agent).await.unwrap();
+        b.human_takeover(mine).unwrap();
+        b.request_human(agent, waiting, "sign in".to_owned())
+            .unwrap();
+        let before = seen.lock().unwrap().len();
+        recorder.calls().lock().unwrap().clear();
+
+        b.agent_gone(agent);
+        assert!(b.tabs(agent).is_empty());
+        assert_eq!(*recorder.calls().lock().unwrap(), ["drop", "drop"]);
+        // The chrome hears it from the pages, not as a change of control.
+        assert_eq!(seen.lock().unwrap().len(), before);
     }
 }

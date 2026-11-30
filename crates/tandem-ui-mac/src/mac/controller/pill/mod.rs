@@ -132,17 +132,13 @@ impl State {
 
     /// Takes over from a working agent, or hands the tab back to the agent.
     fn pill_click(&mut self) {
-        let Some((tab, control)) = self
+        // A done tab has no one to hand back to, so its panel has no action.
+        let Some((tab, next)) = self
             .browser
             .active_tab()
-            .and_then(|t| t.agent.as_ref().map(|a| (t.id, a.control.clone())))
+            .and_then(|t| Some((t.id, t.agent.as_ref()?.pill_next()?)))
         else {
             return;
-        };
-        let next = match control {
-            // Taking over drops what waits for approval. The human acts instead.
-            Control::Agent | Control::AwaitingApproval { .. } => Control::Human,
-            Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
         };
         tracing::info!(%tab, ?next, "human changed agent control");
         if self.browser.set_control(tab, next.clone()).is_ok() {
@@ -163,6 +159,8 @@ impl State {
         };
         // The state's color: the accent while the agent works, needs-you while it waits.
         let (status, action, icon, tone) = match &agent.control {
+            // The agent left. The tab is yours, with nothing to hand back.
+            _ if agent.done => ("Done".to_owned(), "", "", None),
             Control::Agent => (
                 "Working in this tab".to_owned(),
                 "Take over",
@@ -231,9 +229,10 @@ impl State {
         for view in [&pill.name, &pill.status, &pill.steps, &pill.count] {
             view.setHidden(!open);
         }
-        pill.action.body.setHidden(!open);
+        let acts = !agent.done;
+        pill.action.body.setHidden(!open || !acts);
         pill.rule.setHidden(!open);
-        pill.action_icon.body.setHidden(open);
+        pill.action_icon.body.setHidden(open || !acts);
         // The fold's icon shows the panel's own edge, so it mirrors with the panel.
         let on_right = PanelSide::across_from(self.sidebar.side()) == PanelSide::Right;
         pill.fold.set_icon(if open == on_right {
@@ -312,14 +311,21 @@ impl State {
             )));
             let fold = Rect::new(x, dot_y + STATUS_DOT + space::S16, BUTTON, BUTTON);
             let action = Rect::new(x, fold.max_y() + space::S12, BUTTON, BUTTON);
-            let replay = Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON);
+            // A done tab has no action, so replay takes its place.
+            let replay = if acts {
+                Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON)
+            } else {
+                action
+            };
             pill.action_icon.place_box(action);
             (fold, action, replay)
         };
         pill.fold.place_box(fold);
         pill.replay.place_box(replay);
         spots.push((Part::Fold, fold));
-        spots.push((Part::Action, action));
+        if acts {
+            spots.push((Part::Action, action));
+        }
         if can_replay {
             spots.push((Part::Replay, replay));
         }
