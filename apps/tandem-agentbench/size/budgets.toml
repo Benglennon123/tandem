@@ -5,11 +5,11 @@
 
 chore-bulk-pages = 2176
 chore-bulk-save = 964
-chore-bulk-snapshot = 8219
-form-combobox-snapshot = 607
+chore-bulk-snapshot = 8003
+form-combobox-snapshot = 541
 read-reference-changelog = 741
 read-reference-find = 1062
-read-reference-snapshot = 2492
+read-reference-snapshot = 2434
 read-thread-load = 8078
 spa-triage-read = 977
 spa-virtual-find = 6850
