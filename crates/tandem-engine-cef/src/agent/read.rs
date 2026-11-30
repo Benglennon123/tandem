@@ -10,10 +10,11 @@ use tandem_core::{NodeRef, Snapshot, SnapshotMode, SnapshotOptions};
 use tandem_engine::EngineError;
 
 use super::page::AgentPage;
+use super::snapshot::baseline::Baseline;
 use super::snapshot::live::Live;
 use super::snapshot::node::Frame;
 use super::snapshot::refs::Located;
-use super::snapshot::{self, Entry, RawFrame, RawPage, Read, diff};
+use super::snapshot::{self, Entry, RawFrame, RawPage, Read};
 use super::update;
 use crate::embed::devtools::DevTools;
 use crate::targets::FrameTarget;
@@ -200,7 +201,7 @@ impl AgentPage {
         options: &SnapshotOptions,
     ) -> Result<Snapshot, EngineError> {
         let read = self.read_whole().await?;
-        self.baseline = Some((options.mode, read.lines(options.mode)));
+        self.baseline = Some(Baseline::of(&read, options.mode));
         read.snapshot(&self.refs, options)
     }
 
@@ -216,14 +217,12 @@ impl AgentPage {
     /// What changed since the last snapshot or action, if the agent took a snapshot,
     /// and whether the page reads the same, refs aside.
     pub(super) async fn changes(&mut self) -> Result<Option<(Snapshot, bool)>, EngineError> {
-        let Some((mode, old)) = self.baseline.take() else {
+        let Some(old) = self.baseline.take() else {
             return Ok(None);
         };
         let read = self.read_changed().await?;
-        let new = read.lines(mode);
-        let text = diff::diff(&old, &new).unwrap_or_else(|| diff::NOTHING.to_owned());
-        let same = diff::reads_same(&old, &new);
-        self.baseline = Some((mode, new));
+        let (text, same, next) = old.changes(&read);
+        self.baseline = Some(next);
         let changes = Snapshot {
             text,
             ..Snapshot::default()
