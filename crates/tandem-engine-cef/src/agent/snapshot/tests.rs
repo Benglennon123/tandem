@@ -159,11 +159,19 @@ fn frames_are_inlined_with_their_own_refs() {
            - heading \"Missing parcel claim\" [level=2] [ref=f1e1071]\n  \
            - textbox \"Tracking number\" [ref=f1e1045]\n  \
            - textbox \"Declared value ($)\" [ref=f1e1046]\n  \
-           - combobox \"What happened?\" [expanded=false] [ref=f1e1047] value=\"Not arrived\":\n    \
-             - option \"Not arrived\" [selected] [ref=f1e1084]\n    \
-             - option \"Arrived damaged\" [ref=f1e1087]\n    \
-             - option \"Wrong item\" [ref=f1e1090]\n  \
+           - combobox \"What happened?\" [ref=f1e1047] value=\"Not arrived\" \
+             options=\"Not arrived | Arrived damaged | Wrong item\"\n  \
            - button \"File claim\" [ref=f1e1094]\n"
+    );
+    // A dropdown's options get no lines, but keep their refs.
+    let option = read
+        .entries
+        .iter()
+        .find(|e| e.name == "Wrong item")
+        .unwrap();
+    assert_eq!(
+        (option.role.as_str(), option.node_ref.as_str()),
+        ("option", "f1e1090")
     );
     let located = refs.locate(&read.entries, &"f1e1045".into()).unwrap();
     let child = &fixture("ui-iframe").frames[1].id;
