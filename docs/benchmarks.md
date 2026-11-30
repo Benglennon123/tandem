@@ -19,7 +19,7 @@ The full suite is never the way to check that something works, or that a change 
 
 ### Tier 1: output size
 
-`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows. Others do the costly part of a hard tier task: a first look at the 1 MB `read-reference` page, a query on it and one on its changelog, every "Load more" of `read-thread`, reading 20 emails of `spa-triage`, and a first look at the `ui-sheet` grid and fixing its totals by double click.
+`just bench-size` builds the bundle, launches it in the background on a temp profile, and runs the scripts in `apps/tandem-agentbench/size/` through `execute`, as an agent would. No model runs. Each script does an expensive part of a gap task on its fixture page: a first `snapshot` of `chore-bulk`, `ui-random-ids`, `spa-virtual`, `ui-nested-menu` and `form-combobox`, clicks that return diffs, an 8-page read and a scroll through a list of 5,000 rows. Others do the costly part of a hard tier task: a first look at the 1 MB `read-reference` page, a query on it and one on its changelog, every "Load more" of `read-thread`, reading 20 emails of `spa-triage`, and a first look at the `ui-sheet` grid and fixing its totals by double click. `ui-frames-cases` fills a form in each awkward frame of `fixtures/frames/`: cross-site frames nested, sandboxed, inline (`srcdoc`), lazy, below the fold, scaled, scrolled inside, added late, inside shadow DOM, and moving to another site, plus a closed shadow root and a `confirm` from a frame. It returns one word per case, so a case that breaks changes its size.
 
 - A script's first line names its task, `// task: chore-bulk`. It gets the task's start page as `params.url`, on a fresh fixture run of its own.
 - Scripts find nodes by role and name, with `tandem.find` and `tandem.locate`, never by a ref written in the script. So they survive a change to the snapshot format.
@@ -85,6 +85,7 @@ Each task targets one capability, so a failure names what broke. Every task has 
 | `ui-hover` | A menu that opens on hover |
 | `ui-iframe` | A form inside an iframe |
 | `ui-iframe-cross-origin` | A form inside a cross-site iframe, run in its own process |
+| `ui-iframe-signup` | A sign-up form inside a cross-site iframe with `role="presentation"`, as on Apple's account page |
 | `ui-dialog` | Answer a `confirm` and a `prompt` |
 | `ui-canvas` | Click a target drawn on a canvas, by position after a screenshot |
 | `ui-shadow` | A control inside shadow DOM |

@@ -24,6 +24,13 @@ const HIDDEN_REASONS: &[&str] = &[
 /// The role of the text runs under each `StaticText`. Never shown.
 pub(crate) const INLINE_TEXT: &str = "InlineTextBox";
 
+/// True for the roles of an `iframe` element, whose frame's tree is read on its own
+/// and goes under it. An `iframe` with `role="presentation"` or `"none"` is an
+/// `IframePresentational`, but it still shows a frame.
+pub(crate) fn holds_frame(role: &str) -> bool {
+    matches!(role, "Iframe" | "IframePresentational")
+}
+
 /// One accessibility node, as a snapshot reads it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
