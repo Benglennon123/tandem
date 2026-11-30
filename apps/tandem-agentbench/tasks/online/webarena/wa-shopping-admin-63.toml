@@ -1,0 +1,17 @@
+id = "wa-shopping-admin-63"
+tags = ["online", "webarena", "shopping-admin", "retrieve", "verified-hard"]
+start = "http://localhost:7780/admin"
+goal = """Get customer email(s) who completed the second most number of orders in the entire history
+
+If the site asks you to sign in, use `admin` and the password `admin1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["helloworld@yahoo.com"]
+
+[[check]]
+kind = "answer"
+expect = ["michael.nguyen@yahoo.com"]
+

@@ -31,10 +31,31 @@ const CONTEXT: &[&str] = &[
     "region",
     "toolbar",
     "tree",
-    "alert",
     "search",
     "iframe",
     "article",
+];
+
+/// Live regions, where a page says what an action did. Interactive mode keeps them
+/// whole, text included, so a status line such as "Saved" shows in action diffs.
+const LIVE: &[&str] = &["status", "alert"];
+
+/// Roles that hold a part of a page rather than name one control. Focusable or not,
+/// their text is prose.
+const SECTIONS: &[&str] = &[
+    "region",
+    "group",
+    "tabpanel",
+    "article",
+    "document",
+    "main",
+    "form",
+    "navigation",
+    "search",
+    "complementary",
+    "contentinfo",
+    "banner",
+    "toolbar",
 ];
 
 /// The subtree whose root has this ref, if it is there.
@@ -56,6 +77,7 @@ pub(crate) fn mode(items: Vec<Item>, mode: SnapshotMode) -> Vec<Item> {
         SnapshotMode::Full => items,
         SnapshotMode::Interactive => {
             let mut items = items;
+            super::record::name(&mut items);
             super::near::annotate(&mut items);
             items.into_iter().flat_map(interactive).collect()
         }
@@ -69,11 +91,20 @@ fn interactive(mut item: Item) -> Vec<Item> {
     if item.is_text() {
         return Vec::new();
     }
-    let actionable = item.actionable;
+    if LIVE.contains(&item.role.as_str()) {
+        return if item.children.is_empty() {
+            Vec::new()
+        } else {
+            vec![item]
+        };
+    }
+    // A focusable section, such as a scrolling box of terms with `tabindex`, is
+    // not a control, so its prose goes as any other prose does.
+    let own_text = item.actionable && !SECTIONS.contains(&item.role.as_str());
     let children: Vec<Item> = std::mem::take(&mut item.children)
         .into_iter()
         .flat_map(|child| {
-            if actionable && child.is_text() {
+            if own_text && child.is_text() {
                 vec![child]
             } else {
                 interactive(child)
@@ -217,6 +248,7 @@ impl Item {
         has(&self.name)
             || self.value.as_deref().is_some_and(has)
             || self.url.as_deref().is_some_and(has)
+            || self.options.iter().any(|o| has(o))
     }
 
     /// The line standing in for collapsed items, such as `… 4,980 more rows`.
@@ -311,6 +343,22 @@ mod tests {
         assert_eq!(kept[0].children.len(), 2);
         assert_eq!(kept[0].children[0].name, "tomas-v wrote");
         assert_eq!(kept[0].children[1].name, "Decision: LMDB.");
+    }
+
+    #[test]
+    fn interactive_keeps_what_a_status_says() {
+        let page = vec![
+            node(
+                "status",
+                "",
+                vec![node("generic", "", vec![Item::text("Saved.".into())])],
+            ),
+            node("alert", "", vec![]),
+        ];
+        let kept = mode(page, SnapshotMode::Interactive);
+        assert_eq!(kept.len(), 1, "an empty alert says nothing");
+        assert_eq!(kept[0].role, "status");
+        assert_eq!(kept[0].children[0].children[0].name, "Saved.");
     }
 
     #[test]

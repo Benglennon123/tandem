@@ -1,0 +1,14 @@
+id = "wa-shopping-142"
+tags = ["online", "webarena", "shopping", "retrieve", "verified-hard"]
+start = "http://localhost:7770"
+goal = """Return how much I spent on hair care and hair style shopping during Jan 2023 without considering shipping and handling fee. Return the value as a number (e.g., 10.99) only, without any additional details
+
+If the site asks you to sign in, use `emma.lopez@gmail.com` and the password `Password.123`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["68.51"]
+mode = "number"
+

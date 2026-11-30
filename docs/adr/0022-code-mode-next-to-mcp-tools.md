@@ -15,7 +15,7 @@ We already embed V8 for the light engine.
 
 Add one MCP tool, `execute`, next to the existing tools. It takes JavaScript, the body of an async function, and runs it against a `tandem` object with the same actions as the tools. The tool description carries the TypeScript declarations of that object.
 
-- `tandem-codemode` runs the code. Each run gets a fresh V8 isolate with no network, file system or timers, only the language, `console` and the bindings the host installs. Limits: 60 s, 128 MB of heap, 32 KB of logs. Hitting the heap limit stops the code, not the browser.
+- `tandem-codemode` runs the code. Each run gets a fresh V8 isolate with no network, file system or timers, only the language, `console`, `URL`, `URLSearchParams` and the bindings the host installs. `URL` and `URLSearchParams` follow the URL Standard, through the `url` crate. Limits: 60 s, 128 MB of heap, 32 KB of logs. Hitting the heap limit stops the code, not the browser.
 - API calls are synchronous. The script thread sends each one to the MCP task and waits for the answer, the same pattern the light engine uses for script fetches. `await` still works on them.
 - `tandem-mcp` owns the API: `code/api.js` binds it, `code/api.d.ts` declares it and `code/api.rs` maps each call onto the broker as the calling agent. Ownership, control and escalation work exactly as for the tools.
 - `tandem.find` filters a snapshot inside the sandbox, so the common case returns a few nodes.

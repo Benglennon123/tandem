@@ -198,6 +198,11 @@ impl Walk<'_> {
         if FIELDS.contains(&role) {
             children.clear();
         }
+        let options = if is_dropdown(frame, node, role) {
+            fold_options(&mut children)
+        } else {
+            Vec::new()
+        };
         let mut row_states = Vec::new();
         let folded = role == "row" && cells::all_cells(&children);
         if folded {
@@ -240,12 +245,18 @@ impl Walk<'_> {
             Some(Value::String(u)) if role == "link" && !u.is_empty() => Some(u.clone()),
             _ => None,
         };
+        let mut states = [row_states, states(node, role), drag_state(draggable)].concat();
+        if !options.is_empty() {
+            // A closed dropdown always says so, which tells the agent nothing.
+            states.retain(|s| s != "expanded=false");
+        }
         vec![Item {
             role: role.to_owned(),
             name,
             value,
             url,
-            states: [row_states, states(node, role), drag_state(draggable)].concat(),
+            options,
+            states,
             node_ref,
             actionable,
             cells: folded,
@@ -275,17 +286,44 @@ fn drag_state(draggable: bool) -> Vec<String> {
     }
 }
 
+/// A dropdown `<select>`, whose options Chromium lists under a `MenuListPopup`. A
+/// combobox you type in, or one with its own listbox, is not one.
+fn is_dropdown(frame: &Frame, node: &AxNode, role: &str) -> bool {
+    matches!(role, "combobox" | "PopUpButton")
+        && node.prop("editable").is_none()
+        && node.child_ids.iter().any(|id| {
+            frame
+                .nodes
+                .get(id)
+                .is_some_and(|c| c.role() == "MenuListPopup")
+        })
+}
+
+/// A dropdown's options as labels, the ones you can pick, in place of their lines. An
+/// option is picked by label with `selectOption`, so its line and ref only cost
+/// bytes. Left as they are when the list holds anything else, such as an `optgroup`.
+fn fold_options(children: &mut Vec<Item>) -> Vec<String> {
+    if children.is_empty() || !children.iter().all(|c| c.role == "option") {
+        return Vec::new();
+    }
+    std::mem::take(children)
+        .into_iter()
+        .filter(|c| !c.states.iter().any(|s| s == "disabled"))
+        .map(|c| c.name)
+        .collect()
+}
+
 /// Drops label text that the next control's name already says: `Email` before a
 /// textbox named `Email`, or the end of `Subtotal: $38 Promo code` before one named
-/// `Promo code`.
+/// `Promo code`. A box ticked by its label, as in `<label><input> Analytics</label>`,
+/// has its label after it, so the start of the text after one goes too.
 fn drop_labels(items: &mut Vec<Item>) {
     let mut i = 0;
     while i + 1 < items.len() {
-        let next = items[i + 1].name.clone();
-        let next_is_text = items[i + 1].is_text();
-        let item = &mut items[i];
-        if item.is_text() && !next.is_empty() && !next_is_text {
-            if let Some(rest) = item.name.strip_suffix(next.as_str()) {
+        let (before, after) = items.split_at_mut(i + 1);
+        let (item, next) = (&mut before[i], &mut after[0]);
+        if item.is_text() && !next.name.is_empty() && !next.is_text() {
+            if let Some(rest) = item.name.strip_suffix(next.name.as_str()) {
                 item.name = rest.trim_end().to_owned();
             }
             if item.name.is_empty() {
@@ -293,9 +331,21 @@ fn drop_labels(items: &mut Vec<Item>) {
                 continue;
             }
         }
+        if next.is_text() && !item.name.is_empty() && LABELLED_AFTER.contains(&item.role.as_str()) {
+            if let Some(rest) = next.name.strip_prefix(item.name.as_str()) {
+                next.name = rest.trim_start_matches([',', ':', ' ']).to_owned();
+            }
+            if next.name.is_empty() {
+                items.remove(i + 1);
+                continue;
+            }
+        }
         i += 1;
     }
 }
+
+/// Controls whose label most often comes after them.
+const LABELLED_AFTER: &[&str] = &["checkbox", "radio", "switch"];
 
 /// True when the children are only text that says the name again.
 fn repeats_name(children: &[Item], name: &str) -> bool {

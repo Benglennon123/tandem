@@ -46,13 +46,28 @@ impl AgentPage {
         count: u8,
         modifiers: &[Modifier],
     ) -> Result<ActionResult, EngineError> {
+        let note = self.press(target, button, count, modifiers).await?;
+        self.noted(note).await
+    }
+
+    /// Clicks `target` and waits for the page to settle, but leaves the result unread,
+    /// so an action made of several clicks reports every change at its end. Returns
+    /// the target's note.
+    pub(in crate::agent) async fn press(
+        &mut self,
+        target: &NodeRef,
+        button: MouseButton,
+        count: u8,
+        modifiers: &[Modifier],
+    ) -> Result<Option<String>, EngineError> {
         let aim = match self.aim(target, true).await {
             Ok(aim) => aim,
             // An option of a dropdown select has no box. Choose it instead.
             Err(error) => return self.click_option(target).await?.ok_or(error),
         };
         let events = mouse::click(aim.point, button, count, modifier_mask(modifiers));
-        self.send(events, aim.located.note).await
+        self.send_mouse(events).await?;
+        Ok(aim.located.note)
     }
 
     /// Moves the mouse over `target`.
@@ -60,8 +75,19 @@ impl AgentPage {
         &mut self,
         target: &NodeRef,
     ) -> Result<ActionResult, EngineError> {
+        let note = self.point_at(target).await?;
+        self.noted(note).await
+    }
+
+    /// Moves the mouse over `target` and waits for the page to settle, leaving the
+    /// result unread, as [`Self::press`] does.
+    pub(in crate::agent) async fn point_at(
+        &mut self,
+        target: &NodeRef,
+    ) -> Result<Option<String>, EngineError> {
         let aim = self.aim(target, true).await?;
-        self.send(mouse::hover(aim.point), aim.located.note).await
+        self.send_mouse(mouse::hover(aim.point)).await?;
+        Ok(aim.located.note)
     }
 
     /// Drags `from` onto `to`.
@@ -165,7 +191,7 @@ impl AgentPage {
     }
 
     /// Checks that a click at `point` reaches the target: the element on top there is
-    /// the target, inside it or its label. `devtools` and `point` are the target
+    /// the target, inside it, its label or a copy of it drawn again. `devtools` and `point` are the target
     /// frame's.
     async fn check_hit(
         &self,
@@ -207,6 +233,10 @@ impl AgentPage {
             }
             None => Vec::new(),
         };
+        if hit::is_redrawn(&chain, &located.role, &located.name) {
+            tracing::debug!(role = %located.role, "target redrawn under the point, clicking the copy");
+            return Ok(());
+        }
         let dialogs = if hit::is_vague(&chain) {
             open_dialogs(devtools).await
         } else {
@@ -216,6 +246,7 @@ impl AgentPage {
         Err(EngineError::Obscured {
             by: c.by,
             name: c.name,
+            inside: String::new(),
         })
     }
 
@@ -225,6 +256,12 @@ impl AgentPage {
         events: Vec<MouseEvent>,
         note: Option<String>,
     ) -> Result<ActionResult, EngineError> {
+        self.send_mouse(events).await?;
+        self.noted(note).await
+    }
+
+    /// Sends mouse events and waits for the page to settle.
+    async fn send_mouse(&mut self, events: Vec<MouseEvent>) -> Result<(), EngineError> {
         let devtools = self.devtools().await?;
         let watch = self.watch().await?;
         for event in events {
@@ -232,8 +269,7 @@ impl AgentPage {
                 .call("Input.dispatchMouseEvent", event.params())
                 .await?;
         }
-        self.settled(watch).await?;
-        self.noted(note).await
+        self.settled(watch).await
     }
 
     /// The page's result, with a note.

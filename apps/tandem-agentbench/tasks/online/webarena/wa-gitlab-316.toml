@@ -1,0 +1,21 @@
+id = "wa-gitlab-316"
+tags = ["online", "webarena", "gitlab", "retrieve", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Get the email addresses of the top 3 contributors (by commit count) to facebook"s guide on building react apps repo
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`. End with a line `answer: <your answer>`, with several values separated by commas."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[[check]]
+kind = "answer"
+expect = ["dan.abramov@gmail.com"]
+
+[[check]]
+kind = "answer"
+expect = ["timer150@gmail.com"]
+
+[[check]]
+kind = "answer"
+expect = ["ian@iansutherland.ca"]
+

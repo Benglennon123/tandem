@@ -1,0 +1,12 @@
+id = "wa-gitlab-44"
+tags = ["online", "webarena", "gitlab", "navigate", "verified-hard"]
+start = "http://localhost:8023"
+goal = """Open my todos page
+
+If the site asks you to sign in, use `byteblaze` and the password `hello1234`."""
+max_steps = 30
+source = "WebArena-Verified"
+
+[check]
+kind = "judge"
+reference = """The site is a fixed copy, so this is exact. The agent's last matching request must be: GET http://localhost:8023/dashboard/todos or http://localhost:8023/dashboard/todos?state=pending. The tool results must show the change or the page."""

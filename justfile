@@ -226,3 +226,14 @@ bench-hard *ARGS: seed
 bench-online BENCH *ARGS: seed
     scripts/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/{{BENCH}} --runs 1 --harness tandem --harness browser-use {{ARGS}}
+
+# The WebArena-Verified subset (29 tasks) on its sites in Docker, after
+# scripts/webarena.sh pull and start. One Sonnet run each on tandem, then browser-use,
+# with the sites reset before each. Two results files. Only when the human asks.
+bench-webarena *ARGS: seed
+    scripts/webarena.sh check
+    scripts/bundle-shell-macos.sh
+    scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness tandem {{ARGS}}
+    scripts/webarena.sh reset
+    cargo run -q -p tandem-agentbench -- run --tasks apps/tandem-agentbench/tasks/online/webarena --runs 1 --harness browser-use {{ARGS}}
