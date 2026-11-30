@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tandem_broker::Broker;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode, SnapshotNode,
     SnapshotOptions, TabId,
 };
 
@@ -166,7 +166,7 @@ pub async fn locate(
             .map_err(|e| format!("{op}: {e}"))?;
         match tandem_recipes::locate(&snapshot.nodes, &locator) {
             Ok(found) => {
-                let mut node = json!(found.node);
+                let mut node = json!(subtree(&snapshot.nodes, &found.node));
                 node["line"] = json!(found.line);
                 return Ok(node);
             }
@@ -180,6 +180,23 @@ pub async fn locate(
     }
     let message = miss.map_or_else(String::new, |m| m.message(&locator, seen));
     Err(format!("{op}: {message}"))
+}
+
+/// `found` with its children, as `find` gives them, so a script can find the controls
+/// in a row it located.
+fn subtree<'a>(nodes: &'a [SnapshotNode], found: &'a SnapshotNode) -> &'a SnapshotNode {
+    fn walk<'a>(nodes: &'a [SnapshotNode], node_ref: &NodeRef) -> Option<&'a SnapshotNode> {
+        nodes.iter().find_map(|n| {
+            (n.node_ref.as_ref() == Some(node_ref))
+                .then_some(n)
+                .or_else(|| walk(&n.children, node_ref))
+        })
+    }
+    found
+        .node_ref
+        .as_ref()
+        .and_then(|r| walk(nodes, r))
+        .unwrap_or(found)
 }
 
 /// Runs one op from the agent's code as `agent`. Errors are messages the code sees as a
@@ -316,6 +333,25 @@ pub async fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_located_node_keeps_its_children() {
+        let node = |r: &str, role: &str, children| SnapshotNode {
+            node_ref: Some(r.into()),
+            role: role.into(),
+            children,
+            ..SnapshotNode::default()
+        };
+        let page = vec![node(
+            "e1",
+            "table",
+            vec![node("e2", "row", vec![node("e3", "button", vec![])])],
+        )];
+        let bare = node("e2", "row", vec![]);
+        assert_eq!(subtree(&page, &bare).children[0].role, "button");
+        let gone = node("e9", "row", vec![]);
+        assert_eq!(subtree(&page, &gone), &gone);
+    }
 
     #[test]
     fn every_op_is_bound_and_declared() {
