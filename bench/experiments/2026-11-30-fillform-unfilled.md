@@ -20,6 +20,7 @@ So the change had two parts:
 - Claude Sonnet 5.5, the tandem harness only, one run per task.
 - Tasks: form-wizard, flow-settings-save and work-list.
 - After: `20261130T221935Z.json`. Before: `20261130T220548Z.json`, run on main at the same commit. Also compared with `bench/baselines/20261130T213001Z.json`.
+- Measured before #180, which made `tab` optional and let actions target by role and name. Shorter scripts may change how the agent works through a wizard.
 - Results files stay in `target/agentbench/` of the checkout that ran them. They are not kept in the repo.
 
 ## Result
