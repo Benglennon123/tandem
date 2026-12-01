@@ -45,3 +45,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0037](0037-agents-ask-before-what-cannot-be-undone.md) | Agents ask before what cannot be undone | Proposed |
 | [0038](0038-one-feature-set-per-dependency.md) | One feature set per dependency | Accepted |
 | [0039](0039-line-tables-only-incremental-stays-on.md) | Line tables only for our crates, incremental stays on | Accepted |
+| [0040](0040-human-tabs-stay-on-alloy.md) | Human tabs stay on Alloy | Proposed |

@@ -68,7 +68,11 @@ wrap_life_span_handler! {
                 Arrival::Kept => {
                     live.fill_parent();
                     hang::track(browser, self.events.clone());
-                    tracing::info!(browser = live.id(), "embedded browser created");
+                    tracing::info!(
+                        browser = live.id(),
+                        style = crate::chrome_style::style_of(browser),
+                        "embedded browser created"
+                    );
                 }
                 Arrival::Close => {
                     tracing::info!(browser = live.id(), "embedded browser closed on arrival");

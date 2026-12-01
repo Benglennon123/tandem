@@ -28,11 +28,16 @@ A tab that plays sound, or is muted, shows a speaker on its sidebar row. Click i
 
 ## Picture-in-picture
 
-`document.pictureInPictureEnabled` is true, but tandem runs CEF in the Alloy runtime style. Alloy does not implement Chromium's `WebContentsDelegate::EnterPictureInPicture`, so `requestPictureInPicture()` is expected to reject with `NotSupportedError`. The Chrome runtime style has a picture-in-picture window manager, but switching styles changes how tabs are hosted in the native chrome.
+Video picture in picture works in tandem's tabs, in the Alloy runtime style. Checked in a background run on CEF 156 with the codec build, November 2026. See [ADR 0040](adr/0040-human-tabs-stay-on-alloy.md).
 
-Not confirmed in the running app yet. The test machine's screen was locked, which froze page scripts.
+- `video.requestPictureInPicture()` resolves. Chromium opens its own "Picture in Picture" window, 336 by 189 points, at a floating window level above other apps' windows.
+- `document.exitPictureInPicture()` closes it. The video keeps playing in the page.
+- This needs no Chrome runtime style and no panel of our own. An earlier version of this page expected Alloy to reject the call. It does not.
+- Document picture in picture, `documentPictureInPicture.requestWindow()`, fails with `InvalidStateError: Internal error: no window`. Google Meet's floating window uses it, so that stays a gap.
 
-To support it we would either switch tabs to the Chrome runtime style, or build our own floating `NSPanel` that hosts the video. Both are their own change.
+What tandem lacks is a way in. A page's own button works, and so does the picture in picture item in a video's built-in controls menu, where the page shows them. Chrome also offers it from the context menu on a video and automatically when you switch away from a playing tab. tandem has neither yet.
+
+Not yet checked by eye: the window's back to tab and close buttons, and moving or resizing it. To check, play a video in a tab, start picture in picture from the video's controls menu, then use each button on the floating window.
 
 ## Media keys and Now Playing
 

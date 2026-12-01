@@ -30,6 +30,8 @@ mod browser_slot;
 mod browsers;
 mod cdp;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod chrome_style;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 pub mod download;
 pub(crate) mod drm;

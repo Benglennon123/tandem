@@ -286,6 +286,8 @@ wrap_browser_process_handler! {
                 startup::ready_began();
                 let began = std::time::Instant::now();
                 ready();
+                #[cfg(target_os = "macos")]
+                crate::embed::post_to_ui(crate::chrome_style::open_probe);
                 startup::ready_done(began.elapsed());
             }
         }

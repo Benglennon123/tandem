@@ -223,7 +223,7 @@ impl EmbeddedBrowser {
         };
         let parent_ptr: *const NSView = parent;
         let info = WindowInfo {
-            runtime_style: RuntimeStyle::ALLOY,
+            runtime_style: crate::chrome_style::tab_style(),
             ..Default::default()
         }
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
