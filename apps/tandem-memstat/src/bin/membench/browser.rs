@@ -191,6 +191,14 @@ impl Browser {
                     // tandem sets this too, so neither asks for the keychain.
                     "--use-mock-keychain".into(),
                     format!("--window-size={},{}", WINDOW.0, WINDOW.1),
+                    // Launched in the background, the window opens behind the
+                    // human's and Chromium counts it as covered. Then every tab
+                    // opened after the first stays visible behind the front one,
+                    // keeps painting and holds its tiles and display buffers on
+                    // the GPU. A person browses with the browser in front, where
+                    // only the front tab is visible. tandem always shows only its
+                    // front tab to Chromium, so this makes the two alike.
+                    "--disable-backgrounding-occluded-windows".into(),
                 ];
                 if let Some(Driver::Devtools(port)) = driver {
                     launch.args.push(format!("--remote-debugging-port={port}"));
@@ -324,6 +332,11 @@ mod tests {
             Some(Driver::Devtools(9)),
         )?;
         assert!(chrome.args.contains(&"--window-size=1280,820".to_owned()));
+        assert!(
+            chrome
+                .args
+                .contains(&"--disable-backgrounding-occluded-windows".to_owned())
+        );
         assert!(
             chrome
                 .args
