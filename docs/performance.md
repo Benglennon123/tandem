@@ -549,7 +549,44 @@ With `just mem-bench --runs 1 --idle 0`. Before is the run in PR #193, with its 
 | 60 tabs | 6462 MB | 5386 MB | 7672 MB, 5428 MB | 6137 MB |
 | Median renderer at 60 | 49 MB | 37 MB | 43 MB, 35 MB | 34 MB |
 
-The first after run at 60 tabs had two renderers at 420 MB and the GPU process at 2.6 GB. The second, tandem alone, had neither: largest renderer 113 MB, GPU 1.2 GB. One run each is not enough to claim a gap at 60 tabs. Run the 3-run suite before the website says anything. tandem's pages are taller, 1280x820 against Chrome's 1280x733.
+The first after run at 60 tabs had two renderers at 420 MB and the GPU process at 2.6 GB. The second, tandem alone, had neither: largest renderer 113 MB, GPU 1.2 GB. One run each is not enough to claim a gap at 60 tabs. Run the 3-run suite before the website says anything. tandem's pages are taller, 1280x820 against Chrome's 1280x733. See [the 60 tab outliers](#the-60-tab-outliers) for what the two renderers were.
+
+#### The 60 tab outliers
+
+Checked on December 1 2026 with DevTools probes during 60 tab runs, and dumps of both browsers.
+
+- The 420 MB renderers are the `app` fixture's tabs. Each one peaks at about 400 MB as it opens, in tandem and in Chrome, then falls to about 105 MB once hidden. With two tabs open it fell 18 s after the tab was hidden. With 60 open it can take more than a minute, so the 60 tab mark sometimes catches the newest app tab, app3 or app4, before it falls. A later run caught app4 at 472 MB. Chrome's app tabs had fallen in both its runs, but they peak just as high. It is not a leak.
+- Tab visibility is right. At every probe exactly one of 60 tabs was `visible`.
+- The 2.6 GB GPU process did not come back in two more runs. In the run that had it, renderers matched the other runs, so the extra 1.4 GB sat in the GPU process alone. It grew while tabs 35 to 50 opened. Membench samples now keep `browser`, `gpu` and `largest_renderer`, so the next one shows when it grew.
+
+Memory-infra dumps of the six quick pages, 85 s after the last tab opened, count the same allocators in both browsers:
+
+| | tandem | Chrome 158 |
+| --- | --- | --- |
+| GPU process `gpu` | 697 MB | 795 MB |
+| Browser process `malloc` | 245 MB | 281 MB |
+| `site_storage/blob_storage` | 86 MB | 86 MB |
+| Tiles kept by each hidden tab | 20 to 48 MB | 18 to 45 MB |
+
+The blobs are the fixtures' own pictures, made with `toBlob`. Both browsers keep the tiles of a recently hidden tab for a while.
+
+#### Tab lifecycle and process model, December 2026
+
+Each with `just mem-quick`, against a baseline in the same batch.
+
+| Change | Pages | Total | Verdict |
+| --- | --- | --- | --- |
+| Freeze every hidden tab with `Page.setWebLifecycleState`, 95 s after the last tab | Six quick pages | 976 to 970 MB | Off. Chromium's purge on freeze frees nothing more than hiding already did. |
+| `--process-per-site` | 10 tabs on two sites, `--hold 75`, 2 runs | 999 MB (980 to 1020) to 767 MB (764 to 771), -23% | Not on. Needs a decision, see below. |
+| `--enable-features=ProcessPerSiteUpToMainFrameThreshold`, default and threshold 5 | Same | -11 MB, 10 renderers in each | Noise. CEF does not opt in, even with `ProcessPerSiteSkipDevtoolsUsers` off. |
+| CEF 158.0.6, official build against official 156.0.31 | Six quick pages | Not measured | Blocked. Every helper fails to launch, `error_code=1003`, with the same bundle layout. Disabling `MachPortRendezvousValidatePeerRequirements` and `MachPortRendezvousEnforcePeerRequirements` did not help. |
+
+`--process-per-site` puts every tab of one site in one renderer: 2 renderers instead of 10, renderers 522 to 329 MB. Different sites stay apart, so site isolation holds. Chrome uses it only for its own pages. The fixture sessions give every tab its own site, so the benchmark does not reward it. It pays off when a person keeps many tabs of one site. What it costs:
+
+- A crashed page, or one the hung page sheet ends, takes every tab of its site with it.
+- Tabs of a site share one main thread. A busy hidden tab, or an agent's tab on the same site, can delay input in the tab the human is using.
+
+Freeing more of hidden tabs needs them unloaded: their renderers hold their own DOM, script heap and layout. Unloading sooner than 30 minutes would beat Chrome, which keeps every tab until memory runs low, but today an unload loses scroll position, form fields and back history. That is a product decision.
 
 #### Freeing caches in the background
 
