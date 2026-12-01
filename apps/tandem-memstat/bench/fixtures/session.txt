@@ -1,0 +1,68 @@
+# The tabs `just mem-bench` opens, one at a time, in this order. It measures
+# at 10, 30 and 60 tabs, so the first 10 are a light day, the first 30 a usual
+# one and all 60 a heavy one. The mix is what people keep open: a mail tab, a
+# chat tab, documents, a video playing, and many articles, threads and feeds.
+# Every tab is a site of its own with its own `seed`, so no two tabs hold the
+# same content. The benchmark serves this folder and fills in {port}. Change
+# the list or a page in its own commit, since results from different lists do
+# not compare.
+http://mail1.localhost:{port}/mail.html?seed=1
+http://wiki1.localhost:{port}/article.html?seed=2
+http://video1.localhost:{port}/video.html?seed=3
+http://docs1.localhost:{port}/docs.html?seed=4
+http://news1.localhost:{port}/feed.html?seed=5
+http://chat1.localhost:{port}/chat.html?seed=6
+http://forum1.localhost:{port}/forum.html?seed=7
+http://app1.localhost:{port}/app.html?seed=8
+http://wiki2.localhost:{port}/article.html?seed=9
+http://photos1.localhost:{port}/photos.html?seed=10
+http://wiki3.localhost:{port}/article.html?seed=11
+http://forum2.localhost:{port}/forum.html?seed=12
+http://wiki4.localhost:{port}/article.html?seed=13
+http://docs2.localhost:{port}/docs.html?seed=14
+http://news2.localhost:{port}/feed.html?seed=15
+http://wiki5.localhost:{port}/article.html?seed=16
+http://photos2.localhost:{port}/photos.html?seed=17
+http://forum3.localhost:{port}/forum.html?seed=18
+http://wiki6.localhost:{port}/article.html?seed=19
+http://maps1.localhost:{port}/map.html?seed=20
+http://wiki7.localhost:{port}/article.html?seed=21
+http://docs3.localhost:{port}/docs.html?seed=22
+http://forum4.localhost:{port}/forum.html?seed=23
+http://wiki8.localhost:{port}/article.html?seed=24
+http://news3.localhost:{port}/feed.html?seed=25
+http://app2.localhost:{port}/app.html?seed=26
+http://wiki9.localhost:{port}/article.html?seed=27
+http://photos3.localhost:{port}/photos.html?seed=28
+http://forum5.localhost:{port}/forum.html?seed=29
+http://wiki10.localhost:{port}/article.html?seed=30
+http://wiki11.localhost:{port}/article.html?seed=31
+http://forum6.localhost:{port}/forum.html?seed=32
+http://wiki12.localhost:{port}/article.html?seed=33
+http://docs4.localhost:{port}/docs.html?seed=34
+http://wiki13.localhost:{port}/article.html?seed=35
+http://news4.localhost:{port}/feed.html?seed=36
+http://forum7.localhost:{port}/forum.html?seed=37
+http://wiki14.localhost:{port}/article.html?seed=38
+http://photos4.localhost:{port}/photos.html?seed=39
+http://wiki15.localhost:{port}/article.html?seed=40
+http://app3.localhost:{port}/app.html?seed=41
+http://forum8.localhost:{port}/forum.html?seed=42
+http://wiki16.localhost:{port}/article.html?seed=43
+http://docs5.localhost:{port}/docs.html?seed=44
+http://wiki17.localhost:{port}/article.html?seed=45
+http://news5.localhost:{port}/feed.html?seed=46
+http://forum9.localhost:{port}/forum.html?seed=47
+http://wiki18.localhost:{port}/article.html?seed=48
+http://photos5.localhost:{port}/photos.html?seed=49
+http://wiki19.localhost:{port}/article.html?seed=50
+http://maps2.localhost:{port}/map.html?seed=51
+http://forum10.localhost:{port}/forum.html?seed=52
+http://wiki20.localhost:{port}/article.html?seed=53
+http://docs6.localhost:{port}/docs.html?seed=54
+http://wiki21.localhost:{port}/article.html?seed=55
+http://news6.localhost:{port}/feed.html?seed=56
+http://forum11.localhost:{port}/forum.html?seed=57
+http://wiki22.localhost:{port}/article.html?seed=58
+http://app4.localhost:{port}/app.html?seed=59
+http://wiki23.localhost:{port}/article.html?seed=60
