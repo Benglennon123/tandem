@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
 
 use anyhow::{Context as _, bail};
+
+use crate::open::Driver;
+use crate::schedule::Schedule;
 
 /// How a browser is started, which decides its profile and first-run flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,16 +132,16 @@ impl Browser {
             .with_context(|| format!("{} has no name", exe.display()))
     }
 
-    /// How to start the browser on a fresh profile in `dir` with one tab per URL.
-    /// Each tab is to be on screen for `dwell`: tandem paces its launch tabs
-    /// itself, and a Chromium browser opens DevTools on `devtools` for
-    /// [`crate::visit`].
+    /// How to start the browser on a fresh profile in `dir`. tandem gets every
+    /// URL and paces the tabs after the first by the schedule itself. Other browsers get
+    /// the first URL and their remote control on `driver`'s port, and
+    /// [`crate::open`] opens the rest.
     pub(crate) fn launch(
         &self,
         dir: &Path,
         urls: &[String],
-        dwell: Duration,
-        devtools: Option<u16>,
+        schedule: &Schedule,
+        driver: Option<Driver>,
     ) -> anyhow::Result<Launch> {
         let mut launch = Launch::default();
         match self.kind {
@@ -152,11 +154,22 @@ impl Browser {
                     r#"{"version":1,"welcome":{"shown":true}}"#,
                 )
                 .context("writing tandem settings")?;
+                let gaps: Vec<String> = schedule
+                    .gaps()
+                    .iter()
+                    .map(|g| g.as_millis().to_string())
+                    .collect();
                 launch.env = vec![
                     format!("TANDEM_PROFILE={}", profile.display()),
                     format!("TANDEM_CEF_CACHE={}", dir.join("cef").display()),
                     format!("TANDEM_SOCKET={}", dir.join("t.sock").display()),
-                    format!("TANDEM_LAUNCH_TAB_GAP_MS={}", dwell.as_millis()),
+                    format!("TANDEM_LAUNCH_TAB_GAP_MS={}", gaps.join(",")),
+                    // Launched in the background, tandem would free its caches
+                    // while tabs are still opening, as if the person had left.
+                    // A person browses with it in front, so it acts as in front
+                    // until the idle phase, like every other browser.
+                    format!("TANDEM_BENCH_FRONT_SECS={}", schedule.idle_starts()),
+                    format!("TANDEM_BENCH_WINDOW={}x{}", WINDOW.0, WINDOW.1),
                     // Show the window without taking focus from the human.
                     "TANDEM_LAUNCH_BACKGROUND=1".into(),
                     "TANDEM_TELEMETRY=off".into(),
@@ -168,6 +181,7 @@ impl Browser {
                         .env
                         .push(format!("TANDEM_CHROMIUM_SWITCHES={switches}"));
                 }
+                launch.args.extend(urls.iter().cloned());
             }
             Kind::Chromium => {
                 launch.args = vec![
@@ -176,32 +190,56 @@ impl Browser {
                     "--no-default-browser-check".into(),
                     // tandem sets this too, so neither asks for the keychain.
                     "--use-mock-keychain".into(),
+                    format!("--window-size={},{}", WINDOW.0, WINDOW.1),
                 ];
-                if let Some(port) = devtools {
+                if let Some(Driver::Devtools(port)) = driver {
                     launch.args.push(format!("--remote-debugging-port={port}"));
                 }
+                launch.args.extend(urls.first().cloned());
             }
             Kind::Gecko => {
                 std::fs::write(dir.join("user.js"), GECKO_PREFS).context("writing user.js")?;
+                std::fs::write(dir.join("xulstore.json"), gecko_window())
+                    .context("writing xulstore.json")?;
                 launch.args = vec![
                     "-no-remote".into(),
                     "-profile".into(),
                     dir.display().to_string(),
                 ];
+                if let Some(Driver::Bidi(port)) = driver {
+                    launch.args.push(format!("--remote-debugging-port={port}"));
+                }
+                launch.args.extend(urls.first().cloned());
             }
         }
-        launch.args.extend(urls.iter().cloned());
         Ok(launch)
     }
 }
 
-/// Firefox and Zen prefs that skip first-run pages and prompts.
+/// Every browser's window, in points. tandem gets it as `TANDEM_BENCH_WINDOW`,
+/// Chromium browsers as `--window-size`, Firefox and Zen through
+/// `xulstore.json`. Window size sets how much each page paints, so all get the
+/// same. It fits the smallest MacBook screen.
+pub(crate) const WINDOW: (u32, u32) = (1280, 820);
+
+/// The main window's saved size, which Firefox and Zen read on start.
+fn gecko_window() -> String {
+    format!(
+        r#"{{"chrome://browser/content/browser.xhtml":{{"main-window":{{"width":"{}","height":"{}","sizemode":"normal"}}}}}}"#,
+        WINDOW.0, WINDOW.1
+    )
+}
+
+/// Firefox and Zen prefs that skip first-run pages and prompts. Remote control
+/// would otherwise switch on its automation prefs, which change how Firefox
+/// behaves, so it keeps the prefs Firefox ships with.
 const GECKO_PREFS: &str = r#"user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("startup.homepage_welcome_url", "");
 user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("datareporting.policy.firstRunURL", "");
 user_pref("browser.tabs.warnOnClose", false);
+user_pref("remote.prefs.recommended", false);
 "#;
 
 /// tandem bundles carry `tandem-mcp` and Gecko bundles `plugin-container.app`.
@@ -230,6 +268,7 @@ fn plist_value(app: &Path, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn unsupported_browsers_say_why() {
@@ -258,6 +297,61 @@ mod tests {
     }
 
     #[test]
+    fn other_browsers_start_on_the_first_url_with_remote_control() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let urls = [
+            "http://a.localhost:1/".to_owned(),
+            "http://b.localhost:1/".to_owned(),
+        ];
+        let browser = |kind| Browser {
+            name: "x".into(),
+            kind,
+            app: "/x.app".into(),
+            version: "1".into(),
+            switches: None,
+        };
+        let schedule = Schedule {
+            dwell: Duration::from_secs(1),
+            steps: vec![2],
+            hold: Duration::from_secs(1),
+            idle: Vec::new(),
+            interval: Duration::from_secs(1),
+        };
+        let chrome = browser(Kind::Chromium).launch(
+            dir.path(),
+            &urls,
+            &schedule,
+            Some(Driver::Devtools(9)),
+        )?;
+        assert!(chrome.args.contains(&"--window-size=1280,820".to_owned()));
+        assert!(
+            chrome
+                .args
+                .contains(&"--remote-debugging-port=9".to_owned())
+        );
+        assert_eq!(chrome.args.last(), urls.first());
+        let firefox =
+            browser(Kind::Gecko).launch(dir.path(), &urls, &schedule, Some(Driver::Bidi(8)))?;
+        let xul: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.path().join("xulstore.json"))?)?;
+        assert_eq!(
+            xul["chrome://browser/content/browser.xhtml"]["main-window"]["width"],
+            "1280"
+        );
+        assert!(
+            firefox
+                .args
+                .contains(&"--remote-debugging-port=8".to_owned())
+        );
+        assert_eq!(firefox.args.last(), urls.first());
+        assert!(
+            std::fs::read_to_string(dir.path().join("user.js"))?
+                .contains("remote.prefs.recommended")
+        );
+        Ok(())
+    }
+
+    #[test]
     fn variants_pass_their_switches_and_never_the_shells() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let mut browser = Browser {
@@ -267,8 +361,18 @@ mod tests {
             version: "1".into(),
             switches: None,
         };
-        let urls = ["http://a.localhost:1/".to_owned()];
-        let plain = browser.launch(dir.path(), &urls, Duration::from_millis(500), None)?;
+        let urls = [
+            "http://a.localhost:1/".to_owned(),
+            "http://b.localhost:1/".to_owned(),
+        ];
+        let schedule = Schedule {
+            dwell: Duration::from_millis(500),
+            steps: vec![1, 2],
+            hold: Duration::from_millis(59_500),
+            idle: vec![Duration::from_secs(600)],
+            interval: Duration::from_secs(5),
+        };
+        let plain = browser.launch(dir.path(), &urls, &schedule, None)?;
         assert!(
             !plain
                 .env
@@ -278,11 +382,22 @@ mod tests {
         assert!(
             plain
                 .env
-                .contains(&"TANDEM_LAUNCH_TAB_GAP_MS=500".to_owned())
+                .contains(&"TANDEM_LAUNCH_TAB_GAP_MS=60000".to_owned())
+        );
+        assert!(
+            plain
+                .env
+                .contains(&"TANDEM_BENCH_WINDOW=1280x820".to_owned())
+        );
+        // In front until the second step's hold ends, at 0.5 + 59.5 + 0.5 + 59.5 s.
+        assert!(
+            plain
+                .env
+                .contains(&"TANDEM_BENCH_FRONT_SECS=120".to_owned())
         );
         assert_eq!(plain.args, urls);
         browser.switches = Some("--a --b=c".into());
-        let lean = browser.launch(dir.path(), &urls, Duration::from_millis(500), None)?;
+        let lean = browser.launch(dir.path(), &urls, &schedule, None)?;
         assert!(
             lean.env
                 .contains(&"TANDEM_CHROMIUM_SWITCHES=--a --b=c".to_owned())

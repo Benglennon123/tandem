@@ -8,11 +8,40 @@
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
 
 use anyhow::Context as _;
 
 /// The placeholder for the server's port in a pages file.
 pub(crate) const PORT: &str = "{port}";
+
+/// What pages reported at `/__viewport`: their width and height in CSS pixels.
+/// Each browser's own chrome takes some of the window, so the benchmark records
+/// how much each one leaves to the page.
+static VIEWPORTS: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
+
+/// The viewports reported since the last call, emptying the list.
+pub(crate) fn take_viewports() -> Vec<(u32, u32)> {
+    VIEWPORTS
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default()
+}
+
+/// The width and height in a `/__viewport?w=..&h=..` request.
+fn viewport(path: &str) -> Option<(u32, u32)> {
+    let query = path.strip_prefix("/__viewport?")?;
+    let mut w = None;
+    let mut h = None;
+    for pair in query.split('&') {
+        match pair.split_once('=') {
+            Some(("w", v)) => w = v.parse().ok(),
+            Some(("h", v)) => h = v.parse().ok(),
+            _ => {}
+        }
+    }
+    Some((w?, h?))
+}
 
 /// The fixture pages directory.
 pub(crate) fn dir() -> PathBuf {
@@ -56,6 +85,14 @@ fn respond(root: &Path, mut stream: TcpStream) -> std::io::Result<()> {
         line.clear();
     }
     let path = request.split_whitespace().nth(1).unwrap_or("/");
+    if let Some(size) = viewport(path) {
+        if let Ok(mut all) = VIEWPORTS.lock() {
+            all.push(size);
+        }
+        return stream.write_all(
+            b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    }
     match resolve(root, path).and_then(|file| Some((std::fs::read(&file).ok()?, file))) {
         Some((body, file)) => {
             let head = format!(
@@ -113,6 +150,14 @@ mod tests {
     }
 
     #[test]
+    fn viewports_read_width_and_height() {
+        assert_eq!(viewport("/__viewport?w=1280&h=740"), Some((1280, 740)));
+        assert_eq!(viewport("/__viewport?h=7&w=9&x=1"), Some((9, 7)));
+        assert_eq!(viewport("/__viewport?w=1"), None);
+        assert_eq!(viewport("/a.html?w=1&h=2"), None);
+    }
+
+    #[test]
     fn types_follow_the_extension() {
         assert_eq!(
             content_type(Path::new("a.html")),
@@ -123,9 +168,11 @@ mod tests {
 
     #[test]
     fn every_listed_fixture_page_exists() -> anyhow::Result<()> {
-        let pages = std::fs::read_to_string(dir().join("pages.txt"))?;
-        let pages = crate::args::parse_pages(&pages);
-        assert!(pages.len() >= 5);
+        let mut pages = Vec::new();
+        for list in ["pages.txt", "session.txt"] {
+            pages.extend(crate::args::read_pages(&dir().join(list))?);
+        }
+        assert!(pages.len() >= 66);
         for page in pages {
             let path = page
                 .split(PORT)
