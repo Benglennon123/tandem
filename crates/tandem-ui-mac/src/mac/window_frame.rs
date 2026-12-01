@@ -8,7 +8,7 @@ use objc2_app_kit::{NSScreen, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use crate::model::layout::Rect;
-use crate::model::windows::first_frame;
+use crate::model::windows::{BENCH_WINDOW_ENV, first_frame, parse_size, sized_frame};
 
 /// The name AppKit saves the first window's frame under.
 const AUTOSAVE_NAME: &str = "tandem main window";
@@ -24,7 +24,17 @@ pub(super) fn place_first_window(mtm: MainThreadMarker, window: &NSWindow) {
         tracing::warn!("no screen to place the window on");
         return;
     };
-    let frame = first_frame(saved, rect(screen.visibleFrame()));
+    let visible = rect(screen.visibleFrame());
+    // The memory benchmark gives every browser the same window, and keeps it out
+    // of the saved frame.
+    if let Some(size) = std::env::var(BENCH_WINDOW_ENV)
+        .ok()
+        .and_then(|v| parse_size(&v))
+    {
+        window.setFrame_display(ns(sized_frame(size, visible)), false);
+        return;
+    }
+    let frame = first_frame(saved, visible);
     tracing::debug!(restored = saved.is_some(), ?frame, "first window placed");
     window.setFrame_display(ns(frame), false);
     if !window.setFrameAutosaveName(&name) {

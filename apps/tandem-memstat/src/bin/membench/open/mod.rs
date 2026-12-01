@@ -1,0 +1,115 @@
+//! Opens a run's tabs after the first, on the schedule, in a browser driven from
+//! outside: a Chromium browser over DevTools, Firefox and Zen over WebDriver BiDi.
+//! Each tab opens in front, so it is on screen until the next, as tandem's launch
+//! tabs are. tandem paces its own (`TANDEM_LAUNCH_TAB_GAP_MS`).
+
+mod bidi;
+mod devtools;
+mod ws;
+
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, bail};
+
+/// How long a browser gets to start its remote control.
+const READY_WAIT: Duration = Duration::from_secs(30);
+
+/// How the benchmark reaches a browser's tabs.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Driver {
+    /// Chromium's DevTools HTTP endpoints on this port.
+    Devtools(u16),
+    /// WebDriver BiDi on this port, for Firefox and Zen.
+    Bidi(u16),
+}
+
+/// A free local port for a browser's remote control.
+pub(crate) fn free_port() -> anyhow::Result<u16> {
+    let listener = TcpListener::bind("127.0.0.1:0").context("finding a free port")?;
+    Ok(listener.local_addr()?.port())
+}
+
+/// Opens `urls` in order, waiting `gaps[i]` before the `i`th, timed from when the
+/// browser answers. Stops early when `stop` is set.
+pub(crate) fn open_tabs(
+    driver: Driver,
+    urls: &[String],
+    gaps: &[Duration],
+    stop: &Arc<AtomicBool>,
+) -> anyhow::Result<()> {
+    let mut opener = match driver {
+        Driver::Devtools(port) => {
+            ready(stop, || devtools::ready(port))?;
+            Opener::Devtools(port)
+        }
+        Driver::Bidi(port) => Opener::Bidi(ready(stop, || bidi::Session::connect(port))?),
+    };
+    let start = Instant::now();
+    let mut at = Duration::ZERO;
+    for (url, gap) in urls.iter().zip(gaps) {
+        at += *gap;
+        if !sleep_until(start + at, stop) {
+            return Ok(());
+        }
+        opener.open(url).with_context(|| format!("opening {url}"))?;
+    }
+    Ok(())
+}
+
+/// A browser ready to take tabs.
+enum Opener {
+    Devtools(u16),
+    Bidi(bidi::Session),
+}
+
+impl Opener {
+    fn open(&mut self, url: &str) -> anyhow::Result<()> {
+        match self {
+            Opener::Devtools(port) => devtools::open(*port, url),
+            Opener::Bidi(session) => session.open(url),
+        }
+    }
+}
+
+/// Tries `connect` until it works, the wait runs out or `stop` is set.
+fn ready<T>(
+    stop: &AtomicBool,
+    mut connect: impl FnMut() -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let deadline = Instant::now() + READY_WAIT;
+    loop {
+        match connect() {
+            Ok(value) => return Ok(value),
+            Err(error) if Instant::now() >= deadline || stop.load(Ordering::Relaxed) => {
+                return Err(error.context("the browser's remote control never answered"));
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(500)),
+        }
+    }
+}
+
+/// Sleeps until `when`, in short naps so `stop` is seen. False if stopped.
+fn sleep_until(when: Instant, stop: &AtomicBool) -> bool {
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return false;
+        }
+        let now = Instant::now();
+        if now >= when {
+            return true;
+        }
+        std::thread::sleep((when - now).min(Duration::from_millis(250)));
+    }
+}
+
+/// Fails unless an HTTP response head says 200 or 101.
+fn expect_ok(head: &str, what: &str) -> anyhow::Result<()> {
+    let status = head.lines().next().unwrap_or("");
+    if !(status.contains(" 200") || status.contains(" 101")) {
+        bail!("{what}: {status}");
+    }
+    Ok(())
+}

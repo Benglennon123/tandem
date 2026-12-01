@@ -139,7 +139,7 @@ Done over Christmas 2026, before the repo goes public.
 
 | Criterion | Measured by | Bar | Now |
 | --- | --- | --- | --- |
-| Memory | `just mem-bench`, tandem and Chrome, 3 runs, quiet Mac. The human runs it | Settled total no more than Chrome's | Not measured |
+| Memory | `just mem-bench`, tandem and Chrome, 3 runs, quiet Mac. The human runs it | No more than Chrome's at 10, 30 and 60 tabs and after the idle phase | Not measured |
 | Scrolling | `--show-fps-counter` on the same long page as Chrome and Zen | No more dropped frames than Chrome | Not measured |
 | Smoke test | On the launch build | 22 of 22 | |
 | Release checklist | [releasing](releasing.md#before-the-first-public-release) | Every item done | Not started |
