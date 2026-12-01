@@ -294,36 +294,62 @@ Record what you see in the findings below.
 
 ### Comparing browsers
 
-`just mem-bench` measures tandem next to other browsers on the same pages. It opens visible windows, so the human runs it. Agents ask first.
+`just mem-bench` measures tandem next to other browsers under the same load, the way a person uses a browser through a day. It opens visible windows, so the human runs it. Agents ask first.
 
 ```sh
 just bundle-shell --release
-just mem-bench                                        # tandem and Chrome, 3 runs each
-just mem-bench --browser tandem --browser chrome --browser brave --runs 5
+just mem-bench                                        # tandem and Chrome, 3 runs each, about 5.5 hours
+just mem-bench --browser tandem --browser chrome --browser firefox
+just mem-bench --idle 0                               # the three steps only, about 1 hour
 ```
 
-Each run:
+#### The session
 
-1. Makes a fresh, empty profile in a temp dir. The browser starts with no history, extensions or sync, so every browser starts equal. tandem gets its own profile, CEF cache and socket, and never touches the human's tandem.
-2. Starts the browser with one tab per page in `apps/tandem-memstat/bench/pages.txt`. Every tab loads, in every browser. Browsers start through Launch Services without activating, as `open -g` does, with their environment passed by `--env`. tandem also gets `TANDEM_LAUNCH_BACKGROUND=1` and `TANDEM_TELEMETRY=off`.
-3. Puts each tab on screen for 2 seconds, one after another, as a person looking through them would. Chrome loads background tabs without painting them, so without this it would do less work than tandem. tandem opens its launch tabs one per `TANDEM_LAUNCH_TAB_GAP_MS`. A Chromium browser gets `--remote-debugging-port`, and the benchmark brings each tab to the front through DevTools. Firefox and Zen tabs are not visited yet.
-4. Samples the tree every 5 seconds for 90 seconds from launch, visits included. The settled total is the median of the last three samples.
+Each run follows the same schedule in every browser:
+
+1. Starts the browser on a fresh, empty profile in a temp dir, with no history, extensions or sync, in a 1280 by 820 point window. tandem gets `TANDEM_BENCH_WINDOW`, since on a fresh profile it fills the screen. Chromium browsers get `--window-size`, Firefox and Zen a `xulstore.json`. tandem gets its own profile, CEF cache and socket, and never touches the human's tandem. Browsers start through Launch Services without activating, as `open -g` does. tandem also gets `TANDEM_LAUNCH_BACKGROUND=1` and `TANDEM_TELEMETRY=off`.
+2. Opens tabs one at a time, each in front for 5 seconds, as a person opens them. At 10, 30 and 60 tabs it holds for 60 seconds, then measures. tandem paces its own launch tabs with `TANDEM_LAUNCH_TAB_GAP_MS`, a list of waits. A Chromium browser gets each tab through the DevTools HTTP endpoints (`PUT /json/new`, then `/json/activate`), which attach no debugger to the page. Firefox and Zen get each tab through WebDriver BiDi on `--remote-debugging-port`, with `remote.prefs.recommended` off so they keep the prefs they ship with.
+3. Leaves the browser alone and measures at 15 and 45 minutes. Each browser keeps its default settings, so what it does with tabs nobody looks at, such as tandem unloading tabs off screen for 30 minutes or a browser discarding tabs, counts. Neither point sits on tandem's own 30 minute rule.
+4. Samples the whole process tree every 5 seconds. A measurement is the median of the last three samples up to its mark.
 5. Quits the browser and waits for its helpers to exit, then rests 10 seconds.
 
-Runs alternate between browsers, so a slow network or a busy Mac hits each alike. The table shows the median settled total over runs, the range, the median peak, renderers, each role, and the difference from the first browser. The full results, with the machine and the pages, go to `target/membench/<time>.json`. `caffeinate` keeps the display awake, since a hidden page is throttled.
+Runs alternate between browsers, and each round starts with the next browser, so none always runs first or last. A busy Mac hits each alike. The table shows the median at each mark, the median peak, renderers and each role at the end. Below it, each browser next to the first at each mark, then the range over runs. The full results, with the machine, the pages, the schedule and every sample, go to `target/membench/<time>.json`. `caffeinate` keeps the display awake, since a hidden page is throttled.
+
+#### The pages
+
+The 60 tabs are fixture pages in `apps/tandem-memstat/bench/fixtures/`, listed in `session.txt`. The first 10 are a light day: a mail tab, a chat tab, a document, a video playing, a feed, a web app and articles. The first 30 are a usual day, and all 60 a heavy one, mostly articles, threads, documents, feeds and photos, with two WebGL maps. Every tab is a site of its own, such as `wiki7.localhost`, with its own `?seed=`, so no two tabs hold the same content and each gets its own renderer, as real sites do.
+
+Pages use themselves while on screen, and stop when hidden. Most scroll down a little at a time. The mail page opens one message after another, the document types, and the chat reads back up its channel. Some keep working in the background, as real ones do: mail syncs every 5 seconds, chat gets a message every 2 seconds, the web app polls and the video keeps playing.
+
+Fixtures load the same bytes every run and need no network, accounts or ad networks, so results from different days compare. They are not real sites. Check a claim on live sites too, with the ten in `bench/pages.txt`:
+
+```sh
+just mem-bench --pages apps/tandem-memstat/bench/pages.txt --steps 10 --idle 0
+```
 
 Supported: tandem, Chrome, Brave, Edge, Vivaldi, Chromium, Firefox and Zen, or any Chromium browser by `.app` path. Not Safari, Orion or Arc: the first two run pages outside their own process tree, and Arc cannot start a second profile next to the one in use.
 
+#### Fairness
+
+The benchmark must not favour tandem. Every choice applies to all browsers alike, and anything that still differs is said next to the numbers.
+
+- Every browser is launched in the background, so it can run beside the human's work. A person browses with the browser in front, though, and tandem frees its caches once it has been in the background for a minute or two ([below](#freeing-caches-in-the-background)). So the benchmark sets `TANDEM_BENCH_FRONT_SECS` and tandem acts as in front until the idle phase starts. No other browser does anything like it when inactive.
+- The idle points, 15 and 45 minutes, sit either side of tandem's 30 minute unload, not on it.
+- Fixture pages report their viewport to the fixture server. Each browser's own toolbars and sidebar take part of the same window, so pages get different areas, and a smaller page paints less. The table lists each viewport and warns when they differ by more than 5%. The website says so too.
+- 46 of the 60 tabs are the six kinds of page tandem's memory work was tuned on in the quick loop. The mail, docs, chat and video pages were added later and never tuned on. Confirm a claim on live sites before making it.
+- The ads in the fixtures are local, so Brave's ad blocking has nothing to block. Its real advantage does not show here, and the website says so when Brave is in the results.
+- Remote control adds a little to a Chromium browser's or Firefox's own process. tandem has none.
+- The website claims a gap only when tandem's worst run beats Chrome's best at that step. Otherwise its headline makes no claim.
+- If the human's windows cover a benchmark window, its pages count as hidden and do less. Leave the windows uncovered.
+
 Keep in mind:
 
-- Pages are live, so results drift as sites change. Compare runs from the same day, or rerun the baseline.
 - Use a release bundle. A dev bundle's own code is larger and slower.
-- The window size each browser picks affects GPU memory.
-- DevTools adds a little to a Chromium browser's own process.
 - Run it on a quiet Mac. Under memory pressure macOS compresses memory, which lowers every browser's numbers by different amounts.
 - A fresh profile is a floor. Real profiles add extensions and history.
+- Firefox through BiDi is new. Watch the first run of it to check that every tab opens.
 
-To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest results file's medians into `site/src/data/membench.json`, and the home page's performance section shows them. With no such file, the section does not render. Use a run of at least 3 runs per browser on a quiet Mac, and commit the JSON with the date it was measured.
+To put the results on the website, run `pnpm bench:import` in `site/`. It copies the newest session's medians at each mark, and each browser's viewport, into `site/src/data/membench.json`, and the home page's performance section draws them: memory against tabs open, one line per browser, then the totals at each idle point. With no such file, the section does not render. Use 3 runs per browser on a quiet Mac. Keep the full results file in `apps/tandem-memstat/bench/results/` with a row in its README, and import from there, so the numbers on the site can be checked against the run that made them.
 
 To compare a change to tandem, use the quick loop below. For a quick look at the tabs already open, `just mem --json` is enough. Peaks matter too: a process that once grew large often keeps that memory.
 
@@ -344,9 +370,11 @@ It is the same benchmark as `just mem-bench`, with `--quick`:
 - The pages cover the kinds of memory a browser holds: a long article (DOM and layout), a web app (JavaScript heap and timers), a news feed with ads in cross-site frames (more renderers), a photo grid (decoded images), a WebGL map (GPU) and a plain discussion page (the light end).
 - A variant is a name and the switches it adds, as `TANDEM_CHROMIUM_SWITCHES`. The plain `tandem` run is the baseline, and variants run after it. Without a variant, the switches are never passed on, so a variable left in your shell does not leak into the numbers.
 - A tandem bundle given by path, such as a build of `main`, runs under its file name, so two builds compare side by side.
-- Defaults are 2 runs, 30 seconds to settle, a sample every 3 seconds, 1 second per tab and 3 seconds of rest. Each flag of `just mem-bench` still works.
-- The table's last column shows the difference from the baseline in megabytes and percent. Switches for each variant print below it.
+- Tabs open one by one, 1 second each, and it measures once, 30 seconds after the last, with no idle phase. Defaults are 2 runs, a sample every 3 seconds and 3 seconds of rest. Each flag of `just mem-bench` still works.
+- Below the table, each variant next to the baseline in megabytes and percent, then its switches.
 - Results go to `target/membench/quick/`, out of the way of the website's import.
+- tandem acts as in front until the idle phase, and the quick loop has none. To measure freeing caches in the background, pass `--idle 3`.
+- Since December 1 2026 fixture pages scroll or type while on screen, and the quick loop opens tabs one by one. Quick results from before then do not compare with later ones.
 
 Keep in mind:
 
@@ -354,7 +382,7 @@ Keep in mind:
 - Fixtures have no ads to block, so content blocking needs live pages to measure.
 - A difference smaller than the range between runs is noise. Add runs before you trust it.
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
-- At the default 30 s settle, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--settle 75` or more, or the app page's swing hides it.
+- At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
 - A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
 
 ### Release builds
@@ -503,7 +531,7 @@ Measured against the build before it, with a 150 s settle so the notification fa
 
 Not yet done:
 
-- Confirm on live sites with `just mem-bench --settle 150`. tandem starts in the background there and frees caches about two minutes in, after the default 90 s settle ends. The saving holds only while tandem is in the background, so say so wherever the number is shown.
+- `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
 - While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
 
 ### Idle tabs

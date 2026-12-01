@@ -46,6 +46,31 @@ pub fn first_frame(saved: Option<Rect>, visible: Rect) -> Rect {
     )
 }
 
+/// A fixed first window, `WIDTHxHEIGHT` in points, such as `1280x820`. The
+/// memory benchmark sets it, so every browser it compares gets the same window.
+pub const BENCH_WINDOW_ENV: &str = "TANDEM_BENCH_WINDOW";
+
+/// The size in a `1280x820` value, or `None` if it is not two positive numbers.
+#[must_use]
+pub fn parse_size(value: &str) -> Option<(f64, f64)> {
+    let (w, h) = value.trim().split_once('x')?;
+    let (w, h) = (w.parse::<f64>().ok()?, h.parse::<f64>().ok()?);
+    (w > 0.0 && h > 0.0).then_some((w, h))
+}
+
+/// A window of `size` at the top left of `visible`, shrunk to fit inside it.
+/// macOS screen coordinates rise upward, so the top is `y + height`.
+#[must_use]
+pub fn sized_frame((width, height): (f64, f64), visible: Rect) -> Rect {
+    let (width, height) = (width.min(visible.width), height.min(visible.height));
+    Rect::new(
+        visible.x,
+        visible.y + visible.height - height,
+        width,
+        height,
+    )
+}
+
 /// Identifies one window for as long as the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WindowId(u64);
@@ -167,6 +192,22 @@ impl WindowList {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_benchmark_window_has_its_size_at_the_top_left() {
+        assert_eq!(parse_size("1280x820"), Some((1280.0, 820.0)));
+        assert_eq!(parse_size("1280"), None);
+        assert_eq!(parse_size("0x820"), None);
+        let visible = Rect::new(0.0, 80.0, 1512.0, 900.0);
+        assert_eq!(
+            sized_frame((1280.0, 820.0), visible),
+            Rect::new(0.0, 160.0, 1280.0, 820.0)
+        );
+        assert_eq!(
+            sized_frame((3000.0, 2000.0), visible),
+            Rect::new(0.0, 80.0, 1512.0, 900.0)
+        );
+    }
 
     #[test]
     fn focus_order_tracks_the_last_window_used() {

@@ -10,6 +10,7 @@
 //! window closes. See ADR 0010.
 
 mod content;
+mod launch_tabs;
 mod live;
 mod relief;
 mod report;
@@ -28,6 +29,8 @@ use tandem_ui_mac::model::{SavedSession, WindowKind};
 use tandem_ui_mac::store::{self, SessionStore};
 
 use crate::control::ControlReporter;
+
+pub(crate) use launch_tabs::open_launch_urls;
 
 use self::content::{CefContent, Pages, PrivateSession};
 
@@ -209,7 +212,7 @@ pub(crate) fn start_unloader() {
                         windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
                         live::after_unload(unloaded);
                         live::check(&windows);
-                        relief::check();
+                        relief::check(minute);
                         if let Some(memory) = sample {
                             report::sample(&windows, memory);
                         }
@@ -222,35 +225,6 @@ pub(crate) fn start_unloader() {
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "idle tabs will not unload");
-    }
-}
-
-/// Opens the URLs given at launch after the first, as [`open_urls`] does.
-/// `TANDEM_LAUNCH_TAB_GAP_MS` waits that long between tabs, so each is on screen
-/// for a while, as when a person looks through them. The memory benchmark sets it.
-/// Without it they all open at once.
-pub(crate) fn open_launch_urls(urls: Vec<String>) {
-    let gap = std::env::var("TANDEM_LAUNCH_TAB_GAP_MS")
-        .ok()
-        .and_then(|ms| ms.parse::<u64>().ok())
-        .filter(|&ms| ms > 0)
-        .map(std::time::Duration::from_millis);
-    let Some(gap) = gap else {
-        open_urls(&urls);
-        return;
-    };
-    let spawned = std::thread::Builder::new()
-        .name("tandem-launch-tabs".to_owned())
-        .spawn(move || {
-            for url in urls {
-                std::thread::sleep(gap);
-                if !post_to_ui(move || open_urls(&[url])) {
-                    return;
-                }
-            }
-        });
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "launch tabs will not open");
     }
 }
 

@@ -1,0 +1,6613 @@
+{
+  "started": 1796119994,
+  "mode": "session",
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1"
+  },
+  "pages": [
+    "http://mail1.localhost:62938/mail.html?seed=1",
+    "http://wiki1.localhost:62938/article.html?seed=2",
+    "http://video1.localhost:62938/video.html?seed=3",
+    "http://docs1.localhost:62938/docs.html?seed=4",
+    "http://news1.localhost:62938/feed.html?seed=5",
+    "http://chat1.localhost:62938/chat.html?seed=6",
+    "http://forum1.localhost:62938/forum.html?seed=7",
+    "http://app1.localhost:62938/app.html?seed=8",
+    "http://wiki2.localhost:62938/article.html?seed=9",
+    "http://photos1.localhost:62938/photos.html?seed=10",
+    "http://wiki3.localhost:62938/article.html?seed=11",
+    "http://forum2.localhost:62938/forum.html?seed=12",
+    "http://wiki4.localhost:62938/article.html?seed=13",
+    "http://docs2.localhost:62938/docs.html?seed=14",
+    "http://news2.localhost:62938/feed.html?seed=15",
+    "http://wiki5.localhost:62938/article.html?seed=16",
+    "http://photos2.localhost:62938/photos.html?seed=17",
+    "http://forum3.localhost:62938/forum.html?seed=18",
+    "http://wiki6.localhost:62938/article.html?seed=19",
+    "http://maps1.localhost:62938/map.html?seed=20",
+    "http://wiki7.localhost:62938/article.html?seed=21",
+    "http://docs3.localhost:62938/docs.html?seed=22",
+    "http://forum4.localhost:62938/forum.html?seed=23",
+    "http://wiki8.localhost:62938/article.html?seed=24",
+    "http://news3.localhost:62938/feed.html?seed=25",
+    "http://app2.localhost:62938/app.html?seed=26",
+    "http://wiki9.localhost:62938/article.html?seed=27",
+    "http://photos3.localhost:62938/photos.html?seed=28",
+    "http://forum5.localhost:62938/forum.html?seed=29",
+    "http://wiki10.localhost:62938/article.html?seed=30",
+    "http://wiki11.localhost:62938/article.html?seed=31",
+    "http://forum6.localhost:62938/forum.html?seed=32",
+    "http://wiki12.localhost:62938/article.html?seed=33",
+    "http://docs4.localhost:62938/docs.html?seed=34",
+    "http://wiki13.localhost:62938/article.html?seed=35",
+    "http://news4.localhost:62938/feed.html?seed=36",
+    "http://forum7.localhost:62938/forum.html?seed=37",
+    "http://wiki14.localhost:62938/article.html?seed=38",
+    "http://photos4.localhost:62938/photos.html?seed=39",
+    "http://wiki15.localhost:62938/article.html?seed=40",
+    "http://app3.localhost:62938/app.html?seed=41",
+    "http://forum8.localhost:62938/forum.html?seed=42",
+    "http://wiki16.localhost:62938/article.html?seed=43",
+    "http://docs5.localhost:62938/docs.html?seed=44",
+    "http://wiki17.localhost:62938/article.html?seed=45",
+    "http://news5.localhost:62938/feed.html?seed=46",
+    "http://forum9.localhost:62938/forum.html?seed=47",
+    "http://wiki18.localhost:62938/article.html?seed=48",
+    "http://photos5.localhost:62938/photos.html?seed=49",
+    "http://wiki19.localhost:62938/article.html?seed=50",
+    "http://maps2.localhost:62938/map.html?seed=51",
+    "http://forum10.localhost:62938/forum.html?seed=52",
+    "http://wiki20.localhost:62938/article.html?seed=53",
+    "http://docs6.localhost:62938/docs.html?seed=54",
+    "http://wiki21.localhost:62938/article.html?seed=55",
+    "http://news6.localhost:62938/feed.html?seed=56",
+    "http://forum11.localhost:62938/forum.html?seed=57",
+    "http://wiki22.localhost:62938/article.html?seed=58",
+    "http://app4.localhost:62938/app.html?seed=59",
+    "http://wiki23.localhost:62938/article.html?seed=60"
+  ],
+  "fixtures": true,
+  "dwell_ms": 5000,
+  "hold_secs": 60,
+  "idle_secs": [],
+  "interval_secs": 5,
+  "marks": [
+    {
+      "label": "10 tabs",
+      "tabs": 10,
+      "secs": 110
+    },
+    {
+      "label": "30 tabs",
+      "tabs": 30,
+      "secs": 270
+    },
+    {
+      "label": "60 tabs",
+      "tabs": 60,
+      "secs": 480
+    }
+  ],
+  "summaries": [
+    {
+      "browser": "tandem",
+      "version": "0.0.0",
+      "switches": null,
+      "runs": 3,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "median": 1579430712,
+          "min": 1576841992,
+          "max": 1584903112
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "median": 3805182712,
+          "min": 3778034448,
+          "max": 3810999680
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "median": 6726402728,
+          "min": 6676842328,
+          "max": 6747522304
+        }
+      ],
+      "peak": 7131349504,
+      "renderers": 64,
+      "roles": [
+        [
+          "browser",
+          1092161352
+        ],
+        [
+          "renderer",
+          4268843888
+        ],
+        [
+          "gpu",
+          1244022416
+        ],
+        [
+          "utility",
+          61065568
+        ]
+      ],
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "chrome",
+      "version": "158.0.8127.88",
+      "switches": null,
+      "runs": 3,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "median": 2259054384,
+          "min": 2257727184,
+          "max": 2301832840
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "median": 5606830656,
+          "min": 5600800744,
+          "max": 5634093272
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "median": 10653086152,
+          "min": 10647778384,
+          "max": 10701698344
+        }
+      ],
+      "peak": 10962792712,
+      "renderers": 64,
+      "roles": [
+        [
+          "browser",
+          1079136264
+        ],
+        [
+          "renderer",
+          5180033616
+        ],
+        [
+          "gpu",
+          4342566992
+        ],
+        [
+          "utility",
+          39323712
+        ]
+      ],
+      "viewport": [
+        1280,
+        733
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "browser": "tandem",
+      "run": 1,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 1584903112
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 3810999680
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 6676842328
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 656058136,
+          "renderers": 3
+        },
+        {
+          "secs": 10,
+          "total": 837266976,
+          "renderers": 4
+        },
+        {
+          "secs": 15,
+          "total": 1025308208,
+          "renderers": 5
+        },
+        {
+          "secs": 20,
+          "total": 976190512,
+          "renderers": 6
+        },
+        {
+          "secs": 25,
+          "total": 1330630408,
+          "renderers": 9
+        },
+        {
+          "secs": 30,
+          "total": 1444730216,
+          "renderers": 10
+        },
+        {
+          "secs": 35,
+          "total": 1374558912,
+          "renderers": 11
+        },
+        {
+          "secs": 40,
+          "total": 1751065128,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 1940564320,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2553541312,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2178921128,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2181919400,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2178396888,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 1886139192,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 1904505704,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 1900393344,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 1894167424,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 1900901272,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 1900360624,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 1584903112,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 1585705928,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 1570829256,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 1877736120,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 1921319072,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2077165360,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2056146344,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 2306331944,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 2406980680,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 2870896040,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 2854267744,
+          "renderers": 22
+        },
+        {
+          "secs": 155,
+          "total": 2670801440,
+          "renderers": 23
+        },
+        {
+          "secs": 160,
+          "total": 3082942640,
+          "renderers": 24
+        },
+        {
+          "secs": 165,
+          "total": 3048161040,
+          "renderers": 25
+        },
+        {
+          "secs": 170,
+          "total": 2991883560,
+          "renderers": 26
+        },
+        {
+          "secs": 175,
+          "total": 3078982440,
+          "renderers": 27
+        },
+        {
+          "secs": 180,
+          "total": 3217789416,
+          "renderers": 28
+        },
+        {
+          "secs": 185,
+          "total": 3361233208,
+          "renderers": 29
+        },
+        {
+          "secs": 190,
+          "total": 3650052136,
+          "renderers": 30
+        },
+        {
+          "secs": 195,
+          "total": 3867797416,
+          "renderers": 31
+        },
+        {
+          "secs": 200,
+          "total": 4432261168,
+          "renderers": 32
+        },
+        {
+          "secs": 205,
+          "total": 4381521504,
+          "renderers": 33
+        },
+        {
+          "secs": 210,
+          "total": 4223499600,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 4171595088,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 3912007016,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 3865902464,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 3863068032,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 3845242192,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 3832397184,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 3834510720,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 3750788480,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 3754425728,
+          "renderers": 34
+        },
+        {
+          "secs": 260,
+          "total": 3813850472,
+          "renderers": 34
+        },
+        {
+          "secs": 265,
+          "total": 3810999680,
+          "renderers": 34
+        },
+        {
+          "secs": 271,
+          "total": 3805527400,
+          "renderers": 34
+        },
+        {
+          "secs": 276,
+          "total": 3923428392,
+          "renderers": 35
+        },
+        {
+          "secs": 281,
+          "total": 3963505264,
+          "renderers": 36
+        },
+        {
+          "secs": 286,
+          "total": 4088320280,
+          "renderers": 37
+        },
+        {
+          "secs": 291,
+          "total": 4141717320,
+          "renderers": 38
+        },
+        {
+          "secs": 296,
+          "total": 4256439744,
+          "renderers": 39
+        },
+        {
+          "secs": 301,
+          "total": 4439745592,
+          "renderers": 40
+        },
+        {
+          "secs": 306,
+          "total": 4434995768,
+          "renderers": 41
+        },
+        {
+          "secs": 311,
+          "total": 4523585784,
+          "renderers": 42
+        },
+        {
+          "secs": 316,
+          "total": 4651530168,
+          "renderers": 43
+        },
+        {
+          "secs": 321,
+          "total": 5074025024,
+          "renderers": 43
+        },
+        {
+          "secs": 326,
+          "total": 5117903056,
+          "renderers": 44
+        },
+        {
+          "secs": 331,
+          "total": 5140645776,
+          "renderers": 45
+        },
+        {
+          "secs": 336,
+          "total": 5235199448,
+          "renderers": 46
+        },
+        {
+          "secs": 341,
+          "total": 5372941488,
+          "renderers": 47
+        },
+        {
+          "secs": 346,
+          "total": 5337176800,
+          "renderers": 48
+        },
+        {
+          "secs": 351,
+          "total": 5527708160,
+          "renderers": 49
+        },
+        {
+          "secs": 356,
+          "total": 5697874160,
+          "renderers": 50
+        },
+        {
+          "secs": 361,
+          "total": 5438041816,
+          "renderers": 51
+        },
+        {
+          "secs": 366,
+          "total": 5563545008,
+          "renderers": 52
+        },
+        {
+          "secs": 371,
+          "total": 6058884736,
+          "renderers": 53
+        },
+        {
+          "secs": 376,
+          "total": 6131549552,
+          "renderers": 54
+        },
+        {
+          "secs": 381,
+          "total": 6141938616,
+          "renderers": 55
+        },
+        {
+          "secs": 386,
+          "total": 6077370688,
+          "renderers": 56
+        },
+        {
+          "secs": 391,
+          "total": 6204938264,
+          "renderers": 57
+        },
+        {
+          "secs": 396,
+          "total": 6223224368,
+          "renderers": 58
+        },
+        {
+          "secs": 401,
+          "total": 6336767144,
+          "renderers": 59
+        },
+        {
+          "secs": 406,
+          "total": 6493350856,
+          "renderers": 60
+        },
+        {
+          "secs": 411,
+          "total": 6520631728,
+          "renderers": 61
+        },
+        {
+          "secs": 416,
+          "total": 6620133464,
+          "renderers": 62
+        },
+        {
+          "secs": 421,
+          "total": 6895714096,
+          "renderers": 63
+        },
+        {
+          "secs": 426,
+          "total": 7149749840,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 7119308392,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 7066879688,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 7075858144,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 7071680248,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 6777489144,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 6761760504,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 6750062352,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 6744196928,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 6673909568,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 6676842328,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 6744721240,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 6670403440,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 86836,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 86836,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 1092161352,
+            "peak": 1135005512
+          },
+          {
+            "pid": 88222,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 130762576,
+            "peak": 429229880
+          },
+          {
+            "pid": 4187,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 127502136,
+            "peak": 428443472
+          },
+          {
+            "pid": 99863,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 126502712,
+            "peak": 428230456
+          },
+          {
+            "pid": 94336,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 123783040,
+            "peak": 428279680
+          },
+          {
+            "pid": 86846,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 118900392,
+            "peak": 193398416
+          },
+          {
+            "pid": 2943,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 91621056,
+            "peak": 154748632
+          },
+          {
+            "pid": 3362,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 91621032,
+            "peak": 152487616
+          },
+          {
+            "pid": 98610,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 90556096,
+            "peak": 152766192
+          },
+          {
+            "pid": 1137,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 90261208,
+            "peak": 152160008
+          },
+          {
+            "pid": 2309,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89753280,
+            "peak": 152291032
+          },
+          {
+            "pid": 436,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89491112,
+            "peak": 153028288
+          },
+          {
+            "pid": 95388,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89376424,
+            "peak": 152356568
+          },
+          {
+            "pid": 3962,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88819392,
+            "peak": 153503448
+          },
+          {
+            "pid": 88830,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88786792,
+            "peak": 155223936
+          },
+          {
+            "pid": 99235,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88688296,
+            "peak": 153716416
+          },
+          {
+            "pid": 1894,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88622736,
+            "peak": 153061056
+          },
+          {
+            "pid": 92301,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88541008,
+            "peak": 156239744
+          },
+          {
+            "pid": 99650,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88213184,
+            "peak": 154666712
+          },
+          {
+            "pid": 94562,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 87033536,
+            "peak": 153618160
+          },
+          {
+            "pid": 93931,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86771344,
+            "peak": 153568960
+          },
+          {
+            "pid": 86883,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86754984,
+            "peak": 155092672
+          },
+          {
+            "pid": 91670,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86738600,
+            "peak": 151635648
+          },
+          {
+            "pid": 92889,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86558400,
+            "peak": 152192752
+          },
+          {
+            "pid": 93293,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86476480,
+            "peak": 152962776
+          },
+          {
+            "pid": 98204,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85919424,
+            "peak": 153470680
+          },
+          {
+            "pid": 95189,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85411496,
+            "peak": 151865024
+          },
+          {
+            "pid": 88412,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85378728,
+            "peak": 154076888
+          },
+          {
+            "pid": 4428,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85362368,
+            "peak": 153503448
+          },
+          {
+            "pid": 87816,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 61752928,
+            "peak": 82855472
+          },
+          {
+            "pid": 87070,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 54052904,
+            "peak": 310052928
+          },
+          {
+            "pid": 99455,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 51300344,
+            "peak": 384927760
+          },
+          {
+            "pid": 2113,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50939728,
+            "peak": 383338416
+          },
+          {
+            "pid": 88625,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50677704,
+            "peak": 382994448
+          },
+          {
+            "pid": 92509,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 49923944,
+            "peak": 314853344
+          },
+          {
+            "pid": 94759,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 49907632,
+            "peak": 379635728
+          },
+          {
+            "pid": 87814,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47334936,
+            "peak": 54085144
+          },
+          {
+            "pid": 87815,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46990848,
+            "peak": 53642752
+          },
+          {
+            "pid": 1675,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46188080,
+            "peak": 52512280
+          },
+          {
+            "pid": 92079,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46171984,
+            "peak": 118261488
+          },
+          {
+            "pid": 2737,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46138904,
+            "peak": 53757416
+          },
+          {
+            "pid": 92681,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45827824,
+            "peak": 50693800
+          },
+          {
+            "pid": 93712,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45352520,
+            "peak": 51283504
+          },
+          {
+            "pid": 91458,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45336064,
+            "peak": 51316176
+          },
+          {
+            "pid": 1465,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45205136,
+            "peak": 119293560
+          },
+          {
+            "pid": 3736,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44992000,
+            "peak": 51578344
+          },
+          {
+            "pid": 3152,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44910056,
+            "peak": 52266448
+          },
+          {
+            "pid": 224,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44893744,
+            "peak": 52430336
+          },
+          {
+            "pid": 87634,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44648056,
+            "peak": 118163040
+          },
+          {
+            "pid": 98401,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44615240,
+            "peak": 52528664
+          },
+          {
+            "pid": 94127,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44566160,
+            "peak": 117425784
+          },
+          {
+            "pid": 88014,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44533296,
+            "peak": 49972712
+          },
+          {
+            "pid": 97997,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44451352,
+            "peak": 51480064
+          },
+          {
+            "pid": 750,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44418608,
+            "peak": 52446720
+          },
+          {
+            "pid": 87429,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44271128,
+            "peak": 52594152
+          },
+          {
+            "pid": 3526,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44254864,
+            "peak": 119227976
+          },
+          {
+            "pid": 91886,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44123648,
+            "peak": 52839888
+          },
+          {
+            "pid": 99026,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44107264,
+            "peak": 50791888
+          },
+          {
+            "pid": 93504,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44058160,
+            "peak": 52856344
+          },
+          {
+            "pid": 98828,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43959976,
+            "peak": 117032568
+          },
+          {
+            "pid": 94971,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43894248,
+            "peak": 49546680
+          },
+          {
+            "pid": 93097,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34424344,
+            "peak": 109250120
+          },
+          {
+            "pid": 2529,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33572400,
+            "peak": 79529544
+          },
+          {
+            "pid": 86845,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 32540112,
+            "peak": 35079608
+          },
+          {
+            "pid": 4641,
+            "parent": 86836,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27133272,
+            "peak": 29033816
+          },
+          {
+            "pid": 86838,
+            "parent": 86836,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 1241499280,
+            "peak": 1445840576
+          },
+          {
+            "pid": 86839,
+            "parent": 86836,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 34948320,
+            "peak": 34981088
+          },
+          {
+            "pid": 86841,
+            "parent": 86836,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 26117248,
+            "peak": 26117248
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "chrome",
+      "run": 1,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 2259054384
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 5634093272
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 10647778384
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 376567392,
+          "renderers": 6
+        },
+        {
+          "secs": 10,
+          "total": 787138368,
+          "renderers": 9
+        },
+        {
+          "secs": 15,
+          "total": 1034833720,
+          "renderers": 10
+        },
+        {
+          "secs": 20,
+          "total": 1096981112,
+          "renderers": 11
+        },
+        {
+          "secs": 25,
+          "total": 1368745736,
+          "renderers": 13
+        },
+        {
+          "secs": 30,
+          "total": 1526050080,
+          "renderers": 14
+        },
+        {
+          "secs": 35,
+          "total": 1545036592,
+          "renderers": 12
+        },
+        {
+          "secs": 40,
+          "total": 1954848672,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 2118248032,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2755440480,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2598415984,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2574691976,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2604347016,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 2554637984,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 2579067560,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 2567204584,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 2620845800,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 2601971480,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 2568777496,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 2275749680,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 2259054384,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 2251140864,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 2424616264,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 2500328240,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2675179920,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2758739808,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 2989002128,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 3169883144,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 3700120696,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 3777274152,
+          "renderers": 22
+        },
+        {
+          "secs": 155,
+          "total": 3852888016,
+          "renderers": 23
+        },
+        {
+          "secs": 160,
+          "total": 4357680880,
+          "renderers": 24
+        },
+        {
+          "secs": 165,
+          "total": 4356748504,
+          "renderers": 25
+        },
+        {
+          "secs": 170,
+          "total": 4420434552,
+          "renderers": 26
+        },
+        {
+          "secs": 175,
+          "total": 4513415744,
+          "renderers": 28
+        },
+        {
+          "secs": 180,
+          "total": 4768370888,
+          "renderers": 29
+        },
+        {
+          "secs": 185,
+          "total": 4956197664,
+          "renderers": 30
+        },
+        {
+          "secs": 190,
+          "total": 5121039008,
+          "renderers": 31
+        },
+        {
+          "secs": 195,
+          "total": 5506671160,
+          "renderers": 32
+        },
+        {
+          "secs": 200,
+          "total": 5918091872,
+          "renderers": 33
+        },
+        {
+          "secs": 205,
+          "total": 6022360896,
+          "renderers": 34
+        },
+        {
+          "secs": 210,
+          "total": 6019887128,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 5952303128,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 5994000480,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 5970620512,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 6006616160,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 5951434872,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 5938311288,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 5637091520,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 5686702320,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 5637845232,
+          "renderers": 34
+        },
+        {
+          "secs": 260,
+          "total": 5628702936,
+          "renderers": 34
+        },
+        {
+          "secs": 265,
+          "total": 5634093272,
+          "renderers": 34
+        },
+        {
+          "secs": 270,
+          "total": 5789742976,
+          "renderers": 35
+        },
+        {
+          "secs": 276,
+          "total": 5862899000,
+          "renderers": 36
+        },
+        {
+          "secs": 281,
+          "total": 6046057368,
+          "renderers": 37
+        },
+        {
+          "secs": 286,
+          "total": 6130436360,
+          "renderers": 38
+        },
+        {
+          "secs": 291,
+          "total": 6303305600,
+          "renderers": 39
+        },
+        {
+          "secs": 296,
+          "total": 6566450680,
+          "renderers": 40
+        },
+        {
+          "secs": 301,
+          "total": 6616259552,
+          "renderers": 41
+        },
+        {
+          "secs": 306,
+          "total": 6775480944,
+          "renderers": 42
+        },
+        {
+          "secs": 311,
+          "total": 7102278200,
+          "renderers": 43
+        },
+        {
+          "secs": 316,
+          "total": 7491105112,
+          "renderers": 44
+        },
+        {
+          "secs": 321,
+          "total": 7665579744,
+          "renderers": 45
+        },
+        {
+          "secs": 326,
+          "total": 7868529984,
+          "renderers": 46
+        },
+        {
+          "secs": 331,
+          "total": 8122991496,
+          "renderers": 47
+        },
+        {
+          "secs": 336,
+          "total": 8180566360,
+          "renderers": 48
+        },
+        {
+          "secs": 341,
+          "total": 8355991552,
+          "renderers": 49
+        },
+        {
+          "secs": 346,
+          "total": 8580748896,
+          "renderers": 50
+        },
+        {
+          "secs": 351,
+          "total": 8633916536,
+          "renderers": 51
+        },
+        {
+          "secs": 356,
+          "total": 8805196672,
+          "renderers": 52
+        },
+        {
+          "secs": 361,
+          "total": 9152883528,
+          "renderers": 53
+        },
+        {
+          "secs": 366,
+          "total": 9277059688,
+          "renderers": 54
+        },
+        {
+          "secs": 371,
+          "total": 9668098248,
+          "renderers": 55
+        },
+        {
+          "secs": 376,
+          "total": 9607790184,
+          "renderers": 56
+        },
+        {
+          "secs": 381,
+          "total": 9661842536,
+          "renderers": 57
+        },
+        {
+          "secs": 386,
+          "total": 9748007504,
+          "renderers": 58
+        },
+        {
+          "secs": 391,
+          "total": 9917108400,
+          "renderers": 59
+        },
+        {
+          "secs": 396,
+          "total": 9971308424,
+          "renderers": 60
+        },
+        {
+          "secs": 401,
+          "total": 10071563800,
+          "renderers": 61
+        },
+        {
+          "secs": 406,
+          "total": 10269140112,
+          "renderers": 62
+        },
+        {
+          "secs": 411,
+          "total": 10450397984,
+          "renderers": 63
+        },
+        {
+          "secs": 416,
+          "total": 10899354248,
+          "renderers": 64
+        },
+        {
+          "secs": 421,
+          "total": 10909889232,
+          "renderers": 64
+        },
+        {
+          "secs": 426,
+          "total": 10734367464,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 10740708216,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 10706563984,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 10709382032,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 10706138096,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 10709169184,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 10656723976,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 10685690864,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 10650711144,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 10637014120,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 10647778384,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 10650842192,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 10630018128,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 7645,
+        "name": "Google Chrome",
+        "processes": [
+          {
+            "pid": 7645,
+            "parent": 1,
+            "name": "Google Chrome",
+            "role": "browser",
+            "footprint": 1079365616,
+            "peak": 1120571424
+          },
+          {
+            "pid": 13789,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 463603536,
+            "peak": 489146192
+          },
+          {
+            "pid": 17802,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 447219512,
+            "peak": 462653192
+          },
+          {
+            "pid": 8963,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 446531432,
+            "peak": 482084688
+          },
+          {
+            "pid": 20460,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 441665336,
+            "peak": 486524728
+          },
+          {
+            "pid": 7692,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 102581784,
+            "peak": 170444264
+          },
+          {
+            "pid": 12008,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 101533232,
+            "peak": 104646192
+          },
+          {
+            "pid": 18229,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 96323072,
+            "peak": 97797632
+          },
+          {
+            "pid": 8019,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 85755704,
+            "peak": 294963168
+          },
+          {
+            "pid": 18073,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 75269704,
+            "peak": 141723280
+          },
+          {
+            "pid": 20602,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74729008,
+            "peak": 140248720
+          },
+          {
+            "pid": 16585,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74679904,
+            "peak": 140658344
+          },
+          {
+            "pid": 18389,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74384968,
+            "peak": 140789392
+          },
+          {
+            "pid": 17649,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74335840,
+            "peak": 139216576
+          },
+          {
+            "pid": 13950,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74139208,
+            "peak": 141133456
+          },
+          {
+            "pid": 13195,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73926120,
+            "peak": 77006312
+          },
+          {
+            "pid": 19861,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73909856,
+            "peak": 140871360
+          },
+          {
+            "pid": 20324,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73221920,
+            "peak": 143329080
+          },
+          {
+            "pid": 7691,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72763000,
+            "peak": 140199616
+          },
+          {
+            "pid": 19567,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72484424,
+            "peak": 139658896
+          },
+          {
+            "pid": 18827,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72451704,
+            "peak": 144557760
+          },
+          {
+            "pid": 11896,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72451704,
+            "peak": 139871936
+          },
+          {
+            "pid": 13048,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72320584,
+            "peak": 140330664
+          },
+          {
+            "pid": 9173,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72238688,
+            "peak": 140740288
+          },
+          {
+            "pid": 17338,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72124000,
+            "peak": 139331240
+          },
+          {
+            "pid": 13487,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72074848,
+            "peak": 140543680
+          },
+          {
+            "pid": 12737,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71779912,
+            "peak": 140347024
+          },
+          {
+            "pid": 19132,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71485000,
+            "peak": 140019368
+          },
+          {
+            "pid": 14368,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71337568,
+            "peak": 140412584
+          },
+          {
+            "pid": 16896,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71059016,
+            "peak": 139708048
+          },
+          {
+            "pid": 8139,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70714904,
+            "peak": 79922712
+          },
+          {
+            "pid": 12324,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70567520,
+            "peak": 138872488
+          },
+          {
+            "pid": 9573,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70239816,
+            "peak": 139822760
+          },
+          {
+            "pid": 14528,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 69813880,
+            "peak": 139298496
+          },
+          {
+            "pid": 16748,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 66618880,
+            "peak": 66979328
+          },
+          {
+            "pid": 8557,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 65046088,
+            "peak": 71075376
+          },
+          {
+            "pid": 12888,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 47678904,
+            "peak": 86902344
+          },
+          {
+            "pid": 8555,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 46843368,
+            "peak": 49907176
+          },
+          {
+            "pid": 19706,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 45794792,
+            "peak": 48793040
+          },
+          {
+            "pid": 8556,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 45647264,
+            "peak": 53609888
+          },
+          {
+            "pid": 7689,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 41256424,
+            "peak": 46532072
+          },
+          {
+            "pid": 9360,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39667248,
+            "peak": 334006096
+          },
+          {
+            "pid": 14093,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39306824,
+            "peak": 326305616
+          },
+          {
+            "pid": 19273,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39142888,
+            "peak": 86918776
+          },
+          {
+            "pid": 17498,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38717072,
+            "peak": 328484712
+          },
+          {
+            "pid": 12471,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38651416,
+            "peak": 329008928
+          },
+          {
+            "pid": 18979,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38307400,
+            "peak": 318588752
+          },
+          {
+            "pid": 18542,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 36406808,
+            "peak": 103106000
+          },
+          {
+            "pid": 17051,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35898928,
+            "peak": 104187368
+          },
+          {
+            "pid": 8331,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35751496,
+            "peak": 104875496
+          },
+          {
+            "pid": 20014,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35669552,
+            "peak": 100107728
+          },
+          {
+            "pid": 13638,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35653240,
+            "peak": 101271016
+          },
+          {
+            "pid": 12166,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35079752,
+            "peak": 100500968
+          },
+          {
+            "pid": 19436,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 33179088,
+            "peak": 37455264
+          },
+          {
+            "pid": 11738,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32982384,
+            "peak": 35603800
+          },
+          {
+            "pid": 17933,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32343408,
+            "peak": 36881776
+          },
+          {
+            "pid": 17198,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31819168,
+            "peak": 35865992
+          },
+          {
+            "pid": 18697,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31639016,
+            "peak": 36734368
+          },
+          {
+            "pid": 20157,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31557048,
+            "peak": 36603272
+          },
+          {
+            "pid": 8761,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31507824,
+            "peak": 34653552
+          },
+          {
+            "pid": 14229,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31507800,
+            "peak": 34604376
+          },
+          {
+            "pid": 13353,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31163832,
+            "peak": 36226440
+          },
+          {
+            "pid": 16434,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31081864,
+            "peak": 35964296
+          },
+          {
+            "pid": 12613,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 30999968,
+            "peak": 34473376
+          },
+          {
+            "pid": 20767,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 12272840,
+            "peak": 13190344
+          },
+          {
+            "pid": 7684,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "gpu",
+            "footprint": 4342419512,
+            "peak": 4651536464
+          },
+          {
+            "pid": 7685,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "network",
+            "footprint": 27051088,
+            "peak": 27067472
+          },
+          {
+            "pid": 7686,
+            "parent": 7645,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 12272624,
+            "peak": 12272624
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        733
+      ]
+    },
+    {
+      "browser": "chrome",
+      "run": 2,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 2257727184
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 5606830656
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 10701698344
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 370406864,
+          "renderers": 6
+        },
+        {
+          "secs": 10,
+          "total": 786712408,
+          "renderers": 9
+        },
+        {
+          "secs": 15,
+          "total": 1030262704,
+          "renderers": 10
+        },
+        {
+          "secs": 20,
+          "total": 1086200536,
+          "renderers": 11
+        },
+        {
+          "secs": 25,
+          "total": 1377249200,
+          "renderers": 13
+        },
+        {
+          "secs": 30,
+          "total": 1516744136,
+          "renderers": 14
+        },
+        {
+          "secs": 35,
+          "total": 1544921880,
+          "renderers": 12
+        },
+        {
+          "secs": 40,
+          "total": 1952980848,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 2130798128,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2709499624,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2636295744,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2582851160,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2642603656,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 2587897456,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 2581295640,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 2583522976,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 2631626400,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 2607099600,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 2564402896,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 2277486288,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 2257727184,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 2254925520,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 2425763168,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 2504456912,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2686320968,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2769127120,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 3002076440,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 3180975088,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 3707477112,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 3782402704,
+          "renderers": 23
+        },
+        {
+          "secs": 155,
+          "total": 3868470184,
+          "renderers": 24
+        },
+        {
+          "secs": 160,
+          "total": 4371428520,
+          "renderers": 25
+        },
+        {
+          "secs": 165,
+          "total": 4407720736,
+          "renderers": 26
+        },
+        {
+          "secs": 170,
+          "total": 4474142936,
+          "renderers": 27
+        },
+        {
+          "secs": 175,
+          "total": 4580427480,
+          "renderers": 28
+        },
+        {
+          "secs": 180,
+          "total": 4856681080,
+          "renderers": 29
+        },
+        {
+          "secs": 185,
+          "total": 4730311936,
+          "renderers": 30
+        },
+        {
+          "secs": 190,
+          "total": 5182610536,
+          "renderers": 31
+        },
+        {
+          "secs": 195,
+          "total": 5550236792,
+          "renderers": 32
+        },
+        {
+          "secs": 200,
+          "total": 5911145416,
+          "renderers": 33
+        },
+        {
+          "secs": 205,
+          "total": 6049820960,
+          "renderers": 34
+        },
+        {
+          "secs": 210,
+          "total": 5914718544,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 5920584040,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 5925974520,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 5924352456,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 5977649632,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 5911146976,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 5902873080,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 5594853904,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 5656736320,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 5613056576,
+          "renderers": 34
+        },
+        {
+          "secs": 260,
+          "total": 5606830656,
+          "renderers": 34
+        },
+        {
+          "secs": 265,
+          "total": 5606765096,
+          "renderers": 34
+        },
+        {
+          "secs": 270,
+          "total": 5770754280,
+          "renderers": 35
+        },
+        {
+          "secs": 275,
+          "total": 5837373064,
+          "renderers": 36
+        },
+        {
+          "secs": 280,
+          "total": 6016107728,
+          "renderers": 37
+        },
+        {
+          "secs": 286,
+          "total": 6108170864,
+          "renderers": 38
+        },
+        {
+          "secs": 291,
+          "total": 6283579576,
+          "renderers": 39
+        },
+        {
+          "secs": 296,
+          "total": 6542006064,
+          "renderers": 40
+        },
+        {
+          "secs": 301,
+          "total": 6588734744,
+          "renderers": 41
+        },
+        {
+          "secs": 306,
+          "total": 6748332968,
+          "renderers": 42
+        },
+        {
+          "secs": 311,
+          "total": 7181069168,
+          "renderers": 43
+        },
+        {
+          "secs": 316,
+          "total": 7490171392,
+          "renderers": 44
+        },
+        {
+          "secs": 321,
+          "total": 7633565624,
+          "renderers": 45
+        },
+        {
+          "secs": 326,
+          "total": 7869087328,
+          "renderers": 46
+        },
+        {
+          "secs": 331,
+          "total": 8060273832,
+          "renderers": 47
+        },
+        {
+          "secs": 336,
+          "total": 8203242152,
+          "renderers": 48
+        },
+        {
+          "secs": 341,
+          "total": 8381616752,
+          "renderers": 49
+        },
+        {
+          "secs": 346,
+          "total": 8578881744,
+          "renderers": 50
+        },
+        {
+          "secs": 351,
+          "total": 8666357432,
+          "renderers": 51
+        },
+        {
+          "secs": 356,
+          "total": 8830936464,
+          "renderers": 52
+        },
+        {
+          "secs": 361,
+          "total": 9225235968,
+          "renderers": 53
+        },
+        {
+          "secs": 366,
+          "total": 9314399400,
+          "renderers": 54
+        },
+        {
+          "secs": 371,
+          "total": 9715874400,
+          "renderers": 55
+        },
+        {
+          "secs": 376,
+          "total": 9646194688,
+          "renderers": 56
+        },
+        {
+          "secs": 381,
+          "total": 9737291264,
+          "renderers": 57
+        },
+        {
+          "secs": 386,
+          "total": 9825258640,
+          "renderers": 58
+        },
+        {
+          "secs": 391,
+          "total": 9971274480,
+          "renderers": 59
+        },
+        {
+          "secs": 396,
+          "total": 10055883208,
+          "renderers": 60
+        },
+        {
+          "secs": 401,
+          "total": 10091618176,
+          "renderers": 61
+        },
+        {
+          "secs": 406,
+          "total": 10308347408,
+          "renderers": 62
+        },
+        {
+          "secs": 411,
+          "total": 10519768224,
+          "renderers": 63
+        },
+        {
+          "secs": 416,
+          "total": 10948244560,
+          "renderers": 64
+        },
+        {
+          "secs": 421,
+          "total": 10970969288,
+          "renderers": 64
+        },
+        {
+          "secs": 426,
+          "total": 10791204016,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 10817860856,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 10764940560,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 10772149520,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 10753406200,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 10783716648,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 10704057592,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 10733401408,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 10701698344,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 10691654928,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 10702746848,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 10737595760,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 10697209128,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 23850,
+        "name": "Google Chrome",
+        "processes": [
+          {
+            "pid": 23850,
+            "parent": 1,
+            "name": "Google Chrome",
+            "role": "browser",
+            "footprint": 1079136264,
+            "peak": 1120276512
+          },
+          {
+            "pid": 24814,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 441370448,
+            "peak": 485967696
+          },
+          {
+            "pid": 36164,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 438224744,
+            "peak": 474482488
+          },
+          {
+            "pid": 29408,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 435537696,
+            "peak": 459704072
+          },
+          {
+            "pid": 33507,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 433194832,
+            "peak": 487327544
+          },
+          {
+            "pid": 23864,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 102925896,
+            "peak": 170984984
+          },
+          {
+            "pid": 27643,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 100337128,
+            "peak": 104072680
+          },
+          {
+            "pid": 32458,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 96290328,
+            "peak": 97404440
+          },
+          {
+            "pid": 35429,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 96241128,
+            "peak": 97191352
+          },
+          {
+            "pid": 33948,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 95634992,
+            "peak": 97535536
+          },
+          {
+            "pid": 24526,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 85231152,
+            "peak": 85722672
+          },
+          {
+            "pid": 24102,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 83920792,
+            "peak": 302761928
+          },
+          {
+            "pid": 28665,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 75302688,
+            "peak": 142346112
+          },
+          {
+            "pid": 36043,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74909256,
+            "peak": 144705192
+          },
+          {
+            "pid": 29549,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74893112,
+            "peak": 143755136
+          },
+          {
+            "pid": 28814,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74352104,
+            "peak": 77153768
+          },
+          {
+            "pid": 34854,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73729632,
+            "peak": 140478120
+          },
+          {
+            "pid": 24192,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73565672,
+            "peak": 78349800
+          },
+          {
+            "pid": 32317,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73483848,
+            "peak": 141379240
+          },
+          {
+            "pid": 35587,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73483824,
+            "peak": 139789968
+          },
+          {
+            "pid": 29988,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73303648,
+            "peak": 140035776
+          },
+          {
+            "pid": 29117,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73238112,
+            "peak": 140527272
+          },
+          {
+            "pid": 36326,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73205320,
+            "peak": 140363432
+          },
+          {
+            "pid": 34109,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73008784,
+            "peak": 140543704
+          },
+          {
+            "pid": 34539,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72877688,
+            "peak": 141067992
+          },
+          {
+            "pid": 23863,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72844824,
+            "peak": 140134008
+          },
+          {
+            "pid": 28371,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72828704,
+            "peak": 142804816
+          },
+          {
+            "pid": 33792,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72631904,
+            "peak": 141149864
+          },
+          {
+            "pid": 33349,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72320608,
+            "peak": 139642536
+          },
+          {
+            "pid": 27914,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72287792,
+            "peak": 139265704
+          },
+          {
+            "pid": 35300,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72058416,
+            "peak": 139921040
+          },
+          {
+            "pid": 32611,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71550512,
+            "peak": 140412560
+          },
+          {
+            "pid": 33055,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71239264,
+            "peak": 139937448
+          },
+          {
+            "pid": 24962,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70714928,
+            "peak": 140150440
+          },
+          {
+            "pid": 25248,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70583904,
+            "peak": 140461760
+          },
+          {
+            "pid": 30143,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70436400,
+            "peak": 139298424
+          },
+          {
+            "pid": 27485,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70420040,
+            "peak": 139871888
+          },
+          {
+            "pid": 28510,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 48678376,
+            "peak": 87164512
+          },
+          {
+            "pid": 24502,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 46712320,
+            "peak": 50169320
+          },
+          {
+            "pid": 24503,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 46335392,
+            "peak": 52053408
+          },
+          {
+            "pid": 23860,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 42452480,
+            "peak": 46089704
+          },
+          {
+            "pid": 28061,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 40797768,
+            "peak": 335546168
+          },
+          {
+            "pid": 33207,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 40699440,
+            "peak": 334120784
+          },
+          {
+            "pid": 29706,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39192136,
+            "peak": 344885120
+          },
+          {
+            "pid": 34998,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39093688,
+            "peak": 87049800
+          },
+          {
+            "pid": 25122,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38831688,
+            "peak": 339740448
+          },
+          {
+            "pid": 34692,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38618720,
+            "peak": 325699432
+          },
+          {
+            "pid": 34250,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38061832,
+            "peak": 104285864
+          },
+          {
+            "pid": 35741,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 36324960,
+            "peak": 104515072
+          },
+          {
+            "pid": 32783,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 36079128,
+            "peak": 104187344
+          },
+          {
+            "pid": 27768,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35571272,
+            "peak": 104531432
+          },
+          {
+            "pid": 24355,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35407456,
+            "peak": 103728640
+          },
+          {
+            "pid": 29249,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35014216,
+            "peak": 99239400
+          },
+          {
+            "pid": 35148,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32703928,
+            "peak": 37356912
+          },
+          {
+            "pid": 28967,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32556448,
+            "peak": 36046240
+          },
+          {
+            "pid": 33672,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32425328,
+            "peak": 36914544
+          },
+          {
+            "pid": 32176,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32376152,
+            "peak": 36472152
+          },
+          {
+            "pid": 34403,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32359840,
+            "peak": 37848480
+          },
+          {
+            "pid": 27350,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31720840,
+            "peak": 35685744
+          },
+          {
+            "pid": 24654,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31720816,
+            "peak": 35800432
+          },
+          {
+            "pid": 28233,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31343960,
+            "peak": 33916248
+          },
+          {
+            "pid": 35889,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31327600,
+            "peak": 35161432
+          },
+          {
+            "pid": 29858,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31294880,
+            "peak": 34620832
+          },
+          {
+            "pid": 32924,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31131064,
+            "peak": 35587464
+          },
+          {
+            "pid": 36483,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 12272864,
+            "peak": 13223136
+          },
+          {
+            "pid": 23856,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "gpu",
+            "footprint": 4349267952,
+            "peak": 4659597464
+          },
+          {
+            "pid": 23857,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "network",
+            "footprint": 27345952,
+            "peak": 27378720
+          },
+          {
+            "pid": 23858,
+            "parent": 23850,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 12174248,
+            "peak": 12174248
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        733
+      ]
+    },
+    {
+      "browser": "tandem",
+      "run": 2,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 1579430712
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 3778034448
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 6747522304
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 653977488,
+          "renderers": 3
+        },
+        {
+          "secs": 10,
+          "total": 836497096,
+          "renderers": 4
+        },
+        {
+          "secs": 15,
+          "total": 1025947280,
+          "renderers": 5
+        },
+        {
+          "secs": 20,
+          "total": 973323432,
+          "renderers": 6
+        },
+        {
+          "secs": 25,
+          "total": 1323110272,
+          "renderers": 9
+        },
+        {
+          "secs": 30,
+          "total": 1433621960,
+          "renderers": 10
+        },
+        {
+          "secs": 35,
+          "total": 1370266448,
+          "renderers": 11
+        },
+        {
+          "secs": 40,
+          "total": 1749410512,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 1939499480,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2520298152,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2171073144,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2173121144,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2159030904,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 1860317840,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 1864463040,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 1860137664,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 1885369048,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 1893430000,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 1890677512,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 1579954976,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 1579430712,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 1565930320,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 1876884032,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 1924153384,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2078885584,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2124647752,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 2304545848,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 2407504656,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 2867635048,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 2859346208,
+          "renderers": 22
+        },
+        {
+          "secs": 155,
+          "total": 2668064784,
+          "renderers": 23
+        },
+        {
+          "secs": 160,
+          "total": 3088676608,
+          "renderers": 24
+        },
+        {
+          "secs": 165,
+          "total": 3104374088,
+          "renderers": 25
+        },
+        {
+          "secs": 170,
+          "total": 3003302752,
+          "renderers": 26
+        },
+        {
+          "secs": 175,
+          "total": 3083618560,
+          "renderers": 27
+        },
+        {
+          "secs": 180,
+          "total": 3224702840,
+          "renderers": 28
+        },
+        {
+          "secs": 185,
+          "total": 3392149096,
+          "renderers": 29
+        },
+        {
+          "secs": 190,
+          "total": 3657162024,
+          "renderers": 30
+        },
+        {
+          "secs": 195,
+          "total": 3866109048,
+          "renderers": 31
+        },
+        {
+          "secs": 200,
+          "total": 4398263648,
+          "renderers": 32
+        },
+        {
+          "secs": 205,
+          "total": 4377735984,
+          "renderers": 33
+        },
+        {
+          "secs": 210,
+          "total": 4206606808,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 4169824800,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 3897375264,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 3865655840,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 3844733544,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 3827808896,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 3751819976,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 3815537376,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 3737139936,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 3748575992,
+          "renderers": 34
+        },
+        {
+          "secs": 260,
+          "total": 3738286816,
+          "renderers": 34
+        },
+        {
+          "secs": 265,
+          "total": 3782097656,
+          "renderers": 34
+        },
+        {
+          "secs": 270,
+          "total": 3778034448,
+          "renderers": 34
+        },
+        {
+          "secs": 276,
+          "total": 3923526120,
+          "renderers": 35
+        },
+        {
+          "secs": 281,
+          "total": 3943729104,
+          "renderers": 36
+        },
+        {
+          "secs": 286,
+          "total": 4057026144,
+          "renderers": 37
+        },
+        {
+          "secs": 291,
+          "total": 4117779552,
+          "renderers": 38
+        },
+        {
+          "secs": 296,
+          "total": 4232960800,
+          "renderers": 39
+        },
+        {
+          "secs": 301,
+          "total": 4416004528,
+          "renderers": 40
+        },
+        {
+          "secs": 306,
+          "total": 4409730968,
+          "renderers": 41
+        },
+        {
+          "secs": 311,
+          "total": 4506906200,
+          "renderers": 42
+        },
+        {
+          "secs": 316,
+          "total": 4687852872,
+          "renderers": 43
+        },
+        {
+          "secs": 321,
+          "total": 5109282696,
+          "renderers": 43
+        },
+        {
+          "secs": 326,
+          "total": 5117722136,
+          "renderers": 44
+        },
+        {
+          "secs": 331,
+          "total": 5141153032,
+          "renderers": 45
+        },
+        {
+          "secs": 336,
+          "total": 5214931768,
+          "renderers": 46
+        },
+        {
+          "secs": 341,
+          "total": 5360030272,
+          "renderers": 47
+        },
+        {
+          "secs": 346,
+          "total": 5327132760,
+          "renderers": 48
+        },
+        {
+          "secs": 351,
+          "total": 5523234632,
+          "renderers": 49
+        },
+        {
+          "secs": 356,
+          "total": 5694334544,
+          "renderers": 50
+        },
+        {
+          "secs": 361,
+          "total": 5430209520,
+          "renderers": 51
+        },
+        {
+          "secs": 366,
+          "total": 5550191304,
+          "renderers": 52
+        },
+        {
+          "secs": 371,
+          "total": 6056311680,
+          "renderers": 53
+        },
+        {
+          "secs": 376,
+          "total": 6127714928,
+          "renderers": 54
+        },
+        {
+          "secs": 381,
+          "total": 6181079272,
+          "renderers": 55
+        },
+        {
+          "secs": 386,
+          "total": 6057840192,
+          "renderers": 56
+        },
+        {
+          "secs": 391,
+          "total": 6187373872,
+          "renderers": 57
+        },
+        {
+          "secs": 396,
+          "total": 6206364512,
+          "renderers": 58
+        },
+        {
+          "secs": 401,
+          "total": 6320333392,
+          "renderers": 59
+        },
+        {
+          "secs": 406,
+          "total": 6471788888,
+          "renderers": 60
+        },
+        {
+          "secs": 411,
+          "total": 6514061096,
+          "renderers": 61
+        },
+        {
+          "secs": 416,
+          "total": 6604977592,
+          "renderers": 62
+        },
+        {
+          "secs": 421,
+          "total": 6866123992,
+          "renderers": 63
+        },
+        {
+          "secs": 426,
+          "total": 7129613424,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 7100335240,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 7051117776,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 7061128424,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 7055033624,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 6761694440,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 6749586664,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 6755419368,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 6747522304,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 6674826520,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 6751978800,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 6738511152,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 6655231304,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 38908,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 38908,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 1092521824,
+            "peak": 1133662048
+          },
+          {
+            "pid": 51406,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 127190888,
+            "peak": 425658240
+          },
+          {
+            "pid": 39816,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 126453632,
+            "peak": 429115240
+          },
+          {
+            "pid": 44516,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 126011216,
+            "peak": 433784656
+          },
+          {
+            "pid": 48701,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 123946832,
+            "peak": 431572840
+          },
+          {
+            "pid": 38931,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 118261440,
+            "peak": 192874152
+          },
+          {
+            "pid": 51266,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89458296,
+            "peak": 151996048
+          },
+          {
+            "pid": 50795,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89327296,
+            "peak": 155272944
+          },
+          {
+            "pid": 49740,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89196176,
+            "peak": 153142952
+          },
+          {
+            "pid": 50046,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88524504,
+            "peak": 152110832
+          },
+          {
+            "pid": 51569,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88426224,
+            "peak": 155256584
+          },
+          {
+            "pid": 48973,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86984360,
+            "peak": 156108504
+          },
+          {
+            "pid": 38960,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86886080,
+            "peak": 154470128
+          },
+          {
+            "pid": 44662,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86836952,
+            "peak": 150292232
+          },
+          {
+            "pid": 39985,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86738648,
+            "peak": 154568432
+          },
+          {
+            "pid": 48080,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86656680,
+            "peak": 154207936
+          },
+          {
+            "pid": 47317,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86623960,
+            "peak": 156042992
+          },
+          {
+            "pid": 45248,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86623888,
+            "peak": 154044072
+          },
+          {
+            "pid": 43454,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86492840,
+            "peak": 151733976
+          },
+          {
+            "pid": 40291,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86476504,
+            "peak": 152422128
+          },
+          {
+            "pid": 50499,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86165088,
+            "peak": 151684776
+          },
+          {
+            "pid": 42542,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86132416,
+            "peak": 151537392
+          },
+          {
+            "pid": 42999,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86116056,
+            "peak": 149833480
+          },
+          {
+            "pid": 49274,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86115984,
+            "peak": 151799488
+          },
+          {
+            "pid": 43755,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86099648,
+            "peak": 152717016
+          },
+          {
+            "pid": 47622,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85903040,
+            "peak": 153978584
+          },
+          {
+            "pid": 48537,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85640848,
+            "peak": 154109632
+          },
+          {
+            "pid": 45095,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85460648,
+            "peak": 152192728
+          },
+          {
+            "pid": 44200,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 84444816,
+            "peak": 154486440
+          },
+          {
+            "pid": 39546,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 61474400,
+            "peak": 82576968
+          },
+          {
+            "pid": 39094,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 53102536,
+            "peak": 309692408
+          },
+          {
+            "pid": 49877,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 51791720,
+            "peak": 355829656
+          },
+          {
+            "pid": 40133,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 51283864,
+            "peak": 384026616
+          },
+          {
+            "pid": 48223,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50005912,
+            "peak": 383518688
+          },
+          {
+            "pid": 43149,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 49841904,
+            "peak": 382928864
+          },
+          {
+            "pid": 44792,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 49678232,
+            "peak": 314296192
+          },
+          {
+            "pid": 42847,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 48056192,
+            "peak": 119375672
+          },
+          {
+            "pid": 50960,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47908568,
+            "peak": 118376104
+          },
+          {
+            "pid": 50346,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47433192,
+            "peak": 52282808
+          },
+          {
+            "pid": 39522,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47416856,
+            "peak": 53331480
+          },
+          {
+            "pid": 39545,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46564888,
+            "peak": 53233176
+          },
+          {
+            "pid": 49432,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46450344,
+            "peak": 112952976
+          },
+          {
+            "pid": 48847,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46351944,
+            "peak": 52446744
+          },
+          {
+            "pid": 39402,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46253736,
+            "peak": 118670968
+          },
+          {
+            "pid": 51114,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45860424,
+            "peak": 51660312
+          },
+          {
+            "pid": 42373,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45417960,
+            "peak": 51430888
+          },
+          {
+            "pid": 47163,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45139480,
+            "peak": 51381736
+          },
+          {
+            "pid": 49581,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45090328,
+            "peak": 51627496
+          },
+          {
+            "pid": 49140,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45057584,
+            "peak": 52528640
+          },
+          {
+            "pid": 50654,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44975640,
+            "peak": 52463080
+          },
+          {
+            "pid": 44060,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44942872,
+            "peak": 51234304
+          },
+          {
+            "pid": 39682,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44746264,
+            "peak": 51021288
+          },
+          {
+            "pid": 47918,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44746216,
+            "peak": 50890192
+          },
+          {
+            "pid": 47766,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44304064,
+            "peak": 118113912
+          },
+          {
+            "pid": 39243,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44205544,
+            "peak": 53069264
+          },
+          {
+            "pid": 42683,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44189160,
+            "peak": 52921784
+          },
+          {
+            "pid": 43908,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44123672,
+            "peak": 52757992
+          },
+          {
+            "pid": 43301,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43976216,
+            "peak": 49513960
+          },
+          {
+            "pid": 44354,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43959928,
+            "peak": 117048904
+          },
+          {
+            "pid": 47471,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43681256,
+            "peak": 52479440
+          },
+          {
+            "pid": 44956,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43664896,
+            "peak": 49022392
+          },
+          {
+            "pid": 43607,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34637408,
+            "peak": 101271184
+          },
+          {
+            "pid": 50199,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34457208,
+            "peak": 101254800
+          },
+          {
+            "pid": 38930,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 32589312,
+            "peak": 34997712
+          },
+          {
+            "pid": 51732,
+            "parent": 38908,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27510080,
+            "peak": 29246784
+          },
+          {
+            "pid": 38924,
+            "parent": 38908,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 1251575536,
+            "peak": 1465812768
+          },
+          {
+            "pid": 38925,
+            "parent": 38908,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 34800840,
+            "peak": 34833608
+          },
+          {
+            "pid": 38926,
+            "parent": 38908,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 26248344,
+            "peak": 26248344
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "tandem",
+      "run": 3,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 1576841992
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 3805182712
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 6726402728
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 655091432,
+          "renderers": 3
+        },
+        {
+          "secs": 10,
+          "total": 836431392,
+          "renderers": 4
+        },
+        {
+          "secs": 15,
+          "total": 1026012672,
+          "renderers": 5
+        },
+        {
+          "secs": 20,
+          "total": 976256048,
+          "renderers": 6
+        },
+        {
+          "secs": 25,
+          "total": 1324601072,
+          "renderers": 9
+        },
+        {
+          "secs": 30,
+          "total": 1438356816,
+          "renderers": 10
+        },
+        {
+          "secs": 35,
+          "total": 1373412008,
+          "renderers": 11
+        },
+        {
+          "secs": 40,
+          "total": 1749590520,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 1939417368,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2518872624,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2170139184,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2164044336,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2198598288,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 1897902784,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 1890038464,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 1885123288,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 1902933824,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 1891545840,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 1888334576,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 1576841992,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 1577333536,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 1565963016,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 1871084000,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 1924022192,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2078721648,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2052721752,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 2299351904,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 2400475680,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 2870223504,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 2856937496,
+          "renderers": 22
+        },
+        {
+          "secs": 155,
+          "total": 2670571272,
+          "renderers": 23
+        },
+        {
+          "secs": 160,
+          "total": 3079206296,
+          "renderers": 24
+        },
+        {
+          "secs": 165,
+          "total": 3048651648,
+          "renderers": 25
+        },
+        {
+          "secs": 170,
+          "total": 2999648616,
+          "renderers": 26
+        },
+        {
+          "secs": 175,
+          "total": 3079997288,
+          "renderers": 27
+        },
+        {
+          "secs": 180,
+          "total": 3223047984,
+          "renderers": 28
+        },
+        {
+          "secs": 185,
+          "total": 3380205088,
+          "renderers": 29
+        },
+        {
+          "secs": 190,
+          "total": 3659242744,
+          "renderers": 30
+        },
+        {
+          "secs": 195,
+          "total": 3884934216,
+          "renderers": 31
+        },
+        {
+          "secs": 200,
+          "total": 4420938936,
+          "renderers": 32
+        },
+        {
+          "secs": 205,
+          "total": 4386386640,
+          "renderers": 33
+        },
+        {
+          "secs": 210,
+          "total": 4228397528,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 4167301640,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 3909614112,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 3875076640,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 3865033368,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 3855219376,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 3835853512,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 3830610632,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 3756063456,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 3756391160,
+          "renderers": 34
+        },
+        {
+          "secs": 261,
+          "total": 3808869064,
+          "renderers": 34
+        },
+        {
+          "secs": 266,
+          "total": 3805182712,
+          "renderers": 34
+        },
+        {
+          "secs": 271,
+          "total": 3804330744,
+          "renderers": 34
+        },
+        {
+          "secs": 276,
+          "total": 3937943896,
+          "renderers": 35
+        },
+        {
+          "secs": 281,
+          "total": 3970484008,
+          "renderers": 36
+        },
+        {
+          "secs": 286,
+          "total": 4111879704,
+          "renderers": 37
+        },
+        {
+          "secs": 291,
+          "total": 4140012568,
+          "renderers": 38
+        },
+        {
+          "secs": 296,
+          "total": 4257340072,
+          "renderers": 39
+        },
+        {
+          "secs": 301,
+          "total": 4436550016,
+          "renderers": 40
+        },
+        {
+          "secs": 306,
+          "total": 4433880912,
+          "renderers": 41
+        },
+        {
+          "secs": 311,
+          "total": 4533988832,
+          "renderers": 42
+        },
+        {
+          "secs": 316,
+          "total": 5011404104,
+          "renderers": 43
+        },
+        {
+          "secs": 321,
+          "total": 5110529248,
+          "renderers": 44
+        },
+        {
+          "secs": 326,
+          "total": 4814601536,
+          "renderers": 44
+        },
+        {
+          "secs": 331,
+          "total": 5136090208,
+          "renderers": 45
+        },
+        {
+          "secs": 336,
+          "total": 5222959784,
+          "renderers": 46
+        },
+        {
+          "secs": 341,
+          "total": 5347299736,
+          "renderers": 47
+        },
+        {
+          "secs": 346,
+          "total": 5329065856,
+          "renderers": 48
+        },
+        {
+          "secs": 351,
+          "total": 5525331400,
+          "renderers": 49
+        },
+        {
+          "secs": 356,
+          "total": 5695530192,
+          "renderers": 50
+        },
+        {
+          "secs": 361,
+          "total": 5438827216,
+          "renderers": 51
+        },
+        {
+          "secs": 366,
+          "total": 5548355960,
+          "renderers": 52
+        },
+        {
+          "secs": 371,
+          "total": 6065552016,
+          "renderers": 53
+        },
+        {
+          "secs": 376,
+          "total": 6117802368,
+          "renderers": 54
+        },
+        {
+          "secs": 381,
+          "total": 6174771240,
+          "renderers": 55
+        },
+        {
+          "secs": 386,
+          "total": 6062378368,
+          "renderers": 56
+        },
+        {
+          "secs": 391,
+          "total": 6199563328,
+          "renderers": 57
+        },
+        {
+          "secs": 396,
+          "total": 6213048920,
+          "renderers": 58
+        },
+        {
+          "secs": 401,
+          "total": 6332637440,
+          "renderers": 59
+        },
+        {
+          "secs": 406,
+          "total": 6479308664,
+          "renderers": 60
+        },
+        {
+          "secs": 411,
+          "total": 6517091656,
+          "renderers": 61
+        },
+        {
+          "secs": 416,
+          "total": 6608090168,
+          "renderers": 62
+        },
+        {
+          "secs": 421,
+          "total": 6936132320,
+          "renderers": 63
+        },
+        {
+          "secs": 426,
+          "total": 7131349504,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 7098515968,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 7043924552,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 7047365216,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 7039189624,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 6747341432,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 6732890768,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 6737494672,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 6726402728,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 6654902976,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 6733021912,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 6732776176,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 6665994992,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 54002,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 54002,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 1090064032,
+            "peak": 1131335352
+          },
+          {
+            "pid": 67256,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 134449000,
+            "peak": 425527120
+          },
+          {
+            "pid": 64517,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 133498752,
+            "peak": 431589248
+          },
+          {
+            "pid": 60429,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 131581848,
+            "peak": 409044888
+          },
+          {
+            "pid": 54895,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 129468240,
+            "peak": 431015760
+          },
+          {
+            "pid": 54015,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 118572688,
+            "peak": 192497272
+          },
+          {
+            "pid": 67101,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 90310264,
+            "peak": 153126544
+          },
+          {
+            "pid": 66664,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89704104,
+            "peak": 154093272
+          },
+          {
+            "pid": 66369,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89638520,
+            "peak": 150144680
+          },
+          {
+            "pid": 61194,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 89278120,
+            "peak": 154207960
+          },
+          {
+            "pid": 67410,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 88049296,
+            "peak": 153339560
+          },
+          {
+            "pid": 65878,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 87606976,
+            "peak": 152389360
+          },
+          {
+            "pid": 58030,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 87066328,
+            "peak": 152618760
+          },
+          {
+            "pid": 57569,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 87000696,
+            "peak": 154420904
+          },
+          {
+            "pid": 63272,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86689496,
+            "peak": 155256584
+          },
+          {
+            "pid": 59639,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86689376,
+            "peak": 154306192
+          },
+          {
+            "pid": 63585,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86591120,
+            "peak": 151914200
+          },
+          {
+            "pid": 64039,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86247080,
+            "peak": 153994968
+          },
+          {
+            "pid": 60111,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86148800,
+            "peak": 151832304
+          },
+          {
+            "pid": 58641,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86148800,
+            "peak": 154322648
+          },
+          {
+            "pid": 65110,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 86132392,
+            "peak": 151996096
+          },
+          {
+            "pid": 55339,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85984960,
+            "peak": 152438512
+          },
+          {
+            "pid": 64817,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85984936,
+            "peak": 152749760
+          },
+          {
+            "pid": 54052,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85952192,
+            "peak": 154519256
+          },
+          {
+            "pid": 60581,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85771920,
+            "peak": 155616936
+          },
+          {
+            "pid": 65564,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85706408,
+            "peak": 153028312
+          },
+          {
+            "pid": 55046,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85690048,
+            "peak": 154158808
+          },
+          {
+            "pid": 64354,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 85018232,
+            "peak": 152635048
+          },
+          {
+            "pid": 61038,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 84592320,
+            "peak": 152700656
+          },
+          {
+            "pid": 54606,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 61998712,
+            "peak": 85837384
+          },
+          {
+            "pid": 54169,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 54577048,
+            "peak": 309626896
+          },
+          {
+            "pid": 64191,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50841400,
+            "peak": 383453104
+          },
+          {
+            "pid": 55204,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50776032,
+            "peak": 383518688
+          },
+          {
+            "pid": 65729,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50595736,
+            "peak": 383502280
+          },
+          {
+            "pid": 60734,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50202496,
+            "peak": 376539104
+          },
+          {
+            "pid": 58183,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 49727312,
+            "peak": 322439088
+          },
+          {
+            "pid": 60280,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 48023376,
+            "peak": 122914592
+          },
+          {
+            "pid": 54604,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47252968,
+            "peak": 53659112
+          },
+          {
+            "pid": 66215,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 47023688,
+            "peak": 52528688
+          },
+          {
+            "pid": 54601,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46941696,
+            "peak": 53282304
+          },
+          {
+            "pid": 63739,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46089848,
+            "peak": 117458504
+          },
+          {
+            "pid": 66975,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45975040,
+            "peak": 51611088
+          },
+          {
+            "pid": 65429,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45712920,
+            "peak": 51824104
+          },
+          {
+            "pid": 57434,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45254168,
+            "peak": 51578344
+          },
+          {
+            "pid": 63140,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45172176,
+            "peak": 51381664
+          },
+          {
+            "pid": 59942,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45155864,
+            "peak": 51873256
+          },
+          {
+            "pid": 66521,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45073920,
+            "peak": 52725200
+          },
+          {
+            "pid": 63899,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45041152,
+            "peak": 51381712
+          },
+          {
+            "pid": 54751,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44959256,
+            "peak": 49284584
+          },
+          {
+            "pid": 64656,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44942896,
+            "peak": 52364800
+          },
+          {
+            "pid": 54436,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44762792,
+            "peak": 119490192
+          },
+          {
+            "pid": 57889,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44287656,
+            "peak": 118998648
+          },
+          {
+            "pid": 57735,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44222000,
+            "peak": 52954624
+          },
+          {
+            "pid": 54304,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44058160,
+            "peak": 52954624
+          },
+          {
+            "pid": 60896,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 44041752,
+            "peak": 49743336
+          },
+          {
+            "pid": 59792,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43976192,
+            "peak": 52889040
+          },
+          {
+            "pid": 66822,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43861600,
+            "peak": 118572616
+          },
+          {
+            "pid": 58346,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43795968,
+            "peak": 49546728
+          },
+          {
+            "pid": 65258,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43468432,
+            "peak": 116033096
+          },
+          {
+            "pid": 63434,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43337264,
+            "peak": 51545576
+          },
+          {
+            "pid": 64964,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43189760,
+            "peak": 53183952
+          },
+          {
+            "pid": 66024,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34981472,
+            "peak": 101205624
+          },
+          {
+            "pid": 59379,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34244096,
+            "peak": 100992584
+          },
+          {
+            "pid": 54014,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 32622032,
+            "peak": 35112352
+          },
+          {
+            "pid": 67557,
+            "parent": 54002,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27084096,
+            "peak": 29033792
+          },
+          {
+            "pid": 54004,
+            "parent": 54002,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 1244022416,
+            "peak": 1449707176
+          },
+          {
+            "pid": 54005,
+            "parent": 54002,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 34718968,
+            "peak": 34882808
+          },
+          {
+            "pid": 54007,
+            "parent": 54002,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 28345688,
+            "peak": 28345688
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "chrome",
+      "run": 3,
+      "marks": [
+        {
+          "label": "10 tabs",
+          "tabs": 10,
+          "secs": 110,
+          "total": 2301832840
+        },
+        {
+          "label": "30 tabs",
+          "tabs": 30,
+          "secs": 270,
+          "total": 5600800744
+        },
+        {
+          "label": "60 tabs",
+          "tabs": 60,
+          "secs": 480,
+          "total": 10653086152
+        }
+      ],
+      "samples": [
+        {
+          "secs": 5,
+          "total": 374060304,
+          "renderers": 6
+        },
+        {
+          "secs": 10,
+          "total": 785630800,
+          "renderers": 9
+        },
+        {
+          "secs": 15,
+          "total": 1034309048,
+          "renderers": 10
+        },
+        {
+          "secs": 20,
+          "total": 1086871776,
+          "renderers": 11
+        },
+        {
+          "secs": 25,
+          "total": 1373955608,
+          "renderers": 13
+        },
+        {
+          "secs": 30,
+          "total": 1513761912,
+          "renderers": 14
+        },
+        {
+          "secs": 35,
+          "total": 1543086656,
+          "renderers": 12
+        },
+        {
+          "secs": 40,
+          "total": 1901174472,
+          "renderers": 12
+        },
+        {
+          "secs": 45,
+          "total": 2147788264,
+          "renderers": 13
+        },
+        {
+          "secs": 50,
+          "total": 2766483176,
+          "renderers": 14
+        },
+        {
+          "secs": 55,
+          "total": 2671226360,
+          "renderers": 14
+        },
+        {
+          "secs": 60,
+          "total": 2572463608,
+          "renderers": 14
+        },
+        {
+          "secs": 65,
+          "total": 2604985872,
+          "renderers": 14
+        },
+        {
+          "secs": 70,
+          "total": 2573823504,
+          "renderers": 14
+        },
+        {
+          "secs": 75,
+          "total": 2557996584,
+          "renderers": 14
+        },
+        {
+          "secs": 80,
+          "total": 2586537512,
+          "renderers": 14
+        },
+        {
+          "secs": 85,
+          "total": 2649517656,
+          "renderers": 14
+        },
+        {
+          "secs": 90,
+          "total": 2659692144,
+          "renderers": 14
+        },
+        {
+          "secs": 95,
+          "total": 2599317104,
+          "renderers": 14
+        },
+        {
+          "secs": 100,
+          "total": 2299096664,
+          "renderers": 14
+        },
+        {
+          "secs": 105,
+          "total": 2301832840,
+          "renderers": 14
+        },
+        {
+          "secs": 110,
+          "total": 2302062216,
+          "renderers": 14
+        },
+        {
+          "secs": 115,
+          "total": 2455713072,
+          "renderers": 15
+        },
+        {
+          "secs": 120,
+          "total": 2545416888,
+          "renderers": 16
+        },
+        {
+          "secs": 125,
+          "total": 2731688264,
+          "renderers": 17
+        },
+        {
+          "secs": 130,
+          "total": 2794587856,
+          "renderers": 18
+        },
+        {
+          "secs": 135,
+          "total": 3031469384,
+          "renderers": 19
+        },
+        {
+          "secs": 140,
+          "total": 3207648192,
+          "renderers": 20
+        },
+        {
+          "secs": 145,
+          "total": 3796835472,
+          "renderers": 21
+        },
+        {
+          "secs": 150,
+          "total": 3818774848,
+          "renderers": 22
+        },
+        {
+          "secs": 155,
+          "total": 3895453576,
+          "renderers": 23
+        },
+        {
+          "secs": 160,
+          "total": 4376669768,
+          "renderers": 24
+        },
+        {
+          "secs": 165,
+          "total": 4390040600,
+          "renderers": 25
+        },
+        {
+          "secs": 170,
+          "total": 4442913184,
+          "renderers": 26
+        },
+        {
+          "secs": 175,
+          "total": 4530864008,
+          "renderers": 27
+        },
+        {
+          "secs": 180,
+          "total": 4757080896,
+          "renderers": 28
+        },
+        {
+          "secs": 185,
+          "total": 4935093392,
+          "renderers": 29
+        },
+        {
+          "secs": 190,
+          "total": 5110158208,
+          "renderers": 30
+        },
+        {
+          "secs": 195,
+          "total": 5385804616,
+          "renderers": 31
+        },
+        {
+          "secs": 200,
+          "total": 5885780872,
+          "renderers": 32
+        },
+        {
+          "secs": 205,
+          "total": 5978466384,
+          "renderers": 33
+        },
+        {
+          "secs": 210,
+          "total": 6007205576,
+          "renderers": 34
+        },
+        {
+          "secs": 215,
+          "total": 5933117176,
+          "renderers": 34
+        },
+        {
+          "secs": 220,
+          "total": 5979352848,
+          "renderers": 34
+        },
+        {
+          "secs": 225,
+          "total": 5930282840,
+          "renderers": 34
+        },
+        {
+          "secs": 230,
+          "total": 5975469912,
+          "renderers": 34
+        },
+        {
+          "secs": 235,
+          "total": 5946699632,
+          "renderers": 34
+        },
+        {
+          "secs": 240,
+          "total": 5919109048,
+          "renderers": 34
+        },
+        {
+          "secs": 245,
+          "total": 5609828304,
+          "renderers": 34
+        },
+        {
+          "secs": 250,
+          "total": 5639335888,
+          "renderers": 34
+        },
+        {
+          "secs": 255,
+          "total": 5622083512,
+          "renderers": 34
+        },
+        {
+          "secs": 260,
+          "total": 5595738064,
+          "renderers": 34
+        },
+        {
+          "secs": 265,
+          "total": 5609893840,
+          "renderers": 34
+        },
+        {
+          "secs": 270,
+          "total": 5600800744,
+          "renderers": 34
+        },
+        {
+          "secs": 276,
+          "total": 5774276192,
+          "renderers": 35
+        },
+        {
+          "secs": 281,
+          "total": 5872139768,
+          "renderers": 37
+        },
+        {
+          "secs": 286,
+          "total": 6046303680,
+          "renderers": 38
+        },
+        {
+          "secs": 291,
+          "total": 6170070360,
+          "renderers": 39
+        },
+        {
+          "secs": 296,
+          "total": 6373430248,
+          "renderers": 40
+        },
+        {
+          "secs": 301,
+          "total": 6582262416,
+          "renderers": 41
+        },
+        {
+          "secs": 306,
+          "total": 6681419872,
+          "renderers": 42
+        },
+        {
+          "secs": 311,
+          "total": 6967519176,
+          "renderers": 43
+        },
+        {
+          "secs": 316,
+          "total": 7501967248,
+          "renderers": 44
+        },
+        {
+          "secs": 321,
+          "total": 7644378536,
+          "renderers": 45
+        },
+        {
+          "secs": 326,
+          "total": 7910734952,
+          "renderers": 46
+        },
+        {
+          "secs": 331,
+          "total": 8158544584,
+          "renderers": 47
+        },
+        {
+          "secs": 336,
+          "total": 8236878000,
+          "renderers": 48
+        },
+        {
+          "secs": 341,
+          "total": 8374357752,
+          "renderers": 49
+        },
+        {
+          "secs": 346,
+          "total": 8639092128,
+          "renderers": 50
+        },
+        {
+          "secs": 351,
+          "total": 8659573616,
+          "renderers": 51
+        },
+        {
+          "secs": 356,
+          "total": 8867340848,
+          "renderers": 52
+        },
+        {
+          "secs": 361,
+          "total": 9136531816,
+          "renderers": 53
+        },
+        {
+          "secs": 366,
+          "total": 9248534904,
+          "renderers": 54
+        },
+        {
+          "secs": 371,
+          "total": 9690494864,
+          "renderers": 55
+        },
+        {
+          "secs": 376,
+          "total": 9658236208,
+          "renderers": 56
+        },
+        {
+          "secs": 381,
+          "total": 9785623464,
+          "renderers": 57
+        },
+        {
+          "secs": 386,
+          "total": 9868741032,
+          "renderers": 58
+        },
+        {
+          "secs": 391,
+          "total": 9904066448,
+          "renderers": 59
+        },
+        {
+          "secs": 396,
+          "total": 10016986680,
+          "renderers": 60
+        },
+        {
+          "secs": 401,
+          "total": 10039516168,
+          "renderers": 61
+        },
+        {
+          "secs": 406,
+          "total": 10229670456,
+          "renderers": 62
+        },
+        {
+          "secs": 411,
+          "total": 10414860512,
+          "renderers": 63
+        },
+        {
+          "secs": 416,
+          "total": 10869944440,
+          "renderers": 64
+        },
+        {
+          "secs": 421,
+          "total": 10962792712,
+          "renderers": 64
+        },
+        {
+          "secs": 426,
+          "total": 10731647240,
+          "renderers": 64
+        },
+        {
+          "secs": 431,
+          "total": 10742427936,
+          "renderers": 64
+        },
+        {
+          "secs": 436,
+          "total": 10689589560,
+          "renderers": 64
+        },
+        {
+          "secs": 441,
+          "total": 10720211304,
+          "renderers": 64
+        },
+        {
+          "secs": 446,
+          "total": 10694177152,
+          "renderers": 64
+        },
+        {
+          "secs": 451,
+          "total": 10687787416,
+          "renderers": 64
+        },
+        {
+          "secs": 456,
+          "total": 10641764760,
+          "renderers": 64
+        },
+        {
+          "secs": 461,
+          "total": 10677072328,
+          "renderers": 64
+        },
+        {
+          "secs": 466,
+          "total": 10653086152,
+          "renderers": 64
+        },
+        {
+          "secs": 471,
+          "total": 10664915376,
+          "renderers": 64
+        },
+        {
+          "secs": 476,
+          "total": 10648875368,
+          "renderers": 64
+        },
+        {
+          "secs": 481,
+          "total": 10678038912,
+          "renderers": 64
+        },
+        {
+          "secs": 486,
+          "total": 10638815640,
+          "renderers": 64
+        }
+      ],
+      "last": {
+        "root": 69741,
+        "name": "Google Chrome",
+        "processes": [
+          {
+            "pid": 69741,
+            "parent": 1,
+            "name": "Google Chrome",
+            "role": "browser",
+            "footprint": 1076940520,
+            "peak": 1118113584
+          },
+          {
+            "pid": 75311,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 483690296,
+            "peak": 487687992
+          },
+          {
+            "pid": 70736,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 438257488,
+            "peak": 468354896
+          },
+          {
+            "pid": 81907,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 436537192,
+            "peak": 479790952
+          },
+          {
+            "pid": 79252,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 433833784,
+            "peak": 482576184
+          },
+          {
+            "pid": 69806,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 102876696,
+            "peak": 170968552
+          },
+          {
+            "pid": 73572,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 100124136,
+            "peak": 103908840
+          },
+          {
+            "pid": 70130,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 98911768,
+            "peak": 104187416
+          },
+          {
+            "pid": 81170,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 97240600,
+            "peak": 97453544
+          },
+          {
+            "pid": 70037,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 83691296,
+            "peak": 294700976
+          },
+          {
+            "pid": 78096,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 74172000,
+            "peak": 139789992
+          },
+          {
+            "pid": 79552,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73975416,
+            "peak": 139282112
+          },
+          {
+            "pid": 74716,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73663976,
+            "peak": 80840168
+          },
+          {
+            "pid": 81764,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73516592,
+            "peak": 140084880
+          },
+          {
+            "pid": 79099,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73483824,
+            "peak": 139593360
+          },
+          {
+            "pid": 81303,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73107016,
+            "peak": 141330064
+          },
+          {
+            "pid": 69805,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 73008712,
+            "peak": 138856104
+          },
+          {
+            "pid": 78827,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72877664,
+            "peak": 139642536
+          },
+          {
+            "pid": 82037,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72631904,
+            "peak": 139642536
+          },
+          {
+            "pid": 71196,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72566368,
+            "peak": 140396224
+          },
+          {
+            "pid": 73416,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 72337016,
+            "peak": 139626176
+          },
+          {
+            "pid": 78374,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71747144,
+            "peak": 140428944
+          },
+          {
+            "pid": 75898,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71698016,
+            "peak": 140379816
+          },
+          {
+            "pid": 80569,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71616072,
+            "peak": 139019944
+          },
+          {
+            "pid": 75016,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 71452256,
+            "peak": 139724456
+          },
+          {
+            "pid": 74288,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70960712,
+            "peak": 140723856
+          },
+          {
+            "pid": 74569,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70927968,
+            "peak": 140166848
+          },
+          {
+            "pid": 79833,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70714952,
+            "peak": 140199592
+          },
+          {
+            "pid": 73837,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70583832,
+            "peak": 140035704
+          },
+          {
+            "pid": 76035,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70501960,
+            "peak": 138921640
+          },
+          {
+            "pid": 70896,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70436448,
+            "peak": 139085456
+          },
+          {
+            "pid": 81017,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70436400,
+            "peak": 136939152
+          },
+          {
+            "pid": 75456,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70387296,
+            "peak": 139855552
+          },
+          {
+            "pid": 80290,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 70043208,
+            "peak": 140510888
+          },
+          {
+            "pid": 78208,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 67569128,
+            "peak": 68191720
+          },
+          {
+            "pid": 70454,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 64538160,
+            "peak": 70207024
+          },
+          {
+            "pid": 79691,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 55920104,
+            "peak": 58181096
+          },
+          {
+            "pid": 74444,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 48039352,
+            "peak": 87000648
+          },
+          {
+            "pid": 70451,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 47007184,
+            "peak": 51594656
+          },
+          {
+            "pid": 70453,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 46335416,
+            "peak": 52086200
+          },
+          {
+            "pid": 69792,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 41862656,
+            "peak": 46007808
+          },
+          {
+            "pid": 80723,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39699968,
+            "peak": 86967952
+          },
+          {
+            "pid": 71048,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 39618192,
+            "peak": 328419200
+          },
+          {
+            "pid": 75603,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38946400,
+            "peak": 344213352
+          },
+          {
+            "pid": 73995,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38667896,
+            "peak": 337135488
+          },
+          {
+            "pid": 78947,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38487648,
+            "peak": 370722712
+          },
+          {
+            "pid": 80421,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 38291064,
+            "peak": 322291608
+          },
+          {
+            "pid": 81455,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 36177504,
+            "peak": 102139416
+          },
+          {
+            "pid": 78524,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 36161072,
+            "peak": 100812240
+          },
+          {
+            "pid": 70293,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35309152,
+            "peak": 104252928
+          },
+          {
+            "pid": 73725,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 35014192,
+            "peak": 104056296
+          },
+          {
+            "pid": 75175,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 34948680,
+            "peak": 103237120
+          },
+          {
+            "pid": 79985,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 33818160,
+            "peak": 97781200
+          },
+          {
+            "pid": 70586,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 33621528,
+            "peak": 37897752
+          },
+          {
+            "pid": 80875,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32966000,
+            "peak": 38372720
+          },
+          {
+            "pid": 79395,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 32392608,
+            "peak": 37012872
+          },
+          {
+            "pid": 73271,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31982960,
+            "peak": 35603824
+          },
+          {
+            "pid": 74882,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31753584,
+            "peak": 35997040
+          },
+          {
+            "pid": 80147,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31360392,
+            "peak": 36767088
+          },
+          {
+            "pid": 81612,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31278472,
+            "peak": 36308312
+          },
+          {
+            "pid": 77934,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31212912,
+            "peak": 36259184
+          },
+          {
+            "pid": 74129,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31147400,
+            "peak": 34047368
+          },
+          {
+            "pid": 78664,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 31032664,
+            "peak": 35128664
+          },
+          {
+            "pid": 75751,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 30639448,
+            "peak": 34473304
+          },
+          {
+            "pid": 82190,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif Renderer)",
+            "role": "renderer",
+            "footprint": 12223712,
+            "peak": 13124832
+          },
+          {
+            "pid": 69769,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "gpu",
+            "footprint": 4342566992,
+            "peak": 4649734344
+          },
+          {
+            "pid": 69770,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "network",
+            "footprint": 27018320,
+            "peak": 27083856
+          },
+          {
+            "pid": 69771,
+            "parent": 69741,
+            "name": "Google Chrome Helper (Aperitif)",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 12256192,
+            "peak": 12256192
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        733
+      ]
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 240px 1fr; height: 100vh; }
+  nav { background: #3f0e40; color: #ddd; overflow: auto; }
+  nav div { padding: 3px 16px; }
+  main { overflow: auto; padding: 0 16px; }
+  .msg { display: flex; gap: 8px; margin: 10px 0; }
+  .msg img { width: 36px; height: 36px; border-radius: 4px; flex: none; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<nav id="channels"></nav>
+<main id="messages"></main>
+<script>
+  // Like a team chat app: channels, a long history with avatars, and messages
+  // that keep arriving in the background all day, so the page grows.
+  const rand = seeded(9);
+  document.getElementById('channels').innerHTML =
+    Array.from({ length: 80 }, () => `<div># ${words(rand, 2).replace(' ', '-')}</div>`).join('');
+  const avatars = Array.from({ length: 40 }, () => pictureImage(rand, 72, 72));
+  const people = Array.from({ length: 40 }, () => words(rand, 2));
+  const messages = document.getElementById('messages');
+  function post() {
+    const who = Math.floor(rand() * people.length);
+    const div = document.createElement('div');
+    div.className = 'msg';
+    const img = new Image(36, 36);
+    const set = () => (img.src = avatars[who].src);
+    if (avatars[who].src) set(); else avatars[who].addEventListener('load', set, { once: true });
+    div.appendChild(img);
+    div.insertAdjacentHTML('beforeend', `<div><b>${people[who]}</b><br>${paragraph(rand, 1 + Math.floor(rand() * 3))}</div>`);
+    messages.appendChild(div);
+    // Keeps the last few thousand, as a chat app's history does.
+    if (messages.childElementCount > 4000) messages.firstElementChild.remove();
+  }
+  for (let i = 0; i < 1500; i++) post();
+  messages.scrollTop = messages.scrollHeight;
+  setInterval(post, 2000);
+  // While on screen, reads back up the channel.
+  ownUse = true;
+  whileVisible(() => messages.scrollBy(0, -160));
+</script>
+</body>
+</html>

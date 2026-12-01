@@ -42,17 +42,38 @@ thread_local! {
     static AWAY: RefCell<Away> = RefCell::new(Away::default());
 }
 
-/// Called once a minute on the main thread.
-pub(super) fn check() {
-    let active = objc2_app_kit::NSRunningApplication::currentApplication().isActive();
+/// Set by the memory benchmark: for this many seconds after launch the app counts
+/// as in front. The benchmark launches every browser in the background, but a
+/// person browses with the browser in front, so without it tandem would free
+/// caches while tabs are still being opened, which no other browser does.
+const FRONT_ENV: &str = "TANDEM_BENCH_FRONT_SECS";
+
+/// Called once a minute on the main thread, `minute` minutes after launch.
+pub(super) fn check(minute: u64) {
+    let front = std::env::var(FRONT_ENV).ok().and_then(|s| s.parse().ok());
+    let active = held_in_front(minute, front)
+        || objc2_app_kit::NSRunningApplication::currentApplication().isActive();
     if AWAY.with(|a| a.borrow_mut().observe(active)) {
         tandem_engine_cef::pressure::relieve_memory();
     }
 }
 
+/// Whether the check at `minute` falls inside the benchmark's `front` seconds.
+fn held_in_front(minute: u64, front: Option<u64>) -> bool {
+    front.is_some_and(|secs| minute.saturating_mul(60) < secs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_benchmark_holds_the_app_in_front_until_its_idle_phase() {
+        assert!(!held_in_front(1, None));
+        assert!(held_in_front(1, Some(600)));
+        assert!(held_in_front(9, Some(600)));
+        assert!(!held_in_front(10, Some(600)));
+    }
 
     #[test]
     fn frees_once_after_two_checks_away() {

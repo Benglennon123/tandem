@@ -114,9 +114,12 @@ perf: seed
 mem *ARGS:
     cargo run -q -p tandem-memstat -- {{ARGS}}
 
-# Compare tandem's memory with other browsers on the same pages. Opens windows, so
-# the human runs it. Build the bundle first with `just bundle-shell --release`.
-# Pass --browser chrome --browser brave, --runs 5, --settle 120. See docs/performance.md.
+# Compare tandem's memory with other browsers under the same load: tabs opened one
+# by one to 10, 30 and 60, then idle to 15 and 45 minutes. About 5.5 hours for two
+# browsers, so run it overnight.
+# Opens windows, so the human runs it. Build the bundle first with
+# `just bundle-shell --release`. Pass --browser firefox, --idle 0, --steps 10,30.
+# See docs/performance.md.
 mem-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- {{ARGS}}
 
