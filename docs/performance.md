@@ -523,6 +523,34 @@ What the numbers show:
 - The GPU process holds about 540 MB, nearly all for the photos and map pages. No GPU switch that costs nothing moved it.
 - Chromium feature names in the framework's strings start with `k`, as in `kSkiaGraphite`. The name to pass drops the `k`. A misspelled feature is ignored without a word, so a variant that changes nothing may be a typo.
 
+#### The framework's fixups in every process
+
+Until December 2026 every tandem process held about 12.5 MB that the same process in Chrome did not. A renderer on `about:blank` took 28.1 MB in tandem and 14.0 MB in Chrome. Memory-infra dumps of the same pages counted the same allocators in both, within 1.5 MB, so the extra sat outside Chromium's own accounting.
+
+`vmmap` found it: the CEF framework's `__DATA_CONST`, 12.4 MB dirty in each tandem process and 0 in Chrome's. These are pointers fixed up for the address the framework loads at. macOS can apply them in the kernel as each page comes in, which keeps the pages clean and shared, but dyld only does it while loading a process. tandem opened the framework with `dlopen` from `main`, so dyld applied the fixups itself. Chrome's browser and its renderer helpers link the framework at launch. The app and helper now do too. See [ADR 0042](adr/0042-link-the-cef-framework-at-launch.md).
+
+To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty.
+
+Measured on December 1 2026:
+
+| | Before | After |
+| --- | --- | --- |
+| `about:blank` renderer | 28.1 MB | 15.3 MB (Chrome 14.0 MB) |
+| `just mem-quick`, 2 runs, `--hold 75` | 1200 MB (1197 to 1203) | 1050 MB (1037 to 1063) |
+| Renderers, 8 | 455 MB | 354 MB |
+| Utility | 44 MB | 17 MB |
+
+With `just mem-bench --runs 1 --idle 0`. Before is the run in PR #193, with its median renderer from another run that day. Chrome is from the same batch as each tandem run:
+
+| | tandem before | Chrome | tandem after | Chrome |
+| --- | --- | --- | --- | --- |
+| 10 tabs | 1521 MB | 1285 MB | 1254 MB, 1227 MB | 1262 MB |
+| 30 tabs | 3650 MB | 3022 MB | 3089 MB, 3099 MB | 3044 MB |
+| 60 tabs | 6462 MB | 5386 MB | 7672 MB, 5428 MB | 6137 MB |
+| Median renderer at 60 | 49 MB | 37 MB | 43 MB, 35 MB | 34 MB |
+
+The first after run at 60 tabs had two renderers at 420 MB and the GPU process at 2.6 GB. The second, tandem alone, had neither: largest renderer 113 MB, GPU 1.2 GB. One run each is not enough to claim a gap at 60 tabs. Run the 3-run suite before the website says anything. tandem's pages are taller, 1280x820 against Chrome's 1280x733.
+
 #### Freeing caches in the background
 
 Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends once per time away. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
