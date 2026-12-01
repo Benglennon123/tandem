@@ -7,12 +7,13 @@
 //! shows for a field the agent saw that holds no secret. See ADR 0033.
 
 mod refs;
+pub(crate) mod script;
 mod step;
 
 use std::sync::Arc;
 
 use tandem_core::trail::Step;
-use tandem_core::{Action, ActionResult, Snapshot, TabId};
+use tandem_core::{Action, ActionResult, NodeRef, Snapshot, TabId};
 use url::Url;
 
 pub(crate) use refs::Refs;
@@ -35,10 +36,43 @@ impl Broker {
     /// Call before the action runs, while its refs still mean what the agent saw.
     pub(crate) fn trail_step(&self, tab: TabId, action: &Action) -> Option<Step> {
         let state = self.state();
-        state
-            .tabs
-            .get(&tab)
-            .map(|entry| step::step_for(action, &entry.refs))
+        let entry = state.tabs.get(&tab)?;
+        // A click at a point names what the guard found there.
+        if let (Action::ClickAt { x, y, .. }, Some((at, target))) = (action, &entry.point)
+            && *at == (*x, *y)
+        {
+            return Some(Step::Clicked {
+                target: Some(target.clone()),
+            });
+        }
+        Some(step::step_for(action, &entry.refs))
+    }
+
+    /// The step a look at the page takes: the whole page, part of it by `root`, or
+    /// a search for `query`. A screenshot when `shot`, of the whole page when `full`.
+    pub(crate) fn look_step(&self, tab: TabId, look: Look<'_>) -> Step {
+        let state = self.state();
+        let part = look.root.and_then(|r| {
+            let entry = state.tabs.get(&tab)?;
+            entry.refs.get(r).map(|k| k.target.clone())
+        });
+        match look {
+            Look {
+                shot: true, full, ..
+            } => Step::Screenshot {
+                part,
+                full_page: full && look.root.is_none(),
+            },
+            Look {
+                root: None,
+                query: None,
+                ..
+            } => Step::Read,
+            Look { query, .. } => Step::ReadPart {
+                part,
+                query: query.map(str::to_owned),
+            },
+        }
     }
 
     /// An action worked: hands its step to the hook, then the page it landed on if
@@ -74,6 +108,19 @@ impl Broker {
             hook(tab, step);
         }
     }
+}
+
+/// A look at the page, for [`Broker::look_step`].
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Look<'a> {
+    /// The node it looked within.
+    pub(crate) root: Option<&'a NodeRef>,
+    /// Text it looked for.
+    pub(crate) query: Option<&'a str>,
+    /// A screenshot rather than a snapshot.
+    pub(crate) shot: bool,
+    /// A screenshot of the whole page.
+    pub(crate) full: bool,
 }
 
 /// Learns refs from `snapshot` and notes the page at `url`. Returns where the tab
@@ -185,6 +232,53 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn looks_and_scripts_say_what_they_did() {
+        let engine = Recorder::default();
+        engine.set_snapshot(Snapshot {
+            nodes: vec![field("e1", "list", "Results")],
+            ..Snapshot::default()
+        });
+        let (b, steps) = broker(engine);
+        let b = b.with_approvals(false);
+        let agent = AgentId::new();
+        let tab = b.open_tab(agent).await.unwrap();
+        b.snapshot(agent, tab, SnapshotOptions::default())
+            .await
+            .unwrap();
+        let within = SnapshotOptions {
+            root: Some(NodeRef::from("e1")),
+            query: Some("price".into()),
+            ..SnapshotOptions::default()
+        };
+        b.snapshot(agent, tab, within).await.unwrap();
+        let script = tandem_core::Evaluate::new(
+            tandem_core::Script::Expression("document.title".into()),
+            vec![],
+        )
+        .unwrap();
+        b.evaluate(agent, tab, script).await.unwrap();
+
+        let steps = steps.lock().unwrap().clone();
+        assert_eq!(steps[0], Step::Read);
+        assert_eq!(
+            steps[1],
+            Step::ReadPart {
+                part: Some(Target::new("list", "Results")),
+                query: Some("price".into()),
+            }
+        );
+        // The recording engine answers with the text it ran, and reports nothing.
+        let Step::Ran(did) = &steps[2] else {
+            panic!("{:?}", steps[2]);
+        };
+        assert!(matches!(
+            did.answer,
+            tandem_core::trail::Answer::Text { .. }
+        ));
+        assert!(did.clicked.is_empty() && did.went.is_none());
     }
 
     #[tokio::test]

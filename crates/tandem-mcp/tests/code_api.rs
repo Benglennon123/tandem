@@ -131,7 +131,9 @@ async fn page_scripts_run_with_their_arguments() {
         "{tabs}"
     );
     let answer = dispatch(&broker, agent, "evaluate", &args).await.unwrap();
-    assert_eq!(answer["ran"], "((n) => n + 1)(...[41])", "{answer}");
+    // The broker runs its trail watcher first, in the same call. See ADR 0041.
+    let ran = answer["ran"].as_str().unwrap();
+    assert!(ran.ends_with("\n((n) => n + 1)(...[41])"), "{answer}");
     let bad = [tab.clone(), json!({ "expression": "1" }), json!([2])];
     let err = dispatch(&broker, agent, "evaluate", &bad)
         .await
