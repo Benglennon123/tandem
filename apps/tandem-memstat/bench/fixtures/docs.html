@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doc</title>
+<style>
+  body { font: 15px/1.6 Georgia, serif; margin: 0; background: #f3f3f3; display: flex; justify-content: center; }
+  #page { width: 760px; min-height: 100vh; background: #fff; padding: 64px; box-sizing: border-box; outline: none; }
+  aside { width: 260px; padding: 16px; font: 12px system-ui, sans-serif; }
+  aside div { background: #fff; margin-bottom: 8px; padding: 8px; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="page" contenteditable="true"></div>
+<aside id="comments"></aside>
+<script>
+  // Like a document editor: a long editable document, comments beside it, and
+  // typing while on screen, which grows the undo history. Layout and editing.
+  const rand = seeded(8);
+  const page = document.getElementById('page');
+  let html = '';
+  for (let s = 0; s < 40; s++) {
+    html += `<h2>${words(rand, 4)}</h2>`;
+    for (let p = 0; p < 10; p++) html += `<p>${paragraph(rand, 5)}</p>`;
+  }
+  page.innerHTML = html;
+  document.getElementById('comments').innerHTML =
+    Array.from({ length: 60 }, () => `<div><b>${words(rand, 2)}</b><br>${sentence(rand)}</div>`).join('');
+  // Types at the end of a paragraph near the top, as a person editing would.
+  const target = page.querySelectorAll('p')[3];
+  ownUse = true;
+  whileVisible(() => {
+    page.focus();
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand('insertText', false, ' ' + words(rand, 2));
+  }, 300);
+</script>
+</body>
+</html>

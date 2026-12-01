@@ -1,9 +1,10 @@
 //! The command line, and the plan it makes: which browsers and variants to run,
-//! on which pages, for how long.
+//! on which pages, on what schedule.
 //!
-//! Two modes share one benchmark. The full one compares browsers on live sites,
-//! and the human runs it. `--quick` compares tandem with variants of itself on
-//! local fixture pages, in the background, in a few minutes.
+//! Two modes share one benchmark. The session compares browsers as a person uses
+//! them: tabs opened one by one to 10, 30 and 60, then 15 and 45 minutes away. The
+//! human runs it. `--quick` compares tandem with variants of itself on six
+//! fixture pages, in the background, in a few minutes.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,9 +13,9 @@ use anyhow::{Context as _, bail};
 use clap::Parser;
 
 use crate::browser::{Browser, Kind};
-use crate::run::Timing;
+use crate::schedule::Schedule;
 
-/// Compare the memory tandem and other browsers use for the same pages.
+/// Compare the memory tandem and other browsers use under the same load.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 pub(crate) struct Args {
@@ -29,34 +30,40 @@ pub(crate) struct Args {
     /// Variants run after the browsers.
     #[arg(long = "variant", value_name = "NAME=SWITCHES")]
     variants: Vec<String>,
-    /// The quick loop: fixture pages, tandem alone unless told otherwise, shorter
-    /// timings and no prompt. Results go to target/membench/quick/.
+    /// The quick loop: six fixture pages, tandem alone unless told otherwise,
+    /// short timings, no idle and no prompt. Results go to target/membench/quick/.
     #[arg(long)]
     quick: bool,
-    /// Load the local fixture pages instead of live sites. On with --quick.
-    #[arg(long)]
-    fixtures: bool,
     /// The tandem bundle to run. Build it with `just bundle-shell --release`.
     #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/bundle/tandem-shell.app"))]
     tandem_app: PathBuf,
-    /// The pages to open, one URL per line. `{port}` stands for the fixture
-    /// server's port.
+    /// The pages to open, one URL per line, in order. `{port}` stands for the
+    /// fixture server's port, which starts when a page uses it. Defaults to the
+    /// session fixtures, or the quick ones with --quick.
     #[arg(long)]
     pages: Option<PathBuf>,
+    /// The tab counts to measure at, such as 10,30,60. Defaults to 10,30,60, or
+    /// every page with --quick.
+    #[arg(long, value_delimiter = ',')]
+    steps: Vec<usize>,
+    /// Seconds to wait at each step before measuring, so pages settle. 60, or 30
+    /// with --quick.
+    #[arg(long)]
+    hold: Option<u64>,
+    /// Minutes after the last step to measure again while the browser is left
+    /// alone, such as 15,45. 15,45, or none with --quick. 0 for none.
+    #[arg(long, value_delimiter = ',')]
+    idle: Vec<u64>,
+    /// Milliseconds each new tab is on screen before the next opens, in every
+    /// browser. 5000, or 1000 with --quick.
+    #[arg(long)]
+    dwell: Option<u64>,
     /// Runs per browser. 3, or 2 with --quick.
     #[arg(long)]
     runs: Option<usize>,
-    /// Seconds the pages get to load and settle before the last sample. 90, or 30
-    /// with --quick.
-    #[arg(long)]
-    settle: Option<u64>,
     /// Seconds between samples. 5, or 3 with --quick.
     #[arg(long)]
     interval: Option<u64>,
-    /// Milliseconds each tab is on screen before the next, in every browser. 2000,
-    /// or 1000 with --quick.
-    #[arg(long)]
-    dwell: Option<u64>,
     /// Seconds to rest between runs, so the Mac calms down. 10, or 3 with --quick.
     #[arg(long)]
     rest: Option<u64>,
@@ -75,14 +82,12 @@ pub(crate) struct Plan {
     pub(crate) subjects: Vec<Browser>,
     /// The pages file, with `{port}` still in it.
     pub(crate) pages: PathBuf,
-    /// Whether to serve the fixture pages.
-    pub(crate) fixtures: bool,
     /// Whether this is the quick loop.
     pub(crate) quick: bool,
     /// Runs per subject.
     pub(crate) runs: usize,
-    /// Timings shared by every run.
-    pub(crate) timing: Timing,
+    /// The schedule every run follows.
+    pub(crate) schedule: Schedule,
     /// Rest between runs.
     pub(crate) rest: Duration,
     /// Whether to ask before starting.
@@ -111,27 +116,50 @@ impl Args {
         if let Some(dup) = duplicate(&subjects) {
             bail!("two runs are named {dup}. Give each variant its own name");
         }
-        let fixtures = self.fixtures || quick;
-        let interval = pick(self.interval, 5, 3).max(1);
+        let pages = self.pages.clone().unwrap_or_else(|| default_pages(quick));
+        let count = read_pages(&pages)?.len();
+        let schedule = self.schedule(count);
+        schedule
+            .check(count)
+            .with_context(|| format!("{}", pages.display()))?;
         Ok(Plan {
-            pages: self
-                .pages
-                .clone()
-                .unwrap_or_else(|| default_pages(fixtures)),
-            fixtures,
+            pages,
             quick,
             runs: self.runs.unwrap_or(if quick { 2 } else { 3 }),
-            timing: Timing {
-                settle: Duration::from_secs(pick(self.settle, 90, 30).max(interval)),
-                interval: Duration::from_secs(interval),
-                dwell: Duration::from_millis(pick(self.dwell, 2000, 1000)),
-            },
+            schedule,
             rest: Duration::from_secs(pick(self.rest, 10, 3)),
             // The quick loop runs in the background, so it asks only when another
             // browser, which takes focus, is in it.
             ask: !self.yes && !(quick && subjects.iter().all(|s| s.kind == Kind::Tandem)),
             subjects,
         })
+    }
+
+    /// The schedule for `count` pages, with the mode's defaults.
+    fn schedule(&self, count: usize) -> Schedule {
+        let quick = self.quick;
+        let pick = |given: Option<u64>, full: u64, fast: u64| {
+            given.unwrap_or(if quick { fast } else { full })
+        };
+        let steps = match (&self.steps[..], quick) {
+            ([], true) => vec![count],
+            ([], false) => vec![10, 30, 60],
+            (steps, _) => steps.to_vec(),
+        };
+        Schedule {
+            dwell: Duration::from_millis(pick(self.dwell, 5000, 1000)),
+            steps,
+            hold: Duration::from_secs(pick(self.hold, 60, 30)),
+            idle: match (&self.idle[..], quick) {
+                ([], true) | ([0], _) => Vec::new(),
+                ([], false) => vec![Duration::from_secs(15 * 60), Duration::from_secs(45 * 60)],
+                (minutes, _) => minutes
+                    .iter()
+                    .map(|m| Duration::from_secs(m * 60))
+                    .collect(),
+            },
+            interval: Duration::from_secs(pick(self.interval, 5, 3).max(1)),
+        }
     }
 
     fn default_browsers(&self) -> Vec<String> {
@@ -170,17 +198,31 @@ fn duplicate(subjects: &[Browser]) -> Option<&str> {
     })
 }
 
-fn default_pages(fixtures: bool) -> PathBuf {
-    if fixtures {
-        crate::fixtures::dir().join("pages.txt")
-    } else {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/pages.txt")
-    }
+fn default_pages(quick: bool) -> PathBuf {
+    crate::fixtures::dir().join(if quick { "pages.txt" } else { "session.txt" })
 }
 
-/// The URLs in a pages file, with `{port}` filled in when there is a fixture
-/// server, skipping blank lines and `#` comments.
-pub(crate) fn read_pages(path: &Path, port: Option<u16>) -> anyhow::Result<Vec<String>> {
+/// The live sites, for checking a session result against the real web.
+#[cfg(test)]
+fn live_pages() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/pages.txt")
+}
+
+/// Whether pages need the fixture server.
+pub(crate) fn uses_fixtures(pages: &[String]) -> bool {
+    pages.iter().any(|p| p.contains(crate::fixtures::PORT))
+}
+
+/// `pages` with `{port}` filled in.
+pub(crate) fn with_port(pages: &[String], port: u16) -> Vec<String> {
+    pages
+        .iter()
+        .map(|p| p.replace(crate::fixtures::PORT, &port.to_string()))
+        .collect()
+}
+
+/// The URLs in a pages file, skipping blank lines and `#` comments.
+pub(crate) fn read_pages(path: &Path) -> anyhow::Result<Vec<String>> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let pages = parse_pages(&text);
@@ -190,16 +232,7 @@ pub(crate) fn read_pages(path: &Path, port: Option<u16>) -> anyhow::Result<Vec<S
     if pages.is_empty() {
         bail!("{}: no pages", path.display());
     }
-    match port {
-        Some(port) => Ok(pages
-            .iter()
-            .map(|p| p.replace(crate::fixtures::PORT, &port.to_string()))
-            .collect()),
-        None if pages.iter().any(|p| p.contains(crate::fixtures::PORT)) => {
-            bail!("{}: pages use {{port}}, so pass --fixtures", path.display())
-        }
-        None => Ok(pages),
-    }
+    Ok(pages)
 }
 
 /// The lines of a pages file that are not blank or `#` comments.
@@ -225,15 +258,38 @@ mod tests {
     }
 
     #[test]
-    fn the_port_is_filled_in_only_with_a_server() -> anyhow::Result<()> {
+    fn fixture_pages_get_the_port() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let file = dir.path().join("p.txt");
         std::fs::write(&file, "http://a.localhost:{port}/a.html\n")?;
+        let pages = read_pages(&file)?;
+        assert!(uses_fixtures(&pages));
+        assert_eq!(with_port(&pages, 80), ["http://a.localhost:80/a.html"]);
+        assert!(!uses_fixtures(&read_pages(&live_pages())?));
+        std::fs::write(&file, "not a url\n")?;
+        assert!(read_pages(&file).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn the_session_measures_three_steps_then_away_at_15_and_45_minutes() {
+        let session = Args::parse_from(["membench"]).schedule(60);
+        assert_eq!(session.steps, [10, 30, 60]);
         assert_eq!(
-            read_pages(&file, Some(80))?,
-            ["http://a.localhost:80/a.html"]
+            session.idle,
+            [Duration::from_secs(900), Duration::from_secs(2700)]
         );
-        assert!(read_pages(&file, None).is_err());
+        assert_eq!(session.dwell, Duration::from_secs(5));
+        let quick = Args::parse_from(["membench", "--quick"]).schedule(6);
+        assert_eq!((quick.steps, quick.idle), (vec![6], Vec::new()));
+        let live = Args::parse_from(["membench", "--steps", "10", "--idle", "0"]).schedule(10);
+        assert_eq!((live.steps, live.idle), (vec![10], Vec::new()));
+    }
+
+    #[test]
+    fn the_fixture_lists_fit_their_steps() -> anyhow::Result<()> {
+        assert!(read_pages(&default_pages(false))?.len() >= 60);
+        assert_eq!(read_pages(&default_pages(true))?.len(), 6);
         Ok(())
     }
 

@@ -1,4 +1,4 @@
-//! Medians across runs, and the table that compares browsers.
+//! Medians across runs, and the table that compares browsers at each mark.
 
 use std::fmt::Write as _;
 
@@ -7,6 +7,7 @@ use tandem_memory::{Role, format::megabytes};
 
 use crate::browser::Browser;
 use crate::run::RunResult;
+use crate::schedule::Mark;
 
 /// The roles the table breaks out.
 const ROLES: [Role; 4] = [Role::Browser, Role::Renderer, Role::Gpu, Role::Utility];
@@ -18,22 +19,34 @@ pub(crate) struct Summary {
     pub(crate) browser: String,
     /// Its version.
     pub(crate) version: String,
-    /// The Chromium switches a tandem variant added.
+    /// A variant's switches.
     pub(crate) switches: Option<String>,
     /// Runs that finished.
     pub(crate) runs: usize,
-    /// Median settled total.
-    pub(crate) settled: u64,
-    /// Lowest settled total.
-    pub(crate) settled_min: u64,
-    /// Highest settled total.
-    pub(crate) settled_max: u64,
-    /// Median of each run's peak.
+    /// The total at each mark of the schedule.
+    pub(crate) marks: Vec<MarkSummary>,
+    /// Median of each run's highest total.
     pub(crate) peak: u64,
     /// Median renderer count at the end.
     pub(crate) renderers: u64,
-    /// Median footprint of each role in [`ROLES`] at the end.
+    /// Median footprint of each role at the end.
     pub(crate) roles: Vec<(Role, u64)>,
+    /// The page viewport the fixture pages reported, in CSS pixels.
+    pub(crate) viewport: Option<(u32, u32)>,
+}
+
+/// One mark across runs. Sizes are in bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct MarkSummary {
+    /// Where in the schedule.
+    #[serde(flatten)]
+    pub(crate) mark: Mark,
+    /// The median over runs.
+    pub(crate) median: u64,
+    /// The lowest run.
+    pub(crate) min: u64,
+    /// The highest run.
+    pub(crate) max: u64,
 }
 
 /// The median. The mean of the middle two for an even count, zero for none.
@@ -48,71 +61,115 @@ pub(crate) fn median(values: &[u64]) -> u64 {
     }
 }
 
-/// One summary per browser that finished a run, in the order given.
+/// One summary per browser with a finished run, in the order given.
 pub(crate) fn summarize(browsers: &[Browser], results: &[RunResult]) -> Vec<Summary> {
     browsers
         .iter()
         .filter_map(|b| {
             let runs: Vec<&RunResult> = results.iter().filter(|r| r.browser == b.name).collect();
-            if runs.is_empty() {
-                return None;
-            }
+            let first = runs.first()?;
             let each =
                 |f: &dyn Fn(&RunResult) -> u64| -> Vec<u64> { runs.iter().map(|r| f(r)).collect() };
-            let settled = each(&RunResult::settled);
+            let marks = first
+                .marks
+                .iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    let totals = each(&|r| r.marks.get(i).map_or(0, |m| m.total));
+                    MarkSummary {
+                        mark: m.mark.clone(),
+                        median: median(&totals),
+                        min: totals.iter().copied().min().unwrap_or(0),
+                        max: totals.iter().copied().max().unwrap_or(0),
+                    }
+                })
+                .collect();
             Some(Summary {
                 browser: b.name.clone(),
                 version: b.version.clone(),
                 switches: b.switches.clone(),
                 runs: runs.len(),
-                settled: median(&settled),
-                settled_min: settled.iter().copied().min().unwrap_or(0),
-                settled_max: settled.iter().copied().max().unwrap_or(0),
+                marks,
                 peak: median(&each(&RunResult::peak)),
                 renderers: median(&each(&|r| r.last.role(Role::Renderer).count as u64)),
                 roles: ROLES
                     .iter()
                     .map(|&role| (role, median(&each(&|r| r.last.role(role).footprint))))
                     .collect(),
+                viewport: runs.iter().find_map(|r| r.viewport),
             })
         })
         .collect()
 }
 
-/// The comparison table. The first browser is the baseline for the last column.
+/// The comparison table: medians at each mark, then each browser next to the
+/// first, then the range over runs.
 pub(crate) fn table(summaries: &[Summary]) -> String {
     let mut out = String::new();
-    let _ = write!(
-        out,
-        "{:<10} {:>14} {:>4} {:>11} {:>23} {:>11} {:>5}",
-        "browser", "version", "runs", "settled", "range", "peak", "rend"
-    );
+    let labels: Vec<&str> = summaries.first().map_or(Vec::new(), |s| {
+        s.marks.iter().map(|m| m.mark.label.as_str()).collect()
+    });
+    let _ = write!(out, "{:<10} {:>14} {:>4}", "browser", "version", "runs");
+    for label in &labels {
+        let _ = write!(out, " {label:>11}");
+    }
+    let _ = write!(out, " {:>11} {:>5}", "peak", "rend");
     for role in ROLES {
         let _ = write!(out, " {:>11}", role.label());
     }
-    let _ = writeln!(out, " {:>16}", "vs first");
-    let base = summaries.first().map_or(0, |s| s.settled);
+    let _ = writeln!(out);
     for s in summaries {
-        let range = format!(
-            "{} - {}",
-            megabytes(s.settled_min),
-            megabytes(s.settled_max)
-        );
-        let _ = write!(
-            out,
-            "{:<10} {:>14} {:>4} {:>11} {:>23} {:>11} {:>5}",
-            s.browser,
-            s.version,
-            s.runs,
-            megabytes(s.settled),
-            range,
-            megabytes(s.peak),
-            s.renderers
-        );
+        let _ = write!(out, "{:<10} {:>14} {:>4}", s.browser, s.version, s.runs);
+        for m in &s.marks {
+            let _ = write!(out, " {:>11}", megabytes(m.median));
+        }
+        let _ = write!(out, " {:>11} {:>5}", megabytes(s.peak), s.renderers);
         for (_, bytes) in &s.roles {
             let _ = write!(out, " {:>11}", megabytes(*bytes));
         }
-        let _ = writeln!(out, " {:>16}", relative(s.settled, base));
+        let _ = writeln!(out);
+    }
+    if let Some((base, rest)) = summaries.split_first() {
+        for s in rest {
+            let diffs: Vec<String> = s
+                .marks
+                .iter()
+                .zip(&base.marks)
+                .map(|(m, b)| format!("{} {}", m.mark.label, relative(m.median, b.median)))
+                .collect();
+            let _ = writeln!(
+                out,
+                "{} vs {}: {}",
+                s.browser,
+                base.browser,
+                diffs.join(", ")
+            );
+        }
+    }
+    for s in summaries {
+        let ranges: Vec<String> = s
+            .marks
+            .iter()
+            .map(|m| {
+                format!(
+                    "{} {} - {}",
+                    m.mark.label,
+                    megabytes(m.min),
+                    megabytes(m.max)
+                )
+            })
+            .collect();
+        let _ = writeln!(out, "{} range: {}", s.browser, ranges.join(", "));
+    }
+    let viewports: Vec<String> = summaries
+        .iter()
+        .filter_map(|s| s.viewport.map(|(w, h)| format!("{} {w}x{h}", s.browser)))
+        .collect();
+    if !viewports.is_empty() {
+        let _ = writeln!(out, "page viewport: {}", viewports.join(", "));
+    }
+    if let Some(note) = uneven_viewports(summaries) {
+        let _ = writeln!(out, "{note}");
     }
     for s in summaries {
         if let Some(switches) = &s.switches {
@@ -127,12 +184,23 @@ pub(crate) fn table(summaries: &[Summary]) -> String {
     out
 }
 
-/// `+120 MB +18%` or `-41 MB -7%` against `base`, blank for the baseline itself
-/// or no base. Variants differ by little, so the megabytes show what the percent
-/// rounds away.
+/// A warning when some browser leaves pages 5% more or less area than another,
+/// since a smaller page paints less and so holds less memory.
+fn uneven_viewports(summaries: &[Summary]) -> Option<String> {
+    let areas: Vec<u64> = summaries
+        .iter()
+        .filter_map(|s| s.viewport.map(|(w, h)| u64::from(w) * u64::from(h)))
+        .collect();
+    let (min, max) = (areas.iter().min()?, areas.iter().max()?);
+    (*max * 100 > *min * 105).then(|| {
+        "warning: page viewports differ by more than 5%, so pages paint different areas. Say so next to the numbers.".to_owned()
+    })
+}
+
+/// `value` next to `base`, in megabytes and percent.
 fn relative(value: u64, base: u64) -> String {
-    if base == 0 || value == base {
-        return String::new();
+    if base == 0 {
+        return "?".into();
     }
     #[allow(clippy::cast_precision_loss)] // Sizes far below 2^52 bytes.
     let (pct, mb) = (
@@ -145,14 +213,29 @@ fn relative(value: u64, base: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::run::Sample;
+    use crate::run::{Measured, Sample};
     use tandem_memory::{MemoryReport, ProcessSample, Usage};
 
-    fn result(browser: &str, run: usize, totals: &[u64]) -> RunResult {
-        let last = *totals.last().unwrap_or(&0);
+    /// A run measured `totals` megabytes at marks `10 tabs` and `idle`.
+    fn result(browser: &str, run: usize, totals: [u64; 2]) -> RunResult {
+        let mark = |label: &str, secs| Mark {
+            label: label.to_owned(),
+            tabs: 10,
+            secs,
+        };
         RunResult {
             browser: browser.to_owned(),
             run,
+            marks: vec![
+                Measured {
+                    mark: mark("10 tabs", 60),
+                    total: totals[0] << 20,
+                },
+                Measured {
+                    mark: mark("idle", 600),
+                    total: totals[1] << 20,
+                },
+            ],
             samples: totals
                 .iter()
                 .enumerate()
@@ -162,6 +245,7 @@ mod tests {
                     renderers: 1,
                 })
                 .collect(),
+            viewport: Some((1280, if browser == "chrome" { 700 } else { 740 })),
             last: MemoryReport {
                 root: 1,
                 name: browser.to_owned(),
@@ -172,8 +256,8 @@ mod tests {
                     role: Role::Browser,
                     service: None,
                     usage: Usage {
-                        footprint: last << 20,
-                        peak: last << 20,
+                        footprint: totals[1] << 20,
+                        peak: totals[1] << 20,
                     },
                 }],
             },
@@ -198,41 +282,35 @@ mod tests {
     }
 
     #[test]
-    fn a_run_settles_on_its_last_three_samples() {
-        let r = result("a", 1, &[900, 400, 500, 450]);
-        assert_eq!(r.settled(), 450 << 20);
-        assert_eq!(r.peak(), 900 << 20);
-    }
-
-    #[test]
-    fn summaries_take_medians_and_compare_with_the_first() {
+    fn summaries_take_medians_at_each_mark() {
         let results = vec![
-            result("tandem", 1, &[100]),
-            result("chrome", 1, &[150]),
-            result("tandem", 2, &[120]),
-            result("chrome", 2, &[130]),
-            result("tandem", 3, &[110]),
+            result("tandem", 1, [100, 80]),
+            result("chrome", 1, [150, 140]),
+            result("tandem", 2, [120, 90]),
+            result("chrome", 2, [130, 124]),
+            result("tandem", 3, [110, 70]),
         ];
         let browsers = [browser("tandem"), browser("chrome"), browser("brave")];
         let s = summarize(&browsers, &results);
         assert_eq!(s.len(), 2);
-        assert_eq!((s[0].runs, s[0].settled), (3, 110 << 20));
-        assert_eq!((s[0].settled_min, s[0].settled_max), (100 << 20, 120 << 20));
-        assert_eq!(s[1].settled, 140 << 20);
-        assert_eq!(s[0].roles[0], (Role::Browser, 110 << 20));
+        assert_eq!(s[0].runs, 3);
+        let at = |m: &MarkSummary| (m.median >> 20, m.min >> 20, m.max >> 20);
+        assert_eq!(at(&s[0].marks[0]), (110, 100, 120));
+        assert_eq!(at(&s[0].marks[1]), (80, 70, 90));
+        assert_eq!(s[1].marks[0].median, 140 << 20);
+        assert_eq!(s[0].peak, 110 << 20);
+        assert_eq!(s[0].roles[0], (Role::Browser, 80 << 20));
         let table = table(&s);
         assert!(
             table
                 .lines()
-                .nth(2)
-                .is_some_and(|l| l.ends_with("+30 MB +27%"))
+                .next()
+                .is_some_and(|l| l.contains("10 tabs") && l.contains("idle"))
         );
-        assert!(
-            table
-                .lines()
-                .nth(1)
-                .is_some_and(|l| l.ends_with("                 "))
-        );
+        assert!(table.contains("chrome vs tandem: 10 tabs +30 MB +27%, idle +52 MB +65%"));
+        assert!(table.contains("tandem range: 10 tabs"));
+        assert!(table.contains("page viewport: tandem 1280x740, chrome 1280x700"));
+        assert!(table.contains("warning: page viewports differ"));
     }
 
     #[test]
@@ -241,9 +319,9 @@ mod tests {
         lean.switches = Some("--x".into());
         let mut base = browser("base");
         base.switches = Some(String::new());
-        let results = vec![result("base", 1, &[100]), result("lean", 1, &[90])];
+        let results = vec![result("base", 1, [100, 100]), result("lean", 1, [90, 90])];
         let table = table(&summarize(&[base, lean], &results));
         assert!(table.contains("\nbase: (none)\nlean: --x\n"));
-        assert!(table.contains("-10 MB -10%"));
+        assert!(table.contains("lean vs base: 10 tabs -10 MB -10%"));
     }
 }

@@ -1,23 +1,25 @@
 //! `tandem-membench`: how much memory tandem uses next to other browsers, or next
-//! to variants of itself, for the same pages.
+//! to variants of itself, under the same load.
 //!
-//! Each run starts one browser on a fresh profile with one tab per page, samples
-//! its process tree while the pages settle, then quits it. Runs alternate between
-//! browsers, so a slow network or a busy Mac hits all of them alike. The summary
-//! takes the median over runs. Results go to a JSON file with the machine and the
-//! pages, so a later run can be compared with it.
+//! Each run starts one browser on a fresh profile, opens tabs one by one on a
+//! fixed schedule, samples its process tree throughout and measures at each step,
+//! then quits it. Runs alternate between browsers, so a busy Mac hits all of them
+//! alike. The summary takes the median over runs. Results go to a JSON file with
+//! the machine, the pages and the schedule, so a later run can be compared.
 //!
-//! The full run compares browsers on live sites and opens windows that take
-//! focus, so the human runs it. `--quick` runs tandem and its variants on local
-//! fixture pages, launched in the background. See docs/performance.md.
+//! The session compares browsers at 10, 30 and 60 tabs and at 15 and 45
+//! minutes away. Its windows take focus, so the human runs it. `--quick` runs tandem and
+//! its variants on six fixture pages, launched in the background. See
+//! docs/performance.md.
 
 mod args;
 mod browser;
 mod fixtures;
 mod launch;
+mod open;
 mod run;
+mod schedule;
 mod summary;
-mod visit;
 
 use std::io::{BufRead as _, Write as _};
 use std::path::Path;
@@ -40,12 +42,20 @@ const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 #[derive(Debug, Serialize)]
 struct Results<'a> {
     started: u64,
-    /// `quick` or `full`.
+    /// `quick` or `session`.
     mode: &'static str,
     machine: Machine,
+    /// Every page the run opens, in order.
     pages: &'a [String],
-    settle_secs: u64,
+    /// Whether the pages are local fixtures rather than live sites.
+    fixtures: bool,
     dwell_ms: u64,
+    hold_secs: u64,
+    /// When it measured while the browser was left alone, after the last step.
+    idle_secs: Vec<u64>,
+    interval_secs: u64,
+    /// Where every run measures.
+    marks: &'a [schedule::Mark],
     summaries: &'a [Summary],
     runs: &'a [RunResult],
     failures: &'a [String],
@@ -67,27 +77,39 @@ fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
     let plan = args.plan()?;
-    let port = if plan.fixtures {
-        Some(fixtures::serve(fixtures::dir())?)
+    let pages = args::read_pages(&plan.pages)?;
+    let fixtures = args::uses_fixtures(&pages);
+    let pages = if fixtures {
+        args::with_port(&pages, fixtures::serve(fixtures::dir())?)
     } else {
-        None
+        pages
     };
-    let pages = args::read_pages(&plan.pages, port)?;
+    let pages = &pages[..plan.schedule.tabs()];
+    let marks = plan.schedule.marks();
 
     let mut out = std::io::stdout().lock();
-    let per_run = plan.timing.settle + plan.rest + std::time::Duration::from_secs(5);
+    let per_run = plan.schedule.length() + plan.rest + std::time::Duration::from_secs(5);
     let minutes = (plan.subjects.len() * plan.runs) as u64 * per_run.as_secs() / 60 + 1;
     writeln!(
         out,
-        "Opens {} {} pages in {} on fresh profiles, {} runs each, about {minutes} min.",
+        "Opens {} {} pages one by one in {} on fresh profiles, {} runs each, about {minutes} min.",
         pages.len(),
-        if plan.fixtures { "fixture" } else { "live" },
+        if fixtures { "fixture" } else { "live" },
         plan.subjects
             .iter()
             .map(|b| format!("{} {}", b.name, b.version))
             .collect::<Vec<_>>()
             .join(", "),
         plan.runs
+    )?;
+    writeln!(
+        out,
+        "Measures at {}.",
+        marks
+            .iter()
+            .map(|m| m.label.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
     )?;
     writeln!(
         out,
@@ -106,8 +128,10 @@ fn main() -> anyhow::Result<()> {
     let mut results = Vec::new();
     let mut failures = Vec::new();
     for run in 1..=plan.runs {
-        for browser in &plan.subjects {
-            match run::run_once(browser, run, &pages, plan.timing, &mut out) {
+        // Each round starts with a different browser, so none always runs first,
+        // straight after the rest, or last, on a Mac warm from the others.
+        for browser in rotated(&plan.subjects, run - 1) {
+            match run::run_once(browser, run, pages, &plan.schedule, &mut out) {
                 Ok(result) => results.push(result),
                 Err(error) => {
                     let failure = format!("{} run {run}: {error:#}", browser.name);
@@ -122,7 +146,7 @@ fn main() -> anyhow::Result<()> {
     let summaries = summary::summarize(&plan.subjects, &results);
     writeln!(out, "\n{}", summary::table(&summaries))?;
     // Quick results stay out of target/membench/, where the website's import
-    // looks for the newest full run.
+    // looks for the newest session.
     let folder = if plan.quick {
         "target/membench/quick"
     } else {
@@ -144,11 +168,20 @@ fn main() -> anyhow::Result<()> {
         std::fs::File::create(&path).with_context(|| format!("writing {}", path.display()))?;
     let results = Results {
         started,
-        mode: if plan.quick { "quick" } else { "full" },
+        mode: if plan.quick { "quick" } else { "session" },
         machine: machine(),
-        pages: &pages,
-        settle_secs: plan.timing.settle.as_secs(),
-        dwell_ms: u64::try_from(plan.timing.dwell.as_millis()).unwrap_or(u64::MAX),
+        pages,
+        fixtures,
+        dwell_ms: u64::try_from(plan.schedule.dwell.as_millis()).unwrap_or(u64::MAX),
+        hold_secs: plan.schedule.hold.as_secs(),
+        idle_secs: plan
+            .schedule
+            .idle
+            .iter()
+            .map(std::time::Duration::as_secs)
+            .collect(),
+        interval_secs: plan.schedule.interval.as_secs(),
+        marks: &marks,
         summaries: &summaries,
         runs: &results,
         failures: &failures,
@@ -159,6 +192,16 @@ fn main() -> anyhow::Result<()> {
         bail!("no run finished");
     }
     Ok(())
+}
+
+/// `items` starting at `by`, wrapping around.
+fn rotated<T>(items: &[T], by: usize) -> impl Iterator<Item = &T> {
+    let by = if items.is_empty() {
+        0
+    } else {
+        by % items.len()
+    };
+    items[by..].iter().chain(&items[..by])
 }
 
 /// Keeps the display awake while the benchmark runs. A sleeping display hides the
@@ -205,4 +248,19 @@ fn command_output(program: &str, args: &[&str]) -> String {
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .map(|s| s.trim().to_owned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_round_starts_with_the_next_browser() {
+        let all = ["tandem", "chrome", "firefox"];
+        let round = |by| rotated(&all, by).copied().collect::<Vec<_>>();
+        assert_eq!(round(0), ["tandem", "chrome", "firefox"]);
+        assert_eq!(round(1), ["chrome", "firefox", "tandem"]);
+        assert_eq!(round(3), ["tandem", "chrome", "firefox"]);
+        assert!(rotated::<u8>(&[], 2).next().is_none());
+    }
 }

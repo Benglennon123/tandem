@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mail</title>
+<style>
+  body { font: 13px system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 200px 420px 1fr; height: 100vh; }
+  nav, #list { overflow: auto; border-right: 1px solid #ddd; }
+  nav div { padding: 4px 12px; }
+  .m { padding: 8px 12px; border-bottom: 1px solid #eee; }
+  .m b { display: block; }
+  .m.open { background: #e8eefc; }
+  iframe { border: 0; width: 100%; height: 100%; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<nav id="folders"></nav>
+<div id="list"></div>
+<iframe id="reader" sandbox></iframe>
+<script>
+  // Like a mail app: a large mailbox in JavaScript, a list, and each message's
+  // HTML in a sandboxed frame. While on screen it opens message after message.
+  // In the background it syncs, as a mail tab does all day.
+  const rand = seeded(7);
+  const mails = [];
+  function mail(i) {
+    return {
+      id: i,
+      from: words(rand, 2),
+      subject: sentence(rand),
+      snippet: words(rand, 14),
+      html: `<h2>${sentence(rand)}</h2>` + Array.from({ length: 8 }, () => `<p>${paragraph(rand, 4)}</p>`).join(''),
+      labels: [words(rand, 1)],
+    };
+  }
+  for (let i = 0; i < 20000; i++) mails.push(mail(i));
+  document.getElementById('folders').innerHTML =
+    ['Inbox', 'Starred', 'Sent', 'Drafts', ...new Set(mails.slice(0, 400).map((m) => m.labels[0]))]
+      .map((f) => `<div>${f}</div>`).join('');
+  const list = document.getElementById('list');
+  const reader = document.getElementById('reader');
+  function renderList() {
+    list.innerHTML = mails.slice(-300).reverse()
+      .map((m) => `<div class="m" data-id="${m.id}"><b>${m.from}</b>${m.subject}<br><small>${m.snippet}</small></div>`).join('');
+  }
+  renderList();
+  let opened = mails.length - 1;
+  ownUse = true;
+  whileVisible(() => {
+    const m = mails[opened];
+    reader.srcdoc = `<body style="font: 14px Georgia, serif; padding: 16px">${m.html}</body>`;
+    list.querySelector('.open')?.classList.remove('open');
+    list.querySelector(`[data-id="${m.id}"]`)?.classList.add('open');
+    opened = Math.max(0, opened - 1);
+  }, 1000);
+  setInterval(() => {
+    mails.push(mail(mails.length));
+    renderList();
+  }, 5000);
+</script>
+</body>
+</html>

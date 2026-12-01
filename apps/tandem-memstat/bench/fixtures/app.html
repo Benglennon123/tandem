@@ -51,6 +51,7 @@
     offset = (offset + 500) % (items.length - 3000);
   }
   render();
+  scrollTarget = document.querySelector('main');
   // Polls and updates as an open app does.
   setInterval(() => {
     for (let i = 0; i < 2000; i++) items[Math.floor(rand() * items.length)].score += 1;

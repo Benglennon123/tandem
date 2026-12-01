@@ -1,8 +1,11 @@
-//! One run: start a browser on a fresh profile, sample its memory while the pages
-//! settle, then quit it and wait until every process it started is gone.
+//! One run: start a browser on a fresh profile, open its tabs on the schedule,
+//! sample its memory throughout, then quit it and wait until every process it
+//! started is gone.
 
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
@@ -10,9 +13,15 @@ use serde::Serialize;
 use tandem_memory::{MemoryReport, Role, format};
 
 use crate::browser::{Browser, Kind};
+use crate::open::Driver;
+use crate::schedule::{Mark, Schedule};
 
 /// How long a browser gets to quit before it is killed.
 const QUIT_WAIT: Duration = Duration::from_secs(15);
+/// Samples averaged at each mark, the last ones before it.
+const MARK_SAMPLES: usize = 3;
+/// How often to print progress between marks.
+const PROGRESS: Duration = Duration::from_secs(60);
 
 /// One sample of a run.
 #[derive(Debug, Clone, Serialize)]
@@ -25,6 +34,16 @@ pub(crate) struct Sample {
     pub(crate) renderers: usize,
 }
 
+/// What a run measured at one mark.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Measured {
+    /// Where in the schedule.
+    #[serde(flatten)]
+    pub(crate) mark: Mark,
+    /// The median of the last samples up to the mark, in bytes.
+    pub(crate) total: u64,
+}
+
 /// What one run measured.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct RunResult {
@@ -32,71 +51,95 @@ pub(crate) struct RunResult {
     pub(crate) browser: String,
     /// Which run this was, from 1.
     pub(crate) run: usize,
+    /// The total at each mark of the schedule.
+    pub(crate) marks: Vec<Measured>,
     /// Every sample, in order.
     pub(crate) samples: Vec<Sample>,
     /// The tree at the last sample.
     pub(crate) last: MemoryReport,
+    /// The page viewport the fixture pages reported, in CSS pixels, if any did.
+    pub(crate) viewport: Option<(u32, u32)>,
 }
 
 impl RunResult {
-    /// The settled total: the median of the last three samples, in bytes.
-    pub(crate) fn settled(&self) -> u64 {
-        let tail: Vec<u64> = self.samples.iter().rev().take(3).map(|s| s.total).collect();
-        crate::summary::median(&tail)
-    }
-
     /// The highest total over the run, in bytes.
     pub(crate) fn peak(&self) -> u64 {
         self.samples.iter().map(|s| s.total).max().unwrap_or(0)
     }
 }
 
-/// Settings shared by every run.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Timing {
-    /// How long the pages get to load and settle.
-    pub(crate) settle: Duration,
-    /// Time between samples.
-    pub(crate) interval: Duration,
-    /// How long each tab is on screen before the next.
-    pub(crate) dwell: Duration,
+/// The total at each mark: the median of the last samples at or before it.
+pub(crate) fn measure(samples: &[Sample], marks: &[Mark]) -> Vec<Measured> {
+    marks
+        .iter()
+        .map(|mark| {
+            let upto = samples.partition_point(|s| s.secs <= mark.secs);
+            let tail: Vec<u64> = samples[..upto]
+                .iter()
+                .rev()
+                .take(MARK_SAMPLES)
+                .map(|s| s.total)
+                .collect();
+            Measured {
+                mark: mark.clone(),
+                total: crate::summary::median(&tail),
+            }
+        })
+        .collect()
 }
 
-/// Starts `browser` with `urls`, samples it for `timing.settle`, then quits it.
+/// Starts `browser` with the first of `urls`, opens the rest on `schedule`,
+/// samples it until the schedule ends, then quits it.
 pub(crate) fn run_once(
     browser: &Browser,
     run: usize,
     urls: &[String],
-    timing: Timing,
+    schedule: &Schedule,
     out: &mut impl std::io::Write,
 ) -> anyhow::Result<RunResult> {
     let dir = tempfile::Builder::new()
         .prefix("tandem-membench-")
         .tempdir()
         .context("making a profile dir")?;
-    let devtools = match browser.kind {
-        Kind::Chromium => Some(crate::visit::free_port()?),
-        Kind::Tandem | Kind::Gecko => None,
+    let urls = &urls[..schedule.tabs().min(urls.len())];
+    let driver = match browser.kind {
+        Kind::Tandem => None,
+        Kind::Chromium => Some(Driver::Devtools(crate::open::free_port()?)),
+        Kind::Gecko => Some(Driver::Bidi(crate::open::free_port()?)),
     };
+    let gaps = schedule.gaps();
     let name = browser.process_name()?;
-    let launch = browser.launch(dir.path(), urls, timing.dwell, devtools)?;
+    let launch = browser.launch(dir.path(), urls, schedule, driver)?;
+    // Only this run's pages report their viewport.
+    crate::fixtures::take_viewports();
     let log = dir.path().join("browser.log");
     let pid = crate::launch::start(browser, &launch, &log)
         .with_context(|| format!("starting {}", browser.name))?;
     tracing::info!(browser = %browser.name, run, pid, "started");
 
-    // Visits run beside the sampling, so their peak is measured too.
-    let (pages, dwell) = (urls.len(), timing.dwell);
-    let visits =
-        devtools.map(|port| std::thread::spawn(move || crate::visit::chromium(port, pages, dwell)));
-    let mut result = sample(browser, run, (pid, &name), &log, timing, out);
-    if let Some(visits) = visits {
-        let visited = visits
+    // Tabs open beside the sampling, so their peak is measured too.
+    let stop = Arc::new(AtomicBool::new(false));
+    let opener = driver.map(|driver| {
+        let (rest, stop) = (urls[1..].to_vec(), Arc::clone(&stop));
+        let gaps = gaps.clone();
+        std::thread::spawn(move || {
+            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop);
+            // Say so now: the run itself only fails once its schedule ends.
+            if let Err(error) = &opened {
+                tracing::error!(error = format!("{error:#}"), "tabs stopped opening");
+            }
+            opened
+        })
+    });
+    let mut result = sample(browser, run, (pid, &name), &log, schedule, out);
+    stop.store(true, Ordering::Relaxed);
+    if let Some(opener) = opener {
+        let opened = opener
             .join()
-            .map_err(|_| anyhow::anyhow!("the visit thread panicked"))
+            .map_err(|_| anyhow::anyhow!("the tab thread panicked"))
             .and_then(|r| r);
-        if let Err(error) = visited {
-            result = result.and(Err(error.context("visiting tabs")));
+        if let Err(error) = opened {
+            result = result.and(Err(error.context("opening tabs")));
         }
     }
     let tree: Vec<(i32, String)> = result
@@ -110,6 +153,9 @@ pub(crate) fn run_once(
         })
         .unwrap_or_default();
     quit(pid, &name, &tree);
+    if let Ok(result) = &mut result {
+        result.viewport = typical(&crate::fixtures::take_viewports());
+    }
     // The profile dir goes once the browser is gone.
     drop(dir);
     result
@@ -120,13 +166,16 @@ fn sample(
     run: usize,
     (pid, name): (i32, &str),
     log: &Path,
-    timing: Timing,
+    schedule: &Schedule,
     out: &mut impl std::io::Write,
 ) -> anyhow::Result<RunResult> {
     let start = Instant::now();
+    let marks = schedule.marks();
+    let mut next_mark = marks.iter().peekable();
+    let mut printed = Duration::ZERO;
     let mut samples = Vec::new();
     let last = loop {
-        std::thread::sleep(timing.interval);
+        std::thread::sleep(schedule.interval);
         if !crate::launch::alive(pid, name) {
             bail!(
                 "{} exited early{}",
@@ -135,29 +184,52 @@ fn sample(
             );
         }
         let report = tandem_memory::measure(pid).context("measuring")?;
-        let secs = start.elapsed().as_secs();
+        let elapsed = start.elapsed();
+        let secs = elapsed.as_secs();
         let renderers = report.role(Role::Renderer).count;
-        writeln!(
-            out,
-            "  {:<10} run {run}  +{secs:>4}s  {:>11}  {renderers} renderers",
-            browser.name,
-            format::megabytes(report.total()),
-        )?;
         samples.push(Sample {
             secs,
             total: report.total(),
             renderers,
         });
-        if start.elapsed() >= timing.settle {
+        let at_mark = next_mark.next_if(|m| m.secs <= secs);
+        if at_mark.is_some() || elapsed >= printed + PROGRESS {
+            printed = elapsed;
+            writeln!(
+                out,
+                "  {:<10} run {run}  {:>6}  {:>11}  {renderers} renderers  {}",
+                browser.name,
+                clock(secs),
+                format::megabytes(report.total()),
+                at_mark.map_or("", |m| m.label.as_str()),
+            )?;
+        }
+        if elapsed >= schedule.length() {
             break report;
         }
     };
     Ok(RunResult {
         browser: browser.name.clone(),
         run,
+        marks: measure(&samples, &marks),
         samples,
         last,
+        viewport: None,
     })
+}
+
+/// The most common viewport, the largest on a tie. Pages in background tabs
+/// report the same window, so one size dominates.
+fn typical(sizes: &[(u32, u32)]) -> Option<(u32, u32)> {
+    sizes
+        .iter()
+        .copied()
+        .max_by_key(|s| (sizes.iter().filter(|t| *t == s).count(), s.0 * s.1))
+}
+
+/// `m:ss` since the start.
+fn clock(secs: u64) -> String {
+    format!("{}:{:02}", secs / 60, secs % 60)
 }
 
 /// Asks the browser to quit, kills it if it does not, then waits for its helpers.
@@ -212,5 +284,57 @@ fn signal(sig: &str, pids: &[i32]) {
         .status();
     if let Err(error) = status {
         tracing::warn!(%error, sig, "could not signal");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn samples(totals: &[u64]) -> Vec<Sample> {
+        totals
+            .iter()
+            .enumerate()
+            .map(|(i, &total)| Sample {
+                secs: (i as u64 + 1) * 5,
+                total,
+                renderers: 1,
+            })
+            .collect()
+    }
+
+    fn mark(secs: u64) -> Mark {
+        Mark {
+            label: format!("at {secs}"),
+            tabs: 1,
+            secs,
+        }
+    }
+
+    #[test]
+    fn a_mark_takes_the_median_of_the_samples_before_it() {
+        // Samples at 5, 10, 15, 20, 25 and 30 s.
+        let s = samples(&[900, 100, 300, 200, 700, 800]);
+        let m = measure(&s, &[mark(20), mark(30), mark(7)]);
+        assert_eq!(m[0].total, 200);
+        assert_eq!(m[1].total, 700);
+        assert_eq!(m[2].total, 900);
+    }
+
+    #[test]
+    fn a_mark_before_any_sample_is_zero() {
+        assert_eq!(measure(&samples(&[5]), &[mark(1)])[0].total, 0);
+    }
+
+    #[test]
+    fn the_typical_viewport_is_the_most_common() {
+        assert_eq!(typical(&[]), None);
+        assert_eq!(typical(&[(10, 10), (20, 5), (10, 10)]), Some((10, 10)));
+    }
+
+    #[test]
+    fn the_clock_reads_minutes_and_seconds() {
+        assert_eq!(clock(65), "1:05");
+        assert_eq!(clock(1805), "30:05");
     }
 }
