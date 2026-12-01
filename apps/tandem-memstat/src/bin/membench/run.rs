@@ -32,6 +32,13 @@ pub(crate) struct Sample {
     pub(crate) total: u64,
     /// Renderer processes.
     pub(crate) renderers: usize,
+    /// The browser process, in bytes.
+    pub(crate) browser: u64,
+    /// GPU processes, in bytes.
+    pub(crate) gpu: u64,
+    /// The largest renderer, in bytes. With `browser` and `gpu`, it shows when an
+    /// outlier grew, which the last sample alone cannot.
+    pub(crate) largest_renderer: u64,
 }
 
 /// What a run measured at one mark.
@@ -191,6 +198,15 @@ fn sample(
             secs,
             total: report.total(),
             renderers,
+            browser: report.role(Role::Browser).footprint,
+            gpu: report.role(Role::Gpu).footprint,
+            largest_renderer: report
+                .processes
+                .iter()
+                .filter(|p| p.role == Role::Renderer)
+                .map(|p| p.usage.footprint)
+                .max()
+                .unwrap_or(0),
         });
         let at_mark = next_mark.next_if(|m| m.secs <= secs);
         if at_mark.is_some() || elapsed >= printed + PROGRESS {
@@ -299,6 +315,9 @@ mod tests {
                 secs: (i as u64 + 1) * 5,
                 total,
                 renderers: 1,
+                browser: 0,
+                gpu: 0,
+                largest_renderer: 0,
             })
             .collect()
     }

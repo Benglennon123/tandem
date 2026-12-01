@@ -243,6 +243,9 @@ mod tests {
                     secs: i as u64 * 5,
                     total: total << 20,
                     renderers: 1,
+                    browser: 0,
+                    gpu: 0,
+                    largest_renderer: 0,
                 })
                 .collect(),
             viewport: Some((1280, if browser == "chrome" { 700 } else { 740 })),
