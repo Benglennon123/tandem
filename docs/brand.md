@@ -61,7 +61,7 @@ The palette is warm paper and ink, plus one accent. Values are hex, sRGB.
 | `rule` | `#E2DDD2` | Hairlines and dividers |
 | `ink` | `#22201C` | Primary text and icons |
 | `ink-2` | `#6B665D` | Secondary text |
-| `ink-3` | `#A09A8E` | Placeholders, disabled, hints |
+| `ink-3` | `#857F74` | Placeholders, disabled, hints |
 
 ### Ink (dark)
 
@@ -87,15 +87,15 @@ The accent marks agent activity and nothing else: the working dot, an agent tab'
 | --- | --- | --- |
 | Ink blue (default) | `#3A5BB8` | `#A4B9FF` |
 | Graphite | `#55524C` | `#C8C3B9` |
-| Moss | `#4E7A4B` | `#A3D69B` |
-| Clay | `#B05F3E` | `#F4A783` |
+| Moss | `#44703F` | `#A3D69B` |
+| Clay | `#9E5233` | `#F4A783` |
 | Plum | `#7A4E8C` | `#D6A9EC` |
 
 ### Status
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `needs-you` | `#B7791F` | `#F6B95A` | An agent is waiting for you |
+| `needs-you` | `#95610F` | `#F6B95A` | An agent is waiting for you |
 | `danger` | `#B4443A` | `#F59A90` | Errors and destructive actions |
 
 Status colors appear as a dot or a short label. Never as a filled background.
@@ -104,7 +104,7 @@ Status colors appear as a dot or a short label. Never as a filled background.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `private-paper` | `#E6E1D6` | `#151412` | Window and sidebar background of a private window |
+| `private-paper` | `#E6E1D6` | `#121110` | Window and sidebar background of a private window |
 
 A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the gear in the sidebar's bottom bar. Never use the accent: agents never see private windows.
 

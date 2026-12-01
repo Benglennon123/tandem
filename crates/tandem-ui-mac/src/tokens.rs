@@ -44,6 +44,26 @@ impl Rgb {
             f64::from(self.b) / 255.0,
         )
     }
+
+    /// The WCAG contrast ratio against `other`, from 1 to 21.
+    #[must_use]
+    pub fn contrast(self, other: Self) -> f64 {
+        let (a, b) = (self.luminance(), other.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// The WCAG relative luminance.
+    fn luminance(self) -> f64 {
+        let lin = |v: f64| {
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let (r, g, b) = self.unit();
+        0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
 }
 
 /// A color with a value for Paper (light) and one for Ink (dark).
@@ -110,9 +130,9 @@ impl Color {
             Self::Rule => pair(0xE2DDD2, 0x3A3833),
             Self::Ink => pair(0x22201C, 0xF2EEE6),
             Self::Ink2 => pair(0x6B665D, 0xB4AFA5),
-            Self::Ink3 => pair(0xA09A8E, 0x7E786F),
+            Self::Ink3 => pair(0x857F74, 0x7E786F),
             Self::Accent => AGENT_ACCENT.pair(),
-            Self::NeedsYou => pair(0xB7791F, 0xF6B95A),
+            Self::NeedsYou => pair(0x95610F, 0xF6B95A),
             Self::Danger => pair(0xB4443A, 0xF59A90),
         }
     }
@@ -149,8 +169,8 @@ impl Accent {
         match self {
             Self::InkBlue => pair(0x3A5BB8, 0xA4B9FF),
             Self::Graphite => pair(0x55524C, 0xC8C3B9),
-            Self::Moss => pair(0x4E7A4B, 0xA3D69B),
-            Self::Clay => pair(0xB05F3E, 0xF4A783),
+            Self::Moss => pair(0x44703F, 0xA3D69B),
+            Self::Clay => pair(0x9E5233, 0xF4A783),
             Self::Plum => pair(0x7A4E8C, 0xD6A9EC),
         }
     }
@@ -440,6 +460,45 @@ mod tests {
                 assert_ne!(rgb, Rgb::hex(0x000000));
             }
         }
+    }
+
+    /// Every text color against every surface it sits on, in both appearances.
+    fn worst(texts: &[Rgb; 2], surfaces: &[Color]) -> f64 {
+        let mut least = f64::MAX;
+        for (i, dark) in [false, true].into_iter().enumerate() {
+            for surface in surfaces {
+                least = least.min(texts[i].contrast(surface.pair().pick(dark)));
+            }
+        }
+        least
+    }
+
+    #[test]
+    fn text_reads_in_both_appearances() {
+        // Body text: 4.5:1 on paper and sheet, 4:1 on a hover row or a private window.
+        let mut body: Vec<Pair> = [Color::Ink, Color::Ink2, Color::NeedsYou, Color::Danger]
+            .iter()
+            .map(|c| c.pair())
+            .collect();
+        body.extend(Accent::ALL.iter().map(|a| a.pair()));
+        for p in &body {
+            let texts = [p.light, p.dark];
+            assert!(worst(&texts, &[Color::Paper, Color::Sheet]) >= 4.5, "{p:?}");
+            assert!(
+                worst(&texts, &[Color::Wash, Color::PrivatePaper]) >= 4.0,
+                "{p:?}"
+            );
+        }
+        // Hints: 3:1 everywhere.
+        let hint = Color::Ink3.pair();
+        let all = [Color::Paper, Color::Sheet, Color::Wash, Color::PrivatePaper];
+        assert!(worst(&[hint.light, hint.dark], &all) >= 3.0);
+    }
+
+    #[test]
+    fn contrast_spans_one_to_twenty_one() {
+        assert!(Rgb::hex(0xFFFFFF).contrast(Rgb::hex(0)) > 20.9);
+        assert!((Rgb::hex(0x123456).contrast(Rgb::hex(0x123456)) - 1.0).abs() < 1e-9);
     }
 
     #[test]

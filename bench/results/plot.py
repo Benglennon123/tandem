@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 PAPER = "#FBFAF6"
 INK = "#22201C"
 INK_2 = "#6B665D"
-INK_3 = "#A09A8E"
+INK_3 = "#857F74"
 RULE = "#E2DDD2"
 ACCENT = "#3A5BB8"  # ink blue: tandem
 

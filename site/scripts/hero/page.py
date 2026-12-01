@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 src, mode, out = sys.argv[1:4]
 dark = mode == 'dark'
 C = dict(page=(43,42,38) if dark else (251,250,246), ink='#F2EEE6' if dark else '#22201C',
-         ink2='#B4AFA5' if dark else '#6B665D', ink3='#7E786F' if dark else '#A09A8E', rule='#3A3833' if dark else '#E2DDD2')
+         ink2='#B4AFA5' if dark else '#6B665D', ink3='#7E786F' if dark else '#857F74', rule='#3A3833' if dark else '#E2DDD2')
 SUP='/System/Library/Fonts/Supplemental/'
 serif=lambda s: ImageFont.truetype(SUP+'Georgia.ttf', s)
 serifb=lambda s: ImageFont.truetype(SUP+'Georgia Bold.ttf', s)
