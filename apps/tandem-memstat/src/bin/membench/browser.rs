@@ -240,7 +240,10 @@ fn gecko_window() -> String {
 
 /// Firefox and Zen prefs that skip first-run pages and prompts. Remote control
 /// would otherwise switch on its automation prefs, which change how Firefox
-/// behaves, so it keeps the prefs Firefox ships with.
+/// behaves, so it keeps the prefs Firefox ships with. Firefox opens its terms of
+/// use in a modal on a fresh profile. While it is open no other tab can come to
+/// the front, so the first tab would stay in front and the rest never paint. A
+/// person accepts it once, so the benchmark skips it.
 const GECKO_PREFS: &str = r#"user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("startup.homepage_welcome_url", "");
@@ -248,6 +251,7 @@ user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("datareporting.policy.firstRunURL", "");
 user_pref("browser.tabs.warnOnClose", false);
 user_pref("remote.prefs.recommended", false);
+user_pref("termsofuse.bypassNotification", true);
 "#;
 
 /// tandem bundles carry `tandem-mcp` and Gecko bundles `plugin-container.app`.
@@ -357,10 +361,9 @@ mod tests {
                 .contains(&"--remote-debugging-port=8".to_owned())
         );
         assert_eq!(firefox.args.last(), urls.first());
-        assert!(
-            std::fs::read_to_string(dir.path().join("user.js"))?
-                .contains("remote.prefs.recommended")
-        );
+        let prefs = std::fs::read_to_string(dir.path().join("user.js"))?;
+        assert!(prefs.contains("remote.prefs.recommended"));
+        assert!(prefs.contains(r#"user_pref("termsofuse.bypassNotification", true);"#));
         Ok(())
     }
 
