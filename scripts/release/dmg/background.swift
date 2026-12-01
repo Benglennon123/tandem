@@ -53,7 +53,7 @@ let wash = color(0xECE8DF)
 let rule = color(0xE2DDD2)
 let ink = color(0x22201C)
 let ink2 = color(0x6B665D)
-let ink3 = color(0xA09A8E)
+let ink3 = color(0x857F74)
 // The default agent accent, ink blue. Only the agent's parts use it.
 let accent = color(0x3A5BB8)
 
