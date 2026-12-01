@@ -126,12 +126,78 @@ pub enum Step {
         /// OK rather than Cancel.
         accepted: bool,
     },
-    /// Read the page.
+    /// Read the whole page.
     Read,
+    /// Read part of the page, or looked for text on it.
+    ReadPart {
+        /// The node it read within. `None` for the page, or a node never seen.
+        part: Option<Target>,
+        /// Text it looked for, in the agent's words.
+        query: Option<String>,
+    },
     /// Took a screenshot.
-    Screenshot,
-    /// Ran a script in the page.
-    RanScript,
+    Screenshot {
+        /// One node rather than the viewport.
+        part: Option<Target>,
+        /// The whole page, not just what is in view.
+        full_page: bool,
+    },
+    /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
+    Ran(ScriptDid),
+}
+
+/// What a script did in the page and what it read, as the broker watched it.
+/// Field values and the answer's values are never kept.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScriptDid {
+    /// Where it moved the page, as host and path.
+    pub went: Option<String>,
+    /// What it clicked, in order.
+    pub clicked: Vec<Target>,
+    /// The fields whose value it changed.
+    pub filled: Vec<Target>,
+    /// How many forms it sent.
+    pub submitted: usize,
+    /// Which way it scrolled the page: up or down.
+    pub scrolled: Option<ScrollTo>,
+    /// It changed the page's content in some other way.
+    pub changed: bool,
+    /// The shape of what it returned.
+    pub answer: Answer,
+    /// It ran for a second or more.
+    pub slow: bool,
+}
+
+/// The shape of a script's answer, never its values. Field names are the agent's
+/// words, made plain.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Answer {
+    /// Nothing, or null.
+    #[default]
+    Nothing,
+    /// True or false.
+    Flag,
+    /// A number.
+    Number,
+    /// Text, by its number of lines.
+    Text {
+        /// Lines of text, at least 1.
+        lines: usize,
+    },
+    /// A list.
+    List {
+        /// How many items.
+        items: usize,
+        /// What the items are, such as `videos`, when the agent named the list.
+        noun: Option<String>,
+        /// The fields each item holds, such as `title`.
+        fields: Vec<String>,
+    },
+    /// One object.
+    Record {
+        /// Its fields.
+        fields: Vec<String>,
+    },
 }
 
 /// What a [`Mark`] draws.

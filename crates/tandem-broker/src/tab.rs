@@ -36,6 +36,8 @@ pub(crate) struct TabEntry {
     pub(crate) trail_page: Option<Url>,
     /// The field the agent last clicked or typed in, where Enter lands.
     pub(crate) focused: Option<NodeRef>,
+    /// What lies under the point of the click about to run, for the trail.
+    pub(crate) point: Option<((u32, u32), tandem_core::trail::Target)>,
     /// The JavaScript dialog the last action left open.
     pub(crate) dialog: Option<OpenDialog>,
     /// What waits for the human's approval, while the tab is `AwaitingApproval`.
@@ -60,6 +62,7 @@ impl TabEntry {
             refs: crate::trail::Refs::default(),
             trail_page: None,
             focused: None,
+            point: None,
             dialog: None,
             held: None,
             outcome: None,

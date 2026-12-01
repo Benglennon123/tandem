@@ -33,7 +33,7 @@ read the page
 
 - A target is named by its accessible name, cut to 40 characters, or by its role when it has none: "clicked a button".
 - A URL shows its host and path only. Never the user, password, query or fragment.
-- Reading the page, a screenshot and a script say so once, however many times in a row.
+- Reading the page, a screenshot and a script say so once, however many times in a row. A script says what it did, see [0041](0041-scripts-say-what-they-did.md).
 - Control changes join the trail: "asked for you: sign in", "you took over", "you handed back".
 
 ### Secrets
