@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video</title>
+<style>
+  body { margin: 0; background: #0f0f0f; color: #eee; font: 14px system-ui, sans-serif; }
+  video { width: 100%; max-width: 1280px; display: block; margin: 0 auto; background: #000; }
+  p { max-width: 1280px; margin: 12px auto; }
+</style>
+<script src="common.js"></script>
+</head>
+<body>
+<video id="v" muted loop playsinline></video>
+<p id="title"></p>
+<script>
+  // Like a video site with a video playing: a 720p clip, recorded from a
+  // canvas when the page opens, then decoded and played on a loop, in the
+  // background too, as music or a talk keeps playing. Media and GPU memory.
+  const rand = seeded(10);
+  document.getElementById('title').textContent = sentence(rand);
+  const video = document.getElementById('v');
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const ctx = canvas.getContext('2d');
+  const frames = Array.from({ length: 4 }, () => picture(rand, 1280, 720));
+  let n = 0;
+  const draw = setInterval(() => {
+    ctx.drawImage(frames[Math.floor(n / 15) % frames.length], 0, 0);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect((n * 8) % 1280, 600, 80, 80);
+    n++;
+  }, 33);
+  const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+    .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+  const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 4e6 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => chunks.push(e.data);
+  recorder.onstop = () => {
+    clearInterval(draw);
+    video.src = URL.createObjectURL(new Blob(chunks, { type }));
+    video.play();
+  };
+  recorder.start();
+  setTimeout(() => recorder.stop(), 3000);
+  ownUse = true;
+</script>
+</body>
+</html>

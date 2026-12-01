@@ -2,9 +2,13 @@
 // builds the same content.
 'use strict';
 
+// The tab's own seed, from `?seed=`. Two tabs of one kind then hold different
+// content, as two real articles do. Without it a page is as it always was.
+const TAB_SEED = Number(new URLSearchParams(location.search).get('seed')) || 0;
+
 // A small seeded random number generator (mulberry32).
 function seeded(seed) {
-  let a = seed >>> 0;
+  let a = (seed + TAB_SEED * 7919) >>> 0;
   return function () {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
@@ -73,3 +77,31 @@ function pictureImage(rand, w, h) {
 function crossSite(name, path) {
   return `${location.protocol}//${name}.localhost:${location.port}/${path}`;
 }
+
+// Runs `step` every `every` ms while the tab is on screen, as a person using it
+// would, and stops when it is hidden. Every browser shows the tab for the same
+// time, so each does the same work.
+function whileVisible(step, every = 250) {
+  let timer = null;
+  const update = () => {
+    const visible = document.visibilityState === 'visible';
+    if (visible && !timer) timer = setInterval(step, every);
+    if (!visible && timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+  document.addEventListener('visibilitychange', update);
+  update();
+}
+
+// By default a page reads down: it scrolls a little at a time while on screen.
+// A page that scrolls inside an element sets `scrollTarget` to it.
+let scrollTarget = null;
+let ownUse = false;
+addEventListener('load', () => {
+  // Tells the benchmark how much of the window the browser leaves to pages.
+  fetch(`/__viewport?w=${innerWidth}&h=${innerHeight}`).catch(() => {});
+  if (ownUse) return;
+  whileVisible(() => (scrollTarget || document.scrollingElement).scrollBy(0, 160));
+});
