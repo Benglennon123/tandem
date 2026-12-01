@@ -116,31 +116,12 @@ fn maker(name: &str) -> Option<(&'static str, AgentMark)> {
 #[must_use]
 pub fn tint(mark: AgentMark) -> Option<Rgb> {
     let panel = Color::Paper.pair().dark;
-    (contrast(mark.color, panel) >= MIN_CONTRAST).then_some(mark.color)
+    (mark.color.contrast(panel) >= MIN_CONTRAST).then_some(mark.color)
 }
 
 /// The least contrast a mark's color needs against the panel, as for icons and
 /// large text.
 const MIN_CONTRAST: f64 = 3.0;
-
-/// The WCAG contrast ratio of two colors, from 1 to 21.
-fn contrast(a: Rgb, b: Rgb) -> f64 {
-    let (la, lb) = (luminance(a), luminance(b));
-    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
-}
-
-/// The WCAG relative luminance of a color.
-fn luminance(c: Rgb) -> f64 {
-    let lin = |v: f64| {
-        if v <= 0.040_45 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let (r, g, b) = c.unit();
-    0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-}
 
 #[cfg(test)]
 mod tests {
@@ -191,8 +172,6 @@ mod tests {
         assert_eq!(tint(CLAUDE), Some(CLAUDE.color));
         assert_eq!(tint(CURSOR), None);
         assert_eq!(tint(COPILOT), None);
-        assert!(contrast(Rgb::hex(0xFF_FF_FF), Rgb::hex(0)) > 20.9);
-        assert!((contrast(Rgb::hex(0x12_34_56), Rgb::hex(0x12_34_56)) - 1.0).abs() < 1e-9);
     }
 
     #[test]
