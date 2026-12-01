@@ -1,77 +1,115 @@
 ---
-// Memory next to other browsers, from `just mem-bench`. Run `pnpm bench:import` to update it.
-// Renders nothing until src/data/membench.json exists, so the site never shows made-up numbers.
+// Memory next to other browsers under the same load, from `just mem-bench`. Run
+// `pnpm bench:import` to update it. Renders nothing until src/data/membench.json
+// exists, so the site never shows made-up numbers.
+import LoadChart from './LoadChart.astro';
+
 const repo = 'https://github.com/Benglennon123/tandem';
 const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
 
-type Row = { browser: string; version: string; runs: number; settledMb: number; minMb: number; maxMb: number; peakMb: number; renderers: number };
-type Bench = { date: string; machine: { model: string; chip: string; memory_gb: number; macos: string }; pages: number; settleSecs: number; browsers: Row[] };
+type Point = { tabs: number; mb: number; minMb: number; maxMb: number };
+type Away = Point & { minutes: number };
+type Row = { browser: string; version: string; runs: number; steps: Point[]; idle: Away[]; peakMb: number; renderers: number; viewport: { width: number; height: number } | null };
+type Bench = {
+  date: string;
+  machine: { model: string; chip: string; memory_gb: number; macos: string };
+  fixtures: boolean;
+  pages: number;
+  dwellSecs: number;
+  holdSecs: number;
+  idleMinutes: number[];
+  browsers: Row[];
+};
 
 const bench = found[0] as Bench | undefined;
 const names: Record<string, string> = { tandem: 'tandem', chrome: 'Chrome', brave: 'Brave', edge: 'Edge', vivaldi: 'Vivaldi', chromium: 'Chromium', firefox: 'Firefox', zen: 'Zen' };
 const label = (b: string) => names[b.toLowerCase()] ?? b;
-
-const rows = bench ? [...bench.browsers].sort((a, b) => a.settledMb - b.settledMb) : [];
-const ours = rows.find((r) => r.browser === 'tandem');
-const max = Math.max(...rows.map((r) => r.maxMb), 1);
-const others = rows.filter((r) => r !== ours);
-const heaviest = others.length ? others.reduce((a, b) => (b.settledMb > a.settledMb ? b : a)) : undefined;
-const less = ours && heaviest && heaviest.settledMb > ours.settledMb
-  ? Math.round((1 - ours.settledMb / heaviest.settledMb) * 100)
-  : 0;
 const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+
+const rows = bench?.browsers ?? [];
+const ours = rows.find((r) => r.browser === 'tandem');
+const steps = ours?.steps.map((p) => p.tabs) ?? [];
+// The headline compares with Chrome by name, at the middle step, a usual day.
+const chrome = rows.find((r) => r.browser === 'chrome');
+const middle = steps[Math.floor((steps.length - 1) / 2)];
+const at = (r: Row | undefined, tabs: number) => r?.steps.find((p) => p.tabs === tabs)?.mb;
+const point = (r: Row | undefined, tabs: number) => r?.steps.find((p) => p.tabs === tabs);
+const ourPoint = point(ours, middle);
+const chromePoint = point(chrome, middle);
+// Claims a gap only when it is wider than the spread between runs: tandem's
+// worst run below Chrome's best. Otherwise the headline makes no claim.
+const clear = ourPoint && chromePoint && ourPoint.maxMb < chromePoint.minMb;
+const less = clear ? Math.round((1 - ourPoint.mb / chromePoint.mb) * 100) : 0;
 const month = bench ? new Date(`${bench.date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+const sorted = [...rows].sort((a, b) => Number(b.browser === 'tandem') - Number(a.browser === 'tandem'));
+const idle = bench?.idleMinutes ?? [];
+const hasIdle = idle.length > 0 && rows.some((r) => r.idle.length > 0);
+const awayAt = (r: Row, minutes: number) => r.idle.find((p) => p.minutes === minutes)?.mb;
+// Each browser's own chrome takes part of the same window. Say so when pages got
+// noticeably different areas, since a smaller page paints less.
+const areas = rows.flatMap((r) => (r.viewport ? [r.viewport.width * r.viewport.height] : []));
+const uneven = areas.length > 1 && Math.max(...areas) > Math.min(...areas) * 1.05;
+const viewports = rows.filter((r) => r.viewport).map((r) => `${label(r.browser)} ${r.viewport!.width} by ${r.viewport!.height}`).join(', ');
+const brave = rows.some((r) => r.browser === 'brave');
+// The command that made these numbers, so a rerun measures the same thing.
+const command = `just mem-bench ${rows.map((r) => `--browser ${r.browser}`).join(' ')}${hasIdle ? '' : ' --idle 0'}`;
+const results = `${repo}/tree/main/apps/tandem-memstat/bench/results`;
 ---
 {bench && ours && (
 <section id="performance">
   <div class="wrap">
     <p class="eyebrow">Performance</p>
-    <h2>{less > 0 ? `${less}% less memory than ${label(heaviest!.browser)}.` : 'Measured next to the browsers you know.'}</h2>
-    <p class="intro">The same {bench.pages} live sites, one tab each, opened on a fresh profile in every browser. Each tab is shown in turn, then the whole process tree is measured once it settles. Lower is better.</p>
+    <h2>{less > 0 ? `${less}% less memory than Chrome, with ${middle} tabs open.` : 'Measured next to the browsers you know.'}</h2>
+    <p class="intro">Every browser gets the same day. Tabs open one at a time, each on screen for {bench.dwellSecs} seconds, and memory is measured at {steps.join(', ')} tabs{hasIdle ? `, then again ${idle.join(' and ')} minutes after you leave it` : ''}. Mail, chat, documents, a video playing, and articles, feeds and threads. Lower is better.</p>
 
-    <div class="chart" role="table" aria-label="Memory with every tab open">
-      {rows.map((r) => (
-        <div class={`row${r === ours ? ' us' : ''}`} role="row">
-          <span class="name" role="rowheader">{label(r.browser)}</span>
-          <span class="track" role="cell" aria-label={`${gb(r.settledMb)}, from ${gb(r.minMb)} to ${gb(r.maxMb)}`}>
-            <span class="bar" style={`width: ${(r.settledMb / max) * 100}%`}></span>
-            <span class="range" style={`left: ${(r.minMb / max) * 100}%; width: ${((r.maxMb - r.minMb) / max) * 100}%`}></span>
-          </span>
-          <span class="value" role="cell">{gb(r.settledMb)}</span>
-        </div>
-      ))}
-    </div>
-    <p class="fine">Median of {ours.runs} runs each, with the line showing the lowest and highest run. {rows.map((r) => `${label(r.browser)} ${r.version}`).join(', ')}. {bench.machine.model}, {bench.machine.chip}, {bench.machine.memory_gb} GB, macOS {bench.machine.macos}, {month}. Physical footprint, as Activity Monitor shows it.</p>
+    <LoadChart
+      lines={rows.map((r) => ({ browser: r.browser, label: label(r.browser), steps: r.steps, idle: r.idle }))}
+      idleMinutes={hasIdle ? idle : []}
+    />
+
+    <table class="numbers">
+      <thead>
+        <tr>
+          <th scope="col">Browser</th>
+          {steps.map((t) => <th scope="col">{t} tabs</th>)}
+          {hasIdle && idle.map((m) => <th scope="col">{m} min idle</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((r) => (
+          <tr class={r === ours ? 'us' : ''}>
+            <th scope="row">{label(r.browser)}</th>
+            {steps.map((t) => <td>{at(r, t) !== undefined ? gb(at(r, t)!) : ''}</td>)}
+            {hasIdle && idle.map((m) => <td>{awayAt(r, m) !== undefined ? gb(awayAt(r, m)!) : ''}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <p class="fine">Median of {ours.runs} runs each. {bench.fixtures ? `The pages are ${bench.pages} local copies of the kinds of sites people keep open, so every browser loads the same bytes. They are not live sites.` : `${bench.pages} live sites.`} Fresh profiles, default settings, every window 1280 by 820 points{viewports ? ` (pages get ${viewports})` : ''}.{uneven ? ' Each browser\'s own toolbars take a different share of the window, so pages paint different areas.' : ''}{hasIdle ? ' While idle, each browser does what it does when you are in another app. tandem frees its caches then.' : ''}{brave ? ' The ads on these pages are local, so Brave\'s ad blocking does not show here.' : ''} {rows.map((r) => `${label(r.browser)} ${r.version}`).join(', ')}. {bench.machine.model}, {bench.machine.chip}, {bench.machine.memory_gb} GB, macOS {bench.machine.macos}, {month}. Physical footprint of the whole process tree, as Activity Monitor shows it.</p>
 
     <div class="card yours">
       <h3>Run it yourself</h3>
-      <p>The benchmark is in the repo. It uses a fresh profile for every browser and never touches the ones you use.</p>
+      <p>The benchmark, its pages and every kept result are in the repo, with every sample of every run. It uses a fresh profile for every browser and never touches the ones you use.</p>
       <pre><code>just bundle-shell --release
-just mem-bench --browser tandem --browser chrome</code></pre>
-      <p><a href={repo}>tandem on GitHub</a></p>
+{command}</code></pre>
+      <p><a href={results}>The results and how they were made</a></p>
     </div>
   </div>
 </section>
 )}
 
 <style>
-  .chart { display: grid; gap: 14px; margin: 0 0 16px; }
-  .row { display: grid; grid-template-columns: 96px 1fr 72px; gap: 16px; align-items: center; color: var(--ink-2); }
-  .row.us { color: var(--ink); }
-  .name { font-size: 15px; font-weight: 500; }
-  .track { position: relative; height: 28px; }
-  .bar { position: absolute; inset: 0 auto 0 0; border-radius: var(--r-control); background: var(--wash); }
-  .row.us .bar { background: var(--ink); }
-  .range { position: absolute; top: 50%; height: 1px; background: var(--ink-3); }
-  .row.us .range { background: var(--paper); }
-  .value { font: 500 14px/1 var(--mono); text-align: right; }
+  .numbers { width: 100%; max-width: 620px; border-collapse: collapse; margin: 0 0 16px; }
+  .numbers th, .numbers td { padding: 8px 0; border-bottom: 1px solid var(--rule); text-align: right; font: 400 13px/1 var(--mono); color: var(--ink-2); }
+  .numbers thead th { font-size: 11px; color: var(--ink-3); }
+  .numbers th[scope="row"], .numbers thead th:first-child { text-align: left; font: 500 14px/1 var(--sans); }
+  .numbers thead th:first-child { font: 400 11px/1 var(--mono); }
+  .numbers tr.us th, .numbers tr.us td { color: var(--ink); font-weight: 500; }
   .fine { max-width: 620px; margin: 0 0 48px; }
   .yours { max-width: 620px; }
   .yours p + pre, pre + p { margin-top: 16px; }
   pre { margin: 0; padding: 14px 16px; border-radius: var(--r-control); background: var(--wash); overflow-x: auto; }
   code { font: 400 13px/1.6 var(--mono); color: var(--ink); }
   .yours a { color: var(--ink); }
-  @media (max-width: 640px) {
-    .row { grid-template-columns: 72px 1fr 64px; gap: 12px; }
-  }
 </style>
