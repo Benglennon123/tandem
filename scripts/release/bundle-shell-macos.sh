@@ -170,15 +170,29 @@ if [[ -n "$sparkle_dir" ]]; then
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 fi
 
+# The helper links the framework at launch (apps/tandem-shell/build.rs), by its install
+# name, which is relative to the main app. Helpers sit three levels deeper, so the copy
+# they get points there. Changing the path voids the linker's signature, so it is signed
+# again, ad hoc.
+cef_install_name="@executable_path/../Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework"
+helper_exe="$out_dir/$helper_bin"
+cp "$bin_dir/$helper_bin" "$helper_exe"
+if otool -L "$helper_exe" | grep -qF "$cef_install_name"; then
+  install_name_tool -change "$cef_install_name" \
+    "@executable_path/../../../Chromium Embedded Framework.framework/Chromium Embedded Framework" \
+    "$helper_exe" 2>/dev/null
+  codesign --force --sign - "$helper_exe"
+fi
 # CEF looks for these exact names next to the framework.
 for suffix in "" " (GPU)" " (Renderer)" " (Plugin)" " (Alerts)"; do
   helper="$name Helper$suffix"
   helper_app="$app/Contents/Frameworks/$helper.app"
   mkdir -p "$helper_app/Contents/MacOS"
-  clone "$bin_dir/$helper_bin" "$helper_app/Contents/MacOS/$helper"
+  clone "$helper_exe" "$helper_app/Contents/MacOS/$helper"
   id_suffix="$(echo "$suffix" | tr -d ' ()' | tr '[:upper:]' '[:lower:]')"
   write_helper_plist "$helper_app/Contents/Info.plist" "$helper" "$bundle_id.helper${id_suffix:+.$id_suffix}"
 done
+rm -f "$helper_exe"
 
 # Signing for passkeys, opt in. Needs an identity, and a provisioning profile with the
 # Web Browser Public Key Credential capability Apple granted the team. See ADR 0011.
