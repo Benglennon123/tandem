@@ -194,7 +194,11 @@ impl ChromeController {
             return;
         }
         if command == Command::OpenSettings {
-            open_settings(self.mtm());
+            open_settings(self.mtm(), sel!(showSettings:));
+            return;
+        }
+        if command == Command::OpenAgents {
+            open_settings(self.mtm(), sel!(showAgents:));
             return;
         }
         if matches!(command, Command::NewSpace | Command::RenameSpace) {
@@ -225,14 +229,14 @@ pub(super) fn handler(controller: &ChromeController) -> Handler {
     })
 }
 
-/// Sends `showSettings:` down the responder chain to the app delegate, as the
-/// Settings menu item does.
-fn open_settings(mtm: MainThreadMarker) {
+/// Sends `action`, `showSettings:` or `showAgents:`, down the responder chain to the
+/// app delegate, as the Settings menu item does.
+fn open_settings(mtm: MainThreadMarker, action: objc2::runtime::Sel) {
     let app = NSApplication::sharedApplication(mtm);
-    // SAFETY: `showSettings:` takes one optional sender, and a nil target sends it
+    // SAFETY: both actions take one optional sender, and a nil target sends them
     // down the responder chain.
-    let sent = unsafe { app.sendAction_to_from(sel!(showSettings:), None, None) };
+    let sent = unsafe { app.sendAction_to_from(action, None, None) };
     if !sent {
-        tracing::warn!("nothing opened settings");
+        tracing::warn!(?action, "nothing opened the page");
     }
 }

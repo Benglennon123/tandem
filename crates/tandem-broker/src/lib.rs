@@ -32,6 +32,7 @@
 //!
 //! Engines plug in through [`tandem_engine::EngineBackend`].
 
+mod agents;
 mod calls;
 mod control;
 mod current;
@@ -60,6 +61,7 @@ use tandem_core::{Action, ActionResult, AgentId, LogEntry, Snapshot, SnapshotOpt
 use tandem_engine::{EngineBackend, EngineError, OpenPage, Page};
 use tokio::sync::Mutex as AsyncMutex;
 
+pub use agents::AgentHook;
 pub use calls::ToolCall;
 pub use control::ControlHook;
 pub use download_text::{DownloadText, MAX_TEXT_BYTES};
@@ -81,6 +83,9 @@ struct State {
     downloads: downloads::Downloads,
     on_control: Option<ControlHook>,
     on_trail: Option<TrailHook>,
+    on_agent: Option<AgentHook>,
+    /// Agents the human paused or stopped. See `agents.rs`.
+    halts: agents::Halts,
     allowed: guard::Allowed,
     /// The tab each agent last worked in. See `current.rs`.
     current: HashMap<AgentId, TabId>,
@@ -163,6 +168,7 @@ impl Broker {
     /// # Errors
     /// [`BrokerError::NoBackend`] if no engine is registered, or an engine error.
     pub async fn open_tab(&self, agent: AgentId) -> Result<TabId, BrokerError> {
+        self.admit(agent)?;
         let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
         let tab = TabId::new();
         // Register the tab first, so a prompt the page raises at once finds it.
@@ -180,7 +186,7 @@ impl Broker {
         };
         {
             let mut state = self.state();
-            state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
+            agents::hold(&mut state, tab, Arc::new(AsyncMutex::new(page)));
             state.current.insert(agent, tab);
         }
         tracing::info!(%agent, %tab, "tab opened");
@@ -216,6 +222,7 @@ impl Broker {
     /// [`BrokerError::UnknownTab`], [`BrokerError::NotOwner`] or [`BrokerError::Paused`].
     pub fn authorize(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         let state = self.state();
+        state.halts.check(agent)?;
         let entry = state.tabs.get(&tab).ok_or(BrokerError::UnknownTab(tab))?;
         entry.authorize(agent, tab)
     }

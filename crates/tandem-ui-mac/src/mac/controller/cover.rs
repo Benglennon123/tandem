@@ -29,7 +29,12 @@ pub(super) struct Cover {
     mode: Option<CoverMode>,
     /// The active tab and space when a page cover opened. Leaving either closes it.
     under: (Option<TabId>, usize),
+    /// What the address bar reads while a page cover shows: its words and symbol.
+    title: (&'static str, &'static str),
 }
+
+/// What the address bar reads over settings.
+const SETTINGS_TITLE: (&str, &str) = ("Settings", "gearshape");
 
 impl State {
     /// True while a page covers the whole window.
@@ -99,8 +104,17 @@ impl State {
         )
     }
 
+    /// The address bar's words and symbol while a page cover shows.
+    pub(super) fn cover_title(&self) -> (&'static str, &'static str) {
+        if self.cover.title.0.is_empty() {
+            SETTINGS_TITLE
+        } else {
+            self.cover.title
+        }
+    }
+
     /// Shows `view` in `mode`, replacing any page already there.
-    fn show_cover(&mut self, view: &NSView, mode: CoverMode) {
+    fn show_cover(&mut self, view: &NSView, mode: CoverMode, title: (&'static str, &'static str)) {
         if let Some(old) = self.cover.view.take() {
             old.removeFromSuperview();
         }
@@ -118,6 +132,7 @@ impl State {
         parent.addSubview(view);
         self.cover.view = Some(objc2::Message::retain(view));
         self.cover.mode = Some(mode);
+        self.cover.title = title;
         self.cover.under = self.cover_under();
         // Return, Escape and the arrows go to the page.
         self.ui.window.makeFirstResponder(Some(view));
@@ -189,7 +204,19 @@ impl CoverHost {
 
     /// Shows `view` in the window, in `mode`. False if the window is gone.
     pub(crate) fn show(&self, view: &NSView, mode: CoverMode) -> bool {
-        self.with_state(|s| s.show_cover(view, mode)).is_some()
+        self.show_titled(view, mode, SETTINGS_TITLE)
+    }
+
+    /// Shows `view` in `mode`, with the address bar reading `title`: its words and
+    /// SF Symbol. False if the window is gone.
+    pub(crate) fn show_titled(
+        &self,
+        view: &NSView,
+        mode: CoverMode,
+        title: (&'static str, &'static str),
+    ) -> bool {
+        self.with_state(|s| s.show_cover(view, mode, title))
+            .is_some()
     }
 
     /// True while `view` shows in the window.

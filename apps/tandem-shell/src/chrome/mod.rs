@@ -62,6 +62,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
 
     let profile = tandem_core::paths::default_profile_dir();
+    let agents_reporter = reporter.clone();
     let restore_began = std::time::Instant::now();
     let saved = crate::launch::step("startup session read", || store::load(&profile));
     let restoring = saved.is_some();
@@ -145,6 +146,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     SAVED.with(|s| *s.borrow_mut() = Some(chrome));
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
+    crate::agent_center::install(mtm, agents_reporter);
     crate::launch::step("startup settings", || crate::settings::install(mtm));
     tandem_ui_mac::mac::probe::schedule_from_env();
     install_quit();
@@ -415,6 +417,11 @@ pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     let Some(windows) = windows() else { return };
     windows.each(&f);
     windows.on_open(f);
+}
+
+/// The history writer every normal window shares, once the chrome is open.
+pub(crate) fn history_writer() -> Option<Arc<tandem_history::HistoryWriter>> {
+    HISTORY.with(|h| h.borrow().clone())
 }
 
 /// Runs `f` on the window that holds `tab`, if it is open.
