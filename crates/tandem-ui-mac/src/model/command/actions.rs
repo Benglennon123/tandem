@@ -37,6 +37,8 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
+    /// An active tab, with tailors on. See ADR 0046.
+    Tailors,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -100,6 +102,16 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::SavePdf, "Save as PDF", Needs::Tab),
     (Command::DevTools, "Developer tools", Needs::Tab),
     (
+        Command::TailorsMenu,
+        "Tailors for this site",
+        Needs::Tailors,
+    ),
+    (
+        Command::ReloadWithoutTailors,
+        "Reload without tailors",
+        Needs::Tailors,
+    ),
+    (
         Command::Split(SplitCommand::Toggle),
         "Open in split view",
         Needs::SplitPartner,
@@ -153,6 +165,7 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
                 browser.active_split().is_none() && browser.split_partner(t).is_some()
             }),
             Needs::Split => browser.active_split().is_some(),
+            Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -257,6 +270,17 @@ mod tests {
             Command::from_tag(Command::OpenSettings.tag()),
             Some(Command::OpenSettings)
         );
+    }
+
+    #[test]
+    fn tailor_actions_need_tailors_on_and_a_tab() {
+        let mut b = Browser::default();
+        assert!(titles("tailors", &b).is_empty());
+        b.open_tab("https://a.test/", "A");
+        crate::model::tailors::set_enabled(true);
+        let found = titles("tailors", &b);
+        crate::model::tailors::set_enabled(false);
+        assert_eq!(found, ["Tailors for this site", "Reload without tailors"]);
     }
 
     #[test]

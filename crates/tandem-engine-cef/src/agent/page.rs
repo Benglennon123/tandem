@@ -104,6 +104,8 @@ pub struct AgentPage {
     pub(super) idle_action: Option<(Action, u32)>,
     /// The node the last action acted on, and how its frame marks it.
     pub(super) aimed: Option<(Located, MarkShape)>,
+    /// Scripts a tailor preview added for new documents, to take off again.
+    pub(super) previews: Vec<String>,
 }
 
 impl AgentPage {
@@ -131,6 +133,7 @@ impl AgentPage {
             network: None,
             idle_action: None,
             aimed: None,
+            previews: Vec::new(),
         }
     }
 
@@ -448,5 +451,12 @@ impl Page for AgentPage {
 
     async fn frame(&mut self) -> Result<Frame, EngineError> {
         self.replay_frame().await
+    }
+
+    async fn preview_tailor(
+        &mut self,
+        tailor: Option<tandem_core::ActiveTailor>,
+    ) -> Result<Vec<String>, EngineError> {
+        self.preview(tailor).await
     }
 }

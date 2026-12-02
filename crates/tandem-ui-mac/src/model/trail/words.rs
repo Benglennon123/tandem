@@ -80,6 +80,13 @@ pub fn words(step: &Step) -> String {
         } => "took a screenshot of the whole page".to_owned(),
         Step::Screenshot { .. } => "took a screenshot".to_owned(),
         Step::Ran(did) => super::script::ran(did),
+        Step::TriedTailor => "tried a tailor on the page".to_owned(),
+        Step::ProposedTailor { name } => {
+            format!(
+                "made a tailor, \"{}\", waiting for you",
+                cut(name, MAX_QUOTE)
+            )
+        }
     }
 }
 

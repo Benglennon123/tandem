@@ -144,6 +144,13 @@ pub enum Step {
     },
     /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
     Ran(ScriptDid),
+    /// Tried a tailor on its own tab. See ADR 0046.
+    TriedTailor,
+    /// Handed a tailor to the human for review.
+    ProposedTailor {
+        /// The tailor's name.
+        name: String,
+    },
 }
 
 /// What a script did in the page and what it read, as the broker watched it.

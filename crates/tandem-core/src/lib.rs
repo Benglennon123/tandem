@@ -16,7 +16,9 @@ pub mod nav;
 pub mod paths;
 pub mod permission;
 pub mod screenshot;
+pub mod site;
 pub mod snapshot;
+pub mod tailor;
 pub mod trail;
 pub mod wait;
 
@@ -31,4 +33,5 @@ pub use nav::HistoryStep;
 pub use permission::{Decision, SitePermission};
 pub use screenshot::{PointMap, Screenshot, ScreenshotOptions};
 pub use snapshot::{NodeRef, Snapshot, SnapshotMode, SnapshotNode, SnapshotOptions};
+pub use tailor::{ActiveTailor, RunAt, SitePattern, TailorSet};
 pub use wait::WaitFor;

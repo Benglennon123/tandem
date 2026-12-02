@@ -79,7 +79,13 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
                 post_to_ui(move || crate::chrome::agent_step(tab, step));
             }))
             .with_frames(crate::replay::hook(), crate::replay::switch());
-        let broker = Arc::new(with_recipes(broker));
+        let broker = with_recipes(broker);
+        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0046.
+        let broker = match crate::tailors::store() {
+            Some(store) => broker.with_tailors(store),
+            None => broker,
+        };
+        let broker = Arc::new(broker);
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await

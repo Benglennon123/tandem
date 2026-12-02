@@ -40,6 +40,11 @@ pub(crate) fn any_browser() -> Option<Browser> {
     BROWSERS.with(|b| b.borrow().values().next().cloned())
 }
 
+/// Every live browser. Call on the UI thread.
+pub(crate) fn all() -> Vec<Browser> {
+    BROWSERS.with(|b| b.borrow().values().cloned().collect())
+}
+
 /// Forgets a browser. Ends the message loop if it was the last and `quit_if_empty`.
 pub(crate) fn unregister_browser(id: i32, quit_if_empty: bool) {
     let empty = BROWSERS.with(|b| {

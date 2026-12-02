@@ -129,6 +129,24 @@ fn show_settings(window: &SettingsUi) {
     }
 }
 
+/// Shows settings on `pane`, over the window the human used last.
+pub(crate) fn show_pane(pane: tandem_ui_mac::model::settings_page::SettingsPane) {
+    let host = crate::chrome::settings_host();
+    SETTINGS.with(|s| match (s.borrow().as_ref(), host) {
+        (Some(window), Some(host)) => window.show_pane(host, pane),
+        _ => tracing::warn!("no window for settings"),
+    });
+}
+
+/// Reads the settings pane showing again, after a change made elsewhere.
+pub(crate) fn refresh() {
+    SETTINGS.with(|s| {
+        if let Some(window) = s.borrow().as_ref() {
+            window.refresh();
+        }
+    });
+}
+
 /// Sends the search settings to every window's command bar.
 fn apply_search(search: &SearchSettings) {
     let engine = search.engine.clone();

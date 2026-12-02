@@ -52,6 +52,12 @@ mod replay;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod tailor_menu;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod tailor_review;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod tailors;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod telemetry;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
@@ -151,6 +157,7 @@ fn run() -> anyhow::Result<()> {
         // CEF calls this on its UI thread, which is the main thread on macOS.
         launch::step("startup prompts", prompts::install);
         launch::step("startup passkeys", passkeys::install);
+        launch::step("startup tailors", tailors::start);
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();

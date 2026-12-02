@@ -308,9 +308,13 @@ wrap_life_span_handler! {
             window_info: Option<&mut WindowInfo>,
             client: Option<&mut Option<Client>>,
             _settings: Option<&mut BrowserSettings>,
-            _extra_info: Option<&mut Option<DictionaryValue>>,
+            extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
+            // Popups are tailored like any page.
+            if let Some(extra) = extra_info {
+                crate::tailors::add_extra_info(extra);
+            }
             // A popup's own popups and new tab links follow the same rules.
             on_before_popup(
                 &self.events,

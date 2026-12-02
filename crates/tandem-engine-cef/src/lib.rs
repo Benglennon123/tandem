@@ -80,6 +80,7 @@ pub(crate) mod site;
 #[cfg(feature = "cef")]
 mod startup;
 pub(crate) mod switches;
+pub mod tailors;
 pub(crate) mod targets;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;

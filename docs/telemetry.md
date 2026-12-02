@@ -50,6 +50,7 @@ Sent while "Share anonymous usage" is on.
 | `resources_sampled` | `reason`: `periodic` or `quit`, `windows`, `tabs`, `loaded_tabs`, and `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb`, `other_mb` | What tandem holds open and the memory it takes. Five minutes after launch, every 15 minutes after that, and on quit. `loaded_tabs` are tabs with a page in memory. Memory is by process role, in whole MB, as in [performance](performance.md#memory). It is left out if it could not be read. |
 | `setting_changed` | `section`, such as `appearance` | You changed a setting. Not its new value. |
 | `import_finished` | `browser`, such as `safari` | An import finished. Not what it brought in. |
+| `tailor_saved` | `made_by`: `you` or `agent`, `has_js` | You approved a tailor. Not its site, name or code. Only while tailors are on. |
 
 ### Agent sessions
 

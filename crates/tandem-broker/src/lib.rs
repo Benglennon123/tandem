@@ -24,6 +24,8 @@
 //!   agent, with `opener` set. Agent downloads get an ID for [`Broker::read_download`].
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
 //!   each agent's last proven code mode run, for `save_recipe`.
+//! - **Tailors.** With a [`tandem_tailors::TailorStore`], agents preview tailors in
+//!   their tab and hand them to the human for review. See ADR 0046.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
@@ -47,6 +49,7 @@ mod pages;
 mod recipes;
 mod screenshot;
 mod tab;
+mod tailors;
 mod taken;
 #[cfg(test)]
 mod test_engine;
@@ -67,6 +70,7 @@ pub use error::BrokerError;
 pub use frames::FrameHook;
 pub use log::ActionLog;
 pub use tab::TabInfo;
+pub use tailors::{TailorDraft, TailorProposal};
 pub use trail::TrailHook;
 pub use upload::{UploadPolicy, UploadRefused};
 
@@ -94,6 +98,7 @@ pub struct Broker {
     log: ActionLog,
     uploads: UploadPolicy,
     recipes: Option<Arc<tandem_recipes::RecipeStore>>,
+    tailors: Option<Arc<tandem_tailors::TailorStore>>,
     proven: Mutex<HashMap<AgentId, tandem_recipes::Proven>>,
     frames: Option<frames::Frames>,
     approvals: bool,
@@ -125,6 +130,7 @@ impl Broker {
             log: ActionLog::default(),
             uploads: UploadPolicy::default(),
             recipes: None,
+            tailors: None,
             proven: Mutex::default(),
             frames: None,
             approvals: true,
@@ -259,8 +265,9 @@ impl Broker {
         );
         let page = self.page(tab)?;
         let mut page = page.lock().await;
-        let snapshot = page.snapshot(options).await?;
+        let mut snapshot = page.snapshot(options).await?;
         self.trail_read(tab, step, Some(&snapshot));
+        self.note_tailors(tab, &mut snapshot);
         Ok(snapshot)
     }
 

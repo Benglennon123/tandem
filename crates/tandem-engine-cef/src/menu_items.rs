@@ -34,6 +34,8 @@ pub(crate) enum MenuAction {
     Reload,
     /// Open DevTools on the element under the pointer.
     InspectElement,
+    /// Show the tailors on this page, with their switches. See ADR 0046.
+    Tailors,
 }
 
 /// One row of the context menu.
@@ -75,6 +77,8 @@ pub(crate) struct MenuContext {
     pub can_go_back: bool,
     /// History has a page to go forward to.
     pub can_go_forward: bool,
+    /// Tailors are on, so the page menu offers them.
+    pub tailors: bool,
 }
 
 /// Longest selection quoted in the search item before it is cut short.
@@ -152,6 +156,13 @@ pub(crate) fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
             item(A::Forward, "Forward", ctx.can_go_forward),
             item(A::Reload, "Reload", true),
         ]);
+        if ctx.tailors {
+            groups.push(vec![item(
+                A::Tailors,
+                "Tailors for this site\u{2026}",
+                true,
+            )]);
+        }
     }
     groups.push(vec![item(A::InspectElement, "Inspect element", true)]);
 
@@ -232,6 +243,22 @@ mod tests {
             ]
         );
         assert!(matches!(entries[1], MenuEntry::Item { enabled: false, .. }));
+    }
+
+    #[test]
+    fn a_plain_page_offers_its_tailors_when_they_are_on() {
+        let ctx = MenuContext {
+            tailors: true,
+            ..MenuContext::default()
+        };
+        let entries = menu_items(&ctx);
+        assert!(actions(&entries).contains(&Some(MenuAction::Tailors)));
+        let link = MenuContext {
+            tailors: true,
+            link: Some("https://a.test/".to_owned()),
+            ..MenuContext::default()
+        };
+        assert!(!actions(&menu_items(&link)).contains(&Some(MenuAction::Tailors)));
     }
 
     #[test]

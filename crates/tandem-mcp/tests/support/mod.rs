@@ -130,4 +130,15 @@ impl Page for ScriptedPage {
     async fn evaluate(&mut self, script: Evaluate) -> Result<serde_json::Value, EngineError> {
         Ok(serde_json::json!({ "ran": script.expression() }))
     }
+
+    async fn preview_tailor(
+        &mut self,
+        tailor: Option<tandem_core::ActiveTailor>,
+    ) -> Result<Vec<String>, EngineError> {
+        Ok(tailor
+            .and_then(|t| t.js)
+            .filter(|js| js.contains("throw"))
+            .map(|_| vec!["preview: Error: thrown".to_owned()])
+            .unwrap_or_default())
+    }
 }
