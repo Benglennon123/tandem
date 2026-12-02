@@ -37,7 +37,9 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::Upload(_)
         | BrokerError::HumansTab(_)
         | BrokerError::NotTaken(_)
-        | BrokerError::SiteRule(_) => McpError::invalid_params(e.to_string(), data),
+        | BrokerError::SiteRule(_)
+        | BrokerError::TailorsOff
+        | BrokerError::Tailor(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
         | BrokerError::AgentPaused
         | BrokerError::Stopped
@@ -68,6 +70,14 @@ impl TandemServer {
         let tool_router = if broker.recipes().is_some() {
             tool_router + Self::recipes_router()
         } else {
+            tool_router
+        };
+        #[cfg(feature = "code-mode")]
+        let tool_router = {
+            let mut tool_router = tool_router;
+            if broker.tailors().is_some() {
+                crate::code::tool::add_tailors(&mut tool_router);
+            }
             tool_router
         };
         Self {

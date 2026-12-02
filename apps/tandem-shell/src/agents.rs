@@ -88,7 +88,13 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
                 // The agents page hears what the broker does to each agent.
                 post_to_ui(move || crate::agent_center::news(news));
             }));
-        let broker = Arc::new(with_recipes(broker));
+        let broker = with_recipes(broker);
+        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0052.
+        let broker = match crate::tailors::store() {
+            Some(store) => broker.with_tailors(store),
+            None => broker,
+        };
+        let broker = Arc::new(broker);
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
             .await

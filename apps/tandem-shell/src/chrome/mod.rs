@@ -412,6 +412,12 @@ pub(crate) fn settings_host() -> Option<tandem_ui_mac::mac::CoverHost> {
     Some(chrome.cover_host())
 }
 
+/// Tailors changed. Review cards and the Tailors pane of settings catch up.
+pub(crate) fn tailors_changed() {
+    crate::tailor_review::tailors_changed();
+    crate::settings::refresh();
+}
+
 /// Runs `f` on every open window, and on every window that opens later.
 pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     let Some(windows) = windows() else { return };

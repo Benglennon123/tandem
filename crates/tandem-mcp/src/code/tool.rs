@@ -1,5 +1,6 @@
 //! The `execute` tool. Built only with the `code-mode` feature.
 
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{ErrorData as McpError, tool, tool_router};
@@ -12,6 +13,28 @@ use tandem_recipes::Mode;
 use super::MAX_RESULT_BYTES;
 use super::run::{Globals, run};
 use crate::TandemServer;
+
+/// Adds the tailor methods to the `code` argument of `execute`, for a browser with
+/// tailors on. The tool's own description is at the length clients show.
+pub(crate) fn add_tailors(router: &mut ToolRouter<TandemServer>) {
+    let Some(route) = router.map.get_mut("execute") else {
+        return;
+    };
+    let mut schema = (*route.attr.input_schema).clone();
+    let code = schema
+        .get_mut("properties")
+        .and_then(|p| p.get_mut("code"))
+        .and_then(Value::as_object_mut);
+    if let Some(code) = code {
+        let before = code
+            .get("description")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let more = format!("{before}\n\n```ts\n{}```", super::TAILOR_DECLARATIONS);
+        code.insert("description".to_owned(), Value::String(more));
+    }
+    route.attr.input_schema = std::sync::Arc::new(schema);
+}
 
 /// Arguments for `execute`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -211,6 +234,23 @@ mod tests {
         let code = code.as_str().unwrap();
         assert!(code.contains("one run, not one run per row"), "{code}");
         assert!(code.contains("for (const row of tandem.find("), "{code}");
+    }
+
+    #[test]
+    fn tailor_methods_show_only_when_added() {
+        let code = |router: &ToolRouter<TandemServer>| {
+            let tools = router.list_all();
+            tools[0].input_schema["properties"]["code"]["description"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let mut router = TandemServer::code_router();
+        assert!(!code(&router).contains("previewTailor("));
+        add_tailors(&mut router);
+        let with = code(&router);
+        assert!(with.contains("  previewTailor("), "{with}");
+        assert!(with.contains("one run, not one run per row"));
     }
 
     #[test]

@@ -2,13 +2,16 @@
 
 use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
-use objc2_app_kit::{NSFocusRingType, NSLineBreakMode, NSSecureTextField, NSTextField, NSView};
+use objc2_app_kit::{
+    NSFocusRingType, NSLineBreakMode, NSSecureTextField, NSTextField, NSTextView, NSView,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 use super::super::style::{center_text, color, font, label, text_width};
 use super::super::views::{Fill, Surface};
 use super::{
-    Button, CONTROL_HEIGHT, Choice, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec, PromptView,
+    Button, CONTROL_HEIGHT, Choice, MAX_CODE, MAX_MESSAGE, MIN_BUTTON, PromptField, PromptSpec,
+    PromptView,
 };
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
@@ -51,6 +54,41 @@ fn text_field(mtm: MainThreadMarker, spec: &PromptField) -> Retained<NSTextField
         field.setPlaceholderString(Some(&NSString::from_str(&spec.placeholder)));
     }
     field
+}
+
+/// A box of code in mono that you can select and scroll, as tall as the code up to
+/// [`MAX_CODE`].
+fn code_view(mtm: MainThreadMarker, code: &str, width: f64) -> Retained<NSView> {
+    let inset = space::S8;
+    #[allow(clippy::cast_precision_loss)]
+    let lines = code.lines().count().max(1) as f64;
+    let height = (lines * text::SMALL.line + 2.0 * inset).min(MAX_CODE);
+    let code_box = NSView::initWithFrame(
+        NSView::alloc(mtm),
+        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height)),
+    );
+    code_box.setWantsLayer(true);
+    if let Some(layer) = code_box.layer() {
+        layer.setCornerRadius(radius::CONTROL);
+    }
+    let scroll = NSTextView::scrollableTextView(mtm);
+    scroll.setFrame(NSRect::new(
+        NSPoint::new(inset, inset),
+        NSSize::new(width - 2.0 * inset, height - 2.0 * inset),
+    ));
+    scroll.setDrawsBackground(false);
+    scroll.setHasVerticalScroller(true);
+    scroll.setAutohidesScrollers(true);
+    if let Some(Ok(text_view)) = scroll.documentView().map(|v| v.downcast::<NSTextView>()) {
+        text_view.setEditable(false);
+        text_view.setSelectable(true);
+        text_view.setDrawsBackground(false);
+        text_view.setFont(Some(&font(mtm, text::SMALL, Face::Mono)));
+        text_view.setTextColor(Some(&color(Color::Ink)));
+        text_view.setString(&NSString::from_str(code));
+    }
+    code_box.addSubview(&scroll);
+    code_box
 }
 
 /// Builds the card and returns it with its height.
@@ -108,6 +146,16 @@ pub(super) fn build_card(
         message.setFrame(NSRect::new(NSPoint::new(pad, y), NSSize::new(inner, h)));
         card.addSubview(&message);
         y += h;
+    }
+
+    if let Some(code) = spec.code.as_deref().filter(|c| !c.is_empty()) {
+        y += space::S16;
+        let code_box = code_view(mtm, code, inner);
+        code_box.setFrameOrigin(NSPoint::new(pad, y));
+        y += code_box.frame().size.height;
+        card.addSubview(&code_box);
+        // It takes the fields' wash, and follows the appearance with them.
+        view.ivars().field_boxes.borrow_mut().push(code_box);
     }
 
     let mut previous: Option<Retained<NSTextField>> = None;

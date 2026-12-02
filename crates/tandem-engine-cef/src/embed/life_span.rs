@@ -27,9 +27,13 @@ wrap_life_span_handler! {
             window_info: Option<&mut WindowInfo>,
             client: Option<&mut Option<Client>>,
             _settings: Option<&mut BrowserSettings>,
-            _extra_info: Option<&mut Option<DictionaryValue>>,
+            extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
+            // Popups are tailored like any page.
+            if let Some(extra) = extra_info {
+                crate::tailors::add_extra_info(extra);
+            }
             // An agent's new pages, links and popups alike, become the agent's tabs.
             if let Some(owner) = crate::prompts::owner_of(&self.owner) {
                 return agent_popup::on_before_popup(

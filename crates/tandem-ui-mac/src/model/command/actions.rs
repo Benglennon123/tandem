@@ -38,6 +38,8 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
+    /// An active tab, with tailors on. See ADR 0052.
+    Tailors,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,
     /// An active tab on a site that blocks ads and trackers.
@@ -113,6 +115,16 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::SavePdf, "Save as PDF", Needs::Tab),
     (Command::DevTools, "Developer tools", Needs::Tab),
     (
+        Command::TailorsMenu,
+        "Tailors for this site",
+        Needs::Tailors,
+    ),
+    (
+        Command::ReloadWithoutTailors,
+        "Reload without tailors",
+        Needs::Tailors,
+    ),
+    (
         Command::AddExtension,
         "Add extension to tandem",
         Needs::StorePage,
@@ -186,6 +198,7 @@ pub(super) fn match_actions(
                 browser.active_split().is_none() && browser.split_partner(t).is_some()
             }),
             Needs::Split => browser.active_split().is_some(),
+            Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
             Needs::StorePage => browser
                 .active_tab()
                 .is_some_and(|t| offers_add_extension(&t.url, tandem_extensions::enabled())),
@@ -335,6 +348,17 @@ mod tests {
             Command::from_tag(Command::OpenSettings.tag()),
             Some(Command::OpenSettings)
         );
+    }
+
+    #[test]
+    fn tailor_actions_need_tailors_on_and_a_tab() {
+        let mut b = Browser::default();
+        assert!(titles("tailors", &b).is_empty());
+        b.open_tab("https://a.test/", "A");
+        crate::model::tailors::set_enabled(true);
+        let found = titles("tailors", &b);
+        crate::model::tailors::set_enabled(false);
+        assert_eq!(found, ["Tailors for this site", "Reload without tailors"]);
     }
 
     #[test]

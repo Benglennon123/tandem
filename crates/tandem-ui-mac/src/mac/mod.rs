@@ -12,6 +12,7 @@
 #![allow(unsafe_code)]
 
 mod app_delegate;
+mod choice_menu;
 mod content;
 mod controller;
 mod latest;
@@ -44,6 +45,7 @@ use objc2_app_kit::{
 use tandem_core::{Control, TabId};
 
 pub use self::app_delegate::{AppHooks, install_app_delegate};
+pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverMode;
 pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
@@ -54,7 +56,7 @@ pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
-pub use self::settings::SettingsUi;
+pub use self::settings::{SettingsUi, set_tailor_store};
 pub use self::updater::{
     app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
 };

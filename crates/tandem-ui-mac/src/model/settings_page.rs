@@ -34,6 +34,9 @@ pub enum SettingsPane {
     Search,
     /// When idle tabs unload and stale tabs archive.
     Tabs,
+    /// Tailors, each on or off, and the sites they are off for. Listed only while
+    /// tailors are on. See ADR 0052.
+    Tailors,
     /// The keys for every action.
     Shortcuts,
     /// Make tandem the default browser.
@@ -51,11 +54,12 @@ pub enum SettingsPane {
 }
 
 impl SettingsPane {
-    /// Every pane, in list order.
-    pub const ALL: [Self; 10] = [
+    /// Every pane, in list order, listed or not.
+    pub const ALL: [Self; 11] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
+        Self::Tailors,
         Self::Shortcuts,
         Self::DefaultBrowser,
         Self::Import,
@@ -65,16 +69,29 @@ impl SettingsPane {
         Self::Permissions,
     ];
 
+    /// The panes the list shows, in order. Tailors shows only while they are on.
+    #[must_use]
+    pub fn shown() -> Vec<Self> {
+        Self::listed(crate::model::tailors::enabled())
+    }
+
+    fn listed(tailors: bool) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|p| tailors || *p != Self::Tailors)
+            .collect()
+    }
+
     /// Its place in the list, from 0.
     #[must_use]
     pub fn index(self) -> usize {
-        Self::ALL.iter().position(|p| *p == self).unwrap_or(0)
+        Self::shown().iter().position(|p| *p == self).unwrap_or(0)
     }
 
     /// The pane at a place in the list.
     #[must_use]
     pub fn at(index: usize) -> Option<Self> {
-        Self::ALL.get(index).copied()
+        Self::shown().get(index).copied()
     }
 
     /// The pane below this one, or this one at the bottom.
@@ -99,6 +116,7 @@ impl SettingsPane {
             Self::Appearance => "Appearance",
             Self::Search => "Search",
             Self::Tabs => "Tabs",
+            Self::Tailors => "Tailors",
             Self::Shortcuts => "Shortcuts",
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
@@ -116,6 +134,7 @@ impl SettingsPane {
             Self::Appearance => "How tandem looks, and how much agent work it shows.",
             Self::Search => "Where the command bar sends a search.",
             Self::Tabs => "What happens to tabs you have not used in a while.",
+            Self::Tailors => "Change how the sites you visit look and work, one tailor at a time.",
             Self::Shortcuts => "Click any shortcut to give it new keys.",
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
@@ -237,10 +256,19 @@ mod tests {
         assert_eq!(SettingsPane::Permissions.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Privacy.up(), SettingsPane::Updates);
         assert_eq!(SettingsPane::Import.up(), SettingsPane::DefaultBrowser);
-        for (i, pane) in SettingsPane::ALL.iter().enumerate() {
+        let shown = SettingsPane::shown();
+        for (i, pane) in shown.iter().enumerate() {
             assert_eq!(SettingsPane::at(i), Some(*pane));
         }
-        assert_eq!(SettingsPane::at(SettingsPane::ALL.len()), None);
+        assert_eq!(SettingsPane::at(shown.len()), None);
+    }
+
+    #[test]
+    fn tailors_are_listed_only_while_on() {
+        assert!(!SettingsPane::listed(false).contains(&SettingsPane::Tailors));
+        let on = SettingsPane::listed(true);
+        assert_eq!(on.len(), SettingsPane::ALL.len());
+        assert_eq!(on[3], SettingsPane::Tailors);
     }
 
     #[test]
@@ -298,7 +326,7 @@ mod tests {
         let l = SettingsLayout::new(1440.0, 900.0, HEIGHTS, 80.0);
         assert!(l.first_row.y >= l.heading.y + l.heading.height);
         let mut last = l.heading.y;
-        for pane in SettingsPane::ALL {
+        for pane in SettingsPane::shown() {
             let row = l.row(pane);
             assert!(row.y > last);
             assert!(close(row.height, ROW_HEIGHT));

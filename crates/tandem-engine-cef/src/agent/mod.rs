@@ -30,6 +30,7 @@ pub(crate) mod navigation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page;
 pub(crate) mod pointer;
+pub(crate) mod preview;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod read;
 pub(crate) mod replay;

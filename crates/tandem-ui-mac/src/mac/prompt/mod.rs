@@ -40,6 +40,8 @@ pub struct PromptSpec {
     pub title: String,
     /// Body text. May be empty.
     pub message: String,
+    /// Code to read in full, in mono, in a box that scrolls. `None` for none.
+    pub code: Option<String>,
     /// Text fields, in order. Empty for none.
     pub fields: Vec<PromptField>,
     /// The button that accepts.
@@ -96,6 +98,9 @@ const MIN_BUTTON: f64 = 72.0;
 
 /// Tallest the page's message may grow before it is cut off.
 const MAX_MESSAGE: f64 = 240.0;
+
+/// `prompt-code`: tallest the code box grows. Longer code scrolls inside it.
+const MAX_CODE: f64 = 280.0;
 
 /// Escape, Return and keypad Enter.
 const KEY_ESCAPE: u16 = 53;

@@ -14,6 +14,7 @@ tandem-engine.workspace = true
 tandem-recipes.workspace = true
 tandem-session.workspace = true
 tandem-site-rules.workspace = true
+tandem-tailors.workspace = true
 serde.workspace = true
 schemars.workspace = true
 serde_json.workspace = true

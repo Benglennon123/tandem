@@ -145,11 +145,15 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
                 PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
+                PageEvent::TailorsMenu => {
+                    post_to_ui(move || crate::tailor_menu::show(tab));
+                }
                 PageEvent::LoadStarted { url } => {
                     crate::veils::load_started(tab, &url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
+                    crate::tailor_review::load_started(tab);
                 }
                 PageEvent::Loading {
                     loading,
@@ -236,6 +240,7 @@ impl PageStart {
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
             crate::approvals::set_browser(id, live.clone());
+            crate::tailor_review::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
         });
         self.pages.borrow_mut().insert(id, page);
@@ -335,6 +340,7 @@ impl ContentSource for CefContent {
         problems::detach(tab);
         protected_media::detach(tab);
         crate::approvals::detach(tab);
+        crate::tailor_review::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);
@@ -407,6 +413,13 @@ impl ContentSource for CefContent {
             Command::Forward => self.with_page(tab, LiveBrowser::forward),
             Command::Reload => self.with_page(tab, LiveBrowser::reload),
             Command::Stop => self.with_page(tab, LiveBrowser::stop),
+            Command::ReloadWithoutTailors => {
+                self.with_page(tab, LiveBrowser::reload_without_tailors);
+            }
+            // Popped after this call returns, so the menu never runs inside chrome state.
+            Command::TailorsMenu => {
+                post_to_ui(move || crate::tailor_menu::show(tab));
+            }
             // Zoom and the other tools wait for the browser like everything else.
             other => self.with_page(tab, move |_| page_tools::command(tab, other)),
         }

@@ -45,6 +45,8 @@ impl Command {
             Self::SavePdf => "save_pdf",
             Self::DevTools => "dev_tools",
             Self::DevConsole => "dev_console",
+            Self::TailorsMenu => "tailors_menu",
+            Self::ReloadWithoutTailors => "reload_without_tailors",
             Self::AddExtension => "add_extension",
             Self::ShowHistory => "show_history",
             Self::ShowClosedTabs => "show_closed_tabs",

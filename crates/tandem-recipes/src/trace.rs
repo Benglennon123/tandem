@@ -15,7 +15,7 @@ use crate::site;
 const MAX_TARGETS: usize = 200;
 
 /// Ops a recipe may not call: they reach the human's tabs, hand control around, or
-/// keep a rule only the human asked for.
+/// manage site rules or tailors.
 const NOT_IN_RECIPES: &[&str] = &[
     "listHumanTabs",
     "takeTab",
@@ -23,6 +23,9 @@ const NOT_IN_RECIPES: &[&str] = &[
     "handBack",
     "addSiteRule",
     "removeSiteRule",
+    "previewTailor",
+    "proposeTailor",
+    "listTailors",
 ];
 
 /// Page JavaScript, which could leave the site or type a secret without the replay's

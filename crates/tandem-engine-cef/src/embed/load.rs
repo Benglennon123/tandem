@@ -91,6 +91,7 @@ wrap_load_handler! {
             };
             // Any committed document, error pages too, has a live renderer to ping.
             if let Some(browser) = browser {
+                crate::tailors::on_load_start(browser);
                 hang::committed(browser.identifier());
                 clock(browser.identifier(), |c| c.committed(Instant::now()));
             }
