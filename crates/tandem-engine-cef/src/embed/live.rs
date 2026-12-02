@@ -84,6 +84,15 @@ impl LiveBrowser {
         }
     }
 
+    /// Asks sites for their phone layout, or the desktop one again. Applies from
+    /// the next request, so reload or load after it. See [`crate::mobile_agent`].
+    pub fn set_mobile_user_agent(&self, mobile: bool) {
+        if let Some(host) = self.browser.host() {
+            let params = crate::mobile_agent::params(mobile);
+            super::devtools::send_once(&host, crate::mobile_agent::METHOD, params);
+        }
+    }
+
     /// Goes back in history, if it can.
     pub fn back(&self) {
         if self.browser.can_go_back() != 0 {

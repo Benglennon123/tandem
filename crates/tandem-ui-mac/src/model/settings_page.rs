@@ -35,8 +35,10 @@ pub enum SettingsPane {
     /// When idle tabs unload and stale tabs archive.
     Tabs,
     /// Tailors, each on or off, and the sites they are off for. Listed only while
-    /// tailors are on. See ADR 0046.
+    /// tailors are on. See ADR 0050.
     Tailors,
+    /// The keys for every action.
+    Shortcuts,
     /// Make tandem the default browser.
     DefaultBrowser,
     /// Bring in bookmarks and history from other browsers.
@@ -51,11 +53,12 @@ pub enum SettingsPane {
 
 impl SettingsPane {
     /// Every pane, in list order, listed or not.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
         Self::Tailors,
+        Self::Shortcuts,
         Self::DefaultBrowser,
         Self::Import,
         Self::Updates,
@@ -111,6 +114,7 @@ impl SettingsPane {
             Self::Search => "Search",
             Self::Tabs => "Tabs",
             Self::Tailors => "Tailors",
+            Self::Shortcuts => "Shortcuts",
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
             Self::Updates => "Updates",
@@ -127,6 +131,7 @@ impl SettingsPane {
             Self::Search => "Where the command bar sends a search.",
             Self::Tabs => "What happens to tabs you have not used in a while.",
             Self::Tailors => "Change how the sites you visit look and work, one tailor at a time.",
+            Self::Shortcuts => "Click any shortcut to give it new keys.",
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
             Self::Updates => "Keep tandem current without coming back for a download.",
@@ -240,6 +245,8 @@ mod tests {
         assert_eq!(SettingsPane::Appearance.up(), SettingsPane::Appearance);
         assert_eq!(SettingsPane::Appearance.down(), SettingsPane::Search);
         assert_eq!(SettingsPane::Import.down(), SettingsPane::Updates);
+        assert_eq!(SettingsPane::Tabs.down(), SettingsPane::Shortcuts);
+        assert_eq!(SettingsPane::Shortcuts.down(), SettingsPane::DefaultBrowser);
         assert_eq!(SettingsPane::Privacy.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Permissions.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Privacy.up(), SettingsPane::Updates);

@@ -33,9 +33,15 @@ impl State {
         self.leave_chrome();
         let plus = layout::new_space_button(width, height);
         let gear = layout::settings_button(height);
+        let bin = layout::closed_button(height);
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
+        self.bin_hover(kind, bin.contains(x, y));
         let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
         if in_bar && kind == Pointer::Down {
+            if bin.contains(x, y) {
+                self.toggle_closed_panel();
+                return true;
+            }
             let dots = layout::space_dots(width, height, self.browser.spaces().len());
             return self.bar_press(x, y, gear, plus, &dots).unwrap_or(false);
         }
@@ -76,6 +82,18 @@ impl State {
         // The gear stays lit while settings show in the page.
         self.ui.settings.set_fill(Fill::Tool {
             hovered: gear || self.cover_in_page(),
+        });
+    }
+
+    /// Lights the bin under the pointer. It stays lit while the Closed panel shows.
+    fn bin_hover(&mut self, kind: Pointer, on_bin: bool) {
+        let on = match kind {
+            Pointer::Moved => on_bin,
+            Pointer::Exited => false,
+            _ => return,
+        };
+        self.ui.closed.set_fill(Fill::Tool {
+            hovered: on || self.closed_panel_open(),
         });
     }
 
@@ -166,7 +184,7 @@ impl State {
                         true
                     }
                     Some(SidebarHit::Item(SidebarItem::NewTab)) => {
-                        self.command.open(CommandMode::NewTab, &self.browser);
+                        self.open_command(CommandMode::NewTab);
                         self.render(0.0);
                         true
                     }

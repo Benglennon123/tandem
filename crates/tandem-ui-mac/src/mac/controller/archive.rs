@@ -1,7 +1,8 @@
 //! Auto-archive: human tabs unused too long are closed.
 //!
 //! [`crate::model::archive`] picks the tabs. This closes them as one batch, so a
-//! single "Reopen closed tab" brings them all back, and saves the session.
+//! single "Reopen closed tab" brings them all back, and saves the session. They
+//! show in the recently closed list marked "archived", not in a list of their own.
 
 use std::time::Duration;
 
@@ -27,6 +28,7 @@ impl State {
         }
         tracing::info!(count = due.len(), "stale tabs archived");
         self.close_many(&due);
+        self.note_archived(&due);
         self.render(ROWS_DURATION);
         self.save_session();
     }

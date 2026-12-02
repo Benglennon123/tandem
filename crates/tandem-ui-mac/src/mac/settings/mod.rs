@@ -21,6 +21,7 @@ mod preview;
 mod privacy;
 mod rows;
 mod search;
+mod shortcuts;
 mod stage;
 mod tabs;
 mod tailors;
@@ -389,6 +390,12 @@ impl SettingsUi {
     #[must_use]
     pub fn settings(&self) -> Settings {
         self.cx.prefs.get()
+    }
+
+    /// Changes the settings from outside the settings page, such as a web panel
+    /// the human added. Saves them and tells the app, as a change on the page does.
+    pub fn update(&self, f: impl FnOnce(&mut Settings)) {
+        self.cx.prefs.update(f);
     }
 
     /// True when the first-run welcome should open at launch: it was never shown,

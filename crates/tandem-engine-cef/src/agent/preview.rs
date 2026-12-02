@@ -1,7 +1,7 @@
 //! An agent's tailor preview: the tailor on its own tab alone, now and on the tab's
 //! loads, through `Page.addScriptToEvaluateOnNewDocument`. It uses the page scripts in
 //! [`crate::tailors::script`] under their own key, so a preview never touches the
-//! tailors the human approved. See ADR 0046.
+//! tailors the human approved. See ADR 0050.
 
 use serde_json::{Value, json};
 use tandem_core::tailor::ActiveTailor;

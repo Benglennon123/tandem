@@ -141,7 +141,7 @@ impl State {
             return;
         }
         if self.drop_cover() == Some(CoverMode::Window) && self.browser.tabs().next().is_none() {
-            self.command.open(CommandMode::NewTab, &self.browser);
+            self.open_command(CommandMode::NewTab);
         }
         self.render(FADE_DURATION);
     }

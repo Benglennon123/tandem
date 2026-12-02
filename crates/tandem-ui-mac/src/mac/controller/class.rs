@@ -46,6 +46,9 @@ define_class!(
                     | Command::FindPrevious
                     | Command::CloseFind),
                 ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                Some(Command::AddPanel | Command::TogglePanel) => {
+                    self.with_state(|s| s.has_panels()).unwrap_or(false)
+                }
                 _ => true,
             }
         }
@@ -124,6 +127,9 @@ impl ChromeController {
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
+        let panels =
+            web_panels::Panels::new(mtm, &this, &ui.root, &ui.sidebar_host, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
         let hover_pill = link_hover::HoverPill::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
@@ -149,6 +155,7 @@ impl ChromeController {
             glance,
             quick: quick::QuickWindows::new(&this),
             downloads,
+            closed,
             fullscreen: fullscreen::Fullscreen::new(&this),
             pip: pip::Pip::new(&this),
             lights: lights::Lights::default(),
@@ -163,6 +170,7 @@ impl ChromeController {
             hover_pill,
             site_icons: site_icons::SiteIconLink::new(&this),
             cover: cover::Cover::default(),
+            panels,
             ui,
         });
         this.with_state(|s| s.render(0.0));
@@ -203,6 +211,10 @@ impl ChromeController {
         }
         if command == Command::SpaceProfile {
             self.prompt_space_profile();
+            return;
+        }
+        if let Command::SiteBlocking(on) = command {
+            self.with_state(|s| s.active_site_blocking(on));
             return;
         }
         self.with_state(|s| s.perform(command));

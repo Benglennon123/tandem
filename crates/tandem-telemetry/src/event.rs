@@ -50,7 +50,7 @@ pub enum Event {
         command: &'static str,
     },
     /// The human picked a result in the command bar. `outcome` is `switch_tab`,
-    /// `open_tab`, `navigate` or `run`.
+    /// `open_tab`, `navigate`, `run` or `reopen`.
     CommandBarPicked {
         /// What the pick did.
         outcome: &'static str,
@@ -109,7 +109,7 @@ pub enum Event {
         /// The section that changed.
         section: &'static str,
     },
-    /// The human approved a tailor. Never its site, name or code. See ADR 0046.
+    /// The human approved a tailor. Never its site, name or code. See ADR 0050.
     TailorSaved {
         /// `you` or `agent`: who wrote its code.
         made_by: &'static str,

@@ -43,6 +43,7 @@ wrap_load_handler! {
         events: PageEvents,
         favicon: FaviconRequest,
         audible: PageAudio,
+        private: bool,
     }
 
     impl LoadHandler {
@@ -84,6 +85,7 @@ wrap_load_handler! {
             frame: Option<&mut Frame>,
             _transition_type: TransitionType,
         ) {
+            blocking::hide(browser.as_deref(), frame.as_deref(), self.private);
             let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
                 return;
             };

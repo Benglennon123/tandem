@@ -423,6 +423,13 @@ pub(crate) fn with_every_window(f: impl Fn(&BrowserChrome) + 'static) {
     windows.on_open(f);
 }
 
+/// Keeps the web panels each time a window changes them.
+pub(crate) fn on_panels_changed(f: impl Fn(tandem_settings::PanelSettings) + 'static) {
+    if let Some(windows) = windows() {
+        windows.on_panels_changed(f);
+    }
+}
+
 /// Runs `f` on the window that holds `tab`, if it is open.
 pub(crate) fn with_tab<R>(tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
     windows()?.with_tab(tab, f)

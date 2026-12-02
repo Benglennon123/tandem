@@ -1,0 +1,10 @@
+id = "read-news"
+tags = ["read", "ads"]
+start = "/read/news/"
+goal = """In the Harbor Courier's lead story, which year is the new Kelp Point bridge due to open? End with a line `answer: <year>`."""
+max_steps = 6
+
+[check]
+kind = "answer"
+expect = ["2029"]
+reject = ["2026", "2027", "2028"]

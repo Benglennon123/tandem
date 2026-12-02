@@ -5,8 +5,9 @@
 
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
-use super::super::keys::{Command, DELETE_KEY, ESCAPE_KEY, Modifiers, TAB_KEY, shortcuts};
+use super::super::keys::{Command, active};
 use super::super::split::SplitCommand;
+use super::super::tab_menu::site_blocking_title;
 use super::{CommandAction, CommandItem};
 
 /// Points an action gives up next to a tab or page with the same match.
@@ -37,8 +38,16 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
-    /// An active tab, with tailors on. See ADR 0046.
+    /// An active tab, with tailors on. See ADR 0050.
     Tailors,
+    /// An active tab on an extension's Chrome Web Store page, with extensions on.
+    StorePage,
+    /// An active tab on a site that blocks ads and trackers.
+    BlockingOn,
+    /// An active tab on a site that shows them.
+    BlockingOff,
+    /// An active tab of yours on a web page, which can be a web panel.
+    WebPage,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -75,12 +84,15 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::ShowHistory, "Show history", Needs::Nothing),
+    (Command::ShowClosedTabs, "Closed tabs", Needs::Nothing),
     (
         Command::ClearBrowsingData,
         "Clear browsing data",
         Needs::Nothing,
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
+    (Command::AddPanel, "Add page to web panels", Needs::WebPage),
+    (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
     (
@@ -112,6 +124,11 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Tailors,
     ),
     (
+        Command::AddExtension,
+        "Add extension to tandem",
+        Needs::StorePage,
+    ),
+    (
         Command::Split(SplitCommand::Toggle),
         "Open in split view",
         Needs::SplitPartner,
@@ -131,6 +148,16 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         "Focus other pane",
         Needs::Split,
     ),
+    (
+        Command::SiteBlocking(false),
+        site_blocking_title(true),
+        Needs::BlockingOn,
+    ),
+    (
+        Command::SiteBlocking(true),
+        site_blocking_title(false),
+        Needs::BlockingOff,
+    ),
 ];
 
 /// One matched action.
@@ -142,8 +169,13 @@ pub(super) struct ActionMatch {
     pub(super) item: CommandItem,
 }
 
-/// Actions whose names match `q`, in catalog order.
-pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
+/// Actions whose names match `q`, in catalog order. `site_blocking` says whether
+/// the active tab's site blocks ads, or is `None` off the web.
+pub(super) fn match_actions(
+    q: &str,
+    browser: &Browser,
+    site_blocking: Option<bool>,
+) -> Vec<ActionMatch> {
     let q = q.trim();
     let len = q.chars().count();
     if len < MIN_QUERY {
@@ -166,6 +198,14 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
             }),
             Needs::Split => browser.active_split().is_some(),
             Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
+            Needs::StorePage => browser
+                .active_tab()
+                .is_some_and(|t| offers_add_extension(&t.url, tandem_extensions::enabled())),
+            Needs::BlockingOn => active.is_some() && site_blocking == Some(true),
+            Needs::BlockingOff => active.is_some() && site_blocking == Some(false),
+            Needs::WebPage => browser.active_tab().is_some_and(|t| {
+                t.agent.is_none() && super::super::web_panel::menu::can_be_panel(&t.url)
+            }),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -181,6 +221,7 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
                     title: title.to_owned(),
                     subtitle: shortcut_label(command).unwrap_or_default(),
                     hint: "Run",
+                    agent: false,
                 },
             })
         })
@@ -188,6 +229,12 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
 }
 
 /// True if each word of `q` starts a word of `title`, in order.
+/// True when "Add extension to tandem" fits a tab at `url`: an extension's page
+/// in the Chrome Web Store, while extensions are `enabled`.
+fn offers_add_extension(url: &str, enabled: bool) -> bool {
+    enabled && tandem_extensions::ExtensionId::from_store_url(url).is_some()
+}
+
 fn words_start(q: &str, title: &str) -> bool {
     let mut words = title.split_whitespace();
     q.split_whitespace()
@@ -201,26 +248,7 @@ pub fn shortcut_label(command: Command) -> Option<String> {
     if command == Command::OpenSettings {
         return Some("⌘,".to_owned());
     }
-    let s = shortcuts().into_iter().find(|s| s.command == command)?;
-    let Modifiers {
-        command: cmd,
-        shift,
-        control,
-        option,
-    } = s.modifiers;
-    let mut out = String::new();
-    for (held, glyph) in [(control, '⌃'), (option, '⌥'), (shift, '⇧'), (cmd, '⌘')] {
-        if held {
-            out.push(glyph);
-        }
-    }
-    match s.key.as_str() {
-        TAB_KEY => out.push('⇥'),
-        ESCAPE_KEY => out.push('⎋'),
-        DELETE_KEY => out.push('⌫'),
-        key => out.push_str(&key.to_uppercase()),
-    }
-    Some(out)
+    active().binding(command).map(|b| b.label())
 }
 
 /// A button tooltip that names its shortcut, such as "Copy URL  ⇧⌘C".
@@ -237,7 +265,7 @@ mod tests {
     use super::*;
 
     fn titles(q: &str, b: &Browser) -> Vec<String> {
-        match_actions(q, b)
+        match_actions(q, b, None)
             .into_iter()
             .map(|m| m.item.title)
             .collect()
@@ -255,9 +283,58 @@ mod tests {
     }
 
     #[test]
+    fn add_extension_shows_only_on_store_pages_with_extensions_on() {
+        let store =
+            "https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb";
+        assert!(offers_add_extension(store, true));
+        assert!(!offers_add_extension(store, false));
+        assert!(!offers_add_extension(
+            "https://chromewebstore.google.com/",
+            true
+        ));
+        assert!(!offers_add_extension("https://a.test/", true));
+        assert_eq!(
+            Command::from_tag(Command::AddExtension.tag()),
+            Some(Command::AddExtension)
+        );
+        assert!(Command::AddExtension.is_page_command());
+    }
+
+    #[test]
+    fn blocking_offers_the_switch_for_the_site_showing() {
+        let mut b = Browser::default();
+        b.open_tab("https://news.test/", "News");
+        let found = |on| -> Vec<CommandAction> {
+            match_actions("blocking", &b, on)
+                .into_iter()
+                .map(|m| m.item.action)
+                .collect()
+        };
+        assert_eq!(
+            found(Some(true)),
+            [CommandAction::Run(Command::SiteBlocking(false))]
+        );
+        assert_eq!(
+            found(Some(false)),
+            [CommandAction::Run(Command::SiteBlocking(true))]
+        );
+        assert!(found(None).is_empty(), "nothing off the web");
+        let off = match_actions("turn off block", &b, Some(true));
+        assert_eq!(off.len(), 1);
+        assert_eq!(off[0].item.title, "Turn off blocking on this site");
+        assert!(off[0].leads);
+    }
+
+    #[test]
+    fn blocking_needs_a_tab() {
+        let b = Browser::default();
+        assert!(match_actions("blocking", &b, Some(true)).is_empty());
+    }
+
+    #[test]
     fn settings_are_one_search_away() {
         let b = Browser::default();
-        let found = match_actions("settings", &b);
+        let found = match_actions("settings", &b, None);
         assert_eq!(found.len(), 1);
         assert!(found[0].leads);
         assert_eq!(
@@ -286,7 +363,11 @@ mod tests {
     #[test]
     fn tab_actions_need_a_tab_and_pin_follows_state() {
         let empty = Browser::default();
-        assert_eq!(titles("close tab", &empty), ["Reopen closed tab"]);
+        // "Close tab" needs a tab. The closed tab actions do not.
+        assert_eq!(
+            titles("close tab", &empty),
+            ["Reopen closed tab", "Closed tabs"]
+        );
         let mut b = Browser::default();
         let tab = b.open_tab("https://a.test/", "A");
         assert_eq!(titles("pin tab", &b), ["Pin tab"]);
@@ -333,7 +414,7 @@ mod tests {
     #[test]
     fn only_a_prefix_of_three_letters_may_lead() {
         let b = Browser::default();
-        let lead = |q: &str| match_actions(q, &b).iter().any(|m| m.leads);
+        let lead = |q: &str| match_actions(q, &b, None).iter().any(|m| m.leads);
         assert!(lead("new w"));
         assert!(!lead("ne"));
         assert!(!lead("window"));

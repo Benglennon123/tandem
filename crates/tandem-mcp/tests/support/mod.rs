@@ -141,4 +141,8 @@ impl Page for ScriptedPage {
             .map(|_| vec!["preview: Error: thrown".to_owned()])
             .unwrap_or_default())
     }
+
+    async fn clear_secrets(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
 }

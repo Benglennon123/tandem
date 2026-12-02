@@ -34,7 +34,7 @@ pub(crate) enum MenuAction {
     Reload,
     /// Open DevTools on the element under the pointer.
     InspectElement,
-    /// Show the tailors on this page, with their switches. See ADR 0046.
+    /// Show the tailors on this page, with their switches. See ADR 0050.
     Tailors,
 }
 

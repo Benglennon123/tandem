@@ -1,5 +1,5 @@
-//! Request handler: Shift-clicked links, HTTP logins, broken certificates, links to other apps,
-//! crashed pages and pages that stopped responding.
+//! Request handler: blocked ads and trackers, Shift-clicked links, HTTP logins, broken
+//! certificates, links to other apps, crashed pages and pages that stopped responding.
 //!
 //! Left without one, an embedded (Alloy style) browser cancels every login, refuses
 //! every bad certificate without saying why, drops `mailto:` and app links, leaves a
@@ -23,6 +23,7 @@ const _: () = {
 wrap_request_handler! {
     pub(super) struct EmbedRequestHandler {
         events: PageEvents,
+        private: bool,
     }
 
     impl RequestHandler {
@@ -47,11 +48,11 @@ wrap_request_handler! {
             1
         }
 
-        // Only license requests get a resource handler, which logs how they end.
-        // See `license_watch`.
+        // Blocked requests get a resource handler that cancels them, see `blocking`.
+        // License requests get one that logs how they end, see `license_watch`.
         fn resource_request_handler(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             request: Option<&mut Request>,
             _is_navigation: ::std::os::raw::c_int,
@@ -59,7 +60,8 @@ wrap_request_handler! {
             _request_initiator: Option<&CefString>,
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
-            license_watch::for_request(request, &self.events)
+            blocking::for_request(browser.as_deref(), request.as_deref(), self.private)
+                .or_else(|| license_watch::for_request(request, &self.events))
         }
 
         fn on_open_urlfrom_tab(

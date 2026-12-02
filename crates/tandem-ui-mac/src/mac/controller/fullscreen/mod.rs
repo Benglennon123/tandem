@@ -68,6 +68,11 @@ impl State {
 
     /// The page in `tab` entered or left HTML fullscreen.
     pub(crate) fn set_tab_fullscreen(&mut self, tab: TabId, on: bool) {
+        if on && self.holds_panel(tab) {
+            // A web panel is too small a stage. Its video plays where it is.
+            self.content.exit_fullscreen(tab);
+            return;
+        }
         if on && self.pip_tab() == Some(tab) {
             // The video comes back from its window to go fullscreen.
             self.pip_return();

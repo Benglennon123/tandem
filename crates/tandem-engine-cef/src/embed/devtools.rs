@@ -217,6 +217,13 @@ fn detach_frames(id: i32, host: &BrowserHost) {
     }
 }
 
+/// Sends one call and drops its reply. It adds no observer, so a human's page
+/// gets no DevTools session of the kind agents use. Runs on the UI thread.
+pub(crate) fn send_once(host: &BrowserHost, method: &str, params: Value) {
+    let call = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    host.send_dev_tools_message(Some(&cdp::encode(call, method, params, None)));
+}
+
 /// Hands a page an agent drove to the human: it names no agent any more, and
 /// what the agent turned on is turned off before its observer goes. Safe from any
 /// thread. The replies are not awaited.

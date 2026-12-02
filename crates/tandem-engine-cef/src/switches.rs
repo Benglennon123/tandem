@@ -79,6 +79,51 @@ pub(crate) fn for_browser(extra: Vec<Switch>) -> Vec<Switch> {
     switches
 }
 
+/// Chromium ignores `--load-extension` unless this feature is off.
+const LOAD_EXTENSION_GATE: &str = "DisableLoadExtensionCommandLineSwitch";
+
+/// The switch that loads unpacked extensions, comma separated.
+const LOAD_EXTENSION: &str = "load-extension";
+
+/// Adds `dirs` to `switches` as unpacked extensions, with any `--load-extension`
+/// already there, and turns off the feature that would ignore them. Nothing
+/// changes when there are none. Expects the output of [`for_browser`], which
+/// leads with the one `--disable-features`.
+#[must_use]
+pub(crate) fn with_extensions(mut switches: Vec<Switch>, dirs: &[String]) -> Vec<Switch> {
+    if dirs.is_empty() {
+        return switches;
+    }
+    let mut load: Vec<String> = dirs.to_vec();
+    switches.retain(|switch| {
+        if switch.name != LOAD_EXTENSION {
+            return true;
+        }
+        let given = switch.value.as_deref().unwrap_or_default();
+        load.extend(
+            given
+                .split(',')
+                .filter(|d| !d.is_empty())
+                .map(str::to_owned),
+        );
+        false
+    });
+    if let Some(disable) = switches.iter_mut().find(|s| s.name == DISABLE_FEATURES) {
+        let value = disable.value.get_or_insert_with(String::new);
+        if !value.split(',').any(|f| f == LOAD_EXTENSION_GATE) {
+            if !value.is_empty() {
+                value.push(',');
+            }
+            value.push_str(LOAD_EXTENSION_GATE);
+        }
+    }
+    switches.push(Switch {
+        name: LOAD_EXTENSION.to_owned(),
+        value: Some(load.join(",")),
+    });
+    switches
+}
+
 /// The switches set in [`ENV`], if any.
 #[must_use]
 pub(crate) fn from_env() -> Vec<Switch> {
@@ -136,6 +181,51 @@ mod tests {
                     value: None
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn no_extensions_change_nothing() {
+        let s = for_browser(Vec::new());
+        assert_eq!(with_extensions(s.clone(), &[]), s);
+    }
+
+    #[test]
+    fn extensions_load_unpacked_past_chromiums_gate() {
+        let s = with_extensions(
+            for_browser(parse("--load-extension=/tmp/mine --show-fps-counter")),
+            &["/p/helper".to_owned()],
+        );
+        assert_eq!(
+            s,
+            vec![
+                Switch {
+                    name: "disable-features".into(),
+                    value: Some("MacAppCodeSignClone,DisableLoadExtensionCommandLineSwitch".into())
+                },
+                Switch {
+                    name: "show-fps-counter".into(),
+                    value: None
+                },
+                Switch {
+                    name: "load-extension".into(),
+                    value: Some("/p/helper,/tmp/mine".into())
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_gate_is_turned_off_once() {
+        let s = with_extensions(
+            for_browser(parse(
+                "--disable-features=DisableLoadExtensionCommandLineSwitch",
+            )),
+            &["/p/helper".to_owned()],
+        );
+        assert_eq!(
+            s[0].value.as_deref(),
+            Some("MacAppCodeSignClone,DisableLoadExtensionCommandLineSwitch")
         );
     }
 

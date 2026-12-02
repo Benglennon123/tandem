@@ -11,6 +11,8 @@ pub(super) struct ResultViews {
     pub(super) title: Retained<NSTextField>,
     pub(super) subtitle: Retained<NSTextField>,
     pub(super) hint: Retained<NSTextField>,
+    /// The subtitle is in the agent's voice now: mono, in the accent.
+    pub(super) agent: bool,
 }
 
 /// The command bar's views.
@@ -30,12 +32,24 @@ pub(super) struct CommandViews {
 }
 
 impl State {
+    /// Opens the command bar, telling it first whether the active tab's site blocks
+    /// ads, so it can offer to turn that off or on.
+    pub(super) fn open_command(&mut self, mode: CommandMode) {
+        let blocking = self
+            .browser
+            .active_tab()
+            .and_then(|t| self.content.site_blocking(t));
+        self.command.set_site_blocking(blocking);
+        self.command.open(mode, &self.browser);
+    }
+
     pub(super) fn apply_outcome(&mut self, outcome: CommandOutcome) {
         let picked = match &outcome {
             CommandOutcome::SwitchTab(_) => "switch_tab",
             CommandOutcome::OpenNewTab(_) => "open_tab",
             CommandOutcome::Navigate { .. } => "navigate",
             CommandOutcome::Run(_) => "run",
+            CommandOutcome::Reopen(_) => "reopen",
         };
         tandem_telemetry::record(tandem_telemetry::Event::CommandBarPicked { outcome: picked });
         match outcome {
@@ -55,6 +69,7 @@ impl State {
             }
             // Runs once the state is free, the same way the menu item does.
             CommandOutcome::Run(command) => self.deferred.push(command),
+            CommandOutcome::Reopen(tab) => self.reopen_picked(tab),
         }
     }
 
@@ -143,7 +158,7 @@ impl State {
         )));
 
         let selected = self.command.selected();
-        for (i, row) in cv.rows.iter().enumerate() {
+        for (i, row) in cv.rows.iter_mut().enumerate() {
             let Some(item) = items.get(i) else {
                 row.root.setHidden(true);
                 continue;
@@ -159,6 +174,17 @@ impl State {
             });
             set_text(&row.title, &item.title);
             set_text(&row.subtitle, &item.subtitle);
+            if row.agent != item.agent {
+                row.agent = item.agent;
+                let (face, tint) = if item.agent {
+                    (Face::Mono, Color::Accent)
+                } else {
+                    (Face::Ui, Color::Ink2)
+                };
+                row.subtitle
+                    .setFont(Some(&font(self.mtm, text::SMALL, face)));
+                row.subtitle.setTextColor(Some(&color(tint)));
+            }
             set_text(&row.hint, item.hint);
             row.hint.setHidden(i != selected);
             let hint_w = 100.0;
@@ -292,6 +318,7 @@ pub(super) fn build_command(
                 title,
                 subtitle,
                 hint,
+                agent: false,
             }
         })
         .collect();
