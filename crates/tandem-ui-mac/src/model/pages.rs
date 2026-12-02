@@ -4,7 +4,8 @@
 //! lives. It is let go when the tab closes, unloads, moves to another window or
 //! its window closes. A page view that outlives its tab keeps its Chromium
 //! browser alive, so [`PageViews`] owns every one a window holds, the Glance's
-//! included, and counts them in one process wide [`live_page_views`].
+//! and its quick windows' included, and counts them in one process wide
+//! [`live_page_views`].
 //!
 //! The AppKit layer stores `Retained<NSView>` here. Tests store plain values.
 
@@ -29,6 +30,8 @@ pub struct PageViews<V> {
     views: HashMap<TabId, V>,
     /// The Glance's page, which belongs to no sidebar tab.
     glance: Option<(TabId, V)>,
+    /// Quick windows' pages, which belong to no sidebar tab either.
+    quick: HashMap<TabId, V>,
 }
 
 impl<V> Default for PageViews<V> {
@@ -36,15 +39,16 @@ impl<V> Default for PageViews<V> {
         Self {
             views: HashMap::new(),
             glance: None,
+            quick: HashMap::new(),
         }
     }
 }
 
 impl<V> PageViews<V> {
-    /// Page views held, the Glance's included.
+    /// Page views held, the Glance's and quick windows' included.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.views.len() + usize::from(self.glance.is_some())
+        self.views.len() + usize::from(self.glance.is_some()) + self.quick.len()
     }
 
     /// True when the window holds no page view at all.
@@ -135,29 +139,58 @@ impl<V> PageViews<V> {
         Some(result)
     }
 
-    /// Lets go of every page view, the Glance's included, as the window closes.
+    /// Holds a quick window's page.
+    pub fn hold_quick(&mut self, tab: TabId, view: V) {
+        let before = self.len();
+        self.quick.insert(tab, view);
+        self.counted(before);
+    }
+
+    /// Lets go of a quick window's page.
+    pub fn release_quick(&mut self, tab: TabId) -> Option<V> {
+        let before = self.len();
+        let view = self.quick.remove(&tab);
+        self.counted(before);
+        view
+    }
+
+    /// The quick window for `tab` moved into a space. Its page view moves over
+    /// and is returned for the caller to take out of the quick window.
+    pub fn promote_quick(&mut self, tab: TabId) -> Option<V>
+    where
+        V: Clone,
+    {
+        let view = self.quick.remove(&tab)?;
+        self.views.insert(tab, view.clone());
+        Some(view)
+    }
+
+    /// Lets go of every page view, the Glance's and quick windows' included, as
+    /// the window closes.
     pub fn release_all(&mut self) -> Vec<(TabId, V)> {
         let before = self.len();
         let mut all: Vec<(TabId, V)> = self.views.drain().collect();
         all.extend(self.glance.take());
+        all.extend(self.quick.drain());
         self.counted(before);
         all
     }
 
-    /// Page views whose tab is gone: not in `browser` and not the open Glance's.
+    /// Page views whose tab is gone: not in `browser` and not `outside` it, the
+    /// open Glance's and quick windows' tabs.
     #[must_use]
-    pub fn strays(&self, browser: &Browser, glance: Option<TabId>) -> Vec<TabId> {
+    pub fn strays(&self, browser: &Browser, outside: &[TabId]) -> Vec<TabId> {
         let views = self.views.keys().copied();
-        let held = views.chain(self.glance());
-        held.filter(|t| browser.tab(*t).is_none() && Some(*t) != glance)
+        let held = views.chain(self.glance()).chain(self.quick.keys().copied());
+        held.filter(|t| browser.tab(*t).is_none() && !outside.contains(t))
             .collect()
     }
 
     /// Checks, after a close, that no page view outlives its tab. Logs a warning
     /// and returns the strays when one does.
-    pub fn check(&self, browser: &Browser, glance: Option<TabId>) -> Vec<TabId> {
-        let PageCounts { open, views } = self.counts(browser, glance);
-        let strays = self.strays(browser, glance);
+    pub fn check(&self, browser: &Browser, outside: &[TabId]) -> Vec<TabId> {
+        let PageCounts { open, views } = self.counts(browser, outside);
+        let strays = self.strays(browser, outside);
         if views > open || !strays.is_empty() {
             tracing::warn!(
                 target: "tandem::perf",
@@ -171,11 +204,12 @@ impl<V> PageViews<V> {
         strays
     }
 
-    /// This window's counts, given the open tabs and the open Glance.
+    /// This window's counts, given the open tabs and the tabs `outside` the
+    /// sidebar: the open Glance's and quick windows'.
     #[must_use]
-    pub fn counts(&self, browser: &Browser, glance: Option<TabId>) -> PageCounts {
+    pub fn counts(&self, browser: &Browser, outside: &[TabId]) -> PageCounts {
         PageCounts {
-            open: browser.tabs().count() + usize::from(glance.is_some()),
+            open: browser.tabs().count() + outside.len(),
             views: self.len(),
         }
     }
@@ -211,7 +245,7 @@ impl<V: Clone> PageViews<V> {
 /// How many tabs a window has open and how many page views it holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PageCounts {
-    /// Open tabs, across spaces, plus the Glance when one is open.
+    /// Open tabs, across spaces, plus the Glance and quick windows open.
     pub open: usize,
     /// Page views held. Never more than `open`.
     pub views: usize,
@@ -270,6 +304,7 @@ mod tests {
 
     use super::*;
     use crate::model::glance::Glances;
+    use crate::model::quick::QuickLinks;
     use crate::model::{IdleTabs, UnloadPolicy};
 
     /// A stand-in for a page view. The test keeps a weak handle to each, so it can
@@ -281,6 +316,7 @@ mod tests {
         browser: Browser,
         pages: PageViews<View>,
         glances: Glances,
+        quick: QuickLinks,
         made: Vec<Weak<TabId>>,
     }
 
@@ -290,6 +326,7 @@ mod tests {
                 browser: Browser::new("Space"),
                 pages: PageViews::default(),
                 glances: Glances::default(),
+                quick: QuickLinks::default(),
                 made: Vec::new(),
             }
         }
@@ -319,6 +356,16 @@ mod tests {
             opened.tab
         }
 
+        /// Opens a quick window and holds its page.
+        fn quick(&mut self) -> TabId {
+            let space = self.browser.active_space().id();
+            let tab = self.quick.open("https://quick.test/", space, None);
+            let view = Rc::new(tab);
+            self.made.push(Rc::downgrade(&view));
+            self.pages.hold_quick(tab, view);
+            tab
+        }
+
         fn open(&mut self, n: usize) -> Vec<TabId> {
             (0..n)
                 .map(|i| {
@@ -335,8 +382,9 @@ mod tests {
         }
 
         fn assert_clean(&self) {
-            let glance = self.glances.current().map(|g| g.tab.id);
-            assert!(self.pages.check(&self.browser, glance).is_empty());
+            let mut outside: Vec<TabId> = self.quick.tabs().collect();
+            outside.extend(self.glances.current().map(|g| g.tab.id));
+            assert!(self.pages.check(&self.browser, &outside).is_empty());
         }
     }
 
@@ -441,11 +489,49 @@ mod tests {
     }
 
     #[test]
+    fn quick_windows_count_and_close_back_to_empty() {
+        let mut w = Window::new();
+        w.open(1);
+        let a = w.quick();
+        let b = w.quick();
+        assert_eq!(w.pages.len(), 3);
+        assert_eq!(w.pages.counts(&w.browser, &[a, b]).open, 3);
+        w.assert_clean();
+        w.quick.close(a);
+        assert!(w.pages.release_quick(a).is_some());
+        w.assert_clean();
+        assert_eq!(w.alive(), 2);
+        // A forgotten quick page is a stray.
+        w.quick.close(b);
+        assert_eq!(w.pages.check(&w.browser, &[]), vec![b]);
+        w.pages.release_quick(b);
+        assert_eq!(w.alive(), 1);
+    }
+
+    #[test]
+    fn a_quick_window_moved_into_a_space_keeps_its_view() {
+        let mut w = Window::new();
+        w.open(1);
+        let tab = w.quick();
+        let link = w.quick.take(tab).expect("taken");
+        let view = w.pages.promote_quick(tab).expect("held");
+        drop(view);
+        w.browser.attach(link.tab);
+        assert_eq!(w.pages.len(), 2);
+        assert!(w.pages.contains(tab));
+        assert!(w.pages.release_quick(tab).is_none());
+        w.assert_clean();
+        w.pages.close(&mut w.browser, tab).expect("close");
+        assert_eq!(w.alive(), 1);
+    }
+
+    #[test]
     fn a_closed_window_lets_go_of_everything() {
         let mut a = Window::new();
         let mut b = Window::new();
         let tabs = a.open(50);
         a.glance();
+        a.quick();
 
         // One tab moves to the other window with its view.
         let moved = tabs[10];
@@ -460,8 +546,9 @@ mod tests {
 
         // Window a closes: its glance and every view go, b's stays.
         a.glances.dismiss();
+        a.quick.close_all();
         let released = a.pages.release_all();
-        assert_eq!(released.len(), 50);
+        assert_eq!(released.len(), 51);
         drop(released);
         assert!(a.pages.is_empty());
         // Only the moved tab's view lives on, in window b.
@@ -489,9 +576,9 @@ mod tests {
         let tabs = w.open(3);
         // Close in the model only, as a bug that forgets the view would.
         w.browser.close(tabs[1]).expect("close");
-        assert_eq!(w.pages.check(&w.browser, None), vec![tabs[1]]);
+        assert_eq!(w.pages.check(&w.browser, &[]), vec![tabs[1]]);
         w.pages.release(tabs[1]);
-        assert!(w.pages.check(&w.browser, None).is_empty());
+        assert!(w.pages.check(&w.browser, &[]).is_empty());
     }
 
     #[test]
@@ -500,10 +587,10 @@ mod tests {
         w.open(1);
         let glance = w.glance();
         w.glances.dismiss();
-        assert_eq!(w.pages.check(&w.browser, None), vec![glance]);
+        assert_eq!(w.pages.check(&w.browser, &[]), vec![glance]);
         assert!(w.pages.release_glance(glance).is_some());
         assert_eq!(w.pages.len(), 1);
-        assert!(w.pages.check(&w.browser, None).is_empty());
+        assert!(w.pages.check(&w.browser, &[]).is_empty());
     }
 
     #[test]
@@ -534,7 +621,7 @@ mod tests {
         a.glance();
         let mut total = a
             .pages
-            .counts(&a.browser, a.glances.current().map(|g| g.tab.id));
+            .counts(&a.browser, a.glances.current().map(|g| g.tab.id).as_slice());
         assert_eq!(total, PageCounts { open: 4, views: 4 });
         total += PageCounts { open: 2, views: 1 };
         assert_eq!(total, PageCounts { open: 6, views: 5 });

@@ -7,7 +7,8 @@
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
-//! playing, `site`, the website's hero, or `notice` and
+//! playing, `site`, the website's hero, `quick`, a link from another app in a quick
+//! window, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
@@ -134,7 +135,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent" | "trail" | "site" | "notice" | "notice-more") => {}
+        Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more") => {}
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
@@ -147,6 +148,16 @@ fn main() -> anyhow::Result<()> {
     if let Some(window) = chrome.window() {
         tracing::info!(window = window.windowNumber(), "chrome window open");
     }
+
+    // A link from another app, in its quick window. The snapshot draws that window.
+    let quick = (demo.as_deref() == Some("quick"))
+        .then(|| {
+            chrome.open_quick_link(
+                "https://www.figma.com/design/tandem/Quick-window",
+                snapshot_path.is_none(),
+            )
+        })
+        .flatten();
 
     let notice = match demo.as_deref() {
         Some(which @ ("notice" | "notice-more")) => {
@@ -161,7 +172,10 @@ fn main() -> anyhow::Result<()> {
         _ => None,
     };
     if let Some(path) = snapshot_path {
-        let window = chrome.window().context("the chrome has no window")?;
+        let window = match &quick {
+            Some(window) => window.clone(),
+            None => chrome.window().context("the chrome has no window")?,
+        };
         // Let deferred layout, appearance changes and animations settle first.
         settle(std::time::Duration::from_millis(600));
         snapshot(&window, &path)?;

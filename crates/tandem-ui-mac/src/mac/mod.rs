@@ -35,8 +35,8 @@ mod window_frame;
 mod windows;
 mod zoom_badge;
 
-use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSView, NSWindow,
@@ -45,9 +45,9 @@ use tandem_core::{Control, TabId};
 
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
-pub use self::controller::CoverHost;
 pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
+pub use self::controller::{CoverHost, QuickRoute};
 pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
@@ -282,6 +282,36 @@ impl BrowserChrome {
     /// Opens a tab in the active space and shows it, as a link to a new window would.
     pub fn open_tab(&self, url: &str) -> Option<TabId> {
         self.controller.with_state(|s| s.open_tab(url))
+    }
+
+    /// Opens a link from another app in a quick window of its own, which can move
+    /// into the active space as a tab. `front` shows it now, in front of other
+    /// apps. Returns its window.
+    pub fn open_quick_link(&self, url: &str, front: bool) -> Option<Retained<NSWindow>> {
+        let window = self
+            .controller
+            .with_state(|s| s.open_quick_link(url))
+            .flatten()?;
+        if front {
+            controller::show_quick_window(self.controller.mtm(), &window);
+        }
+        Some(window)
+    }
+
+    /// Runs `command` in this window's quick window if one is key. See [`QuickRoute`].
+    #[must_use]
+    pub fn quick_command(&self, command: Command) -> QuickRoute {
+        self.controller
+            .with_state(|s| s.quick_command(command))
+            .unwrap_or(QuickRoute::NotQuick)
+    }
+
+    /// True when one of this window's quick windows is key.
+    #[must_use]
+    pub fn quick_is_key(&self) -> bool {
+        self.controller
+            .with_state(|s| s.quick_is_key())
+            .unwrap_or(false)
     }
 
     /// Previews a Shift-clicked link from `opener`'s page in a Glance over it.

@@ -147,6 +147,7 @@ impl ChromeController {
             history: None,
             find,
             glance,
+            quick: quick::QuickWindows::new(&this),
             downloads,
             fullscreen: fullscreen::Fullscreen::new(&this),
             pip: pip::Pip::new(&this),

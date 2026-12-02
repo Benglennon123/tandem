@@ -369,6 +369,26 @@ pub(crate) fn open_urls(urls: &[String]) {
     chrome.show();
 }
 
+/// Opens links from other apps, such as one clicked in Slack or Mail, as the
+/// settings say: each in a quick window over the normal window used last, or as
+/// tabs. With no normal window open, they open as tabs in a new one.
+pub(crate) fn open_links_from_apps(urls: &[String], how: tandem_settings::OtherAppLinks) {
+    let Some(windows) = windows() else { return };
+    let home = windows.most_recent_normal();
+    match (how, home) {
+        (tandem_settings::OtherAppLinks::QuickWindow, Some(home)) => {
+            for url in urls {
+                if home.open_quick_link(url, true).is_none() {
+                    tracing::warn!("no quick window. opening the link as a tab");
+                    home.open_tab(url);
+                    home.show();
+                }
+            }
+        }
+        _ => open_urls(urls),
+    }
+}
+
 /// How the welcome reaches the normal window the human used last, if one is open.
 pub(crate) fn welcome_host() -> Option<tandem_ui_mac::mac::CoverHost> {
     windows()?

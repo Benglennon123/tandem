@@ -2,14 +2,14 @@
 //!
 //! Loads `<profile>/settings.json`, applies it to the chrome, and keeps the settings
 //! page around for Cmd+Comma. It shows in the window the human used last. Installs
-//! the app delegate, so links from other apps open as tabs once tandem is the
-//! default browser.
+//! the app delegate, so links from other apps open once tandem is the default
+//! browser: in a quick window or as tabs, as the links setting says.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
-use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
+use tandem_settings::{AppearanceSettings, OtherAppLinks, SearchSettings, SettingsStore};
 use tandem_ui_mac::mac::{
     AppHooks, SettingsUi, apply_theme, install_app_delegate, set_automatic_updates, start_updater,
 };
@@ -20,6 +20,8 @@ use crate::chrome::with_every_window;
 thread_local! {
     /// Settings and the welcome. Built once, shown on demand.
     static SETTINGS: RefCell<Option<SettingsUi>> = const { RefCell::new(None) };
+    /// Where links from other apps open, as the settings say now.
+    static OTHER_APP_LINKS: Cell<OtherAppLinks> = const { Cell::new(OtherAppLinks::QuickWindow) };
 }
 
 /// Sets when idle tabs unload and stale tabs archive, and whether a video floats
@@ -54,6 +56,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_tabs(store.get().tabs);
     apply_appearance(store.get().appearance);
     crate::replay::apply(store.get().replay.frames);
+    OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -67,6 +70,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_tabs(settings.tabs);
         apply_appearance(settings.appearance);
         crate::replay::apply(settings.replay.frames);
+        OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
         set_automatic_updates(settings.updates.automatic);
     });
     window.set_import_hook(crate::imports::apply_import);
@@ -79,7 +83,8 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         mtm,
         AppHooks {
             open_urls: Box::new(|urls| {
-                crate::chrome::open_urls(&urls);
+                let how = OTHER_APP_LINKS.with(Cell::get);
+                crate::chrome::open_links_from_apps(&urls, how);
             }),
             show_settings: Box::new(|| {
                 SETTINGS.with(|s| {
