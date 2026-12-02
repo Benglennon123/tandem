@@ -3029,6 +3029,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-extensions"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "tandem-favicons"
 version = "0.0.0"
 dependencies = [
@@ -3215,6 +3229,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-engine-cef",
+ "tandem-extensions",
  "tandem-history",
  "tandem-import",
  "tandem-mcp",
@@ -3267,6 +3282,7 @@ dependencies = [
  "serde_json",
  "tandem-access",
  "tandem-core",
+ "tandem-extensions",
  "tandem-favicons",
  "tandem-history",
  "tandem-import",

@@ -136,6 +136,12 @@ impl BrowserChrome {
         self.controller.perform(command);
     }
 
+    /// Shows a short calm confirmation at the top of the page, such as
+    /// "Restart to apply". It fades on its own.
+    pub fn show_notice(&self, message: &str) {
+        self.controller.with_state(|s| s.show_notice(message));
+    }
+
     /// Quits the app when the window closes. Off by default.
     pub fn set_quit_on_close(&self, quit: bool) {
         self.controller.with_state(|s| s.set_quit_on_close(quit));
