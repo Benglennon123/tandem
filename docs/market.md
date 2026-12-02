@@ -96,7 +96,7 @@ Extensions come first. They are what stops a developer making tandem their defau
 | Rank | Gap | Why developers care | Route |
 | --- | --- | --- | --- |
 | 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Human tabs in CEF's Chrome style. Being investigated. |
-| 2 | Fills saved passwords | Every login means copying from Passwords. | Chrome's password manager, or Apple's iCloud Passwords extension (ADR 0011). Both need Chrome style. |
+| 2 | Fills saved passwords | Every login means copying from Passwords. | Password manager extensions. Apple's iCloud Passwords extension later. ADR 0046. |
 | 3 | Ad and tracker blocking | Most developers run uBlock everywhere. | Comes with extensions. If those are far off, a built-in blocker. |
 | 4 | Picture in picture | Talks and tutorials beside the editor. | Chrome style, or our own floating window. See [media](media.md#picture-in-picture). |
 | 5 | Handoff to iPhone | Carry on reading a page on the phone. | macOS Handoff. About a day of work. |
@@ -107,7 +107,6 @@ Extensions come first. They are what stops a developer making tandem their defau
 
 - Should the site lead with agents for developers, rather than with a calm daily browser? Today the home page leads with the browser.
 - Do we show the gaps on the public `/compare` page, or keep them in the FAQ until they close?
-- The site's get started steps and FAQ suggest tandem fills passwords. It does not yet (ADR 0019). Fix the wording.
 
 ## Sources
 
