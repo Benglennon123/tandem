@@ -76,6 +76,9 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
+    /// Add the extension on the active Chrome Web Store page to tandem. It loads
+    /// after a restart. See ADR 0043.
+    AddExtension,
     /// Open the command bar on browsing history.
     ShowHistory,
     /// Ask how much history to clear, then clear it.
@@ -111,6 +114,7 @@ impl Command {
                 | Self::SavePdf
                 | Self::DevTools
                 | Self::DevConsole
+                | Self::AddExtension
         )
     }
 
@@ -147,6 +151,7 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
+            Self::AddExtension => 47,
             Self::ShowHistory => 20,
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
@@ -197,6 +202,7 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
+            47 => Self::AddExtension,
             20 => Self::ShowHistory,
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
@@ -268,6 +274,7 @@ mod tests {
             Command::CopyUrl,
             Command::CopyMarkdownUrl,
             Command::OpenSettings,
+            Command::AddExtension,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -311,6 +318,7 @@ mod tests {
                 | Command::SavePdf
                 | Command::DevTools
                 | Command::DevConsole
+                | Command::AddExtension
                 | Command::ShowHistory
                 | Command::ClearBrowsingData
                 | Command::NewWindow
@@ -329,8 +337,9 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 5] = [
+    const NO_SHORTCUT: [Command; 6] = [
         Command::ToggleEssential,
+        Command::AddExtension,
         Command::RenameSpace,
         Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),
@@ -419,6 +428,7 @@ mod tests {
                 Command::SavePdf,
                 Command::DevTools,
                 Command::DevConsole,
+                Command::AddExtension,
             ]
         );
     }
