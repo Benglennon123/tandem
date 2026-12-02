@@ -21,6 +21,7 @@ mod archive;
 mod links;
 mod replay;
 mod search;
+mod shortcuts;
 mod store;
 mod updates;
 mod uploads;
@@ -34,6 +35,7 @@ pub use archive::AutoArchive;
 pub use links::{LinkSettings, OtherAppLinks};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
+pub use shortcuts::ShortcutSettings;
 pub use store::{FILE_NAME, SettingsStore};
 pub use updates::UpdateSettings;
 pub use uploads::UploadSettings;
@@ -67,6 +69,8 @@ pub struct Settings {
     pub replay: ReplaySettings,
     /// Where links from other apps open.
     pub links: LinkSettings,
+    /// Keyboard shortcuts moved from their defaults.
+    pub shortcuts: ShortcutSettings,
 }
 
 impl Default for Settings {
@@ -83,6 +87,7 @@ impl Default for Settings {
             uploads: UploadSettings::default(),
             replay: ReplaySettings::default(),
             links: LinkSettings::default(),
+            shortcuts: ShortcutSettings::default(),
         }
     }
 }

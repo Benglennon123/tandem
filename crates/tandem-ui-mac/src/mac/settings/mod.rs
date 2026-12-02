@@ -21,6 +21,7 @@ mod preview;
 mod privacy;
 mod rows;
 mod search;
+mod shortcuts;
 mod stage;
 mod tabs;
 mod updates;
@@ -356,6 +357,13 @@ impl SettingsUi {
         page.show(self.pane.get());
         *self.page.borrow_mut() = Some(page);
         tracing::info!("settings shown");
+    }
+
+    /// Shows settings on `pane`, as [`SettingsUi::show`] does.
+    pub fn show_pane(&self, host: CoverHost, pane: SettingsPane) {
+        self.close_pages();
+        self.pane.set(pane);
+        self.show(host);
     }
 
     /// Sets how an import reaches the window in use: its bookmark folders become
