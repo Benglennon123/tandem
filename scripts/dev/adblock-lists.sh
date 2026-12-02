@@ -2,7 +2,7 @@
 # Fetches EasyList and EasyPrivacy again into crates/tandem-adblock/lists/, each with
 # its source URL and the date at the top, gzipped so they stay small in the repository.
 # The next build compiles them into the app.
-# See docs/adr/0045-built-in-ad-and-tracker-blocking.md.
+# See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

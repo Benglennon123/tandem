@@ -23,7 +23,7 @@ pub enum SitePermission {
     AgentScripts,
     /// Showing ads and trackers. Never asked: the human sets it from the tab menu
     /// or the command bar. `Allow` turns blocking off for the site, `Deny` turns it
-    /// on whatever the global switch says. See ADR 0045.
+    /// on whatever the global switch says. See ADR 0048.
     Ads,
 }
 

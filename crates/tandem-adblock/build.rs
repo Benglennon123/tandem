@@ -1,6 +1,6 @@
 //! Compiles EasyList and EasyPrivacy into a serialized engine, so launch only reads it.
 //! The app embeds the bytes from `$OUT_DIR/engine.dat`. The lists are kept gzipped, so
-//! they stay small in the repository. See ADR 0045.
+//! they stay small in the repository. See ADR 0048.
 
 use std::io::Read;
 use std::path::PathBuf;

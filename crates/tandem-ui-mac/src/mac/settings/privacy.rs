@@ -1,4 +1,4 @@
-//! The privacy section: ad and tracker blocking (ADR 0045), the usage and crash
+//! The privacy section: ad and tracker blocking (ADR 0048), the usage and crash
 //! report switches, a way to see exactly what was sent, and whether agent tabs keep a
 //! replay (ADR 0034).
 

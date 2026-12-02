@@ -1,4 +1,4 @@
-# 0045. Built-in ad and tracker blocking with adblock-rust
+# 0048. Built-in ad and tracker blocking with adblock-rust
 
 - Status: proposed
 - Date: 2026-12-02

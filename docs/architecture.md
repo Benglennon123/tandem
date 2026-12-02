@@ -33,7 +33,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`, the per-site ad blocking switch included. Chromium keeps cookies and storage. |
-| `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0045](adr/0045-built-in-ad-and-tracker-blocking.md). |
+| `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md). |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
@@ -434,7 +434,7 @@ These apply to the human's tabs. Agent tabs in CEF do not have them yet.
 
 ### Ad and tracker blocking
 
-Every tab blocks ads and trackers, the human's and the agents', popups included. See [ADR 0045](adr/0045-built-in-ad-and-tracker-blocking.md).
+Every tab blocks ads and trackers, the human's and the agents', popups included. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md).
 
 1. At start the shell sets the engine's `filter::RequestFilter` (`apps/tandem-shell/src/blocking.rs`). Once the first window shows, `tandem-adblock` reads its compiled lists on a thread of its own and logs `what=adblock`. Until then every request goes through.
 2. For each subresource, the tab's request handler asks `embed::blocking` on CEF's IO thread. It skips top-level pages and anything that is not `http`, `https`, `ws` or `wss`, then asks the filter with the URL, its kind, its method and the tab's top page. A blocked request gets a resource handler that cancels it. Others get none from here, and license requests still get `license_watch`.

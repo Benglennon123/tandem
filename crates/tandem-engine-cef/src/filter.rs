@@ -3,7 +3,7 @@
 //! The app sets one [`RequestFilter`] at start with [`set_request_filter`]. The engine
 //! asks it about each subresource request of every tab, the human's and the agents',
 //! and about each document that starts loading in a frame. The engine knows nothing of
-//! lists or settings, as it knows nothing of the broker. See ADR 0045.
+//! lists or settings, as it knows nothing of the broker. See ADR 0048.
 //!
 //! The rules here are plain, so they test without CEF.
 

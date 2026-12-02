@@ -57,7 +57,7 @@ base64 = "0.22.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "ico", "jpeg", "gif", "webp"] }
 
 # Ad and tracker blocking (tandem-adblock), Brave's engine. MPL-2.0. Default features off:
-# `single-thread` would make the engine unshareable across CEF's threads. See ADR 0045.
+# `single-thread` would make the engine unshareable across CEF's threads. See ADR 0048.
 # Reads the gzipped filter lists in tandem-adblock's build.rs.
 flate2 = "1.1"
 adblock = { version = "0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
