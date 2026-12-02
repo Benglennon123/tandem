@@ -15,6 +15,7 @@ use tandem_core::TabId;
 use tandem_settings::SearchEngine;
 
 use super::super::browser::Browser;
+use super::super::closed_rows::closed_items;
 use super::super::fuzzy::fuzzy_match;
 use super::super::history_rows::{history_item, history_items, match_history, prefill_items};
 use super::super::input::{InputKind, interpret_with};
@@ -41,6 +42,8 @@ pub(super) struct Inputs<'a> {
     pub(super) suggestions: &'a [String],
     /// The last edit added text, so the host may be completed inline.
     pub(super) may_autofill: bool,
+    /// Whether the active tab's site blocks ads, or `None` off the web.
+    pub(super) site_blocking: Option<bool>,
 }
 
 /// Rows, and the inline completion that goes with the first one.
@@ -69,6 +72,7 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
         CommandMode::EditUrl(tab) => Some(tab),
         CommandMode::NewTab => None,
         CommandMode::History => return rows(history_items(&input.found.recent(q))),
+        CommandMode::Closed => return rows(closed_items(input.browser, q)),
     };
     if q.is_empty() {
         return rows(prefill(input.browser, current, input.found));
@@ -106,6 +110,7 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
                     title: format!("{q}{rest}"),
                     subtitle: String::new(),
                     hint: "Open",
+                    agent: false,
                 }
             }
         });
@@ -164,6 +169,7 @@ fn typed_item(q: &str, url: &str, kind: InputKind, search: &SearchEngine) -> Com
                 url.to_owned()
             },
             hint: "Open",
+            agent: false,
         },
         InputKind::Search => CommandItem {
             action: CommandAction::Open(url.to_owned()),
@@ -173,6 +179,7 @@ fn typed_item(q: &str, url: &str, kind: InputKind, search: &SearchEngine) -> Com
                 engine => format!("Search with {}", engine.name()),
             },
             hint: "Search",
+            agent: false,
         },
     }
 }
@@ -193,6 +200,7 @@ fn bang_item(q: &super::bang::BangQuery) -> CommandItem {
             format!("Search {name}")
         },
         hint: q.bang.badge,
+        agent: false,
     }
 }
 
@@ -261,12 +269,13 @@ fn scored(
                     title: url.clone(),
                     subtitle: String::new(),
                     hint: "Open",
+                    agent: false,
                 },
             });
         }
     }
     let mut lead_action = None;
-    for m in match_actions(q, browser) {
+    for m in match_actions(q, browser, input.site_blocking) {
         if m.leads && lead_action.is_none() {
             lead_action = Some(m.item.clone());
         }
@@ -285,7 +294,7 @@ fn item_url(item: &CommandItem) -> Option<&str> {
     match &item.action {
         CommandAction::Open(url) => Some(url),
         CommandAction::SwitchTab(_) => Some(&item.subtitle),
-        CommandAction::Run(_) => None,
+        CommandAction::Run(_) | CommandAction::Reopen(_) => None,
     }
 }
 
@@ -318,6 +327,7 @@ fn switch_item(id: TabId, title: String, url: String) -> CommandItem {
         title,
         subtitle: url,
         hint: "Switch to tab",
+        agent: false,
     }
 }
 

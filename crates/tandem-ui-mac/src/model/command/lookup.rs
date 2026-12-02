@@ -42,7 +42,7 @@ impl HistoryQuery {
     #[must_use]
     pub fn for_input(mode: CommandMode, input: &str) -> Self {
         let kind = match mode {
-            CommandMode::History => LookupKind::Recent,
+            CommandMode::History | CommandMode::Closed => LookupKind::Recent,
             CommandMode::NewTab | CommandMode::EditUrl(_) => LookupKind::Candidates,
         };
         Self {

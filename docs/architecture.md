@@ -32,7 +32,8 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-core` | IDs, the agent contract (`Action`, `ActionResult`, snapshots), control state. Plain data. |
 | `tandem-engine` | `EngineBackend` and `Page` traits, `EngineError`. A page does everything through `Page::act` and `Page::snapshot`. |
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
-| `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`. Chromium keeps cookies and storage. |
+| `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`, the per-site ad blocking switch included. Chromium keeps cookies and storage. |
+| `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md). |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
@@ -41,6 +42,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
+| `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. Behind `TANDEM_EXTENSIONS=1`. See [extensions](#extensions). |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
@@ -54,7 +56,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 
 ## Dependency rules
 
-- The engine depends on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker.
+- The engine depends on `tandem-engine`, `tandem-core` and `tandem-session`. Never on the broker, and never on `tandem-adblock`: the app sets its `filter::RequestFilter`.
 - The broker depends on the engine traits, never on a concrete engine.
 - Only apps wire the concrete engine into the broker. Broker and MCP tests use a recording engine of their own that loads nothing, so they test the rules, not pages.
 - `tandem-mcp` depends on the broker. It holds no tab state of its own.
@@ -130,6 +132,17 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 3. A saved recipe waits for the human. `tandem-mcp recipes approve <url> <name>` approves it until Settings has a pane. Approval keeps a fingerprint of the site, script and inputs, so a change waits again.
 4. `run_recipe` runs an approved recipe in the agent's tab, which must be on its site. The trace refuses calls that reach the human's tabs, leave the site or type into a secret field. A `locate` that misses names the line the proving run matched and what is on the page now, and the result says `stopped`.
 
+## Extensions
+
+Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md). It is a prototype, on only with `TANDEM_EXTENSIONS=1`.
+
+1. On an extension's Chrome Web Store page, the command bar offers "Add extension to tandem" (`Command::AddExtension`, a page command). `apps/tandem-shell/src/extensions.rs` asks the store's update URL for the newest version on a thread of its own, downloads the CRX into `<profile>/extensions/crx/`, and adds it to `installed.json`. The tab says "Restart to apply".
+2. Before CEF starts, `tandem_extensions::prepare` writes `<cef cache>/External Extensions/<id>.json` for each installed extension, and removes the file of one no longer installed. Chromium installs, updates or removes it at launch, under its store ID, and checks its signature.
+3. Chrome on the Mac leaves such an extension off until a person approves it, in a dialog Alloy cannot show. tandem's helper extension, written to `<profile>/extensions/helper/` and loaded with `--load-extension` (`runtime::load_extensions`), turns on the IDs in its `allowed.json`, and no others.
+4. Each launch checks the store for newer versions in the background. A new one is downloaded and applies after a restart. Chromium's own updater finds updates but never finishes downloading them, so tandem does it.
+
+Not built yet: a pane to see and remove extensions, extension buttons and popups, the `tabs` API, and keeping extensions out of agent snapshots.
+
 ## Popups
 
 A page's `window.open` with window features opens a real CEF popup in a small native window above the opener. It keeps `window.opener`, so OAuth and payment popups can report back, and `window.close()` works. Links that ask for a new tab open as tabs. See [ADR 0006](adr/0006-script-popups-in-native-windows.md).
@@ -138,7 +151,7 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 
 Chromium keeps cookies and storage in the profile's request context. Agent tabs load in it too, so they share the human's logins. A named profile has its own on-disk context, and private windows share one in memory. See [ADR 0026](adr/0026-chromium-only.md).
 
-`tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like.
+`tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like, and the sites where the human turned ad blocking off or on.
 
 ## Downloads
 
@@ -429,6 +442,18 @@ A tab's request handler, in `tandem-engine-cef/src/embed/request.rs`, covers wha
 - **GPU process.** A crashed GPU process is restarted by Chromium, and pages repaint on their own. CEF reports nothing, so tandem shows nothing.
 
 These apply to the human's tabs. Agent tabs in CEF do not have them yet.
+
+### Ad and tracker blocking
+
+Every tab blocks ads and trackers, the human's and the agents', popups included. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md).
+
+1. At start the shell sets the engine's `filter::RequestFilter` (`apps/tandem-shell/src/blocking.rs`). Once the first window shows, `tandem-adblock` reads its compiled lists on a thread of its own and logs `what=adblock`. Until then every request goes through.
+2. For each subresource, the tab's request handler asks `embed::blocking` on CEF's IO thread. It skips top-level pages and anything that is not `http`, `https`, `ws` or `wss`, then asks the filter with the URL, its kind, its method and the tab's top page. A blocked request gets a resource handler that cancels it. Others get none from here, and license requests still get `license_watch`.
+3. The filter decides whether blocking is on for the top page's origin: a private window's own override first, then the saved `SitePermission::Ads`, then `settings.blocking.ads_and_trackers`. Then the engine decides.
+4. When a frame starts a document, its load handler asks the filter for that frame's hiding stylesheet and adopts it into the document, so no element is added.
+5. The tab menu and the command bar offer "Turn off blocking on this site" or "Turn on blocking on this site" for a web page. Either saves the override, or forgets it when it matches the global switch, then reloads the page. A private window keeps its overrides in memory until private browsing ends. Agents can change neither switch.
+
+The lists, EasyList and EasyPrivacy, are used under CC BY-SA 3.0. `just adblock-lists` fetches them again.
 
 ## Passkey flow
 

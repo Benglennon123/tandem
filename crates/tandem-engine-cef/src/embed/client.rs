@@ -9,6 +9,7 @@ wrap_client! {
         audible: PageAudio,
         slot: Slot<LiveBrowser>,
         owner: OwnerSlot,
+        private: bool,
     }
 
     impl Client {
@@ -25,6 +26,7 @@ wrap_client! {
                 self.events.clone(),
                 self.slot.clone(),
                 self.owner.clone(),
+                self.private,
             ))
         }
 
@@ -51,7 +53,7 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            Some(EmbedRequestHandler::new(self.events.clone()))
+            Some(EmbedRequestHandler::new(self.events.clone(), self.private))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
@@ -59,6 +61,7 @@ wrap_client! {
                 self.events.clone(),
                 self.favicon.clone(),
                 self.audible.clone(),
+                self.private,
             ))
         }
         // An agent's tab keeps its dialogs for the agent. The human's tabs show them.

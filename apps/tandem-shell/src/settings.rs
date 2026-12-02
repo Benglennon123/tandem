@@ -13,7 +13,8 @@ use tandem_settings::{
     AppearanceSettings, OtherAppLinks, PanelSettings, SearchSettings, SettingsStore,
 };
 use tandem_ui_mac::mac::{
-    AppHooks, SettingsUi, apply_theme, install_app_delegate, set_automatic_updates, start_updater,
+    AppHooks, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
+    set_automatic_updates, start_updater,
 };
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
@@ -68,6 +69,9 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_panels(&store.get().panels);
     crate::replay::apply(store.get().replay.frames);
     OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
+    // The menu bar is in by now. Moved shortcuts build it again.
+    apply_shortcuts(mtm, &store.get().shortcuts);
+    crate::blocking::apply(store.get().blocking);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -75,7 +79,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    let window = SettingsUi::new(mtm, store, home, profile, |settings| {
+    let window = SettingsUi::new(mtm, store, home, profile, move |settings| {
         crate::telemetry::settings_changed(settings);
         apply_search(&settings.search);
         apply_tabs(settings.tabs);
@@ -83,7 +87,9 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_panels(&settings.panels);
         crate::replay::apply(settings.replay.frames);
         OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
+        crate::blocking::apply(settings.blocking);
         set_automatic_updates(settings.updates.automatic);
+        apply_shortcuts(mtm, &settings.shortcuts);
     });
     window.set_import_hook(crate::imports::apply_import);
     if window.welcome_pending() {

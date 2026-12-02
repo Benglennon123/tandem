@@ -1,0 +1,24 @@
+[package]
+name = "tandem-adblock"
+description = "Built-in ad and tracker blocking: the lists, the compiled engine and its rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+tandem-core.workspace = true
+adblock.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tandem-workspace-hack.workspace = true
+
+[build-dependencies]
+adblock.workspace = true
+flate2.workspace = true
+
+[lints]
+workspace = true

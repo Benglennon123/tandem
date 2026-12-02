@@ -1,4 +1,5 @@
-//! Each command's stable name, as usage telemetry reports it.
+//! Each command's stable name, as usage telemetry reports it, and its id, as the
+//! shortcut settings store it.
 
 use super::Command;
 use crate::model::split::SplitCommand;
@@ -44,18 +45,33 @@ impl Command {
             Self::SavePdf => "save_pdf",
             Self::DevTools => "dev_tools",
             Self::DevConsole => "dev_console",
+            Self::AddExtension => "add_extension",
             Self::ShowHistory => "show_history",
+            Self::ShowClosedTabs => "show_closed_tabs",
             Self::ClearBrowsingData => "clear_browsing_data",
             Self::NewWindow => "new_window",
             Self::NewPrivateWindow => "new_private_window",
             Self::CopyUrl => "copy_url",
             Self::CopyMarkdownUrl => "copy_markdown_url",
             Self::OpenSettings => "open_settings",
+            Self::SiteBlocking(false) => "site_blocking_off",
+            Self::SiteBlocking(true) => "site_blocking_on",
             Self::AddPanel => "add_panel",
             Self::TogglePanel => "toggle_panel",
             Self::Split(SplitCommand::Toggle) => "split_toggle",
             Self::Split(SplitCommand::Swap) => "split_swap",
             Self::Split(SplitCommand::FocusOther) => "split_focus_other",
+        }
+    }
+
+    /// A stable id, unique to the command: its [`Command::name`], with the
+    /// position for the numbered ones, such as `select_tab_3`. The settings file
+    /// keys shortcuts by it, so it never changes once shipped.
+    #[must_use]
+    pub fn id(self) -> String {
+        match self {
+            Self::SelectTab(n) | Self::SelectSpace(n) => format!("{}_{n}", self.name()),
+            other => other.name().to_owned(),
         }
     }
 }
@@ -77,5 +93,16 @@ mod tests {
                 "{n}"
             );
         }
+    }
+
+    #[test]
+    fn every_action_has_its_own_id() {
+        let mut seen = std::collections::HashSet::new();
+        for a in super::super::actions() {
+            assert!(seen.insert(a.command.id()), "{:?}", a.command);
+        }
+        assert_eq!(Command::SelectTab(3).id(), "select_tab_3");
+        assert_eq!(Command::SelectSpace(9).id(), "select_space_9");
+        assert_eq!(Command::TogglePin.id(), "toggle_pin");
     }
 }

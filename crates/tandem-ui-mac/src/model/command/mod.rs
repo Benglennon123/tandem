@@ -42,6 +42,18 @@ pub enum CommandMode {
     EditUrl(TabId),
     /// Cmd+Y. Lists history, newest first. Return opens a page in a new tab.
     History,
+    /// Shift+Cmd+Y. Lists recently closed tabs, this space first. Return reopens
+    /// one where it was.
+    Closed,
+}
+
+impl CommandMode {
+    /// True for the modes where typed text may become a web search, so bangs
+    /// and suggestions apply. The history and closed tab lists only filter.
+    #[must_use]
+    pub fn searches_the_web(self) -> bool {
+        matches!(self, Self::NewTab | Self::EditUrl(_))
+    }
 }
 
 /// What a result does when chosen.
@@ -53,6 +65,8 @@ pub enum CommandAction {
     Open(String),
     /// Run a chrome command, as its menu item would.
     Run(Command),
+    /// Reopen a closed tab where it was.
+    Reopen(TabId),
 }
 
 /// One row in the results list.
@@ -66,6 +80,9 @@ pub struct CommandItem {
     pub subtitle: String,
     /// Short label on the right, such as "Switch to tab".
     pub hint: &'static str,
+    /// The row tells of an agent's doing, such as a tab an agent closed. Its
+    /// second line is the agent's voice: mono, in the accent.
+    pub agent: bool,
 }
 
 /// The result of choosing an item. The caller applies it to the browser.
@@ -84,6 +101,8 @@ pub enum CommandOutcome {
     },
     /// Run this chrome command.
     Run(Command),
+    /// Reopen this closed tab where it was.
+    Reopen(TabId),
 }
 
 /// Command bar state.
@@ -114,7 +133,9 @@ pub struct CommandBar {
     autofill: Option<String>,
     /// The last input suggestions were asked for.
     suggest_asked: String,
-    /// Offers the web panel commands. Off until the human turns panels on.
+    /// Whether the active tab's site blocks ads, for the blocking actions.
+    site_blocking: Option<bool>,
+    /// Offers the web panel commands. Off unless `TANDEM_WEB_PANELS` is on.
     web_panels: bool,
 }
 
@@ -128,7 +149,7 @@ impl CommandBar {
         // and show the rows from last time until the new ones arrive.
         self.found.mark_stale();
         let query = match mode {
-            CommandMode::NewTab | CommandMode::History => String::new(),
+            CommandMode::NewTab | CommandMode::History | CommandMode::Closed => String::new(),
             CommandMode::EditUrl(tab) => {
                 browser.tab(tab).map(|t| t.url.clone()).unwrap_or_default()
             }
@@ -189,7 +210,13 @@ impl CommandBar {
         self.suggestions.set_enabled(enabled);
     }
 
-    /// Offers the web panel commands or leaves them out, as Settings has panels.
+    /// Says whether the active tab's site blocks ads and trackers, so the bar offers
+    /// to turn it off or on. `None` offers neither. Set before [`CommandBar::open`].
+    pub fn set_site_blocking(&mut self, blocking: Option<bool>) {
+        self.site_blocking = blocking;
+    }
+
+    /// Offers the web panel commands or leaves them out, as the flag has panels.
     pub fn set_web_panels(&mut self, enabled: bool) {
         self.web_panels = enabled;
     }
@@ -204,6 +231,10 @@ impl CommandBar {
     pub fn placeholder(&self) -> &'static str {
         match self.mode {
             Some(CommandMode::History) => "Search history",
+            Some(CommandMode::Closed) if self.items.is_empty() && self.query.is_empty() => {
+                "Nothing closed yet"
+            }
+            Some(CommandMode::Closed) => "Search closed tabs",
             _ => "Search or enter address",
         }
     }
@@ -250,7 +281,7 @@ impl CommandBar {
     /// The bang in the input, such as `!gh`, outside the history view.
     #[must_use]
     pub fn bang(&self) -> Option<&'static bang::Bang> {
-        self.mode.filter(|m| *m != CommandMode::History)?;
+        self.mode.filter(|m| m.searches_the_web())?;
         bang::parse(&self.query).map(|q| q.bang)
     }
 
@@ -342,9 +373,11 @@ impl CommandBar {
         Some(match (item.action, mode) {
             (CommandAction::SwitchTab(tab), _) => CommandOutcome::SwitchTab(tab),
             (CommandAction::Run(command), _) => CommandOutcome::Run(command),
-            (CommandAction::Open(url), CommandMode::NewTab | CommandMode::History) => {
-                CommandOutcome::OpenNewTab(url)
-            }
+            (CommandAction::Reopen(tab), _) => CommandOutcome::Reopen(tab),
+            (
+                CommandAction::Open(url),
+                CommandMode::NewTab | CommandMode::History | CommandMode::Closed,
+            ) => CommandOutcome::OpenNewTab(url),
             (CommandAction::Open(url), CommandMode::EditUrl(tab)) => {
                 CommandOutcome::Navigate { tab, url }
             }
@@ -372,50 +405,13 @@ impl CommandBar {
         self.refresh(browser);
     }
 
-    /// The text to fetch suggestions for now, if any. `None` while suggestions
-    /// are off, in a private window, in the history view or for an address.
-    #[must_use]
-    pub fn suggestion_query(&self) -> Option<String> {
-        let mode = self.mode?;
-        if mode == CommandMode::History || self.search.suggest_url("").is_none() {
-            return None;
-        }
-        let q = self.query.trim();
-        if q.is_empty()
-            || bang::parse(q).is_some()
-            || interpret_with(q, &self.search).kind == InputKind::Url
-        {
-            return None;
-        }
-        self.suggestions.allowed().then(|| q.to_owned())
-    }
-
-    /// The suggestions to fetch now: the query and the engine's suggest URL for
-    /// it. Each query is asked for once.
-    pub fn take_suggestion_request(&mut self) -> Option<(String, String)> {
-        let q = self.suggestion_query()?;
-        if q == self.suggest_asked {
-            return None;
-        }
-        let url = self.search.suggest_url(&q)?;
-        self.suggest_asked.clone_from(&q);
-        Some((q, url))
-    }
-
-    /// Suggestions arrived for `query`. Dropped unless it is still the input.
-    pub fn suggestions_arrived(&mut self, query: &str, list: Vec<String>, browser: &Browser) {
-        if self.mode.is_none() || query != self.query.trim() || !self.suggestions.allowed() {
-            tracing::trace!(query, "stale suggestions dropped");
-            return;
-        }
-        self.suggestions.store(query, list);
-        self.refresh(browser);
-    }
-
     /// Asks for history for the current query: from the store now, or from the
     /// chrome later.
     fn ask_history(&mut self) {
-        let Some(mode) = self.mode else { return };
+        // The closed tab list reads the browser, never history.
+        let Some(mode) = self.mode.filter(|m| *m != CommandMode::Closed) else {
+            return;
+        };
         let query = HistoryQuery::for_input(mode, &self.query);
         if self.found.answers(&query) {
             return;
@@ -448,6 +444,7 @@ impl CommandBar {
             found: &self.found,
             suggestions: self.suggestions.list(),
             may_autofill: self.may_autofill,
+            site_blocking: self.site_blocking,
         });
         self.items = out.items;
         if !self.web_panels {

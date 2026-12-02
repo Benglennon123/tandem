@@ -32,6 +32,7 @@
 //! - `link_hover`: the pill that shows the link under the pointer.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
+//! - `closed`: the Closed panel and list, and reopening a closed tab.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `pages`: closing tabs and letting go of their page views, and the leak check.
 //!   The model is `model::pages`.
@@ -57,6 +58,7 @@ mod appearance;
 mod archive;
 mod audio;
 mod class;
+mod closed;
 mod command;
 mod command_feed;
 mod cover;
@@ -188,6 +190,8 @@ pub(crate) struct State {
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
     downloads: downloads::DownloadShelf,
+    /// The Closed panel the bin opens over the tab list.
+    closed: closed::ClosedPanelViews,
     /// The page in HTML fullscreen, and the window state it changed.
     fullscreen: fullscreen::Fullscreen,
     /// The video floating in picture in picture, and every tab's video.
@@ -244,18 +248,18 @@ impl State {
         // From the key press to the bar on screen.
         let _timed = matches!(
             command,
-            Command::NewTab | Command::EditUrl | Command::ShowHistory
+            Command::NewTab | Command::EditUrl | Command::ShowHistory | Command::ShowClosedTabs
         )
         .then(|| Timed::start("command bar open"));
         let active = self.browser.active_tab().map(|t| t.id);
         let duration = match command {
             Command::NewTab => {
-                self.command.open(CommandMode::NewTab, &self.browser);
+                self.open_command(CommandMode::NewTab);
                 0.0
             }
             Command::EditUrl => {
                 let mode = active.map_or(CommandMode::NewTab, CommandMode::EditUrl);
-                self.command.open(mode, &self.browser);
+                self.open_command(mode);
                 0.0
             }
             Command::CloseTab => {
@@ -325,14 +329,16 @@ impl State {
                 COMPACT_DURATION
             }
             Command::ShowHistory => {
-                self.command.open(CommandMode::History, &self.browser);
+                self.open_command(CommandMode::History);
                 0.0
             }
+            Command::ShowClosedTabs => self.show_closed_tabs(),
             // The controller handles these before they reach the state.
             Command::OpenSettings
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace
+            | Command::SiteBlocking(_)
             | Command::SpaceProfile => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
@@ -420,6 +426,7 @@ impl State {
         self.update_fills();
         self.update_toolbar();
         self.sync_shelf();
+        self.sync_closed_panel();
         drop(sidebar_timed);
 
         // Ease in when the sidebar goes away, ease out when it comes or stays.
