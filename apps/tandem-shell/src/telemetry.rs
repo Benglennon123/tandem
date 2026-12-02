@@ -108,6 +108,9 @@ fn changed_sections(a: &Settings, b: &Settings) -> Vec<&'static str> {
     if a.shortcuts != b.shortcuts {
         out.push("shortcuts");
     }
+    if a.agents != b.agents {
+        out.push("agents");
+    }
     if a.blocking != b.blocking {
         out.push("blocking");
     }

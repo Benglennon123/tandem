@@ -26,6 +26,8 @@ pub struct AppHooks {
     pub show_settings: Box<dyn Fn()>,
     /// Show the first-run welcome again.
     pub show_welcome: Box<dyn Fn()>,
+    /// Show the agents page over the window used last. See ADR 0050.
+    pub show_agents: Box<dyn Fn()>,
 }
 
 /// Instance variables of [`AppDelegate`].
@@ -46,6 +48,11 @@ define_class!(
         #[unsafe(method(showSettings:))]
         fn show_settings(&self, _sender: Option<&AnyObject>) {
             (self.ivars().hooks.show_settings)();
+        }
+
+        #[unsafe(method(showAgents:))]
+        fn show_agents(&self, _sender: Option<&AnyObject>) {
+            (self.ivars().hooks.show_agents)();
         }
 
         #[unsafe(method(showWelcome:))]

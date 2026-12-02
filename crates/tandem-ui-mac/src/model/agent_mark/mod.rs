@@ -121,7 +121,7 @@ pub fn tint(mark: AgentMark) -> Option<Rgb> {
 
 /// The least contrast a mark's color needs against the panel, as for icons and
 /// large text.
-const MIN_CONTRAST: f64 = 3.0;
+pub const MIN_CONTRAST: f64 = 3.0;
 
 #[cfg(test)]
 mod tests {

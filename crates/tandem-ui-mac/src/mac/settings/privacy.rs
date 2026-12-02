@@ -1,6 +1,6 @@
 //! The privacy section: ad and tracker blocking (ADR 0048), the usage and crash
-//! report switches, a way to see exactly what was sent, and whether agent tabs keep a
-//! replay (ADR 0034).
+//! report switches, a way to see exactly what was sent, whether agent tabs keep a
+//! replay (ADR 0034), and whether tandem keeps what agents did (ADR 0050).
 
 use std::rc::Rc;
 
@@ -24,6 +24,10 @@ const CRASH_HINT: &str = "Where tandem crashed or logged an error, named by its 
 /// Under the replay switch.
 const REPLAY_HINT: &str = "A picture of the page after each step an agent takes, so you can \
      watch what it did. Kept on this Mac until the tab closes. Never sent anywhere.";
+/// Under the agent history switch.
+const HISTORY_HINT: &str = "What each agent did, step by step, for the agents page. Typed \
+     passwords and codes are never kept. Kept on this Mac for 30 days. Never sent anywhere. \
+     Turning this off forgets it.";
 /// Under both switches in the welcome, which has room for one short line.
 const WELCOME_HINT: &str = "Never your pages, your searches or what you type. \
      You can change this any time in Settings.";
@@ -38,6 +42,8 @@ pub(super) struct PrivacySection {
     crashes: Retained<NSButton>,
     /// "Keep a replay of agent tabs". Not in the welcome.
     replay: Option<Retained<NSButton>>,
+    /// "Keep agent history". Not in the welcome.
+    history: Option<Retained<NSButton>>,
     /// "Block ads and trackers".
     blocking: Retained<NSButton>,
 }
@@ -88,6 +94,7 @@ impl PrivacySection {
                 usage,
                 crashes,
                 replay: None,
+                history: None,
                 blocking,
             })
             .refreshed();
@@ -99,6 +106,12 @@ impl PrivacySection {
         });
         y += ROW_STEP;
         y += hint(cx, &view, REPLAY_HINT, y) + space::S16;
+        let prefs = Rc::clone(&cx.prefs);
+        let history = checkbox(cx, &view, "Keep agent history", y, move |on| {
+            prefs.update(|s| s.agents.keep_history = on);
+        });
+        y += ROW_STEP;
+        y += hint(cx, &view, HISTORY_HINT, y) + space::S16;
         if !tandem_telemetry::build_sends() {
             y += hint(cx, &view, LOCAL_ONLY, y + space::S4) + space::S16;
         }
@@ -119,6 +132,7 @@ impl PrivacySection {
             usage,
             crashes,
             replay: Some(replay),
+            history: Some(history),
             blocking,
         })
         .refreshed()
@@ -154,6 +168,9 @@ impl Section for PrivacySection {
         set_checked(&self.crashes, t.crash_reports);
         if let Some(replay) = &self.replay {
             set_checked(replay, self.cx.prefs.get().replay.frames);
+        }
+        if let Some(history) = &self.history {
+            set_checked(history, self.cx.prefs.get().agents.keep_history);
         }
         set_checked(
             &self.blocking,

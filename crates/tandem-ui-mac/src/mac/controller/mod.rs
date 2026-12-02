@@ -44,8 +44,8 @@
 //!   `model::pip`.
 //! - `quick`: links from other apps, each in a small window of its own.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
-//! - `cover`: the welcome over the whole window, or settings on the page sheet. The models
-//!   are `model::welcome` and `model::settings_page`.
+//! - `cover`: the welcome, or settings and the agents page (`agent_center`) on the page
+//!   sheet. The models are `model::welcome`, `settings_page` and `agent_center`.
 //! - `web_panels`: small web pages docked beside the page. The model is
 //!   `model::web_panel`.
 //!
@@ -53,6 +53,7 @@
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+pub(crate) mod agent_center;
 mod agent_rows;
 mod appearance;
 mod archive;
@@ -335,6 +336,7 @@ impl State {
             Command::ShowClosedTabs => self.show_closed_tabs(),
             // The controller handles these before they reach the state.
             Command::OpenSettings
+            | Command::OpenAgents
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace

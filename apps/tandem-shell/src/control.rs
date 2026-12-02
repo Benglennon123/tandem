@@ -10,7 +10,7 @@
 use std::sync::{Arc, OnceLock};
 
 use tandem_broker::{Broker, BrokerError};
-use tandem_core::{Answer, Control, TabId};
+use tandem_core::{AgentId, Answer, Control, TabId};
 
 /// Shared handle the chrome uses to report takeover and hand back. Cheap to clone.
 #[derive(Clone, Default)]
@@ -52,6 +52,32 @@ impl ControlReporter {
                 tracing::warn!(%tab, %error, "broker refused the approval answer");
             }
         });
+    }
+
+    /// The human pauses `agent` in every tab, from the agents page.
+    pub(crate) fn pause_agent(&self, agent: AgentId) {
+        self.on_broker(move |broker| broker.pause_agent(agent));
+    }
+
+    /// The human lets a paused agent carry on.
+    pub(crate) fn resume_agent(&self, agent: AgentId) {
+        self.on_broker(move |broker| broker.resume_agent(agent));
+    }
+
+    /// The human stops `agent`. Its tabs are let go on the broker's runtime, never
+    /// on the main thread.
+    pub(crate) fn stop_agent(&self, agent: AgentId) {
+        self.on_broker(move |broker| broker.stop_agent(agent));
+    }
+
+    /// Runs `f` on the broker's runtime.
+    fn on_broker(&self, f: impl FnOnce(&Broker) + Send + 'static) {
+        let (Some(broker), Some(runtime)) = (self.broker.get(), self.runtime.get()) else {
+            tracing::warn!("broker not running. the agents page did nothing");
+            return;
+        };
+        let broker = Arc::clone(broker);
+        runtime.spawn(async move { f(&broker) });
     }
 
     /// Tells the broker who now controls `tab`. Agent calls return `Paused` until the
