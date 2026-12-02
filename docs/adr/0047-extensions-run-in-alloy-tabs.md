@@ -79,7 +79,7 @@ Work goes in steps, each behind `TANDEM_EXTENSIONS=1` until the last.
 
 Picture in picture (gap 4) does not come with this. It has its own floating window, see [ADR 0043](0043-picture-in-picture-in-our-own-window.md).
 
-Saved passwords build on this, through password manager extensions. [ADR 0046](0046-saved-passwords-through-extensions.md) lists what they need from it, step 4 above among them.
+Saved passwords build on this, through password manager extensions. [ADR 0050](0046-saved-passwords-through-extensions.md) lists what they need from it, step 4 above among them.
 
 ## Consequences
 

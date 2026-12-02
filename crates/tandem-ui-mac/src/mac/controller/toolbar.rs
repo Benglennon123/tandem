@@ -98,7 +98,8 @@ impl State {
             .map(crate::model::Tab::address_label)
             .unwrap_or_default();
         let (shown, tint, icon) = if self.cover_in_page() {
-            ("Settings".to_owned(), Color::Ink, "gearshape")
+            let (words, icon) = self.cover_title();
+            (words.to_owned(), Color::Ink, icon)
         } else if text.is_empty() {
             (
                 "Search or enter address".to_owned(),

@@ -1,4 +1,4 @@
-//! Empties a page's password fields before an agent reads it. See ADR 0046.
+//! Empties a page's password fields before an agent reads it. See ADR 0050.
 //!
 //! The broker asks for this each time an agent gains control of a tab the human had.
 //! The script runs in the page's own world, the one an agent's scripts run in, and in

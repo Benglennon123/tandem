@@ -62,6 +62,7 @@ Each MCP connection gets a random `agent_session` ID, made when the agent connec
 | `unknown_tab` | No tab with that ID. |
 | `not_owner` | The tab belongs to another agent. |
 | `paused` | The human has the tab. |
+| `agent_paused`, `stopped` | The human paused or stopped the agent on the agents page. |
 | `no_backend` | The engine asked for is not running. |
 | `engine_unsupported`, `engine_navigation`, `engine_script`, `engine_closed` | The engine refused, the load failed, a page script failed, or the page was closed. |
 | `stale_ref`, `obscured`, `timeout` | The node is gone, something covers it, or the page did not get there in time. |

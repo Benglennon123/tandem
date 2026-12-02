@@ -34,7 +34,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`, the per-site ad blocking switch included. Chromium keeps cookies and storage. |
 | `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md). |
-| `tandem-site-rules` | Site rules for agents, one line of text per rule, in `<profile>/site-rules.sqlite`. The broker tells agents a site's rules, and the Settings Agents pane edits them. See [ADR 0050](adr/0050-site-rules-for-agents.md). |
+| `tandem-site-rules` | Site rules for agents, one line of text per rule, in `<profile>/site-rules.sqlite`. The broker tells agents a site's rules, and the Settings Agents pane edits them. See [ADR 0051](adr/0051-site-rules-for-agents.md). |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
@@ -154,7 +154,7 @@ Chromium keeps cookies and storage in the profile's request context. Agent tabs 
 
 `tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like, and the sites where the human turned ad blocking off or on.
 
-`tandem-site-rules` keeps the human's site rules for agents: plain text, told to every agent on the site. They guide agents and stop nothing. See [ADR 0050](adr/0050-site-rules-for-agents.md).
+`tandem-site-rules` keeps the human's site rules for agents: plain text, told to every agent on the site. They guide agents and stop nothing. See [ADR 0051](adr/0051-site-rules-for-agents.md).
 
 ## Downloads
 
@@ -204,6 +204,7 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - Each page row holds the URL, title, human and agent visit counts, and the last visit and visitor. Each visit row holds its time and visitor.
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
+- `agent_tasks` and `agent_lines` keep agent history for the agents page, one task per connection, for 30 days. See [ADR 0050](adr/0050-agents-page.md).
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
 - Before an import reads another browser's data, the human picks that browser's folder in an open panel. Recent macOS blocks reading another app's data otherwise, and the pick grants access to everything inside, with no Full Disk Access. The panel opens on the browser's folder in `Application Support` and says why macOS asks. Full Disk Access stays as the fallback if macOS still blocks it.
 - Chrome, Arc and Brave are read as Chromium: `Bookmarks` and a copy of `History` from every profile. Arc's `StorableSidebar.json` adds its spaces, pinned tabs, folders and favorites. Zen and Firefox are read from a copy of each profile's `places.sqlite`.
@@ -233,6 +234,15 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - Both pages share one root view, `mac/settings/stage.rs`, which draws their buttons and takes their keys.
 - Appearance options are picked from tiles that draw the window with the option applied (`mac/settings/preview.rs`, geometry in `model::settings_preview`). Density and paper grain are stored in `settings.json` but not drawn yet, so the page leaves them out.
 - The sidebar side comes from `appearance.sidebar_side` and lives on `model::Sidebar`, not in the saved session. `model::layout::chrome_layout` puts it on either edge. On the right, peeking measures from the right edge, and the traffic lights stay at the top left above the sheet instead of riding the sidebar. On top, `model::layout::strip` lays the sidebar out as a two-row tab strip across the window. A space's tabs still lay out as a `SpaceLayout`, so rows, hits, drags and holds are shared; only its drop gaps aim along `x`. Compact hides the strip above the window and it peeks from the top edge. The strip has no space name, dots or new space button: its space button opens `model::space_menu::switcher_menu`, which switches spaces, makes one, renames the space and picks its profile. `mac::controller::strip` frames the strip, owns the space, downloads and settings buttons, and hangs the downloads shelf in a card under its button.
+
+## Agents page
+
+One page for every agent, on the sheet like settings. See [ADR 0050](adr/0050-agents-page.md).
+
+- The broker keeps which agents are paused or stopped (`tandem-broker::agents`) and refuses their calls in `authorize`, `open_tab` and `take_tab`. It sends each agent's news, such as connected, holds a tab, call started, paused or gone, to an `AgentHook`.
+- `tandem-mcp` refuses a paused or stopped agent's call before it runs, and reports when an `execute` or `run_recipe` call starts and ends.
+- The shell posts news, trail steps and control changes to one `model::agent_center::AgentCenter` on the UI thread (`apps/tandem-shell/src/agent_center.rs`). It writes each line to `history.sqlite` through the `HistoryWriter`, while Settings > Privacy > "Keep agent history" is on.
+- `mac/controller/agent_center/` draws the page on the cover host. Pause, Resume and Stop go back to the broker through the shell's control reporter.
 
 ## Command bar
 

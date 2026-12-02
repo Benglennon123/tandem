@@ -89,6 +89,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
+    (Command::OpenAgents, "Agents", Needs::Nothing),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),

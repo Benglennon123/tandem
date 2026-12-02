@@ -126,7 +126,7 @@ pub struct TabInfo {
     /// What the human chose about the last approval, until the next action.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    /// Rules for the tab's site, with agent authors credited. See ADR 0050.
+    /// Rules for the tab's site, with agent authors credited. See ADR 0051.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site_rules: Option<String>,
 }

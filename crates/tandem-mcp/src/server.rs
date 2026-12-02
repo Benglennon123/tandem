@@ -39,6 +39,8 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::NotTaken(_)
         | BrokerError::SiteRule(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
+        | BrokerError::AgentPaused
+        | BrokerError::Stopped
         | BrokerError::NeedsApproval { .. }
         | BrokerError::ScriptsRefused { .. }
         | BrokerError::Engine(_)
@@ -102,8 +104,31 @@ impl ServerHandler for TandemServer {
             self.broker.note_tool_call(self.agent, tab, &tool);
         }
         let began = Instant::now();
-        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        let result = self.tool_router.call(tcc).await;
+        // A paused or stopped agent runs nothing, not even a script that only computes.
+        let result = match self.broker.admit(self.agent) {
+            Err(e) => Err(to_mcp(e)),
+            Ok(()) => {
+                let run = RUNS.contains(&tool.as_str());
+                if run {
+                    self.broker.call_started(self.agent, &tool);
+                }
+                let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+                let result = self.tool_router.call(tcc).await;
+                if run {
+                    let ok = !matches!(
+                        &result,
+                        Err(_)
+                            | Ok(rmcp::model::CallToolResponse::Complete(CallToolResult {
+                                is_error: Some(true),
+                                ..
+                            }))
+                    );
+                    let ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
+                    self.broker.call_ended(self.agent, ok, ms);
+                }
+                result
+            }
+        };
         let error = match &result {
             Ok(rmcp::model::CallToolResponse::Complete(r)) if r.is_error == Some(true) => {
                 Some(TOOL_ERROR)
@@ -141,6 +166,9 @@ impl ServerHandler for TandemServer {
             .with_instructions(instructions(self.broker.recipes().is_some()))
     }
 }
+
+/// The calls the agents page shows as runs: one script each. See ADR 0050.
+const RUNS: [&str; 2] = ["execute", "run_recipe"];
 
 /// The kind a tool that answered with an error result gets, such as `execute`
 /// when the agent's code threw.

@@ -96,7 +96,7 @@ Extensions come first. They are what stops a developer making tandem their defau
 | Rank | Gap | Why developers care | Route |
 | --- | --- | --- | --- |
 | 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Alloy tabs plus our own install, buttons and popups. ADR 0047. |
-| 2 | Fills saved passwords | Every login means copying from Passwords. | Password manager extensions. Apple's iCloud Passwords extension later. ADR 0046. |
+| 2 | Fills saved passwords | Every login means copying from Passwords. | Password manager extensions. Apple's iCloud Passwords extension later. ADR 0050. |
 | 3 | Ad and tracker blocking | Most developers run uBlock everywhere. | Built in, with Brave's adblock-rust. |
 | 4 | Picture in picture | Talks and tutorials beside the editor. | Our own floating window, ADR 0043. See [media](media.md#picture-in-picture). |
 | 5 | Handoff to iPhone | Carry on reading a page on the phone. | macOS Handoff. About a day of work. |

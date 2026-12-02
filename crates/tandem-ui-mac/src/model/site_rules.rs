@@ -1,6 +1,6 @@
 //! The Agents pane in Settings: the human's site rules for agents, grouped by site,
 //! and the form that adds or edits one. Plain data, so it is tested here. See
-//! ADR 0050.
+//! ADR 0051.
 
 use tandem_core::{RuleAuthor, SiteRule};
 

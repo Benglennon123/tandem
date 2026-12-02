@@ -16,6 +16,7 @@
 //! ignored, so an older build still reads a newer file. Bump [`VERSION`] only when an
 //! existing field changes meaning, and add a step to `store::migrate` for it.
 
+mod agents;
 mod appearance;
 mod archive;
 mod blocking;
@@ -30,6 +31,7 @@ mod uploads;
 
 use serde::{Deserialize, Serialize};
 
+pub use agents::AgentSettings;
 pub use appearance::{
     AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
@@ -79,6 +81,8 @@ pub struct Settings {
     pub links: LinkSettings,
     /// Keyboard shortcuts moved from their defaults.
     pub shortcuts: ShortcutSettings,
+    /// Whether tandem keeps what agents did.
+    pub agents: AgentSettings,
     /// Whether ads and trackers are blocked.
     pub blocking: BlockingSettings,
     /// Web panels: small pages docked beside the page.
@@ -100,6 +104,7 @@ impl Default for Settings {
             replay: ReplaySettings::default(),
             links: LinkSettings::default(),
             shortcuts: ShortcutSettings::default(),
+            agents: AgentSettings::default(),
             blocking: BlockingSettings::default(),
             panels: PanelSettings::default(),
         }

@@ -9,7 +9,7 @@
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts` and `site-rules`, Settings panes with sample data, `panel` and
-//! `panel-float`, web panels with one open beside or over the page, or `notice` and
+//! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
@@ -17,6 +17,12 @@
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
+#[cfg(target_os = "macos")]
+#[path = "support/agents_demo.rs"]
+mod agents_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/notice_demo.rs"]
+mod notice_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/panel_demo.rs"]
 mod panel_demo;
@@ -152,7 +158,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some(
             "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
-            | "site-rules",
+            | "site-rules" | "agents",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
@@ -189,10 +195,16 @@ fn main() -> anyhow::Result<()> {
         _ => None,
     };
 
+    let agents = if demo.as_deref() == Some("agents") {
+        Some(agents_demo::show(mtm, &chrome)?)
+    } else {
+        None
+    };
+
     let notice = match demo.as_deref() {
         Some(which @ ("notice" | "notice-more")) => {
             let window = chrome.window().context("the chrome has no window")?;
-            Some(show_notice(
+            Some(notice_demo::show(
                 mtm,
                 &window,
                 &browsers,
@@ -216,47 +228,10 @@ fn main() -> anyhow::Result<()> {
 
     app.run();
     drop(settings);
+    drop(agents);
     drop(notice);
     drop(chrome);
     return Ok(());
-
-    // Draws the protected media notice, or its explanation, over the active page.
-    fn show_notice(
-        mtm: MainThreadMarker,
-        window: &objc2_app_kit::NSWindow,
-        browsers: &tandem_ui_mac::mac::PlaceholderBrowsers,
-        more: bool,
-    ) -> anyhow::Result<tandem_ui_mac::mac::TabPrompt> {
-        use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
-        use tandem_ui_mac::model::protected_media::{explanation, notice};
-
-        if let Some(root) = window.contentView() {
-            root.layoutSubtreeIfNeeded();
-        }
-        let over = browsers
-            .borrow()
-            .iter()
-            .find(|v| v.window().is_some() && !v.isHiddenOrHasHiddenAncestor())
-            .cloned()
-            .context("no placeholder page on screen")?;
-        let copy = if more {
-            explanation()
-        } else {
-            notice("open.spotify.com")
-        };
-        let spec = PromptSpec {
-            agent: None,
-            title: copy.title,
-            message: copy.message,
-            fields: Vec::new(),
-            accept: copy.accept.to_owned(),
-            decline: copy.decline.map(str::to_owned),
-            also: None,
-            modal: false,
-            takes_focus: false,
-        };
-        Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
-    }
 
     // Runs the main run loop for a while, so queued work and animations finish.
     fn settle(time: std::time::Duration) {

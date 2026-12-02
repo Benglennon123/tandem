@@ -1,5 +1,5 @@
 //! Site rules for agents: one line of plain text the human keeps for a site, which
-//! every agent working there is told. See ADR 0050.
+//! every agent working there is told. See ADR 0051.
 //!
 //! [`SiteRuleStore`] owns `<profile>/site-rules.sqlite`. [`SitePattern`] reads a rule's
 //! site, an exact host or `*.host` for it and every subdomain, and matches URLs to it.
