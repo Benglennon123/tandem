@@ -336,12 +336,10 @@ impl State {
         ui.sidebar.setFrame(ns_rect(local));
         // The downloads shelf takes its room from the bottom of the tab list.
         let shelf = self.apply_shelf_frames(sb.width, sb.height);
-        let pages = Rect::new(
-            0.0,
-            0.0,
-            sb.width,
-            (sb.height - BOTTOM_BAR_HEIGHT - shelf).max(0.0),
-        );
+        // The web panel icons sit above the shelf, and take their room the same way.
+        let foot = sb.height - BOTTOM_BAR_HEIGHT - shelf;
+        let panels = self.apply_panel_bar_frames(sb.width, foot);
+        let pages = Rect::new(0.0, 0.0, sb.width, (foot - panels).max(0.0));
         ui.pages_clip.setFrame(ns_rect(pages));
         ui.essentials.setFrame(ns_rect(pages));
 

@@ -39,6 +39,12 @@ pub(crate) enum Source {
     Glance,
     /// The floating picture in picture window, over its video.
     Pip,
+    /// A web panel's header.
+    Panel,
+    /// The strip on a web panel's inner edge that drags its width.
+    PanelGrip,
+    /// The bar of web panel icons.
+    PanelBar,
 }
 
 /// Kind of pointer event.

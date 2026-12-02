@@ -65,6 +65,9 @@ pub struct StripBar {
     pub center: f64,
     /// The downloads button, while there are downloads to list.
     pub downloads: Option<Rect>,
+    /// Room for the web panel icons, before downloads and settings, while there
+    /// are panels.
+    pub panels: Option<Rect>,
     /// The settings button, at the toolbar row's right end.
     pub settings: Rect,
 }
@@ -72,9 +75,16 @@ pub struct StripBar {
 /// Lays out the strip's fixed parts for a window `width` wide. `lights` is the
 /// traffic lights' right edge and vertical centre, `None` when they are hidden
 /// for good, as in fullscreen. `space` is how wide the space button's words
-/// are. `downloads` says whether the downloads button shows.
+/// are. `downloads` says whether the downloads button shows, and `panels` how
+/// wide the web panel icons are, zero for none.
 #[must_use]
-pub fn strip_bar(width: f64, lights: Option<(f64, f64)>, space: f64, downloads: bool) -> StripBar {
+pub fn strip_bar(
+    width: f64,
+    lights: Option<(f64, f64)>,
+    space: f64,
+    downloads: bool,
+    panels: f64,
+) -> StripBar {
     let half = STRIP_TAB_HEIGHT / 2.0;
     let edge = (TRAFFIC_LIGHT_ZONE - STRIP_TAB_HEIGHT) / 4.0;
     let center = lights
@@ -106,7 +116,16 @@ pub fn strip_bar(width: f64, lights: Option<(f64, f64)>, space: f64, downloads: 
     let settings = tool(width - SIDEBAR_PAD + 2.0 - TOOL_SIZE);
     let downloads = downloads.then(|| tool(settings.x - TOOL_GAP - TOOL_SIZE));
     let address_x = x - TOOL_GAP + space::S8;
-    let address_end = downloads.map_or(settings.x, |d| d.x) - space::S8;
+    let end = downloads.map_or(settings.x, |d| d.x);
+    let panels = (panels > 0.0).then(|| {
+        Rect::new(
+            end - TOOL_GAP - panels,
+            TRAFFIC_LIGHT_ZONE,
+            panels,
+            ADDRESS_HEIGHT,
+        )
+    });
+    let address_end = panels.map_or(end, |p| p.x) - space::S8;
     let address = Rect::new(
         address_x,
         TRAFFIC_LIGHT_ZONE,
@@ -130,6 +149,7 @@ pub fn strip_bar(width: f64, lights: Option<(f64, f64)>, space: f64, downloads: 
         tabs,
         center,
         downloads,
+        panels,
         settings,
     }
 }
@@ -531,22 +551,22 @@ mod tests {
 
     #[test]
     fn the_space_button_leads_the_tab_row_after_the_lights() {
-        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false);
+        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false, 0.0);
         assert!(bar.space.x > 78.0);
         assert!(bar.space.max_x() < bar.tabs.x, "the tabs follow it");
         assert!((bar.space.center().1 - 18.0).abs() < 1e-9);
         assert!((bar.tabs.max_x() - (1200.0 - SIDEBAR_PAD)).abs() < 1e-9);
         // A long name stops growing the button.
-        let long = strip_bar(1200.0, Some((78.0, 18.0)), 900.0, false);
+        let long = strip_bar(1200.0, Some((78.0, 18.0)), 900.0, false, 0.0);
         assert!((long.space.width - STRIP_SPACE_MAX).abs() < 1e-9);
         // Fullscreen: no lights, so the button starts at the edge.
-        let full = strip_bar(1200.0, None, 60.0, false);
+        let full = strip_bar(1200.0, None, 60.0, false, 0.0);
         assert!((full.space.x - SIDEBAR_PAD).abs() < 1e-9);
     }
 
     #[test]
     fn the_toolbar_row_ends_in_downloads_and_settings() {
-        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false);
+        let bar = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, false, 0.0);
         let a = bar.chrome.address;
         assert!(a.y >= bar.tabs.max_y() && a.max_y() < STRIP_HEIGHT);
         let reload = bar.chrome.tool(ToolbarButton::Reload).unwrap();
@@ -555,7 +575,7 @@ mod tests {
         assert_eq!(bar.downloads, None, "no downloads, no button");
         assert!(a.max_x() < bar.settings.x);
         assert!((bar.settings.center().1 - a.center().1).abs() < 1e-9);
-        let busy = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true);
+        let busy = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 0.0);
         let d = busy.downloads.unwrap();
         assert!(busy.chrome.address.max_x() < d.x && d.max_x() < busy.settings.x);
         assert!(
@@ -565,6 +585,22 @@ mod tests {
         assert_eq!(
             bar.chrome.hit(a.x + 10.0, a.center().1),
             Some(super::super::ChromeHit::Address)
+        );
+    }
+
+    #[test]
+    fn web_panel_icons_take_room_from_the_address_bar() {
+        let plain = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 0.0);
+        assert_eq!(plain.panels, None);
+        let with = strip_bar(1200.0, Some((78.0, 18.0)), 60.0, true, 90.0);
+        let room = with.panels.expect("room");
+        let downloads = with.downloads.expect("downloads");
+        assert_eq!(room.max_x() + TOOL_GAP, downloads.x);
+        assert_eq!(room.width, 90.0);
+        assert!(with.chrome.address.max_x() < room.x);
+        assert_eq!(
+            plain.chrome.address.width - with.chrome.address.width,
+            90.0 + TOOL_GAP
         );
     }
 

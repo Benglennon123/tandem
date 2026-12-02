@@ -23,4 +23,6 @@ mod window;
 
 pub use self::scene::{Catch, Layer, PointerScene, PointerTarget};
 pub use self::view::{HitRule, HitStep};
-pub use self::window::{ChromePart, GlanceLayer, Overlays, Sheet, WindowScene, window_scene};
+pub use self::window::{
+    ChromePart, GlanceLayer, Overlays, PanelLayer, Sheet, WindowScene, window_scene,
+};

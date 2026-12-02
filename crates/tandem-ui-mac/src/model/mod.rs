@@ -50,6 +50,7 @@ pub mod tab_menu;
 pub mod takeover;
 pub mod trail;
 pub mod unload;
+pub mod web_panel;
 pub mod welcome;
 pub mod windows;
 pub mod zoom;

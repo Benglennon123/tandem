@@ -163,6 +163,13 @@ pub fn shortcuts() -> Vec<Shortcut> {
         shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
         super::link::copy_markdown_shortcut(),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(
+            C::TogglePanel,
+            "p",
+            M::CMD_OPTION,
+            "Toggle Web Panel",
+            G::View,
+        ),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),

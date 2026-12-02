@@ -30,7 +30,7 @@ impl State {
     pub(super) fn pointer_scene(&self) -> WindowScene {
         let root: &NSView = &self.ui.root;
         let size = root.bounds().size;
-        let chrome = self.dock_agent(layout::chrome_layout(
+        let chrome = self.docked(layout::chrome_layout(
             size.width,
             size.height,
             &self.sidebar,
@@ -50,6 +50,7 @@ impl State {
             .and_then(|_| shown_in(&self.ui.command.host, root));
         let overlays = Overlays {
             downloads: shown_in(self.downloads.host(), root),
+            panel: self.panel_layer(root),
             pill: shown_in(&self.ui.pill.host, root),
             trail: shown_in(&self.ui.trail.host, root),
             replay: shown_in(&self.ui.replay.host, root),

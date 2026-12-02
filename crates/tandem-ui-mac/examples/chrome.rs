@@ -8,7 +8,8 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, or `notice` and
+//! window, `panel` and `panel-float`, web panels with one open beside or over the
+//! page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
@@ -136,6 +137,10 @@ fn main() -> anyhow::Result<()> {
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more") => {}
+        Some(which @ ("panel" | "panel-float")) => {
+            chrome.set_web_panels(demo_panels(which == "panel-float"));
+            chrome.perform(Command::TogglePanel);
+        }
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
@@ -188,6 +193,25 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
+
+    // Three web panels, a chat, music and notes.
+    fn demo_panels(floating: bool) -> tandem_settings::PanelSettings {
+        let mut panels = tandem_settings::PanelSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        if floating {
+            panels.mode = tandem_settings::PanelMode::Floating;
+        }
+        for (url, title) in [
+            ("https://app.slack.com/client", "Slack"),
+            ("https://open.spotify.com/", "Spotify"),
+            ("https://www.notion.so/", "Notion"),
+        ] {
+            panels.add(url, title);
+        }
+        panels
+    }
 
     // Draws the protected media notice, or its explanation, over the active page.
     fn show_notice(

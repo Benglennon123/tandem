@@ -51,6 +51,8 @@ impl Command {
             Self::CopyUrl => "copy_url",
             Self::CopyMarkdownUrl => "copy_markdown_url",
             Self::OpenSettings => "open_settings",
+            Self::AddPanel => "add_panel",
+            Self::TogglePanel => "toggle_panel",
             Self::Split(SplitCommand::Toggle) => "split_toggle",
             Self::Split(SplitCommand::Swap) => "split_swap",
             Self::Split(SplitCommand::FocusOther) => "split_focus_other",
