@@ -2,7 +2,7 @@
 //! and its XML answer.
 //!
 //! This is the same request Chrome's own updater sends. Chromium's updater starts
-//! it in tandem too, but its CRX download never finishes (ADR 0043), so tandem asks
+//! it in tandem too, but its CRX download never finishes (ADR 0047), so tandem asks
 //! itself.
 
 use url::Url;

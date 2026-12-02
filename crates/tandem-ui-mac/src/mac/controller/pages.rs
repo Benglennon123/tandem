@@ -7,6 +7,51 @@
 use super::*;
 
 impl State {
+    /// Shows the active tab's page in the content area, asking for a view if it
+    /// has none, and tells the content source which page left and which came.
+    pub(super) fn mount_active_tab(&mut self) {
+        self.reload_stale_profiles();
+        let active = self.browser.active_tab().cloned();
+        let want = active.as_ref().map(|t| t.id);
+        if self.ui.mounted.as_ref().map(|m| m.0) == want {
+            return;
+        }
+        if let Some((old, view)) = self.ui.mounted.take() {
+            self.stale.seen(old, Instant::now());
+            // A video floating in picture in picture keeps its page awake.
+            let floats = self.pip_tab() == Some(old) || self.pip_on_leave(old, &view);
+            if !floats {
+                view.removeFromSuperview();
+                // Tell the old page it is off screen, so Chromium throttles it.
+                self.content.tab_hidden(old);
+                if self.tab_views.contains(old) {
+                    self.idle.hidden(old, Instant::now());
+                }
+            }
+        }
+        self.ui.empty.setHidden(active.is_some());
+        let Some(tab) = active else { return };
+        let mtm = self.mtm;
+        let profile = self.browser.profile_of(tab.id);
+        let content = &mut self.content;
+        let view = self
+            .tab_views
+            .view_for(tab.id, || content.view_for_tab(&tab, profile, mtm));
+        self.note_view_profile(tab.id);
+        view.setFrame(self.ui.clip.bounds());
+        view.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        self.ui.clip.addSubview(&view);
+        self.ui.mounted = Some((tab.id, view));
+        self.pip_on_shown(tab.id);
+        self.idle.shown(tab.id);
+        self.stale.seen(tab.id, Instant::now());
+        self.content.tab_shown(tab.id);
+        tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
+    }
+
     /// Closes a tab as the human does. A pinned tab stays and only drops its page.
     pub(super) fn close_tab(&mut self, tab: TabId) {
         if let Some((outcome, _view)) = self.tab_views.close(&mut self.browser, tab) {
@@ -34,6 +79,7 @@ impl State {
 
     /// Tells everything else that held on to a closed tab's page.
     fn forget_page(&mut self, tab: TabId) {
+        self.pip_forget(tab);
         self.idle.forget(tab);
         self.content.tab_closed(tab);
         if self.hover == Some(SidebarHit::Close(tab)) {
@@ -43,17 +89,23 @@ impl State {
 
     /// Open tabs and the page views held, for the leak check.
     pub(crate) fn page_counts(&self) -> crate::model::PageCounts {
+        self.tab_views.counts(&self.browser, &self.outside_tabs())
+    }
+
+    /// Tabs whose page shows outside the sidebar: the Glance's and quick windows'.
+    fn outside_tabs(&self) -> Vec<TabId> {
         let glance = self.glance.glances.current().map(|g| g.tab.id);
-        self.tab_views.counts(&self.browser, glance)
+        self.quick.tabs().chain(glance).collect()
     }
 
     /// Warns if a page view outlives its tab. Strays are let go, so one bug does not
     /// keep a browser alive for the rest of the session.
     pub(super) fn check_pages(&mut self) {
-        let glance = self.glance.glances.current().map(|g| g.tab.id);
-        for tab in self.tab_views.check(&self.browser, glance) {
+        for tab in self.tab_views.check(&self.browser, &self.outside_tabs()) {
             self.tab_views.release(tab);
             self.tab_views.release_glance(tab);
+            self.pip_forget(tab);
+            self.tab_views.release_quick(tab);
             self.content.tab_closed(tab);
         }
     }

@@ -34,6 +34,8 @@ pub enum SettingsPane {
     Search,
     /// When idle tabs unload and stale tabs archive.
     Tabs,
+    /// The keys for every action.
+    Shortcuts,
     /// Make tandem the default browser.
     DefaultBrowser,
     /// Bring in bookmarks and history from other browsers.
@@ -48,10 +50,11 @@ pub enum SettingsPane {
 
 impl SettingsPane {
     /// Every pane, in list order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
+        Self::Shortcuts,
         Self::DefaultBrowser,
         Self::Import,
         Self::Updates,
@@ -93,6 +96,7 @@ impl SettingsPane {
             Self::Appearance => "Appearance",
             Self::Search => "Search",
             Self::Tabs => "Tabs",
+            Self::Shortcuts => "Shortcuts",
             Self::DefaultBrowser => "Default browser",
             Self::Import => "Import",
             Self::Updates => "Updates",
@@ -108,6 +112,7 @@ impl SettingsPane {
             Self::Appearance => "How tandem looks, and how much agent work it shows.",
             Self::Search => "Where the command bar sends a search.",
             Self::Tabs => "What happens to tabs you have not used in a while.",
+            Self::Shortcuts => "Click any shortcut to give it new keys.",
             Self::DefaultBrowser => "Make tandem the browser your links open in.",
             Self::Import => "Start from where you left off in another browser.",
             Self::Updates => "Keep tandem current without coming back for a download.",
@@ -192,7 +197,7 @@ impl SettingsLayout {
     /// The row for a pane in the list.
     #[must_use]
     pub fn row(&self, pane: SettingsPane) -> Rect {
-        // The index is at most four, so the cast is exact.
+        // The index is under ten, so the cast is exact.
         #[allow(clippy::cast_precision_loss)]
         let step = pane.index() as f64 * ROW_HEIGHT;
         Rect {
@@ -221,6 +226,8 @@ mod tests {
         assert_eq!(SettingsPane::Appearance.up(), SettingsPane::Appearance);
         assert_eq!(SettingsPane::Appearance.down(), SettingsPane::Search);
         assert_eq!(SettingsPane::Import.down(), SettingsPane::Updates);
+        assert_eq!(SettingsPane::Tabs.down(), SettingsPane::Shortcuts);
+        assert_eq!(SettingsPane::Shortcuts.down(), SettingsPane::DefaultBrowser);
         assert_eq!(SettingsPane::Privacy.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Permissions.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Privacy.up(), SettingsPane::Updates);

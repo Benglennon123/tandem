@@ -18,8 +18,10 @@ use tandem_engine_cef::download::{DownloadReport, DownloadState};
 use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
 };
+use tandem_engine_cef::pip::PipReport;
 use tandem_engine_cef::private::PrivateContext;
 use tandem_ui_mac::mac::ContentSource;
+use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
 };
@@ -118,6 +120,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::Fullscreen(on) => chrome.set_tab_fullscreen(tab, on),
                 PageEvent::Audio(playing) => chrome.set_tab_audio(tab, playing),
+                PageEvent::PictureInPicture(report) => {
+                    chrome.picture_in_picture(tab, pip_event(report));
+                }
                 PageEvent::LinkHover(url) => chrome.set_link_hover(tab, &url),
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
@@ -166,6 +171,20 @@ fn events_for(tab: TabId) -> PageEvents {
             });
         });
     })
+}
+
+/// The chrome's view of a page's picture in picture report.
+fn pip_event(report: PipReport) -> PipEvent {
+    let size = |s: tandem_engine_cef::pip::VideoSize| VideoSize {
+        width: s.width,
+        height: s.height,
+    };
+    match report {
+        PipReport::Request(s) => PipEvent::Request(size(s)),
+        PipReport::Exit => PipEvent::Exit,
+        PipReport::Video(s) => PipEvent::Video(s.map(size)),
+        PipReport::Playing(on) => PipEvent::Playing(on),
+    }
 }
 
 /// The chrome's view of an engine download report.
@@ -329,6 +348,22 @@ impl ContentSource for CefContent {
 
     fn exit_fullscreen(&mut self, tab: TabId) {
         self.with_page(tab, LiveBrowser::exit_fullscreen);
+    }
+
+    fn show_pip(&mut self, tab: TabId, letterbox: u32) {
+        self.with_page(tab, move |page| page.show_picture_in_picture(letterbox));
+    }
+
+    fn refuse_pip(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::refuse_picture_in_picture);
+    }
+
+    fn leave_pip(&mut self, tab: TabId, pause: bool) {
+        self.with_page(tab, move |page| page.leave_picture_in_picture(pause));
+    }
+
+    fn toggle_pip(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::toggle_picture_in_picture_playback);
     }
 
     fn page_command(&mut self, tab: TabId, command: Command) {

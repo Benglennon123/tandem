@@ -44,6 +44,9 @@ pub(crate) struct TabEntry {
     pub(crate) held: Option<crate::guard::Held>,
     /// What the human chose about the last approval, for the agent's next result.
     pub(crate) outcome: Option<String>,
+    /// The agent just gained control, so the page may hold a password the human
+    /// filled. Its password fields are cleared before the agent's next call.
+    pub(crate) scrub: bool,
 }
 
 impl TabEntry {
@@ -66,6 +69,7 @@ impl TabEntry {
             dialog: None,
             held: None,
             outcome: None,
+            scrub: false,
         }
     }
 

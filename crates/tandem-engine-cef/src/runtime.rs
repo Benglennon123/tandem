@@ -230,7 +230,7 @@ pub fn quit_elapsed_ms() -> Option<u64> {
 static EXTENSION_DIRS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
 /// Loads the unpacked extensions in `dirs` when the browser starts. Call once,
-/// before [`run_browser`]. A later call does nothing. See ADR 0043.
+/// before [`run_browser`]. A later call does nothing. See ADR 0047.
 pub fn load_extensions(dirs: Vec<PathBuf>) {
     let dirs = dirs
         .iter()

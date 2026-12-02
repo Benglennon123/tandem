@@ -38,6 +38,10 @@ impl State {
             (Source::Downloads, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.shelf_pointer(kind, x, y)
             }
+            (Source::Closed, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.closed_pointer(kind, x, y)
+            }
+            (Source::Closed, ViewEvent::Scroll { dy, .. }) => self.closed_scroll(dy),
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
                 self.sidebar_swipe(dx, dy, phase)
             }
@@ -91,6 +95,7 @@ impl State {
                 self.dismiss_glance();
                 true
             }
+            (Source::Pip, event) => self.pip_event(event),
             _ => false,
         }
     }

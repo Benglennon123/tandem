@@ -20,7 +20,7 @@ use objc2_foundation::{NSArray, NSCoder, NSObject, NSURL};
 
 /// What the app does when macOS or the menu bar asks.
 pub struct AppHooks {
-    /// Open each URL in a new tab.
+    /// Open each URL another app handed over, in a quick window or a new tab.
     pub open_urls: Box<dyn Fn(Vec<String>)>,
     /// Show settings over the window used last.
     pub show_settings: Box<dyn Fn()>,

@@ -6,7 +6,7 @@
 //! names a CRX on disk. Chromium installs it at the next launch, under its store
 //! ID, and checks its signature. Chrome on the Mac leaves such an extension off
 //! until a person approves it, through a dialog tandem cannot show, so a small
-//! helper extension of tandem's turns on the ones tandem installed. See ADR 0043.
+//! helper extension of tandem's turns on the ones tandem installed. See ADR 0047.
 //!
 //! - [`id`]: extension IDs and the Web Store pages that name them. Pure.
 //! - [`update`]: the Web Store's update check, its URL and its answer. Pure.

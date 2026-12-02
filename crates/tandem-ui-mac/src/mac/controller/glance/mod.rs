@@ -12,7 +12,7 @@
 //! [`crate::model::PageViews`] holds the preview's page, so it is counted with the rest.
 
 mod card;
-mod keys;
+pub(super) mod keys;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Weak;
@@ -21,9 +21,9 @@ use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State, fill_mask};
 use crate::mac::style::{FADE_DURATION, animate, reduce_motion};
-use crate::model::NavState;
 use crate::model::glance::{Glances, card_frame};
 use crate::model::layout::ChromeLayout;
+use crate::model::side_page::PageReport;
 
 /// The window's Glance: its model, its card and the preview's page.
 pub(super) struct GlanceCard {
@@ -108,18 +108,14 @@ impl State {
     }
 
     /// Takes a page report for the Glance's page. Returns false if `tab` is not it.
-    pub(super) fn glance_report(&mut self, tab: TabId, report: GlanceReport<'_>) -> bool {
+    pub(super) fn glance_report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {
         let glances = &mut self.glance.glances;
         if !glances.holds(tab) {
             return false;
         }
-        let changed = match report {
-            GlanceReport::Title(title) => glances.set_title(tab, title),
-            GlanceReport::Url(url) => glances.set_url(tab, url),
-            GlanceReport::Nav(nav) => glances.set_nav(tab, nav),
-            GlanceReport::Favicon(png) => glances.set_favicon(tab, png),
-        };
-        if changed && let Some(g) = glances.current() {
+        if glances.report(tab, report)
+            && let Some(g) = glances.current()
+        {
             self.glance.card.set_header(&g.host(), &g.title());
         }
         true
@@ -193,16 +189,4 @@ impl State {
         }
         self.content.tab_closed(tab);
     }
-}
-
-/// A page report routed to the Glance instead of a sidebar tab.
-pub(super) enum GlanceReport<'a> {
-    /// The page title changed.
-    Title(&'a str),
-    /// The main frame moved to a new URL.
-    Url(&'a str),
-    /// Loading or history changed.
-    Nav(NavState),
-    /// The page's favicon, as PNG bytes.
-    Favicon(Vec<u8>),
 }

@@ -103,7 +103,7 @@ impl State {
 
     /// True if this window holds `tab`.
     pub(crate) fn has_tab(&self, tab: TabId) -> bool {
-        self.browser.tab(tab).is_some() || self.holds_glance(tab)
+        self.browser.tab(tab).is_some() || self.holds_glance(tab) || self.holds_quick(tab)
     }
 
     /// Number of tabs in this window, across spaces.
@@ -115,6 +115,7 @@ impl State {
     /// The page keeps running: nothing tells the content source it closed.
     pub(crate) fn detach_tab(&mut self, tab: TabId) -> Option<(Tab, Option<Retained<NSView>>)> {
         let data = self.browser.detach(tab).ok()?;
+        self.pip_forget(tab);
         let view = self.tab_views.release(tab);
         self.idle.forget(tab);
         if self.ui.mounted.as_ref().is_some_and(|(id, _)| *id == tab)
@@ -142,6 +143,8 @@ impl State {
     /// The window closed: drop every page and the content source with it.
     pub(crate) fn shut_down(&mut self) {
         self.drop_glance();
+        self.pip_window_closing();
+        self.drop_quick_windows();
         let tabs: Vec<TabId> = self.browser.tabs().map(|t| t.id).collect();
         for tab in tabs {
             self.content.tab_closed(tab);

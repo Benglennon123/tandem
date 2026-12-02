@@ -25,8 +25,7 @@ impl Broker {
                 ..crate::trail::Look::default()
             },
         );
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
+        let mut page = self.agent_page(tab, crate::secrets::Reads::Shown).await?;
         let shot = page.screenshot(options).await?;
         self.trail_read(tab, step, None);
         Ok(shot)

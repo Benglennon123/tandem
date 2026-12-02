@@ -372,6 +372,24 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// The quick window: a link from another app, in a small window of its own.
+pub mod quick {
+    /// Width of a new quick window.
+    pub const WIDTH: f64 = 960.0;
+    /// Height of a new quick window.
+    pub const HEIGHT: f64 = 720.0;
+    /// Smallest a quick window can be made.
+    pub const MIN_WIDTH: f64 = 480.0;
+    /// Smallest height a quick window can be made.
+    pub const MIN_HEIGHT: f64 = 360.0;
+    /// Height of the bar above the page, which holds the traffic lights.
+    pub const BAR: f64 = 40.0;
+    /// Room kept at the left of the bar for the traffic lights.
+    pub const LIGHTS: f64 = 84.0;
+    /// How far each further quick window steps down and right.
+    pub const CASCADE: f64 = 24.0;
+}
+
 /// The trail: the agent's steps in its panel. See ADR 0033.
 pub mod trail {
     /// Height of one step.
@@ -426,6 +444,27 @@ pub mod replay {
     pub const TICK_GAP: f64 = 2.0;
     /// The thinnest a tick gets before the gaps close up.
     pub const TICK_MIN: f64 = 3.0;
+}
+
+/// Picture in picture: the floating window that plays a tab's video.
+pub mod pip {
+    use super::Rgb;
+
+    /// The window's long side when it opens. `pip-width`.
+    pub const WIDTH: f64 = 400.0;
+    /// The smallest the window's long side gets. `pip-min`.
+    pub const MIN_WIDTH: f64 = 240.0;
+    /// Between the window and the screen's edges when it opens. `pip-screen-inset`.
+    pub const SCREEN_INSET: f64 = 16.0;
+    /// A round button over the video. `pip-button`.
+    pub const BUTTON: f64 = 28.0;
+    /// Between a corner button and the window's edges. `pip-pad`.
+    pub const PAD: f64 = 8.0;
+    /// The symbol inside a button. `pip-symbol`.
+    pub const SYMBOL: f64 = 12.0;
+    /// Around a video of another shape than the window: Ink `paper`, in every
+    /// appearance, as video sits on dark.
+    pub const LETTERBOX: Rgb = Rgb::hex(0x1A1917);
 }
 
 #[cfg(test)]
