@@ -144,7 +144,7 @@ pub enum Step {
     },
     /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
     Ran(ScriptDid),
-    /// Saved a rule for the site, which every agent there is told. See ADR 0050.
+    /// Saved a rule for the site, which every agent there is told. See ADR 0051.
     AddedRule {
         /// The site, such as `bank.example`.
         site: String,

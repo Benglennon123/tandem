@@ -71,15 +71,23 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .with_control_hook(Arc::new(|tab, control| {
                 // The chrome shows what the broker enforces, whoever changed it.
                 post_to_ui(move || {
+                    crate::agent_center::control(tab, &control);
                     crate::approvals::control_changed(tab, &control);
                     crate::chrome::set_control(tab, control);
                 });
             }))
             .with_trail_hook(Arc::new(|tab, step| {
                 // Each step lands in the tab's trail, for the human to read back.
-                post_to_ui(move || crate::chrome::agent_step(tab, step));
+                post_to_ui(move || {
+                    crate::agent_center::step(tab, &step);
+                    crate::chrome::agent_step(tab, step);
+                });
             }))
-            .with_frames(crate::replay::hook(), crate::replay::switch());
+            .with_frames(crate::replay::hook(), crate::replay::switch())
+            .with_agent_hook(Arc::new(|news| {
+                // The agents page hears what the broker does to each agent.
+                post_to_ui(move || crate::agent_center::news(news));
+            }));
         let broker = Arc::new(with_recipes(broker));
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)
@@ -89,7 +97,7 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
 }
 
 /// The profile's site rules, which agents are told and may add to. In memory only if
-/// the file cannot be opened, so agents still work. See ADR 0050.
+/// the file cannot be opened, so agents still work. See ADR 0051.
 fn site_rules() -> anyhow::Result<Arc<tandem_site_rules::SiteRuleStore>> {
     let profile = tandem_core::paths::default_profile_dir();
     let store = tandem_site_rules::SiteRuleStore::open(&profile)

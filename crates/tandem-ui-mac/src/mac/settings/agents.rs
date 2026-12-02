@@ -1,5 +1,5 @@
 //! The agents section: the human's site rules for agents, and the form that adds
-//! or edits one. See ADR 0050.
+//! or edits one. See ADR 0051.
 //!
 //! Rules live in the profile's `site-rules.sqlite`, which the broker reads too. The
 //! list is read again each time the pane shows, so a rule an agent just added is

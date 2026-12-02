@@ -54,6 +54,7 @@ impl Command {
             Self::CopyUrl => "copy_url",
             Self::CopyMarkdownUrl => "copy_markdown_url",
             Self::OpenSettings => "open_settings",
+            Self::OpenAgents => "open_agents",
             Self::SiteBlocking(false) => "site_blocking_off",
             Self::SiteBlocking(true) => "site_blocking_on",
             Self::AddPanel => "add_panel",

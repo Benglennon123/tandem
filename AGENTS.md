@@ -29,7 +29,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-recipes`: recipes, code mode scripts that worked, kept per site and replayed without the model. The format, the store, `locate` and the save rules. Behind `TANDEM_RECIPES=1`. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
-- `crates/tandem-site-rules`: the human's site rules for agents, in SQLite. The broker tells agents a site's rules and lets them add one. See `docs/adr/0050-site-rules-for-agents.md`.
+- `crates/tandem-site-rules`: the human's site rules for agents, in SQLite. The broker tells agents a site's rules and lets them add one. See `docs/adr/0051-site-rules-for-agents.md`.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
 - `crates/tandem-extensions`: Chrome extensions from the Web Store. Installs, updates, and the files Chromium and tandem's helper extension read at launch. Behind `TANDEM_EXTENSIONS=1`. See `docs/adr/0047-extensions-run-in-alloy-tabs.md`.
 - `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.

@@ -1,4 +1,4 @@
-# 0050. Site rules for agents
+# 0051. Site rules for agents
 
 - Status: proposed
 - Date: 2026-12-02

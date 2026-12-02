@@ -44,7 +44,7 @@ pub enum SettingsPane {
     Updates,
     /// Usage and crash reports, and the switches for them.
     Privacy,
-    /// The human's rules for agents on each site. See ADR 0050.
+    /// The human's rules for agents on each site. See ADR 0051.
     Agents,
     /// What macOS lets tandem use for sites.
     Permissions,

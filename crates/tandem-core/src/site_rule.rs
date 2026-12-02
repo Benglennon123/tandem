@@ -1,5 +1,5 @@
 //! Site rules: one line of plain text the human keeps for a site, which every agent
-//! working there is told. Guidance, not enforcement. See ADR 0050.
+//! working there is told. Guidance, not enforcement. See ADR 0051.
 
 use serde::{Deserialize, Serialize};
 

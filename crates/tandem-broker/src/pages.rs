@@ -102,17 +102,13 @@ fn opened(state: &Arc<Mutex<State>>, name: &str, opener: TabId, url: Option<Url>
         s.tabs.insert(tab, entry);
     }
     let page = page(owner_for(state, name.to_owned(), tab));
-    lock_state(state)
-        .pages
-        .insert(tab, Arc::new(AsyncMutex::new(page)));
+    crate::agents::hold(&mut lock_state(state), tab, Arc::new(AsyncMutex::new(page)));
 }
 
 /// Takes a tab out of the broker and hands back its page, for the caller to drop
 /// outside the lock.
 fn remove(state: &Mutex<State>, tab: TabId) -> Option<crate::PageHandle> {
-    let mut s = lock_state(state);
-    s.tabs.remove(&tab)?;
-    s.pages.remove(&tab)
+    crate::agents::forget(&mut lock_state(state), tab)
 }
 
 #[cfg(test)]

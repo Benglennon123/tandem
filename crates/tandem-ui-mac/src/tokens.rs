@@ -414,6 +414,9 @@ pub mod agent_panel {
     pub const ACTION: f64 = 36.0;
 }
 
+/// The agents page: every agent in one place. See ADR 0050.
+pub mod agents_page;
+
 /// Web panels: small web pages docked beside the page. See ADR 0049.
 pub mod web_panel {
     /// The header over the top of a panel's page while the pointer is there:

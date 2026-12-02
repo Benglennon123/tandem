@@ -297,7 +297,7 @@ pub struct ActionResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialog: Option<OpenDialog>,
     /// Rules for the site the tab reached, the first time this agent
-    /// reaches it. See ADR 0050.
+    /// reaches it. See ADR 0051.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_rules: Option<String>,
 }

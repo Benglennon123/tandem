@@ -218,7 +218,7 @@ pub trait Page: Send + Sync {
     /// Empties every password field in the page, in every frame, as the page sees a
     /// human clear it. The broker calls it before an agent's first call each time an
     /// agent gains control, so a password the human or their password manager filled
-    /// is never the agent's to read. See ADR 0046. The default fails, so a page that
+    /// is never the agent's to read. See ADR 0050. The default fails, so a page that
     /// wraps another and forgets to pass this on refuses agent scripts rather than
     /// leave a password readable.
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
