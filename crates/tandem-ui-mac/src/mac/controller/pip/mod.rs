@@ -57,6 +57,11 @@ impl State {
     /// A tab's page reported picture in picture news.
     pub(crate) fn picture_in_picture(&mut self, tab: TabId, event: PipEvent) {
         if let PipEvent::Request(video) = event {
+            if self.holds_panel(tab) {
+                // A panel keeps its page loaded already: its video plays on there.
+                self.content.refuse_pip(tab);
+                return;
+            }
             let state = self.pip_state(tab);
             match self.pip.model.request(tab, video, state) {
                 Answer::Refuse => {

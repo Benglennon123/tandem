@@ -105,7 +105,8 @@ pub(crate) fn address_changed(tab: TabId, url: &str) {
     });
 }
 
-/// Runs a zoom, print or DevTools command on a tab. Other commands are ignored.
+/// Runs a zoom, print, DevTools or add extension command on a tab. Other commands
+/// are ignored.
 pub(crate) fn command(tab: TabId, command: Command) {
     with_state(|s| {
         let Some(t) = s.tabs.get(&tab) else {
@@ -131,6 +132,7 @@ pub(crate) fn command(tab: TabId, command: Command) {
             Command::SavePdf => tools.save_pdf(),
             Command::DevTools => tools.show_dev_tools(),
             Command::DevConsole => tools.show_console(),
+            Command::AddExtension => crate::extensions::add_from_tab(tab, &tools.url()),
             _ => {}
         }
     });

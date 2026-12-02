@@ -21,6 +21,7 @@ use objc2_app_kit::NSView;
 use crate::browsers;
 
 mod agent_popup;
+mod blocking;
 mod client;
 pub(crate) mod devtools;
 mod display;
@@ -49,6 +50,7 @@ use self::request::*;
 use crate::browser_slot::{Arrival, Slot};
 use crate::prompts::OwnerSlot;
 
+pub(crate) use self::blocking::{PopupLoads, PopupRequests};
 pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
 pub use self::live::{BrowserHandle, LiveBrowser};
@@ -69,7 +71,7 @@ pub enum PageEvent {
     Glance(String),
     /// The human asked to search the web for this text, from the context menu.
     Search(String),
-    /// The human asked for this page's tailors, from the context menu. See ADR 0046.
+    /// The human asked for this page's tailors, from the context menu. See ADR 0050.
     TailorsMenu,
     /// A download from this page started, moved on or ended.
     Download(crate::download::DownloadReport),
@@ -196,7 +198,7 @@ impl EmbeddedBrowser {
         private: Option<&crate::private::PrivateContext>,
     ) -> Option<Self> {
         let context = private.map(crate::private::PrivateContext::raw);
-        Self::create_with(parent, url, background, events, context)
+        Self::create_with(parent, url, background, events, context, private.is_some())
     }
 
     /// Like [`EmbeddedBrowser::create`], in a named profile's on-disk context when
@@ -210,16 +212,18 @@ impl EmbeddedBrowser {
         profile: Option<&crate::profile::ProfileContext>,
     ) -> Option<Self> {
         let context = profile.map(crate::profile::ProfileContext::raw);
-        Self::create_with(parent, url, background, events, context)
+        Self::create_with(parent, url, background, events, context, false)
     }
 
     /// Starts the browser in `context`, or in the global context for `None`.
+    /// `private` when `context` is a private window's.
     fn create_with(
         parent: &NSView,
         url: &str,
         background: u32,
         events: PageEvents,
         mut context: Option<cef::RequestContext>,
+        private: bool,
     ) -> Option<Self> {
         let size = parent.bounds().size;
         let bounds = Rect {
@@ -242,6 +246,7 @@ impl EmbeddedBrowser {
             Arc::default(),
             slot.clone(),
             owner.clone(),
+            private,
         );
         // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
         let mut extra = crate::passkeys::extra_info();

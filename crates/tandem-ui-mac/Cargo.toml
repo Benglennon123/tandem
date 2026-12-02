@@ -17,6 +17,7 @@ tandem-settings.workspace = true
 tandem-tailors.workspace = true
 tandem-history.workspace = true
 tandem-favicons.workspace = true
+tandem-extensions.workspace = true
 tandem-telemetry.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

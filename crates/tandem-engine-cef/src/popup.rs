@@ -32,6 +32,15 @@ thread_local! {
     static POPUPS: RefCell<Vec<Browser>> = const { RefCell::new(Vec::new()) };
 }
 
+/// The page asking for a new window.
+#[derive(Clone, Copy)]
+pub(crate) struct Opener<'a> {
+    /// Its events, where links that open as tabs go.
+    pub(crate) events: &'a PageEvents,
+    /// It is in a private window, so its popup is too.
+    pub(crate) private: bool,
+}
+
 /// Decides what to do with a page's request for a new window.
 ///
 /// Returns what CEF's `on_before_popup` should return: 0 lets CEF create a popup with
@@ -39,7 +48,7 @@ thread_local! {
 /// `BrowserSettings` from its opener, so the popup keeps the opener's background
 /// color and never flashes white before it paints.
 pub(crate) fn on_before_popup(
-    events: &PageEvents,
+    opener: Opener<'_>,
     target_url: Option<&CefString>,
     disposition: WindowOpenDisposition,
     user_gesture: i32,
@@ -47,6 +56,7 @@ pub(crate) fn on_before_popup(
     window_info: Option<&mut WindowInfo>,
     client: Option<&mut Option<Client>>,
 ) -> i32 {
+    let events = opener.events;
     let url = target_url.map(CefString::to_string).unwrap_or_default();
     if disposition != WindowOpenDisposition::NEW_POPUP {
         // A link that asked for a new tab or window. Open it as a tab in the chrome,
@@ -82,7 +92,7 @@ pub(crate) fn on_before_popup(
         },
         ..Default::default()
     };
-    *client = Some(PopupClient::new(events.clone(), requested));
+    *client = Some(PopupClient::new(events.clone(), requested, opener.private));
     tracing::info!(url, "opening popup window");
     0
 }
@@ -226,15 +236,29 @@ wrap_client! {
     struct PopupClient {
         events: PageEvents,
         requested: Requested,
+        private: bool,
     }
 
     impl Client {
+        // Popups block ads as their opener's tab does. See `embed::blocking`.
+        fn request_handler(&self) -> Option<RequestHandler> {
+            Some(crate::embed::PopupRequests::new(self.private))
+        }
+
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(crate::embed::PopupLoads::new(self.private))
+        }
+
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(PopupDisplayHandler::new())
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
-            Some(PopupLifeSpanHandler::new(self.events.clone(), self.requested))
+            Some(PopupLifeSpanHandler::new(
+                self.events.clone(),
+                self.requested,
+                self.private,
+            ))
         }
         // Popups such as OAuth sign-in can open dialogs and ask for permissions too.
         fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
@@ -292,6 +316,7 @@ wrap_life_span_handler! {
     struct PopupLifeSpanHandler {
         events: PageEvents,
         requested: Requested,
+        private: bool,
     }
 
     impl LifeSpanHandler {
@@ -316,8 +341,12 @@ wrap_life_span_handler! {
                 crate::tailors::add_extra_info(extra);
             }
             // A popup's own popups and new tab links follow the same rules.
+            let opener = Opener {
+                events: &self.events,
+                private: self.private,
+            };
             on_before_popup(
-                &self.events,
+                opener,
                 target_url,
                 target_disposition,
                 user_gesture,

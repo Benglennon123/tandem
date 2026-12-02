@@ -1,6 +1,6 @@
 //! `previewTailor`, `proposeTailor` and `listTailors`: an agent tries a tailor on its
 //! tab, hands it to the human for review, and reads a page's tailors. See
-//! `docs/adr/0046-tailors-fit-a-site-to-you.md`.
+//! `docs/adr/0050-tailors-fit-a-site-to-you.md`.
 
 use serde_json::{Value, json};
 use tandem_broker::{Broker, TailorDraft, TailorProposal};

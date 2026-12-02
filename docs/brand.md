@@ -221,6 +221,7 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
+- A small bin follows the gear: a 20 pt `ink-2` `trash` symbol on the `control` radius, `wash` on hover and while its panel shows, tooltip "Closed tabs  ⇧⌘Y". It opens the Closed panel over the tab list, under the address bar, on `paper`. The header is a back chevron, "Closed" in `body` medium `ink`, and the count in `caption` `ink-3`. Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). On hover the age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 
@@ -391,6 +392,28 @@ A link from another app, such as Slack or Mail, opens in a quick window: a small
 - Light or dark follows the main window.
 - Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
 
+## Web panels
+
+Small pages beside the page, such as a chat, music or notes, opened from icons in the sidebar. A prototype, shown only with `TANDEM_WEB_PANELS=1`. See [ADR 0049](adr/0049-web-panels.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `panel-header` | 40 pt | The header that comes in over the top of the panel's page |
+| `panel-reveal` | 8 pt | The strip along the panel's top edge that brings the header in |
+| `panel-gap` | 8 pt | Between a docked panel and the page sheet |
+| `panel-float-inset` | 8 pt | Between a floating panel and the page sheet's edges |
+| `panel-grip` | 8 pt | The strip on the panel's inner edge that drags its width |
+| `panel-icon` | 28 pt | One panel's icon in the bar |
+| `panel-favicon` | 18 pt | The site icon inside it |
+| `panel-icon-gap` | 4 pt | Between icons in the bar |
+
+- The panel is a `sheet` with the 14 pt radius. Docked, it sits beside the page sheet like a second sheet, with no shadow. Floating, it is a card over the page with the one shadow.
+- It sits across the page from the sidebar, so the selected tab still runs into its page. Its top, bottom and outer edge line up with the page sheet's. An agent's panel keeps the window's edge, and the web panel sits between it and the page.
+- The page fills the whole panel. The header stays away until the pointer reaches the panel's top edge, then fades in over the page's top and fades out once the pointer leaves it. It holds back, forward and reload, then the site in `ink` and the page title in `ink-2`, as Glance does, then the dock or float button and close. It is `sheet` with a `rule` hairline under it.
+- The icons sit above the downloads shelf at the sidebar's foot, ending with a "+". With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
+- Panels are yours, so they are paper and ink. No accent.
+- Fade the panel in over `fast`. Nothing moves. Reduce Motion skips the fade.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
@@ -427,6 +450,12 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - The sidebar's bottom bar has a gear at its left, `settings-gear` in `ink`, so it is found at a glance. It is the one way into settings with the mouse, so it outranks the `ink-2` "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
+- The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `shortcut-keys` | 112 pt | The width of an action's keys button |
+| `shortcut-reset` | 56 pt | The width of the Reset button beside it |
 
 ## Voice
 

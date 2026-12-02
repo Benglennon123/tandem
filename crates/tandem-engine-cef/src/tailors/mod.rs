@@ -1,5 +1,5 @@
 //! Tailors: CSS and JavaScript the human approved, put on every page of their sites.
-//! See `docs/adr/0046-tailors-fit-a-site-to-you.md`.
+//! See `docs/adr/0050-tailors-fit-a-site-to-you.md`.
 //!
 //! The app hands the engine the set to apply with [`set`]. A new browser carries the
 //! set in its extra info, which every renderer process for it reads, so tailors go in

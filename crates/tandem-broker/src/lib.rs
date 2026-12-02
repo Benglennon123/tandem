@@ -25,7 +25,7 @@
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
 //!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Tailors.** With a [`tandem_tailors::TailorStore`], agents preview tailors in
-//!   their tab and hand them to the human for review. See ADR 0046.
+//!   their tab and hand them to the human for review. See ADR 0050.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
@@ -48,6 +48,7 @@ mod page_prompts;
 mod pages;
 mod recipes;
 mod screenshot;
+mod secrets;
 mod tab;
 mod tailors;
 mod taken;
@@ -263,8 +264,7 @@ impl Broker {
                 ..trail::Look::default()
             },
         );
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
+        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
         let mut snapshot = page.snapshot(options).await?;
         self.trail_read(tab, step, Some(&snapshot));
         self.note_tailors(tab, &mut snapshot);
@@ -322,7 +322,7 @@ impl Broker {
             Action::PressKey { target, .. } => target.clone(),
             _ => None,
         };
-        let mut page = self.page(tab)?.lock_owned().await;
+        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
         let mut closed = false;
         let mut result = match page.act(action).await {
             // A popup closes itself once it is done, as on a sign-in's "Allow".
@@ -575,7 +575,8 @@ mod tests {
 
         b.hand_back(tab).unwrap();
         b.act(agent, tab, click("e1")).await.unwrap();
-        assert_eq!(page_calls(&calls), ["click e1"]);
+        // The human had the tab, so its password fields are cleared first. ADR 0046.
+        assert_eq!(page_calls(&calls), ["clear_secrets", "click e1"]);
     }
 
     #[tokio::test]

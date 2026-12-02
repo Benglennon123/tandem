@@ -16,6 +16,7 @@
 //! After each action the result holds what changed since the agent's last snapshot.
 //! After each action that worked the broker may ask for a frame for the human's
 //! replay, planned and marked in `replay`, taken in `see`. See ADR 0034.
+//! Password fields are emptied when an agent gains control (`secrets`). See ADR 0046.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 pub(crate) mod capture;
@@ -34,6 +35,7 @@ pub(crate) mod preview;
 mod read;
 pub(crate) mod replay;
 pub(crate) mod requests;
+pub(crate) mod secrets;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod see;
 pub(crate) mod settle;

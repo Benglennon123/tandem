@@ -218,6 +218,11 @@ impl Page for RecordedPage {
         Ok(Value::String(expression))
     }
 
+    async fn clear_secrets(&mut self) -> Result<(), EngineError> {
+        push(&self.calls, "clear_secrets".to_owned());
+        Ok(())
+    }
+
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
         push(&self.calls, "frame".to_owned());
         Ok(tandem_core::trail::Frame {

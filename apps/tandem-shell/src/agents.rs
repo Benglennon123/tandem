@@ -80,7 +80,7 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             }))
             .with_frames(crate::replay::hook(), crate::replay::switch());
         let broker = with_recipes(broker);
-        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0046.
+        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0050.
         let broker = match crate::tailors::store() {
             Some(store) => broker.with_tailors(store),
             None => broker,

@@ -115,6 +115,25 @@ impl SitePermissions {
         self.save(snapshot)
     }
 
+    /// Forgets one decision for `origin`, so the default applies again, and saves the
+    /// file.
+    ///
+    /// # Errors
+    /// Same as [`SitePermissions::set`].
+    pub fn remove(&self, origin: &str, permission: SitePermission) -> Result<(), SessionError> {
+        let snapshot = {
+            let mut sites = self.lock();
+            if let Some(site) = sites.get_mut(origin) {
+                site.remove(&permission);
+                if site.is_empty() {
+                    sites.remove(origin);
+                }
+            }
+            sites.clone()
+        };
+        self.save(snapshot)
+    }
+
     /// Forgets every decision for `origin` and saves the file.
     ///
     /// # Errors
@@ -224,6 +243,43 @@ mod tests {
             store.get(site, SitePermission::Microphone),
             Some(Decision::Allow)
         );
+    }
+
+    #[test]
+    fn removing_one_decision_keeps_the_others() {
+        let store = SitePermissions::new();
+        let site = "https://news.example";
+        store
+            .set(
+                site,
+                [
+                    (SitePermission::Ads, Decision::Allow),
+                    (SitePermission::Camera, Decision::Deny),
+                ],
+            )
+            .unwrap();
+        store.remove(site, SitePermission::Ads).unwrap();
+        assert_eq!(store.get(site, SitePermission::Ads), None);
+        assert_eq!(
+            store.get(site, SitePermission::Camera),
+            Some(Decision::Deny)
+        );
+        store.remove(site, SitePermission::Camera).unwrap();
+        assert!(store.for_origin(site).is_empty());
+    }
+
+    #[test]
+    fn the_ads_override_saves_as_ads() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SitePermissions::open(dir.path()).unwrap();
+        store
+            .set(
+                "https://news.example",
+                [(SitePermission::Ads, Decision::Allow)],
+            )
+            .unwrap();
+        let text = fs::read_to_string(dir.path().join(FILE)).unwrap();
+        assert!(text.contains(r#""ads": "allow""#), "{text}");
     }
 
     #[test]

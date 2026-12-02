@@ -86,6 +86,15 @@ wrap_client! {
             ))
         }
 
+        // An agent's popups block ads as its tabs do. Agents never use private windows.
+        fn request_handler(&self) -> Option<RequestHandler> {
+            Some(blocking::PopupRequests::new(false))
+        }
+
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(blocking::PopupLoads::new(false))
+        }
+
         fn download_handler(&self) -> Option<DownloadHandler> {
             Some(download::EmbedDownloadHandler::new(
                 self.events.clone(),
