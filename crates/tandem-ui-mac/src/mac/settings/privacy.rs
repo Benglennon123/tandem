@@ -1,5 +1,6 @@
-//! The privacy section: the usage and crash report switches, a way to see exactly
-//! what was sent, and whether agent tabs keep a replay (ADR 0034).
+//! The privacy section: ad and tracker blocking (ADR 0045), the usage and crash
+//! report switches, a way to see exactly what was sent, and whether agent tabs keep a
+//! replay (ADR 0034).
 
 use std::rc::Rc;
 
@@ -11,6 +12,9 @@ use super::rows::{ROW_STEP, checkbox, hint, set_checked};
 use super::{CONTROL_HEIGHT, Cx, Flipped, Section};
 use crate::tokens::space;
 
+/// Under the blocking switch.
+const BLOCKING_HINT: &str = "In your tabs and agents' tabs, with EasyList and EasyPrivacy. \
+     If a site breaks, turn blocking off for it from its tab menu or the command bar.";
 /// Under the usage switch.
 const USAGE_HINT: &str = "Which features you use, such as split view or the command bar, and \
      which agent tools run. Never the pages you visit, what you search or what you type.";
@@ -34,6 +38,8 @@ pub(super) struct PrivacySection {
     crashes: Retained<NSButton>,
     /// "Keep a replay of agent tabs". Not in the welcome.
     replay: Option<Retained<NSButton>>,
+    /// "Block ads and trackers". Not in the welcome.
+    blocking: Option<Retained<NSButton>>,
 }
 
 impl PrivacySection {
@@ -50,6 +56,15 @@ impl PrivacySection {
     fn build(cx: &Rc<Cx>, full: bool) -> Rc<Self> {
         let view = Flipped::new(cx.mtm);
         let mut y = 0.0;
+        let blocking = full.then(|| {
+            let prefs = Rc::clone(&cx.prefs);
+            let blocking = checkbox(cx, &view, "Block ads and trackers", y, move |on| {
+                prefs.update(|s| s.blocking.ads_and_trackers = on);
+            });
+            y += ROW_STEP;
+            y += hint(cx, &view, BLOCKING_HINT, y) + space::S16;
+            blocking
+        });
         let prefs = Rc::clone(&cx.prefs);
         let usage = checkbox(cx, &view, "Share anonymous usage", y, move |on| {
             prefs.update(|s| s.telemetry.usage = on);
@@ -72,6 +87,7 @@ impl PrivacySection {
                 usage,
                 crashes,
                 replay: None,
+                blocking: None,
             })
             .refreshed();
         }
@@ -102,6 +118,7 @@ impl PrivacySection {
             usage,
             crashes,
             replay: Some(replay),
+            blocking,
         })
         .refreshed()
     }
@@ -136,6 +153,9 @@ impl Section for PrivacySection {
         set_checked(&self.crashes, t.crash_reports);
         if let Some(replay) = &self.replay {
             set_checked(replay, self.cx.prefs.get().replay.frames);
+        }
+        if let Some(blocking) = &self.blocking {
+            set_checked(blocking, self.cx.prefs.get().blocking.ads_and_trackers);
         }
     }
 }

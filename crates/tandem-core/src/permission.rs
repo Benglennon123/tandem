@@ -21,10 +21,15 @@ pub enum SitePermission {
     /// Running an agent's JavaScript in the site's pages. Asked by tandem, never by
     /// the site. See ADR 0037.
     AgentScripts,
+    /// Showing ads and trackers. Never asked: the human sets it from the tab menu
+    /// or the command bar. `Allow` turns blocking off for the site, `Deny` turns it
+    /// on whatever the global switch says. See ADR 0045.
+    Ads,
 }
 
 impl SitePermission {
-    /// Every permission, in prompt order.
+    /// Every permission a site can ask for, in prompt order. [`SitePermission::Ads`]
+    /// is never asked, so it is not here.
     pub const ALL: [Self; 7] = [
         Self::Camera,
         Self::Microphone,

@@ -7,6 +7,7 @@ use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
 use super::super::keys::{Command, active};
 use super::super::split::SplitCommand;
+use super::super::tab_menu::site_blocking_title;
 use super::{CommandAction, CommandItem};
 
 /// Points an action gives up next to a tab or page with the same match.
@@ -39,6 +40,10 @@ enum Needs {
     Split,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,
+    /// An active tab on a site that blocks ads and trackers.
+    BlockingOn,
+    /// An active tab on a site that shows them.
+    BlockingOff,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -127,6 +132,16 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         "Focus other pane",
         Needs::Split,
     ),
+    (
+        Command::SiteBlocking(false),
+        site_blocking_title(true),
+        Needs::BlockingOn,
+    ),
+    (
+        Command::SiteBlocking(true),
+        site_blocking_title(false),
+        Needs::BlockingOff,
+    ),
 ];
 
 /// One matched action.
@@ -138,8 +153,13 @@ pub(super) struct ActionMatch {
     pub(super) item: CommandItem,
 }
 
-/// Actions whose names match `q`, in catalog order.
-pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
+/// Actions whose names match `q`, in catalog order. `site_blocking` says whether
+/// the active tab's site blocks ads, or is `None` off the web.
+pub(super) fn match_actions(
+    q: &str,
+    browser: &Browser,
+    site_blocking: Option<bool>,
+) -> Vec<ActionMatch> {
     let q = q.trim();
     let len = q.chars().count();
     if len < MIN_QUERY {
@@ -164,6 +184,8 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
             Needs::StorePage => browser
                 .active_tab()
                 .is_some_and(|t| offers_add_extension(&t.url, tandem_extensions::enabled())),
+            Needs::BlockingOn => active.is_some() && site_blocking == Some(true),
+            Needs::BlockingOff => active.is_some() && site_blocking == Some(false),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -223,7 +245,7 @@ mod tests {
     use super::*;
 
     fn titles(q: &str, b: &Browser) -> Vec<String> {
-        match_actions(q, b)
+        match_actions(q, b, None)
             .into_iter()
             .map(|m| m.item.title)
             .collect()
@@ -259,9 +281,40 @@ mod tests {
     }
 
     #[test]
+    fn blocking_offers_the_switch_for_the_site_showing() {
+        let mut b = Browser::default();
+        b.open_tab("https://news.test/", "News");
+        let found = |on| -> Vec<CommandAction> {
+            match_actions("blocking", &b, on)
+                .into_iter()
+                .map(|m| m.item.action)
+                .collect()
+        };
+        assert_eq!(
+            found(Some(true)),
+            [CommandAction::Run(Command::SiteBlocking(false))]
+        );
+        assert_eq!(
+            found(Some(false)),
+            [CommandAction::Run(Command::SiteBlocking(true))]
+        );
+        assert!(found(None).is_empty(), "nothing off the web");
+        let off = match_actions("turn off block", &b, Some(true));
+        assert_eq!(off.len(), 1);
+        assert_eq!(off[0].item.title, "Turn off blocking on this site");
+        assert!(off[0].leads);
+    }
+
+    #[test]
+    fn blocking_needs_a_tab() {
+        let b = Browser::default();
+        assert!(match_actions("blocking", &b, Some(true)).is_empty());
+    }
+
+    #[test]
     fn settings_are_one_search_away() {
         let b = Browser::default();
-        let found = match_actions("settings", &b);
+        let found = match_actions("settings", &b, None);
         assert_eq!(found.len(), 1);
         assert!(found[0].leads);
         assert_eq!(
@@ -330,7 +383,7 @@ mod tests {
     #[test]
     fn only_a_prefix_of_three_letters_may_lead() {
         let b = Browser::default();
-        let lead = |q: &str| match_actions(q, &b).iter().any(|m| m.leads);
+        let lead = |q: &str| match_actions(q, &b, None).iter().any(|m| m.leads);
         assert!(lead("new w"));
         assert!(!lead("ne"));
         assert!(!lead("window"));

@@ -60,6 +60,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
     // The menu bar is in by now. Moved shortcuts build it again.
     apply_shortcuts(mtm, &store.get().shortcuts);
+    crate::blocking::apply(store.get().blocking);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -74,6 +75,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_appearance(settings.appearance);
         crate::replay::apply(settings.replay.frames);
         OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
+        crate::blocking::apply(settings.blocking);
         set_automatic_updates(settings.updates.automatic);
         apply_shortcuts(mtm, &settings.shortcuts);
     });

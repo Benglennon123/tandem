@@ -133,6 +133,8 @@ pub struct CommandBar {
     autofill: Option<String>,
     /// The last input suggestions were asked for.
     suggest_asked: String,
+    /// Whether the active tab's site blocks ads, for the blocking actions.
+    site_blocking: Option<bool>,
 }
 
 impl CommandBar {
@@ -203,6 +205,12 @@ impl CommandBar {
     /// Turns live search suggestions on or off.
     pub fn set_suggestions_enabled(&mut self, enabled: bool) {
         self.suggestions.set_enabled(enabled);
+    }
+
+    /// Says whether the active tab's site blocks ads and trackers, so the bar offers
+    /// to turn it off or on. `None` offers neither. Set before [`CommandBar::open`].
+    pub fn set_site_blocking(&mut self, blocking: Option<bool>) {
+        self.site_blocking = blocking;
     }
 
     /// Marks the bar as part of a private window: no suggestions leave it.
@@ -468,6 +476,7 @@ impl CommandBar {
             found: &self.found,
             suggestions: self.suggestions.list(),
             may_autofill: self.may_autofill,
+            site_blocking: self.site_blocking,
         });
         self.items = out.items;
         self.autofill = out.autofill;
