@@ -237,7 +237,7 @@ pub trait Page: Send + Sync {
 
     /// Puts `tailor` on this page alone, now and on its loads, for an agent to check
     /// before it proposes it. `None` takes the preview off. Returns the errors its CSS
-    /// or script raised. See ADR 0051.
+    /// or script raised. See ADR 0052.
     async fn preview_tailor(
         &mut self,
         tailor: Option<tandem_core::ActiveTailor>,

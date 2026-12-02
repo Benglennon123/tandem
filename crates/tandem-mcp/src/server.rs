@@ -37,6 +37,7 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::Upload(_)
         | BrokerError::HumansTab(_)
         | BrokerError::NotTaken(_)
+        | BrokerError::SiteRule(_)
         | BrokerError::TailorsOff
         | BrokerError::Tailor(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }

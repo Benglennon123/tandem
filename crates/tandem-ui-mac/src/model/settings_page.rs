@@ -35,7 +35,7 @@ pub enum SettingsPane {
     /// When idle tabs unload and stale tabs archive.
     Tabs,
     /// Tailors, each on or off, and the sites they are off for. Listed only while
-    /// tailors are on. See ADR 0051.
+    /// tailors are on. See ADR 0052.
     Tailors,
     /// The keys for every action.
     Shortcuts,
@@ -47,13 +47,15 @@ pub enum SettingsPane {
     Updates,
     /// Usage and crash reports, and the switches for them.
     Privacy,
+    /// The human's rules for agents on each site. See ADR 0051.
+    Agents,
     /// What macOS lets tandem use for sites.
     Permissions,
 }
 
 impl SettingsPane {
     /// Every pane, in list order, listed or not.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
@@ -63,6 +65,7 @@ impl SettingsPane {
         Self::Import,
         Self::Updates,
         Self::Privacy,
+        Self::Agents,
         Self::Permissions,
     ];
 
@@ -119,6 +122,7 @@ impl SettingsPane {
             Self::Import => "Import",
             Self::Updates => "Updates",
             Self::Privacy => "Privacy",
+            Self::Agents => "Agents",
             Self::Permissions => "Permissions",
         }
     }
@@ -136,6 +140,7 @@ impl SettingsPane {
             Self::Import => "Start from where you left off in another browser.",
             Self::Updates => "Keep tandem current without coming back for a download.",
             Self::Privacy => "What tandem shares to get better, and never your pages or searches.",
+            Self::Agents => "What agents should and shouldn't do on each site.",
             Self::Permissions => "What the sites you allow can use through tandem.",
         }
     }
@@ -247,7 +252,7 @@ mod tests {
         assert_eq!(SettingsPane::Import.down(), SettingsPane::Updates);
         assert_eq!(SettingsPane::Tabs.down(), SettingsPane::Shortcuts);
         assert_eq!(SettingsPane::Shortcuts.down(), SettingsPane::DefaultBrowser);
-        assert_eq!(SettingsPane::Privacy.down(), SettingsPane::Permissions);
+        assert_eq!(SettingsPane::Privacy.down(), SettingsPane::Agents);
         assert_eq!(SettingsPane::Permissions.down(), SettingsPane::Permissions);
         assert_eq!(SettingsPane::Privacy.up(), SettingsPane::Updates);
         assert_eq!(SettingsPane::Import.up(), SettingsPane::DefaultBrowser);

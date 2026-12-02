@@ -54,6 +54,8 @@
       selectOption: (...a) => page('selectOption', ...a),
       uploadFile: (...a) => page('uploadFile', ...a),
       requestHuman: (...a) => page('requestHuman', ...a),
+      addSiteRule: (...a) => page('addSiteRule', ...a),
+      removeSiteRule: (...a) => page('removeSiteRule', ...a),
       handBack: (...a) => page('handBack', ...a),
       waitFor: (...a) => page('waitFor', ...a),
       closeTab: (...a) => page('closeTab', ...a),

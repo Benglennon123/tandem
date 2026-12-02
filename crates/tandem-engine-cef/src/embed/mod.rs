@@ -71,7 +71,7 @@ pub enum PageEvent {
     Glance(String),
     /// The human asked to search the web for this text, from the context menu.
     Search(String),
-    /// The human asked for this page's tailors, from the context menu. See ADR 0051.
+    /// The human asked for this page's tailors, from the context menu. See ADR 0052.
     TailorsMenu,
     /// A download from this page started, moved on or ended.
     Download(crate::download::DownloadReport),

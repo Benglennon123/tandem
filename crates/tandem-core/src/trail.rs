@@ -144,7 +144,21 @@ pub enum Step {
     },
     /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
     Ran(ScriptDid),
-    /// Tried a tailor on its own tab. See ADR 0051.
+    /// Saved a rule for the site, which every agent there is told. See ADR 0051.
+    AddedRule {
+        /// The site, such as `bank.example`.
+        site: String,
+        /// The rule.
+        text: String,
+    },
+    /// Removed a rule it added earlier in the session.
+    RemovedRule {
+        /// The site, such as `bank.example`.
+        site: String,
+        /// The rule.
+        text: String,
+    },
+    /// Tried a tailor on its own tab. See ADR 0052.
     TriedTailor,
     /// Handed a tailor to the human for review.
     ProposedTailor {

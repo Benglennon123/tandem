@@ -1,6 +1,6 @@
 //! Tailors in the app: one store per profile, shared by the broker and the chrome, and
 //! handed to the engine on every change. On only with `TANDEM_TAILORS=1` for now. See
-//! `docs/adr/0051-tailors-fit-a-site-to-you.md`.
+//! `docs/adr/0052-tailors-fit-a-site-to-you.md`.
 //!
 //! `tandem-mcp tailors` changes the same files from another process, so a background
 //! thread looks at the folder every few seconds and sends the set again when it moved.

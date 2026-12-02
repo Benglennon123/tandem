@@ -1,7 +1,7 @@
 //! The page's tailors menu, from the page's context menu or the command bar: each
 //! tailor on the site with its switch, the site's own switch, reloading without
 //! tailors, and the Tailors pane of settings. Its rows and words are
-//! [`tandem_ui_mac::model::tailors::page_menu`]. See ADR 0051. Runs on the main thread,
+//! [`tandem_ui_mac::model::tailors::page_menu`]. See ADR 0052. Runs on the main thread,
 //! posted there so the menu never pops inside a CEF callback or the chrome's state.
 
 use tandem_core::TabId;

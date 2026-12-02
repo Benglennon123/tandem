@@ -483,6 +483,8 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `shortcut-keys` | 112 pt | The width of an action's keys button |
 | `shortcut-reset` | 56 pt | The width of the Reset button beside it |
 
+- The agents pane lists site rules under each site, a `caption` header in `ink-3`. Each rule is `body` `ink`, with Edit and Remove on native buttons at its right. Under it, a `small` line says who added it and when: `ink-2` for you, mono in the accent for an agent, since that line is agent activity. The form on top is a site field and a rule field, then Add rule, or Save and Cancel while a rule is edited. A problem with the form is one `small` line in `danger`. Rules you write are never in the accent.
+
 ## Voice
 
 Calm, plain and a little warm. We talk like a good pair programmer.

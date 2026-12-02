@@ -14,12 +14,15 @@ use crate::site;
 /// The most targets a recipe keeps.
 const MAX_TARGETS: usize = 200;
 
-/// Ops a recipe may not call: they reach the human's tabs or hand control around.
+/// Ops a recipe may not call: they reach the human's tabs, hand control around, or
+/// manage site rules or tailors.
 const NOT_IN_RECIPES: &[&str] = &[
     "listHumanTabs",
     "takeTab",
     "releaseTab",
     "handBack",
+    "addSiteRule",
+    "removeSiteRule",
     "previewTailor",
     "proposeTailor",
     "listTailors",
