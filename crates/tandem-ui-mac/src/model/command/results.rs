@@ -42,6 +42,8 @@ pub(super) struct Inputs<'a> {
     pub(super) suggestions: &'a [String],
     /// The last edit added text, so the host may be completed inline.
     pub(super) may_autofill: bool,
+    /// Whether the active tab's site blocks ads, or `None` off the web.
+    pub(super) site_blocking: Option<bool>,
 }
 
 /// Rows, and the inline completion that goes with the first one.
@@ -273,7 +275,7 @@ fn scored(
         }
     }
     let mut lead_action = None;
-    for m in match_actions(q, browser) {
+    for m in match_actions(q, browser, input.site_blocking) {
         if m.leads && lead_action.is_none() {
             lead_action = Some(m.item.clone());
         }

@@ -54,6 +54,10 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 16c. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, Tab, Spaces and History, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate Tab shows ⌘D, and Pin or Unpin Tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
 
+## Blocking
+
+16d. **Ads and trackers.** On a fresh profile, the welcome's first step shows "Block ads and trackers", ticked, above the reporting switches. Open a news site with ads, such as `https://www.theguardian.com` or `https://edition.cnn.com`. Correct: the ad slots are empty or gone and the page reads normally. Right click its tab: "Turn off blocking on this site" sits above the closing entries. Choose it. Correct: the page reloads with its ads. Open the command bar and type "blocking": it offers "Turn on blocking on this site". Choose it: the page reloads without them. Turn off Settings > Privacy > "Block ads and trackers" and load another news site: its ads show. Turn it back on. In a private window, turn blocking off for a site, close every private window, and open the site in a new one. Correct: blocking is on there again. A new tab page offers neither action.
+
 ## Agents
 
 These need an agent connected to tandem over MCP, such as Claude Code.

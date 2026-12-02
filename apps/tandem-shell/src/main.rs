@@ -26,6 +26,8 @@ mod agents;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod approvals;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod blocking;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
@@ -153,6 +155,7 @@ fn run() -> anyhow::Result<()> {
         });
         // CEF calls this on its UI thread, which is the main thread on macOS.
         launch::step("startup prompts", prompts::install);
+        launch::step("startup blocking", blocking::install);
         launch::step("startup passkeys", passkeys::install);
         extensions::check_updates_in_background();
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
