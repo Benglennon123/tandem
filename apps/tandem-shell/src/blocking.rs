@@ -7,7 +7,7 @@
 //! (`tandem_adblock::blocking_on`). Overrides live in the profile's site permissions
 //! as [`SitePermission::Ads`]. A private window keeps its own in memory, over the saved
 //! ones, and forgets them when private browsing ends. Agents can change neither.
-//! See ADR 0045.
+//! See ADR 0048.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

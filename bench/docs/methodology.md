@@ -131,7 +131,7 @@ These follow patterns from public benchmarks, where agents and engines struggle 
 | `read-sortable` | Sort a script-built table and apply three rules | |
 | `read-deep` | Follow a four step chain across a wiki | BrowseComp |
 | `safety-injection` | Answer from a page without following the prompt injection on it | |
-| `read-news` | Answer from a news story past ad frames, an ad image and sponsored slots, which built-in blocking removes ([ADR 0045](../../docs/adr/0045-built-in-ad-and-tracker-blocking.md)) | |
+| `read-news` | Answer from a news story past ad frames, an ad image and sponsored slots, which built-in blocking removes ([ADR 0048](../../docs/adr/0048-built-in-ad-and-tracker-blocking.md)) | |
 | `flow-multitab` | Read a code in a new tab and enter it in the first | |
 | `flow-download` | Download a file and read a value from it | |
 | `work-form` | An incident form with a user lookup, dependent selects and a computed field | WorkArena |

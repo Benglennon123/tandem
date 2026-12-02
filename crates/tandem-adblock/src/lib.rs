@@ -8,7 +8,7 @@
 //!   decide whether blocking is on for a page.
 //! - [`load_in_background`] and [`shared`]: the one engine for the whole process.
 //!
-//! It has no CEF and does no I/O. The engine asks it through the app. See ADR 0045.
+//! It has no CEF and does no I/O. The engine asks it through the app. See ADR 0048.
 
 mod blocker;
 mod policy;

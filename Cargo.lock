@@ -3116,7 +3116,7 @@ dependencies = [
  "serde_json",
  "tandem-workspace-hack",
  "tempfile",
- "thiserror",
+ "thiserror 2.0.21",
  "tracing",
  "url",
 ]

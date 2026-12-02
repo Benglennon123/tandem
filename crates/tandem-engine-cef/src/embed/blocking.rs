@@ -5,7 +5,7 @@
 //! blocked request gets a resource handler that cancels it, and other requests get
 //! none from here, so they pay one call to the filter. A top-level page is never
 //! blocked. The load handlers call [`hide`] on the UI thread when a frame starts a
-//! document. See ADR 0045.
+//! document. See ADR 0048.
 //!
 //! [`RequestFilter`]: crate::filter::RequestFilter
 

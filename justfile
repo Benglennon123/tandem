@@ -85,7 +85,7 @@ hakari:
 ci: fmt-check file-size hakari-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
-# compiles them into the app. See docs/adr/0045-built-in-ad-and-tracker-blocking.md.
+# compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
 adblock-lists:
     scripts/dev/adblock-lists.sh
 
