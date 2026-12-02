@@ -56,7 +56,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 ## Blocking
 
-16d. **Ads and trackers.** Open a news site with ads, such as `https://www.theguardian.com` or `https://edition.cnn.com`. Correct: the ad slots are empty or gone and the page reads normally. Right click its tab: "Turn off blocking on this site" sits above the closing entries. Choose it. Correct: the page reloads with its ads. Open the command bar and type "blocking": it offers "Turn on blocking on this site". Choose it: the page reloads without them. Turn off Settings > Privacy > "Block ads and trackers" and load another news site: its ads show. Turn it back on. In a private window, turn blocking off for a site, close every private window, and open the site in a new one. Correct: blocking is on there again. A new tab page offers neither action.
+16d. **Ads and trackers.** On a fresh profile, the welcome's first step shows "Block ads and trackers", ticked, above the reporting switches. Open a news site with ads, such as `https://www.theguardian.com` or `https://edition.cnn.com`. Correct: the ad slots are empty or gone and the page reads normally. Right click its tab: "Turn off blocking on this site" sits above the closing entries. Choose it. Correct: the page reloads with its ads. Open the command bar and type "blocking": it offers "Turn on blocking on this site". Choose it: the page reloads without them. Turn off Settings > Privacy > "Block ads and trackers" and load another news site: its ads show. Turn it back on. In a private window, turn blocking off for a site, close every private window, and open the site in a new one. Correct: blocking is on there again. A new tab page offers neither action.
 
 ## Agents
 

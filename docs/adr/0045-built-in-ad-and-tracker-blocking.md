@@ -46,7 +46,7 @@ As built, the stylesheet is added from the browser side: each frame's load handl
 
 ### Switches
 
-- **Global.** `settings.blocking.ads_and_trackers` in `tandem-settings`, on by default. A new `BlockingSettings` section, so older files load with it on. The switch is a row in Settings.
+- **Global.** `settings.blocking.ads_and_trackers` in `tandem-settings`, on by default. A new `BlockingSettings` section, so older files load with it on. The switch is a row in Settings, and on the welcome's first step, so a new person sees it and can turn it off.
 - **Per site.** A new `SitePermission::Ads` in `tandem-core`, kept in `<profile>/permissions.json` by `tandem-session` like the others. `Allow` means the site shows ads, so blocking is off there. `Deny` means it is on, whatever the global switch says. No entry means the global switch decides. It is keyed by the top page's origin, and every request in that page follows it. It is never a prompt, so it stays out of the prompt list.
 - **Where the human sets it.** tandem has no per-site panel yet. The tab menu and the command bar get "Turn off blocking on this site" and "Turn on blocking on this site", which reload the page. A per-site panel can hold it later. Private windows keep their overrides in their private session, which is never saved.
 - The copy follows `docs/brand.md`. Blocking makes no noise: no counter and no badge. It is the human's setting, so nothing about it uses the accent.
