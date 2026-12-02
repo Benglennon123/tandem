@@ -98,6 +98,9 @@ pub enum Command {
     OpenSettings,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
+    /// Turn ad and tracker blocking on (`true`) or off for the active tab's site,
+    /// then reload it.
+    SiteBlocking(bool),
 }
 
 impl Command {
@@ -167,6 +170,8 @@ impl Command {
             Self::RenameSpace => 28,
             Self::SpaceProfile => 29,
             Self::OpenSettings => 52,
+            Self::SiteBlocking(false) => 53,
+            Self::SiteBlocking(true) => 54,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -213,6 +218,8 @@ impl Command {
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             52 => Self::OpenSettings,
+            53 => Self::SiteBlocking(false),
+            54 => Self::SiteBlocking(true),
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -284,6 +291,8 @@ mod tests {
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
+            Command::SiteBlocking(false),
+            Command::SiteBlocking(true),
         ];
         all.extend((1..=9).map(Command::SelectTab));
         all.extend((1..=9).map(Command::SelectSpace));
@@ -333,6 +342,7 @@ mod tests {
                 | Command::CopyUrl
                 | Command::CopyMarkdownUrl
                 | Command::OpenSettings
+                | Command::SiteBlocking(_)
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}
@@ -344,13 +354,15 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 6] = [
+    const NO_SHORTCUT: [Command; 8] = [
         Command::ToggleEssential,
         Command::AddExtension,
         Command::RenameSpace,
         Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),
         Command::OpenSettings,
+        Command::SiteBlocking(false),
+        Command::SiteBlocking(true),
     ];
 
     #[test]

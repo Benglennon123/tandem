@@ -249,12 +249,12 @@ impl State {
         let active = self.browser.active_tab().map(|t| t.id);
         let duration = match command {
             Command::NewTab => {
-                self.command.open(CommandMode::NewTab, &self.browser);
+                self.open_command(CommandMode::NewTab);
                 0.0
             }
             Command::EditUrl => {
                 let mode = active.map_or(CommandMode::NewTab, CommandMode::EditUrl);
-                self.command.open(mode, &self.browser);
+                self.open_command(mode);
                 0.0
             }
             Command::CloseTab => {
@@ -324,7 +324,7 @@ impl State {
                 COMPACT_DURATION
             }
             Command::ShowHistory => {
-                self.command.open(CommandMode::History, &self.browser);
+                self.open_command(CommandMode::History);
                 0.0
             }
             Command::ShowClosedTabs => self.show_closed_tabs(),
@@ -333,6 +333,7 @@ impl State {
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace
+            | Command::SiteBlocking(_)
             | Command::SpaceProfile => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {

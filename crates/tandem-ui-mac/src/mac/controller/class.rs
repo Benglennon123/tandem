@@ -207,6 +207,10 @@ impl ChromeController {
             self.prompt_space_profile();
             return;
         }
+        if let Command::SiteBlocking(on) = command {
+            self.with_state(|s| s.active_site_blocking(on));
+            return;
+        }
         self.with_state(|s| s.perform(command));
         self.flush_requests();
     }

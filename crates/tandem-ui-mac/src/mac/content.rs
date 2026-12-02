@@ -104,6 +104,17 @@ pub trait ContentSource {
 
     /// The human cancelled a download from the downloads shelf. The app tells the engine.
     fn cancel_download(&mut self, _id: DownloadId) {}
+
+    /// Whether ads and trackers are blocked on the tab's site, for the tab menu and
+    /// the command bar. `None` hides both actions, as for a page that is not on a
+    /// web site.
+    fn site_blocking(&self, _tab: &Tab) -> Option<bool> {
+        None
+    }
+
+    /// The human turned blocking on or off for the tab's site. Remember it and
+    /// reload the page.
+    fn set_site_blocking(&mut self, _tab: &Tab, _on: bool) {}
 }
 
 struct Placeholder {
