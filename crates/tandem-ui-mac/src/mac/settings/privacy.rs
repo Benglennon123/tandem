@@ -38,8 +38,8 @@ pub(super) struct PrivacySection {
     crashes: Retained<NSButton>,
     /// "Keep a replay of agent tabs". Not in the welcome.
     replay: Option<Retained<NSButton>>,
-    /// "Block ads and trackers". Not in the welcome.
-    blocking: Option<Retained<NSButton>>,
+    /// "Block ads and trackers".
+    blocking: Retained<NSButton>,
 }
 
 impl PrivacySection {
@@ -48,7 +48,7 @@ impl PrivacySection {
         Self::build(cx, true)
     }
 
-    /// The welcome's version: both switches and one short line.
+    /// The welcome's version: blocking, both reporting switches and one short line.
     pub(super) fn compact(cx: &Rc<Cx>) -> Rc<Self> {
         Self::build(cx, false)
     }
@@ -56,15 +56,16 @@ impl PrivacySection {
     fn build(cx: &Rc<Cx>, full: bool) -> Rc<Self> {
         let view = Flipped::new(cx.mtm);
         let mut y = 0.0;
-        let blocking = full.then(|| {
-            let prefs = Rc::clone(&cx.prefs);
-            let blocking = checkbox(cx, &view, "Block ads and trackers", y, move |on| {
-                prefs.update(|s| s.blocking.ads_and_trackers = on);
-            });
-            y += ROW_STEP;
-            y += hint(cx, &view, BLOCKING_HINT, y) + space::S16;
-            blocking
+        let prefs = Rc::clone(&cx.prefs);
+        let blocking = checkbox(cx, &view, "Block ads and trackers", y, move |on| {
+            prefs.update(|s| s.blocking.ads_and_trackers = on);
         });
+        y += ROW_STEP;
+        y += if full {
+            hint(cx, &view, BLOCKING_HINT, y) + space::S16
+        } else {
+            space::S8
+        };
         let prefs = Rc::clone(&cx.prefs);
         let usage = checkbox(cx, &view, "Share anonymous usage", y, move |on| {
             prefs.update(|s| s.telemetry.usage = on);
@@ -87,7 +88,7 @@ impl PrivacySection {
                 usage,
                 crashes,
                 replay: None,
-                blocking: None,
+                blocking,
             })
             .refreshed();
         }
@@ -154,8 +155,9 @@ impl Section for PrivacySection {
         if let Some(replay) = &self.replay {
             set_checked(replay, self.cx.prefs.get().replay.frames);
         }
-        if let Some(blocking) = &self.blocking {
-            set_checked(blocking, self.cx.prefs.get().blocking.ads_and_trackers);
-        }
+        set_checked(
+            &self.blocking,
+            self.cx.prefs.get().blocking.ads_and_trackers,
+        );
     }
 }

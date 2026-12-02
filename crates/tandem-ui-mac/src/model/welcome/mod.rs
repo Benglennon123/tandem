@@ -106,8 +106,8 @@ impl WelcomeStep {
         match self {
             Self::Hello => {
                 "Your browser, with your agents riding along. A few quick choices and you are set. \
-                 tandem shares anonymous usage and crash reports to get better. \
-                 Turn either off below."
+                 tandem blocks ads and trackers, and shares anonymous usage and crash reports \
+                 to get better. Turn any of them off below."
             }
             Self::Import => "Your folders land in the sidebar and your sites in the command bar.",
             Self::Essentials => {
