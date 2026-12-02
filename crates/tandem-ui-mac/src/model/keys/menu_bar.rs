@@ -1,10 +1,11 @@
 //! The menu bar's layout: every menu, item and key equivalent, as plain data.
 //!
 //! The AppKit layer renders this as it stands, so the keys a menu shows and the
-//! keys that work come from one table: [`super::shortcuts`] for chrome commands,
-//! plus the standard Mac items AppKit handles itself.
+//! keys that work come from one table: the active [`super::Keymap`] for chrome
+//! commands, plus the standard Mac items AppKit handles itself. After the human
+//! changes a shortcut, the AppKit layer builds the bar again from here.
 
-use super::{Command, MenuGroup, Modifiers, Shortcut, alternate_shortcuts, shortcuts};
+use super::{Command, MenuGroup, Modifiers, Shortcut, active};
 
 impl Modifiers {
     /// Control and Command.
@@ -128,8 +129,9 @@ fn chrome(s: &Shortcut, hidden: bool) -> BarEntry {
 pub fn menu_bar() -> Vec<BarMenu> {
     use Modifiers as M;
     use SystemAction as S;
-    let visible = shortcuts();
-    let alternates = alternate_shortcuts();
+    let keymap = active();
+    let visible = keymap.menu_shortcuts();
+    let alternates = keymap.alternates();
     // Visible items in table order, then the group's hidden alternates.
     let group = |g: MenuGroup| -> Vec<BarEntry> {
         let shown = visible.iter().filter(|s| s.group == g);
@@ -188,7 +190,10 @@ pub fn menu_bar() -> Vec<BarMenu> {
 mod tests {
     use std::collections::HashMap;
 
-    use super::super::{DELETE_KEY, ESCAPE_KEY, TAB_KEY};
+    use super::super::{
+        DELETE_KEY, ESCAPE_KEY, KeyBinding, Keymap, MACOS_SHORTCUTS, alternate_shortcuts,
+        set_active, shortcuts,
+    };
     use super::*;
     use crate::model::split::SplitCommand;
 
@@ -340,25 +345,39 @@ mod tests {
     /// nothing at best, so nothing in the menu bar may claim them.
     #[test]
     fn system_reserved_keys_stay_free() {
-        use Modifiers as M;
-        let reserved = [
-            (TAB_KEY, M::CMD),
-            (TAB_KEY, M::CMD_SHIFT),
-            ("`", M::CMD),
-            (" ", M::CMD),
-            (" ", M::CTRL),
-            (" ", M::CMD_CTRL),
-            ("q", M::CMD_CTRL),
-            ("3", M::CMD_SHIFT),
-            ("4", M::CMD_SHIFT),
-            ("5", M::CMD_SHIFT),
-            ("h", M::CMD_OPTION),
-            ("d", M::CMD_OPTION),
-            (ESCAPE_KEY, M::CMD_OPTION),
-        ];
-        for (key, modifiers) in reserved {
-            assert_eq!(owner(key, modifiers), None, "{modifiers:?} {key:?}");
+        for (key, modifiers, what) in MACOS_SHORTCUTS {
+            assert_eq!(
+                owner(key, *modifiers),
+                None,
+                "{what}: {modifiers:?} {key:?}"
+            );
         }
+    }
+
+    /// A moved key shows on its item, and a removed one leaves the item in its
+    /// menu with no key.
+    #[test]
+    fn the_bar_follows_the_active_keymap() {
+        let mut k = Keymap::default();
+        k.assign(Command::DuplicateTab, KeyBinding::new("d", Modifiers::CMD));
+        k.assign(
+            Command::RenameSpace,
+            KeyBinding::new("r", Modifiers::CTRL_SHIFT),
+        );
+        set_active(k);
+        let all = items();
+        set_active(Keymap::default());
+        let find = |c: Command| {
+            all.iter()
+                .find(|(_, i)| i.action == MenuAction::Chrome(c))
+                .cloned()
+        };
+        let dup = find(Command::DuplicateTab).map(|(_, i)| (i.key, i.modifiers));
+        assert_eq!(dup, Some(("d".to_owned(), Modifiers::CMD)));
+        let pin = find(Command::TogglePin).map(|(m, i)| (m, i.key));
+        assert_eq!(pin, Some(("Tab".to_owned(), String::new())));
+        let rename = find(Command::RenameSpace).map(|(m, i)| (m, i.key));
+        assert_eq!(rename, Some(("Spaces".to_owned(), "r".to_owned())));
     }
 
     /// AppKit reads an uppercase key equivalent as needing Shift, so the
