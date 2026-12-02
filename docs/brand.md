@@ -351,6 +351,26 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
 - Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
 
+## Picture in picture
+
+A tab's video in a small window that floats over every app. See [media](media.md#picture-in-picture).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `pip-width` | 400 pt | The window's long side when it opens |
+| `pip-min` | 240 pt | The smallest its long side gets |
+| `pip-screen-inset` | 16 pt | Between the window and the screen's edges when it opens, in the bottom right |
+| `pip-button` | 28 pt | A round button over the video |
+| `pip-pad` | 8 pt | Between a corner button and the window's edges |
+| `pip-symbol` | 12 pt | The symbol inside a button, medium weight |
+| `pip-letterbox` | `#1A1917` | Around a video of another shape, in every appearance: Ink `paper`, as video sits on dark |
+
+- The window is the video and nothing else: no title bar, no frame of its own beyond the system's rounded corners and shadow. It keeps the video's shape.
+- Its three buttons are `sheet` circles with `ink` symbols, so they read on any picture: close at the top left, back to tab at the top right, play or pause in the middle. They fade in over `fast` while the pointer is over the window and out when it leaves. Nothing moves.
+- Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
+- While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
+- The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.

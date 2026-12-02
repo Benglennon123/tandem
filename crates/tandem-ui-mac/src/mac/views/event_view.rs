@@ -37,6 +37,8 @@ pub(crate) enum Source {
     Downloads,
     /// The scrim behind a Glance, which dismisses it.
     Glance,
+    /// The floating picture in picture window, over its video.
+    Pip,
 }
 
 /// Kind of pointer event.
@@ -278,9 +280,19 @@ impl EventView {
 
     /// Starts reporting pointer moves and exits while the app is active.
     pub(crate) fn track_pointer(&self) {
+        self.track_with(NSTrackingAreaOptions::ActiveInActiveApp);
+    }
+
+    /// Starts reporting pointer moves and exits even while another app is active,
+    /// for a window that floats over other apps.
+    pub(crate) fn track_pointer_always(&self) {
+        self.track_with(NSTrackingAreaOptions::ActiveAlways);
+    }
+
+    fn track_with(&self, when: NSTrackingAreaOptions) {
         let options = NSTrackingAreaOptions::MouseMoved
             | NSTrackingAreaOptions::MouseEnteredAndExited
-            | NSTrackingAreaOptions::ActiveInActiveApp
+            | when
             | NSTrackingAreaOptions::InVisibleRect;
         let owner: &AnyObject = self;
         // SAFETY: the owner is this view, which outlives its own tracking areas.

@@ -22,16 +22,18 @@ thread_local! {
     static SETTINGS: RefCell<Option<SettingsUi>> = const { RefCell::new(None) };
 }
 
-/// Sets when idle tabs unload and stale tabs archive, in every window open now
-/// and later.
-fn apply_unload(tabs: tandem_settings::TabSettings) {
+/// Sets when idle tabs unload and stale tabs archive, and whether a video floats
+/// when you leave its tab, in every window open now and later.
+fn apply_tabs(tabs: tandem_settings::TabSettings) {
     let policy = UnloadPolicy {
         after: tabs.unload_after(),
     };
     let archive = tabs.auto_archive.after();
+    let auto_pip = tabs.auto_picture_in_picture;
     with_every_window(move |chrome| {
         chrome.set_unload_policy(policy);
         chrome.set_archive_after(archive);
+        chrome.set_auto_pip(auto_pip);
     });
 }
 
@@ -49,7 +51,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let store = SettingsStore::open(&profile);
     tracing::info!(path = %store.path().display(), "settings");
     apply_search(&store.get().search);
-    apply_unload(store.get().tabs);
+    apply_tabs(store.get().tabs);
     apply_appearance(store.get().appearance);
     crate::replay::apply(store.get().replay.frames);
     crate::chrome::start_unloader();
@@ -62,7 +64,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let window = SettingsUi::new(mtm, store, home, profile, |settings| {
         crate::telemetry::settings_changed(settings);
         apply_search(&settings.search);
-        apply_unload(settings.tabs);
+        apply_tabs(settings.tabs);
         apply_appearance(settings.appearance);
         crate::replay::apply(settings.replay.frames);
         set_automatic_updates(settings.updates.automatic);

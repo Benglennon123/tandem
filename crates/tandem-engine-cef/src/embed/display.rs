@@ -1,4 +1,4 @@
-//! Display handler: titles, addresses, favicon changes, fullscreen, audio messages
+//! Display handler: titles, addresses, favicon changes, fullscreen, media watcher messages
 //! and the link under the pointer.
 
 use super::*;
@@ -26,7 +26,9 @@ wrap_display_handler! {
             let message = message.map(CefString::to_string).unwrap_or_default();
             // 1 keeps the watcher's own messages out of the page's console.
             i32::from(
-                audio_message(&self.audible, &self.events, &message) || drm_message(&self.events, &message),
+                audio_message(&self.audible, &self.events, &message)
+                    || drm_message(&self.events, &message)
+                    || pip_message(&self.events, &message),
             )
         }
 
