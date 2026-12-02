@@ -58,6 +58,12 @@ These need an agent connected to tandem over MCP, such as Claude Code.
 20d. **Agent asks before sending.** Ask the agent to write a short message in a chat or mail site you are signed in to and send it. Correct: it types, then stops. The panel says "Approve: click ..." in the needs-you color, and a card over the page asks, with the agent's name, the site and "This can't be undone". The page behind stays readable and Return in the page does not allow it. Choose Don't allow: nothing is sent and the agent says you declined. Ask again and choose Allow: the message sends once. Ask it to buy something in a shop's checkout: the card has no "Allow on this site". Ask the agent to run `tandem.evaluate` on a new site: a card asks to run a script there.
 20e. **Agent done.** After 20b, end the agent's session, for example by quitting its client. Correct: its tab stays open where it was. The sidebar line says "claude · done" in grey, with no dot, and the page has no outline. The panel says "Done" in grey, with no dot and no Take over or Hand back, folded or open. The steps still list every step and end with "claude is done", and the replay button still plays. Click and type in the page: it works as your own tab. In a new session, ask the agent to close a tab it opened with `tandem.closeTab`. Correct: that tab closes.
 
+## Links from other apps
+
+These need tandem set as the default browser.
+
+20f. **Quick window.** Check Settings > Tabs > "Open links from other apps" reads "In a quick window". Click a link in another app, such as Notes or Mail. Correct: a small window opens over that app, with the site and page title in its bar and "Open in" naming your current space. The main window stays where it was. Scroll and click in the page: it works. Press Command W: it closes and nothing was added to the sidebar. Click another link, then press "Open in" (or Command Return). Correct: the main window comes forward on that space, the page is a new tab at the bottom of Tabs, and it did not reload. Click a link from a space with a Work profile showing: it stays signed in as in Work. Set the menu to "As a new tab" and click a link: it opens as a tab, as before.
+
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.

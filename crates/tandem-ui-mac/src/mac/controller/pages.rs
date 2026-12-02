@@ -44,18 +44,23 @@ impl State {
 
     /// Open tabs and the page views held, for the leak check.
     pub(crate) fn page_counts(&self) -> crate::model::PageCounts {
+        self.tab_views.counts(&self.browser, &self.outside_tabs())
+    }
+
+    /// Tabs whose page shows outside the sidebar: the Glance's and quick windows'.
+    fn outside_tabs(&self) -> Vec<TabId> {
         let glance = self.glance.glances.current().map(|g| g.tab.id);
-        self.tab_views.counts(&self.browser, glance)
+        self.quick.tabs().chain(glance).collect()
     }
 
     /// Warns if a page view outlives its tab. Strays are let go, so one bug does not
     /// keep a browser alive for the rest of the session.
     pub(super) fn check_pages(&mut self) {
-        let glance = self.glance.glances.current().map(|g| g.tab.id);
-        for tab in self.tab_views.check(&self.browser, glance) {
+        for tab in self.tab_views.check(&self.browser, &self.outside_tabs()) {
             self.tab_views.release(tab);
             self.tab_views.release_glance(tab);
             self.pip_forget(tab);
+            self.tab_views.release_quick(tab);
             self.content.tab_closed(tab);
         }
     }

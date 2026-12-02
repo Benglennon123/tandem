@@ -18,6 +18,7 @@
 
 mod appearance;
 mod archive;
+mod links;
 mod replay;
 mod search;
 mod store;
@@ -30,6 +31,7 @@ pub use appearance::{
     AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
 pub use archive::AutoArchive;
+pub use links::{LinkSettings, OtherAppLinks};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
@@ -63,6 +65,8 @@ pub struct Settings {
     pub uploads: UploadSettings,
     /// Whether agent tabs keep a replay.
     pub replay: ReplaySettings,
+    /// Where links from other apps open.
+    pub links: LinkSettings,
 }
 
 impl Default for Settings {
@@ -78,6 +82,7 @@ impl Default for Settings {
             telemetry: TelemetrySettings::default(),
             uploads: UploadSettings::default(),
             replay: ReplaySettings::default(),
+            links: LinkSettings::default(),
         }
     }
 }

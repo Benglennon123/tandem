@@ -41,6 +41,7 @@
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
 //! - `pip`: a tab's video in a floating picture in picture window. The model is
 //!   `model::pip`.
+//! - `quick`: links from other apps, each in a small window of its own.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
 //! - `cover`: the welcome over the whole window, or settings on the page sheet. The models
 //!   are `model::welcome` and `model::settings_page`.
@@ -76,6 +77,7 @@ mod pinned_marker;
 mod pip;
 mod pointer;
 mod profiles;
+mod quick;
 mod recent;
 mod replay;
 mod rows;
@@ -103,6 +105,8 @@ pub use self::cover::CoverHost;
 pub(crate) use self::cover::CoverMode;
 pub(crate) use self::multi::WindowLink;
 use self::pill::*;
+pub use self::quick::QuickRoute;
+pub(crate) use self::quick::show_quick_window;
 use self::rows::*;
 use self::sidebar::*;
 use self::tab_drag::Drag;
@@ -178,6 +182,8 @@ pub(crate) struct State {
     history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
     glance: glance::GlanceCard,
+    /// Links from other apps, each in a small window of its own.
+    quick: quick::QuickWindows,
     downloads: downloads::DownloadShelf,
     /// The page in HTML fullscreen, and the window state it changed.
     fullscreen: fullscreen::Fullscreen,

@@ -371,6 +371,25 @@ A tab's video in a small window that floats over every app. See [media](media.md
 - While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
 - The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
 
+## Quick window
+
+A link from another app, such as Slack or Mail, opens in a quick window: a small window of its own, over the app it came from. Read it and close it, or move it into a space.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `quick-size` | 960 by 720 pt | A new quick window, centred on the screen in use. It never grows past the screen less 48 pt on each side |
+| `quick-min` | 480 by 360 pt | The smallest it can be made |
+| `quick-bar` | 40 pt | The bar above the page, which holds the traffic lights. The main window's toolbar height |
+| `quick-lights` | 84 pt | Room kept at the bar's left for the traffic lights |
+| `quick-cascade` | 24 pt | How far each further quick window steps down and right |
+
+- The window is `paper`. The page sits on a `sheet` inset 8 pt from the window's edges, with the 14 pt radius, like the main window's page sheet.
+- The bar names the site in `ink`, then the page title in `ink-2`, as Glance does. The full address is its tooltip. "Open in Work", naming the space, sits at the bar's right in `ink-2`. A long space name reads "Open in space". The traffic lights close it.
+- A quick window is yours, so it is paper and ink. No accent.
+- "Open in" or Command Return moves the page into that space as a tab and brings the main window forward, keeping the page. Command W or the close button discards it.
+- Light or dark follows the main window.
+- Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.

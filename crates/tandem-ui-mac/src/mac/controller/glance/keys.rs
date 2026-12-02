@@ -2,7 +2,8 @@
 //!
 //! The preview's page holds focus, so these never reach a menu. An app-local key
 //! monitor runs only while a Glance is open and takes just these two keys for this
-//! window. Every other key passes on to the page unchanged.
+//! window. Every other key passes on to the page unchanged. Quick windows watch
+//! Command-Return the same way, through [`monitor`].
 
 use std::ptr::NonNull;
 
@@ -16,9 +17,9 @@ use super::super::{ChromeController, State};
 /// Escape's virtual key code.
 const ESCAPE: u16 = 53;
 /// Return's virtual key code.
-const RETURN: u16 = 36;
+pub(in crate::mac::controller) const RETURN: u16 = 36;
 /// The keypad's Enter key.
-const ENTER: u16 = 76;
+pub(in crate::mac::controller) const ENTER: u16 = 76;
 
 /// What a key does to an open Glance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +40,7 @@ pub(super) fn glance_key(code: u16, command: bool, others: bool) -> Option<Glanc
 }
 
 /// A running key monitor. Dropping it stops the monitor.
-pub(super) struct KeyMonitor(Retained<AnyObject>);
+pub(in crate::mac::controller) struct KeyMonitor(Retained<AnyObject>);
 
 impl Drop for KeyMonitor {
     fn drop(&mut self) {
@@ -49,28 +50,38 @@ impl Drop for KeyMonitor {
     }
 }
 
-/// Starts watching key presses for the open Glance in `controller`'s window.
-pub(super) fn watch(controller: &Weak<ChromeController>) -> Option<KeyMonitor> {
-    let controller = controller.clone();
+/// What a key press holds, for a monitor to decide on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::mac::controller) struct KeyPress {
+    /// The virtual key code.
+    pub(in crate::mac::controller) code: u16,
+    /// Command is down.
+    pub(in crate::mac::controller) command: bool,
+    /// Shift, Option or Control is down.
+    pub(in crate::mac::controller) others: bool,
+}
+
+/// Starts an app-local key monitor. `take` sees each key press with its event
+/// and returns true to keep it from going further.
+pub(in crate::mac::controller) fn monitor(
+    take: impl Fn(&NSEvent, KeyPress) -> bool + 'static,
+) -> Option<KeyMonitor> {
     let handler = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         // SAFETY: AppKit passes a valid event that outlives this call.
         let ev = unsafe { event.as_ref() };
         let flags = ev
             .modifierFlags()
             .intersection(NSEventModifierFlags::DeviceIndependentFlagsMask);
-        let command = flags.contains(NSEventModifierFlags::Command);
-        let others = flags.intersects(
-            NSEventModifierFlags::Shift
-                | NSEventModifierFlags::Option
-                | NSEventModifierFlags::Control,
-        );
-        let handled = glance_key(ev.keyCode(), command, others).is_some_and(|key| {
-            controller
-                .load()
-                .and_then(|c| c.with_state(|s| s.glance_key(ev, key)))
-                .unwrap_or(false)
-        });
-        if handled {
+        let press = KeyPress {
+            code: ev.keyCode(),
+            command: flags.contains(NSEventModifierFlags::Command),
+            others: flags.intersects(
+                NSEventModifierFlags::Shift
+                    | NSEventModifierFlags::Option
+                    | NSEventModifierFlags::Control,
+            ),
+        };
+        if take(ev, press) {
             std::ptr::null_mut()
         } else {
             event.as_ptr()
@@ -80,10 +91,24 @@ pub(super) fn watch(controller: &Weak<ChromeController>) -> Option<KeyMonitor> {
     let monitor = unsafe {
         NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::KeyDown, &handler)
     };
+    monitor.map(KeyMonitor)
+}
+
+/// Starts watching key presses for the open Glance in `controller`'s window.
+pub(super) fn watch(controller: &Weak<ChromeController>) -> Option<KeyMonitor> {
+    let controller = controller.clone();
+    let monitor = monitor(move |ev, press| {
+        glance_key(press.code, press.command, press.others).is_some_and(|key| {
+            controller
+                .load()
+                .and_then(|c| c.with_state(|s| s.glance_key(ev, key)))
+                .unwrap_or(false)
+        })
+    });
     if monitor.is_none() {
         tracing::warn!("cannot watch keys for glance. use its buttons");
     }
-    monitor.map(KeyMonitor)
+    monitor
 }
 
 impl State {
