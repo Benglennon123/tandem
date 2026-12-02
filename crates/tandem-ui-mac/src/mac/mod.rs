@@ -46,6 +46,7 @@ use tandem_core::{Control, TabId};
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverMode;
+pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::menu::apply_shortcuts;
@@ -262,6 +263,33 @@ impl BrowserChrome {
     /// stays open, done, with its trail and replay.
     pub fn agent_done(&self, tab: TabId) {
         self.controller.with_state(|s| s.agent_done(tab));
+    }
+
+    /// Shows `tab` and brings the window forward, as the agents page's Go to does.
+    /// False if this window does not hold it.
+    pub fn show_agent_tab(&self, tab: TabId) -> bool {
+        let shown = self
+            .controller
+            .with_state(|s| s.show_agent_tab(tab))
+            .unwrap_or(false);
+        if shown {
+            self.show();
+        }
+        shown
+    }
+
+    /// Takes an agent's tab or hands it back, as the agent panel's action does.
+    pub fn set_agent_tab_control(&self, tab: TabId, to: Control) {
+        self.controller
+            .with_state(|s| s.set_agent_tab_control(tab, to));
+    }
+
+    /// The title and host of `tab`, if this window holds it.
+    #[must_use]
+    pub fn agent_tab_label(&self, tab: TabId) -> Option<TabLabel> {
+        self.controller
+            .with_state(|s| s.agent_tab_label(tab))
+            .flatten()
     }
 
     /// Sets who controls an agent's tab, as the broker reports it.

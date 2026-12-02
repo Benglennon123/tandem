@@ -378,7 +378,7 @@ fn push_merging_text(out: &mut Vec<Item>, item: Item) {
 
 /// The states worth showing, such as `checked` or `level=2`.
 /// A password field's value, which Chromium reports as one bullet per character. Not
-/// passed on, so a snapshot never says even how long a password is. See ADR 0046.
+/// passed on, so a snapshot never says even how long a password is. See ADR 0050.
 fn masked(value: &str) -> bool {
     value.chars().all(|c| matches!(c, '\u{2022}' | '\u{25CF}'))
 }

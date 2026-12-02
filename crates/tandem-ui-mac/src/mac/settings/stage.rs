@@ -12,7 +12,7 @@ use std::cell::{Cell, RefCell};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSTextField, NSView};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSScrollView, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use crate::mac::style::{center_text, label, text_width};
@@ -29,7 +29,7 @@ const KEY_UP: u16 = 126;
 
 /// How a drawn button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ButtonLook {
+pub(crate) enum ButtonLook {
     /// Ink, with `sheet` words. The one that moves on.
     Filled,
     /// Quiet words in `ink-2`.
@@ -37,9 +37,9 @@ pub(super) enum ButtonLook {
 }
 
 /// A drawn button: its tile and its label.
-pub(super) struct ButtonViews {
-    pub(super) tile: Retained<Surface>,
-    pub(super) name: Retained<NSTextField>,
+pub(crate) struct ButtonViews {
+    pub(crate) tile: Retained<Surface>,
+    pub(crate) name: Retained<NSTextField>,
 }
 
 impl ButtonViews {
@@ -60,12 +60,12 @@ impl ButtonViews {
     }
 
     /// The width the button needs for its title.
-    pub(super) fn width(&self) -> f64 {
+    pub(crate) fn width(&self) -> f64 {
         (text_width(&self.name) + 2.0 * space::S24).max(space::S48 * 2.0)
     }
 
     /// Places the button with its top left at `x`, `y`.
-    pub(super) fn place(&self, x: f64, y: f64, width: f64) {
+    pub(crate) fn place(&self, x: f64, y: f64, width: f64) {
         self.tile.setFrame(NSRect::new(
             NSPoint::new(x, y),
             NSSize::new(width, BUTTON_HEIGHT),
@@ -80,7 +80,7 @@ impl ButtonViews {
 
 /// A key the stage passes on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StageKey {
+pub(crate) enum StageKey {
     /// Return or Enter.
     Return,
     /// Escape, from the stage or from inside a text field.
@@ -93,7 +93,7 @@ pub(super) enum StageKey {
 
 /// What the stage tells its page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StageEvent {
+pub(crate) enum StageEvent {
     /// A target was clicked. Its id.
     Pressed(usize),
     /// A key was pressed while the stage had focus.
@@ -107,10 +107,12 @@ type OnEvent = Box<dyn Fn(StageEvent)>;
 
 /// Instance variables of [`Stage`].
 #[derive(Default)]
-pub(super) struct StageIvars {
+pub(crate) struct StageIvars {
     on_event: RefCell<Option<OnEvent>>,
     targets: RefCell<Vec<(usize, Retained<NSView>)>>,
     pressed: Cell<Option<usize>>,
+    /// Where wheel scrolls over a target go, so a list of targets still scrolls.
+    scrollers: RefCell<Vec<Retained<NSScrollView>>>,
 }
 
 define_class!(
@@ -120,7 +122,7 @@ define_class!(
     #[thread_kind = MainThreadOnly]
     #[name = "TandemPageStage"]
     #[ivars = StageIvars]
-    pub(super) struct Stage;
+    pub(crate) struct Stage;
 
     impl Stage {
         #[unsafe(method(isFlipped))]
@@ -174,7 +176,17 @@ define_class!(
         fn right_mouse_down(&self, _event: &NSEvent) {}
 
         #[unsafe(method(scrollWheel:))]
-        fn scroll_wheel(&self, _event: &NSEvent) {}
+        fn scroll_wheel(&self, event: &NSEvent) {
+            let point = self.convertPoint_fromView(event.locationInWindow(), None);
+            let scrollers = self.ivars().scrollers.borrow();
+            let under = scrollers.iter().find(|s| {
+                let frame = s.convertRect_toView(s.bounds(), Some(self));
+                !s.isHiddenOrHasHiddenAncestor() && contains(frame, point)
+            });
+            if let Some(scroller) = under {
+                scroller.scrollWheel(event);
+            }
+        }
 
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
@@ -202,7 +214,7 @@ define_class!(
 impl Stage {
     /// An empty stage on `fill`: paper over the window, the page sheet in place
     /// of a page.
-    pub(super) fn new(mtm: MainThreadMarker, fill: Fill) -> Retained<Self> {
+    pub(crate) fn new(mtm: MainThreadMarker, fill: Fill) -> Retained<Self> {
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(800.0, 600.0));
         let this = Self::alloc(mtm).set_ivars(StageIvars::default());
         // SAFETY: initWithFrame: is NSView's designated initializer.
@@ -219,12 +231,12 @@ impl Stage {
     }
 
     /// Sets what runs on each click, key and resize.
-    pub(super) fn on_event(&self, f: impl Fn(StageEvent) + 'static) {
+    pub(crate) fn on_event(&self, f: impl Fn(StageEvent) + 'static) {
         *self.ivars().on_event.borrow_mut() = Some(Box::new(f));
     }
 
     /// Makes a button, adds it to `parent` and lets the stage hit test it as `id`.
-    pub(super) fn button(
+    pub(crate) fn button(
         &self,
         mtm: MainThreadMarker,
         id: usize,
@@ -238,11 +250,28 @@ impl Stage {
     }
 
     /// Reports clicks on `view`, already in the stage, as `id`.
-    pub(super) fn target(&self, id: usize, view: &NSView) {
+    pub(crate) fn target(&self, id: usize, view: &NSView) {
         self.ivars()
             .targets
             .borrow_mut()
             .push((id, objc2::Message::retain(view)));
+    }
+
+    /// Sends wheel scrolls that land on the stage over `view`, such as over one of
+    /// its targets, to `view`.
+    pub(crate) fn scroll_with(&self, view: &NSScrollView) {
+        self.ivars()
+            .scrollers
+            .borrow_mut()
+            .push(objc2::Message::retain(view));
+    }
+
+    /// Stops reporting clicks on every target whose id is `from` or more.
+    pub(crate) fn drop_targets(&self, from: usize) {
+        self.ivars()
+            .targets
+            .borrow_mut()
+            .retain(|(id, _)| *id < from);
     }
 
     fn emit(&self, event: StageEvent) {
@@ -258,8 +287,10 @@ impl Stage {
 
     fn target_at(&self, point: NSPoint) -> Option<usize> {
         self.ivars().targets.borrow().iter().find_map(|(id, view)| {
-            let frame = view.convertRect_toView(view.bounds(), Some(self));
-            (!view.isHiddenOrHasHiddenAncestor() && contains(frame, point)).then_some(*id)
+            // Only the part not clipped away, so a row scrolled out of sight takes no click.
+            let frame = view.convertRect_toView(view.visibleRect(), Some(self));
+            let seen = frame.size.width > 0.0 && frame.size.height > 0.0;
+            (seen && !view.isHiddenOrHasHiddenAncestor() && contains(frame, point)).then_some(*id)
         })
     }
 }
