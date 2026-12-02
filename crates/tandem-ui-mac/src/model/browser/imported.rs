@@ -56,7 +56,7 @@ impl Browser {
             }
             let tabs = ids.len();
             if self
-                .new_folder(&ids, Some(&folder.name))
+                .new_folder(&ids, Section::Pinned, Some(&folder.name))
                 .ok()
                 .flatten()
                 .is_some()

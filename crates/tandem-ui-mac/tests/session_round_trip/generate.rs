@@ -132,13 +132,20 @@ pub(crate) fn act(b: &mut Browser, sidebar: &mut Sidebar, rng: &mut Rng, urls: &
             }
         }
         11 => {
-            let pinned = b.active_space().pinned().to_vec();
-            let take = 1 + rng.below(pinned.len().max(1));
-            let start = rng.below(pinned.len().max(1));
-            let tabs: Vec<_> = pinned.iter().skip(start).take(take).copied().collect();
-            if let Ok(Some(folder)) =
-                b.new_folder(&tabs, Some(TITLES[1 + rng.below(TITLES.len() - 1)]))
-                && rng.chance(40)
+            let section = if rng.chance(50) {
+                Section::Pinned
+            } else {
+                Section::Tabs
+            };
+            let list = b.active_space().section(section).to_vec();
+            let take = 1 + rng.below(list.len().max(1));
+            let start = rng.below(list.len().max(1));
+            let tabs: Vec<_> = list.iter().skip(start).take(take).copied().collect();
+            if let Ok(Some(folder)) = b.new_folder(
+                &tabs,
+                section,
+                Some(TITLES[1 + rng.below(TITLES.len() - 1)]),
+            ) && rng.chance(40)
             {
                 b.toggle_folder(folder);
             }
@@ -151,7 +158,13 @@ pub(crate) fn act(b: &mut Browser, sidebar: &mut Sidebar, rng: &mut Rng, urls: &
         13 => {
             // Auto-archive: loose tabs close into the closed tabs list. They get
             // their own host first so the test can tell they never come back.
-            let loose = b.active_space().tabs().to_vec();
+            let space = b.active_space();
+            let loose: Vec<_> = space
+                .tabs()
+                .iter()
+                .copied()
+                .filter(|t| space.folder_of(*t).is_none())
+                .collect();
             let due: Vec<_> = loose.into_iter().filter(|_| rng.chance(40)).collect();
             for tab in &due {
                 let _ = b.set_url(*tab, urls.make("archived"));

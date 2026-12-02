@@ -1,4 +1,5 @@
-//! Geometry of a space's Pinned section: loose tabs, folders and their tabs.
+//! Geometry of a section that holds folders, the Pinned section or the tab
+//! list: loose tabs, folders and their tabs.
 //!
 //! A folder's header is a row. Its tabs sit under it, indented. A folded
 //! folder still shows its active tab, so you never lose the page you are on.
@@ -7,7 +8,7 @@ use tandem_core::TabId;
 
 use super::page::Gap;
 use super::{ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SidebarItem};
-use crate::model::browser::{PinnedEntry, Section, Space};
+use crate::model::browser::{Section, SectionEntry, Space};
 use crate::tokens::space;
 
 /// How far tabs in a folder sit in from loose ones, `folder-indent` in the brand guide.
@@ -17,10 +18,13 @@ pub const FOLDER_INDENT: f64 = space::S16;
 /// it, so "last in the folder" and "just after the folder" both stay reachable.
 const NUDGE: f64 = ROW_HEIGHT / 4.0;
 
-/// Lays out the unfolded Pinned section from `y` down. Pushes its rows and drop
-/// gaps, and returns the `y` below it.
+/// Lays out the unfolded `section` from `y` down. Pushes its rows and drop
+/// gaps, and returns the `y` below it. `first` is the aim and line of the gap
+/// above the first entry, `None` to place it just above the first row.
 pub(super) fn lay_out(
     page: &Space,
+    section: Section,
+    first: Option<(f64, f64)>,
     mut y: f64,
     inner: f64,
     items: &mut Vec<(SidebarItem, Rect)>,
@@ -29,7 +33,7 @@ pub(super) fn lay_out(
     let mut p = 0;
     let mut after_folder = false;
     let gap = |index, folder, aim, line, indent, top| Gap {
-        section: Section::Pinned,
+        section,
         index,
         folder,
         aim,
@@ -37,20 +41,25 @@ pub(super) fn lay_out(
         indent,
         top,
     };
-    for entry in page.pinned_entries() {
+    if let Some((aim, line)) = first {
+        gaps.push(gap(0, None, aim, line, 0.0, true));
+    }
+    for entry in page.entries(section) {
         let nudge = if after_folder { NUDGE } else { 0.0 };
-        let above = if p == 0 { y - 1.0 } else { y - ROW_GAP / 2.0 };
-        gaps.push(gap(p, None, above + nudge, above, 0.0, true));
+        if p > 0 || first.is_none() {
+            let above = if p == 0 { y - 1.0 } else { y - ROW_GAP / 2.0 };
+            gaps.push(gap(p, None, above + nudge, above, 0.0, true));
+        }
         after_folder = false;
         let folder = match entry {
-            PinnedEntry::Tab(id) => {
+            SectionEntry::Tab(id) => {
                 let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
                 items.push((SidebarItem::Tab(id), row));
                 y += ROW_HEIGHT + ROW_GAP;
                 p += 1;
                 continue;
             }
-            PinnedEntry::Folder(f) => f,
+            SectionEntry::Folder(f) => f,
         };
         let Some(f) = page.folder(folder) else {
             continue;

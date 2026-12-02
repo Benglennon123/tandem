@@ -1,7 +1,8 @@
 //! Auto-archive: how long an unused human tab stays before it is closed.
 //!
 //! Archived tabs go to the closed tabs list, so "Reopen closed tab" brings them
-//! back. Pinned tabs, Essentials and agent tabs are never archived.
+//! back. Pinned tabs, Essentials, tabs in a folder and agent tabs are never
+//! archived.
 
 use std::time::Duration;
 

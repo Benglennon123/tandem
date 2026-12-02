@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use tandem_history::HistoryStore;
 use tandem_history::fixtures::WORDS;
-use tandem_ui_mac::model::{Browser, Sidebar};
+use tandem_ui_mac::model::{Browser, Section, Sidebar};
 
 /// Pages in the seeded history.
 pub(crate) const HISTORY_ROWS: usize = 100_000;
@@ -70,7 +70,7 @@ pub(crate) fn browser() -> (Browser, Sidebar) {
         for id in &pinned {
             b.set_pinned(*id, true).expect("tab pins");
         }
-        b.new_folder(&pinned[2..5], Some("Work"))
+        b.new_folder(&pinned[2..5], Section::Pinned, Some("Work"))
             .expect("folder forms");
         for t in 0..AGENT {
             b.open_agent_tab(

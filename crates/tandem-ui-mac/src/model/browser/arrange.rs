@@ -130,7 +130,8 @@ impl Browser {
 
     /// Opens a copy of a tab's page just below it and shows it. The copy is always
     /// the human's own tab, in the tab group: duplicating a pinned tab or an agent's
-    /// tab gives a plain tab at the top of the group.
+    /// tab gives a plain tab at the top of the group. A copy of a tab in a folder
+    /// of the tab list joins that folder.
     pub fn duplicate(&mut self, tab: TabId) -> Result<TabId, UiMacError> {
         let source = self.tab(tab).ok_or(UiMacError::UnknownTab(tab))?;
         let mut copy = Tab::new(source.url.clone(), source.title.clone());
@@ -149,6 +150,7 @@ impl Browser {
         space.set_active(Some(id));
         self.active_space = index;
         self.tabs.insert(id, copy);
+        self.join_folder_of(id, tab);
         tracing::debug!(%tab, copy = %id, "tab duplicated");
         Ok(id)
     }

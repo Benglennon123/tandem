@@ -9,7 +9,7 @@ use tandem_core::TabId;
 
 use super::essentials::EssentialsGrid;
 use super::{
-    CLOSE_SIZE, GROUP_GAP, HEADER_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SPACE_TOP, pinned,
+    CLOSE_SIZE, GROUP_GAP, HEADER_HEIGHT, ROW_GAP, ROW_HEIGHT, Rect, SIDEBAR_PAD, SPACE_TOP, listed,
 };
 use crate::model::browser::{FolderId, Section, Space};
 use crate::tokens::space;
@@ -28,7 +28,7 @@ pub enum SidebarItem {
     Tab(TabId),
     /// A tile in the Essentials grid.
     Essential(TabId),
-    /// The header of a folder in the Pinned section. Clicking it folds the folder.
+    /// The header of a folder in the Pinned section or tab list. Clicking it folds the folder.
     Folder(FolderId),
     /// The new tab row above the groups.
     NewTab,
@@ -68,7 +68,7 @@ pub(super) struct Gap {
     pub(super) section: Section,
     /// Index of the gap in its section: 0 is above the first row.
     pub(super) index: usize,
-    /// Pinned only: the folder a tab dropped here joins. `None` lands it loose.
+    /// Pinned and Tabs only: the folder a tab dropped here joins. `None` lands it loose.
     pub(super) folder: Option<FolderId>,
     /// Where the pointer aims to pick this gap.
     pub(super) aim: f64,
@@ -76,7 +76,7 @@ pub(super) struct Gap {
     pub(super) line: f64,
     /// How far the line sits in from the left, for gaps inside a folder.
     pub(super) indent: f64,
-    /// Pinned only: a gap between top level entries, where a folder may land.
+    /// Pinned and Tabs only: a gap between top level entries, where a folder may land.
     pub(super) top: bool,
 }
 
@@ -92,6 +92,14 @@ impl Gap {
             top: false,
         }
     }
+
+    /// A gap between top level entries of a section, where a folder may land.
+    pub(super) fn top(section: Section, index: usize, aim: f64, line: f64) -> Self {
+        Self {
+            top: true,
+            ..Self::plain(section, index, aim, line)
+        }
+    }
 }
 
 /// Where a dragged tab will land, and the insertion line that shows it.
@@ -101,7 +109,7 @@ pub struct DropTarget {
     pub section: Section,
     /// Index in that section once it has moved, for `Browser::move_to`.
     pub index: usize,
-    /// Pinned only: the folder it joins, for `Browser::move_to_folder`.
+    /// Pinned and Tabs only: the folder it joins, for `Browser::move_to_folder`.
     pub folder: Option<FolderId>,
     /// The insertion line.
     pub line: Rect,
@@ -123,8 +131,8 @@ pub struct SpaceLayout {
     /// The agent tabs, hairline band included, once an agent has a tab in this space.
     pub agents: Option<Rect>,
     pub(super) gaps: Vec<Gap>,
-    /// The folder of each pinned tab, by index in the pinned list.
-    pub(super) pinned_folders: Vec<Option<FolderId>>,
+    /// The folder of each tab in a folder, by section and index.
+    pub(super) foldered: Vec<((Section, usize), FolderId)>,
     pub(super) inner: f64,
     /// In the tab strip: the top and height of the row. Gaps then aim and draw
     /// along `x`. `None` in the sidebar, where they run along `y`.
@@ -164,7 +172,7 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
 
     // Pinned tabs sit right under the space name, with no header of their own.
     let pinned_top = y;
-    y = pinned::lay_out(page, y, inner, &mut items, &mut gaps);
+    y = listed::lay_out(page, Section::Pinned, None, y, inner, &mut items, &mut gaps);
     if y > pinned_top {
         y += GROUP_GAP - ROW_GAP;
     }
@@ -175,10 +183,11 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
     let rule = Rect::new(SIDEBAR_PAD, y, inner, HEADER_HEIGHT);
     items.push((SidebarItem::Header(Section::Tabs), rule));
     if page.section(Section::Pinned).is_empty() {
-        gaps.push(Gap::plain(Section::Pinned, 0, rule.y, rule.center().1));
+        gaps.push(Gap::top(Section::Pinned, 0, rule.y, rule.center().1));
     }
     let tabs = page.section(Section::Tabs);
-    if !tabs.is_empty() {
+    // "Clear" closes loose tabs only, so a list of folders alone has nothing to clear.
+    if tabs.iter().any(|t| page.folder_of(*t).is_none()) {
         let button = Rect::new(rule.max_x() - CLEAR_WIDTH, rule.y, CLEAR_WIDTH, rule.height);
         clear = Some((Section::Tabs, button));
     }
@@ -189,25 +198,8 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
     ));
     y += ROW_HEIGHT + ROW_GAP;
-    gaps.push(Gap::plain(
-        Section::Tabs,
-        0,
-        rule.max_y(),
-        y - ROW_GAP / 2.0,
-    ));
-    for (index, id) in tabs.iter().enumerate() {
-        let row = Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT);
-        items.push((SidebarItem::Tab(*id), row));
-        if index > 0 {
-            let above = row.y - ROW_GAP / 2.0;
-            gaps.push(Gap::plain(Section::Tabs, index, above, above));
-        }
-        y += ROW_HEIGHT + ROW_GAP;
-    }
-    if !tabs.is_empty() {
-        let below = y - ROW_GAP / 2.0;
-        gaps.push(Gap::plain(Section::Tabs, tabs.len(), below, below));
-    }
+    let first = Some((rule.max_y(), y - ROW_GAP / 2.0));
+    y = listed::lay_out(page, Section::Tabs, first, y, inner, &mut items, &mut gaps);
     y += GROUP_GAP - ROW_GAP;
 
     // Agent tabs appear under their hairline once an agent opens one.
@@ -225,7 +217,7 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         grid,
         agents: agents_rect,
         gaps,
-        pinned_folders: page.pinned().iter().map(|t| page.folder_of(*t)).collect(),
+        foldered: foldered(page),
         inner,
         cross: None,
     }
@@ -282,10 +274,12 @@ impl SpaceLayout {
         agent: bool,
         from: Option<(Section, usize)>,
     ) -> Option<DropTarget> {
-        let from_folder = match from {
-            Some((Section::Pinned, at)) => self.pinned_folders.get(at).copied().flatten(),
-            _ => None,
-        };
+        let from_folder = from.and_then(|from| {
+            self.foldered
+                .iter()
+                .find(|(at, _)| *at == from)
+                .map(|(_, f)| *f)
+        });
         if let Some(grid) = self.grid.as_ref().filter(|g| !agent && g.takes_drop(x, y)) {
             let slot = grid.insert_index(x, y);
             let index = settle(Section::Essentials, slot, None, from, None)?;
@@ -312,15 +306,17 @@ impl SpaceLayout {
     }
 
     /// Where a dragged folder would land: the gap between top level entries of
-    /// the Pinned section nearest `y`, or `x` in the strip. The index counts the pinned list without
-    /// the folder's own tabs, for `Browser::move_folder`. `start` and `len` say
-    /// where the folder's tabs sit now. Dropping it back in place returns `None`.
+    /// the Pinned section or the tab list nearest `y`, or `x` in the strip. The
+    /// index counts the section without the folder's own tabs, for
+    /// `Browser::move_folder`. `from` is the section and index of the folder's
+    /// first tab and `len` its number of tabs. Dropping it back in place
+    /// returns `None`.
     #[must_use]
     pub fn folder_drop_target(
         &self,
         x: f64,
         y: f64,
-        start: usize,
+        from: (Section, usize),
         len: usize,
     ) -> Option<DropTarget> {
         let at = self.along(x, y);
@@ -329,16 +325,18 @@ impl SpaceLayout {
             .iter()
             .filter(|g| g.top)
             .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
-        if gap.index == start || gap.index == start + len {
+        let (section, start) = from;
+        let same = gap.section == section;
+        if same && (gap.index == start || gap.index == start + len) {
             return None;
         }
-        let index = if gap.index > start {
+        let index = if same && gap.index > start {
             gap.index - len
         } else {
             gap.index
         };
         Some(DropTarget {
-            section: Section::Pinned,
+            section: gap.section,
             index,
             folder: None,
             line: self.line(gap),
@@ -358,6 +356,20 @@ impl SpaceLayout {
             DROP_LINE,
         )
     }
+}
+
+/// Each tab in a folder, by section and index, with its folder.
+pub(super) fn foldered(page: &Space) -> Vec<((Section, usize), FolderId)> {
+    Section::ALL
+        .into_iter()
+        .filter(|s| s.holds_folders())
+        .flat_map(|s| {
+            page.section(s)
+                .iter()
+                .enumerate()
+                .filter_map(move |(i, t)| page.folder_of(*t).map(|f| ((s, i), f)))
+        })
+        .collect()
 }
 
 /// The index a tab dropped in gap `index` of `section` ends up at once it has
@@ -618,7 +630,10 @@ mod tests {
     #[test]
     fn folders_indent_their_tabs_and_show_the_active_one_when_folded() {
         let (mut b, ids) = space(3, 0);
-        let f = b.new_folder(&ids[1..], Some("Trip")).unwrap().unwrap();
+        let f = b
+            .new_folder(&ids[1..], Section::Pinned, Some("Trip"))
+            .unwrap()
+            .unwrap();
         let l = layout_space(b.active_space(), b.essentials(), 240.0);
         let loose = l.rect_of(SidebarItem::Tab(ids[0])).unwrap();
         let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
@@ -643,7 +658,10 @@ mod tests {
     #[test]
     fn drops_join_or_leave_folders() {
         let (mut b, ids) = space(3, 1);
-        let f = b.new_folder(&ids[1..3], None).unwrap().unwrap();
+        let f = b
+            .new_folder(&ids[1..3], Section::Pinned, None)
+            .unwrap()
+            .unwrap();
         let l = layout_space(b.active_space(), b.essentials(), 240.0);
         let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
         let last = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
@@ -674,11 +692,46 @@ mod tests {
                 .is_none()
         );
         // The folder itself moves between top level entries only.
-        let up = l.folder_drop_target(X, 0.0, 1, 2).unwrap();
+        let up = l
+            .folder_drop_target(X, 0.0, (Section::Pinned, 1), 2)
+            .unwrap();
         assert_eq!(up.index, 0);
         assert!(
-            l.folder_drop_target(X, head.y, 1, 2).is_none(),
+            l.folder_drop_target(X, head.y, (Section::Pinned, 1), 2)
+                .is_none(),
             "already there"
         );
+    }
+
+    #[test]
+    fn folders_in_the_tab_list_indent_and_take_drops() {
+        let (mut b, ids) = space(1, 3);
+        let f = b
+            .new_folder(&ids[2..4], Section::Tabs, Some("Shop"))
+            .unwrap()
+            .unwrap();
+        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
+        let inside = l.rect_of(SidebarItem::Tab(ids[3])).unwrap();
+        let loose = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
+        assert!(head.y > loose.y);
+        assert!((inside.x - loose.x - FOLDER_INDENT).abs() < 1e-9);
+        // A pinned tab dropped on the header joins the folder in the tab list.
+        let pinned = Some((Section::Pinned, 0));
+        let d = l.drop_target(X, head.center().1, false, pinned).unwrap();
+        assert_eq!((d.section, d.index, d.folder), (Section::Tabs, 1, Some(f)));
+        assert!(l.clear.is_some(), "a loose tab is left to clear");
+        // The folder moves up into Pinned, above the pinned tab.
+        let up = l.folder_drop_target(X, 0.0, (Section::Tabs, 1), 2).unwrap();
+        assert_eq!((up.section, up.index), (Section::Pinned, 0));
+        assert!(
+            l.folder_drop_target(X, head.y, (Section::Tabs, 1), 2)
+                .is_none(),
+            "already there"
+        );
+        // Nothing to clear once every tab sits in a folder.
+        b.close(ids[1]).unwrap();
+        let l = layout_space(b.active_space(), b.essentials(), 240.0);
+        assert!(l.clear.is_none());
     }
 }

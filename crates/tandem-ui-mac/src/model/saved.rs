@@ -12,7 +12,7 @@
 //! tabs, and archived tabs stay gone.
 //!
 //! Essentials belong to the window, so they sit at the top level. Folders belong
-//! to a space's Pinned section. See ADR 0013.
+//! to a space's Pinned section or tab list. See ADR 0013 and ADR 0045.
 
 use serde::{Deserialize, Serialize};
 use tandem_core::{SessionId, TabId};
@@ -29,7 +29,8 @@ use super::windows::WindowKind;
 /// - 3: the window's Essentials, folders in the Pinned section, and an Essential
 ///   as a space's active tab.
 /// - 4: named profiles, and the profile each space loads in.
-pub const VERSION: u32 = 4;
+/// - 5: folders in the tab list too. A tab there names its folder by index.
+pub const VERSION: u32 = 5;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -49,13 +50,14 @@ pub struct SavedTab {
     /// Missing in version 1 files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned_url: Option<String>,
-    /// Pinned tabs only: index of its folder in the space's `folders`.
-    /// Missing before version 3.
+    /// Index of its folder in the space's `folders`. Missing before version 3,
+    /// and on tabs of the tab list before version 5.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<usize>,
 }
 
-/// One folder in a space's Pinned section. Its tabs name it by index.
+/// One folder in a space's Pinned section or tab list. Its tabs name it by
+/// index, and its section is theirs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedFolder {
     /// Display name.
@@ -100,7 +102,8 @@ pub struct SavedSpace {
     /// Folded sections.
     #[serde(default)]
     pub collapsed: SavedCollapsed,
-    /// Folders in the Pinned section, in sidebar order. Missing before version 3.
+    /// Folders in sidebar order, Pinned first, then the tab list. Missing before
+    /// version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub folders: Vec<SavedFolder>,
     /// The named profile the space loads in. `None` is Default. Missing before
@@ -178,7 +181,8 @@ impl SavedSession {
     /// Essentials or folders; its fields read as empty, so the step to 3 only
     /// drops folder indexes that point nowhere. Version 3 has no profiles, so
     /// every space reads as Default; the step to 4 drops space profiles that
-    /// name no saved profile.
+    /// name no saved profile. Version 4 has no folders in the tab list, so its
+    /// tabs read as loose.
     #[must_use]
     pub fn migrate(mut self) -> Self {
         if self.version < 2 {
@@ -192,7 +196,7 @@ impl SavedSession {
                 .profile
                 .filter(|s| profiles.iter().any(|p| p.session == *s));
             let folders = space.folders.len();
-            for tab in &mut space.pinned {
+            for tab in space.pinned.iter_mut().chain(&mut space.tabs) {
                 tab.folder = tab.folder.filter(|f| *f < folders);
             }
         }
@@ -234,7 +238,7 @@ impl SavedSession {
                 SavedSpace {
                     name: space.name().to_owned(),
                     pinned: saved_tabs(space.pinned(), Some(space)),
-                    tabs: saved_tabs(space.tabs(), None),
+                    tabs: saved_tabs(space.tabs(), Some(space)),
                     active: find(&kept),
                     active_essential: find(essentials),
                     collapsed: SavedCollapsed {
@@ -346,11 +350,7 @@ impl SavedSession {
                 }
             }
             let _ = browser.set_space_profile(space_id, saved.profile);
-            restore_folders(
-                &mut browser,
-                saved,
-                &ids[..saved.pinned.len().min(ids.len())],
-            );
+            restore_folders(&mut browser, saved, &ids);
             browser.switch_space(index);
             let active = saved
                 .active_essential
@@ -397,17 +397,32 @@ impl SavedSession {
     }
 }
 
-/// Makes a space's saved folders again from its restored pinned tabs, in order.
-fn restore_folders(browser: &mut Browser, saved: &SavedSpace, pinned: &[TabId]) {
+/// Makes a space's saved folders again from its restored tabs, pinned tabs
+/// first, then the tab list, in order. `ids` are those tabs' new IDs. A folder
+/// takes the section of its first tab.
+fn restore_folders(browser: &mut Browser, saved: &SavedSpace, ids: &[TabId]) {
+    let tabs: Vec<(Section, &SavedTab)> = saved
+        .pinned
+        .iter()
+        .map(|t| (Section::Pinned, t))
+        .chain(saved.tabs.iter().map(|t| (Section::Tabs, t)))
+        .collect();
     for (index, folder) in saved.folders.iter().enumerate() {
-        let tabs: Vec<TabId> = saved
-            .pinned
+        let members: Vec<(Section, TabId)> = tabs
             .iter()
-            .zip(pinned)
-            .filter(|(t, _)| t.folder == Some(index))
-            .map(|(_, id)| *id)
+            .zip(ids)
+            .filter(|((_, t), _)| t.folder == Some(index))
+            .map(|((section, _), id)| (*section, *id))
             .collect();
-        if let Ok(Some(id)) = browser.new_folder(&tabs, Some(&folder.name))
+        let Some((section, _)) = members.first().copied() else {
+            continue;
+        };
+        let members: Vec<TabId> = members
+            .into_iter()
+            .filter(|(s, _)| *s == section)
+            .map(|(_, id)| id)
+            .collect();
+        if let Ok(Some(id)) = browser.new_folder(&members, section, Some(&folder.name))
             && folder.collapsed
         {
             browser.toggle_folder(id);
@@ -608,7 +623,10 @@ mod tests {
         b.set_pinned(loose, true).unwrap();
         b.add_essential(mail, 0).unwrap();
         b.set_url(mail, "https://mail.test/thread").unwrap();
-        let f = b.new_folder(&[a, c], Some("Trip")).unwrap().unwrap();
+        let f = b
+            .new_folder(&[a, c], Section::Pinned, Some("Trip"))
+            .unwrap()
+            .unwrap();
         b.toggle_folder(f);
         let work = b.add_space("Work");
         b.switch_space(1);
@@ -669,7 +687,7 @@ mod tests {
         );
         assert!((sidebar.width() - 260.0).abs() < f64::EPSILON);
         let out = serde_json::to_string(&SavedSession::capture(&b, &sidebar)).unwrap();
-        assert!(out.contains(r#""version":4"#));
+        assert!(out.contains(r#""version":5"#));
         assert!(
             !out.contains("essentials"),
             "empty fields stay out of the file"
@@ -689,13 +707,51 @@ mod tests {
     }
 
     #[test]
+    fn folders_in_the_tab_list_survive_a_round_trip() {
+        let mut b = Browser::new("Personal");
+        let pin = b.open_tab("https://pin.test/", "Pin");
+        b.open_tab("https://loose.test/", "Loose");
+        let a = b.open_tab("https://a.test/", "A");
+        let c = b.open_tab("https://c.test/", "C");
+        b.set_pinned(pin, true).unwrap();
+        b.new_folder(&[pin], Section::Pinned, Some("Kept")).unwrap();
+        let f = b
+            .new_folder(&[a, c], Section::Tabs, Some("Shop"))
+            .unwrap()
+            .unwrap();
+        b.toggle_folder(f);
+        b.activate(c).unwrap();
+
+        let saved = SavedSession::capture(&b, &Sidebar::default());
+        let space = &saved.spaces[0];
+        let folders: Vec<_> = space.tabs.iter().map(|t| t.folder).collect();
+        assert_eq!(folders, [None, Some(1), Some(1)]);
+        assert_eq!(space.pinned[0].folder, Some(0));
+        let (after, _) = saved.restore();
+        let home = after.active_space();
+        assert_eq!(urls(&after, home.tabs()).len(), 3);
+        let shop = &home.folders()[1];
+        assert_eq!(
+            (shop.name(), shop.section(), shop.is_collapsed()),
+            ("Shop", Section::Tabs, true)
+        );
+        assert_eq!(after.active_tab().map(|t| t.title.as_str()), Some("C"));
+        assert!(
+            after
+                .tab(home.tabs()[0])
+                .is_some_and(|t| t.url.contains("loose"))
+        );
+        assert_eq!(SavedSession::capture(&after, &Sidebar::default()), saved);
+    }
+
+    #[test]
     fn version_three_spaces_migrate_to_default() {
         let json = r#"{"version":3,"spaces":[{"name":"Home",
             "tabs":[{"url":"https://x.test/"}]},{"name":"Work"}]}"#;
         let saved: SavedSession = serde_json::from_str(json).unwrap();
         assert!(saved.profiles.is_empty());
         let saved = saved.migrate();
-        assert_eq!(saved.version, 4);
+        assert_eq!(saved.version, VERSION);
         assert!(saved.spaces.iter().all(|s| s.profile.is_none()));
         let (b, _) = saved.restore();
         assert!(b.profiles().list().is_empty());
