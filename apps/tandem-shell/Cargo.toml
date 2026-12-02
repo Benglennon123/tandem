@@ -14,7 +14,7 @@ default = []
 cef = [
     "tandem-engine-cef/cef", "dep:tokio", "dep:url", "dep:async-trait", "dep:serde_json",
     "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-session", "dep:tandem-recipes",
-    "dep:tandem-ui-mac", "dep:tandem-settings", "dep:tandem-history", "dep:tandem-import", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
+    "dep:tandem-ui-mac", "dep:tandem-settings", "dep:tandem-history", "dep:tandem-import", "dep:tandem-extensions", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
     "dep:block2", "dep:objc2-user-notifications", "dep:tandem-passkeys", "dep:tandem-memory",
     # V8: agents get the code mode `execute` tool.
     "tandem-mcp/code-mode",
@@ -55,6 +55,7 @@ tandem-ui-mac = { workspace = true, optional = true }
 tandem-settings = { workspace = true, optional = true }
 tandem-history = { workspace = true, optional = true }
 tandem-import = { workspace = true, optional = true }
+tandem-extensions = { workspace = true, optional = true }
 tandem-passkeys = { workspace = true, optional = true }
 objc2 = { workspace = true, optional = true }
 objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSRunningApplication", "NSWindow"] }

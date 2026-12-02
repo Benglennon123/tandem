@@ -32,7 +32,7 @@ A tab that plays sound, or is muted, shows a speaker on its sidebar row. Click i
 
 Not confirmed in the running app yet. The test machine's screen was locked, which froze page scripts.
 
-To support it we would either switch tabs to the Chrome runtime style, or build our own floating `NSPanel` that hosts the video. Both are their own change.
+On macOS, CEF 156 cannot put a Chrome style tab in our own views, so switching styles is out (ADR 0043). Supporting it means our own floating `NSPanel` that hosts the video. That is its own change.
 
 ## Media keys and Now Playing
 

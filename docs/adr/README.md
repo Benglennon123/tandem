@@ -48,3 +48,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0040](0040-agent-tabs-stay-open-when-the-agent-is-done.md) | Agent tabs stay open when the agent is done | Proposed |
 | [0041](0041-scripts-say-what-they-did.md) | Scripts say what they did | Proposed |
 | [0042](0042-link-the-cef-framework-at-launch.md) | Link the CEF framework at launch | Accepted |
+| [0043](0043-extensions-run-in-alloy-tabs.md) | Extensions run in our Alloy tabs, not in Chrome style | Proposed |

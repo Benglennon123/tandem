@@ -81,6 +81,11 @@ impl State {
         self.copy_and_confirm(&link, COPIED_MARKDOWN);
     }
 
+    /// Shows a short confirmation the app sends, such as "Restart to apply".
+    pub(crate) fn show_notice(&mut self, message: &str) {
+        self.toast.show(message, self.ui.card.frame());
+    }
+
     /// Puts `text` on the clipboard, then shows `message`. Empty text is skipped.
     fn copy_and_confirm(&mut self, text: &str, message: &str) {
         if text.is_empty() {

@@ -30,6 +30,8 @@ mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod extensions;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod launch;
@@ -115,6 +117,7 @@ fn run() -> anyhow::Result<()> {
     std::fs::create_dir_all(&cache)
         .with_context(|| format!("creating cef cache dir {}", cache.display()))?;
     tracing::info!(cache = %cache.display(), "cef profile");
+    extensions::prepare(&cache);
 
     telemetry::start();
 
@@ -151,6 +154,7 @@ fn run() -> anyhow::Result<()> {
         // CEF calls this on its UI thread, which is the main thread on macOS.
         launch::step("startup prompts", prompts::install);
         launch::step("startup passkeys", passkeys::install);
+        extensions::check_updates_in_background();
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
