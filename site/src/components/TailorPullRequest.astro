@@ -1,0 +1,106 @@
+---
+interface Props {
+  fresh?: boolean;
+}
+
+const { fresh = false } = Astro.props;
+const pullRequest = fresh
+  ? { title: 'Give figures more room', number: 43, description: 'Add breathing room above each figure.', file: 'styles/figures.css' }
+  : { title: 'Improve the reading layout', number: 42, description: 'Keep long notes comfortable to read on wide screens.', file: 'styles/notes.css' };
+const changes = fresh ? [
+  { line: '7', marker: ' ', code: 'figure {' },
+  { line: '8', marker: '-', code: '  margin-block: 1rem;' },
+  { line: '8', marker: '+', code: '  margin-block: 2rem;' },
+  { line: '9', marker: ' ', code: '}' },
+] : [
+  { line: '18', marker: ' ', code: '.notes {' },
+  { line: '19', marker: '-', code: '  max-width: 52rem;' },
+  { line: '19', marker: '+', code: '  max-width: 64ch;' },
+  { line: '20', marker: ' ', code: '}' },
+];
+---
+<div class="pull-request">
+  <div class="repository">
+    <span>fieldnotes / handbook</span>
+    <span class="distraction">Watch · Fork · Star</span>
+  </div>
+  <div class="repo-nav distraction">Code · Issues · Pull requests · Actions · Insights</div>
+  <div class="pr-body">
+    <div class="pr-main">
+      <h3>{pullRequest.title} <span>#{pullRequest.number}</span></h3>
+      <p class="pr-status"><strong>Open</strong><span>Checks passed · Review requested</span></p>
+      <p class="pr-description">{pullRequest.description}</p>
+      <div class="pr-nav distraction">Conversation · Commits · Checks · Files changed</div>
+      <div class="diff" role="group" aria-label={`Diff for ${pullRequest.file}`}>
+        <div class="diff-header"><span>{pullRequest.file}</span><span>+1 / −1</span></div>
+        <pre><code>{changes.map(({ line, marker, code }) => (
+          <span class:list={['diff-line', { changed: marker !== ' ' }]}><span class="line-number" aria-hidden="true">{line}</span><span>{marker}</span><span>{code}</span></span>
+        ))}</code></pre>
+      </div>
+    </div>
+    <aside class="pr-sidebar distraction" aria-label="Pull request details">
+      <span>Reviewers</span><p>Design team</p>
+      <span>Labels</span><p>Typography</p>
+      <span>Milestone</span><p>Handbook refresh</p>
+    </aside>
+  </div>
+</div>
+
+<style>
+  .pull-request {
+    --pr-type: system-ui, sans-serif;
+    --pr-space: 12px;
+    --pr-leading: 1.35;
+    --pr-title-size: 18px;
+    --pr-surface: var(--wash);
+    padding: var(--pr-space);
+    background: var(--pr-surface);
+    font: 400 13px/var(--pr-leading) var(--pr-type);
+  }
+
+  .repository, .pr-status, .diff-header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .repository, .diff-header { justify-content: space-between; }
+  .repository span:first-child { font-weight: 500; }
+  .repository .distraction, .repo-nav, .pr-nav, .pr-sidebar, h3 span { color: var(--ink-2); }
+  .repo-nav, .pr-nav { border-bottom: 1px solid var(--rule); padding: 8px 0; font-size: 12px; }
+
+  .pr-body { display: flex; gap: 12px; margin-top: var(--pr-space); }
+  .pr-main { min-width: 0; flex: 1; }
+  .pr-sidebar { flex: 0 1 104px; border-left: 1px solid var(--rule); padding-left: 12px; font-size: 12px; }
+  .pr-sidebar p { margin: 0 0 8px; color: var(--ink); }
+
+  h3 { margin: 0 0 8px; font-size: var(--pr-title-size); font-weight: 500; }
+  h3 span { white-space: nowrap; }
+  .pr-status { margin: 0; color: var(--ink-2); }
+  .pr-status strong {
+    padding: 0 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .pr-description { margin: var(--pr-space) 0 0; }
+
+  .diff { margin-top: var(--pr-space); border: 1px solid var(--rule); border-radius: var(--r-control); overflow: hidden; }
+  .diff-header { background: var(--wash); padding: 4px 8px; font-size: 12px; }
+  pre {
+    margin: 0;
+    overflow-x: auto;
+    background: var(--sheet);
+    font: 400 12px/1.6 var(--mono);
+  }
+  code { font: inherit; }
+  .diff-line { display: flex; min-width: max-content; padding: 0 8px; }
+  .diff-line.changed { background: var(--paper); }
+  .line-number { width: 24px; color: var(--ink-2); }
+
+  @media (max-width: 480px) {
+    .pr-sidebar { flex-basis: 72px; }
+  }
+</style>
