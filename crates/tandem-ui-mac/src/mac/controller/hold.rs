@@ -132,7 +132,7 @@ impl State {
 
     /// Makes a folder of the held tab and the dragged one, and asks for its name.
     pub(super) fn fold_held(&mut self, held: TabId, dragged: TabId) {
-        match self.browser.new_folder(&[held, dragged], None) {
+        match self.browser.new_folder_here(&[held, dragged], None) {
             Ok(Some(folder)) => {
                 tracing::info!(?folder, "folder made by a hold");
                 self.menu.rename = Some(folder);

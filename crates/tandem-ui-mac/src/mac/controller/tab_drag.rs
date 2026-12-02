@@ -9,7 +9,8 @@
 //! Over the Essentials grid an upright line shows the slot a row joins. A tile
 //! follows the pointer both ways: within the grid it reorders, dropped among the
 //! rows it leaves the grid. A folder header drags its whole folder between the
-//! Pinned section's top level entries. A press on a folder that never becomes a
+//! top level entries of the Pinned section and the tab list, pinning or
+//! unpinning its tabs when it crosses. A press on a folder that never becomes a
 //! drag folds it.
 
 use super::*;
@@ -92,8 +93,8 @@ impl State {
                 let space = self.browser.active_space();
                 let members = space.folder(folder).map(|f| f.tabs().to_vec());
                 members.and_then(|m| {
-                    let start = space.pinned().iter().position(|t| m.first() == Some(t))?;
-                    layout.folder_drop_target(cx, cy, start, m.len())
+                    let from = space.position(*m.first()?)?;
+                    layout.folder_drop_target(cx, cy, from, m.len())
                 })
             }
             item => {
@@ -154,7 +155,8 @@ impl State {
         }
         self.ui.drop_line.setHidden(true);
         if let (SidebarItem::Folder(folder), Some(target)) = (drag.item, drag.target) {
-            self.browser.move_folder(folder, target.index);
+            self.browser
+                .move_folder(folder, target.section, target.index);
             tracing::info!(?folder, index = target.index, "folder moved");
         }
         let Some(tab) = drag.item.tab() else {
@@ -171,9 +173,10 @@ impl State {
         } else if let Some(target) = drag.target {
             let moved = match target.section {
                 Section::Essentials => self.browser.add_essential(tab, target.index).map(|_| ()),
-                Section::Pinned => self
-                    .browser
-                    .move_to_folder(tab, target.folder, target.index),
+                section if section.holds_folders() => {
+                    self.browser
+                        .move_to_folder(tab, section, target.folder, target.index)
+                }
                 section => self.browser.move_to(tab, section, target.index),
             };
             tracing::debug!(%tab, ?target.section, index = target.index, ok = moved.is_ok(), "tab dropped");

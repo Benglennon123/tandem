@@ -6,8 +6,8 @@
 //! "Reopen closed tab" brings them back.
 //!
 //! Only loose human tabs in the Tabs section are archived. Never archived: the
-//! active tab, pinned tabs, Essentials, agent tabs, tabs playing sound and tabs
-//! with a download in progress.
+//! active tab, pinned tabs, Essentials, tabs in a folder, agent tabs, tabs
+//! playing sound and tabs with a download in progress. See ADR 0045.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -77,6 +77,7 @@ impl StaleTabs {
                     && browser
                         .position(**id)
                         .is_some_and(|(s, _)| s == Section::Tabs)
+                    && !browser.in_folder(**id)
                     && !busy(**id)
                     && now.saturating_duration_since(**at) >= after
             })
@@ -144,6 +145,15 @@ mod tests {
         assert!(b.move_to(old, Section::Pinned, 0).is_ok());
         assert!(stale.due(&b, |_| false, start + 99 * HOUR).is_empty());
         assert!(b.add_essential(old, 0).is_ok());
+        assert!(stale.due(&b, |_| false, start + 99 * HOUR).is_empty());
+    }
+
+    #[test]
+    fn tabs_in_a_folder_stay() {
+        let (mut b, mut stale, old, _, start) = setup();
+        let folder = b.new_folder(&[old], Section::Tabs, None);
+        assert!(matches!(folder, Ok(Some(_))));
+        assert_eq!(b.position(old).map(|(s, _)| s), Some(Section::Tabs));
         assert!(stale.due(&b, |_| false, start + 99 * HOUR).is_empty());
     }
 
