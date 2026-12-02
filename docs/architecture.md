@@ -41,6 +41,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
+| `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. Behind `TANDEM_EXTENSIONS=1`. See [extensions](#extensions). |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
@@ -129,6 +130,17 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 2. A run that returned without an error is the agent's proven run, kept by the broker per agent. `save_recipe` stores it in `<profile>/recipes/` with its site, its first page's path, its input names and its targets. Never input values. It refuses ref literals, tab IDs, secret inputs and runs that typed into a secret field.
 3. A saved recipe waits for the human. `tandem-mcp recipes approve <url> <name>` approves it until Settings has a pane. Approval keeps a fingerprint of the site, script and inputs, so a change waits again.
 4. `run_recipe` runs an approved recipe in the agent's tab, which must be on its site. The trace refuses calls that reach the human's tabs, leave the site or type into a secret field. A `locate` that misses names the line the proving run matched and what is on the page now, and the result says `stopped`.
+
+## Extensions
+
+Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md). It is a prototype, on only with `TANDEM_EXTENSIONS=1`.
+
+1. On an extension's Chrome Web Store page, the command bar offers "Add extension to tandem" (`Command::AddExtension`, a page command). `apps/tandem-shell/src/extensions.rs` asks the store's update URL for the newest version on a thread of its own, downloads the CRX into `<profile>/extensions/crx/`, and adds it to `installed.json`. The tab says "Restart to apply".
+2. Before CEF starts, `tandem_extensions::prepare` writes `<cef cache>/External Extensions/<id>.json` for each installed extension, and removes the file of one no longer installed. Chromium installs, updates or removes it at launch, under its store ID, and checks its signature.
+3. Chrome on the Mac leaves such an extension off until a person approves it, in a dialog Alloy cannot show. tandem's helper extension, written to `<profile>/extensions/helper/` and loaded with `--load-extension` (`runtime::load_extensions`), turns on the IDs in its `allowed.json`, and no others.
+4. Each launch checks the store for newer versions in the background. A new one is downloaded and applies after a restart. Chromium's own updater finds updates but never finishes downloading them, so tandem does it.
+
+Not built yet: a pane to see and remove extensions, extension buttons and popups, the `tabs` API, and keeping extensions out of agent snapshots.
 
 ## Popups
 

@@ -226,9 +226,39 @@ pub fn quit_elapsed_ms() -> Option<u64> {
     browsers::quit_elapsed_ms()
 }
 
-/// Adds tandem's browser switches, then those from [`crate::switches::ENV`].
+/// Unpacked extensions to load, set by [`load_extensions`].
+static EXTENSION_DIRS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+
+/// Loads the unpacked extensions in `dirs` when the browser starts. Call once,
+/// before [`run_browser`]. A later call does nothing. See ADR 0047.
+pub fn load_extensions(dirs: Vec<PathBuf>) {
+    let dirs = dirs
+        .iter()
+        .map(|d| d.to_string_lossy().into_owned())
+        .collect();
+    if EXTENSION_DIRS.set(dirs).is_err() {
+        tracing::warn!("extensions were already set for this launch");
+    }
+}
+
+/// The Chromium version CEF is built on, such as `156.0.8078.100`.
+#[must_use]
+pub fn chromium_version() -> String {
+    format!(
+        "{}.{}.{}.{}",
+        sys::CHROME_VERSION_MAJOR,
+        sys::CHROME_VERSION_MINOR,
+        sys::CHROME_VERSION_BUILD,
+        sys::CHROME_VERSION_PATCH
+    )
+}
+
+/// Adds tandem's browser switches, then those from [`crate::switches::ENV`], then
+/// the extensions to load.
 fn append_browser_switches(command_line: &mut CommandLine) {
-    for switch in crate::switches::for_browser(crate::switches::from_env()) {
+    let switches = crate::switches::for_browser(crate::switches::from_env());
+    let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();
+    for switch in crate::switches::with_extensions(switches, extensions) {
         tracing::info!(name = %switch.name, value = ?switch.value, "chromium switch");
         let name = CefString::from(switch.name.as_str());
         match &switch.value {

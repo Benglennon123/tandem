@@ -91,14 +91,14 @@ This is the table on the site's `/compare` page (`site/src/components/Browsers.a
 
 ## Gaps, ranked for developers
 
-Extensions come first. They are what stops a developer making tandem their default, and they would also bring a password manager and an ad blocker. Every tab runs in CEF's Alloy style today, which has none of Chrome's own features. The Chrome style investigation tests whether running human tabs in Chrome style closes the top four gaps at once.
+Extensions come first. They are what stops a developer making tandem their default, and they would also bring a password manager and an ad blocker. Every tab runs in CEF's Alloy style. On macOS, CEF 156 cannot put a Chrome style tab in our own views, so Chrome style is out. Extensions already run in Alloy tabs. What is missing is installing them, their buttons and popups, and the `tabs` API. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md).
 
 | Rank | Gap | Why developers care | Route |
 | --- | --- | --- | --- |
-| 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Human tabs in CEF's Chrome style. Being investigated. |
+| 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Alloy tabs plus our own install, buttons and popups. ADR 0047. |
 | 2 | Fills saved passwords | Every login means copying from Passwords. | Password manager extensions. Apple's iCloud Passwords extension later. ADR 0046. |
-| 3 | Ad and tracker blocking | Most developers run uBlock everywhere. | Comes with extensions. If those are far off, a built-in blocker. |
-| 4 | Picture in picture | Talks and tutorials beside the editor. | Chrome style, or our own floating window. See [media](media.md#picture-in-picture). |
+| 3 | Ad and tracker blocking | Most developers run uBlock everywhere. | Built in, with Brave's adblock-rust. |
+| 4 | Picture in picture | Talks and tutorials beside the editor. | Our own floating window, ADR 0043. See [media](media.md#picture-in-picture). |
 | 5 | Handoff to iPhone | Carry on reading a page on the phone. | macOS Handoff. About a day of work. |
 | 6 | Translate a page | Docs and issues in other languages. Lower for developers. | Not chosen yet. |
 | 7 | Netflix and Spotify | Music while working. | Widevine signing from Google or castLabs, not code. See [media](media.md#drm-spotify-and-netflix). |
