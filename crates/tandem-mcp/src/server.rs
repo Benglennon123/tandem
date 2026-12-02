@@ -36,7 +36,8 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::NotText { .. }
         | BrokerError::Upload(_)
         | BrokerError::HumansTab(_)
-        | BrokerError::NotTaken(_) => McpError::invalid_params(e.to_string(), data),
+        | BrokerError::NotTaken(_)
+        | BrokerError::SiteRule(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
         | BrokerError::AgentPaused
         | BrokerError::Stopped

@@ -6,7 +6,7 @@ use rmcp::{ErrorData as McpError, tool, tool_router};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tandem_codemode::Outcome;
-use tandem_core::TabId;
+use tandem_core::{AgentId, TabId};
 use tandem_recipes::Mode;
 
 use super::MAX_RESULT_BYTES;
@@ -47,7 +47,7 @@ pub(crate) struct ExecuteArgs {
 #[tool_router(router = code_router, vis = "pub(crate)")]
 impl TandemServer {
     #[tool(description = concat!(
-        "Run JavaScript against the `tandem` browser API below. Tabs persist between \
+        "Run JavaScript against the `tandem` API below. Tabs persist between \
          runs, nothing else does.\n\n```ts\n",
         include_str!("api.d.ts"),
         "```"
@@ -77,7 +77,7 @@ impl TandemServer {
             self.broker()
                 .set_proven(agent, trace.proven(args.code, names));
         }
-        let result = render(outcome, Map::new());
+        let result = render(outcome, site_rule_fields(self.broker(), agent));
         super::bytes::log(
             "execute",
             agent,
@@ -86,6 +86,19 @@ impl TandemServer {
         );
         Ok(result)
     }
+}
+
+/// Tells the agent the rules even if its code returned something else.
+pub(crate) fn site_rule_fields(
+    broker: &tandem_broker::Broker,
+    agent: AgentId,
+) -> Map<String, Value> {
+    let mut fields = Map::new();
+    let briefs = broker.take_site_rule_briefs(agent);
+    if !briefs.is_empty() {
+        fields.insert("site_rules".into(), json!(briefs));
+    }
+    fields
 }
 
 /// The text a tool result sends the agent.

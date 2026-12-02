@@ -244,6 +244,7 @@ fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
         SettingsPane::Import => super::import::ImportSection::new(cx),
         SettingsPane::Updates => super::updates::UpdatesSection::new(cx),
         SettingsPane::Privacy => super::privacy::PrivacySection::new(cx),
+        SettingsPane::Agents => super::agents::AgentsSection::new(cx),
         SettingsPane::Permissions => super::permissions::PermissionsSection::new(cx),
     }
 }

@@ -10,6 +10,7 @@
 //! Settings are read from and written to [`tandem_settings::SettingsStore`]. Every
 //! change is saved at once and passed to the app's change callback.
 
+mod agents;
 mod appearance;
 mod default_browser;
 mod import;
