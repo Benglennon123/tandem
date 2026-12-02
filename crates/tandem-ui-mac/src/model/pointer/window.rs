@@ -1,7 +1,8 @@
 //! The browser window's layers in every mode.
 //!
 //! The order matches the window's view tree, bottom first: the paper
-//! backdrop, the page sheet with its pages and their dialogs, the sidebar and its downloads
+//! backdrop, the page sheet with its pages and their dialogs, an open web panel,
+//! the sidebar and its downloads
 //! shelf, the control pill and its trail card, the find bar, the Glance, the command bar, a page
 //! in HTML fullscreen, then a cover over the whole window. Views that only
 //! paint, like the link pill and the page's corner band, sit among them and
@@ -48,6 +49,10 @@ pub enum ChromePart {
     Prompt,
     /// Settings or the welcome, over the sheet or the whole window.
     Cover,
+    /// An open web panel's header and its edges.
+    Panel,
+    /// The strip on a web panel's inner edge that drags its width.
+    PanelGrip,
 }
 
 /// What the page sheet holds.
@@ -70,12 +75,27 @@ pub struct GlanceLayer {
     pub card: Rect,
 }
 
+/// An open web panel, docked beside the sheet or floating over it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PanelLayer {
+    /// The panel's page, once it has one.
+    pub tab: Option<TabId>,
+    /// The panel, in window coordinates.
+    pub card: Rect,
+    /// The grip on its inner edge, in window coordinates.
+    pub grip: Rect,
+    /// True while its header shows over the top of its page.
+    pub header: bool,
+}
+
 /// The chrome that floats over the sheet, as it shows now. Frames are in
 /// window coordinates. `None` is hidden.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Overlays {
     /// The downloads shelf.
     pub downloads: Option<Rect>,
+    /// The open web panel.
+    pub panel: Option<PanelLayer>,
     /// The control pill.
     pub pill: Option<Rect>,
     /// The trail card under the pill.
@@ -153,6 +173,9 @@ pub fn window_scene(scene: &WindowScene) -> PointerScene {
         ring.frame.offset(c.content.x, c.content.y),
         content,
     )));
+    if let Some(panel) = overlays.panel {
+        push_panel(&mut out, panel, window);
+    }
     let sidebar = clip(c.sidebar, window);
     out.push(Layer::clicks(sidebar, chrome(ChromePart::Sidebar)).rounded(c.sidebar_radius));
     if let Some(shelf) = overlays.downloads {
@@ -180,6 +203,29 @@ pub fn window_scene(scene: &WindowScene) -> PointerScene {
         out.push(Layer::clicks(window, chrome(ChromePart::Cover)));
     }
     out
+}
+
+/// A web panel: its header takes clicks as chrome, its page as a page, and the
+/// grip over its inner edge drags.
+fn push_panel(out: &mut PointerScene, panel: PanelLayer, window: Rect) {
+    use crate::tokens::web_panel::HEADER;
+    let card = clip(panel.card, window);
+    out.push(Layer::clicks(card, chrome(ChromePart::Panel)).rounded(radius::SHEET));
+    if let Some(tab) = panel.tab {
+        let inner = crate::model::web_panel::layout::page_frame(card.width, card.height);
+        out.push(Layer::clicks(
+            clip(inner.offset(card.x, card.y), card),
+            PointerTarget::Page(tab),
+        ));
+    }
+    if panel.header {
+        let head = Rect::new(card.x, card.y, card.width, HEADER.min(card.height));
+        out.push(Layer::clicks(head, chrome(ChromePart::Panel)));
+    }
+    out.push(Layer::clicks(
+        clip(panel.grip, window),
+        chrome(ChromePart::PanelGrip),
+    ));
 }
 
 /// The sheet's pages, and the rule and outlines of a split.
@@ -301,6 +347,56 @@ mod tests {
     fn tab_window(mode: Mode, side: SidebarSide) -> (WindowScene, TabId) {
         let tab = TabId::new();
         (window(mode, side, false, Sheet::Tab(tab)), tab)
+    }
+
+    #[test]
+    fn a_web_panel_gives_its_page_the_whole_panel_until_its_header_shows() {
+        use crate::model::web_panel::layout::{PanelPart, grip, place};
+        use tandem_settings::PanelMode;
+        let (mut w, tab) = tab_window(Mode::Expanded, SidebarSide::Left);
+        let panel_tab = TabId::new();
+        let placed = place(
+            w.chrome,
+            Some((400.0, PanelMode::Docked)),
+            crate::model::layout::PanelSide::Left,
+        );
+        let frame = placed.panel.unwrap().frame;
+        w.chrome = placed.chrome;
+        w.overlays.panel = Some(PanelLayer {
+            tab: Some(panel_tab),
+            card: frame,
+            grip: grip(frame, crate::model::layout::PanelSide::Left),
+            header: false,
+        });
+        let _ = PanelPart::Close;
+        // The header is away: the page has the panel's top too.
+        assert_eq!(
+            w.target_at(frame.x + 100.0, frame.y + 10.0),
+            page(panel_tab)
+        );
+        let mut shown = w.clone();
+        if let Some(p) = shown.overlays.panel.as_mut() {
+            p.header = true;
+        }
+        assert_eq!(
+            shown.target_at(frame.x + 100.0, frame.y + 10.0),
+            part(ChromePart::Panel)
+        );
+        assert_eq!(
+            w.target_at(frame.x + 100.0, frame.y + 300.0),
+            page(panel_tab)
+        );
+        assert_eq!(
+            w.target_at(frame.max_x(), frame.y + 300.0),
+            part(ChromePart::PanelGrip)
+        );
+        let c = w.chrome.content;
+        assert_eq!(w.target_at(c.x + 300.0, c.y + 300.0), page(tab));
+        // A peeking sidebar covers the panel.
+        let mut peek = w.clone();
+        peek.chrome.sidebar = Rect::new(0.0, 0.0, 240.0, H);
+        peek.chrome.sidebar_floats = true;
+        assert_eq!(peek.target_at(100.0, 400.0), SIDEBAR);
     }
 
     // Normal: the sidebar expanded beside an inset sheet.

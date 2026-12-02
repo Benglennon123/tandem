@@ -37,6 +37,8 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
+    /// An active tab of yours on a web page, which can be a web panel.
+    WebPage,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -79,6 +81,8 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
+    (Command::AddPanel, "Add page to web panels", Needs::WebPage),
+    (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
     (
@@ -153,6 +157,9 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
                 browser.active_split().is_none() && browser.split_partner(t).is_some()
             }),
             Needs::Split => browser.active_split().is_some(),
+            Needs::WebPage => browser.active_tab().is_some_and(|t| {
+                t.agent.is_none() && super::super::web_panel::menu::can_be_panel(&t.url)
+            }),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;

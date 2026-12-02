@@ -39,6 +39,23 @@ pub trait ContentSource {
         mtm: MainThreadMarker,
     ) -> Retained<NSView>;
 
+    /// Returns the view for a web panel's page, called the first time the panel
+    /// opens in this window. It loads in the Default profile, never a space's.
+    /// With `mobile`, the page asks sites for their phone layout from its first
+    /// request. Panel pages never reach the broker.
+    fn view_for_panel(
+        &mut self,
+        tab: &Tab,
+        _mobile: bool,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
+        self.view_for_tab(tab, None, mtm)
+    }
+
+    /// A web panel's phone layout setting changed. Switch its user agent and load
+    /// the page again.
+    fn set_mobile(&mut self, _tab: TabId, _mobile: bool) {}
+
     /// The human loaded a new URL in an existing tab from the command bar.
     fn navigate(&mut self, _tab: &Tab) {}
 

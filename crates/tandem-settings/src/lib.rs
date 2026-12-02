@@ -19,6 +19,7 @@
 mod appearance;
 mod archive;
 mod links;
+mod panels;
 mod replay;
 mod search;
 mod store;
@@ -32,6 +33,11 @@ pub use appearance::{
 };
 pub use archive::AutoArchive;
 pub use links::{LinkSettings, OtherAppLinks};
+pub use panels::{
+    DEFAULT_WIDTH as PANEL_DEFAULT_WIDTH, FLAG as PANELS_FLAG, MAX_PANELS,
+    MAX_WIDTH as PANEL_MAX_WIDTH, MIN_WIDTH as PANEL_MIN_WIDTH, PanelMode, PanelSettings, WebPanel,
+    enabled_by_env as panels_enabled_by_env,
+};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
 pub use store::{FILE_NAME, SettingsStore};
@@ -67,6 +73,8 @@ pub struct Settings {
     pub replay: ReplaySettings,
     /// Where links from other apps open.
     pub links: LinkSettings,
+    /// Web panels: small pages docked beside the page.
+    pub panels: PanelSettings,
 }
 
 impl Default for Settings {
@@ -83,6 +91,7 @@ impl Default for Settings {
             uploads: UploadSettings::default(),
             replay: ReplaySettings::default(),
             links: LinkSettings::default(),
+            panels: PanelSettings::default(),
         }
     }
 }

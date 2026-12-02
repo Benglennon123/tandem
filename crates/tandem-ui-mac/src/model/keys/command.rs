@@ -92,6 +92,10 @@ pub enum Command {
     OpenSettings,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
+    /// Make the active tab's page a web panel and open it.
+    AddPanel,
+    /// Close the open web panel, or open the one shown last.
+    TogglePanel,
 }
 
 impl Command {
@@ -158,6 +162,8 @@ impl Command {
             Self::RenameSpace => 28,
             Self::SpaceProfile => 29,
             Self::OpenSettings => 52,
+            Self::AddPanel => 53,
+            Self::TogglePanel => 54,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -202,6 +208,8 @@ impl Command {
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             52 => Self::OpenSettings,
+            53 => Self::AddPanel,
+            54 => Self::TogglePanel,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -268,6 +276,8 @@ mod tests {
             Command::CopyUrl,
             Command::CopyMarkdownUrl,
             Command::OpenSettings,
+            Command::AddPanel,
+            Command::TogglePanel,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -318,6 +328,8 @@ mod tests {
                 | Command::CopyUrl
                 | Command::CopyMarkdownUrl
                 | Command::OpenSettings
+                | Command::AddPanel
+                | Command::TogglePanel
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}
@@ -329,8 +341,9 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 5] = [
+    const NO_SHORTCUT: [Command; 6] = [
         Command::ToggleEssential,
+        Command::AddPanel,
         Command::RenameSpace,
         Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),

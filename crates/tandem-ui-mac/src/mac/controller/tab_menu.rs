@@ -29,6 +29,8 @@ pub(super) enum MenuTarget {
     Space(SpaceId),
     /// The tab strip's space button: every space, then the shown one's menu.
     Spaces,
+    /// A web panel's icon. See `web_panels`.
+    Panel(crate::model::web_panel::PanelId),
 }
 
 /// A context menu asked for, waiting for the state to be free.
@@ -59,6 +61,10 @@ impl State {
             Some(MenuTarget::Spaces) => {
                 let space = self.browser.active_space().id();
                 self.space_action(space, action);
+            }
+            Some(MenuTarget::Panel(id)) => {
+                self.panel_menu_action(id, action);
+                return;
             }
             None => return,
         }
@@ -117,7 +123,15 @@ impl State {
             TabAction::Split | TabAction::SwapSplit | TabAction::Unsplit => {
                 self.split_tab_action(tab, action);
             }
-            TabAction::RenameFolder
+            TabAction::AddPanel => self.add_panel_from(tab),
+            TabAction::PanelReload
+            | TabAction::PanelMobile
+            | TabAction::PanelMute
+            | TabAction::PanelMode
+            | TabAction::PanelOpenTab
+            | TabAction::PanelUnload
+            | TabAction::PanelRemove
+            | TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
             | TabAction::PinFolder
@@ -180,10 +194,25 @@ impl ChromeController {
             .with_state(|s| {
                 let request = s.menu.request.take()?;
                 let entries = match request.target {
-                    MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
+                    MenuTarget::Tab(tab) => {
+                        let mut entries = tab_menu(&s.browser, tab);
+                        if !s.has_panels() {
+                            entries.retain(|e| {
+                                !matches!(
+                                    e,
+                                    MenuEntry::Item {
+                                        action: TabAction::AddPanel,
+                                        ..
+                                    }
+                                )
+                            });
+                        }
+                        entries
+                    }
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
                     MenuTarget::Spaces => switcher_menu(&s.browser),
+                    MenuTarget::Panel(id) => s.panel_menu(id),
                 };
                 if entries.is_empty() {
                     return None;

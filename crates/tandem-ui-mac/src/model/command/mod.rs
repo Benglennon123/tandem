@@ -114,6 +114,8 @@ pub struct CommandBar {
     autofill: Option<String>,
     /// The last input suggestions were asked for.
     suggest_asked: String,
+    /// Offers the web panel commands. Off until the human turns panels on.
+    web_panels: bool,
 }
 
 impl CommandBar {
@@ -142,6 +144,7 @@ impl CommandBar {
             history: self.history.take(),
             found: std::mem::take(&mut self.found),
             deferred: self.deferred,
+            web_panels: self.web_panels,
             suggestions: self.suggestions.closed(),
             ..Self::default()
         };
@@ -184,6 +187,11 @@ impl CommandBar {
     /// Turns live search suggestions on or off.
     pub fn set_suggestions_enabled(&mut self, enabled: bool) {
         self.suggestions.set_enabled(enabled);
+    }
+
+    /// Offers the web panel commands or leaves them out, as Settings has panels.
+    pub fn set_web_panels(&mut self, enabled: bool) {
+        self.web_panels = enabled;
     }
 
     /// Marks the bar as part of a private window: no suggestions leave it.
@@ -442,6 +450,9 @@ impl CommandBar {
             may_autofill: self.may_autofill,
         });
         self.items = out.items;
+        if !self.web_panels {
+            self.items.retain(|i| !is_panel_command(&i.action));
+        }
         self.autofill = out.autofill;
         let at = picked.and_then(|a| self.items.iter().position(|i| i.action == a));
         match at {
@@ -453,6 +464,14 @@ impl CommandBar {
         self.scroll = self.scroll.min(self.selected);
         self.scroll_to_selection();
     }
+}
+
+/// True for the commands that only make sense with web panels on.
+fn is_panel_command(action: &CommandAction) -> bool {
+    matches!(
+        action,
+        CommandAction::Run(Command::AddPanel | Command::TogglePanel)
+    )
 }
 
 #[cfg(test)]
@@ -594,6 +613,29 @@ mod tests {
         bar.move_selection(1);
         bar.set_query("d", &b);
         assert_eq!(bar.selected(), 0);
+    }
+
+    #[test]
+    fn panel_commands_show_only_with_panels_on() {
+        let mut b = Browser::default();
+        b.open_tab("https://chat.test/", "Chat");
+        let panel_rows = |bar: &CommandBar| {
+            bar.all_items()
+                .iter()
+                .filter(|i| is_panel_command(&i.action))
+                .count()
+        };
+        let mut bar = CommandBar::default();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 0);
+        bar.set_web_panels(true);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 2);
+        bar.close();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 2, "closing keeps the setting");
     }
 
     #[test]

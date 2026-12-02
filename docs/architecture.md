@@ -264,6 +264,17 @@ A tab's browser is made asynchronously. The tab gets its page view at once and t
 - The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](performance.md#live-counts).
 - `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
 
+## Web panels
+
+A web panel is a small page beside the human's page, such as a chat or music, kept loaded while hidden. See [ADR 0049](adr/0049-web-panels.md).
+
+- Panels are a prototype, on only with `TANDEM_WEB_PANELS=1` at launch. The shell sets `PanelSettings::enabled` from it, and never saves it. Off, the window shows no icons or panel menu items, and holds no panel page.
+- The list lives in `settings.json` under `panels` (`tandem_settings::PanelSettings`). Every normal window shows it. A window that changes it sends `WindowRequest::PanelsChanged`, and the coordinator gives the others the new list and the shell saves it.
+- `model::web_panel::WebPanels` holds a window's list, its open panel and the page each panel has loaded. `model::web_panel::layout` places the panel beside or over the page, its header and its icon bar. All plain data with tests.
+- `mac::controller::web_panels` builds the card and the bar. It asks `ContentSource::view_for_panel` for a page, which the shell makes in the Default profile, and `PageViews` counts it, so the live count check holds.
+- Panel pages are outside the `Browser` model, like Glance and quick windows. Idle unload, the session file, history and the broker never see them, so agents cannot drive them.
+- "Use phone layout" sets the user agent of that page through DevTools, in `tandem-engine-cef/src/mobile_agent.rs`.
+
 ## Windows
 
 The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` owns them. See [ADR 0010](adr/0010-windows-and-private-windows.md).

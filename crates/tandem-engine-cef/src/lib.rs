@@ -48,6 +48,8 @@ pub(crate) mod load_timing;
 mod mac;
 pub(crate) mod media;
 pub(crate) mod menu_items;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod mobile_agent;
 #[cfg(feature = "cef")]
 mod notify;
 #[cfg(feature = "cef")]

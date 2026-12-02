@@ -291,6 +291,37 @@ impl ContentSource for CefContent {
         view
     }
 
+    fn view_for_panel(
+        &mut self,
+        tab: &Tab,
+        mobile: bool,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
+        if !mobile {
+            return self.view_for_tab(tab, None, mtm);
+        }
+        // The phone user agent must be set before the first request, so the page
+        // starts blank and loads its URL once the agent is set.
+        let blank = Tab {
+            url: String::new(),
+            ..tab.clone()
+        };
+        let view = self.view_for_tab(&blank, None, mtm);
+        let url = url_of(tab).to_owned();
+        self.with_page(tab.id, move |page| {
+            page.set_mobile_user_agent(true);
+            page.load(&url);
+        });
+        view
+    }
+
+    fn set_mobile(&mut self, tab: TabId, mobile: bool) {
+        self.with_page(tab, move |page| {
+            page.set_mobile_user_agent(mobile);
+            page.reload();
+        });
+    }
+
     fn navigate(&mut self, tab: &Tab) {
         let url = url_of(tab).to_owned();
         self.with_page(tab.id, move |page| page.load(&url));

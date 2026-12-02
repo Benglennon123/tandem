@@ -19,6 +19,7 @@ impl State {
             // A page covers the window. The sidebar waits for it.
             (Source::Root, ViewEvent::Pointer { .. }) if self.cover_open() => true,
             (Source::Root, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.panel_reveal(kind, x, y);
                 let x = self
                     .sidebar
                     .edge_distance(x, y, self.ui.root.bounds().size.width);
@@ -92,6 +93,15 @@ impl State {
                 true
             }
             (Source::Pip, event) => self.pip_event(event),
+            (Source::Panel, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.panel_header_pointer(kind, x, y)
+            }
+            (Source::PanelGrip, ViewEvent::Pointer { kind, x, .. }) => {
+                self.panel_grip_pointer(kind, x)
+            }
+            (Source::PanelBar, ViewEvent::Pointer { kind, x, y, .. }) => {
+                self.panel_bar_pointer(kind, x, y)
+            }
             _ => false,
         }
     }
