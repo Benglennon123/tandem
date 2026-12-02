@@ -319,6 +319,7 @@ impl State {
         let ui = &self.ui;
         ui.strip.hide();
         ui.settings.setHidden(false);
+        ui.closed.setHidden(false);
         ui.new_space.setHidden(false);
         ui.bar_tag.setHidden(false);
         for dot in &ui.dots {
@@ -336,14 +337,19 @@ impl State {
         ui.sidebar.setFrame(ns_rect(local));
         // The downloads shelf takes its room from the bottom of the tab list.
         let shelf = self.apply_shelf_frames(sb.width, sb.height);
-        let pages = Rect::new(
-            0.0,
-            0.0,
-            sb.width,
-            (sb.height - BOTTOM_BAR_HEIGHT - shelf).max(0.0),
-        );
+        // The web panel icons sit above the shelf, and take their room the same way.
+        let foot = sb.height - BOTTOM_BAR_HEIGHT - shelf;
+        let panels = self.apply_panel_bar_frames(sb.width, foot);
+        let pages = Rect::new(0.0, 0.0, sb.width, (foot - panels).max(0.0));
         ui.pages_clip.setFrame(ns_rect(pages));
         ui.essentials.setFrame(ns_rect(pages));
+        // The Closed panel covers the tab list, under the address bar.
+        self.apply_closed_frames(Rect::new(
+            0.0,
+            SPACE_TOP,
+            sb.width,
+            (pages.height - SPACE_TOP).max(0.0),
+        ));
 
         let active = self.browser.active_space_index();
         let offset = self.swipe_offset();
@@ -377,6 +383,12 @@ impl State {
         // The gear stays lit while settings show in the page.
         ui.settings.set_fill(Fill::Tool {
             hovered: self.cover_in_page(),
+        });
+        ui.closed
+            .setFrame(ns_rect(layout::closed_button(sb.height)));
+        // The bin stays lit while the Closed panel shows.
+        ui.closed.set_fill(Fill::Tool {
+            hovered: self.closed_panel_open(),
         });
         ui.bar_tag
             .setFrame(ns_rect(layout::bar_tag_frame(sb.height)));

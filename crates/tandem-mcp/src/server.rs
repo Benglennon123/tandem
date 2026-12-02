@@ -166,7 +166,7 @@ impl ServerHandler for TandemServer {
     }
 }
 
-/// The calls the agents page shows as runs: one script each. See ADR 0046.
+/// The calls the agents page shows as runs: one script each. See ADR 0050.
 const RUNS: [&str; 2] = ["execute", "run_recipe"];
 
 /// The kind a tool that answered with an error result gets, such as `execute`

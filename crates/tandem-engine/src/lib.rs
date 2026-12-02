@@ -215,6 +215,18 @@ pub trait Page: Send + Sync {
     /// Runs agent JavaScript in the page and returns its answer as JSON.
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError>;
 
+    /// Empties every password field in the page, in every frame, as the page sees a
+    /// human clear it. The broker calls it before an agent's first call each time an
+    /// agent gains control, so a password the human or their password manager filled
+    /// is never the agent's to read. See ADR 0050. The default fails, so a page that
+    /// wraps another and forgets to pass this on refuses agent scripts rather than
+    /// leave a password readable.
+    async fn clear_secrets(&mut self) -> Result<(), EngineError> {
+        Err(EngineError::Unsupported {
+            what: "clear_secrets".to_owned(),
+        })
+    }
+
     /// Captures the page after the last action, for the human's replay, marked
     /// where that action happened. Never handed to an agent. See ADR 0034.
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {

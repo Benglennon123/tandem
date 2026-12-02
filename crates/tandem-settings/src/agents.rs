@@ -1,5 +1,5 @@
 //! The agents section: whether tandem keeps what agents did, for the agents page.
-//! It stays on this Mac, in the profile, for 30 days. See ADR 0046.
+//! It stays on this Mac, in the profile, for 30 days. See ADR 0050.
 
 use serde::{Deserialize, Serialize};
 

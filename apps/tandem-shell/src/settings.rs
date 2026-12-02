@@ -9,7 +9,9 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
-use tandem_settings::{AppearanceSettings, OtherAppLinks, SearchSettings, SettingsStore};
+use tandem_settings::{
+    AppearanceSettings, OtherAppLinks, PanelSettings, SearchSettings, SettingsStore,
+};
 use tandem_ui_mac::mac::{
     AppHooks, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
     set_automatic_updates, start_updater,
@@ -47,6 +49,14 @@ fn apply_appearance(appearance: AppearanceSettings) {
     with_every_window(move |chrome| chrome.set_appearance(appearance));
 }
 
+/// Sends the web panels to every window open now and later. They show only
+/// with `TANDEM_WEB_PANELS=1`, while they are a prototype. See ADR 0049.
+fn apply_panels(panels: &PanelSettings) {
+    let mut panels = panels.clone();
+    panels.enabled = tandem_settings::panels_enabled_by_env();
+    with_every_window(move |chrome| chrome.set_web_panels(panels.clone()));
+}
+
 /// Loads settings, applies them, and installs the settings page and app delegate.
 /// Call on the main thread once the chrome is open.
 pub(crate) fn install(mtm: MainThreadMarker) {
@@ -56,11 +66,13 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_search(&store.get().search);
     apply_tabs(store.get().tabs);
     apply_appearance(store.get().appearance);
+    apply_panels(&store.get().panels);
     crate::replay::apply(store.get().replay.frames);
     crate::agent_center::set_keep(store.get().agents.keep_history);
     OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
     // The menu bar is in by now. Moved shortcuts build it again.
     apply_shortcuts(mtm, &store.get().shortcuts);
+    crate::blocking::apply(store.get().blocking);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -73,9 +85,11 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_search(&settings.search);
         apply_tabs(settings.tabs);
         apply_appearance(settings.appearance);
+        apply_panels(&settings.panels);
         crate::replay::apply(settings.replay.frames);
         crate::agent_center::set_keep(settings.agents.keep_history);
         OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
+        crate::blocking::apply(settings.blocking);
         set_automatic_updates(settings.updates.automatic);
         apply_shortcuts(mtm, &settings.shortcuts);
     });
@@ -84,6 +98,15 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         resume_welcome(&window);
     }
     SETTINGS.with(|s| *s.borrow_mut() = Some(window));
+    // A window changed the web panels: keep them. Saving applies them to every
+    // window again, which changes nothing in the one that changed them.
+    crate::chrome::on_panels_changed(|panels| {
+        SETTINGS.with(|s| {
+            if let Some(window) = s.borrow().as_ref() {
+                window.update(|settings| settings.panels = panels);
+            }
+        });
+    });
 
     install_app_delegate(
         mtm,

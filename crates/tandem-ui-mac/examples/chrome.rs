@@ -6,9 +6,10 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
+//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, `agents`, the
+//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, `panel` and
+//! `panel-float`, web panels with one open beside or over the page, `agents`, the
 //! agents page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
@@ -20,6 +21,12 @@
 #[cfg(target_os = "macos")]
 #[path = "support/agents_demo.rs"]
 mod agents_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/notice_demo.rs"]
+mod notice_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/panel_demo.rs"]
+mod panel_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/replay_demo.rs"]
 mod replay_demo;
@@ -92,6 +99,9 @@ fn main() -> anyhow::Result<()> {
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
     }
+    if matches!(demo.as_deref(), Some("closed" | "closed-bar")) {
+        closed_demo(&mut browser, agent)?;
+    }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -139,10 +149,18 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
+        Some("closed") => chrome.perform(Command::ShowClosedTabs),
+        Some("closed-bar") => {
+            chrome.perform(Command::ToggleCompact);
+            chrome.perform(Command::ShowClosedTabs);
+        }
         Some(
             "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
             | "agents",
         ) => {}
+        Some(which @ ("panel" | "panel-float")) => {
+            panel_demo::open(&chrome, which == "panel-float");
+        }
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
@@ -181,7 +199,7 @@ fn main() -> anyhow::Result<()> {
     let notice = match demo.as_deref() {
         Some(which @ ("notice" | "notice-more")) => {
             let window = chrome.window().context("the chrome has no window")?;
-            Some(show_notice(
+            Some(notice_demo::show(
                 mtm,
                 &window,
                 &browsers,
@@ -209,44 +227,6 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
-
-    // Draws the protected media notice, or its explanation, over the active page.
-    fn show_notice(
-        mtm: MainThreadMarker,
-        window: &objc2_app_kit::NSWindow,
-        browsers: &tandem_ui_mac::mac::PlaceholderBrowsers,
-        more: bool,
-    ) -> anyhow::Result<tandem_ui_mac::mac::TabPrompt> {
-        use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
-        use tandem_ui_mac::model::protected_media::{explanation, notice};
-
-        if let Some(root) = window.contentView() {
-            root.layoutSubtreeIfNeeded();
-        }
-        let over = browsers
-            .borrow()
-            .iter()
-            .find(|v| v.window().is_some() && !v.isHiddenOrHasHiddenAncestor())
-            .cloned()
-            .context("no placeholder page on screen")?;
-        let copy = if more {
-            explanation()
-        } else {
-            notice("open.spotify.com")
-        };
-        let spec = PromptSpec {
-            agent: None,
-            title: copy.title,
-            message: copy.message,
-            fields: Vec::new(),
-            accept: copy.accept.to_owned(),
-            decline: copy.decline.map(str::to_owned),
-            also: None,
-            modal: false,
-            takes_focus: false,
-        };
-        Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
-    }
 
     // Settings on the shortcuts pane, on a settings file of its own with keys
     // moved: Duplicate Tab took ⌘D from Pin, Rename Space has ⌃⇧R, Print has ⌥⌘P.
@@ -348,6 +328,36 @@ fn main() -> anyhow::Result<()> {
             b.push_step(tab, step)?;
         }
         b.activate(tab)?;
+        Ok(())
+    }
+
+    // Closes a few tabs: two of yours, one an agent closed, two archived and one
+    // in another space, so the recently closed list shows every kind.
+    fn closed_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
+        let home = b.active_space_index();
+        anyhow::ensure!(b.switch_space(1), "the demo has a Work space");
+        let work = b.open_tab("https://linear.app/team/issues", "Issues · Linear");
+        b.close(work)?;
+        anyhow::ensure!(b.switch_space(home), "the demo has a first space");
+        let old = [
+            b.open_tab(
+                "https://en.wikipedia.org/wiki/Tandem_bicycle",
+                "Tandem bicycle",
+            ),
+            b.open_tab("https://www.bbc.co.uk/weather", "BBC Weather"),
+        ];
+        b.close_many(&old);
+        b.mark_archived(&old);
+        let mine = b.open_tab(
+            "https://doc.rust-lang.org/book/",
+            "The Rust Programming Language",
+        );
+        b.close(mine)?;
+        let theirs = b.open_agent_tab(agent, "https://github.com/tandem/pulls", "Pull requests");
+        b.close(theirs)?;
+        b.mark_closed_by_agent(theirs);
+        let last = b.open_tab("https://news.ycombinator.com/", "Hacker News");
+        b.close(last)?;
         Ok(())
     }
 

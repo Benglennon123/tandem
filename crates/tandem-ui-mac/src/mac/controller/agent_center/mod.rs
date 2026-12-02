@@ -1,5 +1,5 @@
 //! The agents page: every agent, the tabs each holds, and what each did, on the
-//! page sheet where a web page would be. See ADR 0046.
+//! page sheet where a web page would be. See ADR 0050.
 //!
 //! The model is `model::agent_center`. The shell owns the one [`AgentCenter`] and
 //! hands it in on each [`AgentsPage::refresh`]. The page draws it and reports what the

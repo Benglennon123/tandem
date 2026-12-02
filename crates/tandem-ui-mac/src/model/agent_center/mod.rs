@@ -1,5 +1,5 @@
 //! The agents page: every agent, the tabs each holds, and what each did. See ADR
-//! 0046.
+//! 0050.
 //!
 //! One [`AgentCenter`] per process collects what the broker reports: agents coming
 //! and going, the tabs they hold, their calls, the steps they take and changes of

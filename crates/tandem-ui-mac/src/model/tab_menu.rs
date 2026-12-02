@@ -43,6 +43,8 @@ pub enum TabAction {
     LeaveFolder,
     /// Show the tab beside the tab showing, or beside the next one.
     Split,
+    /// Turn ad and tracker blocking on (`true`) or off for the tab's site.
+    SiteBlocking(bool),
     /// Trade the panes of the tab's split view.
     SwapSplit,
     /// End the tab's split view. Both tabs stay open.
@@ -61,6 +63,22 @@ pub enum TabAction {
     RenameSpace,
     /// Space switcher: make a new space.
     NewSpace,
+    /// Tab menu: make the tab's page a web panel, and open it.
+    AddPanel,
+    /// Panel menu: load the panel's page again.
+    PanelReload,
+    /// Panel menu: ask for the phone layout, or the desktop one again.
+    PanelMobile,
+    /// Panel menu: mute or unmute the panel.
+    PanelMute,
+    /// Panel menu: float panels over the page, or dock them beside it.
+    PanelMode,
+    /// Panel menu: open the panel's page as a tab.
+    PanelOpenTab,
+    /// Panel menu: give the panel's page back. It loads again when opened.
+    PanelUnload,
+    /// Panel menu: remove the panel.
+    PanelRemove,
     /// Space menu: load the space in the profile at this index of
     /// [`crate::model::Profiles::choices`]. One past the end makes a new one.
     UseProfile(usize),
@@ -93,11 +111,21 @@ impl TabAction {
             Self::Split => 14,
             Self::SwapSplit => 15,
             Self::Unsplit => 16,
+            Self::SiteBlocking(false) => 17,
+            Self::SiteBlocking(true) => 18,
             Self::RenameFolder => 20,
             Self::DeleteFolderKeepTabs => 21,
             Self::DeleteFolderCloseTabs => 22,
             Self::PinFolder => 23,
             Self::UnpinFolder => 24,
+            Self::AddPanel => 40,
+            Self::PanelReload => 41,
+            Self::PanelMobile => 42,
+            Self::PanelMute => 43,
+            Self::PanelMode => 44,
+            Self::PanelOpenTab => 45,
+            Self::PanelUnload => 46,
+            Self::PanelRemove => 47,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
             Self::UseProfile(i) => {
@@ -129,11 +157,21 @@ impl TabAction {
             14 => Self::Split,
             15 => Self::SwapSplit,
             16 => Self::Unsplit,
+            17 => Self::SiteBlocking(false),
+            18 => Self::SiteBlocking(true),
             20 => Self::RenameFolder,
             21 => Self::DeleteFolderKeepTabs,
             22 => Self::DeleteFolderCloseTabs,
             23 => Self::PinFolder,
             24 => Self::UnpinFolder,
+            40 => Self::AddPanel,
+            41 => Self::PanelReload,
+            42 => Self::PanelMobile,
+            43 => Self::PanelMute,
+            44 => Self::PanelMode,
+            45 => Self::PanelOpenTab,
+            46 => Self::PanelUnload,
+            47 => Self::PanelRemove,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
             t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
@@ -237,6 +275,9 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
         let room = browser.can_add_essential(tab);
         menu.push(item("Add to Essentials", TabAction::AddEssential, room));
         menu.push(item("New folder with tab", TabAction::NewFolder, true));
+        if super::web_panel::menu::can_be_panel(&t.url) {
+            menu.push(item("Add to web panels", TabAction::AddPanel, true));
+        }
         let space = &browser.spaces()[space_index];
         if space.folder_of(tab).is_some() {
             menu.push(item("Remove from folder", TabAction::LeaveFolder, true));
@@ -257,6 +298,31 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
         menu.push(item("Close tab", TabAction::Close, true));
     }
     menu
+}
+
+/// The tab menu's entry that turns blocking off or on for the tab's site, where
+/// `blocking` says whether it is on now. It goes in a group of its own above the
+/// closing entries. `None`, for a page not on a web site, adds nothing.
+pub fn add_site_blocking(menu: &mut Vec<MenuEntry>, blocking: Option<bool>) {
+    let Some(on) = blocking else {
+        return;
+    };
+    let entry = item(site_blocking_title(on), TabAction::SiteBlocking(!on), true);
+    let at = menu
+        .iter()
+        .rposition(|e| *e == MenuEntry::Separator)
+        .unwrap_or(menu.len());
+    menu.splice(at..at, [MenuEntry::Separator, entry]);
+}
+
+/// The words for the action that flips blocking on a site where it is `on` now.
+#[must_use]
+pub const fn site_blocking_title(on: bool) -> &'static str {
+    if on {
+        "Turn off blocking on this site"
+    } else {
+        "Turn on blocking on this site"
+    }
 }
 
 /// The menu for a folder header, or nothing for a folder this browser does not hold.
@@ -336,11 +402,21 @@ mod tests {
             TabAction::Split,
             TabAction::SwapSplit,
             TabAction::Unsplit,
+            TabAction::SiteBlocking(false),
+            TabAction::SiteBlocking(true),
             TabAction::RenameFolder,
             TabAction::DeleteFolderKeepTabs,
             TabAction::DeleteFolderCloseTabs,
             TabAction::PinFolder,
             TabAction::UnpinFolder,
+            TabAction::AddPanel,
+            TabAction::PanelReload,
+            TabAction::PanelMobile,
+            TabAction::PanelMute,
+            TabAction::PanelMode,
+            TabAction::PanelOpenTab,
+            TabAction::PanelUnload,
+            TabAction::PanelRemove,
         ];
         for action in all {
             assert_ne!(action.tag(), 0);
@@ -362,6 +438,7 @@ mod tests {
                 "Pin tab",
                 "Add to Essentials",
                 "New folder with tab",
+                "Add to web panels",
                 "Close tabs below",
                 "Close other tabs",
                 "Close tab"
@@ -402,6 +479,43 @@ mod tests {
         };
         assert_eq!(enabled(entries, TabAction::MoveToSpace(0)), Some(false));
         assert_eq!(enabled(entries, TabAction::MoveToSpace(1)), Some(true));
+    }
+
+    #[test]
+    fn site_blocking_sits_above_the_closing_entries() {
+        let mut b = Browser::new("Home");
+        let a = b.open_tab("https://news.test/", "News");
+        let mut menu = tab_menu(&b, a);
+        add_site_blocking(&mut menu, Some(true));
+        let t = titles(&menu);
+        let at = t
+            .iter()
+            .position(|t| *t == "Turn off blocking on this site");
+        assert_eq!(at, Some(t.len() - 4), "{t:?}");
+        assert_eq!(enabled(&menu, TabAction::SiteBlocking(false)), Some(true));
+        let n = menu.len();
+        assert_eq!(menu[n - 6], MenuEntry::Separator);
+        assert_eq!(menu[n - 4], MenuEntry::Separator);
+    }
+
+    #[test]
+    fn site_blocking_offers_the_other_state() {
+        let mut b = Browser::new("Home");
+        let a = b.open_tab("https://news.test/", "News");
+        let mut menu = tab_menu(&b, a);
+        add_site_blocking(&mut menu, Some(false));
+        assert!(titles(&menu).contains(&"Turn on blocking on this site"));
+        assert_eq!(enabled(&menu, TabAction::SiteBlocking(true)), Some(true));
+    }
+
+    #[test]
+    fn pages_off_the_web_have_no_site_blocking() {
+        let mut b = Browser::new("Home");
+        let a = b.open_tab("https://news.test/", "News");
+        let before = tab_menu(&b, a);
+        let mut menu = before.clone();
+        add_site_blocking(&mut menu, None);
+        assert_eq!(menu, before);
     }
 
     #[test]

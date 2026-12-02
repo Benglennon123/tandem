@@ -424,6 +424,13 @@ pub(crate) fn history_writer() -> Option<Arc<tandem_history::HistoryWriter>> {
     HISTORY.with(|h| h.borrow().clone())
 }
 
+/// Keeps the web panels each time a window changes them.
+pub(crate) fn on_panels_changed(f: impl Fn(tandem_settings::PanelSettings) + 'static) {
+    if let Some(windows) = windows() {
+        windows.on_panels_changed(f);
+    }
+}
+
 /// Runs `f` on the window that holds `tab`, if it is open.
 pub(crate) fn with_tab<R>(tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
     windows()?.with_tab(tab, f)
