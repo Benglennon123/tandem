@@ -54,7 +54,7 @@ enum Command {
         #[command(subcommand)]
         action: recipes::Action,
     },
-    /// List, read, approve or delete tailors. See `docs/adr/0050-tailors-fit-a-site-to-you.md`.
+    /// List, read, approve or delete tailors. See `docs/adr/0051-tailors-fit-a-site-to-you.md`.
     Tailors {
         #[command(subcommand)]
         action: tailors::Action,

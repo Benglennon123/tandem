@@ -109,7 +109,7 @@ pub enum Event {
         /// The section that changed.
         section: &'static str,
     },
-    /// The human approved a tailor. Never its site, name or code. See ADR 0050.
+    /// The human approved a tailor. Never its site, name or code. See ADR 0051.
     TailorSaved {
         /// `you` or `agent`: who wrote its code.
         made_by: &'static str,

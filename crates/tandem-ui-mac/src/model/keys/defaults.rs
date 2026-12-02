@@ -96,6 +96,7 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
         super::super::link::copy_markdown_shortcut(),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
+        shortcut(C::OpenAgents, "a", M::CMD_SHIFT, "Agents", G::View),
         shortcut(
             C::TogglePanel,
             "p",

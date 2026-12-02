@@ -48,6 +48,7 @@ use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
 use crate::model::settings_page::SettingsPane;
 use crate::tokens::{Color, Face, TypeStyle, space, text};
+pub(crate) use stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
 
 /// Width of a section's body.
 const BODY_WIDTH: f64 = crate::model::settings_page::BODY;
@@ -264,7 +265,7 @@ define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
     #[name = "TandemSettingsView"]
-    pub(super) struct Flipped;
+    pub(crate) struct Flipped;
 
     impl Flipped {
         #[unsafe(method(isFlipped))]
@@ -276,14 +277,14 @@ define_class!(
 
 impl Flipped {
     /// An empty flipped view, so children lay out top down.
-    pub(super) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+    pub(crate) fn new(mtm: MainThreadMarker) -> Retained<Self> {
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(BODY_WIDTH, 0.0));
         // SAFETY: initWithFrame: is NSView's designated initializer.
         unsafe { msg_send![Self::alloc(mtm), initWithFrame: frame] }
     }
 
     /// Sets the height, keeping the width.
-    pub(super) fn set_height(&self, height: f64) {
+    pub(crate) fn set_height(&self, height: f64) {
         self.setFrameSize(NSSize::new(BODY_WIDTH, height));
     }
 }

@@ -1,6 +1,6 @@
 //! The tailors section: every tailor with a button to turn it on or off and one to
 //! delete it, then the sites tailors are off for. A tailor that waits for review says
-//! so. It is reviewed on its site, where the human sees what it does. See ADR 0050.
+//! so. It is reviewed on its site, where the human sees what it does. See ADR 0051.
 //!
 //! The store is the app's, handed over with [`set_tailor_store`]. The rows and their
 //! words are `model::tailors`. Rows are built again on each refresh and after each

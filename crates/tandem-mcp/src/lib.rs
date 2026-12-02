@@ -114,7 +114,7 @@ pub async fn serve_unix_then(
                         let client = &peer.client_info;
                         let name = client.title.clone().unwrap_or_else(|| client.name.clone());
                         tracing::info!(%agent, %name, "agent named");
-                        names.set_agent_name(agent, name);
+                        names.agent_connected(agent, name);
                     }
                     if let Err(e) = running.waiting().await {
                         tracing::warn!(%agent, error = %e, "session task failed");

@@ -4,7 +4,7 @@
 //! ([`TailorStore`]), review and approval, and the lint the review card shows
 //! ([`lint`]). It is plain data: no async, no engine. Which pages a tailor matches,
 //! and the set the engine applies, live in [`tandem_core::tailor`]. See
-//! `docs/adr/0050-tailors-fit-a-site-to-you.md`.
+//! `docs/adr/0051-tailors-fit-a-site-to-you.md`.
 
 pub mod lint;
 pub mod store;

@@ -38,7 +38,7 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
-    /// An active tab, with tailors on. See ADR 0050.
+    /// An active tab, with tailors on. See ADR 0051.
     Tailors,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,
@@ -91,6 +91,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
+    (Command::OpenAgents, "Agents", Needs::Nothing),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),

@@ -68,6 +68,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     apply_appearance(store.get().appearance);
     apply_panels(&store.get().panels);
     crate::replay::apply(store.get().replay.frames);
+    crate::agent_center::set_keep(store.get().agents.keep_history);
     OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
     // The menu bar is in by now. Moved shortcuts build it again.
     apply_shortcuts(mtm, &store.get().shortcuts);
@@ -86,6 +87,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_appearance(settings.appearance);
         apply_panels(&settings.panels);
         crate::replay::apply(settings.replay.frames);
+        crate::agent_center::set_keep(settings.agents.keep_history);
         OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
         crate::blocking::apply(settings.blocking);
         set_automatic_updates(settings.updates.automatic);
@@ -127,6 +129,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
                     }
                 });
             }),
+            show_agents: Box::new(crate::agent_center::show),
         },
     );
 }

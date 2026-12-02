@@ -9,7 +9,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
 use std::time::SystemTime;
 
-use crate::{HistoryError, HistoryStore, Visitor};
+use crate::{AgentLine, AgentTask, HistoryError, HistoryStore, Visitor};
 
 /// One queued write.
 enum Job {
@@ -28,6 +28,20 @@ enum Job {
         done: Sender<Result<(), HistoryError>>,
     },
     Flush(Sender<()>),
+    TaskStarted(AgentTask),
+    TaskEnded {
+        key: String,
+        at: SystemTime,
+        ending: &'static str,
+    },
+    Line {
+        key: String,
+        line: AgentLine,
+    },
+    ForgetTasks {
+        before: Option<SystemTime>,
+        done: Option<Sender<Result<(), HistoryError>>>,
+    },
 }
 
 /// Writes history on a thread of its own. Dropping it finishes the queued writes.
@@ -87,6 +101,47 @@ impl HistoryWriter {
         result.recv().unwrap_or(Err(HistoryError::WriterStopped))
     }
 
+    /// Queues [`HistoryStore::start_agent_task`].
+    pub fn start_agent_task(&self, task: AgentTask) {
+        self.send(Job::TaskStarted(task));
+    }
+
+    /// Queues [`HistoryStore::end_agent_task`].
+    pub fn end_agent_task(&self, key: &str, at: SystemTime, ending: &'static str) {
+        self.send(Job::TaskEnded {
+            key: key.to_owned(),
+            at,
+            ending,
+        });
+    }
+
+    /// Queues [`HistoryStore::add_agent_line`].
+    pub fn add_agent_line(&self, key: &str, line: AgentLine) {
+        self.send(Job::Line {
+            key: key.to_owned(),
+            line,
+        });
+    }
+
+    /// Queues [`HistoryStore::forget_agent_tasks`] for tasks before `before`.
+    pub fn forget_agent_tasks_before(&self, before: SystemTime) {
+        self.send(Job::ForgetTasks {
+            before: Some(before),
+            done: None,
+        });
+    }
+
+    /// Forgets every agent task after every queued write, and waits for it, as
+    /// [`HistoryWriter::clear`] does.
+    pub fn clear_agent_tasks(&self) -> Result<(), HistoryError> {
+        let (done, result) = mpsc::channel();
+        self.send(Job::ForgetTasks {
+            before: None,
+            done: Some(done),
+        });
+        result.recv().unwrap_or(Err(HistoryError::WriterStopped))
+    }
+
     /// Waits until every queued write has run.
     pub fn flush(&self) {
         let (done, wait) = mpsc::channel();
@@ -139,7 +194,26 @@ fn run(store: &HistoryStore, rx: &Receiver<Job>) {
             Job::Flush(done) => {
                 let _ = done.send(());
             }
+            Job::TaskStarted(task) => warn(store.start_agent_task(&task)),
+            Job::TaskEnded { key, at, ending } => warn(store.end_agent_task(&key, at, ending)),
+            Job::Line { key, line } => warn(store.add_agent_line(&key, &line)),
+            Job::ForgetTasks { before, done } => {
+                let result = store.forget_agent_tasks(before);
+                match done {
+                    Some(done) => {
+                        let _ = done.send(result);
+                    }
+                    None => warn(result),
+                }
+            }
         }
+    }
+}
+
+/// Logs a failed agent history write. The page shows less, nothing breaks.
+fn warn(result: Result<(), HistoryError>) {
+    if let Err(error) = result {
+        tracing::warn!(%error, "could not write agent history");
     }
 }
 
@@ -174,6 +248,33 @@ mod tests {
         );
         w.clear(None)?;
         assert!(w.store().get("https://a.example/")?.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn agent_tasks_queue_and_clear() -> anyhow::Result<()> {
+        let w = writer()?;
+        let at = SystemTime::now();
+        w.start_agent_task(AgentTask {
+            key: "a".into(),
+            agent: "claude".into(),
+            started: at,
+            ended: None,
+            ending: None,
+        });
+        let line = AgentLine {
+            at,
+            run: 1,
+            tab: None,
+            kind: "step".into(),
+            text: "read the page".into(),
+        };
+        w.add_agent_line("a", line);
+        w.end_agent_task("a", at, "gone");
+        w.flush();
+        assert_eq!(w.store().agent_lines("a")?.len(), 1);
+        w.clear_agent_tasks()?;
+        assert!(w.store().agent_lines("a")?.is_empty());
         Ok(())
     }
 

@@ -70,17 +70,25 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .with_control_hook(Arc::new(|tab, control| {
                 // The chrome shows what the broker enforces, whoever changed it.
                 post_to_ui(move || {
+                    crate::agent_center::control(tab, &control);
                     crate::approvals::control_changed(tab, &control);
                     crate::chrome::set_control(tab, control);
                 });
             }))
             .with_trail_hook(Arc::new(|tab, step| {
                 // Each step lands in the tab's trail, for the human to read back.
-                post_to_ui(move || crate::chrome::agent_step(tab, step));
+                post_to_ui(move || {
+                    crate::agent_center::step(tab, &step);
+                    crate::chrome::agent_step(tab, step);
+                });
             }))
-            .with_frames(crate::replay::hook(), crate::replay::switch());
+            .with_frames(crate::replay::hook(), crate::replay::switch())
+            .with_agent_hook(Arc::new(|news| {
+                // The agents page hears what the broker does to each agent.
+                post_to_ui(move || crate::agent_center::news(news));
+            }));
         let broker = with_recipes(broker);
-        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0050.
+        // Tailors, when `TANDEM_TAILORS` turns them on. See ADR 0051.
         let broker = match crate::tailors::store() {
             Some(store) => broker.with_tailors(store),
             None => broker,

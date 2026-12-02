@@ -339,7 +339,7 @@ pub enum LogEntry {
     Screenshot,
     /// Page JavaScript the agent ran. See [`crate::evaluate`].
     Evaluate,
-    /// A tailor the agent tried on its tab, or handed to the human. See ADR 0050.
+    /// A tailor the agent tried on its tab, or handed to the human. See ADR 0051.
     Tailor,
 }
 
