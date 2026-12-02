@@ -16,6 +16,8 @@ pub(crate) enum MenuAction {
     SaveImage,
     /// Copy the image under the pointer.
     CopyImage,
+    /// Float the video under the pointer in picture in picture. See [`crate::pip`].
+    PictureInPicture,
     /// Search the web for the selected text.
     SearchSelection,
     /// Cut the selection from an editable field.
@@ -57,6 +59,8 @@ pub(crate) struct MenuContext {
     pub link: Option<String>,
     /// The image's URL, if the click was on an image.
     pub image: Option<String>,
+    /// The click was on a video in the main frame, which can float.
+    pub video: bool,
     /// The selected text, if any.
     pub selection: Option<String>,
     /// The click was in an editable field.
@@ -116,6 +120,9 @@ pub(crate) fn menu_items(ctx: &MenuContext) -> Vec<MenuEntry> {
             item(A::SaveImage, "Save image as\u{2026}", true),
             item(A::CopyImage, "Copy image", true),
         ]);
+    }
+    if ctx.video {
+        groups.push(vec![item(A::PictureInPicture, "Picture in picture", true)]);
     }
     let selection = ctx
         .selection
@@ -189,6 +196,22 @@ mod tests {
                 MenuEntry::Separator => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_video_offers_picture_in_picture() {
+        let ctx = MenuContext {
+            video: true,
+            ..MenuContext::default()
+        };
+        assert_eq!(
+            actions(&menu_items(&ctx)),
+            vec![
+                Some(MenuAction::PictureInPicture),
+                None,
+                Some(MenuAction::InspectElement),
+            ]
+        );
     }
 
     #[test]

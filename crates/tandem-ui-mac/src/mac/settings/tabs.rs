@@ -1,4 +1,5 @@
-//! The tabs section: idle tab unloading and auto-archive.
+//! The tabs section: idle tab unloading, auto-archive and automatic picture in
+//! picture.
 
 use std::rc::Rc;
 
@@ -19,6 +20,10 @@ const UNLOAD_HINT: &str = "Tabs off screen give their memory back and load again
 /// Under the archive menu.
 const ARCHIVE_HINT: &str = "Closes tabs you have not opened in a while. Pinned tabs, \
      Essentials and agent tabs stay. Reopen closed tab brings them back.";
+
+/// Under the picture in picture checkbox.
+const PIP_HINT: &str = "When you leave a tab whose video plays with sound, the video \
+     keeps playing in a small window. Return to the tab to bring it back.";
 
 /// An unload time in the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +63,7 @@ pub(super) struct TabsSection {
     unload: Retained<NSButton>,
     after: Retained<NSPopUpButton>,
     archive: Retained<NSPopUpButton>,
+    pip: Retained<NSButton>,
 }
 
 impl TabsSection {
@@ -82,7 +88,19 @@ impl TabsSection {
             prefs.update(|s| s.tabs.auto_archive = v);
         });
         y += ROW_STEP;
-        y += hint(cx, &view, ARCHIVE_HINT, y);
+        y += hint(cx, &view, ARCHIVE_HINT, y) + space::S16;
+        let prefs = Rc::clone(&cx.prefs);
+        let pip = checkbox(
+            cx,
+            &view,
+            "Picture in picture when you leave a tab",
+            y,
+            move |on| {
+                prefs.update(|s| s.tabs.auto_picture_in_picture = on);
+            },
+        );
+        y += ROW_STEP;
+        y += hint(cx, &view, PIP_HINT, y);
         view.set_height(y);
 
         let this = Rc::new(Self {
@@ -91,6 +109,7 @@ impl TabsSection {
             unload,
             after,
             archive,
+            pip,
         });
         this.refresh();
         this
@@ -108,6 +127,7 @@ impl Section for TabsSection {
         select(&self.after, UnloadAfter::nearest(tabs.unload_after_minutes));
         self.after.setEnabled(tabs.unload_idle);
         select(&self.archive, tabs.auto_archive);
+        set_checked(&self.pip, tabs.auto_picture_in_picture);
     }
 }
 

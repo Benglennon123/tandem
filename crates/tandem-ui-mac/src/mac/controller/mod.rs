@@ -39,6 +39,8 @@
 //! - `archive`: closing long unused tabs. The model is `model::archive`.
 //! - `appearance`: theme, accent and agent activity from the settings.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
+//! - `pip`: a tab's video in a floating picture in picture window. The model is
+//!   `model::pip`.
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
 //! - `cover`: the welcome over the whole window, or settings on the page sheet. The models
 //!   are `model::welcome` and `model::settings_page`.
@@ -71,6 +73,7 @@ mod multi;
 mod pages;
 mod pill;
 mod pinned_marker;
+mod pip;
 mod pointer;
 mod profiles;
 mod recent;
@@ -178,6 +181,8 @@ pub(crate) struct State {
     downloads: downloads::DownloadShelf,
     /// The page in HTML fullscreen, and the window state it changed.
     fullscreen: fullscreen::Fullscreen,
+    /// The video floating in picture in picture, and every tab's video.
+    pip: pip::Pip,
     /// The window's traffic lights, which slide with the sidebar.
     lights: lights::Lights,
     /// Whether the sidebar showed after the last render, to pick the curve.
@@ -387,6 +392,7 @@ impl State {
         Timed::quiet("sidebar rows", || self.sync_pages(&chrome));
         self.adopt_split_mate();
         Timed::quiet("mount tab", || self.mount_active_tab());
+        self.sync_pip();
         self.cover_follow();
         self.update_rows();
         self.ask_site_icons();
@@ -431,12 +437,16 @@ impl State {
             return;
         }
         if let Some((old, view)) = self.ui.mounted.take() {
-            view.removeFromSuperview();
-            // Tell the old page it is off screen, so Chromium throttles it.
-            self.content.tab_hidden(old);
             self.stale.seen(old, Instant::now());
-            if self.tab_views.contains(old) {
-                self.idle.hidden(old, Instant::now());
+            // A video floating in picture in picture keeps its page awake.
+            let floats = self.pip_tab() == Some(old) || self.pip_on_leave(old, &view);
+            if !floats {
+                view.removeFromSuperview();
+                // Tell the old page it is off screen, so Chromium throttles it.
+                self.content.tab_hidden(old);
+                if self.tab_views.contains(old) {
+                    self.idle.hidden(old, Instant::now());
+                }
             }
         }
         self.ui.empty.setHidden(active.is_some());
@@ -455,6 +465,7 @@ impl State {
         );
         self.ui.clip.addSubview(&view);
         self.ui.mounted = Some((tab.id, view));
+        self.pip_on_shown(tab.id);
         self.idle.shown(tab.id);
         self.stale.seen(tab.id, Instant::now());
         self.content.tab_shown(tab.id);

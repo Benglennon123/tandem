@@ -1,0 +1,30 @@
+# 0043. Picture in picture in our own window
+
+- Status: proposed
+- Date: 2026-12-02
+
+## Context
+
+tandem runs CEF in the Alloy runtime style. Alloy does not implement Chromium's `WebContentsDelegate::EnterPictureInPicture`, so a page's `requestPictureInPicture()` cannot open Chromium's own floating window. Arc and Zen also float a playing video when you leave its tab, and people expect that of a browser now.
+
+There were two ways to get it. The Chrome runtime style has Chromium's picture in picture window manager, but switching styles changes how every tab is hosted in the native chrome. It is being looked at separately, for extensions. The other way is a window of our own that works in the runtime we have.
+
+A video's frames cannot be shared between two browsers. A second browser would load the video again, lose its place and play it twice.
+
+## Decision
+
+tandem floats the tab's own page view in a small `NSPanel`, and the page lifts its video over the whole view.
+
+- The media watcher's main frame part, `crate::pip` in the engine, replaces `HTMLVideoElement.prototype.requestPictureInPicture`, `document.exitPictureInPicture` and `document.pictureInPictureElement`, and fires `enterpictureinpicture` and `leavepictureinpicture` with a stand-in `PictureInPictureWindow`. It reports requests and the video it would float as marked console messages, as the audio watcher does.
+- To float, the chrome moves the page view into the panel and the script puts the video in the top layer, as a manual popover, with inline styles that cover the viewport. The top layer escapes every ancestor's transform and stacking. Inline styles get past a page's Content Security Policy, which can block a style sheet.
+- Leaving a tab whose largest video plays with sound floats it, unless the human turned that off in Settings > Tabs. Returning to the tab, the panel's back button, its close button and the page itself end it. Closing pauses the video.
+- The rules live in `tandem_ui_mac::model::pip`, the panel in `mac::controller::pip`.
+
+## Consequences
+
+- `requestPictureInPicture()` works in the main frame of any page, YouTube's button included, and the video keeps its sound, place and controls.
+- The page reflows to the panel's size while it floats, and back after. A page that rebuilds its player on resize could lose its place. YouTube does not.
+- A video inside an iframe, such as an embedded player, is not covered. Its request still rejects with `NotSupportedError`.
+- Only one video floats per window. A second window's video replaces nothing in the first.
+- The page sees its own `requestPictureInPicture` replaced. A page that checks for the native function by its source would notice.
+- If tandem moves to the Chrome runtime style, Chromium's own window manager can take over the standard API and this script part goes. The automatic float on leaving a tab, its setting and the rules in `model::pip` stay, and would call Chromium's auto picture in picture instead of moving the view.

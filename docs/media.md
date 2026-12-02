@@ -28,11 +28,19 @@ A tab that plays sound, or is muted, shows a speaker on its sidebar row. Click i
 
 ## Picture-in-picture
 
-`document.pictureInPictureEnabled` is true, but tandem runs CEF in the Alloy runtime style. Alloy does not implement Chromium's `WebContentsDelegate::EnterPictureInPicture`, so `requestPictureInPicture()` is expected to reject with `NotSupportedError`. The Chrome runtime style has a picture-in-picture window manager, but switching styles changes how tabs are hosted in the native chrome.
+A video plays in a small floating window, with its sound, over every app and on every Space. See [ADR 0043](adr/0043-picture-in-picture-in-our-own-window.md).
 
-Not confirmed in the running app yet. The test machine's screen was locked, which froze page scripts.
+tandem runs CEF in the Alloy runtime style, which does not implement Chromium's picture-in-picture window. So tandem moves the tab's own page view into a floating `NSPanel`, and the page lifts its video over the whole view. Nothing loads twice, and the video keeps its place.
 
-To support it we would either switch tabs to the Chrome runtime style, or build our own floating `NSPanel` that hosts the video. Both are their own change.
+- **A page's own button.** The media watcher replaces `requestPictureInPicture()`, `document.exitPictureInPicture()` and `document.pictureInPictureElement` in each main frame, and fires `enterpictureinpicture` and `leavepictureinpicture`. YouTube's picture-in-picture button works. As in Chrome, a request needs a click or key press, and a video with `disablePictureInPicture` is refused. While the video floats, its page sheet says "Playing in picture in picture".
+- **The context menu.** Right click a video, in a page's main frame, and choose Picture in picture. On YouTube, right click twice to get past its own menu.
+- **Automatic.** Leaving a tab whose largest video plays with sound floats it, as Arc and Zen do. A muted video, one under 160 by 90 points, an agent's tab, a tab in a split and a page in fullscreen do not float. Turn it off in Settings > Tabs, "Picture in picture when you leave a tab" (`tabs.auto_picture_in_picture`).
+- **The window.** It opens in the bottom right of the screen, 400 points along its long side, at the video's shape, and keeps that shape as you resize it. Drag it anywhere. With the pointer over it, three buttons show: close at the top left, back to tab at the top right, and play or pause in the middle.
+- **Ending it.** Returning to the tab, or the back button, puts the video back in its page, still playing. Close puts it back paused. A page that leaves, navigates or loses its video closes the window too. So do closing, unloading or moving the tab, and closing its browser window. A second video replaces the first, paused.
+
+Gaps: a video inside an iframe, such as an embedded player, still rejects with `NotSupportedError`. The page reflows to the window's size while it floats. One video floats per browser window.
+
+The script is `crates/tandem-engine-cef/src/pip.rs`. The rules are `tandem_ui_mac::model::pip`, and the window is `mac::controller::pip`. If tandem moves to CEF's Chrome runtime style, Chromium's own window can take over the standard API. The automatic float, its setting and the rules would stay.
 
 ## Media keys and Now Playing
 

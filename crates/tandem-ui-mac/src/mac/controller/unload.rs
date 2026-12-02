@@ -27,7 +27,7 @@ impl State {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         let mut unloaded = 0;
         for tab in due {
-            if Some(tab) == mounted || self.is_split_mate(tab) {
+            if Some(tab) == mounted || self.is_split_mate(tab) || self.pip_tab() == Some(tab) {
                 continue;
             }
             self.tab_views.release(tab);

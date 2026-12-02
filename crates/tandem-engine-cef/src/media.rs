@@ -81,8 +81,10 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
   document.querySelectorAll('audio, video').forEach(watch);
   window.__tandemMedia = report;
   report();
+{pip}
 }})();",
         drm = crate::drm::WATCHER_PART,
+        pip = crate::pip::WATCHER_PART,
     ))
 }
 

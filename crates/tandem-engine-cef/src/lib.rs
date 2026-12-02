@@ -11,7 +11,8 @@
 //! - `agent` (macOS) drives an agent's tab as a [`tandem_engine::Page`], through the
 //!   browser and its in-process DevTools (`embed::devtools`),
 //! - `popup` (macOS) gives script popups, such as OAuth sign-in, their own window,
-//! - `media` watches whether a visible page plays sound,
+//! - `media` watches whether a visible page plays sound, and [`pip`] shows its video
+//!   in a floating window,
 //! - `embed::download` (macOS) saves downloads to `~/Downloads`, named by [`download`],
 //! - `tools` (macOS) zooms, prints and opens DevTools, and `context_menu` shows the
 //!   right click menu as a native `NSMenu`,
@@ -51,6 +52,7 @@ pub(crate) mod menu_items;
 mod notify;
 #[cfg(feature = "cef")]
 pub mod passkeys;
+pub mod pip;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
