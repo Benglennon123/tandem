@@ -13,7 +13,7 @@ use tandem_core::TabId;
 use tandem_recipes::{Mode, Param, Recipe, RecipeStore, RecipesError, VERSION, lint, site};
 
 use super::run::{Globals, run};
-use super::tool::render;
+use super::tool::{render, site_rule_fields};
 use crate::TandemServer;
 use crate::server::json_result;
 
@@ -279,7 +279,7 @@ impl TandemServer {
         if let Err(error) = store.record_run(&recipe.site, &recipe.name, stop.clone()) {
             tracing::warn!(%error, "could not count the recipe run");
         }
-        let mut extra = Map::new();
+        let mut extra = site_rule_fields(self.broker(), agent);
         extra.insert("recipe".into(), json!(recipe.name));
         extra.insert("calls".into(), json!(calls));
         if let Some(stop) = stop {

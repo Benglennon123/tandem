@@ -8,7 +8,7 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, `panel` and
+//! window, `shortcuts` and `site-rules`, Settings panes with sample data, `panel` and
 //! `panel-float`, web panels with one open beside or over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
@@ -23,6 +23,9 @@ mod panel_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/replay_demo.rs"]
 mod replay_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/settings_demo.rs"]
+mod settings_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/site_demo.rs"]
 mod site_demo;
@@ -147,7 +150,10 @@ fn main() -> anyhow::Result<()> {
             chrome.perform(Command::ToggleCompact);
             chrome.perform(Command::ShowClosedTabs);
         }
-        Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts") => {}
+        Some(
+            "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
+            | "site-rules",
+        ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
         }
@@ -174,10 +180,13 @@ fn main() -> anyhow::Result<()> {
         })
         .flatten();
 
-    let settings = if demo.as_deref() == Some("shortcuts") {
-        Some(shortcuts_demo(mtm, &chrome)?)
-    } else {
-        None
+    let settings = match demo.as_deref() {
+        Some("shortcuts") => Some((settings_demo::shortcuts(mtm, &chrome)?, None)),
+        Some("site-rules") => {
+            let (ui, profile) = settings_demo::site_rules(mtm, &chrome)?;
+            Some((ui, Some(profile)))
+        }
+        _ => None,
     };
 
     let notice = match demo.as_deref() {
@@ -247,36 +256,6 @@ fn main() -> anyhow::Result<()> {
             takes_focus: false,
         };
         Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
-    }
-
-    // Settings on the shortcuts pane, on a settings file of its own with keys
-    // moved: Duplicate Tab took ⌘D from Pin, Rename Space has ⌃⇧R, Print has ⌥⌘P.
-    fn shortcuts_demo(
-        mtm: MainThreadMarker,
-        chrome: &BrowserChrome,
-    ) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
-        use tandem_ui_mac::mac::{SettingsUi, apply_shortcuts};
-        use tandem_ui_mac::model::settings_page::SettingsPane;
-
-        let dir = std::env::temp_dir().join("tandem-shortcuts-demo");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
-        let mut store = tandem_settings::SettingsStore::open(&dir);
-        store
-            .update(|s| {
-                let o = &mut s.shortcuts.overrides;
-                o.insert("duplicate_tab".into(), Some("cmd+d".into()));
-                o.insert("toggle_pin".into(), None);
-                o.insert("rename_space".into(), Some("ctrl+shift+r".into()));
-                o.insert("print".into(), Some("cmd+option+p".into()));
-            })
-            .context("could not write the demo settings")?;
-        apply_shortcuts(mtm, &store.get().shortcuts);
-        let ui = SettingsUi::new(mtm, store, dir.clone(), dir, move |s| {
-            apply_shortcuts(mtm, &s.shortcuts);
-        });
-        ui.show_pane(chrome.cover_host(), SettingsPane::Shortcuts);
-        Ok(ui)
     }
 
     // Runs the main run loop for a while, so queued work and animations finish.

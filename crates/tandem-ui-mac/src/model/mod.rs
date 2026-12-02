@@ -44,6 +44,7 @@ pub mod shortcuts_page;
 pub mod side_page;
 pub mod sidebar;
 pub mod site_icons;
+pub mod site_rules;
 pub mod space;
 pub mod space_menu;
 pub mod split;

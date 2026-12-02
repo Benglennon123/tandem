@@ -296,6 +296,10 @@ pub struct ActionResult {
     /// A JavaScript dialog left open, waiting for `handle_dialog`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialog: Option<OpenDialog>,
+    /// Rules for the site the tab reached, the first time this agent
+    /// reaches it. See ADR 0050.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_rules: Option<String>,
 }
 
 impl ActionResult {
@@ -310,6 +314,7 @@ impl ActionResult {
             snapshot: None,
             note: None,
             dialog: None,
+            site_rules: None,
         }
     }
 }

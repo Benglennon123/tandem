@@ -144,6 +144,20 @@ pub enum Step {
     },
     /// Ran a script in the page. Says what the broker saw it do. See ADR 0041.
     Ran(ScriptDid),
+    /// Saved a rule for the site, which every agent there is told. See ADR 0050.
+    AddedRule {
+        /// The site, such as `bank.example`.
+        site: String,
+        /// The rule.
+        text: String,
+    },
+    /// Removed a rule it added earlier in the session.
+    RemovedRule {
+        /// The site, such as `bank.example`.
+        site: String,
+        /// The rule.
+        text: String,
+    },
 }
 
 /// What a script did in the page and what it read, as the broker watched it.
