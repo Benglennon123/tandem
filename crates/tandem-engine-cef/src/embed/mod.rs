@@ -71,6 +71,8 @@ pub enum PageEvent {
     Glance(String),
     /// The human asked to search the web for this text, from the context menu.
     Search(String),
+    /// The human asked for this page's tailors, from the context menu. See ADR 0052.
+    TailorsMenu,
     /// A download from this page started, moved on or ended.
     Download(crate::download::DownloadReport),
     /// The page entered or left HTML fullscreen, as a video's fullscreen button does.
@@ -248,6 +250,8 @@ impl EmbeddedBrowser {
         );
         // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
         let mut extra = crate::passkeys::extra_info();
+        // Every page carries the tailor set from the start. See `tailors`.
+        crate::tailors::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.
         let settings = BrowserSettings {
             background_color: background,

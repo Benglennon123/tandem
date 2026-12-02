@@ -25,8 +25,11 @@ mod search;
 mod shortcuts;
 mod stage;
 mod tabs;
+mod tailors;
 mod updates;
 mod welcome;
+
+pub use self::tailors::set_tailor_store;
 
 use std::cell::RefCell;
 
@@ -361,11 +364,22 @@ impl SettingsUi {
         tracing::info!("settings shown");
     }
 
-    /// Shows settings on `pane`, as [`SettingsUi::show`] does.
+    /// Shows settings on `pane`, as [`Self::show`] does, or turns an open page to it.
     pub fn show_pane(&self, host: CoverHost, pane: SettingsPane) {
-        self.close_pages();
+        if let Some(page) = self.page.borrow().as_ref().filter(|p| p.covers(&host)) {
+            page.go_to(pane);
+            return;
+        }
         self.pane.set(pane);
         self.show(host);
+    }
+
+    /// Reads the pane showing again, if settings are open, after a change made
+    /// elsewhere, such as a tailor approved on its page.
+    pub fn refresh(&self) {
+        if let Some(page) = self.page.borrow().as_ref() {
+            page.refresh();
+        }
     }
 
     /// Sets how an import reaches the window in use: its bookmark folders become

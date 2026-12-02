@@ -131,6 +131,13 @@ impl Page for ChromeAgentPage {
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {
         self.page.frame().await
     }
+
+    async fn preview_tailor(
+        &mut self,
+        tailor: Option<tandem_core::ActiveTailor>,
+    ) -> Result<Vec<String>, EngineError> {
+        self.page.preview_tailor(tailor).await
+    }
 }
 
 impl Drop for ChromeAgentPage {

@@ -121,6 +121,24 @@ impl LiveBrowser {
         self.browser.reload();
     }
 
+    /// Reloads the page without tailors. The next page it loads has them again.
+    pub fn reload_without_tailors(&self) {
+        crate::tailors::reload_without(&self.browser);
+    }
+
+    /// Shows a tailor's CSS on this page while the human reviews it, or takes it off
+    /// with `None`. Its JS never runs before approval. See ADR 0046.
+    pub fn preview_tailor_css(&self, css: Option<&str>) {
+        crate::tailors::preview_css(&self.browser, css);
+    }
+
+    /// The URL of the page showing now.
+    #[must_use]
+    pub fn url(&self) -> Option<String> {
+        let url = CefString::from(&self.browser.main_frame()?.url()).to_string();
+        (!url.is_empty()).then_some(url)
+    }
+
     /// Ends the renderer of a page that stopped responding. The page then reports
     /// [`PageEvent::Crashed`] as killed, and loads again like any ended page.
     /// Returns false when Chromium has not called the page hung yet, so it cannot be

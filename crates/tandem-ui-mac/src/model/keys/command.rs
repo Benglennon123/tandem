@@ -76,6 +76,10 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
+    /// Show the tailors on the active page, with their switches. See ADR 0052.
+    TailorsMenu,
+    /// Reload the page without tailors.
+    ReloadWithoutTailors,
     /// Add the extension on the active Chrome Web Store page to tandem. It loads
     /// after a restart. See ADR 0047.
     AddExtension,
@@ -126,6 +130,8 @@ impl Command {
                 | Self::SavePdf
                 | Self::DevTools
                 | Self::DevConsole
+                | Self::TailorsMenu
+                | Self::ReloadWithoutTailors
                 | Self::AddExtension
         )
     }
@@ -163,6 +169,8 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
+            Self::TailorsMenu => 60,
+            Self::ReloadWithoutTailors => 61,
             Self::AddExtension => 47,
             Self::ShowHistory => 20,
             Self::ShowClosedTabs => 34,
@@ -220,6 +228,8 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
+            60 => Self::TailorsMenu,
+            61 => Self::ReloadWithoutTailors,
             47 => Self::AddExtension,
             20 => Self::ShowHistory,
             34 => Self::ShowClosedTabs,
@@ -291,6 +301,8 @@ mod tests {
             Command::SavePdf,
             Command::DevTools,
             Command::DevConsole,
+            Command::TailorsMenu,
+            Command::ReloadWithoutTailors,
             Command::ShowHistory,
             Command::ShowClosedTabs,
             Command::ClearBrowsingData,
@@ -348,6 +360,8 @@ mod tests {
                 | Command::SavePdf
                 | Command::DevTools
                 | Command::DevConsole
+                | Command::TailorsMenu
+                | Command::ReloadWithoutTailors
                 | Command::AddExtension
                 | Command::ShowHistory
                 | Command::ShowClosedTabs
@@ -372,7 +386,9 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 9] = [
+    const NO_SHORTCUT: [Command; 11] = [
+        Command::TailorsMenu,
+        Command::ReloadWithoutTailors,
         Command::ToggleEssential,
         Command::AddExtension,
         Command::AddPanel,
@@ -466,6 +482,8 @@ mod tests {
                 Command::SavePdf,
                 Command::DevTools,
                 Command::DevConsole,
+                Command::TailorsMenu,
+                Command::ReloadWithoutTailors,
                 Command::AddExtension,
             ]
         );

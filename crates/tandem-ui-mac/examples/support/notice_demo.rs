@@ -27,6 +27,7 @@ pub(crate) fn show(
         notice("open.spotify.com")
     };
     let spec = PromptSpec {
+        code: None,
         agent: None,
         title: copy.title,
         message: copy.message,

@@ -109,6 +109,13 @@ pub enum Event {
         /// The section that changed.
         section: &'static str,
     },
+    /// The human approved a tailor. Never its site, name or code. See ADR 0052.
+    TailorSaved {
+        /// `you` or `agent`: who wrote its code.
+        made_by: &'static str,
+        /// Whether it has JavaScript.
+        has_js: bool,
+    },
     /// An import from another browser finished. `browser` is its name.
     ImportFinished {
         /// The browser, such as `safari`.
@@ -143,6 +150,7 @@ impl Event {
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
+            Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
             Self::ErrorLogged { .. } => "error_logged",
         }
@@ -206,6 +214,9 @@ impl Event {
             Self::PageCrashed { status } => json!({ "status": status }),
             Self::PageUnresponsive => json!({}),
             Self::SettingChanged { section } => json!({ "section": section }),
+            Self::TailorSaved { made_by, has_js } => {
+                json!({ "made_by": made_by, "has_js": has_js })
+            }
             Self::ImportFinished { browser } => json!({ "browser": browser }),
             Self::ErrorLogged { target, at } => json!({ "target": target, "at": at }),
         };

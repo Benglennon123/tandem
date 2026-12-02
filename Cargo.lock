@@ -3040,6 +3040,7 @@ dependencies = [
  "tandem-recipes",
  "tandem-session",
  "tandem-site-rules",
+ "tandem-tailors",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3180,6 +3181,7 @@ dependencies = [
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
+ "tandem-tailors",
  "tandem-telemetry",
  "tandem-workspace-hack",
  "tempfile",
@@ -3198,6 +3200,7 @@ dependencies = [
  "serde_json",
  "tandem-core",
  "tandem-recipes",
+ "tandem-tailors",
  "tandem-workspace-hack",
  "tempfile",
  "tokio",
@@ -3320,6 +3323,7 @@ dependencies = [
  "tandem-session",
  "tandem-settings",
  "tandem-site-rules",
+ "tandem-tailors",
  "tandem-telemetry",
  "tandem-ui-mac",
  "tandem-workspace-hack",
@@ -3341,6 +3345,20 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "tandem-tailors"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -3384,6 +3402,7 @@ dependencies = [
  "tandem-import",
  "tandem-settings",
  "tandem-site-rules",
+ "tandem-tailors",
  "tandem-telemetry",
  "tandem-workspace-hack",
  "tempfile",

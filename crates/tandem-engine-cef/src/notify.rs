@@ -81,10 +81,12 @@ wrap_render_process_handler! {
             extra_info: Option<&mut DictionaryValue>,
         ) {
             crate::passkeys::renderer::on_browser_created(browser.as_deref(), extra_info.as_deref());
+            crate::tailors::renderer::on_browser_created(extra_info.as_deref());
         }
 
         fn on_browser_destroyed(&self, browser: Option<&mut Browser>) {
             crate::passkeys::renderer::on_browser_destroyed(browser.as_deref());
+            crate::tailors::renderer::on_browser_destroyed(browser.as_deref());
         }
 
         fn on_context_released(
@@ -98,24 +100,34 @@ wrap_render_process_handler! {
 
         fn on_process_message_received(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             _source_process: ProcessId,
             message: Option<&mut ProcessMessage>,
         ) -> ::std::os::raw::c_int {
             let message = message.as_deref();
             let handled = crate::renderer_ping::on_process_message(frame.as_deref(), message)
-                || crate::passkeys::renderer::on_process_message(message);
+                || crate::passkeys::renderer::on_process_message(message)
+                || crate::tailors::renderer::on_process_message(
+                    browser.as_deref(),
+                    frame.as_deref(),
+                    message,
+                );
             i32::from(handled)
         }
 
         fn on_context_created(
             &self,
             browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             context: Option<&mut V8Context>,
         ) {
             crate::passkeys::renderer::on_context_created(browser.as_deref(), context.as_deref());
+            crate::tailors::renderer::on_context_created(
+                browser.as_deref(),
+                frame.as_deref(),
+                context.as_deref(),
+            );
             let Some(context) = context else {
                 return;
             };

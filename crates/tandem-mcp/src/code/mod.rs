@@ -23,12 +23,17 @@ mod progress;
 pub(crate) mod recipes;
 #[cfg(feature = "code-mode")]
 pub(crate) mod run;
+pub mod tailors;
 pub mod target;
 #[cfg(feature = "code-mode")]
 pub(crate) mod tool;
 
 /// TypeScript declarations of the `tandem` object, as the agent sees them.
 pub const DECLARATIONS: &str = include_str!("api.d.ts");
+
+/// TypeScript declarations of the tailor methods, shown only while tailors are on. They
+/// go in the `code` argument's description, since the tool's own is full. See ADR 0046.
+pub const TAILOR_DECLARATIONS: &str = include_str!("tailors.d.ts");
 
 /// The JavaScript that installs the `tandem` object in the sandbox.
 pub const BINDINGS: &str = include_str!("api.js");

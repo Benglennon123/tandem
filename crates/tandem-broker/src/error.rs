@@ -92,6 +92,12 @@ pub enum BrokerError {
     /// An upload named a file outside the allowed folders, or no file.
     #[error(transparent)]
     Upload(#[from] crate::UploadRefused),
+    /// Tailors are not on in this tandem.
+    #[error("tailors are off in this tandem. The human turns them on")]
+    TailorsOff,
+    /// A tailor was refused, such as one with no site or no code.
+    #[error("{0}")]
+    Tailor(String),
     /// The download could not be read from disk.
     #[error("download {id} could not be read: {source}")]
     DownloadIo {
@@ -104,7 +110,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 25] = [
+    pub const CODES: [&'static str; 27] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -130,6 +136,8 @@ impl BrokerError {
         "needs_approval",
         "scripts_refused",
         "site_rule",
+        "tailors_off",
+        "tailor_refused",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -162,6 +170,8 @@ impl BrokerError {
             Self::NeedsApproval { .. } => "needs_approval",
             Self::ScriptsRefused { .. } => "scripts_refused",
             Self::SiteRule(_) => "site_rule",
+            Self::TailorsOff => "tailors_off",
+            Self::Tailor(_) => "tailor_refused",
         }
     }
 }
@@ -206,6 +216,8 @@ mod tests {
                 site: "mail.example".into(),
             },
             BrokerError::SiteRule("too long".into()),
+            BrokerError::TailorsOff,
+            BrokerError::Tailor("no".into()),
         ];
         for e in &errors {
             assert!(BrokerError::CODES.contains(&e.code()), "{e}");

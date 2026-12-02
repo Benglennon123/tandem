@@ -158,6 +158,13 @@ pub enum Step {
         /// The rule.
         text: String,
     },
+    /// Tried a tailor on its own tab. See ADR 0052.
+    TriedTailor,
+    /// Handed a tailor to the human for review.
+    ProposedTailor {
+        /// The tailor's name.
+        name: String,
+    },
 }
 
 /// What a script did in the page and what it read, as the broker watched it.

@@ -83,6 +83,7 @@ fn show(tab: TabId, ask: &Ask) {
     };
     let copy = approval::copy(ask);
     let spec = PromptSpec {
+        code: None,
         agent: reporter.agent_name(tab),
         title: copy.title,
         message: copy.message,
