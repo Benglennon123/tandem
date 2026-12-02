@@ -5,7 +5,7 @@
 
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
-use super::super::keys::{Command, DELETE_KEY, ESCAPE_KEY, Modifiers, TAB_KEY, shortcuts};
+use super::super::keys::{Command, active};
 use super::super::split::SplitCommand;
 use super::{CommandAction, CommandItem};
 
@@ -190,26 +190,7 @@ pub fn shortcut_label(command: Command) -> Option<String> {
     if command == Command::OpenSettings {
         return Some("⌘,".to_owned());
     }
-    let s = shortcuts().into_iter().find(|s| s.command == command)?;
-    let Modifiers {
-        command: cmd,
-        shift,
-        control,
-        option,
-    } = s.modifiers;
-    let mut out = String::new();
-    for (held, glyph) in [(control, '⌃'), (option, '⌥'), (shift, '⇧'), (cmd, '⌘')] {
-        if held {
-            out.push(glyph);
-        }
-    }
-    match s.key.as_str() {
-        TAB_KEY => out.push('⇥'),
-        ESCAPE_KEY => out.push('⎋'),
-        DELETE_KEY => out.push('⌫'),
-        key => out.push_str(&key.to_uppercase()),
-    }
-    Some(out)
+    active().binding(command).map(|b| b.label())
 }
 
 /// A button tooltip that names its shortcut, such as "Copy URL  ⇧⌘C".
