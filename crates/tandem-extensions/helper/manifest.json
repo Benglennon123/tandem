@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "tandem",
+  "description": "Turns on the extensions you added to tandem.",
+  "version": "1.0",
+  "permissions": ["management"],
+  "background": { "service_worker": "sw.js" }
+}

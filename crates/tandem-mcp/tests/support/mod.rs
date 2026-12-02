@@ -130,4 +130,8 @@ impl Page for ScriptedPage {
     async fn evaluate(&mut self, script: Evaluate) -> Result<serde_json::Value, EngineError> {
         Ok(serde_json::json!({ "ran": script.expression() }))
     }
+
+    async fn clear_secrets(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
 }

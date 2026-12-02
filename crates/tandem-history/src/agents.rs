@@ -1,4 +1,4 @@
-//! Agent history: what each agent did, kept for the agents page. See ADR 0046.
+//! Agent history: what each agent did, kept for the agents page. See ADR 0050.
 //!
 //! A task is one agent connection. Its lines are the trail's lines, worded and with
 //! secrets already left out by the broker, so nothing here is more than the human

@@ -240,7 +240,7 @@ impl Walk<'_> {
             .value
             .as_ref()
             .map(AxValue::text)
-            .filter(|v| !v.is_empty() && *v != name);
+            .filter(|v| !v.is_empty() && *v != name && !masked(v));
         let url = match node.prop("url") {
             Some(Value::String(u)) if role == "link" && !u.is_empty() => Some(u.clone()),
             _ => None,
@@ -377,6 +377,12 @@ fn push_merging_text(out: &mut Vec<Item>, item: Item) {
 }
 
 /// The states worth showing, such as `checked` or `level=2`.
+/// A password field's value, which Chromium reports as one bullet per character. Not
+/// passed on, so a snapshot never says even how long a password is. See ADR 0050.
+fn masked(value: &str) -> bool {
+    value.chars().all(|c| matches!(c, '\u{2022}' | '\u{25CF}'))
+}
+
 fn states(node: &AxNode, role: &str) -> Vec<String> {
     let mut out = Vec::new();
     // A combobox you type in, unlike a select.

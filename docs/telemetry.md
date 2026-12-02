@@ -39,7 +39,7 @@ Sent while "Share anonymous usage" is on.
 | `app_launched` | `launch_ms`, `cef_ms`, `window_ms`, `first_page_ms`, `first_page_failed`, `mcp_ms`, `restore_ms`, `tabs`, `spaces`, `slow` | The launch finished. Each `_ms` is from process start, as in [performance](performance.md#launch). `first_page_ms` is left out with no tab open, `mcp_ms` when the MCP server failed, and `restore_ms` on a fresh profile. `tabs` and `spaces` are how many were restored. |
 | `app_quit` | `minutes` | tandem quit. Minutes since launch. |
 | `command_used` | `command`, such as `new_tab` or `split_toggle` | A shortcut, menu item or command bar command ran. Names are in `model/keys/command_name.rs`. |
-| `command_bar_picked` | `outcome`: `switch_tab`, `open_tab`, `navigate` or `run` | You picked a result in the command bar. Not what you typed or where it went. |
+| `command_bar_picked` | `outcome`: `switch_tab`, `open_tab`, `navigate`, `run` or `reopen` | You picked a result in the command bar. Not what you typed or where it went. |
 | `agent_connected` | `client`, such as `claude-code`, and `agent_session` | An agent connected over MCP. The name its MCP client gives. |
 | `agent_tool_called` | `tool`, such as `execute` or `screenshot`, `ok`, `error`, `duration_ms`, `agent_session` and `call` | An agent called a tool. Not its arguments or its answer. See [agent sessions](#agent-sessions). |
 | `control_changed` | `to`: `human` or `agent`, and on a takeover `last_tool` and `last_tool_ago_ms` | You took over a tab or handed it back. On a takeover, the name of the agent's last tool call on that tab and the milliseconds since it began. Left out if the agent made none. |

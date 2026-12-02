@@ -16,7 +16,9 @@ description = "Pins one feature set for every dependency, managed by cargo hakar
 ### BEGIN HAKARI SECTION
 [dependencies]
 base64 = { version = "0.23" }
+bitflags = { version = "2", default-features = false, features = ["serde"] }
 crc32fast = { version = "1" }
+either = { version = "1", features = ["use_std"] }
 form_urlencoded = { version = "1" }
 futures-channel = { version = "0.3", default-features = false, features = ["sink", "std"] }
 futures-core = { version = "0.3" }
@@ -28,6 +30,7 @@ http = { version = "1" }
 httparse = { version = "1" }
 icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
 icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
+idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 libc = { version = "0.2" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
@@ -38,8 +41,10 @@ num-traits = { version = "0.2" }
 once_cell = { version = "1" }
 percent-encoding = { version = "2" }
 potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
+regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
+rustc-hash = { version = "2" }
 schemars = { version = "1", features = ["chrono04", "url2", "uuid1"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
@@ -62,7 +67,9 @@ zerovec = { version = "0.11", default-features = false, features = ["alloc", "de
 
 [build-dependencies]
 base64 = { version = "0.23" }
+bitflags = { version = "2", default-features = false, features = ["serde"] }
 crc32fast = { version = "1" }
+either = { version = "1", features = ["use_std"] }
 form_urlencoded = { version = "1" }
 futures-channel = { version = "0.3", default-features = false, features = ["sink", "std"] }
 futures-core = { version = "0.3" }
@@ -74,6 +81,7 @@ http = { version = "1" }
 httparse = { version = "1" }
 icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
 icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
+idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 libc = { version = "0.2" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
@@ -88,6 +96,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
+rustc-hash = { version = "2" }
 schemars = { version = "1", features = ["chrono04", "url2", "uuid1"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }

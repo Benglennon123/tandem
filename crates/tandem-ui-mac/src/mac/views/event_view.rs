@@ -35,10 +35,18 @@ pub(crate) enum Source {
     Replay,
     /// The downloads shelf at the bottom of the sidebar.
     Downloads,
+    /// The Closed panel over the sidebar's tab list.
+    Closed,
     /// The scrim behind a Glance, which dismisses it.
     Glance,
     /// The floating picture in picture window, over its video.
     Pip,
+    /// A web panel's header.
+    Panel,
+    /// The strip on a web panel's inner edge that drags its width.
+    PanelGrip,
+    /// The bar of web panel icons.
+    PanelBar,
 }
 
 /// Kind of pointer event.

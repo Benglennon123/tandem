@@ -379,6 +379,12 @@ impl SettingsUi {
         self.cx.prefs.get()
     }
 
+    /// Changes the settings from outside the settings page, such as a web panel
+    /// the human added. Saves them and tells the app, as a change on the page does.
+    pub fn update(&self, f: impl FnOnce(&mut Settings)) {
+        self.cx.prefs.update(f);
+    }
+
     /// True when the first-run welcome should open at launch: it was never shown,
     /// or tandem quit while it was open.
     #[must_use]

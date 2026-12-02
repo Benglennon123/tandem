@@ -137,6 +137,12 @@ impl BrowserChrome {
         self.controller.perform(command);
     }
 
+    /// Shows a short calm confirmation at the top of the page, such as
+    /// "Restart to apply". It fades on its own.
+    pub fn show_notice(&self, message: &str) {
+        self.controller.with_state(|s| s.show_notice(message));
+    }
+
     /// Quits the app when the window closes. Off by default.
     pub fn set_quit_on_close(&self, quit: bool) {
         self.controller.with_state(|s| s.set_quit_on_close(quit));
@@ -198,6 +204,19 @@ impl BrowserChrome {
     /// floats when you leave its tab.
     pub fn set_auto_pip(&self, on: bool) {
         self.controller.with_state(|s| s.set_auto_pip(on));
+    }
+
+    /// Sets the web panels: their pages, widths and how they sit. The same in
+    /// every normal window. Private windows have none.
+    pub fn set_web_panels(&self, panels: tandem_settings::PanelSettings) {
+        self.controller.with_state(|s| s.set_web_panels(panels));
+        self.controller.flush_requests();
+    }
+
+    /// The web panels as this window holds them.
+    #[must_use]
+    pub fn web_panels(&self) -> Option<tandem_settings::PanelSettings> {
+        self.controller.with_state(|s| s.web_panels())
     }
 
     /// Shows a download's progress in the downloads shelf. `tab` is the tab that

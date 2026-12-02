@@ -47,6 +47,7 @@ mod page_prompts;
 mod pages;
 mod recipes;
 mod screenshot;
+mod secrets;
 mod tab;
 mod taken;
 #[cfg(test)]
@@ -264,8 +265,7 @@ impl Broker {
                 ..trail::Look::default()
             },
         );
-        let page = self.page(tab)?;
-        let mut page = page.lock().await;
+        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
         let snapshot = page.snapshot(options).await?;
         self.trail_read(tab, step, Some(&snapshot));
         Ok(snapshot)
@@ -322,7 +322,7 @@ impl Broker {
             Action::PressKey { target, .. } => target.clone(),
             _ => None,
         };
-        let mut page = self.page(tab)?.lock_owned().await;
+        let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
         let mut closed = false;
         let mut result = match page.act(action).await {
             // A popup closes itself once it is done, as on a sign-in's "Allow".
@@ -575,7 +575,8 @@ mod tests {
 
         b.hand_back(tab).unwrap();
         b.act(agent, tab, click("e1")).await.unwrap();
-        assert_eq!(page_calls(&calls), ["click e1"]);
+        // The human had the tab, so its password fields are cleared first. ADR 0050.
+        assert_eq!(page_calls(&calls), ["clear_secrets", "click e1"]);
     }
 
     #[tokio::test]

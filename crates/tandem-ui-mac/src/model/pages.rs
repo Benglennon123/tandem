@@ -3,8 +3,8 @@
 //! A tab's page view is made the first time it shows and kept while the tab
 //! lives. It is let go when the tab closes, unloads, moves to another window or
 //! its window closes. A page view that outlives its tab keeps its Chromium
-//! browser alive, so [`PageViews`] owns every one a window holds, the Glance's
-//! and its quick windows' included, and counts them in one process wide
+//! browser alive, so [`PageViews`] owns every one a window holds, the Glance's,
+//! its quick windows' and its web panels' included, and counts them in one process wide
 //! [`live_page_views`].
 //!
 //! The AppKit layer stores `Retained<NSView>` here. Tests store plain values.
@@ -32,6 +32,8 @@ pub struct PageViews<V> {
     glance: Option<(TabId, V)>,
     /// Quick windows' pages, which belong to no sidebar tab either.
     quick: HashMap<TabId, V>,
+    /// Web panel pages. See [`crate::model::web_panel`].
+    panels: HashMap<TabId, V>,
 }
 
 impl<V> Default for PageViews<V> {
@@ -40,6 +42,7 @@ impl<V> Default for PageViews<V> {
             views: HashMap::new(),
             glance: None,
             quick: HashMap::new(),
+            panels: HashMap::new(),
         }
     }
 }
@@ -48,7 +51,7 @@ impl<V> PageViews<V> {
     /// Page views held, the Glance's and quick windows' included.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.views.len() + usize::from(self.glance.is_some()) + self.quick.len()
+        self.views.len() + usize::from(self.glance.is_some()) + self.quick.len() + self.panels.len()
     }
 
     /// True when the window holds no page view at all.
@@ -154,6 +157,31 @@ impl<V> PageViews<V> {
         view
     }
 
+    /// The web panel page for `tab`, made with `make` the first time.
+    pub fn panel_view(&mut self, tab: TabId, make: impl FnOnce() -> V) -> V
+    where
+        V: Clone,
+    {
+        let before = self.len();
+        let view = self.panels.entry(tab).or_insert_with(make).clone();
+        self.counted(before);
+        view
+    }
+
+    /// The web panel page for `tab`, if one was made.
+    #[must_use]
+    pub fn panel(&self, tab: TabId) -> Option<&V> {
+        self.panels.get(&tab)
+    }
+
+    /// Lets go of a web panel's page.
+    pub fn release_panel(&mut self, tab: TabId) -> Option<V> {
+        let before = self.len();
+        let view = self.panels.remove(&tab);
+        self.counted(before);
+        view
+    }
+
     /// The quick window for `tab` moved into a space. Its page view moves over
     /// and is returned for the caller to take out of the quick window.
     pub fn promote_quick(&mut self, tab: TabId) -> Option<V>
@@ -172,6 +200,7 @@ impl<V> PageViews<V> {
         let mut all: Vec<(TabId, V)> = self.views.drain().collect();
         all.extend(self.glance.take());
         all.extend(self.quick.drain());
+        all.extend(self.panels.drain());
         self.counted(before);
         all
     }
@@ -181,7 +210,10 @@ impl<V> PageViews<V> {
     #[must_use]
     pub fn strays(&self, browser: &Browser, outside: &[TabId]) -> Vec<TabId> {
         let views = self.views.keys().copied();
-        let held = views.chain(self.glance()).chain(self.quick.keys().copied());
+        let held = views
+            .chain(self.glance())
+            .chain(self.quick.keys().copied())
+            .chain(self.panels.keys().copied());
         held.filter(|t| browser.tab(*t).is_none() && !outside.contains(t))
             .collect()
     }
@@ -506,6 +538,37 @@ mod tests {
         assert_eq!(w.pages.check(&w.browser, &[]), vec![b]);
         w.pages.release_quick(b);
         assert_eq!(w.alive(), 1);
+    }
+
+    #[test]
+    fn web_panel_pages_count_and_close_back_to_empty() {
+        let mut w = Window::new();
+        w.open(1);
+        let mut panels = crate::model::web_panel::WebPanels::default();
+        let mut settings = tandem_settings::PanelSettings::default();
+        settings.add("https://chat.test/", "Chat");
+        panels.set_settings(settings);
+        let tab = panels.page_for(1).map(|(t, _)| t.id).expect("page");
+        let made = &mut w.made;
+        let view = w.pages.panel_view(tab, || {
+            let view = Rc::new(tab);
+            made.push(Rc::downgrade(&view));
+            view
+        });
+        drop(view);
+        // Asked again, the same view: a panel's page is made once.
+        let again = w.pages.panel_view(tab, || unreachable!("made twice"));
+        drop(again);
+        assert_eq!(w.pages.len(), 2);
+        let outside: Vec<TabId> = panels.tabs().collect();
+        assert!(w.pages.check(&w.browser, &outside).is_empty());
+        assert_eq!(w.pages.counts(&w.browser, &outside).open, 2);
+        // A panel page its panel forgot is a stray.
+        let gone = panels.unload(1).expect("unloaded");
+        assert_eq!(w.pages.check(&w.browser, &[]), vec![gone]);
+        assert!(w.pages.release_panel(gone).is_some());
+        assert_eq!(w.alive(), 1);
+        w.assert_clean();
     }
 
     #[test]

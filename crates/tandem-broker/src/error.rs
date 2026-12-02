@@ -27,7 +27,7 @@ pub enum BrokerError {
         /// Tab in question.
         tab: TabId,
     },
-    /// The human paused this agent in every tab. See ADR 0046.
+    /// The human paused this agent in every tab. See ADR 0050.
     #[error(
         "the human paused you. Nothing ran. End this run and tell the user. Try again once \
          they resume you"

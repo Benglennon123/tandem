@@ -84,6 +84,11 @@ hakari:
 # What CI runs.
 ci: fmt-check file-size hakari-check lint test
 
+# Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
+# compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
+adblock-lists:
+    scripts/dev/adblock-lists.sh
+
 # Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
 agentbench-serve *ARGS: seed
     cargo run -q -p tandem-agentbench -- serve {{ARGS}}

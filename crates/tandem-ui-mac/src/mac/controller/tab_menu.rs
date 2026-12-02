@@ -15,7 +15,7 @@ use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
 use crate::model::space_menu::{space_menu, switcher_menu};
-use crate::model::tab_menu::{MenuEntry, TabAction, folder_menu, tab_menu};
+use crate::model::tab_menu::{MenuEntry, TabAction, add_site_blocking, folder_menu, tab_menu};
 use crate::model::{FolderId, SpaceId};
 
 /// What a context menu belongs to.
@@ -29,6 +29,8 @@ pub(super) enum MenuTarget {
     Space(SpaceId),
     /// The tab strip's space button: every space, then the shown one's menu.
     Spaces,
+    /// A web panel's icon. See `web_panels`.
+    Panel(crate::model::web_panel::PanelId),
 }
 
 /// A context menu asked for, waiting for the state to be free.
@@ -59,6 +61,10 @@ impl State {
             Some(MenuTarget::Spaces) => {
                 let space = self.browser.active_space().id();
                 self.space_action(space, action);
+            }
+            Some(MenuTarget::Panel(id)) => {
+                self.panel_menu_action(id, action);
+                return;
             }
             None => return,
         }
@@ -117,7 +123,16 @@ impl State {
             TabAction::Split | TabAction::SwapSplit | TabAction::Unsplit => {
                 self.split_tab_action(tab, action);
             }
-            TabAction::RenameFolder
+            TabAction::SiteBlocking(on) => self.site_blocking(tab, on),
+            TabAction::AddPanel => self.add_panel_from(tab),
+            TabAction::PanelReload
+            | TabAction::PanelMobile
+            | TabAction::PanelMute
+            | TabAction::PanelMode
+            | TabAction::PanelOpenTab
+            | TabAction::PanelUnload
+            | TabAction::PanelRemove
+            | TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
             | TabAction::PinFolder
@@ -145,6 +160,21 @@ impl State {
             TabAction::PinFolder => self.browser.set_folder_pinned(folder, true),
             TabAction::UnpinFolder => self.browser.set_folder_pinned(folder, false),
             _ => {}
+        }
+    }
+
+    /// Turns ad blocking on or off for `tab`'s site. The app remembers it and
+    /// reloads the page.
+    fn site_blocking(&mut self, tab: TabId, on: bool) {
+        if let Some(t) = self.browser.tab(tab) {
+            self.content.set_site_blocking(t, on);
+        }
+    }
+
+    /// The command bar's blocking action, for the active tab.
+    pub(super) fn active_site_blocking(&mut self, on: bool) {
+        if let Some(tab) = self.browser.active_tab().map(|t| t.id) {
+            self.site_blocking(tab, on);
         }
     }
 
@@ -180,10 +210,27 @@ impl ChromeController {
             .with_state(|s| {
                 let request = s.menu.request.take()?;
                 let entries = match request.target {
-                    MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
+                    MenuTarget::Tab(tab) => {
+                        let mut entries = tab_menu(&s.browser, tab);
+                        let blocking = s.browser.tab(tab).and_then(|t| s.content.site_blocking(t));
+                        add_site_blocking(&mut entries, blocking);
+                        if !s.has_panels() {
+                            entries.retain(|e| {
+                                !matches!(
+                                    e,
+                                    MenuEntry::Item {
+                                        action: TabAction::AddPanel,
+                                        ..
+                                    }
+                                )
+                            });
+                        }
+                        entries
+                    }
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
                     MenuTarget::Spaces => switcher_menu(&s.browser),
+                    MenuTarget::Panel(id) => s.panel_menu(id),
                 };
                 if entries.is_empty() {
                     return None;

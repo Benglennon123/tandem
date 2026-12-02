@@ -414,24 +414,30 @@ pub mod agent_panel {
     pub const ACTION: f64 = 36.0;
 }
 
-/// The agents page: every agent in one place. See ADR 0046.
-pub mod agents_page {
-    /// The agent's mark beside its name at the head of the page.
-    pub const MARK: f64 = 40.0;
-    /// An agent's mark in the list.
-    pub const LIST_MARK: f64 = 20.0;
-    /// One agent in the list: its name over its state.
-    pub const LIST_ROW: f64 = 48.0;
-    /// The widest the agent column gets.
-    pub const BODY_MAX: f64 = 720.0;
-    /// Pause, Resume and Stop at the head of the page.
-    pub const BUTTON: f64 = 30.0;
-    /// Go to, Take over and Hand back on a tab card.
-    pub const ACTION: f64 = 26.0;
-    /// The column of times at the left of the history.
-    pub const TIME: f64 = 52.0;
-    /// The site icon on a tab card.
-    pub const ICON: f64 = 20.0;
+/// The agents page: every agent in one place. See ADR 0050.
+pub mod agents_page;
+
+/// Web panels: small web pages docked beside the page. See ADR 0049.
+pub mod web_panel {
+    /// The header over the top of a panel's page while the pointer is there:
+    /// back, forward, reload, the site, and its dock and close buttons.
+    /// `panel-header`, the Glance header's height.
+    pub const HEADER: f64 = 40.0;
+    /// The strip along a panel's top edge that brings its header in, so the page
+    /// keeps every point of the panel the rest of the time. `panel-reveal`.
+    pub const REVEAL: f64 = 8.0;
+    /// Between the page sheet and a docked panel. The desk shows through.
+    pub const GAP: f64 = 8.0;
+    /// Between a floating panel and the page sheet's edges. `panel-float-inset`.
+    pub const FLOAT_INSET: f64 = 8.0;
+    /// The strip along a panel's inner edge that drags its width. `panel-grip`.
+    pub const GRIP: f64 = 8.0;
+    /// A panel's icon in the sidebar: a toolbar button's target. `panel-icon`.
+    pub const ICON: f64 = 28.0;
+    /// The favicon inside a panel's icon: the row favicon.
+    pub const FAVICON: f64 = 18.0;
+    /// Between two panel icons.
+    pub const ICON_GAP: f64 = 4.0;
 }
 
 /// The replay: a short video of an agent's steps, one frame each. See ADR 0034.

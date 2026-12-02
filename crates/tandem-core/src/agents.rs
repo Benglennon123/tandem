@@ -1,4 +1,4 @@
-//! What happens to an agent as a whole, for the human's agents page. See ADR 0046.
+//! What happens to an agent as a whole, for the human's agents page. See ADR 0050.
 //!
 //! The broker makes these events and the chrome reads them. Steps on a page are in
 //! [`crate::trail`], and changes of who controls a tab in [`crate::Control`].

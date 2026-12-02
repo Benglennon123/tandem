@@ -48,6 +48,8 @@ impl Broker {
             // Register the tab first, so a prompt the page raises at once finds it.
             let mut entry = TabEntry::new(agent);
             entry.taken = true;
+            // The human may have filled a password here. See ADR 0050.
+            entry.scrub = true;
             state.tabs.insert(tab, entry);
         }
         let request = OpenPage {
@@ -193,6 +195,24 @@ mod tests {
         assert!(b.tabs(agent).is_empty());
         assert_eq!(recorder.calls().lock().unwrap().last().unwrap(), "release");
         assert_eq!(*seen.lock().unwrap(), vec![(tab, Control::Agent)]);
+    }
+
+    #[tokio::test]
+    async fn a_taken_tab_is_cleared_of_passwords_before_the_agent_acts() {
+        let (b, recorder, _) = broker();
+        let (agent, tab) = (AgentId::new(), TabId::new());
+        recorder.set_human_tabs(&[tab]);
+        b.take_tab(agent, tab).await.unwrap();
+        b.act(agent, tab, navigate()).await.unwrap();
+        b.act(agent, tab, navigate()).await.unwrap();
+        let calls = recorder.calls().lock().unwrap().clone();
+        let page: Vec<&str> = calls
+            .iter()
+            .map(String::as_str)
+            .filter(|c| !c.starts_with("take") && *c != "frame")
+            .collect();
+        assert_eq!(page[0], "clear_secrets", "{calls:?}");
+        assert_eq!(page.iter().filter(|c| **c == "clear_secrets").count(), 1);
     }
 
     #[tokio::test]

@@ -26,7 +26,7 @@ pub struct AppHooks {
     pub show_settings: Box<dyn Fn()>,
     /// Show the first-run welcome again.
     pub show_welcome: Box<dyn Fn()>,
-    /// Show the agents page over the window used last. See ADR 0046.
+    /// Show the agents page over the window used last. See ADR 0050.
     pub show_agents: Box<dyn Fn()>,
 }
 

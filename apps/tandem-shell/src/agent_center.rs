@@ -1,5 +1,5 @@
 //! The agents page: one [`AgentCenter`] for the process, fed by the broker's hooks,
-//! kept in the profile's history, and drawn by [`AgentsPage`]. See ADR 0046.
+//! kept in the profile's history, and drawn by [`AgentsPage`]. See ADR 0050.
 //!
 //! Everything here runs on the UI thread. The broker posts its news, steps and
 //! control changes here, as it does to the windows. What the human presses on the
@@ -149,7 +149,7 @@ fn view(center: &AgentCenter) -> AgentsView<'_> {
     AgentsView {
         center,
         tab: &tab_label,
-        // Per-site rules for agents fill this. See ADR 0046.
+        // Per-site rules for agents fill this. See ADR 0050.
         rules: &[],
     }
 }

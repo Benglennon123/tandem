@@ -97,6 +97,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         super::super::link::copy_markdown_shortcut(),
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::OpenAgents, "a", M::CMD_SHIFT, "Agents", G::View),
+        shortcut(
+            C::TogglePanel,
+            "p",
+            M::CMD_OPTION,
+            "Toggle Web Panel",
+            G::View,
+        ),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),
@@ -146,6 +153,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         shortcut(C::DuplicateTab, "d", M::CMD_SHIFT, "Duplicate Tab", G::Tab),
         shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
         shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
+        shortcut(
+            C::ShowClosedTabs,
+            "y",
+            M::CMD_SHIFT,
+            "Closed Tabs",
+            G::History,
+        ),
         shortcut(
             C::ClearBrowsingData,
             DELETE_KEY,
