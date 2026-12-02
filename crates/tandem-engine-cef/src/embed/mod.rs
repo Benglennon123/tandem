@@ -6,7 +6,7 @@
 //! macOS is the main thread. Browsers are made asynchronously: see [`EmbeddedBrowser`].
 //!
 //! The page reports titles, URLs, favicons, loading state, find results, new window
-//! requests, HTML fullscreen, downloads and whether it plays sound through a
+//! requests, HTML fullscreen, picture in picture, downloads and whether it plays sound through a
 //! [`PageEvents`] callback. It is called from inside CEF, so it should queue work with
 //! [`post_to_ui`] rather than touch the app's views directly.
 
@@ -35,6 +35,7 @@ mod life_span;
 mod live;
 mod load;
 mod media;
+mod pip;
 mod request;
 
 use self::client::*;
@@ -43,6 +44,7 @@ use self::favicon_fetch::*;
 use self::life_span::*;
 use self::load::*;
 use self::media::*;
+use self::pip::*;
 use self::request::*;
 use crate::browser_slot::{Arrival, Slot};
 use crate::prompts::OwnerSlot;
@@ -124,6 +126,9 @@ pub enum PageEvent {
     /// browser, or the CDM would not use a key. Sent each time, so the app decides
     /// how often to say so. See [`crate::drm`].
     ProtectedMediaRefused,
+    /// The page asked for picture in picture or left it, or the video an automatic
+    /// picture in picture would show changed. See [`crate::pip`].
+    PictureInPicture(crate::pip::PipReport),
 }
 
 /// Receives [`PageEvent`]s. Most come on the CEF UI thread, and

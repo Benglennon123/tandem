@@ -185,6 +185,19 @@ impl BrowserChrome {
             .with_state(|s| s.set_tab_fullscreen(tab, fullscreen));
     }
 
+    /// A tab's page asked for picture in picture or left it, or the video it would
+    /// float when you leave it changed. See [`crate::model::pip`].
+    pub fn picture_in_picture(&self, tab: TabId, event: crate::model::pip::PipEvent) {
+        self.controller
+            .with_state(|s| s.picture_in_picture(tab, event));
+    }
+
+    /// Turns automatic picture in picture on or off: a video playing with sound
+    /// floats when you leave its tab.
+    pub fn set_auto_pip(&self, on: bool) {
+        self.controller.with_state(|s| s.set_auto_pip(on));
+    }
+
     /// Shows a download's progress in the downloads shelf. `tab` is the tab that
     /// started it. A download an agent starts in its own tab is credited to it.
     pub fn download_changed(&self, tab: Option<TabId>, update: DownloadUpdate) {

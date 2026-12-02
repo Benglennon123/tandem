@@ -428,6 +428,27 @@ pub mod replay {
     pub const TICK_MIN: f64 = 3.0;
 }
 
+/// Picture in picture: the floating window that plays a tab's video.
+pub mod pip {
+    use super::Rgb;
+
+    /// The window's long side when it opens. `pip-width`.
+    pub const WIDTH: f64 = 400.0;
+    /// The smallest the window's long side gets. `pip-min`.
+    pub const MIN_WIDTH: f64 = 240.0;
+    /// Between the window and the screen's edges when it opens. `pip-screen-inset`.
+    pub const SCREEN_INSET: f64 = 16.0;
+    /// A round button over the video. `pip-button`.
+    pub const BUTTON: f64 = 28.0;
+    /// Between a corner button and the window's edges. `pip-pad`.
+    pub const PAD: f64 = 8.0;
+    /// The symbol inside a button. `pip-symbol`.
+    pub const SYMBOL: f64 = 12.0;
+    /// Around a video of another shape than the window: Ink `paper`, in every
+    /// appearance, as video sits on dark.
+    pub const LETTERBOX: Rgb = Rgb::hex(0x1A1917);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

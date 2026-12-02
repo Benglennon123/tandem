@@ -1,0 +1,369 @@
+//! Picture in picture: a page's video in tandem's own floating window.
+//!
+//! tandem runs CEF in the Alloy runtime style, which does not implement Chromium's
+//! picture in picture window, so `requestPictureInPicture()` would reject. Instead the
+//! media watcher (see [`crate::media`]) also runs [`WATCHER_PART`] in each main frame.
+//! It takes over the standard API: `HTMLVideoElement.requestPictureInPicture`,
+//! `document.exitPictureInPicture` and `document.pictureInPictureElement`, with the
+//! `enterpictureinpicture` and `leavepictureinpicture` events.
+//!
+//! The app moves the tab's whole browser view into a small floating window. The
+//! script lifts the video into the page's top layer, over the whole viewport, so the
+//! window shows only the video. The page keeps playing as it was: same element, same
+//! sound, same controls in the page once it comes back.
+//!
+//! The script reports, as marked console messages that [`parse`] reads:
+//! - `request:W:H` when the page asks for picture in picture,
+//! - `exit` when the page leaves it, or the video it showed is gone,
+//! - `video:W:H` or `video:none` for the largest video playing with sound, the one an
+//!   automatic picture in picture would show,
+//! - `playing:1` or `playing:0` while a video is in picture in picture.
+//!
+//! The app answers with [`show_script`], [`refuse_script`], [`leave_script`] and
+//! [`toggle_script`]. Known gap: a video inside an iframe, such as an embedded
+//! player, keeps the Alloy behavior and rejects.
+#![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
+
+/// What a page's picture in picture script reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PipReport {
+    /// The page asked to show a video in picture in picture. The app answers with
+    /// a show or a refusal, or the page's promise never settles.
+    Request(VideoSize),
+    /// The page left picture in picture, or the video it showed is gone.
+    Exit,
+    /// The video an automatic picture in picture would show, if any: the largest one
+    /// playing with sound.
+    Video(Option<VideoSize>),
+    /// The video in picture in picture started or stopped playing.
+    Playing(bool),
+}
+
+/// A video's natural size, in pixels. Never zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VideoSize {
+    /// Width.
+    pub width: u32,
+    /// Height.
+    pub height: u32,
+}
+
+impl VideoSize {
+    /// A size from the page, or `None` for a zero or absurd one.
+    #[must_use]
+    pub fn new(width: u32, height: u32) -> Option<Self> {
+        let ok = |v: u32| (1..=16_384).contains(&v);
+        (ok(width) && ok(height)).then_some(Self { width, height })
+    }
+}
+
+/// The script's part of the media watcher. It needs the watcher's `log` and `tag`,
+/// and runs only in the main frame.
+pub(crate) const WATCHER_PART: &str = r"
+  if (window === window.top && !window.__tandemPip) {
+    const pipTag = tag + 'pip:';
+    const LIFT = { position: 'fixed', inset: '0px', width: '100vw', height: '100vh',
+      'max-width': 'none', 'max-height': 'none', 'min-width': '0px', 'min-height': '0px',
+      margin: '0px', padding: '0px', border: '0px', transform: 'none', 'object-fit': 'contain',
+      'z-index': '2147483647', opacity: '1', visibility: 'visible', display: 'block' };
+    let current = null;
+    let asked = null;
+    let pending = null;
+    let saved = null;
+    let lastVideo = '';
+    let lastPlaying = '';
+    const send = (s) => log(pipTag + s);
+    const size = (v) => Math.round(v.videoWidth || v.clientWidth || 16) + ':' +
+      Math.round(v.videoHeight || v.clientHeight || 9);
+    const candidate = () => {
+      let best = null;
+      let area = 0;
+      for (const v of document.querySelectorAll('video')) {
+        if (v.paused || v.ended || v.readyState < 2 || v.disablePictureInPicture) continue;
+        if (v.muted || v.volume === 0 || !v.videoWidth) continue;
+        const r = v.getBoundingClientRect();
+        const a = r.width * r.height;
+        if (r.width >= 160 && r.height >= 90 && a > area) { best = v; area = a; }
+      }
+      return best;
+    };
+    const win = new EventTarget();
+    Object.defineProperty(win, 'width', { get: () => (current ? window.innerWidth : 0) });
+    Object.defineProperty(win, 'height', { get: () => (current ? window.innerHeight : 0) });
+    win.onresize = null;
+    window.addEventListener('resize', () => {
+      if (!current) return;
+      const e = new Event('resize');
+      if (typeof win.onresize === 'function') win.onresize(e);
+      win.dispatchEvent(e);
+    });
+    const fire = (v, type) => {
+      const e = new Event(type, { bubbles: true });
+      Object.defineProperty(e, 'pictureInPictureWindow', { value: win });
+      v.dispatchEvent(e);
+    };
+    const lift = (v, bg) => {
+      const style = {};
+      for (const k of [...Object.keys(LIFT), 'background']) {
+        style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
+      }
+      saved = { style, popover: v.getAttribute('popover') };
+      for (const [k, val] of Object.entries(LIFT)) v.style.setProperty(k, val, 'important');
+      v.style.setProperty('background', bg, 'important');
+      try {
+        if (saved.popover === null) v.setAttribute('popover', 'manual');
+        if (!v.matches(':popover-open')) v.showPopover();
+      } catch (e) {}
+    };
+    const drop = (v) => {
+      try { if (v.matches(':popover-open')) v.hidePopover(); } catch (e) {}
+      if (!saved) return;
+      for (const [k, [val, prio]] of Object.entries(saved.style)) {
+        if (val) v.style.setProperty(k, val, prio); else v.style.removeProperty(k);
+      }
+      if (saved.popover === null) v.removeAttribute('popover');
+      saved = null;
+    };
+    const leave = (pause) => {
+      const v = current;
+      if (!v) return;
+      current = null;
+      lastPlaying = '';
+      drop(v);
+      if (pause) v.pause();
+      fire(v, 'leavepictureinpicture');
+    };
+    const settle = (ok, err) => {
+      const p = pending;
+      pending = null;
+      if (p) ok ? p.resolve(win) : p.reject(err);
+    };
+    const pipReport = () => {
+      if (current && !current.isConnected) { leave(false); send('exit'); }
+      const v = current || candidate();
+      const s = v ? 'video:' + size(v) : 'video:none';
+      if (s !== lastVideo) { lastVideo = s; send(s); }
+      if (current) {
+        const p = current.paused || current.ended ? '0' : '1';
+        if (p !== lastPlaying) { lastPlaying = p; send('playing:' + p); }
+      }
+    };
+    for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize']) {
+      document.addEventListener(k, pipReport, true);
+    }
+    HTMLVideoElement.prototype.requestPictureInPicture = function () {
+      if (this.disablePictureInPicture) {
+        return Promise.reject(new DOMException('Picture in picture is disabled for this video.', 'InvalidStateError'));
+      }
+      if (this.readyState === 0) {
+        return Promise.reject(new DOMException('The video has no metadata yet.', 'InvalidStateError'));
+      }
+      if (navigator.userActivation && !navigator.userActivation.isActive) {
+        return Promise.reject(new DOMException('Picture in picture needs a click or key press.', 'NotAllowedError'));
+      }
+      if (current === this) return Promise.resolve(win);
+      settle(false, new DOMException('Another request took its place.', 'AbortError'));
+      asked = this;
+      send('request:' + size(this));
+      return new Promise((resolve, reject) => { pending = { resolve, reject }; });
+    };
+    Object.defineProperty(Document.prototype, 'pictureInPictureElement', {
+      configurable: true,
+      get() { return this === document ? current : null; },
+    });
+    Document.prototype.exitPictureInPicture = function () {
+      if (!current) {
+        return Promise.reject(new DOMException('No video is in picture in picture.', 'InvalidStateError'));
+      }
+      leave(false);
+      send('exit');
+      return Promise.resolve();
+    };
+    window.__tandemPip = {
+      show(bg) {
+        const v = asked && asked.isConnected ? asked : candidate();
+        asked = null;
+        if (!v) {
+          settle(false, new DOMException('The video is gone.', 'InvalidStateError'));
+          send('exit');
+          return;
+        }
+        if (current && current !== v) leave(false);
+        if (current !== v) { current = v; lift(v, bg); fire(v, 'enterpictureinpicture'); }
+        settle(true);
+        pipReport();
+      },
+      refuse() {
+        asked = null;
+        settle(false, new DOMException('Picture in picture is not available here.', 'NotAllowedError'));
+      },
+      leave(pause) { leave(pause); pipReport(); },
+      toggle() { if (current) { if (current.paused) current.play(); else current.pause(); } },
+      ask(x, y) {
+        let v = document.elementsFromPoint(x, y).find((el) => el instanceof HTMLVideoElement);
+        if (!v) v = candidate() || [...document.querySelectorAll('video')].find((el) => el.readyState > 0);
+        if (!v || v === current || v.readyState === 0 || v.disablePictureInPicture) return;
+        asked = v;
+        send('request:' + size(v));
+      },
+    };
+    pipReport();
+  }
+";
+
+/// Reads a picture in picture message from the watcher. `None` for any other
+/// console message.
+#[must_use]
+pub(crate) fn parse(message: &str, marker: &str) -> Option<PipReport> {
+    let rest = message.strip_prefix(marker)?;
+    let (frame, rest) = rest.split_once(':')?;
+    let rest = rest.strip_prefix("pip:")?;
+    let frame_ok = !frame.is_empty()
+        && frame
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if !frame_ok {
+        return None;
+    }
+    let (kind, detail) = rest.split_once(':').unwrap_or((rest, ""));
+    match kind {
+        "request" => size_of(detail).map(PipReport::Request),
+        "exit" if detail.is_empty() => Some(PipReport::Exit),
+        "video" if detail == "none" => Some(PipReport::Video(None)),
+        "video" => size_of(detail).map(|s| PipReport::Video(Some(s))),
+        "playing" if detail == "1" => Some(PipReport::Playing(true)),
+        "playing" if detail == "0" => Some(PipReport::Playing(false)),
+        _ => None,
+    }
+}
+
+/// Reads `W:H`.
+fn size_of(detail: &str) -> Option<VideoSize> {
+    let (w, h) = detail.split_once(':')?;
+    VideoSize::new(w.parse().ok()?, h.parse().ok()?)
+}
+
+/// Shows the video that asked, or the largest one playing with sound, over a
+/// letterbox of `letterbox`, an `0xRRGGBB` color.
+#[must_use]
+pub(crate) fn show_script(letterbox: u32) -> String {
+    format!(
+        "window.__tandemPip && window.__tandemPip.show('#{:06x}');",
+        letterbox & 0x00FF_FFFF
+    )
+}
+
+/// Asks for picture in picture for the video at `x`, `y` in the viewport, or the
+/// one playing, as the context menu's item does. It needs no click in the page.
+pub(crate) fn ask_script(x: i32, y: i32) -> String {
+    format!("window.__tandemPip && window.__tandemPip.ask({x}, {y});")
+}
+
+/// Turns down the page's request.
+pub(crate) const fn refuse_script() -> &'static str {
+    "window.__tandemPip && window.__tandemPip.refuse();"
+}
+
+/// Puts the video back in the page. `pause` pauses it too, as closing the window does.
+pub(crate) const fn leave_script(pause: bool) -> &'static str {
+    if pause {
+        "window.__tandemPip && window.__tandemPip.leave(true);"
+    } else {
+        "window.__tandemPip && window.__tandemPip.leave(false);"
+    }
+}
+
+/// Plays or pauses the video in picture in picture.
+pub(crate) const fn toggle_script() -> &'static str {
+    "window.__tandemPip && window.__tandemPip.toggle();"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const M: &str = "tandem-media-1:";
+
+    fn size(width: u32, height: u32) -> VideoSize {
+        VideoSize { width, height }
+    }
+
+    #[test]
+    fn reads_each_report() {
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:request:1920:1080", M),
+            Some(PipReport::Request(size(1920, 1080)))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:exit", M),
+            Some(PipReport::Exit)
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:video:none", M),
+            Some(PipReport::Video(None))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:video:640:360", M),
+            Some(PipReport::Video(Some(size(640, 360))))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:playing:1", M),
+            Some(PipReport::Playing(true))
+        );
+        assert_eq!(
+            parse("tandem-media-1:4-A:pip:playing:0", M),
+            Some(PipReport::Playing(false))
+        );
+    }
+
+    #[test]
+    fn ignores_anything_else() {
+        assert_eq!(parse("tandem-media-2:4-A:pip:exit", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:1", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:drm:session:", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:pip:request:0:1080", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:pip:request:wide:tall", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:pip:exit:now", M), None);
+        assert_eq!(parse("tandem-media-1:4-A:pip:playing:2", M), None);
+        assert_eq!(parse("tandem-media-1:4/A:pip:exit", M), None);
+        assert_eq!(parse("tandem-media-1::pip:exit", M), None);
+    }
+
+    #[test]
+    fn audio_and_drm_messages_do_not_read_as_pip() {
+        assert_eq!(
+            crate::media::parse_message("tandem-media-1:4-A:pip:playing:1", M),
+            None
+        );
+        assert!(crate::drm::parse_event("tandem-media-1:4-A:pip:exit", M).is_none());
+    }
+
+    #[test]
+    fn sizes_must_be_sane() {
+        assert!(VideoSize::new(0, 10).is_none());
+        assert!(VideoSize::new(10, 100_000).is_none());
+        assert_eq!(VideoSize::new(16, 9), Some(size(16, 9)));
+    }
+
+    #[test]
+    fn show_paints_the_letterbox_in_hex() {
+        assert_eq!(
+            show_script(0xFF1A_1917),
+            "window.__tandemPip && window.__tandemPip.show('#1a1917');"
+        );
+    }
+
+    #[test]
+    fn asking_passes_the_point() {
+        assert_eq!(
+            ask_script(10, -4),
+            "window.__tandemPip && window.__tandemPip.ask(10, -4);"
+        );
+    }
+
+    #[test]
+    fn the_part_runs_only_in_the_main_frame_and_once() {
+        assert!(WATCHER_PART.contains("window === window.top && !window.__tandemPip"));
+        assert!(!WATCHER_PART.contains('`'));
+    }
+}
