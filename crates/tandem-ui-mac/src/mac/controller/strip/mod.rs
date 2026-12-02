@@ -30,7 +30,7 @@ impl State {
     /// The window's chrome layout right now.
     pub(super) fn chrome_now(&self) -> ChromeLayout {
         let bounds = self.ui.root.bounds().size;
-        self.dock_agent(layout::chrome_layout(
+        self.docked(layout::chrome_layout(
             bounds.width,
             bounds.height,
             &self.sidebar,
@@ -64,11 +64,13 @@ impl State {
     pub(super) fn strip_bar(&self) -> StripBar {
         let width = self.ui.root.bounds().size.width;
         let downloads = !self.downloads.model().shown().is_empty();
+        let panels = crate::model::web_panel::layout::strip_width(self.panel_count());
         layout::strip_bar(
             width,
             self.strip_lights(),
             self.ui.strip.words.get(),
             downloads,
+            panels,
         )
     }
 
@@ -172,6 +174,7 @@ impl State {
             dot.setHidden(true);
         }
         self.apply_strip_views(&bar);
+        self.apply_panel_strip_frames(bar.panels);
     }
 
     /// Size the shelf lays out for: the sidebar's, or a sidebar's width under

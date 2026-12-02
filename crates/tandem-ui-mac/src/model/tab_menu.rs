@@ -63,6 +63,22 @@ pub enum TabAction {
     RenameSpace,
     /// Space switcher: make a new space.
     NewSpace,
+    /// Tab menu: make the tab's page a web panel, and open it.
+    AddPanel,
+    /// Panel menu: load the panel's page again.
+    PanelReload,
+    /// Panel menu: ask for the phone layout, or the desktop one again.
+    PanelMobile,
+    /// Panel menu: mute or unmute the panel.
+    PanelMute,
+    /// Panel menu: float panels over the page, or dock them beside it.
+    PanelMode,
+    /// Panel menu: open the panel's page as a tab.
+    PanelOpenTab,
+    /// Panel menu: give the panel's page back. It loads again when opened.
+    PanelUnload,
+    /// Panel menu: remove the panel.
+    PanelRemove,
     /// Space menu: load the space in the profile at this index of
     /// [`crate::model::Profiles::choices`]. One past the end makes a new one.
     UseProfile(usize),
@@ -102,6 +118,14 @@ impl TabAction {
             Self::DeleteFolderCloseTabs => 22,
             Self::PinFolder => 23,
             Self::UnpinFolder => 24,
+            Self::AddPanel => 40,
+            Self::PanelReload => 41,
+            Self::PanelMobile => 42,
+            Self::PanelMute => 43,
+            Self::PanelMode => 44,
+            Self::PanelOpenTab => 45,
+            Self::PanelUnload => 46,
+            Self::PanelRemove => 47,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
             Self::UseProfile(i) => {
@@ -140,6 +164,14 @@ impl TabAction {
             22 => Self::DeleteFolderCloseTabs,
             23 => Self::PinFolder,
             24 => Self::UnpinFolder,
+            40 => Self::AddPanel,
+            41 => Self::PanelReload,
+            42 => Self::PanelMobile,
+            43 => Self::PanelMute,
+            44 => Self::PanelMode,
+            45 => Self::PanelOpenTab,
+            46 => Self::PanelUnload,
+            47 => Self::PanelRemove,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
             t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
@@ -243,6 +275,9 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
         let room = browser.can_add_essential(tab);
         menu.push(item("Add to Essentials", TabAction::AddEssential, room));
         menu.push(item("New folder with tab", TabAction::NewFolder, true));
+        if super::web_panel::menu::can_be_panel(&t.url) {
+            menu.push(item("Add to web panels", TabAction::AddPanel, true));
+        }
         let space = &browser.spaces()[space_index];
         if space.folder_of(tab).is_some() {
             menu.push(item("Remove from folder", TabAction::LeaveFolder, true));
@@ -374,6 +409,14 @@ mod tests {
             TabAction::DeleteFolderCloseTabs,
             TabAction::PinFolder,
             TabAction::UnpinFolder,
+            TabAction::AddPanel,
+            TabAction::PanelReload,
+            TabAction::PanelMobile,
+            TabAction::PanelMute,
+            TabAction::PanelMode,
+            TabAction::PanelOpenTab,
+            TabAction::PanelUnload,
+            TabAction::PanelRemove,
         ];
         for action in all {
             assert_ne!(action.tag(), 0);
@@ -395,6 +438,7 @@ mod tests {
                 "Pin tab",
                 "Add to Essentials",
                 "New folder with tab",
+                "Add to web panels",
                 "Close tabs below",
                 "Close other tabs",
                 "Close tab"

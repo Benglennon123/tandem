@@ -3,7 +3,8 @@
 use serde_json::Value;
 use tandem_settings::SearchEngine;
 
-use super::{CommandAction, CommandItem};
+use super::bang;
+use super::{Browser, CommandAction, CommandBar, CommandItem, InputKind, interpret_with};
 
 /// Most suggestions shown at once.
 pub(super) const MAX_SUGGESTIONS: usize = 4;
@@ -132,6 +133,49 @@ pub(super) fn suggestion_items(
         }
     }
     out
+}
+
+/// The command bar's side of suggestions: what to fetch, and what came back.
+impl CommandBar {
+    /// The text to fetch suggestions for now, if any. `None` while suggestions
+    /// are off, in a private window, in the history view or for an address.
+    #[must_use]
+    pub fn suggestion_query(&self) -> Option<String> {
+        let mode = self.mode?;
+        if !mode.searches_the_web() || self.search.suggest_url("").is_none() {
+            return None;
+        }
+        let q = self.query.trim();
+        if q.is_empty()
+            || bang::parse(q).is_some()
+            || interpret_with(q, &self.search).kind == InputKind::Url
+        {
+            return None;
+        }
+        self.suggestions.allowed().then(|| q.to_owned())
+    }
+
+    /// The suggestions to fetch now: the query and the engine's suggest URL for
+    /// it. Each query is asked for once.
+    pub fn take_suggestion_request(&mut self) -> Option<(String, String)> {
+        let q = self.suggestion_query()?;
+        if q == self.suggest_asked {
+            return None;
+        }
+        let url = self.search.suggest_url(&q)?;
+        self.suggest_asked.clone_from(&q);
+        Some((q, url))
+    }
+
+    /// Suggestions arrived for `query`. Dropped unless it is still the input.
+    pub fn suggestions_arrived(&mut self, query: &str, list: Vec<String>, browser: &Browser) {
+        if self.mode.is_none() || query != self.query.trim() || !self.suggestions.allowed() {
+            tracing::trace!(query, "stale suggestions dropped");
+            return;
+        }
+        self.suggestions.store(query, list);
+        self.refresh(browser);
+    }
 }
 
 #[cfg(test)]

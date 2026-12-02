@@ -20,6 +20,7 @@ mod appearance;
 mod archive;
 mod blocking;
 mod links;
+mod panels;
 mod replay;
 mod search;
 mod shortcuts;
@@ -35,6 +36,11 @@ pub use appearance::{
 pub use archive::AutoArchive;
 pub use blocking::BlockingSettings;
 pub use links::{LinkSettings, OtherAppLinks};
+pub use panels::{
+    DEFAULT_WIDTH as PANEL_DEFAULT_WIDTH, FLAG as PANELS_FLAG, MAX_PANELS,
+    MAX_WIDTH as PANEL_MAX_WIDTH, MIN_WIDTH as PANEL_MIN_WIDTH, PanelMode, PanelSettings, WebPanel,
+    enabled_by_env as panels_enabled_by_env,
+};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
 pub use shortcuts::ShortcutSettings;
@@ -75,6 +81,8 @@ pub struct Settings {
     pub shortcuts: ShortcutSettings,
     /// Whether ads and trackers are blocked.
     pub blocking: BlockingSettings,
+    /// Web panels: small pages docked beside the page.
+    pub panels: PanelSettings,
 }
 
 impl Default for Settings {
@@ -93,6 +101,7 @@ impl Default for Settings {
             links: LinkSettings::default(),
             shortcuts: ShortcutSettings::default(),
             blocking: BlockingSettings::default(),
+            panels: PanelSettings::default(),
         }
     }
 }

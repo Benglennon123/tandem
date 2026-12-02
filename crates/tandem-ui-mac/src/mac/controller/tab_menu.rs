@@ -29,6 +29,8 @@ pub(super) enum MenuTarget {
     Space(SpaceId),
     /// The tab strip's space button: every space, then the shown one's menu.
     Spaces,
+    /// A web panel's icon. See `web_panels`.
+    Panel(crate::model::web_panel::PanelId),
 }
 
 /// A context menu asked for, waiting for the state to be free.
@@ -59,6 +61,10 @@ impl State {
             Some(MenuTarget::Spaces) => {
                 let space = self.browser.active_space().id();
                 self.space_action(space, action);
+            }
+            Some(MenuTarget::Panel(id)) => {
+                self.panel_menu_action(id, action);
+                return;
             }
             None => return,
         }
@@ -118,7 +124,15 @@ impl State {
                 self.split_tab_action(tab, action);
             }
             TabAction::SiteBlocking(on) => self.site_blocking(tab, on),
-            TabAction::RenameFolder
+            TabAction::AddPanel => self.add_panel_from(tab),
+            TabAction::PanelReload
+            | TabAction::PanelMobile
+            | TabAction::PanelMute
+            | TabAction::PanelMode
+            | TabAction::PanelOpenTab
+            | TabAction::PanelUnload
+            | TabAction::PanelRemove
+            | TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
             | TabAction::PinFolder
@@ -200,11 +214,23 @@ impl ChromeController {
                         let mut entries = tab_menu(&s.browser, tab);
                         let blocking = s.browser.tab(tab).and_then(|t| s.content.site_blocking(t));
                         add_site_blocking(&mut entries, blocking);
+                        if !s.has_panels() {
+                            entries.retain(|e| {
+                                !matches!(
+                                    e,
+                                    MenuEntry::Item {
+                                        action: TabAction::AddPanel,
+                                        ..
+                                    }
+                                )
+                            });
+                        }
                         entries
                     }
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
                     MenuTarget::Spaces => switcher_menu(&s.browser),
+                    MenuTarget::Panel(id) => s.panel_menu(id),
                 };
                 if entries.is_empty() {
                     return None;

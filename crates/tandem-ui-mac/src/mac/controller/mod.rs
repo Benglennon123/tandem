@@ -46,6 +46,8 @@
 //! - `split`: two tabs' pages side by side. The model is `model::split`.
 //! - `cover`: the welcome over the whole window, or settings on the page sheet. The models
 //!   are `model::welcome` and `model::settings_page`.
+//! - `web_panels`: small web pages docked beside the page. The model is
+//!   `model::web_panel`.
 //!
 //! A new chrome feature, such as a find bar or a downloads list, gets its own
 //! module here with its views, its build function and its `impl State` block.
@@ -99,6 +101,7 @@ mod trail;
 mod ui;
 mod unload;
 mod updates;
+mod web_panels;
 
 pub(crate) use self::class::ChromeController;
 use self::class::*;
@@ -216,6 +219,8 @@ pub(crate) struct State {
     site_icons: site_icons::SiteIconLink,
     /// The welcome or settings, while they cover the window.
     cover: cover::Cover,
+    /// Web panels docked beside the page.
+    panels: web_panels::Panels,
     ui: Ui,
 }
 
@@ -358,6 +363,14 @@ impl State {
                 return;
             }
             Command::Split(split) => self.split_command(split),
+            Command::AddPanel => {
+                self.add_panel_from_active();
+                return;
+            }
+            Command::TogglePanel => {
+                self.toggle_any_panel();
+                return;
+            }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());
@@ -396,7 +409,7 @@ impl State {
             self.window_fullscreen(),
         );
         self.cover_lights(&mut chrome);
-        let chrome = self.dock_agent(chrome);
+        let chrome = self.docked(chrome);
 
         self.sync_fullscreen();
         // Create and remove views with no animation, so new rows appear in place.
@@ -407,6 +420,7 @@ impl State {
         self.sync_pip();
         self.cover_follow();
         self.update_rows();
+        self.update_panel_bar();
         self.ask_site_icons();
         self.update_address();
         self.update_fills();
@@ -436,6 +450,7 @@ impl State {
         self.sync_trail(&chrome);
         self.sync_replay(&chrome);
         self.sync_split(&chrome);
+        self.sync_web_panel();
         self.sync_find(&chrome);
         self.sync_glance(&chrome);
         self.sync_command(&chrome);

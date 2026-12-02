@@ -205,6 +205,19 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_auto_pip(on));
     }
 
+    /// Sets the web panels: their pages, widths and how they sit. The same in
+    /// every normal window. Private windows have none.
+    pub fn set_web_panels(&self, panels: tandem_settings::PanelSettings) {
+        self.controller.with_state(|s| s.set_web_panels(panels));
+        self.controller.flush_requests();
+    }
+
+    /// The web panels as this window holds them.
+    #[must_use]
+    pub fn web_panels(&self) -> Option<tandem_settings::PanelSettings> {
+        self.controller.with_state(|s| s.web_panels())
+    }
+
     /// Shows a download's progress in the downloads shelf. `tab` is the tab that
     /// started it. A download an agent starts in its own tab is credited to it.
     pub fn download_changed(&self, tab: Option<TabId>, update: DownloadUpdate) {
