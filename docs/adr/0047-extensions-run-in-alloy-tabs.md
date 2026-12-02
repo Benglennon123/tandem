@@ -1,4 +1,4 @@
-# 0043. Extensions run in our Alloy tabs, not in Chrome style
+# 0047. Extensions run in our Alloy tabs, not in Chrome style
 
 - Status: proposed
 - Date: 2026-12-02
@@ -77,7 +77,9 @@ Work goes in steps, each behind `TANDEM_EXTENSIONS=1` until the last.
 3. **The `tabs` and `windows` APIs.** We build CEF ourselves already (ADR 0030), so we can carry a CEF patch that lets those APIs see Alloy browsers, mapped to tandem's tabs and windows. Offer it upstream. Without it, popups that ask for "the current tab" fail, such as uBlock Origin Lite's per-site switch and 1Password's popup.
 4. **Agent guard.** Snapshots leave out frames and nodes from `chrome-extension://` origins, and agent input into them is refused, so an agent cannot open or click a password manager's fill menu. This ships before any password manager is supported.
 
-Picture in picture (gap 4) does not come with this. Alloy rejects `requestPictureInPicture()`, so it stays with our own floating window, see [media](../media.md#picture-in-picture).
+Picture in picture (gap 4) does not come with this. It has its own floating window, see [ADR 0043](0043-picture-in-picture-in-our-own-window.md).
+
+Saved passwords build on this, through password manager extensions. [ADR 0046](0046-saved-passwords-through-extensions.md) lists what they need from it, step 4 above among them.
 
 ## Consequences
 

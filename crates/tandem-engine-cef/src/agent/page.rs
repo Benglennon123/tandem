@@ -446,6 +446,10 @@ impl Page for AgentPage {
         self.run_script(script).await
     }
 
+    async fn clear_secrets(&mut self) -> Result<(), EngineError> {
+        self.clear_password_fields().await
+    }
+
     async fn frame(&mut self) -> Result<Frame, EngineError> {
         self.replay_frame().await
     }

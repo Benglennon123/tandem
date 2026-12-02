@@ -27,8 +27,8 @@ pub(crate) struct SpaceView {
     name: String,
     profile: Option<SessionId>,
     pinned: Vec<(TabView, Option<usize>)>,
-    tabs: Vec<TabView>,
-    folders: Vec<(String, bool)>,
+    tabs: Vec<(TabView, Option<usize>)>,
+    folders: Vec<(String, Section, bool)>,
     shown: Option<Shown>,
     collapsed: [bool; 3],
 }
@@ -61,6 +61,13 @@ pub(crate) fn view(b: &Browser, sidebar: &Sidebar) -> View {
         .iter()
         .map(|s| {
             let own: Vec<TabId> = s.pinned().iter().chain(s.tabs()).copied().collect();
+            // A tab with the index of its folder in the space's folders.
+            let foldered = |t: TabId| {
+                let folder = s
+                    .folder_of(t)
+                    .and_then(|f| s.folders().iter().position(|x| x.id() == f));
+                (tab_view(b, t), folder)
+            };
             let shown = s.active().map(|a| {
                 if let Some(i) = b.essentials().iter().position(|e| *e == a) {
                     Shown::Essential(i)
@@ -73,21 +80,12 @@ pub(crate) fn view(b: &Browser, sidebar: &Sidebar) -> View {
             SpaceView {
                 name: s.name().to_owned(),
                 profile: s.profile(),
-                pinned: s
-                    .pinned()
-                    .iter()
-                    .map(|t| {
-                        let folder = s
-                            .folder_of(*t)
-                            .and_then(|f| s.folders().iter().position(|x| x.id() == f));
-                        (tab_view(b, *t), folder)
-                    })
-                    .collect(),
-                tabs: s.tabs().iter().map(|t| tab_view(b, *t)).collect(),
+                pinned: s.pinned().iter().map(|t| foldered(*t)).collect(),
+                tabs: s.tabs().iter().map(|t| foldered(*t)).collect(),
                 folders: s
                     .folders()
                     .iter()
-                    .map(|f| (f.name().to_owned(), f.is_collapsed()))
+                    .map(|f| (f.name().to_owned(), f.section(), f.is_collapsed()))
                     .collect(),
                 shown,
                 collapsed: [Section::Pinned, Section::Tabs, Section::Agents]

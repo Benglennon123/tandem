@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use tandem_ui_mac::model::saved::{OLDEST_VERSION, VERSION};
-use tandem_ui_mac::model::{Browser, SavedSession};
+use tandem_ui_mac::model::{Browser, SavedSession, Section};
 use tandem_ui_mac::store;
 
 fn fixture_path(version: u32) -> PathBuf {
@@ -163,7 +163,7 @@ fn fixtures_keep_what_each_version_added() {
         .and_then(|id| v1.tab(id))
         .map(|t| t.url.as_str());
     assert_eq!(active, Some("https://docs.test/a?b=c#d"));
-    assert!(home.is_collapsed(tandem_ui_mac::model::Section::Pinned));
+    assert!(home.is_collapsed(Section::Pinned));
     assert_eq!(v1.typed_urls(), ["https://new.test/", "https://old.test/"]);
 
     let (_, _, v2) = load_fixture(2);
@@ -205,6 +205,26 @@ fn fixtures_keep_what_each_version_added() {
     assert_eq!(v4.spaces()[1].profile(), Some(saved.profiles[0].session));
     assert_eq!(v4.spaces()[2].profile(), Some(saved.profiles[1].session));
     assert_eq!(v4.active_space().name(), "Side project");
+
+    let (_, _, v5) = load_fixture(5);
+    let home = &v5.spaces()[0];
+    let folders: Vec<_> = home
+        .folders()
+        .iter()
+        .map(|f| (f.name(), f.section(), f.is_collapsed(), f.tabs().len()))
+        .collect();
+    assert_eq!(
+        folders,
+        [
+            ("Trip", Section::Pinned, false, 1),
+            ("Shopping", Section::Tabs, true, 2),
+        ]
+    );
+    let active = home
+        .active()
+        .and_then(|id| v5.tab(id))
+        .map(|t| t.title.as_str());
+    assert_eq!(active, Some("Chair"), "v5 shows a tab in a folded folder");
 }
 
 #[test]

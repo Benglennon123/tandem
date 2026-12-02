@@ -2,16 +2,17 @@
 //!
 //! Loads `<profile>/settings.json`, applies it to the chrome, and keeps the settings
 //! page around for Cmd+Comma. It shows in the window the human used last. Installs
-//! the app delegate, so links from other apps open as tabs once tandem is the
-//! default browser.
+//! the app delegate, so links from other apps open once tandem is the default
+//! browser: in a quick window or as tabs, as the links setting says.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
-use tandem_settings::{AppearanceSettings, SearchSettings, SettingsStore};
+use tandem_settings::{AppearanceSettings, OtherAppLinks, SearchSettings, SettingsStore};
 use tandem_ui_mac::mac::{
-    AppHooks, SettingsUi, apply_theme, install_app_delegate, set_automatic_updates, start_updater,
+    AppHooks, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
+    set_automatic_updates, start_updater,
 };
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
@@ -20,18 +21,22 @@ use crate::chrome::with_every_window;
 thread_local! {
     /// Settings and the welcome. Built once, shown on demand.
     static SETTINGS: RefCell<Option<SettingsUi>> = const { RefCell::new(None) };
+    /// Where links from other apps open, as the settings say now.
+    static OTHER_APP_LINKS: Cell<OtherAppLinks> = const { Cell::new(OtherAppLinks::QuickWindow) };
 }
 
-/// Sets when idle tabs unload and stale tabs archive, in every window open now
-/// and later.
-fn apply_unload(tabs: tandem_settings::TabSettings) {
+/// Sets when idle tabs unload and stale tabs archive, and whether a video floats
+/// when you leave its tab, in every window open now and later.
+fn apply_tabs(tabs: tandem_settings::TabSettings) {
     let policy = UnloadPolicy {
         after: tabs.unload_after(),
     };
     let archive = tabs.auto_archive.after();
+    let auto_pip = tabs.auto_picture_in_picture;
     with_every_window(move |chrome| {
         chrome.set_unload_policy(policy);
         chrome.set_archive_after(archive);
+        chrome.set_auto_pip(auto_pip);
     });
 }
 
@@ -49,9 +54,12 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let store = SettingsStore::open(&profile);
     tracing::info!(path = %store.path().display(), "settings");
     apply_search(&store.get().search);
-    apply_unload(store.get().tabs);
+    apply_tabs(store.get().tabs);
     apply_appearance(store.get().appearance);
     crate::replay::apply(store.get().replay.frames);
+    OTHER_APP_LINKS.with(|l| l.set(store.get().links.from_other_apps));
+    // The menu bar is in by now. Moved shortcuts build it again.
+    apply_shortcuts(mtm, &store.get().shortcuts);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
     start_updater(mtm, store.get().updates.automatic);
@@ -59,13 +67,15 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    let window = SettingsUi::new(mtm, store, home, profile, |settings| {
+    let window = SettingsUi::new(mtm, store, home, profile, move |settings| {
         crate::telemetry::settings_changed(settings);
         apply_search(&settings.search);
-        apply_unload(settings.tabs);
+        apply_tabs(settings.tabs);
         apply_appearance(settings.appearance);
         crate::replay::apply(settings.replay.frames);
+        OTHER_APP_LINKS.with(|l| l.set(settings.links.from_other_apps));
         set_automatic_updates(settings.updates.automatic);
+        apply_shortcuts(mtm, &settings.shortcuts);
     });
     window.set_import_hook(crate::imports::apply_import);
     if window.welcome_pending() {
@@ -77,7 +87,8 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         mtm,
         AppHooks {
             open_urls: Box::new(|urls| {
-                crate::chrome::open_urls(&urls);
+                let how = OTHER_APP_LINKS.with(Cell::get);
+                crate::chrome::open_links_from_apps(&urls, how);
             }),
             show_settings: Box::new(|| {
                 SETTINGS.with(|s| {

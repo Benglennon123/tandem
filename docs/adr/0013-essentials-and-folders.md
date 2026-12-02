@@ -1,6 +1,6 @@
 # 0013. Essentials and folders
 
-- Status: proposed
+- Status: proposed, folders amended by [0045](0045-folders-in-the-tab-list.md)
 - Date: 2026-11-26
 
 ## Context

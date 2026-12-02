@@ -102,6 +102,12 @@ fn changed_sections(a: &Settings, b: &Settings) -> Vec<&'static str> {
     if a.telemetry != b.telemetry {
         out.push("telemetry");
     }
+    if a.links != b.links {
+        out.push("links");
+    }
+    if a.shortcuts != b.shortcuts {
+        out.push("shortcuts");
+    }
     out
 }
 

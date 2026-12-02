@@ -11,7 +11,8 @@
 use tandem_core::TabId;
 
 use super::layout::Rect;
-use super::tab::{NavState, Tab};
+use super::side_page::{self, PageReport, header_title};
+use super::tab::Tab;
 use crate::tokens::space;
 
 /// Height of the card's header row: host, title and the two buttons.
@@ -40,12 +41,7 @@ impl Glance {
     /// The page title for the header, or nothing while it matches the host.
     #[must_use]
     pub fn title(&self) -> String {
-        let title = self.tab.title.trim();
-        if title.is_empty() || title == self.host() {
-            String::new()
-        } else {
-            title.to_owned()
-        }
+        header_title(&self.tab)
     }
 
     /// True while the previewed page is loading.
@@ -143,44 +139,11 @@ impl Glances {
         }
     }
 
-    /// Sets the preview's title. Returns true if it changed.
-    pub fn set_title(&mut self, tab: TabId, title: &str) -> bool {
-        self.update(tab, |t| {
-            let changed = t.title != title;
-            title.clone_into(&mut t.title);
-            changed
-        })
-    }
-
-    /// Sets the preview's URL after a link or redirect. Returns true if it changed.
-    pub fn set_url(&mut self, tab: TabId, url: &str) -> bool {
-        self.update(tab, |t| {
-            let changed = t.url != url;
-            url.clone_into(&mut t.url);
-            changed
-        })
-    }
-
-    /// Sets the preview's loading state. Returns true if it changed.
-    pub fn set_nav(&mut self, tab: TabId, nav: NavState) -> bool {
-        self.update(tab, |t| {
-            let changed = t.nav != nav;
-            t.nav = nav;
-            changed
-        })
-    }
-
-    /// Sets the preview's favicon, kept for when it becomes a tab.
-    pub fn set_favicon(&mut self, tab: TabId, png: Vec<u8>) -> bool {
-        self.update(tab, |t| {
-            t.favicon = Some(png.into());
-            false
-        })
-    }
-
-    fn update(&mut self, tab: TabId, f: impl FnOnce(&mut Tab) -> bool) -> bool {
+    /// Applies a report from the preview's page. Returns true when the header
+    /// should change. Reports for other tabs are ignored.
+    pub fn report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {
         match self.open.as_mut() {
-            Some(g) if g.tab.id == tab => f(&mut g.tab),
+            Some(g) if g.tab.id == tab => side_page::apply(&mut g.tab, report),
             _ => false,
         }
     }
@@ -210,6 +173,7 @@ pub fn page_frame(card: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::NavState;
 
     fn opened(glances: &mut Glances) -> (TabId, TabId) {
         let opener = TabId::new();
@@ -237,19 +201,19 @@ mod tests {
         let g = glances.current().expect("open");
         assert_eq!(g.host(), "example.com");
         assert_eq!(g.title(), "");
-        assert!(glances.set_title(tab, "example.com"));
+        assert!(glances.report(tab, PageReport::Title("example.com")));
         assert_eq!(glances.current().expect("open").title(), "");
-        assert!(glances.set_title(tab, "An example"));
+        assert!(glances.report(tab, PageReport::Title("An example")));
         assert_eq!(glances.current().expect("open").title(), "An example");
-        assert!(!glances.set_title(tab, "An example"));
+        assert!(!glances.report(tab, PageReport::Title("An example")));
     }
 
     #[test]
     fn updates_for_other_tabs_are_ignored() {
         let mut glances = Glances::default();
         let (opener, _) = opened(&mut glances);
-        assert!(!glances.set_title(opener, "Nope"));
-        assert!(!glances.set_url(opener, "https://other.test"));
+        assert!(!glances.report(opener, PageReport::Title("Nope")));
+        assert!(!glances.report(opener, PageReport::Url("https://other.test")));
         assert_eq!(glances.current().expect("open").tab.title, "");
     }
 
@@ -257,9 +221,9 @@ mod tests {
     fn url_and_loading_follow_the_page() {
         let mut glances = Glances::default();
         let (_, tab) = opened(&mut glances);
-        assert!(glances.set_url(tab, "https://example.com/b"));
-        assert!(!glances.set_url(tab, "https://example.com/b"));
-        assert!(glances.set_nav(tab, NavState::default()));
+        assert!(glances.report(tab, PageReport::Url("https://example.com/b")));
+        assert!(!glances.report(tab, PageReport::Url("https://example.com/b")));
+        assert!(glances.report(tab, PageReport::Nav(NavState::default())));
         assert!(!glances.current().expect("open").loading());
     }
 
@@ -276,8 +240,8 @@ mod tests {
     fn promote_hands_over_the_same_tab_and_opener() {
         let mut glances = Glances::default();
         let (opener, tab) = opened(&mut glances);
-        glances.set_title(tab, "Page");
-        glances.set_favicon(tab, vec![1, 2, 3]);
+        glances.report(tab, PageReport::Title("Page"));
+        glances.report(tab, PageReport::Favicon(vec![1, 2, 3]));
         let p = glances.promote().expect("promoted");
         assert_eq!(p.opener, opener);
         assert_eq!(p.tab.id, tab);

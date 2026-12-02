@@ -4,7 +4,7 @@
 //! helper that turns them on is loaded. "Add extension to tandem" on a Web Store
 //! page downloads the newest version on a thread of its own, and the extension
 //! loads after a restart. Updates are checked once per launch, in the background,
-//! and also apply after a restart. See ADR 0043 and `tandem-extensions`.
+//! and also apply after a restart. See ADR 0047 and `tandem-extensions`.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

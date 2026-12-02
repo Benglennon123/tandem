@@ -106,7 +106,7 @@ impl State {
                 let _ = self.browser.remove_essential(tab);
             }
             TabAction::NewFolder => {
-                if let Ok(Some(folder)) = self.browser.new_folder(&[tab], None) {
+                if let Ok(Some(folder)) = self.browser.new_folder_here(&[tab], None) {
                     // Name it straight away, as Zen does. Cancel keeps "New folder".
                     self.menu.rename = Some(folder);
                 }
@@ -120,6 +120,8 @@ impl State {
             TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
+            | TabAction::PinFolder
+            | TabAction::UnpinFolder
             | TabAction::RenameSpace
             | TabAction::NewSpace
             | TabAction::UseProfile(_) => {}
@@ -140,6 +142,8 @@ impl State {
                 }
                 self.check_pages();
             }
+            TabAction::PinFolder => self.browser.set_folder_pinned(folder, true),
+            TabAction::UnpinFolder => self.browser.set_folder_pinned(folder, false),
             _ => {}
         }
     }

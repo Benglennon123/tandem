@@ -181,7 +181,7 @@ Tab handling is yours, so it stays in ink.
 | `essential-icon` | 20 pt | The favicon in an Essentials tile |
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
 | `icon-plate` | `ink`, radius 5 on the 20 pt icon, icon at 70 percent | Behind a site icon that reads on neither appearance's tile any other way |
-| `folder-indent` | 16 pt | How far tabs in a folder sit in from loose pinned tabs |
+| `folder-indent` | 16 pt | How far tabs in a folder sit in from loose tabs |
 
 - The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
@@ -206,10 +206,10 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 | `strip-tab-min` | 96 pt | The narrowest a tab gets. Past that the row runs out of room |
 | `strip-tab-max` | 220 pt | The widest a tab gets when there is room to spare |
 | `strip-icon` | 34 pt | A pinned tab and the new tab button: the row favicon with 8 pt either side |
-| `strip-folder` | 104 pt | A folder header among the pinned icons |
+| `strip-folder` | 104 pt | A folder header among the pinned icons or your tabs |
 | `strip-space-max` | 200 pt | The widest the space button gets. Longer names truncate |
 
-- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
+- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs with theirs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
 - The toolbar row is what you do with the page. The sidebar toggle, back, forward and reload, the address bar, then downloads and settings.
 - The space button names the space in `body` medium and `ink`, and its profile in `caption` and `ink-3` when it is not Default, then a chevron. It sits on the address bar's fill, so it reads as a control at rest. Its menu lists every space, the one shown greyed, then "New space…", "Rename space…" and the Profile submenu. It takes the place of the space name, the space dots and the new space "+".
 - Your tabs share the room left, between `strip-tab-min` and `strip-tab-max`. A pinned icon has no title and no close button. Its title shows as a tooltip.
@@ -221,6 +221,7 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
+- A small bin follows the gear: a 20 pt `ink-2` `trash` symbol on the `control` radius, `wash` on hover and while its panel shows, tooltip "Closed tabs  ⇧⌘Y". It opens the Closed panel over the tab list, under the address bar, on `paper`. The header is a back chevron, "Closed" in `body` medium `ink`, and the count in `caption` `ink-3`. Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). On hover the age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 
@@ -237,9 +238,9 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ### Folders
 
-- A folder header is a row in the Pinned section: the group header's chevron and count in `ink-3`, the folder's name in `body` and `ink`. Its tabs sit `folder-indent` in.
+- A folder header is a row in the Pinned section or among your tabs: the group header's chevron and count in `ink-3`, the folder's name in `body` and `ink`. Its tabs sit `folder-indent` in. A folder looks the same in both.
 - A folded folder still shows its active tab under the header.
-- Menu copy: "New folder with tab", "Remove from folder", "Rename folder…", and "Delete folder" with "Keep its tabs pinned" or "Close its tabs". A new folder is called "New folder" until you name it.
+- Menu copy: "New folder with tab", "Remove from folder", "Rename folder…", "Pin folder" or "Unpin folder", and "Delete folder" with "Keep its tabs pinned" (or "Keep its tabs" among your tabs) or "Close its tabs". A new folder is called "New folder" until you name it.
 
 ## Agents in the interface
 
@@ -351,6 +352,45 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
 - Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
 
+## Picture in picture
+
+A tab's video in a small window that floats over every app. See [media](media.md#picture-in-picture).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `pip-width` | 400 pt | The window's long side when it opens |
+| `pip-min` | 240 pt | The smallest its long side gets |
+| `pip-screen-inset` | 16 pt | Between the window and the screen's edges when it opens, in the bottom right |
+| `pip-button` | 28 pt | A round button over the video |
+| `pip-pad` | 8 pt | Between a corner button and the window's edges |
+| `pip-symbol` | 12 pt | The symbol inside a button, medium weight |
+| `pip-letterbox` | `#1A1917` | Around a video of another shape, in every appearance: Ink `paper`, as video sits on dark |
+
+- The window is the video and nothing else: no title bar, no frame of its own beyond the system's rounded corners and shadow. It keeps the video's shape.
+- Its three buttons are `sheet` circles with `ink` symbols, so they read on any picture: close at the top left, back to tab at the top right, play or pause in the middle. They fade in over `fast` while the pointer is over the window and out when it leaves. Nothing moves.
+- Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
+- While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
+- The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
+
+## Quick window
+
+A link from another app, such as Slack or Mail, opens in a quick window: a small window of its own, over the app it came from. Read it and close it, or move it into a space.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `quick-size` | 960 by 720 pt | A new quick window, centred on the screen in use. It never grows past the screen less 48 pt on each side |
+| `quick-min` | 480 by 360 pt | The smallest it can be made |
+| `quick-bar` | 40 pt | The bar above the page, which holds the traffic lights. The main window's toolbar height |
+| `quick-lights` | 84 pt | Room kept at the bar's left for the traffic lights |
+| `quick-cascade` | 24 pt | How far each further quick window steps down and right |
+
+- The window is `paper`. The page sits on a `sheet` inset 8 pt from the window's edges, with the 14 pt radius, like the main window's page sheet.
+- The bar names the site in `ink`, then the page title in `ink-2`, as Glance does. The full address is its tooltip. "Open in Work", naming the space, sits at the bar's right in `ink-2`. A long space name reads "Open in space". The traffic lights close it.
+- A quick window is yours, so it is paper and ink. No accent.
+- "Open in" or Command Return moves the page into that space as a tab and brings the main window forward, keeping the page. Command W or the close button discards it.
+- Light or dark follows the main window.
+- Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
@@ -387,6 +427,12 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - The sidebar's bottom bar has a gear at its left, `settings-gear` in `ink`, so it is found at a glance. It is the one way into settings with the mouse, so it outranks the `ink-2` "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
+- The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `shortcut-keys` | 112 pt | The width of an action's keys button |
+| `shortcut-reset` | 56 pt | The width of the Reset button beside it |
 
 ## Voice
 

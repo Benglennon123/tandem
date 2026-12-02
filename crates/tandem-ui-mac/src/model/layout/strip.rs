@@ -23,12 +23,12 @@ use tandem_core::TabId;
 
 use super::agents::AGENT_RULE_BAND;
 use super::essentials::{ESSENTIAL_GAP, EssentialsGrid};
-use super::page::{Gap, SpaceLayout};
+use super::page::{Gap, SpaceLayout, foldered};
 use super::{
     ADDRESS_HEIGHT, COPY_SIZE, GROUP_GAP, ROW_GAP, Rect, SIDEBAR_PAD, SidebarChrome, SidebarItem,
     TOOL_GAP, TOOL_SIZE, TRAFFIC_LIGHT_ZONE, ToolbarButton,
 };
-use crate::model::browser::{PinnedEntry, Section, Space};
+use crate::model::browser::{Section, SectionEntry, Space};
 use crate::tokens::space;
 
 /// `strip-height`: the tab row, the address row and a gap under it.
@@ -170,7 +170,7 @@ pub fn layout_strip(page: &Space, essentials: &[TabId], width: f64, center: f64)
         grid: placed.grid,
         agents: placed.agents,
         gaps: placed.gaps,
-        pinned_folders: page.pinned().iter().map(|t| page.folder_of(*t)).collect(),
+        foldered: foldered(page),
         inner: width,
         cross: Some((top, STRIP_TAB_HEIGHT)),
     }
@@ -208,8 +208,8 @@ impl Placer {
 
     fn run(mut self, page: &Space, essentials: &[TabId]) -> Self {
         self.tiles(essentials);
-        self.pinned(page);
-        self.tabs(page.section(Section::Tabs));
+        self.listed(page, Section::Pinned);
+        self.listed(page, Section::Tabs);
         self.push(SidebarItem::NewTab, STRIP_ICON);
         let agents = page.section(Section::Agents);
         if !agents.is_empty() {
@@ -269,13 +269,15 @@ impl Placer {
         self.x = end + GROUP_GAP;
     }
 
-    /// Pinned tabs and folders, with the same drop gaps as the sidebar's
-    /// Pinned section. A folded folder still shows its active tab.
-    fn pinned(&mut self, page: &Space) {
+    /// The tabs and folders of the Pinned section, as icons, or of the tab
+    /// list, as tabs, with the same drop gaps as in the sidebar. A folded
+    /// folder still shows its active tab. The tab list always takes a drop.
+    fn listed(&mut self, page: &Space, section: Section) {
+        let pinned = section == Section::Pinned;
         let mut p = 0;
         let mut after_folder = false;
-        let pinned_gap = |index, folder, aim, line, top| Gap {
-            section: Section::Pinned,
+        let gap = |index, folder, aim, line, top| Gap {
+            section,
             index,
             folder,
             aim,
@@ -283,19 +285,23 @@ impl Placer {
             indent: 0.0,
             top,
         };
-        for entry in page.pinned_entries() {
+        let entries = page.entries(section);
+        if !pinned && entries.is_empty() {
+            let before = self.before();
+            self.gaps.push(gap(0, None, before, before, true));
+        }
+        for entry in entries {
             let nudge = if after_folder { NUDGE } else { 0.0 };
             let before = self.before();
-            self.gaps
-                .push(pinned_gap(p, None, before + nudge, before, true));
+            self.gaps.push(gap(p, None, before + nudge, before, true));
             after_folder = false;
             let folder = match entry {
-                PinnedEntry::Tab(id) => {
-                    self.icon(id);
+                SectionEntry::Tab(id) => {
+                    self.place(id, pinned);
                     p += 1;
                     continue;
                 }
-                PinnedEntry::Folder(f) => f,
+                SectionEntry::Folder(f) => f,
             };
             let Some(f) = page.folder(folder) else {
                 continue;
@@ -306,7 +312,7 @@ impl Placer {
             let into = if folded { p + n } else { p };
             let line = head.max_x() + ROW_GAP / 2.0;
             self.gaps
-                .push(pinned_gap(into, Some(folder), head.center().0, line, false));
+                .push(gap(into, Some(folder), head.center().0, line, false));
             let shown: Vec<(usize, TabId)> = f
                 .tabs()
                 .iter()
@@ -318,14 +324,14 @@ impl Placer {
                 if !folded && i > 0 {
                     let before = self.before();
                     self.gaps
-                        .push(pinned_gap(p + i, Some(folder), before, before, false));
+                        .push(gap(p + i, Some(folder), before, before, false));
                 }
-                self.icon(id);
+                self.place(id, pinned);
             }
             if !folded {
                 let after = self.before();
                 self.gaps
-                    .push(pinned_gap(p + n, Some(folder), after - NUDGE, after, false));
+                    .push(gap(p + n, Some(folder), after - NUDGE, after, false));
                 after_folder = true;
             }
             p += n;
@@ -333,25 +339,19 @@ impl Placer {
         if p > 0 {
             let after = self.before();
             let nudge = if after_folder { NUDGE } else { 0.0 };
-            self.gaps
-                .push(pinned_gap(p, None, after + nudge, after, true));
-            self.x += PART - ROW_GAP;
+            self.gaps.push(gap(p, None, after + nudge, after, true));
+            if pinned {
+                self.x += PART - ROW_GAP;
+            }
         }
     }
 
-    fn tabs(&mut self, tabs: &[TabId]) {
-        let first = self.x;
-        self.gap(Section::Tabs, 0, first, self.before());
-        for (index, id) in tabs.iter().enumerate() {
-            if index > 0 {
-                let before = self.before();
-                self.gap(Section::Tabs, index, before, before);
-            }
-            self.tab(*id);
-        }
-        if !tabs.is_empty() {
-            let after = self.before();
-            self.gap(Section::Tabs, tabs.len(), after, after);
+    /// A tab of a listed section: an icon when pinned, a tab otherwise.
+    fn place(&mut self, id: TabId, pinned: bool) {
+        if pinned {
+            self.icon(id);
+        } else {
+            self.tab(id);
         }
     }
 
@@ -607,5 +607,25 @@ mod tests {
         assert!(strip_page_frame(1, 1, tabs, 0.0).x.abs() < 1e-9);
         assert!((strip_page_frame(2, 1, tabs, 0.0).x - 1000.0).abs() < 1e-9);
         assert!((strip_page_frame(0, 1, tabs, 0.0).height - 40.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn folders_in_the_tab_list_lead_their_tabs_in_the_row() {
+        let (mut b, ids) = browser(0, 3);
+        let f = b
+            .new_folder(&ids[1..], Section::Tabs, None)
+            .unwrap()
+            .unwrap();
+        let l = strip(&b, 1200.0);
+        let head = l.rect_of(SidebarItem::Folder(f)).unwrap();
+        assert!(rect(&l, ids[0]).max_x() < head.x);
+        assert!(head.max_x() < rect(&l, ids[1]).x);
+        assert!(rect(&l, ids[1]).width > STRIP_ICON, "tabs, not icons");
+        let d = l.drop_target(head.center().0, 20.0, false, Some((Section::Tabs, 0)));
+        assert_eq!(d.map(|d| d.folder), Some(Some(f)));
+        b.toggle_folder(f);
+        b.activate(ids[0]).unwrap();
+        let l = strip(&b, 1200.0);
+        assert_eq!(l.rect_of(SidebarItem::Tab(ids[2])), None, "folded away");
     }
 }

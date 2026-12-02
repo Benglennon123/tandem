@@ -9,6 +9,8 @@ pub mod appearance;
 pub mod approval;
 pub mod archive;
 pub mod browser;
+pub mod closed_panel;
+pub(crate) mod closed_rows;
 pub mod command;
 pub mod downloads;
 pub mod find;
@@ -28,14 +30,18 @@ pub mod page;
 pub mod pages;
 pub mod permissions;
 pub mod pill;
+pub mod pip;
 pub mod pointer;
 pub mod problem;
 pub mod profile;
 pub mod protected_media;
+pub mod quick;
 pub mod replay;
 pub mod saved;
 pub mod settings_page;
 pub mod settings_preview;
+pub mod shortcuts_page;
+pub mod side_page;
 pub mod sidebar;
 pub mod site_icons;
 pub mod space;
@@ -54,8 +60,8 @@ pub mod zoom;
 pub use appearance::{Appearance, Tone};
 pub use archive::StaleTabs;
 pub use browser::{
-    AgentTab, Browser, CloseOutcome, Folder, FolderId, MAX_ESSENTIALS, NavState, PinnedEntry,
-    Section, Space, SpaceId, Tab, TabAudio,
+    AgentTab, Browser, CloseOutcome, ClosedBy, ClosedEntry, Folder, FolderId, MAX_ESSENTIALS,
+    NavState, Section, SectionEntry, Space, SpaceId, Tab, TabAudio,
 };
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};

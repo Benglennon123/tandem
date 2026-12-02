@@ -59,8 +59,8 @@ fn non_empty(s: &CefStringUserfree) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-/// Reads what was under the pointer.
-fn context_of(browser: &Browser, params: &ContextMenuParams) -> MenuContext {
+/// Reads what was under the pointer. `main` is whether it was in the main frame.
+fn context_of(browser: &Browser, params: &ContextMenuParams, main: bool) -> MenuContext {
     let types = params.type_flags().as_ref().0;
     let edit = params.edit_state_flags().as_ref().0;
     let image =
@@ -70,6 +70,7 @@ fn context_of(browser: &Browser, params: &ContextMenuParams) -> MenuContext {
             .then(|| non_empty(&params.link_url()))
             .flatten(),
         image: image.then(|| non_empty(&params.source_url())).flatten(),
+        video: main && params.media_type() == ContextMenuMediaType::VIDEO,
         selection: (types & TYPE_SELECTION != 0)
             .then(|| non_empty(&params.selection_text()))
             .flatten(),
@@ -106,7 +107,8 @@ wrap_context_menu_handler! {
                 callback.cancel();
                 return 1;
             }
-            let ctx = context_of(browser, params);
+            let main = frame.as_deref().is_some_and(|f| f.is_main() != 0);
+            let ctx = context_of(browser, params, main);
             let point = (params.xcoord(), params.ycoord());
             let entries = menu_items(&ctx);
             let picked = pop_up(&entries);
@@ -145,6 +147,12 @@ fn run(
         MenuAction::SaveImage | MenuAction::CopyImage => {
             if let Some(url) = &ctx.image {
                 fetch_image(browser, url, action == MenuAction::SaveImage);
+            }
+        }
+        MenuAction::PictureInPicture => {
+            if let Some(main) = browser.main_frame() {
+                let script = crate::pip::ask_script(x, y);
+                main.execute_java_script(Some(&CefString::from(script.as_str())), None, 0);
             }
         }
         MenuAction::SearchSelection => {

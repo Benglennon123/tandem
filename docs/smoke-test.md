@@ -21,6 +21,8 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 ## Media
 
 5. **YouTube.** Play any video on `https://www.youtube.com`. Correct: sound and picture start, and the tab shows its speaker. Press `f`. The video grows out of its sheet to fill the screen, with no sideways slide to a new Space. Press Esc. It shrinks back into the tab at the same place in the video, with the traffic lights back.
+5a. **Picture in picture.** On a playing YouTube video, right click the player twice and choose Picture in picture from tandem's menu. Correct: a small window floats in the bottom right of the screen with only the video, still playing with sound, and the tab's sheet says "Playing in picture in picture". Hover it: close, back to tab and pause show. Pause and play. Drag it and resize it: it keeps the video's shape. Switch to another app: it stays on top. Press back to tab: the video is back in the page, still playing.
+5b. **Automatic picture in picture.** With the YouTube video playing, switch to another tab. Correct: the video floats, still playing. Switch back: it returns to its page. Leave again, then press close on the window: the video stops, and its tab is quiet. Turn off Settings > Tabs > "Picture in picture when you leave a tab", play again and switch tabs: nothing floats, and the sound goes on from the tab.
 6. **Camera and mic.** Go to `https://meet.jit.si`, start a meeting with any name. Correct: a prompt over the tab names the site and asks for the camera and microphone. Allow. Your camera shows and the mic meter moves. Leave the meeting. The camera light goes off.
 
 ## Prompts
@@ -42,6 +44,16 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 15. **Find in page.** On the same page, press Cmd+F and type `wheel`. Correct: matches highlight and the count shows. Return moves to the next match. Esc closes find.
 16. **Zoom.** Still there, press Cmd+= twice, then Cmd+-. Correct: the page grows, then shrinks one step. Open another Wikipedia page. It has the same zoom. Press Cmd+0 to reset.
 
+## Tabs
+
+16a. **Folders in the tab list.** Open three tabs. Right click one and choose "New folder with tab". Correct: a sheet asks for a name, and the folder appears in your tabs, not in Pinned, with the tab indented under it. Drag a second tab onto the folder header: it joins. Drag a pinned tab into the folder: it joins and is no longer pinned. Press "Clear" on the hairline: the loose tab closes, the folder and its tabs stay. Drag the folder header up into Pinned: the whole folder moves and its tabs are pinned. Right click the header and choose "Unpin folder": it goes back to the top of your tabs. Right click it, Delete folder > Close its tabs, then Cmd+Shift+T: the folder comes back with its tabs. Set Settings > Appearance > Sidebar to Top: the folder header leads its tabs in the tab row. Set it back.
+
+16b. **Closed tabs.** Close two tabs in this space, switch to another space and close one there. Press the small bin after the gear in the bottom bar. Correct: the tab list gives way to "Closed" with a count, the tabs grouped under each space's name, this space first and newest first, each with how long ago at the right. Hover a row: it lights and a reopen button replaces the age. Click the other space's tab: tandem switches to that space and the tab is back where it was, folder and all, and the panel stays open. Press the back chevron or the bin: the tab list is back. Press Shift+Cmd+Y: the panel toggles. Hide the sidebar (Cmd+B) and press Shift+Cmd+Y: the closed list opens in the command bar instead, and typing filters it. Press Cmd+Shift+T: the newest close still comes back as before. With auto-archive on, an archived tab shows in the same list, marked "archived". Ask an agent to close a tab it opened with `tandem.closeTab`: its row says "claude · closed" in mono, in the accent, and reopening it brings it back as "claude · done". With nothing closed, the panel says "Nothing closed yet". Set Settings > Appearance > Sidebar to Top: no bin, and Shift+Cmd+Y opens the command bar list. Set it back.
+
+## Shortcuts
+
+16c. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, Tab, Spaces and History, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate Tab shows ⌘D, and Pin or Unpin Tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
+
 ## Agents
 
 These need an agent connected to tandem over MCP, such as Claude Code.
@@ -56,10 +68,16 @@ These need an agent connected to tandem over MCP, such as Claude Code.
 20d. **Agent asks before sending.** Ask the agent to write a short message in a chat or mail site you are signed in to and send it. Correct: it types, then stops. The panel says "Approve: click ..." in the needs-you color, and a card over the page asks, with the agent's name, the site and "This can't be undone". The page behind stays readable and Return in the page does not allow it. Choose Don't allow: nothing is sent and the agent says you declined. Ask again and choose Allow: the message sends once. Ask it to buy something in a shop's checkout: the card has no "Allow on this site". Ask the agent to run `tandem.evaluate` on a new site: a card asks to run a script there.
 20e. **Agent done.** After 20b, end the agent's session, for example by quitting its client. Correct: its tab stays open where it was. The sidebar line says "claude · done" in grey, with no dot, and the page has no outline. The panel says "Done" in grey, with no dot and no Take over or Hand back, folded or open. The steps still list every step and end with "claude is done", and the replay button still plays. Click and type in the page: it works as your own tab. In a new session, ask the agent to close a tab it opened with `tandem.closeTab`. Correct: that tab closes.
 
+## Links from other apps
+
+These need tandem set as the default browser.
+
+20f. **Quick window.** Check Settings > Tabs > "Open links from other apps" reads "In a quick window". Click a link in another app, such as Notes or Mail. Correct: a small window opens over that app, with the site and page title in its bar and "Open in" naming your current space. The main window stays where it was. Scroll and click in the page: it works. Press Command W: it closes and nothing was added to the sidebar. Click another link, then press "Open in" (or Command Return). Correct: the main window comes forward on that space, the page is a new tab at the bottom of Tabs, and it did not reload. Click a link from a space with a Work profile showing: it stays signed in as in Work. Set the menu to "As a new tab" and click a link: it opens as a tab, as before.
+
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
-22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
+22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
 
 ## After
 

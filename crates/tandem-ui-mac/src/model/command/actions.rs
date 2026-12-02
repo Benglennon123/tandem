@@ -5,7 +5,7 @@
 
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
-use super::super::keys::{Command, DELETE_KEY, ESCAPE_KEY, Modifiers, TAB_KEY, shortcuts};
+use super::super::keys::{Command, active};
 use super::super::split::SplitCommand;
 use super::{CommandAction, CommandItem};
 
@@ -75,6 +75,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::ShowHistory, "Show history", Needs::Nothing),
+    (Command::ShowClosedTabs, "Closed tabs", Needs::Nothing),
     (
         Command::ClearBrowsingData,
         "Clear browsing data",
@@ -178,6 +179,7 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
                     title: title.to_owned(),
                     subtitle: shortcut_label(command).unwrap_or_default(),
                     hint: "Run",
+                    agent: false,
                 },
             })
         })
@@ -204,26 +206,7 @@ pub fn shortcut_label(command: Command) -> Option<String> {
     if command == Command::OpenSettings {
         return Some("⌘,".to_owned());
     }
-    let s = shortcuts().into_iter().find(|s| s.command == command)?;
-    let Modifiers {
-        command: cmd,
-        shift,
-        control,
-        option,
-    } = s.modifiers;
-    let mut out = String::new();
-    for (held, glyph) in [(control, '⌃'), (option, '⌥'), (shift, '⇧'), (cmd, '⌘')] {
-        if held {
-            out.push(glyph);
-        }
-    }
-    match s.key.as_str() {
-        TAB_KEY => out.push('⇥'),
-        ESCAPE_KEY => out.push('⎋'),
-        DELETE_KEY => out.push('⌫'),
-        key => out.push_str(&key.to_uppercase()),
-    }
-    Some(out)
+    active().binding(command).map(|b| b.label())
 }
 
 /// A button tooltip that names its shortcut, such as "Copy URL  ⇧⌘C".
@@ -296,7 +279,11 @@ mod tests {
     #[test]
     fn tab_actions_need_a_tab_and_pin_follows_state() {
         let empty = Browser::default();
-        assert_eq!(titles("close tab", &empty), ["Reopen closed tab"]);
+        // "Close tab" needs a tab. The closed tab actions do not.
+        assert_eq!(
+            titles("close tab", &empty),
+            ["Reopen closed tab", "Closed tabs"]
+        );
         let mut b = Browser::default();
         let tab = b.open_tab("https://a.test/", "A");
         assert_eq!(titles("pin tab", &b), ["Pin tab"]);

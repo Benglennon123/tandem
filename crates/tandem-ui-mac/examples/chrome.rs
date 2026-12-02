@@ -6,8 +6,9 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
-//! playing, `site`, the website's hero, or `notice` and
+//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
+//! playing, `site`, the website's hero, `quick`, a link from another app in a quick
+//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
@@ -87,6 +88,9 @@ fn main() -> anyhow::Result<()> {
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
     }
+    if matches!(demo.as_deref(), Some("closed" | "closed-bar")) {
+        closed_demo(&mut browser, agent)?;
+    }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -134,7 +138,12 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent" | "trail" | "site" | "notice" | "notice-more") => {}
+        Some("closed") => chrome.perform(Command::ShowClosedTabs),
+        Some("closed-bar") => {
+            chrome.perform(Command::ToggleCompact);
+            chrome.perform(Command::ShowClosedTabs);
+        }
+        Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts") => {}
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
@@ -147,6 +156,22 @@ fn main() -> anyhow::Result<()> {
     if let Some(window) = chrome.window() {
         tracing::info!(window = window.windowNumber(), "chrome window open");
     }
+
+    // A link from another app, in its quick window. The snapshot draws that window.
+    let quick = (demo.as_deref() == Some("quick"))
+        .then(|| {
+            chrome.open_quick_link(
+                "https://www.figma.com/design/tandem/Quick-window",
+                snapshot_path.is_none(),
+            )
+        })
+        .flatten();
+
+    let settings = if demo.as_deref() == Some("shortcuts") {
+        Some(shortcuts_demo(mtm, &chrome)?)
+    } else {
+        None
+    };
 
     let notice = match demo.as_deref() {
         Some(which @ ("notice" | "notice-more")) => {
@@ -161,7 +186,10 @@ fn main() -> anyhow::Result<()> {
         _ => None,
     };
     if let Some(path) = snapshot_path {
-        let window = chrome.window().context("the chrome has no window")?;
+        let window = match &quick {
+            Some(window) => window.clone(),
+            None => chrome.window().context("the chrome has no window")?,
+        };
         // Let deferred layout, appearance changes and animations settle first.
         settle(std::time::Duration::from_millis(600));
         snapshot(&window, &path)?;
@@ -171,6 +199,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     app.run();
+    drop(settings);
     drop(notice);
     drop(chrome);
     return Ok(());
@@ -211,6 +240,36 @@ fn main() -> anyhow::Result<()> {
             takes_focus: false,
         };
         Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
+    }
+
+    // Settings on the shortcuts pane, on a settings file of its own with keys
+    // moved: Duplicate Tab took ⌘D from Pin, Rename Space has ⌃⇧R, Print has ⌥⌘P.
+    fn shortcuts_demo(
+        mtm: MainThreadMarker,
+        chrome: &BrowserChrome,
+    ) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+        use tandem_ui_mac::mac::{SettingsUi, apply_shortcuts};
+        use tandem_ui_mac::model::settings_page::SettingsPane;
+
+        let dir = std::env::temp_dir().join("tandem-shortcuts-demo");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+        let mut store = tandem_settings::SettingsStore::open(&dir);
+        store
+            .update(|s| {
+                let o = &mut s.shortcuts.overrides;
+                o.insert("duplicate_tab".into(), Some("cmd+d".into()));
+                o.insert("toggle_pin".into(), None);
+                o.insert("rename_space".into(), Some("ctrl+shift+r".into()));
+                o.insert("print".into(), Some("cmd+option+p".into()));
+            })
+            .context("could not write the demo settings")?;
+        apply_shortcuts(mtm, &store.get().shortcuts);
+        let ui = SettingsUi::new(mtm, store, dir.clone(), dir, move |s| {
+            apply_shortcuts(mtm, &s.shortcuts);
+        });
+        ui.show_pane(chrome.cover_host(), SettingsPane::Shortcuts);
+        Ok(ui)
     }
 
     // Runs the main run loop for a while, so queued work and animations finish.
@@ -283,6 +342,36 @@ fn main() -> anyhow::Result<()> {
             b.push_step(tab, step)?;
         }
         b.activate(tab)?;
+        Ok(())
+    }
+
+    // Closes a few tabs: two of yours, one an agent closed, two archived and one
+    // in another space, so the recently closed list shows every kind.
+    fn closed_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
+        let home = b.active_space_index();
+        anyhow::ensure!(b.switch_space(1), "the demo has a Work space");
+        let work = b.open_tab("https://linear.app/team/issues", "Issues · Linear");
+        b.close(work)?;
+        anyhow::ensure!(b.switch_space(home), "the demo has a first space");
+        let old = [
+            b.open_tab(
+                "https://en.wikipedia.org/wiki/Tandem_bicycle",
+                "Tandem bicycle",
+            ),
+            b.open_tab("https://www.bbc.co.uk/weather", "BBC Weather"),
+        ];
+        b.close_many(&old);
+        b.mark_archived(&old);
+        let mine = b.open_tab(
+            "https://doc.rust-lang.org/book/",
+            "The Rust Programming Language",
+        );
+        b.close(mine)?;
+        let theirs = b.open_agent_tab(agent, "https://github.com/tandem/pulls", "Pull requests");
+        b.close(theirs)?;
+        b.mark_closed_by_agent(theirs);
+        let last = b.open_tab("https://news.ycombinator.com/", "Hacker News");
+        b.close(last)?;
         Ok(())
     }
 
@@ -372,7 +461,10 @@ fn main() -> anyhow::Result<()> {
         }
         // Music and Notes share a folder in the Pinned section.
         let later: Vec<_> = b.active_space().pinned().to_vec();
-        b.new_folder(&later, Some("Later"))?;
+        b.new_folder(&later, Section::Pinned, Some("Later"))?;
+        // Two Rust pages share a folder in the tab list.
+        let rust: Vec<_> = b.active_space().tabs()[1..3].to_vec();
+        b.new_folder(&rust, Section::Tabs, Some("Rust"))?;
         // Two agent tabs: one an agent is driving, one where it asked for help.
         b.open_agent_tab("claude", "https://www.amazon.com/", "Amazon.com");
         let blocked = b.open_agent_tab("claude", "https://accounts.example.com/login", "Sign in");

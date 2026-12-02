@@ -96,6 +96,7 @@ wrap_load_handler! {
             // only for a new document, never for a same-page URL change such as
             // `history.pushState`, which leaves the sound playing.
             page_changed(&self.audible, &self.events);
+            pip_page_changed(&self.events);
             // After a failed load Chromium commits its own error page. It is not a
             // new page, so the app keeps showing why the load failed.
             let url = CefString::from(&frame.url()).to_string();

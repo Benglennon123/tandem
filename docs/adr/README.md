@@ -48,4 +48,8 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0040](0040-agent-tabs-stay-open-when-the-agent-is-done.md) | Agent tabs stay open when the agent is done | Proposed |
 | [0041](0041-scripts-say-what-they-did.md) | Scripts say what they did | Proposed |
 | [0042](0042-link-the-cef-framework-at-launch.md) | Link the CEF framework at launch | Accepted |
-| [0043](0043-extensions-run-in-alloy-tabs.md) | Extensions run in our Alloy tabs, not in Chrome style | Proposed |
+| [0043](0043-picture-in-picture-in-our-own-window.md) | Picture in picture in our own window | Proposed |
+| [0044](0044-links-from-other-apps-open-in-a-quick-window.md) | Links from other apps open in a quick window | Proposed |
+| [0045](0045-folders-in-the-tab-list.md) | Folders in the tab list | Proposed |
+| [0046](0046-saved-passwords-through-extensions.md) | Saved passwords through extensions | Proposed |
+| [0047](0047-extensions-run-in-alloy-tabs.md) | Extensions run in our Alloy tabs, not in Chrome style | Proposed |

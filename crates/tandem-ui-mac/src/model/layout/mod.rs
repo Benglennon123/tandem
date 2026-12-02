@@ -11,8 +11,8 @@ mod corners;
 mod dock;
 mod essentials;
 mod hold;
+mod listed;
 mod page;
-mod pinned;
 mod strip;
 
 pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};
@@ -24,10 +24,10 @@ pub use self::essentials::{
     columns as essential_columns, tile_marker,
 };
 pub use self::hold::{HOLD_SECS, Hold, HoldTarget};
+pub use self::listed::FOLDER_INDENT;
 pub use self::page::{
     CLEAR_WIDTH, DROP_LINE, DropTarget, SidebarHit, SidebarItem, SpaceLayout, layout_space,
 };
-pub use self::pinned::FOLDER_INDENT;
 pub use self::strip::{
     STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX, STRIP_TAB_HEIGHT, STRIP_TAB_MAX,
     STRIP_TAB_MIN, StripBar, layout_strip, strip_bar, strip_page_frame,
@@ -303,15 +303,27 @@ pub fn settings_button(height: f64) -> Rect {
     )
 }
 
+/// Frame of the Closed button, the small bin after Settings in the sidebar's
+/// bottom bar. A dot-sized target, like the "+".
+#[must_use]
+pub fn closed_button(height: f64) -> Rect {
+    Rect::new(
+        settings_button(height).max_x() + space::S4,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
+        DOT_TARGET,
+        DOT_TARGET,
+    )
+}
+
 /// Height of the tag slot in the sidebar's bottom bar.
 pub const BAR_TAG_HEIGHT: f64 = 20.0;
 
-/// Frame of the tag slot after the Settings button in the sidebar's bottom bar.
+/// Frame of the tag slot after the Closed button in the sidebar's bottom bar.
 /// A private window says "Private" here. A normal window leaves it empty.
 #[must_use]
 pub fn bar_tag_frame(height: f64) -> Rect {
     Rect::new(
-        settings_button(height).max_x() + space::S8,
+        closed_button(height).max_x() + space::S8,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
         64.0,
         BAR_TAG_HEIGHT,
@@ -418,13 +430,13 @@ mod tests {
             "the gear's centre mirrors the plus's"
         );
         assert!(gear.x >= 0.0);
-        assert!(
-            gear.max_x() + space::S4 <= tag.x,
-            "the tag follows settings"
-        );
-        // The tag fades in a narrow sidebar, but the dots never reach the gear.
+        let bin = closed_button(800.0);
+        assert!(gear.max_x() < bin.x, "the bin follows settings");
+        assert!((bin.center().1 - dots[0].center().1).abs() < 1e-9);
+        assert!(bin.max_x() + space::S4 <= tag.x, "the tag follows the bin");
+        // The tag fades in a narrow sidebar, but the dots never reach the bin.
         assert!(space_dots(240.0, 800.0, 3)[0].x >= tag.x + 56.0);
-        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= gear.max_x() + DOT_GAP);
+        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= bin.max_x() + DOT_GAP);
     }
 
     const MIN_SIDEBAR: f64 = crate::model::sidebar::MIN_WIDTH;

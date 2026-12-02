@@ -91,14 +91,14 @@ This is the table on the site's `/compare` page (`site/src/components/Browsers.a
 
 ## Gaps, ranked for developers
 
-Extensions come first. They are what stops a developer making tandem their default, and they would also bring a password manager and an ad blocker. Every tab runs in CEF's Alloy style. On macOS, CEF 156 cannot put a Chrome style tab in our own views, so Chrome style is out. Extensions already run in Alloy tabs. What is missing is installing them, their buttons and popups, and the `tabs` API. See [ADR 0043](adr/0043-extensions-run-in-alloy-tabs.md).
+Extensions come first. They are what stops a developer making tandem their default, and they would also bring a password manager and an ad blocker. Every tab runs in CEF's Alloy style. On macOS, CEF 156 cannot put a Chrome style tab in our own views, so Chrome style is out. Extensions already run in Alloy tabs. What is missing is installing them, their buttons and popups, and the `tabs` API. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md).
 
 | Rank | Gap | Why developers care | Route |
 | --- | --- | --- | --- |
-| 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Alloy tabs plus our own install, buttons and popups. ADR 0043. |
-| 2 | Fills saved passwords | Every login means copying from Passwords. | Apple's iCloud Passwords extension (ADR 0011), once extensions install. Chrome's password manager needs Chrome style, which is out. |
+| 1 | Extensions | 1Password, uBlock, React DevTools, Vimium. Without them tandem is not the default. | Alloy tabs plus our own install, buttons and popups. ADR 0047. |
+| 2 | Fills saved passwords | Every login means copying from Passwords. | Password manager extensions. Apple's iCloud Passwords extension later. ADR 0046. |
 | 3 | Ad and tracker blocking | Most developers run uBlock everywhere. | Built in, with Brave's adblock-rust. |
-| 4 | Picture in picture | Talks and tutorials beside the editor. | Our own floating window. See [media](media.md#picture-in-picture). |
+| 4 | Picture in picture | Talks and tutorials beside the editor. | Our own floating window, ADR 0043. See [media](media.md#picture-in-picture). |
 | 5 | Handoff to iPhone | Carry on reading a page on the phone. | macOS Handoff. About a day of work. |
 | 6 | Translate a page | Docs and issues in other languages. Lower for developers. | Not chosen yet. |
 | 7 | Netflix and Spotify | Music while working. | Widevine signing from Google or castLabs, not code. See [media](media.md#drm-spotify-and-netflix). |
@@ -107,7 +107,6 @@ Extensions come first. They are what stops a developer making tandem their defau
 
 - Should the site lead with agents for developers, rather than with a calm daily browser? Today the home page leads with the browser.
 - Do we show the gaps on the public `/compare` page, or keep them in the FAQ until they close?
-- The site's get started steps and FAQ suggest tandem fills passwords. It does not yet (ADR 0019). Fix the wording.
 
 ## Sources
 

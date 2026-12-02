@@ -18,8 +18,10 @@
 
 mod appearance;
 mod archive;
+mod links;
 mod replay;
 mod search;
+mod shortcuts;
 mod store;
 mod updates;
 mod uploads;
@@ -30,8 +32,10 @@ pub use appearance::{
     AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
 pub use archive::AutoArchive;
+pub use links::{LinkSettings, OtherAppLinks};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
+pub use shortcuts::ShortcutSettings;
 pub use store::{FILE_NAME, SettingsStore};
 pub use updates::UpdateSettings;
 pub use uploads::UploadSettings;
@@ -63,6 +67,10 @@ pub struct Settings {
     pub uploads: UploadSettings,
     /// Whether agent tabs keep a replay.
     pub replay: ReplaySettings,
+    /// Where links from other apps open.
+    pub links: LinkSettings,
+    /// Keyboard shortcuts moved from their defaults.
+    pub shortcuts: ShortcutSettings,
 }
 
 impl Default for Settings {
@@ -78,6 +86,8 @@ impl Default for Settings {
             telemetry: TelemetrySettings::default(),
             uploads: UploadSettings::default(),
             replay: ReplaySettings::default(),
+            links: LinkSettings::default(),
+            shortcuts: ShortcutSettings::default(),
         }
     }
 }
@@ -113,6 +123,10 @@ pub struct TabSettings {
     /// Human tabs in the Tabs section unused this long are archived: closed into
     /// the closed tabs list. Pinned, Essentials and agent tabs never are.
     pub auto_archive: AutoArchive,
+    /// Leaving a tab whose video plays with sound floats the video in picture in
+    /// picture, as Arc and Zen do. A page's own picture in picture button works
+    /// either way.
+    pub auto_picture_in_picture: bool,
 }
 
 impl Default for TabSettings {
@@ -121,6 +135,7 @@ impl Default for TabSettings {
             unload_idle: true,
             unload_after_minutes: 30,
             auto_archive: AutoArchive::Off,
+            auto_picture_in_picture: true,
         }
     }
 }
@@ -281,6 +296,15 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"tabs":{"unload_after_minutes":5}}"#)?;
         assert_eq!(s.tabs.unload_after(), Some(Duration::from_secs(5 * 60)));
         assert_eq!(s.tabs.auto_archive, AutoArchive::Off);
+        assert!(s.tabs.auto_picture_in_picture);
+        Ok(())
+    }
+
+    #[test]
+    fn auto_picture_in_picture_can_be_turned_off() -> Result<(), serde_json::Error> {
+        let s: Settings = serde_json::from_str(r#"{"tabs":{"auto_picture_in_picture":false}}"#)?;
+        assert!(!s.tabs.auto_picture_in_picture);
+        assert!(s.tabs.unload_idle);
         Ok(())
     }
 

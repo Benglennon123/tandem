@@ -2,11 +2,15 @@
 //!
 //! Closed tabs go on a stack in batches. One close is a batch of one. "Clear",
 //! "Close other tabs" and "Close tabs below" close a batch of many, so one
-//! "Reopen closed tab" brings them all back where they were.
+//! "Reopen closed tab" brings them all back where they were. Those three close
+//! loose tabs only: a folder in the tab list is kept, as ADR 0045 says.
+
+use std::time::Instant;
 
 use tandem_core::TabId;
 
 use super::super::folder::Folder;
+use super::closed_list::ClosedBy;
 use super::{Browser, FolderId, MAX_ESSENTIALS, Section, SpaceId, Tab};
 use crate::UiMacError;
 
@@ -16,13 +20,17 @@ const CLOSED_LIMIT: usize = 64;
 /// A closed tab and where it was, for reopening.
 #[derive(Debug, Clone)]
 pub(super) struct ClosedTab {
-    tab: Tab,
-    space: SpaceId,
+    pub(super) tab: Tab,
+    pub(super) space: SpaceId,
     section: Section,
     index: usize,
     /// The folder it sat in, so reopening puts it back, making the folder again
     /// if it went away.
     folder: Option<(FolderId, String)>,
+    /// Who closed it: you, auto-archive or an agent.
+    pub(super) by: ClosedBy,
+    /// When it closed, for the Closed panel's "5m".
+    pub(super) at: Instant,
 }
 
 /// Tabs closed together, in the order they were closed.
@@ -101,7 +109,8 @@ impl Browser {
         }
     }
 
-    /// The tabs "Clear" closes: every tab in the clearable sections of the active space.
+    /// The tabs "Clear" closes: every loose tab in the clearable sections of
+    /// the active space. Tabs in folders stay.
     #[must_use]
     pub fn clearable_tabs(&self) -> Vec<TabId> {
         let space = self.active_space();
@@ -109,11 +118,12 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
+            .filter(|t| space.folder_of(*t).is_none())
             .collect()
     }
 
-    /// The tabs "Close tabs below" closes: clearable tabs after `tab` in sidebar order.
-    /// Pinned and agent tabs are never among them.
+    /// The tabs "Close tabs below" closes: loose clearable tabs after `tab` in
+    /// sidebar order. Pinned tabs, agent tabs and tabs in folders are never among them.
     #[must_use]
     pub fn tabs_below(&self, tab: TabId) -> Vec<TabId> {
         let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
@@ -123,10 +133,12 @@ impl Browser {
         after
             .into_iter()
             .filter(|t| space.position(*t).is_some_and(|(s, _)| s.clearable()))
+            .filter(|t| space.folder_of(*t).is_none())
             .collect()
     }
 
-    /// The tabs "Close other tabs" closes: every clearable tab in `tab`'s space but it.
+    /// The tabs "Close other tabs" closes: every loose clearable tab in `tab`'s
+    /// space but it.
     #[must_use]
     pub fn other_tabs(&self, tab: TabId) -> Vec<TabId> {
         let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
@@ -136,7 +148,7 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
-            .filter(|t| *t != tab)
+            .filter(|t| *t != tab && space.folder_of(*t).is_none())
             .collect()
     }
 
@@ -164,6 +176,8 @@ impl Browser {
             section,
             index: slot,
             folder,
+            by: ClosedBy::You,
+            at: Instant::now(),
         })
     }
 
@@ -242,32 +256,48 @@ impl Browser {
         let mut shown = None;
         // Put tabs back in reverse order, so every saved index is valid again.
         for closed in batch.into_iter().rev() {
-            let index = self.space_index(closed.space).unwrap_or(self.active_space);
-            let id = closed.tab.id;
-            let full = self.essentials.len() >= MAX_ESSENTIALS;
-            let section = match closed.section {
-                Section::Essentials if full => Section::Tabs,
-                s => s,
-            };
-            let list = self.list_mut(index, section);
-            let at = closed.index.min(list.len());
-            list.insert(at, id);
-            self.tabs.insert(id, closed.tab);
-            self.placed(id, section);
-            if let (Section::Pinned, Some((folder, name))) = (section, closed.folder) {
-                let space = &mut self.spaces[index];
-                match space.folder_mut(folder) {
-                    Some(f) => f.tabs.push(id),
-                    None => space.folders.push(Folder::new(folder, name, vec![id])),
-                }
-                space.tidy_folders();
-            }
-            shown = Some((index, id));
+            shown = Some(self.put_back(closed));
         }
         let (index, id) = shown?;
         self.spaces[index].set_active(Some(id));
         self.active_space = index;
         Some(id)
+    }
+
+    /// Puts one closed tab back where it was, in its space, section and folder.
+    /// Returns the space index and the tab. Does not show it.
+    pub(super) fn put_back(&mut self, closed: ClosedTab) -> (usize, TabId) {
+        let index = self.space_index(closed.space).unwrap_or(self.active_space);
+        let id = closed.tab.id;
+        let full = self.essentials.len() >= MAX_ESSENTIALS;
+        let section = match closed.section {
+            Section::Essentials if full => Section::Tabs,
+            s => s,
+        };
+        let list = self.list_mut(index, section);
+        let at = closed.index.min(list.len());
+        list.insert(at, id);
+        let mut tab = closed.tab;
+        if let Some(agent) = tab.agent.as_mut().filter(|a| !a.done) {
+            // The agent's session no longer knows this tab, so it comes back done:
+            // the human's, with its trail and replay. See ADR 0040.
+            agent.done = true;
+            agent.control = tandem_core::Control::Human;
+        }
+        self.tabs.insert(id, tab);
+        self.placed(id, section);
+        if let Some((folder, name)) = closed.folder.filter(|_| section.holds_folders()) {
+            let space = &mut self.spaces[index];
+            match space.folder_mut(folder) {
+                Some(f) if f.section == section => f.tabs.push(id),
+                Some(_) => {}
+                None => space
+                    .folders
+                    .push(Folder::new(folder, name, section, vec![id])),
+            }
+            space.tidy_folders();
+        }
+        (index, id)
     }
 }
 

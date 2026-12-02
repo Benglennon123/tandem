@@ -107,6 +107,7 @@ impl Broker {
                 entry.control = Control::Agent;
             }
         }
+        entry.scrub = true;
         notify(&state, tab);
         drop(state);
         self.log.append(agent, tab, LogEntry::HandBack);
@@ -126,6 +127,7 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         crate::guard::drop_held(entry);
         entry.control = Control::Agent;
+        entry.scrub = true;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
         notify(&state, tab);
         Ok(())

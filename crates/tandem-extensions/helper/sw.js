@@ -1,7 +1,7 @@
 // tandem's helper. Chrome on the Mac leaves an extension that another program
 // installed turned off until a person approves it, through a dialog tandem
 // cannot show. tandem asks before it installs, so this turns on the extensions
-// tandem installed, listed in allowed.json, and no others. See ADR 0043.
+// tandem installed, listed in allowed.json, and no others. See ADR 0047.
 
 async function allowed() {
   const response = await fetch(chrome.runtime.getURL("allowed.json"));
