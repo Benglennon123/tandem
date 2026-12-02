@@ -34,12 +34,13 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`, the per-site ad blocking switch included. Chromium keeps cookies and storage. |
 | `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md). |
+| `tandem-site-rules` | Site rules for agents, one line of text per rule, in `<profile>/site-rules.sqlite`. The broker tells agents a site's rules, and the Settings Agents pane edits them. See [ADR 0051](adr/0051-site-rules-for-agents.md). |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
-| `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0051](adr/0051-tailors-fit-a-site-to-you.md). |
+| `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0052](adr/0052-tailors-fit-a-site-to-you.md). |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -135,7 +136,7 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 
 ### Tailors
 
-A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0051](adr/0051-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
+A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0052](adr/0052-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
 
 1. `apps/tandem-shell/src/tailors.rs` opens the one `TailorStore` and shares it with the broker, the chrome and Settings. Its listener hands each change to `tandem_engine_cef::tailors::set` as a `TailorSet`.
 2. The engine carries the set to renderers in each new browser's extra info, a process message on each change, and again on each main frame load start. The renderer puts the CSS in as a constructed sheet and runs the JS once per page, from `on_context_created`, before page scripts run. `tailors/script.rs` builds that page code and is tested without CEF.
@@ -162,6 +163,8 @@ A page's `window.open` with window features opens a real CEF popup in a small na
 Chromium keeps cookies and storage in the profile's request context. Agent tabs load in it too, so they share the human's logins. A named profile has its own on-disk context, and private windows share one in memory. See [ADR 0026](adr/0026-chromium-only.md).
 
 `tandem-session` keeps what Chromium does not: `SitePermissions`, the sites the human let use the camera, microphone, location and the like, and the sites where the human turned ad blocking off or on.
+
+`tandem-site-rules` keeps the human's site rules for agents: plain text, told to every agent on the site. They guide agents and stop nothing. See [ADR 0051](adr/0051-site-rules-for-agents.md).
 
 ## Downloads
 

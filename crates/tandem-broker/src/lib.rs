@@ -25,7 +25,7 @@
 //! - **Recipes.** With a [`tandem_recipes::RecipeStore`], the broker keeps the store and
 //!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Tailors.** With a [`tandem_tailors::TailorStore`], agents preview tailors in
-//!   their tab and hand them to the human for review. See ADR 0051.
+//!   their tab and hand them to the human for review. See ADR 0052.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
@@ -50,6 +50,7 @@ mod pages;
 mod recipes;
 mod screenshot;
 mod secrets;
+mod site_rules;
 mod tab;
 mod tailors;
 mod taken;
@@ -94,6 +95,8 @@ struct State {
     allowed: guard::Allowed,
     /// The tab each agent last worked in. See `current.rs`.
     current: HashMap<AgentId, TabId>,
+    /// The sites each agent was told the rules of. See `site_rules.rs`.
+    told: site_rules::Told,
 }
 
 /// The broker. Share it as `Arc<Broker>`.
@@ -109,6 +112,7 @@ pub struct Broker {
     frames: Option<frames::Frames>,
     approvals: bool,
     sites: Arc<tandem_session::SitePermissions>,
+    site_rules: Option<Arc<tandem_site_rules::SiteRuleStore>>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -141,6 +145,7 @@ impl Broker {
             frames: None,
             approvals: true,
             sites: Arc::default(),
+            site_rules: None,
         }
     }
 
@@ -210,8 +215,9 @@ impl Broker {
             .filter(|(_, t)| t.owner == agent)
             .map(|(id, t)| t.info(*id))
             .collect();
+        drop(state);
         tabs.sort_by_key(|t| t.id);
-        tabs
+        self.with_rules(tabs)
     }
 
     /// All tabs, for the human's view.
@@ -274,6 +280,7 @@ impl Broker {
         let mut page = self.agent_page(tab, secrets::Reads::Shown).await?;
         let mut snapshot = page.snapshot(options).await?;
         self.trail_read(tab, step, Some(&snapshot));
+        let _ = self.first_rules(agent, self.tab_url(tab).as_ref());
         self.note_tailors(tab, &mut snapshot);
         Ok(snapshot)
     }
@@ -296,6 +303,8 @@ impl Broker {
         self.hold_commit(agent, tab, &action).await?;
         self.record(agent, tab, LogEntry::Act(action.clone()))?;
         let mut result = self.run(tab, action).await?;
+        let reached = result.url.clone().or_else(|| self.tab_url(tab));
+        result.site_rules = self.first_rules(agent, reached.as_ref());
         let outcome = self
             .state()
             .tabs
@@ -360,6 +369,11 @@ impl Broker {
             self.take_frame(tab, page);
         }
         Ok(result)
+    }
+
+    /// The tab's last URL.
+    fn tab_url(&self, tab: TabId) -> Option<url::Url> {
+        self.state().tabs.get(&tab).and_then(|t| t.url.clone())
     }
 
     fn set_url(&self, tab: TabId, url: Option<url::Url>) {

@@ -76,7 +76,7 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
-    /// Show the tailors on the active page, with their switches. See ADR 0051.
+    /// Show the tailors on the active page, with their switches. See ADR 0052.
     TailorsMenu,
     /// Reload the page without tailors.
     ReloadWithoutTailors,

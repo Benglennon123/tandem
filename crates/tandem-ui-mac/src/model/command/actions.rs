@@ -38,7 +38,7 @@ enum Needs {
     SplitPartner,
     /// An active tab in a split.
     Split,
-    /// An active tab, with tailors on. See ADR 0051.
+    /// An active tab, with tailors on. See ADR 0052.
     Tailors,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,

@@ -1,6 +1,6 @@
 //! Tailors as the engine applies them: which pages they match, and the set the engine
 //! holds. `tandem-tailors` owns the stored form, approval and review. See
-//! `docs/adr/0051-tailors-fit-a-site-to-you.md`.
+//! `docs/adr/0052-tailors-fit-a-site-to-you.md`.
 
 use std::fmt;
 

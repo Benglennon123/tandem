@@ -86,6 +86,9 @@ pub enum BrokerError {
         /// The site.
         site: String,
     },
+    /// A site rule could not be added, such as one too long or on a tab with no site.
+    #[error("the rule was not saved: {0}")]
+    SiteRule(String),
     /// An upload named a file outside the allowed folders, or no file.
     #[error(transparent)]
     Upload(#[from] crate::UploadRefused),
@@ -107,7 +110,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 26] = [
+    pub const CODES: [&'static str; 27] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -132,6 +135,7 @@ impl BrokerError {
         "not_taken",
         "needs_approval",
         "scripts_refused",
+        "site_rule",
         "tailors_off",
         "tailor_refused",
     ];
@@ -165,6 +169,7 @@ impl BrokerError {
             Self::NotTaken(_) => "not_taken",
             Self::NeedsApproval { .. } => "needs_approval",
             Self::ScriptsRefused { .. } => "scripts_refused",
+            Self::SiteRule(_) => "site_rule",
             Self::TailorsOff => "tailors_off",
             Self::Tailor(_) => "tailor_refused",
         }
@@ -210,6 +215,7 @@ mod tests {
             BrokerError::ScriptsRefused {
                 site: "mail.example".into(),
             },
+            BrokerError::SiteRule("too long".into()),
             BrokerError::TailorsOff,
             BrokerError::Tailor("no".into()),
         ];

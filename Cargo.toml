@@ -18,6 +18,7 @@ tandem-broker = { path = "crates/tandem-broker" }
 tandem-engine = { path = "crates/tandem-engine" }
 tandem-engine-cef = { path = "crates/tandem-engine-cef" }
 tandem-session = { path = "crates/tandem-session" }
+tandem-site-rules = { path = "crates/tandem-site-rules" }
 tandem-mcp = { path = "crates/tandem-mcp" }
 tandem-ui-mac = { path = "crates/tandem-ui-mac" }
 tandem-settings = { path = "crates/tandem-settings" }

@@ -80,6 +80,16 @@ pub fn words(step: &Step) -> String {
         } => "took a screenshot of the whole page".to_owned(),
         Step::Screenshot { .. } => "took a screenshot".to_owned(),
         Step::Ran(did) => super::script::ran(did),
+        Step::AddedRule { site, text } => format!(
+            "added a rule for {}: {}",
+            cut(site, 60),
+            cut(&one_line(text), MAX_QUOTE * 3)
+        ),
+        Step::RemovedRule { site, text } => format!(
+            "removed its rule for {}: {}",
+            cut(site, 60),
+            cut(&one_line(text), MAX_QUOTE * 3)
+        ),
         Step::TriedTailor => "tried a tailor on the page".to_owned(),
         Step::ProposedTailor { name } => {
             format!(
@@ -313,6 +323,26 @@ mod tests {
         assert_eq!(
             s(ScrollTo::Up, t("list", "Results")),
             "scrolled up in Results"
+        );
+    }
+
+    #[test]
+    fn an_added_rule_reads_in_full() {
+        let step = Step::AddedRule {
+            site: "bank.example".into(),
+            text: "Never submit\nforms here".into(),
+        };
+        assert_eq!(
+            words(&step),
+            "added a rule for bank.example: Never submit forms here"
+        );
+        let step = Step::RemovedRule {
+            site: "bank.example".into(),
+            text: "Never submit forms here".into(),
+        };
+        assert_eq!(
+            words(&step),
+            "removed its rule for bank.example: Never submit forms here"
         );
     }
 }
