@@ -51,6 +51,16 @@ impl Broker {
             entry.scrub = true;
             state.tabs.insert(tab, entry);
         }
+        let url = if self.site_rules.is_some() {
+            backend
+                .human_tabs()
+                .await
+                .into_iter()
+                .find(|entry| entry.id == tab)
+                .and_then(|entry| url::Url::parse(&entry.url).ok())
+        } else {
+            None
+        };
         let request = OpenPage {
             tab,
             owner: self.page_owner(agent, tab),
@@ -64,9 +74,13 @@ impl Broker {
         };
         {
             let mut state = self.state();
+            if let Some(entry) = state.tabs.get_mut(&tab) {
+                entry.url = url.clone();
+            }
             state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
             control::notify(&state, tab);
         }
+        let _ = self.first_rules(agent, url.as_ref());
         self.log.append(agent, tab, LogEntry::TakeTab);
         tracing::info!(%agent, %tab, "agent took a human tab");
         Ok(())
@@ -117,7 +131,11 @@ impl Broker {
         }
         // Dropping the pages hands the tabs over. Outside the lock, as it posts to the UI.
         drop(pages);
-        self.state().allowed.forget(agent);
+        {
+            let mut state = self.state();
+            state.allowed.forget(agent);
+            state.told.forget(agent);
+        }
         self.forget_proven(agent);
     }
 }

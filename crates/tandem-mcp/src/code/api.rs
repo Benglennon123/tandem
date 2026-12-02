@@ -32,6 +32,8 @@ pub const OPS: &[&str] = &[
     "selectOption",
     "uploadFile",
     "requestHuman",
+    "addSiteRule",
+    "removeSiteRule",
     "handBack",
     "waitFor",
     "closeTab",
@@ -323,6 +325,16 @@ pub async fn dispatch(
         "requestHuman" => {
             let reason = arg::<String>(op, args, 1, "reason")?;
             broker.request_human(agent, tab()?, reason).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "addSiteRule" => {
+            let text = arg::<String>(op, args, 1, "text")?;
+            broker.add_site_rule(agent, tab()?, &text).map_err(err)?;
+            Ok(Value::Null)
+        }
+        "removeSiteRule" => {
+            let text = arg::<String>(op, args, 1, "text")?;
+            broker.remove_site_rule(agent, tab()?, &text).map_err(err)?;
             Ok(Value::Null)
         }
         "handBack" => {
