@@ -3,12 +3,29 @@
 //! The AppKit layer builds the menu bar from [`menu_bar`], which reads
 //! [`shortcuts`], so every shortcut is also discoverable in a menu. Menu items
 //! carry a command as an integer tag.
+//!
+//! tandem ships the keys in [`default_shortcuts`]. The human can move any action's
+//! key in Settings: [`Keymap`] holds those changes, [`clash`] says what a new key
+//! would collide with, and [`ShortcutEditor`] runs the recording. The keymap in
+//! use, [`active`], feeds the menu bar, [`lookup`] and every label, so they agree.
 
+mod binding;
+mod clash;
 mod command;
 mod command_name;
+mod defaults;
+mod editor;
+mod keymap;
 mod menu_bar;
 
+pub use self::binding::{
+    FORWARD_DELETE_KEY, KeyBinding, LEFT_KEY, RETURN_KEY, RIGHT_KEY, SPACE_KEY,
+};
+pub use self::clash::{Clash, MACOS_SHORTCUTS, clash};
 pub use self::command::Command;
+pub use self::defaults::{Action, actions, default_alternates, default_shortcuts};
+pub use self::editor::{EditorNote, NoteKind, ShortcutEditor};
+pub use self::keymap::{Keymap, active, set_active};
 pub use self::menu_bar::{BarEntry, BarItem, BarMenu, MenuAction, SystemAction, menu_bar};
 
 /// Modifier keys held with a shortcut.
@@ -115,6 +132,14 @@ pub struct Shortcut {
     pub group: MenuGroup,
 }
 
+impl Shortcut {
+    /// Its key and modifiers.
+    #[must_use]
+    pub fn binding(&self) -> KeyBinding {
+        KeyBinding::new(&self.key, self.modifiers)
+    }
+}
+
 pub(super) fn shortcut(
     command: Command,
     key: &str,
@@ -131,173 +156,19 @@ pub(super) fn shortcut(
     }
 }
 
-/// Every chrome shortcut, in menu order.
+/// Every chrome shortcut in use, in menu order: the defaults with the human's
+/// changes from the active [`Keymap`]. Actions without a key are left out.
 #[must_use]
 pub fn shortcuts() -> Vec<Shortcut> {
-    use Command as C;
-    use MenuGroup as G;
-    use Modifiers as M;
-    let mut all = vec![
-        shortcut(C::NewTab, "t", M::CMD, "New Tab", G::File),
-        shortcut(C::NewWindow, "n", M::CMD, "New Window", G::File),
-        shortcut(
-            C::NewPrivateWindow,
-            "n",
-            M::CMD_SHIFT,
-            "New Private Window",
-            G::File,
-        ),
-        shortcut(C::EditUrl, "l", M::CMD, "Open Location", G::File),
-        shortcut(C::CloseTab, "w", M::CMD, "Close Tab", G::File),
-        shortcut(
-            C::ReopenClosedTab,
-            "t",
-            M::CMD_SHIFT,
-            "Reopen Closed Tab",
-            G::File,
-        ),
-        shortcut(C::Find, "f", M::CMD, "Find\u{2026}", G::Edit),
-        shortcut(C::FindNext, "g", M::CMD, "Find Next", G::Edit),
-        shortcut(C::FindPrevious, "g", M::CMD_SHIFT, "Find Previous", G::Edit),
-        shortcut(C::CloseFind, ESCAPE_KEY, M::NONE, "Close Find Bar", G::Edit),
-        shortcut(C::CopyUrl, "c", M::CMD_SHIFT, "Copy URL", G::Edit),
-        super::link::copy_markdown_shortcut(),
-        shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
-        shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
-        shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
-        shortcut(C::Back, "[", M::CMD, "Back", G::View),
-        shortcut(C::Forward, "]", M::CMD, "Forward", G::View),
-        shortcut(C::ZoomIn, "=", M::CMD, "Zoom in", G::View),
-        shortcut(C::ZoomOut, "-", M::CMD, "Zoom out", G::View),
-        shortcut(C::ZoomReset, "0", M::CMD, "Actual size", G::View),
-        shortcut(C::Print, "p", M::CMD, "Print\u{2026}", G::File),
-        shortcut(
-            C::SavePdf,
-            "p",
-            M::CMD_SHIFT,
-            "Save as PDF\u{2026}",
-            G::File,
-        ),
-        shortcut(
-            C::DevTools,
-            "i",
-            M::CMD_OPTION,
-            "Developer tools",
-            G::Developer,
-        ),
-        shortcut(
-            C::DevConsole,
-            "j",
-            M::CMD_OPTION,
-            "JavaScript console",
-            G::Developer,
-        ),
-        shortcut(C::RecentTab, TAB_KEY, M::CTRL, "Last Used Tab", G::Tab),
-        shortcut(
-            C::RecentTabForward,
-            TAB_KEY,
-            M::CTRL_SHIFT,
-            "Next Used Tab",
-            G::Tab,
-        ),
-        shortcut(C::NextTab, DOWN_KEY, M::CMD_OPTION, "Next Tab", G::Tab),
-        shortcut(
-            C::PreviousTab,
-            UP_KEY,
-            M::CMD_OPTION,
-            "Previous Tab",
-            G::Tab,
-        ),
-        shortcut(C::TogglePin, "d", M::CMD, "Pin or Unpin Tab", G::Tab),
-        shortcut(C::DuplicateTab, "d", M::CMD_SHIFT, "Duplicate Tab", G::Tab),
-        shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
-        shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
-        shortcut(
-            C::ShowClosedTabs,
-            "y",
-            M::CMD_SHIFT,
-            "Closed Tabs",
-            G::History,
-        ),
-        shortcut(
-            C::ClearBrowsingData,
-            DELETE_KEY,
-            M::CMD_SHIFT,
-            "Clear Browsing Data…",
-            G::History,
-        ),
-    ];
-    all.extend(super::split::shortcuts());
-    for n in 1..=9u8 {
-        let title = if n == 9 {
-            "Last Tab".to_owned()
-        } else {
-            format!("Tab {n}")
-        };
-        all.push(Shortcut {
-            command: C::SelectTab(n),
-            key: n.to_string(),
-            modifiers: M::CMD,
-            title,
-            group: G::Tab,
-        });
-    }
-    all.push(shortcut(
-        C::NewSpace,
-        "n",
-        M::CTRL_SHIFT,
-        "New Space…",
-        G::Spaces,
-    ));
-    all.push(shortcut(
-        C::NextSpace,
-        "]",
-        M::CMD_SHIFT,
-        "Next Space",
-        G::Spaces,
-    ));
-    all.push(shortcut(
-        C::PreviousSpace,
-        "[",
-        M::CMD_SHIFT,
-        "Previous Space",
-        G::Spaces,
-    ));
-    for n in 1..=9u8 {
-        all.push(Shortcut {
-            command: C::SelectSpace(n),
-            key: n.to_string(),
-            modifiers: M::CTRL,
-            title: format!("Space {n}"),
-            group: G::Spaces,
-        });
-    }
-    all
+    active().shortcuts()
 }
 
-/// Extra key equivalents for commands that already have a menu item.
-///
-/// The menu keeps these as hidden items, so the key works without a second
-/// visible entry. ⌘+ zooms in as well as ⌘=, as in every Mac browser. ⌘S still
-/// toggles the sidebar, as it did before ⌘B.
+/// Extra key equivalents for commands that already have a menu item, such as
+/// ⌘+ for zoom in. The menu keeps them as hidden items. An action the human
+/// gave its own key loses its alternates.
 #[must_use]
 pub fn alternate_shortcuts() -> Vec<Shortcut> {
-    vec![
-        shortcut(
-            Command::ZoomIn,
-            "+",
-            Modifiers::CMD,
-            "Zoom in",
-            MenuGroup::View,
-        ),
-        shortcut(
-            Command::ToggleCompact,
-            "s",
-            Modifiers::CMD,
-            "Toggle Sidebar",
-            MenuGroup::View,
-        ),
-    ]
+    active().alternates()
 }
 
 /// Finds the command bound to a key and modifiers.

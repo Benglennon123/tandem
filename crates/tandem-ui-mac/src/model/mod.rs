@@ -40,6 +40,7 @@ pub mod replay;
 pub mod saved;
 pub mod settings_page;
 pub mod settings_preview;
+pub mod shortcuts_page;
 pub mod side_page;
 pub mod sidebar;
 pub mod site_icons;

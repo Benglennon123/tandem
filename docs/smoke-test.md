@@ -50,6 +50,10 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 16b. **Closed tabs.** Close two tabs in this space, switch to another space and close one there. Press the small bin after the gear in the bottom bar. Correct: the tab list gives way to "Closed" with a count, the tabs grouped under each space's name, this space first and newest first, each with how long ago at the right. Hover a row: it lights and a reopen button replaces the age. Click the other space's tab: tandem switches to that space and the tab is back where it was, folder and all, and the panel stays open. Press the back chevron or the bin: the tab list is back. Press Shift+Cmd+Y: the panel toggles. Hide the sidebar (Cmd+B) and press Shift+Cmd+Y: the closed list opens in the command bar instead, and typing filters it. Press Cmd+Shift+T: the newest close still comes back as before. With auto-archive on, an archived tab shows in the same list, marked "archived". Ask an agent to close a tab it opened with `tandem.closeTab`: its row says "claude · closed" in mono, in the accent, and reopening it brings it back as "claude · done". With nothing closed, the panel says "Nothing closed yet". Set Settings > Appearance > Sidebar to Top: no bin, and Shift+Cmd+Y opens the command bar list. Set it back.
 
+## Shortcuts
+
+16c. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, Tab, Spaces and History, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate Tab shows ⌘D, and Pin or Unpin Tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
+
 ## Agents
 
 These need an agent connected to tandem over MCP, such as Claude Code.

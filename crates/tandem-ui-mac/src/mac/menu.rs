@@ -1,15 +1,54 @@
 //! The menu bar, rendered from the model's layout. AppKit routes key
 //! equivalents for us and the human can find every shortcut in a menu.
+//!
+//! [`apply_shortcuts`] takes the human's shortcut settings and builds the bar
+//! again, so the keys it shows and the keys that work follow Settings.
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{MainThreadMarker, MainThreadOnly, sel};
-use objc2_app_kit::{NSEventModifierFlags, NSMenu, NSMenuItem};
+use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::NSString;
+use tandem_settings::ShortcutSettings;
 
 use crate::model::keys::{
-    BarEntry, BarItem, BarMenu, MenuAction, Modifiers, SystemAction, menu_bar,
+    BarEntry, BarItem, BarMenu, Keymap, MenuAction, Modifiers, SystemAction, menu_bar, set_active,
 };
+
+/// Makes the human's shortcuts the ones in use, and builds the menu bar again
+/// if it is installed, so its key equivalents match. Call on the main thread,
+/// at launch and after every settings change.
+pub fn apply_shortcuts(mtm: MainThreadMarker, settings: &ShortcutSettings) {
+    let keymap = Keymap::from_settings(settings);
+    if keymap == crate::model::keys::active() {
+        return;
+    }
+    set_active(keymap);
+    let app = NSApplication::sharedApplication(mtm);
+    let Some(target) = app.mainMenu().as_deref().and_then(chrome_target) else {
+        return;
+    };
+    app.setMainMenu(Some(&main_menu(mtm, &target)));
+    tracing::info!("menu bar rebuilt for new shortcuts");
+}
+
+/// The object chrome commands go to in `menu`: the target of its first item that
+/// sends `performChromeCommand:`.
+fn chrome_target(menu: &NSMenu) -> Option<Retained<AnyObject>> {
+    for item in menu.itemArray() {
+        if let Some(sub) = item.submenu()
+            && let Some(target) = chrome_target(&sub)
+        {
+            return Some(target);
+        }
+        if item.action() == Some(sel!(performChromeCommand:))
+            && let Some(target) = item.target()
+        {
+            return Some(target);
+        }
+    }
+    None
+}
 
 fn item(
     mtm: MainThreadMarker,
