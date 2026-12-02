@@ -21,6 +21,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-engine`: engine traits only. A page does everything through `Page::act` and `Page::snapshot`.
 - `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
 - `crates/tandem-session`: site permissions, kept outside the engine. Chromium keeps cookies and storage.
+- `crates/tandem-adblock`: built-in ad and tracker blocking. EasyList and EasyPrivacy gzipped under `lists/`, compiled by `build.rs` into the app, and the rules. The engine reaches it only through the `RequestFilter` the app sets. `just adblock-lists` refreshes the lists. See `docs/adr/0048-built-in-ad-and-tracker-blocking.md`.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools, `execute` and `screenshot` (ADR 0031). Thin layer over the broker. `code/` holds the code mode API, where a new agent action goes.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
@@ -29,6 +30,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
+- `crates/tandem-extensions`: Chrome extensions from the Web Store. Installs, updates, and the files Chromium and tandem's helper extension read at launch. Behind `TANDEM_EXTENSIONS=1`. See `docs/adr/0047-extensions-run-in-alloy-tabs.md`.
 - `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
 - `crates/tandem-telemetry`: anonymous usage, error and crash reports. Every event is listed in `docs/telemetry.md`. A new event gets a row there, and never carries a URL, title, search, typed text or path.
 - `crates/tandem-memory`: the memory a browser's process tree holds, by process role.

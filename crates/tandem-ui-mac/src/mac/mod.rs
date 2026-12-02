@@ -48,6 +48,7 @@ pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverMode;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
+pub use self::menu::apply_shortcuts;
 pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
@@ -133,6 +134,12 @@ impl BrowserChrome {
     /// Runs a command, exactly as its shortcut would.
     pub fn perform(&self, command: Command) {
         self.controller.perform(command);
+    }
+
+    /// Shows a short calm confirmation at the top of the page, such as
+    /// "Restart to apply". It fades on its own.
+    pub fn show_notice(&self, message: &str) {
+        self.controller.with_state(|s| s.show_notice(message));
     }
 
     /// Quits the app when the window closes. Off by default.

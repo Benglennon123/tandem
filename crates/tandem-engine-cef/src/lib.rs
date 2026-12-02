@@ -20,6 +20,7 @@
 //!   app draws over the tab, and `notify` carries web notifications out of the page.
 //! - [`private::PrivateContext`] is the in-memory request context private windows share.
 //! - [`profile::ProfileContext`] is the on-disk request context of one named profile.
+//! - [`filter`] is the hook the app sets to block requests and hide parts of pages.
 
 // cef-rs is a thin FFI binding. Its wrapper macros and the macOS `NSApplication`
 // subclass that CEF requires both expand to `unsafe` code. Only the `cef` build needs it.
@@ -38,6 +39,7 @@ pub(crate) mod drm;
 pub mod embed;
 pub(crate) mod favicon;
 pub(crate) mod file_name;
+pub mod filter;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
 #[cfg(any(test, feature = "cef"))]

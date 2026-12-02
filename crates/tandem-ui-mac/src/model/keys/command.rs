@@ -76,8 +76,14 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
+    /// Add the extension on the active Chrome Web Store page to tandem. It loads
+    /// after a restart. See ADR 0047.
+    AddExtension,
     /// Open the command bar on browsing history.
     ShowHistory,
+    /// Show closed tabs to pick one to reopen: the Closed panel in the sidebar,
+    /// or the list in the command bar when the sidebar is hidden.
+    ShowClosedTabs,
     /// Ask how much history to clear, then clear it.
     ClearBrowsingData,
     /// Open a new window with its own sidebar and tabs.
@@ -92,6 +98,9 @@ pub enum Command {
     OpenSettings,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
+    /// Turn ad and tracker blocking on (`true`) or off for the active tab's site,
+    /// then reload it.
+    SiteBlocking(bool),
     /// Make the active tab's page a web panel and open it.
     AddPanel,
     /// Close the open web panel, or open the one shown last.
@@ -115,6 +124,7 @@ impl Command {
                 | Self::SavePdf
                 | Self::DevTools
                 | Self::DevConsole
+                | Self::AddExtension
         )
     }
 
@@ -151,7 +161,9 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
+            Self::AddExtension => 47,
             Self::ShowHistory => 20,
+            Self::ShowClosedTabs => 34,
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
@@ -162,8 +174,10 @@ impl Command {
             Self::RenameSpace => 28,
             Self::SpaceProfile => 29,
             Self::OpenSettings => 52,
-            Self::AddPanel => 53,
-            Self::TogglePanel => 54,
+            Self::SiteBlocking(false) => 53,
+            Self::SiteBlocking(true) => 54,
+            Self::AddPanel => 55,
+            Self::TogglePanel => 56,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -203,13 +217,17 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
+            47 => Self::AddExtension,
             20 => Self::ShowHistory,
+            34 => Self::ShowClosedTabs,
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
             52 => Self::OpenSettings,
-            53 => Self::AddPanel,
-            54 => Self::TogglePanel,
+            53 => Self::SiteBlocking(false),
+            54 => Self::SiteBlocking(true),
+            55 => Self::AddPanel,
+            56 => Self::TogglePanel,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -270,17 +288,21 @@ mod tests {
             Command::DevTools,
             Command::DevConsole,
             Command::ShowHistory,
+            Command::ShowClosedTabs,
             Command::ClearBrowsingData,
             Command::NewWindow,
             Command::NewPrivateWindow,
             Command::CopyUrl,
             Command::CopyMarkdownUrl,
             Command::OpenSettings,
+            Command::AddExtension,
             Command::AddPanel,
             Command::TogglePanel,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
+            Command::SiteBlocking(false),
+            Command::SiteBlocking(true),
         ];
         all.extend((1..=9).map(Command::SelectTab));
         all.extend((1..=9).map(Command::SelectSpace));
@@ -321,13 +343,16 @@ mod tests {
                 | Command::SavePdf
                 | Command::DevTools
                 | Command::DevConsole
+                | Command::AddExtension
                 | Command::ShowHistory
+                | Command::ShowClosedTabs
                 | Command::ClearBrowsingData
                 | Command::NewWindow
                 | Command::NewPrivateWindow
                 | Command::CopyUrl
                 | Command::CopyMarkdownUrl
                 | Command::OpenSettings
+                | Command::SiteBlocking(_)
                 | Command::AddPanel
                 | Command::TogglePanel
                 | Command::Split(
@@ -341,13 +366,16 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 6] = [
+    const NO_SHORTCUT: [Command; 9] = [
         Command::ToggleEssential,
+        Command::AddExtension,
         Command::AddPanel,
         Command::RenameSpace,
         Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),
         Command::OpenSettings,
+        Command::SiteBlocking(false),
+        Command::SiteBlocking(true),
     ];
 
     #[test]
@@ -432,6 +460,7 @@ mod tests {
                 Command::SavePdf,
                 Command::DevTools,
                 Command::DevConsole,
+                Command::AddExtension,
             ]
         );
     }

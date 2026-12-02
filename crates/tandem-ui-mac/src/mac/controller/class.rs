@@ -127,6 +127,7 @@ impl ChromeController {
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let panels =
             web_panels::Panels::new(mtm, &this, &ui.root, &ui.sidebar_host, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
@@ -154,6 +155,7 @@ impl ChromeController {
             glance,
             quick: quick::QuickWindows::new(&this),
             downloads,
+            closed,
             fullscreen: fullscreen::Fullscreen::new(&this),
             pip: pip::Pip::new(&this),
             lights: lights::Lights::default(),
@@ -209,6 +211,10 @@ impl ChromeController {
         }
         if command == Command::SpaceProfile {
             self.prompt_space_profile();
+            return;
+        }
+        if let Command::SiteBlocking(on) = command {
+            self.with_state(|s| s.active_site_blocking(on));
             return;
         }
         self.with_state(|s| s.perform(command));

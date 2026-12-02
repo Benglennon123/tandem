@@ -155,6 +155,7 @@ impl State {
             .is_some_and(crate::model::Tab::in_agent_group)
         {
             self.close_tab(tab);
+            self.note_agent_closed(tab);
             self.render(ROWS_DURATION);
         }
     }

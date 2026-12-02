@@ -59,6 +59,7 @@ impl PrivateSession {
 impl Drop for PrivateSession {
     fn drop(&mut self) {
         tracing::info!("private browsing ended");
+        crate::blocking::private_session_ended();
     }
 }
 
@@ -417,5 +418,14 @@ impl ContentSource for CefContent {
 
     fn cancel_download(&mut self, id: DownloadId) {
         cancel_download(id.0);
+    }
+
+    fn site_blocking(&self, tab: &Tab) -> Option<bool> {
+        crate::blocking::site_blocking(&tab.url, self.private.is_some())
+    }
+
+    fn set_site_blocking(&mut self, tab: &Tab, on: bool) {
+        crate::blocking::set_site_blocking(&tab.url, self.private.is_some(), on);
+        self.page_command(tab.id, Command::Reload);
     }
 }

@@ -51,4 +51,7 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0043](0043-picture-in-picture-in-our-own-window.md) | Picture in picture in our own window | Proposed |
 | [0044](0044-links-from-other-apps-open-in-a-quick-window.md) | Links from other apps open in a quick window | Proposed |
 | [0045](0045-folders-in-the-tab-list.md) | Folders in the tab list | Proposed |
+| [0046](0046-saved-passwords-through-extensions.md) | Saved passwords through extensions | Proposed |
+| [0047](0047-extensions-run-in-alloy-tabs.md) | Extensions run in our Alloy tabs, not in Chrome style | Proposed |
+| [0048](0048-built-in-ad-and-tracker-blocking.md) | Built-in ad and tracker blocking with adblock-rust | Proposed |
 | [0049](0049-web-panels.md) | Web panels | Proposed |

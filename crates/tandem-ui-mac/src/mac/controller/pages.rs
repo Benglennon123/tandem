@@ -7,7 +7,8 @@
 use super::*;
 
 impl State {
-    /// Shows the active tab's page on the sheet, making its view the first time.
+    /// Shows the active tab's page in the content area, asking for a view if it
+    /// has none, and tells the content source which page left and which came.
     pub(super) fn mount_active_tab(&mut self) {
         self.reload_stale_profiles();
         let active = self.browser.active_tab().cloned();

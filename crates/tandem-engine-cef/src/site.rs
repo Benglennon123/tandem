@@ -104,6 +104,7 @@ fn wants(permissions: &[SitePermission]) -> String {
             SitePermission::Notifications => "show notifications",
             SitePermission::Clipboard => "see what you copy",
             SitePermission::AgentScripts => "run an agent's scripts",
+            SitePermission::Ads => "show ads",
         });
     }
     match parts.as_slice() {
