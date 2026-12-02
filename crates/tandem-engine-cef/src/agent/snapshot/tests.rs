@@ -456,3 +456,38 @@ fn a_grid_shows_its_rows_and_gives_each_cell_a_ref() {
     let total_ref = total.node_ref.clone().expect("a cell has a ref");
     assert!(refs.locate(&read.entries, &total_ref).is_ok());
 }
+
+#[test]
+fn a_password_fields_value_is_never_shown() {
+    // Chromium reports a password field's value as one bullet per character.
+    let mut nodes = tree(&[
+        ("1", "RootWebArea", "Sign in", &["2", "3"]),
+        ("2", "textbox", "Email", &[]),
+        ("3", "textbox", "Password", &[]),
+    ]);
+    nodes[1]["value"] = serde_json::json!({ "type": "string", "value": "ada@example.test" });
+    nodes[2]["value"] =
+        serde_json::json!({ "type": "string", "value": "\u{2022}\u{2022}\u{2022}\u{2022}" });
+    let raw = RawPage {
+        url: "https://a.test/".into(),
+        frames: vec![RawFrame {
+            id: "main".into(),
+            nodes,
+            ..RawFrame::default()
+        }],
+    };
+    let mut refs = Refs::default();
+    let read = read(raw, &mut refs);
+    let snapshot = read.snapshot(&refs, &SnapshotOptions::default()).unwrap();
+    assert!(
+        snapshot.text.contains("ada@example.test"),
+        "{}",
+        snapshot.text
+    );
+    assert!(
+        snapshot.text.contains("textbox \"Password\""),
+        "{}",
+        snapshot.text
+    );
+    assert!(!snapshot.text.contains('\u{2022}'), "{}", snapshot.text);
+}
