@@ -51,3 +51,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0043](0043-picture-in-picture-in-our-own-window.md) | Picture in picture in our own window | Proposed |
 | [0044](0044-links-from-other-apps-open-in-a-quick-window.md) | Links from other apps open in a quick window | Proposed |
 | [0045](0045-folders-in-the-tab-list.md) | Folders in the tab list | Proposed |
+| [0046](0046-agents-page.md) | The agents page | Proposed |
