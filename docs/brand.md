@@ -221,6 +221,7 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
+- A small bin follows the gear: a 20 pt `ink-2` `trash` symbol on the `control` radius, `wash` on hover and while its panel shows, tooltip "Closed tabs  ⇧⌘Y". It opens the Closed panel over the tab list, under the address bar, on `paper`. The header is a back chevron, "Closed" in `body` medium `ink`, and the count in `caption` `ink-3`. Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). On hover the age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 

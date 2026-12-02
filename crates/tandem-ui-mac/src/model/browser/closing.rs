@@ -5,9 +5,12 @@
 //! "Reopen closed tab" brings them all back where they were. Those three close
 //! loose tabs only: a folder in the tab list is kept, as ADR 0045 says.
 
+use std::time::Instant;
+
 use tandem_core::TabId;
 
 use super::super::folder::Folder;
+use super::closed_list::ClosedBy;
 use super::{Browser, FolderId, MAX_ESSENTIALS, Section, SpaceId, Tab};
 use crate::UiMacError;
 
@@ -17,13 +20,17 @@ const CLOSED_LIMIT: usize = 64;
 /// A closed tab and where it was, for reopening.
 #[derive(Debug, Clone)]
 pub(super) struct ClosedTab {
-    tab: Tab,
-    space: SpaceId,
+    pub(super) tab: Tab,
+    pub(super) space: SpaceId,
     section: Section,
     index: usize,
     /// The folder it sat in, so reopening puts it back, making the folder again
     /// if it went away.
     folder: Option<(FolderId, String)>,
+    /// Who closed it: you, auto-archive or an agent.
+    pub(super) by: ClosedBy,
+    /// When it closed, for the Closed panel's "5m".
+    pub(super) at: Instant,
 }
 
 /// Tabs closed together, in the order they were closed.
@@ -169,6 +176,8 @@ impl Browser {
             section,
             index: slot,
             folder,
+            by: ClosedBy::You,
+            at: Instant::now(),
         })
     }
 
@@ -247,35 +256,48 @@ impl Browser {
         let mut shown = None;
         // Put tabs back in reverse order, so every saved index is valid again.
         for closed in batch.into_iter().rev() {
-            let index = self.space_index(closed.space).unwrap_or(self.active_space);
-            let id = closed.tab.id;
-            let full = self.essentials.len() >= MAX_ESSENTIALS;
-            let section = match closed.section {
-                Section::Essentials if full => Section::Tabs,
-                s => s,
-            };
-            let list = self.list_mut(index, section);
-            let at = closed.index.min(list.len());
-            list.insert(at, id);
-            self.tabs.insert(id, closed.tab);
-            self.placed(id, section);
-            if let Some((folder, name)) = closed.folder.filter(|_| section.holds_folders()) {
-                let space = &mut self.spaces[index];
-                match space.folder_mut(folder) {
-                    Some(f) if f.section == section => f.tabs.push(id),
-                    Some(_) => {}
-                    None => space
-                        .folders
-                        .push(Folder::new(folder, name, section, vec![id])),
-                }
-                space.tidy_folders();
-            }
-            shown = Some((index, id));
+            shown = Some(self.put_back(closed));
         }
         let (index, id) = shown?;
         self.spaces[index].set_active(Some(id));
         self.active_space = index;
         Some(id)
+    }
+
+    /// Puts one closed tab back where it was, in its space, section and folder.
+    /// Returns the space index and the tab. Does not show it.
+    pub(super) fn put_back(&mut self, closed: ClosedTab) -> (usize, TabId) {
+        let index = self.space_index(closed.space).unwrap_or(self.active_space);
+        let id = closed.tab.id;
+        let full = self.essentials.len() >= MAX_ESSENTIALS;
+        let section = match closed.section {
+            Section::Essentials if full => Section::Tabs,
+            s => s,
+        };
+        let list = self.list_mut(index, section);
+        let at = closed.index.min(list.len());
+        list.insert(at, id);
+        let mut tab = closed.tab;
+        if let Some(agent) = tab.agent.as_mut().filter(|a| !a.done) {
+            // The agent's session no longer knows this tab, so it comes back done:
+            // the human's, with its trail and replay. See ADR 0040.
+            agent.done = true;
+            agent.control = tandem_core::Control::Human;
+        }
+        self.tabs.insert(id, tab);
+        self.placed(id, section);
+        if let Some((folder, name)) = closed.folder.filter(|_| section.holds_folders()) {
+            let space = &mut self.spaces[index];
+            match space.folder_mut(folder) {
+                Some(f) if f.section == section => f.tabs.push(id),
+                Some(_) => {}
+                None => space
+                    .folders
+                    .push(Folder::new(folder, name, section, vec![id])),
+            }
+            space.tidy_folders();
+        }
+        (index, id)
     }
 }
 

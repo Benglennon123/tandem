@@ -45,6 +45,7 @@ impl Command {
             Self::DevTools => "dev_tools",
             Self::DevConsole => "dev_console",
             Self::ShowHistory => "show_history",
+            Self::ShowClosedTabs => "show_closed_tabs",
             Self::ClearBrowsingData => "clear_browsing_data",
             Self::NewWindow => "new_window",
             Self::NewPrivateWindow => "new_private_window",

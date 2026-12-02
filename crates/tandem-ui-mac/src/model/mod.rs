@@ -9,6 +9,8 @@ pub mod appearance;
 pub mod approval;
 pub mod archive;
 pub mod browser;
+pub mod closed_panel;
+pub(crate) mod closed_rows;
 pub mod command;
 pub mod downloads;
 pub mod find;
@@ -57,8 +59,8 @@ pub mod zoom;
 pub use appearance::{Appearance, Tone};
 pub use archive::StaleTabs;
 pub use browser::{
-    AgentTab, Browser, CloseOutcome, Folder, FolderId, MAX_ESSENTIALS, NavState, Section,
-    SectionEntry, Space, SpaceId, Tab, TabAudio,
+    AgentTab, Browser, CloseOutcome, ClosedBy, ClosedEntry, Folder, FolderId, MAX_ESSENTIALS,
+    NavState, Section, SectionEntry, Space, SpaceId, Tab, TabAudio,
 };
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};
