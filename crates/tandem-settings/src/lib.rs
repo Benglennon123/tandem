@@ -18,6 +18,7 @@
 
 mod appearance;
 mod archive;
+mod blocking;
 mod links;
 mod replay;
 mod search;
@@ -32,6 +33,7 @@ pub use appearance::{
     AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
 pub use archive::AutoArchive;
+pub use blocking::BlockingSettings;
 pub use links::{LinkSettings, OtherAppLinks};
 pub use replay::ReplaySettings;
 pub use search::{SearchEngine, validate_template};
@@ -71,6 +73,8 @@ pub struct Settings {
     pub links: LinkSettings,
     /// Keyboard shortcuts moved from their defaults.
     pub shortcuts: ShortcutSettings,
+    /// Whether ads and trackers are blocked.
+    pub blocking: BlockingSettings,
 }
 
 impl Default for Settings {
@@ -88,6 +92,7 @@ impl Default for Settings {
             replay: ReplaySettings::default(),
             links: LinkSettings::default(),
             shortcuts: ShortcutSettings::default(),
+            blocking: BlockingSettings::default(),
         }
     }
 }

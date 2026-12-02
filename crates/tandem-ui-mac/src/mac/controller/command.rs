@@ -32,6 +32,17 @@ pub(super) struct CommandViews {
 }
 
 impl State {
+    /// Opens the command bar, telling it first whether the active tab's site blocks
+    /// ads, so it can offer to turn that off or on.
+    pub(super) fn open_command(&mut self, mode: CommandMode) {
+        let blocking = self
+            .browser
+            .active_tab()
+            .and_then(|t| self.content.site_blocking(t));
+        self.command.set_site_blocking(blocking);
+        self.command.open(mode, &self.browser);
+    }
+
     pub(super) fn apply_outcome(&mut self, outcome: CommandOutcome) {
         let picked = match &outcome {
             CommandOutcome::SwitchTab(_) => "switch_tab",

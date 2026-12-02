@@ -10,6 +10,7 @@ wrap_life_span_handler! {
         events: PageEvents,
         slot: Slot<LiveBrowser>,
         owner: OwnerSlot,
+        private: bool,
     }
 
     impl LifeSpanHandler {
@@ -40,8 +41,12 @@ wrap_life_span_handler! {
                 );
             }
             // Scripted popups get a window and keep their opener. Links open as tabs.
+            let opener = crate::popup::Opener {
+                events: &self.events,
+                private: self.private,
+            };
             crate::popup::on_before_popup(
-                &self.events,
+                opener,
                 target_url,
                 target_disposition,
                 user_gesture,

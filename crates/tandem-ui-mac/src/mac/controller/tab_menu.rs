@@ -15,7 +15,7 @@ use tandem_core::TabId;
 
 use super::{ChromeController, ROWS_DURATION, State};
 use crate::model::space_menu::{space_menu, switcher_menu};
-use crate::model::tab_menu::{MenuEntry, TabAction, folder_menu, tab_menu};
+use crate::model::tab_menu::{MenuEntry, TabAction, add_site_blocking, folder_menu, tab_menu};
 use crate::model::{FolderId, SpaceId};
 
 /// What a context menu belongs to.
@@ -117,6 +117,7 @@ impl State {
             TabAction::Split | TabAction::SwapSplit | TabAction::Unsplit => {
                 self.split_tab_action(tab, action);
             }
+            TabAction::SiteBlocking(on) => self.site_blocking(tab, on),
             TabAction::RenameFolder
             | TabAction::DeleteFolderKeepTabs
             | TabAction::DeleteFolderCloseTabs
@@ -145,6 +146,21 @@ impl State {
             TabAction::PinFolder => self.browser.set_folder_pinned(folder, true),
             TabAction::UnpinFolder => self.browser.set_folder_pinned(folder, false),
             _ => {}
+        }
+    }
+
+    /// Turns ad blocking on or off for `tab`'s site. The app remembers it and
+    /// reloads the page.
+    fn site_blocking(&mut self, tab: TabId, on: bool) {
+        if let Some(t) = self.browser.tab(tab) {
+            self.content.set_site_blocking(t, on);
+        }
+    }
+
+    /// The command bar's blocking action, for the active tab.
+    pub(super) fn active_site_blocking(&mut self, on: bool) {
+        if let Some(tab) = self.browser.active_tab().map(|t| t.id) {
+            self.site_blocking(tab, on);
         }
     }
 
@@ -180,7 +196,12 @@ impl ChromeController {
             .with_state(|s| {
                 let request = s.menu.request.take()?;
                 let entries = match request.target {
-                    MenuTarget::Tab(tab) => tab_menu(&s.browser, tab),
+                    MenuTarget::Tab(tab) => {
+                        let mut entries = tab_menu(&s.browser, tab);
+                        let blocking = s.browser.tab(tab).and_then(|t| s.content.site_blocking(t));
+                        add_site_blocking(&mut entries, blocking);
+                        entries
+                    }
                     MenuTarget::Folder(folder) => folder_menu(&s.browser, folder),
                     MenuTarget::Space(space) => space_menu(&s.browser, space),
                     MenuTarget::Spaces => switcher_menu(&s.browser),

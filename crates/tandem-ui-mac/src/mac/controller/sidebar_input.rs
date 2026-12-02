@@ -184,7 +184,7 @@ impl State {
                         true
                     }
                     Some(SidebarHit::Item(SidebarItem::NewTab)) => {
-                        self.command.open(CommandMode::NewTab, &self.browser);
+                        self.open_command(CommandMode::NewTab);
                         self.render(0.0);
                         true
                     }

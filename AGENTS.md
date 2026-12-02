@@ -21,6 +21,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-engine`: engine traits only. A page does everything through `Page::act` and `Page::snapshot`.
 - `crates/tandem-engine-cef`: the engine. Chromium through CEF runs every tab, the human's and the agents'. `agent/` drives an agent's tab, through in-process DevTools in `embed/devtools.rs`. DevTools JSON never leaves this crate. See `docs/adr/0026-chromium-only.md` and `docs/adr/0027-agent-actions-and-snapshots-on-chromium.md`.
 - `crates/tandem-session`: site permissions, kept outside the engine. Chromium keeps cookies and storage.
+- `crates/tandem-adblock`: built-in ad and tracker blocking. EasyList and EasyPrivacy gzipped under `lists/`, compiled by `build.rs` into the app, and the rules. The engine reaches it only through the `RequestFilter` the app sets. `just adblock-lists` refreshes the lists. See `docs/adr/0045-built-in-ad-and-tracker-blocking.md`.
 - `crates/tandem-broker`: all tab state and policy.
 - `crates/tandem-mcp`: MCP tools, `execute` and `screenshot` (ADR 0031). Thin layer over the broker. `code/` holds the code mode API, where a new agent action goes.
 - `crates/tandem-codemode`: runs agent-written JavaScript in a sandboxed V8 isolate, for code mode.
