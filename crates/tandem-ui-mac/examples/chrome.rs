@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
+//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, the shortcuts pane of Settings with keys moved, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
@@ -88,6 +88,9 @@ fn main() -> anyhow::Result<()> {
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
     }
+    if matches!(demo.as_deref(), Some("closed" | "closed-bar")) {
+        closed_demo(&mut browser, agent)?;
+    }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
         let driving = browser.active_space().section(Section::Agents)[0];
@@ -135,6 +138,11 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
+        Some("closed") => chrome.perform(Command::ShowClosedTabs),
+        Some("closed-bar") => {
+            chrome.perform(Command::ToggleCompact);
+            chrome.perform(Command::ShowClosedTabs);
+        }
         Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts") => {}
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
@@ -334,6 +342,36 @@ fn main() -> anyhow::Result<()> {
             b.push_step(tab, step)?;
         }
         b.activate(tab)?;
+        Ok(())
+    }
+
+    // Closes a few tabs: two of yours, one an agent closed, two archived and one
+    // in another space, so the recently closed list shows every kind.
+    fn closed_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
+        let home = b.active_space_index();
+        anyhow::ensure!(b.switch_space(1), "the demo has a Work space");
+        let work = b.open_tab("https://linear.app/team/issues", "Issues · Linear");
+        b.close(work)?;
+        anyhow::ensure!(b.switch_space(home), "the demo has a first space");
+        let old = [
+            b.open_tab(
+                "https://en.wikipedia.org/wiki/Tandem_bicycle",
+                "Tandem bicycle",
+            ),
+            b.open_tab("https://www.bbc.co.uk/weather", "BBC Weather"),
+        ];
+        b.close_many(&old);
+        b.mark_archived(&old);
+        let mine = b.open_tab(
+            "https://doc.rust-lang.org/book/",
+            "The Rust Programming Language",
+        );
+        b.close(mine)?;
+        let theirs = b.open_agent_tab(agent, "https://github.com/tandem/pulls", "Pull requests");
+        b.close(theirs)?;
+        b.mark_closed_by_agent(theirs);
+        let last = b.open_tab("https://news.ycombinator.com/", "Hacker News");
+        b.close(last)?;
         Ok(())
     }
 

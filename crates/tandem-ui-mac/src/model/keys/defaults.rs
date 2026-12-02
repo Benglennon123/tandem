@@ -146,6 +146,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         shortcut(C::ToggleMute, "m", M::CTRL, "Mute or Unmute Tab", G::Tab),
         shortcut(C::ShowHistory, "y", M::CMD, "Show History", G::History),
         shortcut(
+            C::ShowClosedTabs,
+            "y",
+            M::CMD_SHIFT,
+            "Closed Tabs",
+            G::History,
+        ),
+        shortcut(
             C::ClearBrowsingData,
             DELETE_KEY,
             M::CMD_SHIFT,

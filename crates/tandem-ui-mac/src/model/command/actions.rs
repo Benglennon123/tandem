@@ -73,6 +73,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
         Needs::Nothing,
     ),
     (Command::ShowHistory, "Show history", Needs::Nothing),
+    (Command::ShowClosedTabs, "Closed tabs", Needs::Nothing),
     (
         Command::ClearBrowsingData,
         "Clear browsing data",
@@ -168,6 +169,7 @@ pub(super) fn match_actions(q: &str, browser: &Browser) -> Vec<ActionMatch> {
                     title: title.to_owned(),
                     subtitle: shortcut_label(command).unwrap_or_default(),
                     hint: "Run",
+                    agent: false,
                 },
             })
         })
@@ -243,7 +245,11 @@ mod tests {
     #[test]
     fn tab_actions_need_a_tab_and_pin_follows_state() {
         let empty = Browser::default();
-        assert_eq!(titles("close tab", &empty), ["Reopen closed tab"]);
+        // "Close tab" needs a tab. The closed tab actions do not.
+        assert_eq!(
+            titles("close tab", &empty),
+            ["Reopen closed tab", "Closed tabs"]
+        );
         let mut b = Browser::default();
         let tab = b.open_tab("https://a.test/", "A");
         assert_eq!(titles("pin tab", &b), ["Pin tab"]);

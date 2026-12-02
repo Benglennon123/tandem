@@ -50,7 +50,7 @@ pub enum Event {
         command: &'static str,
     },
     /// The human picked a result in the command bar. `outcome` is `switch_tab`,
-    /// `open_tab`, `navigate` or `run`.
+    /// `open_tab`, `navigate`, `run` or `reopen`.
     CommandBarPicked {
         /// What the pick did.
         outcome: &'static str,

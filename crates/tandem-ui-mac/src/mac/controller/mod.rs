@@ -32,6 +32,7 @@
 //! - `link_hover`: the pill that shows the link under the pointer.
 //! - `updates`: what pages and the broker report back.
 //! - `downloads`: the downloads shelf at the bottom of the sidebar.
+//! - `closed`: the Closed panel and list, and reopening a closed tab.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `pages`: closing tabs and letting go of their page views, and the leak check.
 //!   The model is `model::pages`.
@@ -55,6 +56,7 @@ mod appearance;
 mod archive;
 mod audio;
 mod class;
+mod closed;
 mod command;
 mod command_feed;
 mod cover;
@@ -185,6 +187,8 @@ pub(crate) struct State {
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
     downloads: downloads::DownloadShelf,
+    /// The Closed panel the bin opens over the tab list.
+    closed: closed::ClosedPanelViews,
     /// The page in HTML fullscreen, and the window state it changed.
     fullscreen: fullscreen::Fullscreen,
     /// The video floating in picture in picture, and every tab's video.
@@ -239,7 +243,7 @@ impl State {
         // From the key press to the bar on screen.
         let _timed = matches!(
             command,
-            Command::NewTab | Command::EditUrl | Command::ShowHistory
+            Command::NewTab | Command::EditUrl | Command::ShowHistory | Command::ShowClosedTabs
         )
         .then(|| Timed::start("command bar open"));
         let active = self.browser.active_tab().map(|t| t.id);
@@ -323,6 +327,7 @@ impl State {
                 self.command.open(CommandMode::History, &self.browser);
                 0.0
             }
+            Command::ShowClosedTabs => self.show_closed_tabs(),
             // The controller handles these before they reach the state.
             Command::OpenSettings
             | Command::ClearBrowsingData
@@ -406,6 +411,7 @@ impl State {
         self.update_fills();
         self.update_toolbar();
         self.sync_shelf();
+        self.sync_closed_panel();
         drop(sidebar_timed);
 
         // Ease in when the sidebar goes away, ease out when it comes or stays.
@@ -433,49 +439,6 @@ impl State {
         self.sync_glance(&chrome);
         self.sync_command(&chrome);
         self.sync_link_hover();
-    }
-
-    fn mount_active_tab(&mut self) {
-        self.reload_stale_profiles();
-        let active = self.browser.active_tab().cloned();
-        let want = active.as_ref().map(|t| t.id);
-        if self.ui.mounted.as_ref().map(|m| m.0) == want {
-            return;
-        }
-        if let Some((old, view)) = self.ui.mounted.take() {
-            self.stale.seen(old, Instant::now());
-            // A video floating in picture in picture keeps its page awake.
-            let floats = self.pip_tab() == Some(old) || self.pip_on_leave(old, &view);
-            if !floats {
-                view.removeFromSuperview();
-                // Tell the old page it is off screen, so Chromium throttles it.
-                self.content.tab_hidden(old);
-                if self.tab_views.contains(old) {
-                    self.idle.hidden(old, Instant::now());
-                }
-            }
-        }
-        self.ui.empty.setHidden(active.is_some());
-        let Some(tab) = active else { return };
-        let mtm = self.mtm;
-        let profile = self.browser.profile_of(tab.id);
-        let content = &mut self.content;
-        let view = self
-            .tab_views
-            .view_for(tab.id, || content.view_for_tab(&tab, profile, mtm));
-        self.note_view_profile(tab.id);
-        view.setFrame(self.ui.clip.bounds());
-        view.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-        self.ui.clip.addSubview(&view);
-        self.ui.mounted = Some((tab.id, view));
-        self.pip_on_shown(tab.id);
-        self.idle.shown(tab.id);
-        self.stale.seen(tab.id, Instant::now());
-        self.content.tab_shown(tab.id);
-        tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
 
     fn apply_frames(&self, chrome: &ChromeLayout, top: &SidebarChrome) {
