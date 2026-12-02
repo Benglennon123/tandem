@@ -73,6 +73,7 @@ impl PromptHost for Host {
         };
         let asks_notifications = matches!(&kind, PromptKind::Permission(p) if p.contains(&SitePermission::Notifications));
         let spec = PromptSpec {
+            code: None,
             agent,
             title: copy.title,
             message: copy.message,

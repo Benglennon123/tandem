@@ -76,6 +76,10 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
+    /// Show the tailors on the active page, with their switches. See ADR 0046.
+    TailorsMenu,
+    /// Reload the page without tailors.
+    ReloadWithoutTailors,
     /// Open the command bar on browsing history.
     ShowHistory,
     /// Ask how much history to clear, then clear it.
@@ -111,6 +115,8 @@ impl Command {
                 | Self::SavePdf
                 | Self::DevTools
                 | Self::DevConsole
+                | Self::TailorsMenu
+                | Self::ReloadWithoutTailors
         )
     }
 
@@ -147,6 +153,8 @@ impl Command {
             Self::SavePdf => 44,
             Self::DevTools => 45,
             Self::DevConsole => 46,
+            Self::TailorsMenu => 60,
+            Self::ReloadWithoutTailors => 61,
             Self::ShowHistory => 20,
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
@@ -197,6 +205,8 @@ impl Command {
             44 => Self::SavePdf,
             45 => Self::DevTools,
             46 => Self::DevConsole,
+            60 => Self::TailorsMenu,
+            61 => Self::ReloadWithoutTailors,
             20 => Self::ShowHistory,
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
@@ -261,6 +271,8 @@ mod tests {
             Command::SavePdf,
             Command::DevTools,
             Command::DevConsole,
+            Command::TailorsMenu,
+            Command::ReloadWithoutTailors,
             Command::ShowHistory,
             Command::ClearBrowsingData,
             Command::NewWindow,
@@ -311,6 +323,8 @@ mod tests {
                 | Command::SavePdf
                 | Command::DevTools
                 | Command::DevConsole
+                | Command::TailorsMenu
+                | Command::ReloadWithoutTailors
                 | Command::ShowHistory
                 | Command::ClearBrowsingData
                 | Command::NewWindow
@@ -329,7 +343,9 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 5] = [
+    const NO_SHORTCUT: [Command; 7] = [
+        Command::TailorsMenu,
+        Command::ReloadWithoutTailors,
         Command::ToggleEssential,
         Command::RenameSpace,
         Command::SpaceProfile,
@@ -419,6 +435,8 @@ mod tests {
                 Command::SavePdf,
                 Command::DevTools,
                 Command::DevConsole,
+                Command::TailorsMenu,
+                Command::ReloadWithoutTailors,
             ]
         );
     }

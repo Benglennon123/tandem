@@ -165,6 +165,15 @@ impl Broker {
     ///
     /// # Errors
     /// [`BrokerError::ScriptsRefused`], or [`BrokerError::NeedsApproval`] when it asks.
+    /// The site's name when the human chose "Don't allow" for scripts on the tab's
+    /// site, whether approvals are on or not.
+    pub(crate) fn scripts_denied(&self, tab: TabId) -> Option<String> {
+        let url = self.state().tabs.get(&tab)?.url.clone();
+        let origin = origin(url.as_ref());
+        let denied = self.sites.get(&origin, SitePermission::AgentScripts) == Some(Decision::Deny);
+        denied.then(|| host(url.as_ref()))
+    }
+
     pub(crate) fn check_script(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         if !self.approvals {
             return Ok(());

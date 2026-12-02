@@ -38,6 +38,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
+| `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0046](adr/0046-tailors-fit-a-site-to-you.md). |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -129,6 +130,15 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 2. A run that returned without an error is the agent's proven run, kept by the broker per agent. `save_recipe` stores it in `<profile>/recipes/` with its site, its first page's path, its input names and its targets. Never input values. It refuses ref literals, tab IDs, secret inputs and runs that typed into a secret field.
 3. A saved recipe waits for the human. `tandem-mcp recipes approve <url> <name>` approves it until Settings has a pane. Approval keeps a fingerprint of the site, script and inputs, so a change waits again.
 4. `run_recipe` runs an approved recipe in the agent's tab, which must be on its site. The trace refuses calls that reach the human's tabs, leave the site or type into a secret field. A `locate` that misses names the line the proving run matched and what is on the page now, and the result says `stopped`.
+
+### Tailors
+
+A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0046](adr/0046-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
+
+1. `apps/tandem-shell/src/tailors.rs` opens the one `TailorStore` and shares it with the broker, the chrome and Settings. Its listener hands each change to `tandem_engine_cef::tailors::set` as a `TailorSet`.
+2. The engine carries the set to renderers in each new browser's extra info, a process message on each change, and again on each main frame load start. The renderer puts the CSS in as a constructed sheet and runs the JS once per page, from `on_context_created`, before page scripts run. `tailors/script.rs` builds that page code and is tested without CEF.
+3. Agents call `previewTailor`, `proposeTailor` and `listTailors` in code mode. A preview runs in the agent's own tab through DevTools. A proposal is kept as waiting and never runs. The broker refuses JS on a site where the human denied scripts, and `snapshot` names the tailors on the page.
+4. The review card in `tailor_review.rs` shows a waiting tailor over its page, with its CSS on the page and its code as text. Approve makes it live. `tailor_menu.rs` is the page menu, and `mac/settings/tailors.rs` the Settings pane.
 
 ## Popups
 

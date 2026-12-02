@@ -42,6 +42,9 @@ pub const OPS: &[&str] = &[
     "handleDialog",
     "screenshot",
     "evaluate",
+    "previewTailor",
+    "proposeTailor",
+    "listTailors",
 ];
 
 /// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
@@ -349,6 +352,9 @@ pub async fn dispatch(
             let script = Evaluate::new(script, rest).map_err(|e| format!("{op}: {e}"))?;
             broker.evaluate(agent, tab()?, script).await.map_err(err)
         }
+        "previewTailor" | "proposeTailor" | "listTailors" => {
+            super::tailors::dispatch(broker, agent, op, args).await
+        }
         "readDownload" => {
             let id = arg::<String>(op, args, 0, "id")?;
             Ok(json!(broker.read_download(agent, &id).await.map_err(err)?))
@@ -383,7 +389,11 @@ mod tests {
     #[test]
     fn every_op_is_bound_and_declared() {
         let bindings = super::super::BINDINGS;
-        let declarations = super::super::DECLARATIONS;
+        let declarations = [
+            super::super::DECLARATIONS,
+            super::super::TAILOR_DECLARATIONS,
+        ]
+        .concat();
         for op in OPS {
             let bound = [format!("call('{op}'"), format!("page('{op}'")];
             assert!(bound.iter().any(|b| bindings.contains(b)), "{op} not bound");

@@ -57,11 +57,11 @@ impl SettingsPage {
     pub(super) fn new(cx: Rc<Cx>, host: CoverHost) -> Rc<Self> {
         let mtm = cx.mtm;
         let stage = Stage::new(mtm, Fill::Page);
-        let sections: Vec<(SettingsPane, Rc<dyn Section>)> = SettingsPane::ALL
+        let sections: Vec<(SettingsPane, Rc<dyn Section>)> = SettingsPane::shown()
             .into_iter()
             .map(|pane| (pane, section(&cx, pane)))
             .collect();
-        let rows = SettingsPane::ALL
+        let rows = SettingsPane::shown()
             .into_iter()
             .map(|pane| nav_row(mtm, pane))
             .collect();
@@ -145,6 +145,22 @@ impl SettingsPage {
     /// The pane showing.
     pub(super) fn pane(&self) -> SettingsPane {
         self.pane.get()
+    }
+
+    /// Shows `pane`, as if picked from the list.
+    pub(super) fn go_to(&self, pane: SettingsPane) {
+        self.select(pane);
+    }
+
+    /// Reads the pane showing again, after something outside it changed.
+    pub(super) fn refresh(&self) {
+        let pane = self.pane.get();
+        for (other, section) in &self.sections {
+            if *other == pane {
+                section.refresh();
+            }
+        }
+        self.layout();
     }
 
     /// Shows another pane, fading it in.
@@ -239,6 +255,7 @@ fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
         SettingsPane::Appearance => super::appearance::AppearanceSection::new(cx),
         SettingsPane::Search => super::search::SearchSection::new(cx),
         SettingsPane::Tabs => super::tabs::TabsSection::new(cx),
+        SettingsPane::Tailors => super::tailors::TailorsSection::new(cx),
         SettingsPane::DefaultBrowser => super::default_browser::DefaultBrowserSection::new(cx),
         SettingsPane::Import => super::import::ImportSection::new(cx),
         SettingsPane::Updates => super::updates::UpdatesSection::new(cx),

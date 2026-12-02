@@ -7,10 +7,12 @@
 //!
 //! `tandem-mcp setup <client>` points an agent tool's MCP config at this command.
 //! `tandem-mcp recipes` lists, shows, approves and deletes recipes, for the human.
+//! `tandem-mcp tailors` does the same for tailors.
 
 mod launch;
 mod recipes;
 mod setup;
+mod tailors;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -52,6 +54,11 @@ enum Command {
         #[command(subcommand)]
         action: recipes::Action,
     },
+    /// List, read, approve or delete tailors. See `docs/adr/0046-tailors-fit-a-site-to-you.md`.
+    Tailors {
+        #[command(subcommand)]
+        action: tailors::Action,
+    },
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -68,6 +75,9 @@ async fn main() -> anyhow::Result<()> {
         Some(Command::Setup { client }) => setup::run(client, args.socket.as_deref()),
         Some(Command::Recipes { action }) => {
             recipes::run(action, &tandem_core::paths::default_profile_dir())
+        }
+        Some(Command::Tailors { action }) => {
+            tailors::run(action, &tandem_core::paths::default_profile_dir())
         }
         None => {
             let path = args

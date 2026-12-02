@@ -47,6 +47,7 @@ pub mod split;
 mod split_menu;
 pub mod tab;
 pub mod tab_menu;
+pub mod tailors;
 pub mod takeover;
 pub mod trail;
 pub mod unload;

@@ -94,7 +94,7 @@ impl Trail {
         let again = matches!(
             (&entry, self.entries.back()),
             (
-                Entry::Agent(a @ (Step::Read | Step::ReadPart { .. } | Step::Screenshot { .. } | Step::Ran(_))),
+                Entry::Agent(a @ (Step::Read | Step::ReadPart { .. } | Step::Screenshot { .. } | Step::Ran(_) | Step::TriedTailor)),
                 Some(Entry::Agent(b)),
             ) if a == b
         );

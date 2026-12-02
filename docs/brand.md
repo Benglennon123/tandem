@@ -324,6 +324,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 | Token | Value | Use |
 | --- | --- | --- |
 | `prompt-width` | 420 pt | The prompt card |
+| `prompt-code` | 280 pt | The most a code box in a card grows before it scrolls, such as a tailor's code |
 | `prompt-scrim` | `paper` at 72 percent | Behind a dialog that blocks the page. Flat, no blur |
 
 - The card is a `sheet` with the 14 pt radius and the one shadow, 24 pt padding.
@@ -446,7 +447,7 @@ Calm, plain and a little warm. We talk like a good pair programmer.
 
 ## Customization
 
-tandem ships with one look that works. People can adjust a few things, and nothing more.
+tandem ships with one look that works. You can change it to suit you, and change the sites you visit with tailors.
 
 | Setting | Options | Default |
 | --- | --- | --- |
@@ -463,7 +464,16 @@ Every option that changes how tandem looks is picked from tiles that show it: a 
 
 On the right, the sidebar takes the window's right edge and peeks from it. The traffic lights stay at the window's top left, over a strip of `paper` above the page sheet, so the sheet's top lines up with the address bar.
 
-We do not offer custom CSS, theme files, free color pickers or layout builders. Add a new setting only when a default fails a real group of people.
+## Tailors
+
+A tailor changes how one site looks or works, every visit: "The site you love, your way." Say "a tailor for youtube.com" and "Tailor this site". A page with tailors on is "tailored".
+
+- A tailor looks the same whoever made it. Once approved it is the human's, so it stays in ink, never the accent. Only an agent's work on one, in its own tab and trail, shows in the accent, like any agent activity.
+- The review card is a prompt card over the page it is for. Its title names the site or the tailor, such as "Review a tailor for www.youtube.com" or "Review a change to “Hide Shorts”". The message says who wrote it and where it runs. The code shows in full in mono on `wash`, up to `prompt-code` high, then scrolls. Nothing is folded away.
+- Buttons: Approve (filled `ink`), Discard (on `wash`) and Not now. The card never takes keyboard focus.
+- While the card shows, the page shows the tailor's CSS, so the human sees what it does. Its JS waits for Approve.
+- The page menu and Settings use switches and checks in ink. A waiting tailor says "waiting for your review" in `ink-2`, never a warning color.
+- With no tailors yet, Settings says so in one calm line and suggests asking an agent.
 
 ## Checklist for new UI
 

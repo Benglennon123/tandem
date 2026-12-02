@@ -80,6 +80,7 @@ fn context_of(browser: &Browser, params: &ContextMenuParams, main: bool) -> Menu
         can_paste: edit & EDIT_CAN_PASTE != 0,
         can_go_back: browser.can_go_back() != 0,
         can_go_forward: browser.can_go_forward() != 0,
+        tailors: crate::tailors::enabled(),
     }
 }
 
@@ -179,6 +180,7 @@ fn run(
         MenuAction::Forward => browser.go_forward(),
         MenuAction::Reload => browser.reload(),
         MenuAction::InspectElement => PageTools::new(browser.clone()).inspect_element(x, y),
+        MenuAction::Tailors => events(PageEvent::TailorsMenu),
     }
 }
 

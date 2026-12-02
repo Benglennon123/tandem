@@ -15,7 +15,15 @@ use crate::site;
 const MAX_TARGETS: usize = 200;
 
 /// Ops a recipe may not call: they reach the human's tabs or hand control around.
-const NOT_IN_RECIPES: &[&str] = &["listHumanTabs", "takeTab", "releaseTab", "handBack"];
+const NOT_IN_RECIPES: &[&str] = &[
+    "listHumanTabs",
+    "takeTab",
+    "releaseTab",
+    "handBack",
+    "previewTailor",
+    "proposeTailor",
+    "listTailors",
+];
 
 /// Page JavaScript, which could leave the site or type a secret without the replay's
 /// checks seeing it.

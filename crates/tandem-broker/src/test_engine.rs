@@ -227,4 +227,13 @@ impl Page for RecordedPage {
             mark: None,
         })
     }
+
+    async fn preview_tailor(
+        &mut self,
+        tailor: Option<tandem_core::ActiveTailor>,
+    ) -> Result<Vec<String>, EngineError> {
+        let css = tailor.map(|t| t.css);
+        push(&self.calls, format!("preview_tailor {css:?}"));
+        Ok(Vec::new())
+    }
 }
