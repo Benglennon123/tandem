@@ -103,7 +103,7 @@ impl State {
 
     /// True if this window holds `tab`.
     pub(crate) fn has_tab(&self, tab: TabId) -> bool {
-        self.browser.tab(tab).is_some() || self.holds_glance(tab)
+        self.browser.tab(tab).is_some() || self.holds_glance(tab) || self.holds_quick(tab)
     }
 
     /// Number of tabs in this window, across spaces.
@@ -144,6 +144,7 @@ impl State {
     pub(crate) fn shut_down(&mut self) {
         self.drop_glance();
         self.pip_window_closing();
+        self.drop_quick_windows();
         let tabs: Vec<TabId> = self.browser.tabs().map(|t| t.id).collect();
         for tab in tabs {
             self.content.tab_closed(tab);

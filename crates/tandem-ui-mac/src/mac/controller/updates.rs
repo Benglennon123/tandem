@@ -1,12 +1,12 @@
 //! What the page and the broker report back: titles, URLs, favicons, control.
 
 use super::*;
-use crate::mac::controller::glance::GlanceReport;
+use crate::model::side_page::PageReport;
 
 impl State {
     /// Sets a tab's title, as the page reports it.
     pub(crate) fn set_tab_title(&mut self, tab: TabId, title: &str) {
-        if self.glance_report(tab, GlanceReport::Title(title)) {
+        if self.side_report(tab, PageReport::Title(title)) {
             return;
         }
         if self.browser.set_title(tab, title).is_ok() {
@@ -17,7 +17,7 @@ impl State {
 
     /// Sets a tab's URL, as the page reports it after a link or redirect.
     pub(crate) fn set_tab_url(&mut self, tab: TabId, url: &str) {
-        if self.glance_report(tab, GlanceReport::Url(url)) {
+        if self.side_report(tab, PageReport::Url(url)) {
             return;
         }
         if self.browser.set_url(tab, url).is_ok() {
@@ -29,10 +29,20 @@ impl State {
 
     /// Sets a tab's favicon from PNG bytes, as the page reports it.
     pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
-        if !self.holds_glance(tab) {
-            return self.set_sidebar_favicon(tab, png);
+        if self.holds_glance(tab) || self.holds_quick(tab) {
+            self.side_report(tab, PageReport::Favicon(png));
+            return;
         }
-        self.glance_report(tab, GlanceReport::Favicon(png));
+        self.set_sidebar_favicon(tab, png);
+    }
+
+    /// Hands a page report to the Glance or a quick window, when `tab` is theirs.
+    /// Returns false for a sidebar tab.
+    fn side_report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {
+        if self.holds_glance(tab) {
+            return self.glance_report(tab, report);
+        }
+        self.quick_report(tab, report)
     }
 
     fn set_sidebar_favicon(&mut self, tab: TabId, png: Vec<u8>) {
@@ -47,7 +57,7 @@ impl State {
 
     /// Sets a tab's loading and history state, as the page reports it.
     pub(crate) fn set_tab_nav(&mut self, tab: TabId, nav: NavState) {
-        if self.glance_report(tab, GlanceReport::Nav(nav)) {
+        if self.side_report(tab, PageReport::Nav(nav)) {
             return;
         }
         if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
