@@ -36,9 +36,10 @@ pub enum TabAction {
     AddEssential,
     /// Take the tab out of the Essentials, to the top of the space's tabs.
     RemoveEssential,
-    /// Make a folder in the Pinned section holding this tab.
+    /// Make a folder holding this tab, where the tab is: in the Pinned
+    /// section or the tab list.
     NewFolder,
-    /// Take a pinned tab out of its folder.
+    /// Take a tab out of its folder.
     LeaveFolder,
     /// Show the tab beside the tab showing, or beside the next one.
     Split,
@@ -48,10 +49,14 @@ pub enum TabAction {
     Unsplit,
     /// Folder menu: rename the folder.
     RenameFolder,
-    /// Folder menu: delete the folder, its tabs stay pinned.
+    /// Folder menu: delete the folder, its tabs stay where they are.
     DeleteFolderKeepTabs,
     /// Folder menu: delete the folder and close its tabs.
     DeleteFolderCloseTabs,
+    /// Folder menu: move a folder of the tab list, tabs and all, to Pinned.
+    PinFolder,
+    /// Folder menu: move a pinned folder, tabs and all, to the tab list.
+    UnpinFolder,
     /// Space menu: rename the space.
     RenameSpace,
     /// Space switcher: make a new space.
@@ -91,6 +96,8 @@ impl TabAction {
             Self::RenameFolder => 20,
             Self::DeleteFolderKeepTabs => 21,
             Self::DeleteFolderCloseTabs => 22,
+            Self::PinFolder => 23,
+            Self::UnpinFolder => 24,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
             Self::UseProfile(i) => {
@@ -125,6 +132,8 @@ impl TabAction {
             20 => Self::RenameFolder,
             21 => Self::DeleteFolderKeepTabs,
             22 => Self::DeleteFolderCloseTabs,
+            23 => Self::PinFolder,
+            24 => Self::UnpinFolder,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
             t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
@@ -251,22 +260,31 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
 }
 
 /// The menu for a folder header, or nothing for a folder this browser does not hold.
+/// A pinned folder can be unpinned to the tab list, and one there pinned.
 #[must_use]
 pub fn folder_menu(browser: &Browser, folder: FolderId) -> Vec<MenuEntry> {
-    if !browser.spaces().iter().any(|s| s.folder(folder).is_some()) {
+    let Some(section) = browser.folder_section(folder) else {
         return Vec::new();
-    }
+    };
+    let (move_item, keep) = if section == Section::Pinned {
+        (
+            item("Unpin folder", TabAction::UnpinFolder, true),
+            "Keep its tabs pinned",
+        )
+    } else {
+        (
+            item("Pin folder", TabAction::PinFolder, true),
+            "Keep its tabs",
+        )
+    };
     vec![
         item("Rename folder…", TabAction::RenameFolder, true),
+        move_item,
         MenuEntry::Separator,
         MenuEntry::Submenu {
             title: "Delete folder".to_owned(),
             entries: vec![
-                item(
-                    "Keep its tabs pinned",
-                    TabAction::DeleteFolderKeepTabs,
-                    true,
-                ),
+                item(keep, TabAction::DeleteFolderKeepTabs, true),
                 item("Close its tabs", TabAction::DeleteFolderCloseTabs, true),
             ],
         },
@@ -321,6 +339,8 @@ mod tests {
             TabAction::RenameFolder,
             TabAction::DeleteFolderKeepTabs,
             TabAction::DeleteFolderCloseTabs,
+            TabAction::PinFolder,
+            TabAction::UnpinFolder,
         ];
         for action in all {
             assert_ne!(action.tag(), 0);
@@ -421,12 +441,15 @@ mod tests {
             enabled(&tab_menu(&b, a), TabAction::AddEssential),
             Some(false)
         );
-        let f = b.new_folder(&[a], None).unwrap().unwrap();
+        let f = b.new_folder(&[a], Section::Pinned, None).unwrap().unwrap();
         let menu = tab_menu(&b, a);
         assert_eq!(enabled(&menu, TabAction::LeaveFolder), Some(true));
         let folder = folder_menu(&b, f);
-        assert_eq!(titles(&folder), ["Rename folder…", "Delete folder"]);
-        let Some(MenuEntry::Submenu { entries, .. }) = folder.get(2) else {
+        assert_eq!(
+            titles(&folder),
+            ["Rename folder…", "Unpin folder", "Delete folder"]
+        );
+        let Some(MenuEntry::Submenu { entries, .. }) = folder.get(3) else {
             panic!("delete submenu");
         };
         assert_eq!(
@@ -435,5 +458,25 @@ mod tests {
         );
         b.delete_folder(f, false);
         assert!(folder_menu(&b, f).is_empty());
+    }
+
+    #[test]
+    fn a_folder_in_the_tab_list_offers_to_pin_and_keeps_its_tabs_loose() {
+        let mut b = Browser::new("Home");
+        let a = b.open_tab("https://a.test/", "A");
+        let f = b.new_folder_here(&[a], None).unwrap().unwrap();
+        assert_eq!(b.folder_section(f), Some(Section::Tabs));
+        let folder = folder_menu(&b, f);
+        assert_eq!(
+            titles(&folder),
+            ["Rename folder…", "Pin folder", "Delete folder"]
+        );
+        let Some(MenuEntry::Submenu { entries, .. }) = folder.get(3) else {
+            panic!("delete submenu");
+        };
+        assert_eq!(titles(entries), ["Keep its tabs", "Close its tabs"]);
+        let menu = tab_menu(&b, a);
+        assert_eq!(enabled(&menu, TabAction::LeaveFolder), Some(true));
+        assert_eq!(enabled(&menu, TabAction::Pin), Some(true));
     }
 }

@@ -2,7 +2,8 @@
 //!
 //! Closed tabs go on a stack in batches. One close is a batch of one. "Clear",
 //! "Close other tabs" and "Close tabs below" close a batch of many, so one
-//! "Reopen closed tab" brings them all back where they were.
+//! "Reopen closed tab" brings them all back where they were. Those three close
+//! loose tabs only: a folder in the tab list is kept, as ADR 0045 says.
 
 use tandem_core::TabId;
 
@@ -101,7 +102,8 @@ impl Browser {
         }
     }
 
-    /// The tabs "Clear" closes: every tab in the clearable sections of the active space.
+    /// The tabs "Clear" closes: every loose tab in the clearable sections of
+    /// the active space. Tabs in folders stay.
     #[must_use]
     pub fn clearable_tabs(&self) -> Vec<TabId> {
         let space = self.active_space();
@@ -109,11 +111,12 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
+            .filter(|t| space.folder_of(*t).is_none())
             .collect()
     }
 
-    /// The tabs "Close tabs below" closes: clearable tabs after `tab` in sidebar order.
-    /// Pinned and agent tabs are never among them.
+    /// The tabs "Close tabs below" closes: loose clearable tabs after `tab` in
+    /// sidebar order. Pinned tabs, agent tabs and tabs in folders are never among them.
     #[must_use]
     pub fn tabs_below(&self, tab: TabId) -> Vec<TabId> {
         let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
@@ -123,10 +126,12 @@ impl Browser {
         after
             .into_iter()
             .filter(|t| space.position(*t).is_some_and(|(s, _)| s.clearable()))
+            .filter(|t| space.folder_of(*t).is_none())
             .collect()
     }
 
-    /// The tabs "Close other tabs" closes: every clearable tab in `tab`'s space but it.
+    /// The tabs "Close other tabs" closes: every loose clearable tab in `tab`'s
+    /// space but it.
     #[must_use]
     pub fn other_tabs(&self, tab: TabId) -> Vec<TabId> {
         let Some(space) = self.space_index_of(tab).map(|i| &self.spaces[i]) else {
@@ -136,7 +141,7 @@ impl Browser {
             .into_iter()
             .filter(|s| s.clearable())
             .flat_map(|s| space.section(s).iter().copied())
-            .filter(|t| *t != tab)
+            .filter(|t| *t != tab && space.folder_of(*t).is_none())
             .collect()
     }
 
@@ -254,11 +259,14 @@ impl Browser {
             list.insert(at, id);
             self.tabs.insert(id, closed.tab);
             self.placed(id, section);
-            if let (Section::Pinned, Some((folder, name))) = (section, closed.folder) {
+            if let Some((folder, name)) = closed.folder.filter(|_| section.holds_folders()) {
                 let space = &mut self.spaces[index];
                 match space.folder_mut(folder) {
-                    Some(f) => f.tabs.push(id),
-                    None => space.folders.push(Folder::new(folder, name, vec![id])),
+                    Some(f) if f.section == section => f.tabs.push(id),
+                    Some(_) => {}
+                    None => space
+                        .folders
+                        .push(Folder::new(folder, name, section, vec![id])),
                 }
                 space.tidy_folders();
             }

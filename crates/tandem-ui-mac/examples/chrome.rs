@@ -386,7 +386,10 @@ fn main() -> anyhow::Result<()> {
         }
         // Music and Notes share a folder in the Pinned section.
         let later: Vec<_> = b.active_space().pinned().to_vec();
-        b.new_folder(&later, Some("Later"))?;
+        b.new_folder(&later, Section::Pinned, Some("Later"))?;
+        // Two Rust pages share a folder in the tab list.
+        let rust: Vec<_> = b.active_space().tabs()[1..3].to_vec();
+        b.new_folder(&rust, Section::Tabs, Some("Rust"))?;
         // Two agent tabs: one an agent is driving, one where it asked for help.
         b.open_agent_tab("claude", "https://www.amazon.com/", "Amazon.com");
         let blocked = b.open_agent_tab("claude", "https://accounts.example.com/login", "Sign in");

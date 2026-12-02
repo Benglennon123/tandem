@@ -181,7 +181,7 @@ Tab handling is yours, so it stays in ink.
 | `essential-icon` | 20 pt | The favicon in an Essentials tile |
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
 | `icon-plate` | `ink`, radius 5 on the 20 pt icon, icon at 70 percent | Behind a site icon that reads on neither appearance's tile any other way |
-| `folder-indent` | 16 pt | How far tabs in a folder sit in from loose pinned tabs |
+| `folder-indent` | 16 pt | How far tabs in a folder sit in from loose tabs |
 
 - The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
@@ -206,10 +206,10 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 | `strip-tab-min` | 96 pt | The narrowest a tab gets. Past that the row runs out of room |
 | `strip-tab-max` | 220 pt | The widest a tab gets when there is room to spare |
 | `strip-icon` | 34 pt | A pinned tab and the new tab button: the row favicon with 8 pt either side |
-| `strip-folder` | 104 pt | A folder header among the pinned icons |
+| `strip-folder` | 104 pt | A folder header among the pinned icons or your tabs |
 | `strip-space-max` | 200 pt | The widest the space button gets. Longer names truncate |
 
-- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
+- The tab row is where you are and what is open. The traffic lights, then the space button, then Essentials as square tiles, pinned tabs as icons with their folders, your tabs with theirs, and a "+". Agent tabs keep the row's right end, after an upright `rule` hairline, so agents stay in view however many tabs you open. Each shows its title over the agent's status line and its dot, as in the sidebar.
 - The toolbar row is what you do with the page. The sidebar toggle, back, forward and reload, the address bar, then downloads and settings.
 - The space button names the space in `body` medium and `ink`, and its profile in `caption` and `ink-3` when it is not Default, then a chevron. It sits on the address bar's fill, so it reads as a control at rest. Its menu lists every space, the one shown greyed, then "New space…", "Rename space…" and the Profile submenu. It takes the place of the space name, the space dots and the new space "+".
 - Your tabs share the room left, between `strip-tab-min` and `strip-tab-max`. A pinned icon has no title and no close button. Its title shows as a tooltip.
@@ -237,9 +237,9 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ### Folders
 
-- A folder header is a row in the Pinned section: the group header's chevron and count in `ink-3`, the folder's name in `body` and `ink`. Its tabs sit `folder-indent` in.
+- A folder header is a row in the Pinned section or among your tabs: the group header's chevron and count in `ink-3`, the folder's name in `body` and `ink`. Its tabs sit `folder-indent` in. A folder looks the same in both.
 - A folded folder still shows its active tab under the header.
-- Menu copy: "New folder with tab", "Remove from folder", "Rename folder…", and "Delete folder" with "Keep its tabs pinned" or "Close its tabs". A new folder is called "New folder" until you name it.
+- Menu copy: "New folder with tab", "Remove from folder", "Rename folder…", "Pin folder" or "Unpin folder", and "Delete folder" with "Keep its tabs pinned" (or "Keep its tabs" among your tabs) or "Close its tabs". A new folder is called "New folder" until you name it.
 
 ## Agents in the interface
 

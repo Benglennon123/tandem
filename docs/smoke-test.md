@@ -44,6 +44,10 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 15. **Find in page.** On the same page, press Cmd+F and type `wheel`. Correct: matches highlight and the count shows. Return moves to the next match. Esc closes find.
 16. **Zoom.** Still there, press Cmd+= twice, then Cmd+-. Correct: the page grows, then shrinks one step. Open another Wikipedia page. It has the same zoom. Press Cmd+0 to reset.
 
+## Tabs
+
+16a. **Folders in the tab list.** Open three tabs. Right click one and choose "New folder with tab". Correct: a sheet asks for a name, and the folder appears in your tabs, not in Pinned, with the tab indented under it. Drag a second tab onto the folder header: it joins. Drag a pinned tab into the folder: it joins and is no longer pinned. Press "Clear" on the hairline: the loose tab closes, the folder and its tabs stay. Drag the folder header up into Pinned: the whole folder moves and its tabs are pinned. Right click the header and choose "Unpin folder": it goes back to the top of your tabs. Right click it, Delete folder > Close its tabs, then Cmd+Shift+T: the folder comes back with its tabs. Set Settings > Appearance > Sidebar to Top: the folder header leads its tabs in the tab row. Set it back.
+
 ## Agents
 
 These need an agent connected to tandem over MCP, such as Claude Code.
@@ -67,7 +71,7 @@ These need tandem set as the default browser.
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
-22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
+22. **Quit and relaunch.** Zoom a page once more, then quit with Cmd+Q and open tandem again. Correct: every space, pinned tab, folder, in Pinned or among your tabs, and open tab is back, in order, with the same tab shown and the sidebar as it was. Zoom is kept for that site. Agent tabs are gone, as [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md) says. A tab an agent took from you is back as yours. Sign-ins from the first items still hold.
 
 ## After
 

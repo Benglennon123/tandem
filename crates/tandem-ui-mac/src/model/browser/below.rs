@@ -7,7 +7,8 @@ use super::{Browser, Section, Tab};
 impl Browser {
     /// Adds `tab` to the tab group just below `opener` and shows it. An opener
     /// outside the tab group puts it at the top of its space's group. An opener
-    /// that is gone puts it in the active space, like a moved-in tab.
+    /// that is gone puts it in the active space, like a moved-in tab. An opener in
+    /// a folder of the tab list takes the tab into its folder.
     pub fn insert_below(&mut self, tab: Tab, opener: TabId) -> TabId {
         let Some(index) = self.space_index_of(opener) else {
             return self.attach(tab);
@@ -24,6 +25,7 @@ impl Browser {
         self.active_space = index;
         self.tabs.insert(id, tab);
         self.placed(id, Section::Tabs);
+        self.join_folder_of(id, opener);
         tracing::debug!(%opener, %id, "tab placed below its opener");
         id
     }
