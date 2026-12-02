@@ -5,6 +5,7 @@
 //! state. No I/O, no async, no engine code.
 
 pub mod action;
+pub mod agents;
 pub mod approval;
 pub mod control;
 pub mod dialog;

@@ -317,6 +317,32 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 - Folded, the panel becomes a rail: the mark, the dot, then fold, take over and replay.
 - The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
 
+### The agents page
+
+Every agent in one place, on the page sheet like settings. See [ADR 0046](adr/0046-agents-page.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `agents-mark` | 40 pt | The agent's mark beside its name at the head |
+| `agents-list-mark` | 20 pt | An agent's mark in the list |
+| `agents-list-row` | 48 pt | One agent in the list: its name over its state |
+| `agents-body` | 720 pt | The widest the agent column gets. The list and the column sit centred on the sheet |
+| `agents-button` | 30 pt | Pause, Resume and Stop |
+| `agents-action` | 26 pt | Go to, Take over and Hand back on a tab card |
+| `agents-time` | 52 pt | The column of times at the left of the history |
+| `agents-icon` | 20 pt | The site icon on a tab card |
+
+- The head is the agent's mark and its name in the `name` serif, as the agent panel shows them, with the status line under it in mono and its dot. A maker's color under 3:1 on the sheet is drawn in ink.
+- Under the head, its figures side by side: tabs, steps, runs and time, each a `title` number over a `caption` word in `ink-3`. Pause and Stop sit at their right. A hairline closes the head.
+- Buttons are chips with the `control` radius: a hairline outline in `rule` with ink words, Stop with `danger` words. The one strong action is filled with ink: Hand back on a tab that waits, and Resume. Stop asks once, with its question in `ink-2` and a Stop filled with `danger`. Never the accent: these are the human's actions.
+- The list has "Needs you", "Agents" and "Earlier", each a `caption` header in `ink-3`. An agent row is its mark, its name in medium `body`, and its state in mono `caption`: the accent while it works, `needs-you` while it waits, else `ink-3`. The picked row has a `wash` fill with the `row` radius.
+- Section names, "Now", "Site rules" and "History", are medium `small` in `ink-2`.
+- A tab card is a hairline outline in `rule` with the `row` radius, `needs-you` while the tab waits. It holds the site icon, the title in medium `body` with the host in `small` `ink-3`, and under them the agent's voice in mono: the latest step in the accent with a breathing dot while it works, the reason in `needs-you` while it waits.
+- An empty section shows one quiet `small` line in `ink-3` on a `wash` panel.
+- The history is a timeline, as in the agent panel: times in mono `caption` down the left, a hairline through the markers, a square for a page and a dot for a step. The latest step is the accent, breathing while the agent works. Each run is headed by a "Run 2" tag on `wash`, then how it went in mono, in the accent while it runs.
+- With no agents yet, the page says "No agents yet" in the display serif, as an empty state.
+- While it shows, the address bar reads "Agents" with two people.
+
 ## Prompts
 
 Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?") appear as a card over the tab that asked. They never take over the window, so other tabs and the chrome stay usable.

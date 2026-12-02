@@ -41,6 +41,7 @@ impl Broker {
         let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
         {
             let mut state = self.state();
+            state.halts.check(agent)?;
             if let Some(entry) = state.tabs.get(&tab) {
                 return entry.check_owner(agent, tab);
             }
@@ -62,7 +63,7 @@ impl Broker {
         };
         {
             let mut state = self.state();
-            state.pages.insert(tab, Arc::new(AsyncMutex::new(page)));
+            crate::agents::hold(&mut state, tab, Arc::new(AsyncMutex::new(page)));
             control::notify(&state, tab);
         }
         self.log.append(agent, tab, LogEntry::TakeTab);
@@ -98,6 +99,15 @@ impl Broker {
     /// open as the human's, so they can see what it left. The chrome keeps their
     /// trail and replay. A popup it drove closes with it. See ADR 0040.
     pub fn agent_gone(&self, agent: AgentId) {
+        // Said first, so the agents page reads the tabs let go as its leaving.
+        self.agent_left(agent);
+        self.let_go_of_all(agent);
+        self.state().allowed.forget(agent);
+        self.forget_proven(agent);
+    }
+
+    /// Lets go of every tab `agent` holds, as [`Broker::agent_gone`] says.
+    pub(crate) fn let_go_of_all(&self, agent: AgentId) {
         let pages: Vec<PageHandle> = {
             let mut state = self.state();
             let held: Vec<TabId> = state
@@ -115,16 +125,13 @@ impl Broker {
         }
         // Dropping the pages hands the tabs over. Outside the lock, as it posts to the UI.
         drop(pages);
-        self.state().allowed.forget(agent);
-        self.forget_proven(agent);
     }
 }
 
 /// Takes a tab out of the broker. Dropping its page tells the chrome, which gives a
 /// taken tab back or marks an opened one done, so the hook hears nothing here.
 fn release(state: &mut crate::State, tab: TabId) -> Option<PageHandle> {
-    state.tabs.remove(&tab);
-    state.pages.remove(&tab)
+    crate::agents::forget(state, tab)
 }
 
 #[cfg(test)]

@@ -8,7 +8,8 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, or `notice` and
+//! window, `shortcuts`, the shortcuts pane of Settings with keys moved, `agents`, the
+//! agents page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
@@ -16,6 +17,9 @@
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
+#[cfg(target_os = "macos")]
+#[path = "support/agents_demo.rs"]
+mod agents_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/replay_demo.rs"]
 mod replay_demo;
@@ -135,7 +139,10 @@ fn main() -> anyhow::Result<()> {
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
-        Some("agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts") => {}
+        Some(
+            "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
+            | "agents",
+        ) => {}
         Some("rail") => chrome.toggle_agent_panel(),
         Some("replay") => {
             // Its own folder, never a running tandem's.
@@ -161,6 +168,12 @@ fn main() -> anyhow::Result<()> {
 
     let settings = if demo.as_deref() == Some("shortcuts") {
         Some(shortcuts_demo(mtm, &chrome)?)
+    } else {
+        None
+    };
+
+    let agents = if demo.as_deref() == Some("agents") {
+        Some(agents_demo::show(mtm, &chrome)?)
     } else {
         None
     };
@@ -192,6 +205,7 @@ fn main() -> anyhow::Result<()> {
 
     app.run();
     drop(settings);
+    drop(agents);
     drop(notice);
     drop(chrome);
     return Ok(());
