@@ -48,6 +48,10 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 16a. **Folders in the tab list.** Open three tabs. Right click one and choose "New folder with tab". Correct: a sheet asks for a name, and the folder appears in your tabs, not in Pinned, with the tab indented under it. Drag a second tab onto the folder header: it joins. Drag a pinned tab into the folder: it joins and is no longer pinned. Press "Clear" on the hairline: the loose tab closes, the folder and its tabs stay. Drag the folder header up into Pinned: the whole folder moves and its tabs are pinned. Right click the header and choose "Unpin folder": it goes back to the top of your tabs. Right click it, Delete folder > Close its tabs, then Cmd+Shift+T: the folder comes back with its tabs. Set Settings > Appearance > Sidebar to Top: the folder header leads its tabs in the tab row. Set it back.
 
+## Shortcuts
+
+16b. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, Tab, Spaces and History, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate Tab shows ⌘D, and Pin or Unpin Tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
+
 ## Agents
 
 These need an agent connected to tandem over MCP, such as Claude Code.
