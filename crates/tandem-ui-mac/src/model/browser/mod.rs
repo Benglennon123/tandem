@@ -12,7 +12,7 @@
 //! - `arrange`: pinning, moving and duplicating tabs, and switching spaces.
 //! - `closing`: closing, bulk closing, reopening and moving between windows.
 //! - `essentials`: the window's grid of tiles.
-//! - `folders`: named groups inside a space's Pinned section.
+//! - `folders`: named groups inside a space's Pinned section and tab list.
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
 //! - `profiles`: which profile each space and tab loads in.
 //! - `recent`: most recently used order for Ctrl+Tab.
@@ -45,7 +45,7 @@ use crate::UiMacError;
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
 pub use self::imported::ImportedCounts;
-pub use super::folder::{Folder, FolderId, PinnedEntry};
+pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
 

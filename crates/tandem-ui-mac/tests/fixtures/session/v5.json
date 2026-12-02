@@ -1,0 +1,61 @@
+{
+  "version": 5,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://trip.test/flights",
+          "title": "Flights",
+          "pinned_url": "https://trip.test/flights",
+          "folder": 0
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        },
+        {
+          "url": "https://shop.test/chair",
+          "title": "Chair",
+          "folder": 1
+        },
+        {
+          "url": "https://shop.test/desk",
+          "title": "Desk",
+          "folder": 1
+        }
+      ],
+      "active": 2,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      },
+      "folders": [
+        {
+          "name": "Trip",
+          "collapsed": false
+        },
+        {
+          "name": "Shopping",
+          "collapsed": true
+        }
+      ]
+    }
+  ],
+  "essentials": [
+    {
+      "url": "https://mail.test/",
+      "title": "Mail",
+      "pinned_url": "https://mail.test/"
+    }
+  ],
+  "active_space": 0,
+  "sidebar": {
+    "compact": false,
+    "width": 260.0
+  },
+  "typed": []
+}
