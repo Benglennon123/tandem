@@ -83,18 +83,25 @@ impl State {
 
     /// Puts `text` on the clipboard, then shows `message`. Empty text is skipped.
     fn copy_and_confirm(&mut self, text: &str, message: &str) {
-        if text.is_empty() {
-            return;
+        if copy_to_clipboard(text) {
+            tracing::debug!(message, "copied to the clipboard");
+            self.toast.show(message, self.ui.card.frame());
         }
-        let board = NSPasteboard::generalPasteboard();
-        board.clearContents();
-        // SAFETY: reading an immutable framework constant.
-        let kind = unsafe { objc2_app_kit::NSPasteboardTypeString };
-        if !board.setString_forType(&NSString::from_str(text), kind) {
-            tracing::warn!(message, "could not copy to the clipboard");
-            return;
-        }
-        tracing::debug!(message, "copied to the clipboard");
-        self.toast.show(message, self.ui.card.frame());
     }
+}
+
+/// Puts `text` on the clipboard. Returns false for empty text, or if it failed.
+pub(super) fn copy_to_clipboard(text: &str) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let board = NSPasteboard::generalPasteboard();
+    board.clearContents();
+    // SAFETY: reading an immutable framework constant.
+    let kind = unsafe { objc2_app_kit::NSPasteboardTypeString };
+    let copied = board.setString_forType(&NSString::from_str(text), kind);
+    if !copied {
+        tracing::warn!("could not copy to the clipboard");
+    }
+    copied
 }

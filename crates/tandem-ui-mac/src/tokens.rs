@@ -372,6 +372,24 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// The quick window: a link from another app, in a small window of its own.
+pub mod quick {
+    /// Width of a new quick window.
+    pub const WIDTH: f64 = 960.0;
+    /// Height of a new quick window.
+    pub const HEIGHT: f64 = 720.0;
+    /// Smallest a quick window can be made.
+    pub const MIN_WIDTH: f64 = 480.0;
+    /// Smallest height a quick window can be made.
+    pub const MIN_HEIGHT: f64 = 360.0;
+    /// Height of the bar above the page, which holds the traffic lights.
+    pub const BAR: f64 = 40.0;
+    /// Room kept at the left of the bar for the traffic lights.
+    pub const LIGHTS: f64 = 84.0;
+    /// How far each further quick window steps down and right.
+    pub const CASCADE: f64 = 24.0;
+}
+
 /// The trail: the agent's steps in its panel. See ADR 0033.
 pub mod trail {
     /// Height of one step.

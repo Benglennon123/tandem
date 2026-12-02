@@ -10,17 +10,19 @@
 //! borrow across an AppKit call, because AppKit sends window notifications, such as
 //! "became key", synchronously.
 
+mod target;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
+use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2::runtime::NSObjectProtocol;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSApplication, NSMenuItem, NSWindow};
-use objc2_foundation::{NSObject, NSPoint};
+use objc2_app_kit::{NSApplication, NSWindow};
+use objc2_foundation::NSPoint;
 use tandem_core::TabId;
 
+use self::target::WindowTarget;
 use super::timing::Timed;
 use super::{BrowserChrome, ContentSource, menu};
 use crate::model::{Browser, Command, WindowId, WindowKind, WindowList};
@@ -400,71 +402,5 @@ fn move_tab(shared: &Rc<Shared>, from: WindowId, tab: TabId, at: (f64, f64)) {
         && let Some(window) = source.window()
     {
         window.close();
-    }
-}
-
-/// Instance variables of [`WindowTarget`].
-struct WindowTargetIvars {
-    shared: Weak<Shared>,
-}
-
-define_class!(
-    // SAFETY: NSObject may be subclassed. The action matches a menu item's
-    // signature, and the ivar is only touched on the main thread.
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "TandemWindowTarget"]
-    #[ivars = WindowTargetIvars]
-    struct WindowTarget;
-
-    impl WindowTarget {
-        #[unsafe(method(performChromeCommand:))]
-        fn perform_command(&self, sender: Option<&NSMenuItem>) {
-            let Some(command) = sender.and_then(|s| Command::from_tag(s.tag())) else {
-                return;
-            };
-            let Some(shared) = self.ivars().shared.upgrade() else {
-                return;
-            };
-            match command {
-                Command::NewWindow => {
-                    open_window(&shared, WindowKind::Normal, None, true);
-                }
-                Command::NewPrivateWindow => {
-                    open_window(&shared, WindowKind::Private, None, true);
-                }
-                other => {
-                    if let Some(chrome) = most_recent(&shared) {
-                        chrome.perform(other);
-                    }
-                }
-            }
-        }
-    }
-
-    impl WindowTarget {
-        #[unsafe(method(validateMenuItem:))]
-        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
-            let chrome = self.ivars().shared.upgrade().and_then(|s| most_recent(&s));
-            match chrome {
-                // SAFETY: the controller implements validateMenuItem:, taking a menu
-                // item and returning BOOL.
-                Some(chrome) => unsafe { msg_send![&*chrome.controller, validateMenuItem: item] },
-                None => matches!(
-                    Command::from_tag(item.tag()),
-                    Some(Command::NewWindow | Command::NewPrivateWindow)
-                ),
-            }
-        }
-    }
-
-    unsafe impl NSObjectProtocol for WindowTarget {}
-);
-
-impl WindowTarget {
-    fn new(mtm: MainThreadMarker, shared: Weak<Shared>) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(WindowTargetIvars { shared });
-        // SAFETY: init is NSObject's designated initializer.
-        unsafe { msg_send![super(this), init] }
     }
 }
