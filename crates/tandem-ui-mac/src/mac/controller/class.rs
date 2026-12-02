@@ -80,6 +80,7 @@ define_class!(
         #[unsafe(method(windowWillClose:))]
         fn window_will_close(&self, _notification: &NSNotification) {
             self.with_state(|s| {
+                s.pip_window_closing();
                 s.window_closing();
                 s.request(super::super::windows::WindowRequest::Closed);
             });
@@ -148,6 +149,7 @@ impl ChromeController {
             glance,
             downloads,
             fullscreen: fullscreen::Fullscreen::new(&this),
+            pip: pip::Pip::new(&this),
             lights: lights::Lights::default(),
             sidebar_shown: true,
             idle: crate::model::IdleTabs::default(),

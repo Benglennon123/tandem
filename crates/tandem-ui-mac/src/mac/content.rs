@@ -87,6 +87,21 @@ pub trait ContentSource {
     /// or left the window's fullscreen.
     fn exit_fullscreen(&mut self, _tab: TabId) {}
 
+    /// Picture in picture: the tab's page view now sits in a floating window.
+    /// Lift the video over the whole page, with `letterbox`, an `0xAARRGGBB`
+    /// color, around a video of another shape. See [`crate::model::pip`].
+    fn show_pip(&mut self, _tab: TabId, _letterbox: u32) {}
+
+    /// The chrome turned down the page's request for picture in picture.
+    fn refuse_pip(&mut self, _tab: TabId) {}
+
+    /// The video's floating window closed. Put the video back in its page, and
+    /// pause it if `pause`.
+    fn leave_pip(&mut self, _tab: TabId, _pause: bool) {}
+
+    /// The human pressed play or pause on the floating window.
+    fn toggle_pip(&mut self, _tab: TabId) {}
+
     /// The human cancelled a download from the downloads shelf. The app tells the engine.
     fn cancel_download(&mut self, _id: DownloadId) {}
 }

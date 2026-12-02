@@ -91,6 +91,7 @@ impl State {
                 self.dismiss_glance();
                 true
             }
+            (Source::Pip, event) => self.pip_event(event),
             _ => false,
         }
     }

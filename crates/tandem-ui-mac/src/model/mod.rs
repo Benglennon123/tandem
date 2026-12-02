@@ -28,6 +28,7 @@ pub mod page;
 pub mod pages;
 pub mod permissions;
 pub mod pill;
+pub mod pip;
 pub mod pointer;
 pub mod problem;
 pub mod profile;

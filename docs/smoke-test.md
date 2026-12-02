@@ -21,6 +21,8 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 ## Media
 
 5. **YouTube.** Play any video on `https://www.youtube.com`. Correct: sound and picture start, and the tab shows its speaker. Press `f`. The video grows out of its sheet to fill the screen, with no sideways slide to a new Space. Press Esc. It shrinks back into the tab at the same place in the video, with the traffic lights back.
+5a. **Picture in picture.** On a playing YouTube video, right click the player twice and choose Picture in picture from tandem's menu. Correct: a small window floats in the bottom right of the screen with only the video, still playing with sound, and the tab's sheet says "Playing in picture in picture". Hover it: close, back to tab and pause show. Pause and play. Drag it and resize it: it keeps the video's shape. Switch to another app: it stays on top. Press back to tab: the video is back in the page, still playing.
+5b. **Automatic picture in picture.** With the YouTube video playing, switch to another tab. Correct: the video floats, still playing. Switch back: it returns to its page. Leave again, then press close on the window: the video stops, and its tab is quiet. Turn off Settings > Tabs > "Picture in picture when you leave a tab", play again and switch tabs: nothing floats, and the sound goes on from the tab.
 6. **Camera and mic.** Go to `https://meet.jit.si`, start a meeting with any name. Correct: a prompt over the tab names the site and asks for the camera and microphone. Allow. Your camera shows and the mic meter moves. Leave the meeting. The camera light goes off.
 
 ## Prompts

@@ -34,6 +34,7 @@ impl State {
 
     /// Tells everything else that held on to a closed tab's page.
     fn forget_page(&mut self, tab: TabId) {
+        self.pip_forget(tab);
         self.idle.forget(tab);
         self.content.tab_closed(tab);
         if self.hover == Some(SidebarHit::Close(tab)) {
@@ -54,6 +55,7 @@ impl State {
         for tab in self.tab_views.check(&self.browser, glance) {
             self.tab_views.release(tab);
             self.tab_views.release_glance(tab);
+            self.pip_forget(tab);
             self.content.tab_closed(tab);
         }
     }
