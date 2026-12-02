@@ -39,7 +39,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-codemode` | Runs agent-written JavaScript in a fresh V8 isolate, one per run, with time, heap and log limits. Behind the `v8` feature. |
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
-| `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0050](adr/0050-tailors-fit-a-site-to-you.md). |
+| `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0051](adr/0051-tailors-fit-a-site-to-you.md). |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -135,7 +135,7 @@ A recipe is an `execute` script that worked, kept per site with named inputs, ru
 
 ### Tailors
 
-A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0050](adr/0050-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
+A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on every visit once they approve it. See [ADR 0051](adr/0051-tailors-fit-a-site-to-you.md). A prototype, on only with `TANDEM_TAILORS=1`.
 
 1. `apps/tandem-shell/src/tailors.rs` opens the one `TailorStore` and shares it with the broker, the chrome and Settings. Its listener hands each change to `tandem_engine_cef::tailors::set` as a `TailorSet`.
 2. The engine carries the set to renderers in each new browser's extra info, a process message on each change, and again on each main frame load start. The renderer puts the CSS in as a constructed sheet and runs the JS once per page, from `on_context_created`, before page scripts run. `tailors/script.rs` builds that page code and is tested without CEF.
@@ -211,6 +211,7 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - Each page row holds the URL, title, human and agent visit counts, and the last visit and visitor. Each visit row holds its time and visitor.
 - The command bar fuzzy matches history and nudges the score by frecency. An agent visit counts a quarter of a human one.
 - ⌘Y lists history newest first, with search. ⌘⌫ removes a page. ⇧⌘⌫ clears the last hour or everything, and the typed URLs.
+- `agent_tasks` and `agent_lines` keep agent history for the agents page, one task per connection, for 30 days. See [ADR 0050](adr/0050-agents-page.md).
 - There are no separate bookmarks. Pinned tabs fill that role and session restore saves them.
 - Before an import reads another browser's data, the human picks that browser's folder in an open panel. Recent macOS blocks reading another app's data otherwise, and the pick grants access to everything inside, with no Full Disk Access. The panel opens on the browser's folder in `Application Support` and says why macOS asks. Full Disk Access stays as the fallback if macOS still blocks it.
 - Chrome, Arc and Brave are read as Chromium: `Bookmarks` and a copy of `History` from every profile. Arc's `StorableSidebar.json` adds its spaces, pinned tabs, folders and favorites. Zen and Firefox are read from a copy of each profile's `places.sqlite`.
@@ -240,6 +241,15 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - Both pages share one root view, `mac/settings/stage.rs`, which draws their buttons and takes their keys.
 - Appearance options are picked from tiles that draw the window with the option applied (`mac/settings/preview.rs`, geometry in `model::settings_preview`). Density and paper grain are stored in `settings.json` but not drawn yet, so the page leaves them out.
 - The sidebar side comes from `appearance.sidebar_side` and lives on `model::Sidebar`, not in the saved session. `model::layout::chrome_layout` puts it on either edge. On the right, peeking measures from the right edge, and the traffic lights stay at the top left above the sheet instead of riding the sidebar. On top, `model::layout::strip` lays the sidebar out as a two-row tab strip across the window. A space's tabs still lay out as a `SpaceLayout`, so rows, hits, drags and holds are shared; only its drop gaps aim along `x`. Compact hides the strip above the window and it peeks from the top edge. The strip has no space name, dots or new space button: its space button opens `model::space_menu::switcher_menu`, which switches spaces, makes one, renames the space and picks its profile. `mac::controller::strip` frames the strip, owns the space, downloads and settings buttons, and hangs the downloads shelf in a card under its button.
+
+## Agents page
+
+One page for every agent, on the sheet like settings. See [ADR 0050](adr/0050-agents-page.md).
+
+- The broker keeps which agents are paused or stopped (`tandem-broker::agents`) and refuses their calls in `authorize`, `open_tab` and `take_tab`. It sends each agent's news, such as connected, holds a tab, call started, paused or gone, to an `AgentHook`.
+- `tandem-mcp` refuses a paused or stopped agent's call before it runs, and reports when an `execute` or `run_recipe` call starts and ends.
+- The shell posts news, trail steps and control changes to one `model::agent_center::AgentCenter` on the UI thread (`apps/tandem-shell/src/agent_center.rs`). It writes each line to `history.sqlite` through the `HistoryWriter`, while Settings > Privacy > "Keep agent history" is on.
+- `mac/controller/agent_center/` draws the page on the cover host. Pause, Resume and Stop go back to the broker through the shell's control reporter.
 
 ## Command bar
 

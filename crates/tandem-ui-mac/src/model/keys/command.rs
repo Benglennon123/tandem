@@ -76,7 +76,7 @@ pub enum Command {
     DevTools,
     /// Open DevTools on the console.
     DevConsole,
-    /// Show the tailors on the active page, with their switches. See ADR 0050.
+    /// Show the tailors on the active page, with their switches. See ADR 0051.
     TailorsMenu,
     /// Reload the page without tailors.
     ReloadWithoutTailors,
@@ -100,6 +100,8 @@ pub enum Command {
     CopyMarkdownUrl,
     /// Open settings over the window. The app delegate shows them.
     OpenSettings,
+    /// Open the agents page over the window. The app delegate shows it. See ADR 0050.
+    OpenAgents,
     /// Split view: split, swap panes or move focus. See [`super::super::split`].
     Split(super::super::split::SplitCommand),
     /// Turn ad and tracker blocking on (`true`) or off for the active tab's site,
@@ -186,6 +188,7 @@ impl Command {
             Self::SiteBlocking(true) => 54,
             Self::AddPanel => 55,
             Self::TogglePanel => 56,
+            Self::OpenAgents => 57,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -238,6 +241,7 @@ impl Command {
             54 => Self::SiteBlocking(true),
             55 => Self::AddPanel,
             56 => Self::TogglePanel,
+            57 => Self::OpenAgents,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -307,6 +311,7 @@ mod tests {
             Command::CopyUrl,
             Command::CopyMarkdownUrl,
             Command::OpenSettings,
+            Command::OpenAgents,
             Command::AddExtension,
             Command::AddPanel,
             Command::TogglePanel,
@@ -366,6 +371,7 @@ mod tests {
                 | Command::CopyUrl
                 | Command::CopyMarkdownUrl
                 | Command::OpenSettings
+                | Command::OpenAgents
                 | Command::SiteBlocking(_)
                 | Command::AddPanel
                 | Command::TogglePanel

@@ -56,6 +56,28 @@ impl Entry {
     }
 }
 
+impl Entry {
+    /// The entry as one line. `agent` names the agent.
+    #[must_use]
+    pub fn line(&self, agent: &str) -> Line {
+        let (text, kind) = match self {
+            Self::Opened => (format!("{agent} opened this tab"), LineKind::Control),
+            Self::Took => (format!("{agent} took this tab from you"), LineKind::Control),
+            Self::Agent(step @ Step::Landed { .. }) => (words(step), LineKind::Page),
+            Self::Agent(step) => (words(step), LineKind::Step),
+            Self::Asked(reason) if reason.is_empty() => {
+                ("asked for you".to_owned(), LineKind::Control)
+            }
+            Self::Asked(reason) => (format!("asked for you: {reason}"), LineKind::Control),
+            Self::Approval(what) => (format!("asked you to approve: {what}"), LineKind::Control),
+            Self::YouTookOver => ("you took over".to_owned(), LineKind::Control),
+            Self::BackToAgent => (format!("back to {agent}"), LineKind::Control),
+            Self::Done => (format!("{agent} is done"), LineKind::Control),
+        };
+        Line { text, kind }
+    }
+}
+
 /// How a line shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineKind {
@@ -148,25 +170,7 @@ impl Trail {
                 kind: LineKind::Earlier,
             });
         }
-        for entry in &self.entries {
-            let (text, kind) = match entry {
-                Entry::Opened => (format!("{agent} opened this tab"), LineKind::Control),
-                Entry::Took => (format!("{agent} took this tab from you"), LineKind::Control),
-                Entry::Agent(step @ Step::Landed { .. }) => (words(step), LineKind::Page),
-                Entry::Agent(step) => (words(step), LineKind::Step),
-                Entry::Asked(reason) if reason.is_empty() => {
-                    ("asked for you".to_owned(), LineKind::Control)
-                }
-                Entry::Asked(reason) => (format!("asked for you: {reason}"), LineKind::Control),
-                Entry::Approval(what) => {
-                    (format!("asked you to approve: {what}"), LineKind::Control)
-                }
-                Entry::YouTookOver => ("you took over".to_owned(), LineKind::Control),
-                Entry::BackToAgent => (format!("back to {agent}"), LineKind::Control),
-                Entry::Done => (format!("{agent} is done"), LineKind::Control),
-            };
-            out.push(Line { text, kind });
-        }
+        out.extend(self.entries.iter().map(|entry| entry.line(agent)));
         if working && let Some(last) = out.iter_mut().rev().find(|l| l.kind == LineKind::Step) {
             last.kind = LineKind::Latest;
         }

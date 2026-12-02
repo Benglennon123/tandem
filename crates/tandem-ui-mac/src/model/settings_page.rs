@@ -35,7 +35,7 @@ pub enum SettingsPane {
     /// When idle tabs unload and stale tabs archive.
     Tabs,
     /// Tailors, each on or off, and the sites they are off for. Listed only while
-    /// tailors are on. See ADR 0050.
+    /// tailors are on. See ADR 0051.
     Tailors,
     /// The keys for every action.
     Shortcuts,

@@ -1,5 +1,5 @@
 //! Tailors in the chrome, as plain data: the review card's words, the page's tailors
-//! menu, and the rows of the Settings pane. See ADR 0050.
+//! menu, and the rows of the Settings pane. See ADR 0051.
 //!
 //! A tailor looks the same whoever made it. Who wrote the code shows only on the
 //! review card, so the human knows whose code they read.

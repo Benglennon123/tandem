@@ -4,7 +4,7 @@
 //! the card shows, the page shows the tailor's CSS, so the human sees what it does.
 //! Its JS runs only once they approve. The card names who wrote the code and shows all
 //! of it. It never takes keyboard focus, so a Return meant for the page never approves
-//! anything. Words come from [`tandem_ui_mac::model::tailors`]. See ADR 0050.
+//! anything. Words come from [`tandem_ui_mac::model::tailors`]. See ADR 0051.
 //! Everything runs on the main thread.
 
 use std::cell::RefCell;

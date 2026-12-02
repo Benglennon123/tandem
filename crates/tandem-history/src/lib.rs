@@ -11,6 +11,7 @@
 //! The store is synchronous. [`HistoryWriter`] runs its writes on a thread of its own,
 //! so a UI thread never waits on the disk.
 
+pub mod agents;
 mod error;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
@@ -21,6 +22,7 @@ mod writer;
 
 use std::time::SystemTime;
 
+pub use agents::{AgentLine, AgentTask};
 pub use error::HistoryError;
 pub use imported::{Import, ImportedBookmark, ImportedPage, from_unix_secs};
 pub use store::HistoryStore;

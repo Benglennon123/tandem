@@ -20,6 +20,8 @@ use tracing_subscriber::util::SubscriberInitExt as _;
 use tracing_subscriber::{EnvFilter, Layer as _};
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod agent_center;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod agent_tabs;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod agents;

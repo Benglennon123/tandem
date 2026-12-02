@@ -7,7 +7,7 @@
 //! drawn by `trail`, over the panel's lower part.
 
 pub(super) mod button;
-mod mark;
+pub(super) mod mark;
 
 use std::cell::{Cell, RefCell};
 
@@ -363,7 +363,7 @@ pub(super) fn build_pill(
         weight: Weight::Medium,
         ..style
     };
-    let mark = MarkView::new(mtm, &body);
+    let mark = MarkView::new(mtm, &body, true);
     // The agent's name, in the serif: the one warm, personal line in the panel.
     let name = label(mtm, "", text::NAME, Face::Display, Color::Ink);
     body.addSubview(&name);

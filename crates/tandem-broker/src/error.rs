@@ -27,6 +27,17 @@ pub enum BrokerError {
         /// Tab in question.
         tab: TabId,
     },
+    /// The human paused this agent in every tab. See ADR 0050.
+    #[error(
+        "the human paused you. Nothing ran. End this run and tell the user. Try again once \
+         they resume you"
+    )]
+    AgentPaused,
+    /// The human stopped this agent. Every call fails from now on.
+    #[error(
+        "the human stopped you. Nothing ran, and nothing will on this connection. Tell the user"
+    )]
+    Stopped,
     /// No engine is registered.
     #[error("no engine registered")]
     NoBackend,
@@ -96,10 +107,12 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 24] = [
+    pub const CODES: [&'static str; 26] = [
         "unknown_tab",
         "not_owner",
         "paused",
+        "agent_paused",
+        "stopped",
         "no_backend",
         "engine_unsupported",
         "engine_navigation",
@@ -131,6 +144,8 @@ impl BrokerError {
             Self::UnknownTab(_) => "unknown_tab",
             Self::NotOwner { .. } => "not_owner",
             Self::Paused { .. } => "paused",
+            Self::AgentPaused => "agent_paused",
+            Self::Stopped => "stopped",
             Self::NoBackend => "no_backend",
             Self::Engine(EngineError::Unsupported { .. }) => "engine_unsupported",
             Self::Engine(EngineError::Navigation { .. }) => "engine_navigation",
@@ -171,6 +186,8 @@ mod tests {
                 agent: AgentId::new(),
             },
             BrokerError::Paused { tab },
+            BrokerError::AgentPaused,
+            BrokerError::Stopped,
             BrokerError::NoBackend,
             BrokerError::Engine(EngineError::Unsupported { what: "x".into() }),
             BrokerError::Engine(EngineError::Script("x".into())),

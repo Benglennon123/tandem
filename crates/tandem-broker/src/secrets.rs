@@ -1,4 +1,4 @@
-//! Passwords the human filled stay the human's. See ADR 0046.
+//! Passwords the human filled stay the human's. See ADR 0050.
 //!
 //! A tab changes hands when an agent takes it from the human, and when the human hands
 //! it back after a sign-in or a takeover. While the human had it, they or their

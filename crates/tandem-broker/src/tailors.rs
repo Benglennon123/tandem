@@ -3,7 +3,7 @@
 //! The broker keeps the store and the rules on who may change what. Agents may try a
 //! tailor, propose one, and read the tailors of a page. Only the human approves, turns
 //! on or off, and deletes. `tandem-tailors` owns the format and review. See
-//! `docs/adr/0050-tailors-fit-a-site-to-you.md`.
+//! `docs/adr/0051-tailors-fit-a-site-to-you.md`.
 
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
