@@ -67,6 +67,7 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .with_uploads(upload_policy())
             .with_approvals(approvals_on())
             .with_site_permissions(crate::prompts::store())
+            .with_site_rules(site_rules()?)
             .with_control_hook(Arc::new(|tab, control| {
                 // The chrome shows what the broker enforces, whoever changed it.
                 post_to_ui(move || {
@@ -93,6 +94,19 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             .await
             .context("mcp server")
     })
+}
+
+/// The profile's site rules, which agents are told and may add to. In memory only if
+/// the file cannot be opened, so agents still work. See ADR 0051.
+fn site_rules() -> anyhow::Result<Arc<tandem_site_rules::SiteRuleStore>> {
+    let profile = tandem_core::paths::default_profile_dir();
+    let store = tandem_site_rules::SiteRuleStore::open(&profile)
+        .or_else(|error| {
+            tracing::warn!(%error, "site rules will not persist");
+            tandem_site_rules::SiteRuleStore::in_memory()
+        })
+        .context("opening site rules")?;
+    Ok(Arc::new(store))
 }
 
 /// Approvals are on unless `TANDEM_APPROVALS=off`, which test runs on fixture sites

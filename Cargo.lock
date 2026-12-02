@@ -3039,6 +3039,7 @@ dependencies = [
  "tandem-engine",
  "tandem-recipes",
  "tandem-session",
+ "tandem-site-rules",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3318,12 +3319,27 @@ dependencies = [
  "tandem-recipes",
  "tandem-session",
  "tandem-settings",
+ "tandem-site-rules",
  "tandem-telemetry",
  "tandem-ui-mac",
  "tandem-workspace-hack",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "tandem-site-rules"
+version = "0.0.0"
+dependencies = [
+ "psl",
+ "rusqlite",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
  "url",
 ]
 
@@ -3367,6 +3383,7 @@ dependencies = [
  "tandem-history",
  "tandem-import",
  "tandem-settings",
+ "tandem-site-rules",
  "tandem-telemetry",
  "tandem-workspace-hack",
  "tempfile",
