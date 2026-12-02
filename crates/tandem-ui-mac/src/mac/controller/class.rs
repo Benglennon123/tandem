@@ -124,6 +124,7 @@ impl ChromeController {
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let toast = toast::Toast::new(mtm, &ui.root);
         let hover_pill = link_hover::HoverPill::new(mtm, &ui.root);
         let shown_space = browser.active_space_index();
@@ -149,6 +150,7 @@ impl ChromeController {
             glance,
             quick: quick::QuickWindows::new(&this),
             downloads,
+            closed,
             fullscreen: fullscreen::Fullscreen::new(&this),
             pip: pip::Pip::new(&this),
             lights: lights::Lights::default(),
