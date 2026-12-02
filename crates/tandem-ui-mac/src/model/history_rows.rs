@@ -61,6 +61,7 @@ pub(crate) fn history_item(entry: &HistoryEntry) -> CommandItem {
             String::new()
         },
         hint: "Open",
+        agent: false,
     }
 }
 

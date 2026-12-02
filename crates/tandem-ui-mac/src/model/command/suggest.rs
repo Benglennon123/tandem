@@ -125,6 +125,7 @@ pub(super) fn suggestion_items(
             title: s.clone(),
             subtitle: String::new(),
             hint: "Search",
+            agent: false,
         });
         if out.len() == MAX_SUGGESTIONS {
             break;

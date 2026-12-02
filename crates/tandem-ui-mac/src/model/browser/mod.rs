@@ -11,6 +11,7 @@
 //! - this file: spaces, opening and showing tabs.
 //! - `arrange`: pinning, moving and duplicating tabs, and switching spaces.
 //! - `closing`: closing, bulk closing, reopening and moving between windows.
+//! - `closed_list`: the recently closed list, who closed each tab, and reopening one.
 //! - `essentials`: the window's grid of tiles.
 //! - `folders`: named groups inside a space's Pinned section and tab list.
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
@@ -21,6 +22,7 @@
 
 mod arrange;
 mod below;
+mod closed_list;
 mod closing;
 mod done;
 mod essentials;
@@ -42,6 +44,7 @@ use tandem_core::{Control, TabId};
 use super::trail::Entry;
 use crate::UiMacError;
 
+pub use self::closed_list::{ClosedBy, ClosedEntry};
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
 pub use self::imported::ImportedCounts;
