@@ -29,18 +29,21 @@ impl State {
 
     /// Sets a tab's favicon from PNG bytes, as the page reports it.
     pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
-        if self.holds_glance(tab) || self.holds_quick(tab) {
+        if self.holds_glance(tab) || self.holds_quick(tab) || self.holds_panel(tab) {
             self.side_report(tab, PageReport::Favicon(png));
             return;
         }
         self.set_sidebar_favicon(tab, png);
     }
 
-    /// Hands a page report to the Glance or a quick window, when `tab` is theirs.
-    /// Returns false for a sidebar tab.
+    /// Hands a page report to the Glance, a quick window or a web panel, when
+    /// `tab` is theirs. Returns false for a sidebar tab.
     fn side_report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {
         if self.holds_glance(tab) {
             return self.glance_report(tab, report);
+        }
+        if self.holds_panel(tab) {
+            return self.panel_report(tab, report);
         }
         self.quick_report(tab, report)
     }

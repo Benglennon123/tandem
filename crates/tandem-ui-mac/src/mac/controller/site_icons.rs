@@ -1,4 +1,4 @@
-//! Site icons for Essentials and pinned rows before their first visit.
+//! Site icons for Essentials, pinned rows and web panels before their first visit.
 //!
 //! The model is `model::site_icons` and the fetching and cache are
 //! `tandem-favicons`. One hub on the main thread serves every window: it starts
@@ -59,7 +59,10 @@ impl State {
         if self.kind().is_private() {
             return;
         }
-        let pages = wanted(&self.browser);
+        let mut pages = wanted(&self.browser);
+        if self.has_panels() {
+            pages.extend(self.panels.model.items().iter().map(|p| p.url.as_str()));
+        }
         if pages.is_empty() {
             return;
         }
@@ -116,6 +119,7 @@ impl State {
     pub(super) fn site_icons_changed(&mut self) {
         self.update_rows();
         self.update_tile_content();
+        self.update_panel_bar();
     }
 }
 

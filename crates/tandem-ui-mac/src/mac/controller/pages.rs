@@ -1,4 +1,4 @@
-//! Closing tabs and letting go of their page views.
+//! Mounting the active tab's page, closing tabs and letting go of their page views.
 //!
 //! [`crate::model::pages`] owns the views and counts them. This tells the content
 //! source, which closes the browser, and checks after every close that no page
@@ -92,10 +92,15 @@ impl State {
         self.tab_views.counts(&self.browser, &self.outside_tabs())
     }
 
-    /// Tabs whose page shows outside the sidebar: the Glance's and quick windows'.
+    /// Tabs whose page shows outside the sidebar: the Glance's, quick windows'
+    /// and web panels'.
     fn outside_tabs(&self) -> Vec<TabId> {
         let glance = self.glance.glances.current().map(|g| g.tab.id);
-        self.quick.tabs().chain(glance).collect()
+        self.quick
+            .tabs()
+            .chain(glance)
+            .chain(self.panel_tabs())
+            .collect()
     }
 
     /// Warns if a page view outlives its tab. Strays are let go, so one bug does not
@@ -106,6 +111,7 @@ impl State {
             self.tab_views.release_glance(tab);
             self.pip_forget(tab);
             self.tab_views.release_quick(tab);
+            self.tab_views.release_panel(tab);
             self.content.tab_closed(tab);
         }
     }

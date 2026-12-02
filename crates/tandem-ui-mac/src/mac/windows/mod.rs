@@ -36,6 +36,8 @@ pub(crate) enum WindowRequest {
     Focused,
     /// The window is closing.
     Closed,
+    /// The window changed the web panels. The others and the settings follow.
+    PanelsChanged,
     /// A tab was dropped outside its window, at a point in screen coordinates.
     MoveTab {
         /// The dragged tab.
@@ -55,6 +57,9 @@ pub type ContentFactory = Box<dyn FnMut(WindowKind) -> Box<dyn ContentSource>>;
 /// Runs on each new window before it shows.
 type OnOpen = Rc<dyn Fn(&BrowserChrome)>;
 
+/// Keeps the web panels a window changed, such as in the settings file.
+type OnPanels = Rc<dyn Fn(tandem_settings::PanelSettings)>;
+
 /// Name of the one space a private window has.
 const PRIVATE_SPACE: &str = "Private";
 
@@ -65,6 +70,8 @@ struct Inner {
     first_space: String,
     /// Runs on every new window before it shows, so the app can apply settings.
     on_open: Vec<OnOpen>,
+    /// Keeps the web panels after a window changed them.
+    on_panels: Option<OnPanels>,
     /// Closed windows, kept until the next window opens. A window must not be
     /// released while AppKit is still inside its `close`.
     closing: Vec<Rc<BrowserChrome>>,
@@ -95,6 +102,7 @@ impl BrowserWindows {
                 factory,
                 first_space: first_space.to_owned(),
                 on_open: Vec::new(),
+                on_panels: None,
                 closing: Vec::new(),
             }),
             target: RefCell::new(None),
@@ -170,6 +178,12 @@ impl BrowserWindows {
     /// adds a hook. Hooks run in the order they were added.
     pub fn on_open(&self, f: impl Fn(&BrowserChrome) + 'static) {
         self.shared.inner.borrow_mut().on_open.push(Rc::new(f));
+    }
+
+    /// Runs `f` with the web panels each time a window changes them, so the app
+    /// can keep them. The other windows already have them.
+    pub fn on_panels_changed(&self, f: impl Fn(tandem_settings::PanelSettings) + 'static) {
+        self.shared.inner.borrow_mut().on_panels = Some(Rc::new(f));
     }
 
     /// Runs `f` on every open window.
@@ -335,6 +349,32 @@ fn handle(shared: &Rc<Shared>, id: WindowId, request: WindowRequest) {
         WindowRequest::Focused => shared.inner.borrow_mut().list.focus(id),
         WindowRequest::Closed => close_window(shared, id),
         WindowRequest::MoveTab { tab, at } => move_tab(shared, id, tab, at),
+        WindowRequest::PanelsChanged => panels_changed(shared, id),
+    }
+}
+
+/// Hands the web panels window `from` changed to every other window, then to the
+/// app to keep.
+fn panels_changed(shared: &Shared, from: WindowId) {
+    let Some(panels) = chrome_of(shared, from).and_then(|c| c.web_panels()) else {
+        return;
+    };
+    let (others, keep) = {
+        let inner = shared.inner.borrow();
+        let others: Vec<Rc<BrowserChrome>> = inner
+            .chromes
+            .iter()
+            .filter(|(id, _)| **id != from)
+            .map(|(_, c)| Rc::clone(c))
+            .collect();
+        (others, inner.on_panels.clone())
+    };
+    for chrome in others {
+        chrome.set_web_panels(panels.clone());
+    }
+    tracing::info!(panels = panels.items.len(), "web panels changed");
+    if let Some(keep) = keep {
+        keep(panels);
     }
 }
 

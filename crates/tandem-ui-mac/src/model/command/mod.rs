@@ -135,6 +135,8 @@ pub struct CommandBar {
     suggest_asked: String,
     /// Whether the active tab's site blocks ads, for the blocking actions.
     site_blocking: Option<bool>,
+    /// Offers the web panel commands. Off unless `TANDEM_WEB_PANELS` is on.
+    web_panels: bool,
 }
 
 impl CommandBar {
@@ -163,6 +165,7 @@ impl CommandBar {
             history: self.history.take(),
             found: std::mem::take(&mut self.found),
             deferred: self.deferred,
+            web_panels: self.web_panels,
             suggestions: self.suggestions.closed(),
             ..Self::default()
         };
@@ -211,6 +214,11 @@ impl CommandBar {
     /// to turn it off or on. `None` offers neither. Set before [`CommandBar::open`].
     pub fn set_site_blocking(&mut self, blocking: Option<bool>) {
         self.site_blocking = blocking;
+    }
+
+    /// Offers the web panel commands or leaves them out, as the flag has panels.
+    pub fn set_web_panels(&mut self, enabled: bool) {
+        self.web_panels = enabled;
     }
 
     /// Marks the bar as part of a private window: no suggestions leave it.
@@ -397,46 +405,6 @@ impl CommandBar {
         self.refresh(browser);
     }
 
-    /// The text to fetch suggestions for now, if any. `None` while suggestions
-    /// are off, in a private window, in the history view or for an address.
-    #[must_use]
-    pub fn suggestion_query(&self) -> Option<String> {
-        let mode = self.mode?;
-        if !mode.searches_the_web() || self.search.suggest_url("").is_none() {
-            return None;
-        }
-        let q = self.query.trim();
-        if q.is_empty()
-            || bang::parse(q).is_some()
-            || interpret_with(q, &self.search).kind == InputKind::Url
-        {
-            return None;
-        }
-        self.suggestions.allowed().then(|| q.to_owned())
-    }
-
-    /// The suggestions to fetch now: the query and the engine's suggest URL for
-    /// it. Each query is asked for once.
-    pub fn take_suggestion_request(&mut self) -> Option<(String, String)> {
-        let q = self.suggestion_query()?;
-        if q == self.suggest_asked {
-            return None;
-        }
-        let url = self.search.suggest_url(&q)?;
-        self.suggest_asked.clone_from(&q);
-        Some((q, url))
-    }
-
-    /// Suggestions arrived for `query`. Dropped unless it is still the input.
-    pub fn suggestions_arrived(&mut self, query: &str, list: Vec<String>, browser: &Browser) {
-        if self.mode.is_none() || query != self.query.trim() || !self.suggestions.allowed() {
-            tracing::trace!(query, "stale suggestions dropped");
-            return;
-        }
-        self.suggestions.store(query, list);
-        self.refresh(browser);
-    }
-
     /// Asks for history for the current query: from the store now, or from the
     /// chrome later.
     fn ask_history(&mut self) {
@@ -479,6 +447,9 @@ impl CommandBar {
             site_blocking: self.site_blocking,
         });
         self.items = out.items;
+        if !self.web_panels {
+            self.items.retain(|i| !is_panel_command(&i.action));
+        }
         self.autofill = out.autofill;
         let at = picked.and_then(|a| self.items.iter().position(|i| i.action == a));
         match at {
@@ -490,6 +461,14 @@ impl CommandBar {
         self.scroll = self.scroll.min(self.selected);
         self.scroll_to_selection();
     }
+}
+
+/// True for the commands that only make sense with web panels on.
+fn is_panel_command(action: &CommandAction) -> bool {
+    matches!(
+        action,
+        CommandAction::Run(Command::AddPanel | Command::TogglePanel)
+    )
 }
 
 #[cfg(test)]
@@ -631,6 +610,29 @@ mod tests {
         bar.move_selection(1);
         bar.set_query("d", &b);
         assert_eq!(bar.selected(), 0);
+    }
+
+    #[test]
+    fn panel_commands_show_only_with_panels_on() {
+        let mut b = Browser::default();
+        b.open_tab("https://chat.test/", "Chat");
+        let panel_rows = |bar: &CommandBar| {
+            bar.all_items()
+                .iter()
+                .filter(|i| is_panel_command(&i.action))
+                .count()
+        };
+        let mut bar = CommandBar::default();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 0);
+        bar.set_web_panels(true);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 2);
+        bar.close();
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("web panel", &b);
+        assert_eq!(panel_rows(&bar), 2, "closing keeps the setting");
     }
 
     #[test]

@@ -101,6 +101,10 @@ pub enum Command {
     /// Turn ad and tracker blocking on (`true`) or off for the active tab's site,
     /// then reload it.
     SiteBlocking(bool),
+    /// Make the active tab's page a web panel and open it.
+    AddPanel,
+    /// Close the open web panel, or open the one shown last.
+    TogglePanel,
 }
 
 impl Command {
@@ -172,6 +176,8 @@ impl Command {
             Self::OpenSettings => 52,
             Self::SiteBlocking(false) => 53,
             Self::SiteBlocking(true) => 54,
+            Self::AddPanel => 55,
+            Self::TogglePanel => 56,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -220,6 +226,8 @@ impl Command {
             52 => Self::OpenSettings,
             53 => Self::SiteBlocking(false),
             54 => Self::SiteBlocking(true),
+            55 => Self::AddPanel,
+            56 => Self::TogglePanel,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -288,6 +296,8 @@ mod tests {
             Command::CopyMarkdownUrl,
             Command::OpenSettings,
             Command::AddExtension,
+            Command::AddPanel,
+            Command::TogglePanel,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -343,6 +353,8 @@ mod tests {
                 | Command::CopyMarkdownUrl
                 | Command::OpenSettings
                 | Command::SiteBlocking(_)
+                | Command::AddPanel
+                | Command::TogglePanel
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}
@@ -354,9 +366,10 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 8] = [
+    const NO_SHORTCUT: [Command; 9] = [
         Command::ToggleEssential,
         Command::AddExtension,
+        Command::AddPanel,
         Command::RenameSpace,
         Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),

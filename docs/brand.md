@@ -391,6 +391,28 @@ A link from another app, such as Slack or Mail, opens in a quick window: a small
 - Light or dark follows the main window.
 - Fade in with `fast`. Nothing moves. Reduce Motion skips the fade.
 
+## Web panels
+
+Small pages beside the page, such as a chat, music or notes, opened from icons in the sidebar. A prototype, shown only with `TANDEM_WEB_PANELS=1`. See [ADR 0049](adr/0049-web-panels.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `panel-header` | 40 pt | The header that comes in over the top of the panel's page |
+| `panel-reveal` | 8 pt | The strip along the panel's top edge that brings the header in |
+| `panel-gap` | 8 pt | Between a docked panel and the page sheet |
+| `panel-float-inset` | 8 pt | Between a floating panel and the page sheet's edges |
+| `panel-grip` | 8 pt | The strip on the panel's inner edge that drags its width |
+| `panel-icon` | 28 pt | One panel's icon in the bar |
+| `panel-favicon` | 18 pt | The site icon inside it |
+| `panel-icon-gap` | 4 pt | Between icons in the bar |
+
+- The panel is a `sheet` with the 14 pt radius. Docked, it sits beside the page sheet like a second sheet, with no shadow. Floating, it is a card over the page with the one shadow.
+- It sits across the page from the sidebar, so the selected tab still runs into its page. Its top, bottom and outer edge line up with the page sheet's. An agent's panel keeps the window's edge, and the web panel sits between it and the page.
+- The page fills the whole panel. The header stays away until the pointer reaches the panel's top edge, then fades in over the page's top and fades out once the pointer leaves it. It holds back, forward and reload, then the site in `ink` and the page title in `ink-2`, as Glance does, then the dock or float button and close. It is `sheet` with a `rule` hairline under it.
+- The icons sit above the downloads shelf at the sidebar's foot, ending with a "+". With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
+- Panels are yours, so they are paper and ink. No accent.
+- Fade the panel in over `fast`. Nothing moves. Reduce Motion skips the fade.
+
 ## Welcome
 
 The first launch opens on a welcome that fills the browser window, over the sidebar and the page. It is the one place for big type.
