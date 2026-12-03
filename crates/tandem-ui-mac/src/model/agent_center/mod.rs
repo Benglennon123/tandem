@@ -406,15 +406,6 @@ impl AgentCenter {
         out
     }
 
-    /// The agent holding `tab`, if any.
-    #[must_use]
-    pub fn holder(&self, tab: TabId) -> Option<AgentId> {
-        self.agents
-            .iter()
-            .find(|a| a.tabs.iter().any(|t| t.tab == tab))
-            .map(|a| a.id)
-    }
-
     fn holder_mut(&mut self, tab: TabId) -> Option<&mut Agent> {
         self.agents
             .iter_mut()

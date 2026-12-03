@@ -388,12 +388,6 @@ impl SettingsUi {
         *self.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
     }
 
-    /// A copy of the current settings.
-    #[must_use]
-    pub fn settings(&self) -> Settings {
-        self.cx.prefs.get()
-    }
-
     /// Changes the settings from outside the settings page, such as a web panel
     /// the human added. Saves them and tells the app, as a change on the page does.
     pub fn update(&self, f: impl FnOnce(&mut Settings)) {

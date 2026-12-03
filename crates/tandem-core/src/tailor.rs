@@ -96,17 +96,6 @@ impl SitePattern {
         })
     }
 
-    /// The same site widened to its domain: `www.youtube.com` becomes `*.youtube.com`.
-    #[must_use]
-    pub fn domain(&self) -> Self {
-        let host = self.host.strip_prefix("www.").unwrap_or(&self.host);
-        Self {
-            host: host.to_owned(),
-            any_under: host.contains('.'),
-            port: self.port,
-        }
-    }
-
     /// The host part, without the star or the port.
     #[must_use]
     pub fn host(&self) -> &str {
@@ -294,13 +283,11 @@ mod tests {
     }
 
     #[test]
-    fn a_page_gives_its_host_and_its_domain() {
+    fn a_page_gives_its_host() {
         let host = SitePattern::host_of("https://www.youtube.com/feed").unwrap();
         assert_eq!(host.to_string(), "www.youtube.com");
-        assert_eq!(host.domain().to_string(), "*.youtube.com");
         let local = SitePattern::host_of("http://localhost:3000/").unwrap();
         assert_eq!(local.to_string(), "localhost:3000");
-        assert_eq!(local.domain().to_string(), "localhost:3000");
         assert!(SitePattern::host_of("about:blank").is_none());
     }
 

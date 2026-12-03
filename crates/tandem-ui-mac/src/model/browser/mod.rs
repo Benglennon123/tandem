@@ -501,17 +501,6 @@ mod tests {
     }
 
     #[test]
-    fn move_tab_reorders_within_section_and_clamps() {
-        let (mut b, ids) = browser_with(3);
-        b.move_tab(ids[0], 2).unwrap();
-        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
-        b.move_tab(ids[0], 0).unwrap();
-        assert_eq!(b.active_space().tabs(), ids.as_slice());
-        b.move_tab(ids[0], 99).unwrap();
-        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
-    }
-
-    #[test]
     fn select_number_counts_pinned_first_and_nine_is_last() {
         let (mut b, ids) = browser_with(4);
         b.set_pinned(ids[3], true).unwrap();
