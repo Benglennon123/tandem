@@ -12,7 +12,7 @@ use super::{Cx, Flipped, Section};
 use crate::tokens::space;
 
 /// Minutes off screen before a tab unloads, as the menu offers them.
-const UNLOAD_MINUTES: [u32; 4] = [15, 30, 60, 120];
+const UNLOAD_MINUTES: [u32; 6] = [5, 10, 15, 30, 60, 120];
 
 /// Under the unload controls.
 const UNLOAD_HINT: &str = "Tabs off screen give their memory back and load again when you open them. \
@@ -38,10 +38,14 @@ impl Choice for UnloadAfter {
         Self(UNLOAD_MINUTES[1]),
         Self(UNLOAD_MINUTES[2]),
         Self(UNLOAD_MINUTES[3]),
+        Self(UNLOAD_MINUTES[4]),
+        Self(UNLOAD_MINUTES[5]),
     ];
 
     fn label(self) -> &'static str {
         match self.0 {
+            5 => "After 5 minutes",
+            10 => "After 10 minutes",
             15 => "After 15 minutes",
             30 => "After 30 minutes",
             60 => "After 1 hour",
@@ -56,7 +60,7 @@ impl UnloadAfter {
         UNLOAD_MINUTES
             .iter()
             .min_by_key(|m| m.abs_diff(minutes))
-            .map_or(Self(30), |m| Self(*m))
+            .map_or(Self(10), |m| Self(*m))
     }
 }
 
@@ -150,7 +154,8 @@ mod tests {
     #[test]
     fn unload_menu_snaps_to_the_nearest_time() {
         assert_eq!(UnloadAfter::nearest(30), UnloadAfter(30));
-        assert_eq!(UnloadAfter::nearest(5), UnloadAfter(15));
+        assert_eq!(UnloadAfter::nearest(5), UnloadAfter(5));
+        assert_eq!(UnloadAfter::nearest(9), UnloadAfter(10));
         assert_eq!(UnloadAfter::nearest(50), UnloadAfter(60));
         assert_eq!(UnloadAfter::nearest(500), UnloadAfter(120));
     }
@@ -161,6 +166,8 @@ mod tests {
         assert_eq!(
             labels,
             [
+                "After 5 minutes",
+                "After 10 minutes",
                 "After 15 minutes",
                 "After 30 minutes",
                 "After 1 hour",
