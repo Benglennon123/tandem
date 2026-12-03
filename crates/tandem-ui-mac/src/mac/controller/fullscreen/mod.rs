@@ -78,6 +78,8 @@ impl State {
             self.pip_return();
         }
         if on {
+            // A window still flying home hands its page back first.
+            self.pip_land_now();
             self.enter_fullscreen(tab);
         } else if self.fullscreen_tab() == Some(tab) {
             self.leave_fullscreen(LeaveReason::Page);
