@@ -35,6 +35,8 @@ pub(super) struct Cover {
 
 /// What the address bar reads over settings.
 const SETTINGS_TITLE: (&str, &str) = ("Settings", "gearshape");
+/// What the address bar reads over the agents page.
+pub(super) const AGENTS_TITLE: (&str, &str) = ("Agents", "person.2");
 
 impl State {
     /// True while a page covers the whole window.
@@ -102,6 +104,16 @@ impl State {
             self.browser.active_tab().map(|t| t.id),
             self.browser.active_space_index(),
         )
+    }
+
+    /// True while settings sit on the page sheet. Lights the sidebar's gear.
+    pub(super) fn settings_in_page(&self) -> bool {
+        self.cover_in_page() && self.cover_title() == SETTINGS_TITLE
+    }
+
+    /// True while the agents page sits on the page sheet. Lights its button.
+    pub(super) fn agents_in_page(&self) -> bool {
+        self.cover_in_page() && self.cover_title() == AGENTS_TITLE
     }
 
     /// The address bar's words and symbol while a page cover shows.

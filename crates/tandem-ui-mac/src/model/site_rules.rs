@@ -1,9 +1,13 @@
-//! The Agents pane in Settings: the human's site rules for agents, grouped by site,
+//! Site rules on the agents page: the human's rules for agents, grouped by site,
 //! and the form that adds or edits one. Plain data, so it is tested here. See
 //! ADR 0051.
 
 use tandem_core::{RuleAuthor, SiteRule};
 
+/// The page's heading, and the row in the agents page's list that shows it.
+pub const TITLE: &str = "Site rules";
+/// The quiet line under the heading.
+pub const ABOUT: &str = "What agents should and shouldn't do on each site.";
 /// The button that adds the rule in the form.
 pub const ADD: &str = "Add rule";
 /// The button that saves an edited rule.

@@ -6,9 +6,9 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
+//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts` and `site-rules`, Settings panes with sample data, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
@@ -101,7 +101,10 @@ fn main() -> anyhow::Result<()> {
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
     }
-    if matches!(demo.as_deref(), Some("closed" | "closed-bar")) {
+    if matches!(
+        demo.as_deref(),
+        Some("closed" | "closed-row" | "closed-bar")
+    ) {
         closed_demo(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("agent") {
@@ -152,6 +155,7 @@ fn main() -> anyhow::Result<()> {
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
         Some("closed") => chrome.perform(Command::ShowClosedTabs),
+        Some("closed-row") => {}
         Some("closed-bar") => {
             chrome.perform(Command::ToggleCompact);
             chrome.perform(Command::ShowClosedTabs);
@@ -187,18 +191,17 @@ fn main() -> anyhow::Result<()> {
         .flatten();
 
     let settings = match demo.as_deref() {
-        Some("shortcuts") => Some((settings_demo::shortcuts(mtm, &chrome)?, None)),
-        Some("site-rules") => {
-            let (ui, profile) = settings_demo::site_rules(mtm, &chrome)?;
-            Some((ui, Some(profile)))
-        }
+        Some("shortcuts") => Some(settings_demo::shortcuts(mtm, &chrome)?),
         _ => None,
     };
 
-    let agents = if demo.as_deref() == Some("agents") {
-        Some(agents_demo::show(mtm, &chrome)?)
-    } else {
-        None
+    let agents = match demo.as_deref() {
+        Some("agents") => Some((agents_demo::show(mtm, &chrome)?, None)),
+        Some("site-rules") => {
+            let (page, profile) = agents_demo::site_rules(mtm, &chrome)?;
+            Some((page, Some(profile)))
+        }
+        _ => None,
     };
 
     let notice = match demo.as_deref() {

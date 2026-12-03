@@ -17,6 +17,39 @@ pub(crate) fn show(
     mtm: objc2::MainThreadMarker,
     chrome: &BrowserChrome,
 ) -> anyhow::Result<AgentsPage> {
+    // Site rules go to a scratch profile, never the human's.
+    let profile = std::env::temp_dir().join("tandem-agents-demo");
+    show_in(mtm, chrome, profile, false)
+}
+
+/// The page on its Site rules, with two sample rules: `--demo site-rules`. Keep
+/// both while the page shows.
+pub(crate) fn site_rules(
+    mtm: objc2::MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<(AgentsPage, tempfile::TempDir)> {
+    use tandem_core::RuleAuthor;
+    use tandem_site_rules::{SitePattern, SiteRuleStore};
+
+    let profile = tempfile::tempdir()?;
+    let rules = SiteRuleStore::open(profile.path())?;
+    let site = SitePattern::parse("example.org")?;
+    rules.add(&site, "Read pages only", RuleAuthor::Human)?;
+    rules.add(
+        &site,
+        "Export is in the Download menu",
+        RuleAuthor::Agent("claude".into()),
+    )?;
+    let page = show_in(mtm, chrome, profile.path().to_owned(), true)?;
+    Ok((page, profile))
+}
+
+fn show_in(
+    mtm: objc2::MainThreadMarker,
+    chrome: &BrowserChrome,
+    profile: std::path::PathBuf,
+    on_rules: bool,
+) -> anyhow::Result<AgentsPage> {
     use anyhow::Context as _;
     let browser = chrome.browser().context("the chrome has no browser")?;
     let tabs = browser.active_space().section(Section::Agents).to_vec();
@@ -24,8 +57,11 @@ pub(crate) fn show(
         [a, b, ..] => (*a, *b),
         _ => anyhow::bail!("the demo has no agent tabs"),
     };
-    let center = center(shop, login);
-    let page = AgentsPage::new(mtm, |action| tracing::info!(?action, "pressed"));
+    let mut center = center(shop, login);
+    if on_rules {
+        center.choose(Pick::Rules);
+    }
+    let page = AgentsPage::new(mtm, profile, |action| tracing::info!(?action, "pressed"));
     let label = move |tab: TabId| {
         let t = browser.tab(tab)?;
         Some(TabLabel {
