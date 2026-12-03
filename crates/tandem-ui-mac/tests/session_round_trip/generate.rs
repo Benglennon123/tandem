@@ -186,7 +186,8 @@ pub(crate) fn act(b: &mut Browser, sidebar: &mut Sidebar, rng: &mut Rng, urls: &
                 let name = ["Work", "Side", "Café"][rng.below(3)];
                 let profile = b.add_profile(name);
                 if rng.chance(70) {
-                    b.new_space_in(name, profile);
+                    let space = b.new_space(name);
+                    let _ = b.set_space_profile(space, profile);
                 }
             } else {
                 let space = b.active_space().id();
@@ -215,7 +216,8 @@ pub(crate) fn act(b: &mut Browser, sidebar: &mut Sidebar, rng: &mut Rng, urls: &
             if let Some(tab) = rng.pick(&any_tab(b)) {
                 let spaces: Vec<_> = b.spaces().iter().map(|s| s.id()).collect();
                 if rng.chance(50) {
-                    let _ = b.move_tab(tab, rng.below(6));
+                    let section = b.position(tab).map_or(Section::Tabs, |(s, _)| s);
+                    let _ = b.move_to(tab, section, rng.below(6));
                 } else if let Some(to) = rng.pick(&spaces) {
                     let _ = b.move_to_space(tab, to);
                 }

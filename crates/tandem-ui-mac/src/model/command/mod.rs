@@ -278,13 +278,6 @@ impl CommandBar {
         &self.items
     }
 
-    /// The bang in the input, such as `!gh`, outside the history view.
-    #[must_use]
-    pub fn bang(&self) -> Option<&'static bang::Bang> {
-        self.mode.filter(|m| m.searches_the_web())?;
-        bang::parse(&self.query).map(|q| q.bang)
-    }
-
     /// Index of the highlighted result within [`CommandBar::items`].
     #[must_use]
     pub fn selected(&self) -> usize {

@@ -21,12 +21,6 @@ impl ExtensionId {
             .then(|| Self(text.to_owned()))
     }
 
-    /// The ID as text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
     /// The extension a Chrome Web Store page is about, if `url` is one, such as
     /// `https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb`.
     /// The older `chrome.google.com/webstore/detail/…` pages count too.

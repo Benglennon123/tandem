@@ -83,18 +83,6 @@ pub fn ticks(width: f64, steps: usize) -> Vec<Span> {
         .collect()
 }
 
-/// The step showing `at` seconds into a video of `steps` steps.
-#[must_use]
-pub fn step_at(at: f64, steps: usize) -> usize {
-    if steps == 0 {
-        return 0;
-    }
-    // Hold times are fractions of a second, so the cast is exact.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let step = (at.max(0.0) / replay::HOLD).floor() as usize;
-    step.min(steps - 1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,15 +142,5 @@ mod tests {
 
         assert!(ticks(100.0, 0).is_empty());
         assert!(ticks(0.0, 3).is_empty());
-    }
-
-    #[test]
-    fn each_step_holds_then_the_next_shows() {
-        assert_eq!(step_at(0.0, 5), 0);
-        assert_eq!(step_at(replay::HOLD - 0.01, 5), 0);
-        assert_eq!(step_at(replay::HOLD, 5), 1);
-        assert_eq!(step_at(100.0, 5), 4);
-        assert_eq!(step_at(-1.0, 5), 0);
-        assert_eq!(step_at(3.0, 0), 0);
     }
 }

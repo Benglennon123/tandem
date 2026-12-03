@@ -17,14 +17,6 @@ pub struct ShortcutSettings {
     pub overrides: BTreeMap<String, Option<String>>,
 }
 
-impl ShortcutSettings {
-    /// True when every action has its default key.
-    #[must_use]
-    pub fn is_default(&self) -> bool {
-        self.overrides.is_empty()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -33,7 +25,7 @@ mod tests {
     #[test]
     fn an_older_file_keeps_every_default() -> Result<(), serde_json::Error> {
         let s: Settings = serde_json::from_str(r#"{"version":1}"#)?;
-        assert!(s.shortcuts.is_default());
+        assert_eq!(s.shortcuts, ShortcutSettings::default());
         Ok(())
     }
 

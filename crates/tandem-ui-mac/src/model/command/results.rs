@@ -481,7 +481,6 @@ mod tests {
         bar.set_search_engine(SearchEngine::Kagi);
         bar.open(CommandMode::NewTab, &b);
         bar.set_query("!gh tandem", &b);
-        assert_eq!(bar.bang().map(|b| b.name), Some("GitHub"));
         assert_eq!(bar.items().len(), 1);
         assert_eq!(bar.items()[0].hint, "!gh");
         assert_eq!(bar.items()[0].subtitle, "Search GitHub");
@@ -492,9 +491,6 @@ mod tests {
                 "https://github.com/search?q=tandem".into()
             ))
         );
-        bar.open(CommandMode::NewTab, &b);
-        bar.set_query("tandem", &b);
-        assert_eq!(bar.bang(), None);
     }
 
     #[test]

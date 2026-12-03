@@ -14,8 +14,8 @@ use std::collections::VecDeque;
 
 use tandem_core::trail::Frame;
 
-pub use layout::{Placed, VideoLayout, card_rect};
-pub use player::{Player, player, step_at, ticks};
+pub use layout::{Placed, VideoLayout};
+pub use player::{Player, player, ticks};
 pub use timeline::{Picture, timeline};
 pub use videos::Videos;
 
