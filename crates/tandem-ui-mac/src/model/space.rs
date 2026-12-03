@@ -77,17 +77,6 @@ impl Section {
         self == Self::Tabs
     }
 
-    /// Name shown in the group header.
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Essentials => "Essentials",
-            Self::Pinned => "Pinned",
-            Self::Tabs => "Tabs",
-            Self::Agents => "Agents",
-        }
-    }
-
     /// Slot in a space's per-section arrays. `None` for Essentials, which the
     /// window holds.
     pub(super) fn slot(self) -> Option<usize> {

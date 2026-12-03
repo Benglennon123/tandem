@@ -90,24 +90,6 @@ impl VideoLayout {
     }
 }
 
-/// The replay card over the page `content`, for a video of `video` pixels: as big
-/// as fits inside [`replay::INSET`], never bigger than the video, under its header,
-/// centred. Chrome points, from the top left.
-#[must_use]
-pub fn card_rect(content: Rect, video: (u32, u32)) -> Rect {
-    let (vw, vh) = (f64::from(video.0.max(1)), f64::from(video.1.max(1)));
-    let room_w = (content.width - replay::INSET * 2.0).max(0.0);
-    let room_h = (content.height - replay::INSET * 2.0 - replay::HEADER).max(0.0);
-    let scale = (room_w / vw).min(room_h / vh).min(1.0);
-    let (w, h) = ((vw * scale).round(), (vh * scale).round() + replay::HEADER);
-    Rect::new(
-        (content.x + (content.width - w) / 2.0).round(),
-        (content.y + (content.height - h) / 2.0).round(),
-        w,
-        h,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use tandem_core::trail::Mark;
@@ -174,16 +156,5 @@ mod tests {
         let short = frame(1280, 400, None);
         let placed = video.place(&short);
         assert_eq!(placed.image, Rect::new(0.0, 200.0, 1280.0, 400.0));
-    }
-
-    #[test]
-    fn the_card_fits_the_page_and_never_grows_the_video() {
-        let page = Rect::new(100.0, 50.0, 1400.0, 900.0);
-        let card = card_rect(page, (1280, 856));
-        assert!(card.width <= 1400.0 - 2.0 * replay::INSET);
-        assert!(card.height <= 900.0 - 2.0 * replay::INSET);
-        assert_eq!(card.x + card.width / 2.0, 800.0);
-        let big = card_rect(Rect::new(0.0, 0.0, 4000.0, 3000.0), (640, 400));
-        assert_eq!((big.width, big.height), (640.0, 400.0 + replay::HEADER));
     }
 }

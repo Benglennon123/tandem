@@ -65,12 +65,6 @@ impl ProfileContext {
         Some(Self { context, session })
     }
 
-    /// The profile's session.
-    #[must_use]
-    pub fn session(&self) -> SessionId {
-        self.session
-    }
-
     /// The context, for creating a browser in it.
     pub(crate) fn raw(&self) -> RequestContext {
         self.context.clone()

@@ -47,12 +47,6 @@ pub struct IdleTabs {
 }
 
 impl IdleTabs {
-    /// The current policy.
-    #[must_use]
-    pub fn policy(&self) -> UnloadPolicy {
-        self.policy
-    }
-
     /// Sets when tabs unload.
     pub fn set_policy(&mut self, policy: UnloadPolicy) {
         self.policy = policy;

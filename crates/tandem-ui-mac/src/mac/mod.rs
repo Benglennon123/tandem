@@ -483,14 +483,6 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_appearance(appearance));
     }
 
-    /// Adds pages, as URL and title, to the end of the Essentials without showing
-    /// them. Stops when the grid is full. Returns how many were added.
-    pub fn add_essential_pages(&self, pages: &[(String, String)]) -> usize {
-        self.controller
-            .with_state(|s| s.add_essential_pages(pages))
-            .unwrap_or(0)
-    }
-
     /// Adds an import's Pinned folders and Essentials to this window without showing
     /// them. Returns what was added.
     pub fn apply_import(
@@ -499,21 +491,6 @@ impl BrowserChrome {
     ) -> crate::model::browser::ImportedCounts {
         self.controller
             .with_state(|s| s.apply_import(setup))
-            .unwrap_or_default()
-    }
-
-    /// The URLs of this window's Essentials, in order.
-    #[must_use]
-    pub fn essential_urls(&self) -> Vec<String> {
-        self.controller
-            .with_state(|s| {
-                let browser = s.browser();
-                browser
-                    .essentials()
-                    .iter()
-                    .filter_map(|id| browser.tab(*id).map(|t| t.url.clone()))
-                    .collect()
-            })
             .unwrap_or_default()
     }
 

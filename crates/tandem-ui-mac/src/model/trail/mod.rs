@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 use tandem_core::Control;
 use tandem_core::trail::Step;
 
-pub use view::{TrailView, card_height, rows_that_fit};
+pub use view::{TrailView, rows_that_fit};
 pub use words::{MAX_QUOTE, words};
 
 /// The most entries a tab keeps. Older ones are dropped and counted.
