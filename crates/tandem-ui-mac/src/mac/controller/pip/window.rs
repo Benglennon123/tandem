@@ -4,8 +4,8 @@
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView, NSPanel, NSView, NSWindowButton,
-    NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView, NSPanel, NSTitlebarSeparatorStyle,
+    NSView, NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSRect, NSSize, NSString};
 
@@ -62,6 +62,8 @@ impl PipWindow {
         panel.setTitle(&NSString::from_str("Picture in picture"));
         panel.setTitleVisibility(NSWindowTitleVisibility::Hidden);
         panel.setTitlebarAppearsTransparent(true);
+        // The title bar's hairline would draw over the top of the video.
+        panel.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
         for kind in [
             NSWindowButton::CloseButton,
             NSWindowButton::MiniaturizeButton,
