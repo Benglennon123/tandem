@@ -26,7 +26,7 @@ v1 is the live view, Pause and Resume, Stop, history on disk, and a slot for sit
 
 ### How it opens
 
-- "Agents" in the command bar, View > Agents, and Cmd+Shift+A open it on the agent that needs you, else the last one that worked.
+- "Agents" in the command bar, View > Agents, Cmd+Shift+A and the agents button after the bin in the sidebar's bottom bar open it on the agent that needs you, else the last one that worked.
 - The address bar reads "Agents". Picking a tab, a space or a new tab leaves it, as for settings. Cmd+W, Done and Escape close it.
 
 ### Layout
@@ -57,7 +57,8 @@ claude, 09:12     Site rules
                     clicked Schwinn Twinn Classic
 ```
 
-- **Needs you** heads the list when any tab waits on the human, one row per tab, its reason in `needs-you`. Pressing one shows that tab.
+- **Site rules** heads the list, always. Picking it shows the human's rules for agents on each site, and the form that adds and edits them (ADR 0051). It used to be a Settings pane.
+- **Needs you** follows when any tab waits on the human, one row per tab, its reason in `needs-you`. Pressing one shows that tab.
 - **Agents** follow, connected ones first, each with its name and the dot from the sidebar. **Earlier** lists past tasks from disk, with the agent and when it began.
 - The chosen agent's head is its mark and its name as the agent panel shows them, then the status line in mono with its dot. Under it, its figures: tabs, steps, runs and time, with Pause and Stop at their right.
 - Each tab is a card. The history is a timeline, as in the agent panel, with times down the left and each run under its own tag.

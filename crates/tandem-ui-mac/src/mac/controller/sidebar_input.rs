@@ -33,13 +33,14 @@ impl State {
         self.leave_chrome();
         let plus = layout::new_space_button(width, height);
         let gear = layout::settings_button(height);
-        let bin = layout::closed_button(height);
+        let agents = layout::agents_button(height);
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
-        self.bin_hover(kind, bin.contains(x, y));
+        self.agents_hover(kind, agents.contains(x, y));
         let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
         if in_bar && kind == Pointer::Down {
-            if bin.contains(x, y) {
-                self.toggle_closed_panel();
+            if agents.contains(x, y) {
+                // The page needs the state free, so it opens after this event.
+                self.deferred.push(Command::OpenAgents);
                 return true;
             }
             let dots = layout::space_dots(width, height, self.browser.spaces().len());
@@ -81,19 +82,20 @@ impl State {
         self.ui.new_space.set_fill(Fill::Tool { hovered: plus });
         // The gear stays lit while settings show in the page.
         self.ui.settings.set_fill(Fill::Tool {
-            hovered: gear || self.cover_in_page(),
+            hovered: gear || self.settings_in_page(),
         });
     }
 
-    /// Lights the bin under the pointer. It stays lit while the Closed panel shows.
-    fn bin_hover(&mut self, kind: Pointer, on_bin: bool) {
+    /// Lights the agents button under the pointer. It stays lit while the agents
+    /// page shows.
+    fn agents_hover(&mut self, kind: Pointer, on_agents: bool) {
         let on = match kind {
-            Pointer::Moved => on_bin,
+            Pointer::Moved => on_agents,
             Pointer::Exited => false,
             _ => return,
         };
-        self.ui.closed.set_fill(Fill::Tool {
-            hovered: on || self.closed_panel_open(),
+        self.ui.agents.set_fill(Fill::Tool {
+            hovered: on || self.agents_in_page(),
         });
     }
 

@@ -31,6 +31,11 @@ pub enum Dot {
 /// One row of the list on the left.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ListRow {
+    /// The human's site rules, first in the list.
+    Rules {
+        /// The page shows them.
+        picked: bool,
+    },
     /// A section's name: "Needs you", "Agents" or "Earlier".
     Heading(&'static str),
     /// A tab waiting on the human. Pressing it goes to the tab.
@@ -72,10 +77,14 @@ pub enum ListRow {
     },
 }
 
-/// The list on the left: what needs the human, this session's agents, earlier tasks.
+/// The list on the left: the site rules, what needs the human, this session's
+/// agents, earlier tasks.
 #[must_use]
 pub fn list_rows(center: &AgentCenter) -> Vec<ListRow> {
-    let mut rows = Vec::new();
+    let picked = center.pick();
+    let mut rows = vec![ListRow::Rules {
+        picked: picked == Some(&Pick::Rules),
+    }];
     let needs = center.needs_you();
     if !needs.is_empty() {
         rows.push(ListRow::Heading("Needs you"));
@@ -85,7 +94,6 @@ pub fn list_rows(center: &AgentCenter) -> Vec<ListRow> {
                 .map(|(agent, tab, text)| ListRow::NeedsYou { agent, tab, text }),
         );
     }
-    let picked = center.pick();
     if !center.agents().is_empty() {
         rows.push(ListRow::Heading("Agents"));
         // Connected agents first, each group in the order they came.
@@ -238,6 +246,7 @@ pub fn body_rows(
             .iter()
             .find(|e| &e.task.key == key)
             .map(earlier_body),
+        Pick::Rules => None,
     }
 }
 

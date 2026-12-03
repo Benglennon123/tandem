@@ -319,7 +319,7 @@ impl State {
         let ui = &self.ui;
         ui.strip.hide();
         ui.settings.setHidden(false);
-        ui.closed.setHidden(false);
+        ui.agents.setHidden(false);
         ui.new_space.setHidden(false);
         ui.bar_tag.setHidden(false);
         for dot in &ui.dots {
@@ -340,16 +340,15 @@ impl State {
         // The web panel icons sit above the shelf, and take their room the same way.
         let foot = sb.height - BOTTOM_BAR_HEIGHT - shelf;
         let panels = self.apply_panel_bar_frames(sb.width, foot);
-        let pages = Rect::new(0.0, 0.0, sb.width, (foot - panels).max(0.0));
+        // The Closed row ends the tab list, above the panel icons.
+        let closed = self.apply_closed_row_frames(sb.width, foot - panels);
+        // Open, the Closed list unfolds up from its row, and the tabs give it room.
+        let bottom = (foot - panels - closed).max(0.0);
+        let unfolded = self.closed_list_height(sb.width, (bottom - SPACE_TOP).max(0.0));
+        let pages = Rect::new(0.0, 0.0, sb.width, (bottom - unfolded).max(0.0));
         ui.pages_clip.setFrame(ns_rect(pages));
         ui.essentials.setFrame(ns_rect(pages));
-        // The Closed panel covers the tab list, under the address bar.
-        self.apply_closed_frames(Rect::new(
-            0.0,
-            SPACE_TOP,
-            sb.width,
-            (pages.height - SPACE_TOP).max(0.0),
-        ));
+        self.apply_closed_frames(Rect::new(0.0, pages.height, sb.width, unfolded));
 
         let active = self.browser.active_space_index();
         let offset = self.swipe_offset();
@@ -382,13 +381,13 @@ impl State {
             .setFrame(ns_rect(layout::settings_button(sb.height)));
         // The gear stays lit while settings show in the page.
         ui.settings.set_fill(Fill::Tool {
-            hovered: self.cover_in_page(),
+            hovered: self.settings_in_page(),
         });
-        ui.closed
-            .setFrame(ns_rect(layout::closed_button(sb.height)));
-        // The bin stays lit while the Closed panel shows.
-        ui.closed.set_fill(Fill::Tool {
-            hovered: self.closed_panel_open(),
+        ui.agents
+            .setFrame(ns_rect(layout::agents_button(sb.height)));
+        // The agents button stays lit while the agents page shows.
+        ui.agents.set_fill(Fill::Tool {
+            hovered: self.agents_in_page(),
         });
         ui.bar_tag
             .setFrame(ns_rect(layout::bar_tag_frame(sb.height)));

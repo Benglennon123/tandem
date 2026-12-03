@@ -12,9 +12,11 @@ mod cards;
 mod chip;
 mod list;
 mod page;
+mod rules;
 mod timeline;
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -72,16 +74,24 @@ pub struct AgentsView<'a> {
 /// The agents page. Build it once and keep it. It shows in one window at a time.
 pub struct AgentsPage {
     mtm: MainThreadMarker,
+    /// The profile folder, where the site rules live.
+    profile: PathBuf,
     on_action: Rc<dyn Fn(AgentsAction)>,
     page: RefCell<Option<Rc<page::Page>>>,
 }
 
 impl AgentsPage {
-    /// Shows nothing yet. `on_action` runs for each press.
+    /// Shows nothing yet. Site rules are read from `profile`. `on_action` runs for
+    /// each press.
     #[must_use]
-    pub fn new(mtm: MainThreadMarker, on_action: impl Fn(AgentsAction) + 'static) -> Self {
+    pub fn new(
+        mtm: MainThreadMarker,
+        profile: PathBuf,
+        on_action: impl Fn(AgentsAction) + 'static,
+    ) -> Self {
         Self {
             mtm,
+            profile,
             on_action: Rc::new(on_action),
             page: RefCell::new(None),
         }
@@ -93,7 +103,7 @@ impl AgentsPage {
         if let Some(old) = self.page.borrow_mut().take() {
             old.close();
         }
-        let page = page::Page::new(self.mtm, host, Rc::clone(&self.on_action));
+        let page = page::Page::new(self.mtm, host, &self.profile, Rc::clone(&self.on_action));
         page.show(view);
         *self.page.borrow_mut() = Some(page);
         tracing::info!("agents page shown");

@@ -28,14 +28,14 @@ pub(super) struct Ui {
     pub(super) pages: HashMap<SpaceId, PageViews>,
     pub(super) tools: Vec<(ToolbarButton, ToolViews)>,
     pub(super) address: AddressViews,
-    /// Holds "Private" after the gear in a private window. Empty otherwise.
+    /// Holds "Private" after the agents button in a private window. Empty otherwise.
     pub(super) bar_tag: Retained<Surface>,
     /// The "+" at the right of the bottom bar that makes a new space.
     pub(super) new_space: Retained<Surface>,
     /// The gear at the left of the bottom bar that opens settings.
     pub(super) settings: Retained<Surface>,
-    /// The small bin after the gear that opens the Closed panel.
-    pub(super) closed: Retained<Surface>,
+    /// The brain after the gear that opens the agents page.
+    pub(super) agents: Retained<Surface>,
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
@@ -83,7 +83,7 @@ fn build_bar_button(
     button
 }
 
-/// The empty slot after the bin in the bottom bar. A private window puts "Private" in it.
+/// The empty slot after the agents button in the bottom bar. A private window puts "Private" in it.
 fn build_bar_tag(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
     let tag = Surface::new(mtm, Fill::Clear, 0.0);
     parent.addSubview(&tag);
@@ -188,11 +188,11 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         "Settings  \u{2318},",
         BarButton::Settings,
     );
-    let closed = build_bar_button(
+    let agents = build_bar_button(
         mtm,
         &sidebar,
-        "trash",
-        "Closed tabs  \u{21e7}\u{2318}Y",
+        "brain",
+        "Agents and site rules  \u{21e7}\u{2318}A",
         BarButton::Quiet,
     );
     let strip = strip::build_strip(mtm, &sidebar);
@@ -235,7 +235,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         bar_tag,
         new_space,
         settings,
-        closed,
+        agents,
         pill,
         trail,
         replay,
