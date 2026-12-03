@@ -86,20 +86,6 @@ impl Browser {
         space.set_collapsed(section, !folded);
     }
 
-    /// Moves a tab within its section. The index is clamped to the section.
-    pub fn move_tab(&mut self, tab: TabId, to: usize) -> Result<(), UiMacError> {
-        let index = self
-            .space_index_of(tab)
-            .ok_or(UiMacError::UnknownTab(tab))?;
-        let (section, from) = self.position(tab).ok_or(UiMacError::UnknownTab(tab))?;
-        let list = self.list_mut(index, section);
-        let item = list.remove(from);
-        let to = to.min(list.len());
-        list.insert(to, item);
-        self.spaces[index].tidy_folders();
-        Ok(())
-    }
-
     /// Moves a tab to the end of the same section in another space. The tab keeps
     /// its section, so a pinned tab stays pinned and an agent tab stays with the
     /// agents. This space shows its next tab, as on close. Moving to its own space

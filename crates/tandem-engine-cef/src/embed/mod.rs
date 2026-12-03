@@ -191,12 +191,7 @@ impl EmbeddedBrowser {
     /// and behind a document that sets no color of its own. The app picks it from its
     /// brand tokens. Call on the main thread while CEF runs. Returns `None` if CEF
     /// refuses.
-    #[must_use]
-    pub fn create(parent: &NSView, url: &str, background: u32, events: PageEvents) -> Option<Self> {
-        Self::create_in(parent, url, background, events, None)
-    }
-
-    /// Like [`EmbeddedBrowser::create`], in a private context when one is given.
+    /// Runs in a private context when one is given.
     #[must_use]
     pub fn create_in(
         parent: &NSView,
@@ -209,7 +204,7 @@ impl EmbeddedBrowser {
         Self::create_with(parent, url, background, events, context, private.is_some())
     }
 
-    /// Like [`EmbeddedBrowser::create`], in a named profile's on-disk context when
+    /// Like [`EmbeddedBrowser::create_in`], in a named profile's on-disk context when
     /// one is given. See [`crate::profile`].
     #[must_use]
     pub fn create_in_profile(
@@ -312,12 +307,6 @@ impl EmbeddedBrowser {
     /// Dropped if the page is dropped first.
     pub fn with_live(&self, f: impl FnOnce(&LiveBrowser) + Send + 'static) {
         self.slot.run(f);
-    }
-
-    /// The browser, if it has arrived.
-    #[must_use]
-    pub fn live(&self) -> Option<LiveBrowser> {
-        self.slot.live()
     }
 
     /// Closes the browser and takes its view out of the parent at once, so a new

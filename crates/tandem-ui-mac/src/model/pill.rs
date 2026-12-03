@@ -31,12 +31,6 @@ pub struct Span {
 }
 
 impl Span {
-    /// True when `x` is inside.
-    #[must_use]
-    pub fn contains(&self, x: f64) -> bool {
-        x >= self.x && x < self.x + self.width
-    }
-
     /// Its right edge.
     #[must_use]
     pub fn end(&self) -> f64 {

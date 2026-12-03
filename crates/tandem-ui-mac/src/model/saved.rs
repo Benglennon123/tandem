@@ -777,7 +777,8 @@ mod tests {
         let mut b = Browser::new("Personal");
         let work = b.add_profile("Work").unwrap();
         b.add_profile("Side project").unwrap();
-        b.new_space_in("Work", Some(work));
+        let space = b.new_space("Work");
+        b.set_space_profile(space, Some(work)).unwrap();
         b.open_tab("https://work.test/", "Work");
         let saved = SavedSession::capture(&b, &Sidebar::default());
         let json = serde_json::to_string(&saved).unwrap();

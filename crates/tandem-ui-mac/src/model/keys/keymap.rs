@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(k.shortcuts(), default_shortcuts());
         assert_eq!(k.alternates(), default_alternates());
         assert!(!k.has_changes());
-        assert!(k.to_settings().is_default());
+        assert_eq!(k.to_settings(), ShortcutSettings::default());
     }
 
     #[test]
