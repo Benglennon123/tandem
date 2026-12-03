@@ -17,6 +17,7 @@ tandem floats the tab's own page view in a small `NSPanel`, and the page lifts i
 
 - The media watcher's main frame part, `crate::pip` in the engine, replaces `HTMLVideoElement.prototype.requestPictureInPicture`, `document.exitPictureInPicture` and `document.pictureInPictureElement`, and fires `enterpictureinpicture` and `leavepictureinpicture` with a stand-in `PictureInPictureWindow`. It reports requests and the video it would float as marked console messages, as the audio watcher does.
 - To float, the chrome moves the page view into the panel and the script puts the video in the top layer, as a manual popover, with inline styles that cover the viewport. The top layer escapes every ancestor's transform and stacking. Inline styles get past a page's Content Security Policy, which can block a style sheet.
+- A popover leaves the top layer when the page moves it. YouTube moves its player when it lays out for the panel's size, and its player writes its own size and offset over the video's inline styles, which drops their `!important`. So while a video floats the script makes it a popover again whenever it is not one, and puts its styles back whenever the page changes them.
 - Leaving a tab whose largest video plays with sound floats it, unless the human turned that off in Settings > Tabs. Returning to the tab, the panel's back button, its close button and the page itself end it. Closing pauses the video.
 - The rules live in `tandem_ui_mac::model::pip`, the panel in `mac::controller::pip`.
 
