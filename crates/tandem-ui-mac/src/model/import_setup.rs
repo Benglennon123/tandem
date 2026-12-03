@@ -20,7 +20,8 @@ use tandem_import::Bookmark;
 pub const MAX_FOLDERS: usize = 20;
 /// Most tabs one imported folder holds.
 pub const MAX_FOLDER_TABS: usize = 50;
-/// Most Essentials one import adds. Matches the grid's size.
+/// Most Essentials one import adds. Matches the largest grid. The window keeps
+/// what fits its shape.
 pub const MAX_ESSENTIALS: usize = crate::model::MAX_ESSENTIALS;
 
 /// Root folders whose loose pages make good Essentials, lowercased.

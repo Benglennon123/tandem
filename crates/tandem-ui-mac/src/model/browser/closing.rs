@@ -11,7 +11,7 @@ use tandem_core::TabId;
 
 use super::super::folder::Folder;
 use super::closed_list::ClosedBy;
-use super::{Browser, FolderId, MAX_ESSENTIALS, Section, SpaceId, Tab};
+use super::{Browser, FolderId, Section, SpaceId, Tab};
 use crate::UiMacError;
 
 /// Most close batches kept for reopening.
@@ -269,7 +269,7 @@ impl Browser {
     pub(super) fn put_back(&mut self, closed: ClosedTab) -> (usize, TabId) {
         let index = self.space_index(closed.space).unwrap_or(self.active_space);
         let id = closed.tab.id;
-        let full = self.essentials.len() >= MAX_ESSENTIALS;
+        let full = self.essentials_full();
         let section = match closed.section {
             Section::Essentials if full => Section::Tabs,
             s => s,
