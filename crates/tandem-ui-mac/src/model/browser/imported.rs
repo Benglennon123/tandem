@@ -186,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn the_grid_holds_twelve_tiles() {
+    fn the_grid_holds_one_full_shape() {
         let mut b = Browser::default();
         let essentials: Vec<SetupPage> = (0..20)
             .map(|i| page(&format!("https://e{i}.test/"), "E"))
@@ -195,6 +195,6 @@ mod tests {
             folders: Vec::new(),
             essentials,
         });
-        assert_eq!(counts.essentials, crate::model::MAX_ESSENTIALS);
+        assert_eq!(counts.essentials, 8, "4 by 2");
     }
 }

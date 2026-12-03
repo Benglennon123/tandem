@@ -146,6 +146,55 @@ impl Choice for SidebarSide {
     }
 }
 
+/// The Essentials grid's shape. Only these two: the grid always fills its
+/// shape, so it holds no more tiles than one full grid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EssentialsShape {
+    /// Four across, two down. Eight tiles.
+    #[default]
+    FourByTwo,
+    /// Three across, three down. Nine tiles.
+    ThreeByThree,
+}
+
+impl EssentialsShape {
+    /// Tiles across.
+    #[must_use]
+    pub fn columns(self) -> usize {
+        match self {
+            Self::FourByTwo => 4,
+            Self::ThreeByThree => 3,
+        }
+    }
+
+    /// Rows down.
+    #[must_use]
+    pub fn rows(self) -> usize {
+        match self {
+            Self::FourByTwo => 2,
+            Self::ThreeByThree => 3,
+        }
+    }
+
+    /// Tiles the full grid holds, and the most Essentials it takes.
+    #[must_use]
+    pub fn capacity(self) -> usize {
+        self.columns() * self.rows()
+    }
+}
+
+impl Choice for EssentialsShape {
+    const ALL: &'static [Self] = &[Self::FourByTwo, Self::ThreeByThree];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::FourByTwo => "4 by 2",
+            Self::ThreeByThree => "3 by 3",
+        }
+    }
+}
+
 /// How loudly the chrome shows what agents are doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -184,6 +233,8 @@ pub struct AppearanceSettings {
     pub paper_grain: bool,
     /// How much agent activity shows.
     pub agent_activity: AgentActivity,
+    /// The Essentials grid's shape.
+    pub essentials: EssentialsShape,
 }
 
 /// The position of `value` in `T::ALL`, or 0 if it is missing.
@@ -205,6 +256,21 @@ mod tests {
         assert_eq!(a.sidebar_side, SidebarSide::Left);
         assert!(!a.paper_grain);
         assert_eq!(a.agent_activity, AgentActivity::Everything);
+        assert_eq!(a.essentials, EssentialsShape::FourByTwo);
+    }
+
+    #[test]
+    fn essentials_come_in_two_full_shapes() {
+        assert_eq!(EssentialsShape::FourByTwo.capacity(), 8);
+        assert_eq!(EssentialsShape::ThreeByThree.capacity(), 9);
+        assert_eq!(EssentialsShape::ThreeByThree.columns(), 3);
+        assert_eq!(EssentialsShape::ALL.len(), 2);
+        assert_eq!(
+            serde_json::to_string(&EssentialsShape::ThreeByThree)
+                .ok()
+                .as_deref(),
+            Some("\"three_by_three\"")
+        );
     }
 
     #[test]
@@ -264,6 +330,7 @@ mod tests {
             sidebar_side: SidebarSide::Right,
             paper_grain: true,
             agent_activity: AgentActivity::NeedsMeOnly,
+            essentials: EssentialsShape::ThreeByThree,
         };
         let json = serde_json::to_string(&a)?;
         assert!(json.contains(r#""agent_activity":"needs_me_only""#));
