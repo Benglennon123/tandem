@@ -75,7 +75,7 @@ This is the table on the site's `/compare` page (`site/src/components/Browsers.a
 | Two tabs side by side | Split view | Split view | Split view | Split view |
 | Peek at a link without a new tab | Glance, with Shift-click | Glance | Peek | No |
 | One bar for tabs, history and search | Command bar | Address bar | Command bar | Address bar |
-| Idle tabs give their memory back | After 30 minutes | Tab unloading | Tab unloading | Memory Saver |
+| Idle tabs give their memory back | After 10 minutes | Tab unloading | Tab unloading | Memory Saver |
 | Old tabs tidy themselves away | Auto-archive | No | Auto-archive | No |
 | Passkeys from your Mac | iCloud Keychain | iCloud Keychain | iCloud Keychain | iCloud Keychain |
 | Extensions | Not yet | Firefox add-ons | Chrome Web Store | Chrome Web Store |

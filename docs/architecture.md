@@ -292,7 +292,7 @@ Two tabs of one space share the page sheet side by side, yours and yours or your
 
 ## Idle tabs
 
-A human tab off screen for 30 minutes gives its Chromium browser back. Its row keeps the title, favicon and URL, and selecting it loads the URL again. See [performance](performance.md).
+A human tab off screen for 10 minutes gives its Chromium browser back. Its row keeps the title, favicon and URL, and selecting it loads the URL again. See [performance](performance.md).
 
 A tab's browser is made asynchronously. The tab gets its page view at once and the browser arrives a moment later. Commands sent in between wait and run on arrival. See [ADR 0014](adr/0014-browsers-arrive-after-their-tab.md).
 

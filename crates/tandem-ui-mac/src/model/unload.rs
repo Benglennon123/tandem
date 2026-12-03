@@ -19,7 +19,7 @@ use super::browser::Browser;
 use super::downloads::DownloadId;
 
 /// How long a tab stays loaded off screen when the human has not set a time.
-pub const DEFAULT_AFTER: Duration = Duration::from_secs(30 * 60);
+pub const DEFAULT_AFTER: Duration = Duration::from_secs(10 * 60);
 
 /// When tabs unload. `None` keeps every tab loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,8 +157,8 @@ mod tests {
     #[test]
     fn a_tab_unloads_after_the_set_time_off_screen() {
         let (b, mut idle, old, _, start) = setup();
-        assert!(idle.due(&b, |_| true, start + 29 * MIN).is_empty());
-        assert_eq!(idle.due(&b, |_| true, start + 30 * MIN), vec![old]);
+        assert!(idle.due(&b, |_| true, start + 9 * MIN).is_empty());
+        assert_eq!(idle.due(&b, |_| true, start + 10 * MIN), vec![old]);
     }
 
     #[test]
@@ -167,8 +167,8 @@ mod tests {
         idle.shown(old);
         assert!(idle.due(&b, |_| true, start + 60 * MIN).is_empty());
         idle.hidden(old, start + 60 * MIN);
-        assert!(idle.due(&b, |_| true, start + 80 * MIN).is_empty());
-        assert_eq!(idle.due(&b, |_| true, start + 90 * MIN), vec![old]);
+        assert!(idle.due(&b, |_| true, start + 69 * MIN).is_empty());
+        assert_eq!(idle.due(&b, |_| true, start + 70 * MIN), vec![old]);
     }
 
     #[test]
@@ -211,8 +211,8 @@ mod tests {
         assert!(b.set_audio_playing(old, false).is_ok());
         idle.sound_stopped(old, start + 60 * MIN);
         assert!(idle.due(&b, |_| true, start + 61 * MIN).is_empty());
-        assert!(idle.due(&b, |_| true, start + 89 * MIN).is_empty());
-        assert_eq!(idle.due(&b, |_| true, start + 90 * MIN), vec![old]);
+        assert!(idle.due(&b, |_| true, start + 69 * MIN).is_empty());
+        assert_eq!(idle.due(&b, |_| true, start + 70 * MIN), vec![old]);
     }
 
     #[test]
