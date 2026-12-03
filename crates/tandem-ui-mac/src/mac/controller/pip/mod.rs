@@ -8,11 +8,13 @@
 //! page sheet says the video plays in picture in picture. The rules live in
 //! [`crate::model::pip`].
 
+mod leave;
 mod window;
 
 use objc2::Message as _;
 use objc2_app_kit::{NSApplication, NSScreen, NSTextAlignment};
 
+use self::leave::Leaving;
 use self::window::PipWindow;
 use super::*;
 use crate::model::pip::{
@@ -24,6 +26,10 @@ use crate::tokens::pip::LETTERBOX;
 pub(super) struct Pip {
     model: PictureInPicture,
     window: Option<PipWindow>,
+    /// The window on its way out, until it lands.
+    leaving: Option<Leaving>,
+    /// Counts ways out, so a late landing knows it was overtaken.
+    generation: u64,
     /// Says the video plays in picture in picture, on the page sheet of the tab
     /// that asked while it shows.
     placeholder: Option<Retained<NSTextField>>,
@@ -36,6 +42,8 @@ impl Pip {
         Self {
             model: PictureInPicture::default(),
             window: None,
+            leaving: None,
+            generation: 0,
             placeholder: None,
             controller: Weak::from(controller),
         }
@@ -119,6 +127,7 @@ impl State {
 
     /// The tab closed, unloaded or left for another window.
     pub(super) fn pip_forget(&mut self, tab: TabId) {
+        self.pip_land_now();
         if let Some(end) = self.pip.model.forget(tab) {
             self.pip_finish(tab, end);
         }
@@ -126,6 +135,7 @@ impl State {
 
     /// The window is closing. Its floating video goes back to its page, paused.
     pub(super) fn pip_window_closing(&mut self) {
+        self.pip_land_now();
         if let Some((f, why)) = self.pip.model.end(End::Closed) {
             self.pip_finish(f.tab, why);
         }
@@ -234,9 +244,10 @@ impl State {
         }
     }
 
-    /// Brings the floating video back to its page, still playing.
+    /// Brings the floating video back to its page at once, still playing.
     pub(super) fn pip_return(&mut self) {
         self.pip_close_now(End::Returned);
+        self.pip_land_now();
     }
 
     fn pip_close_now(&mut self, why: End) {
@@ -245,46 +256,9 @@ impl State {
         }
     }
 
-    /// Puts the floating video back in its page, and the page view where it belongs.
-    fn pip_finish(&mut self, tab: TabId, why: End) {
-        tracing::info!(%tab, ?why, "picture in picture ended");
-        if why.tells_page() {
-            self.content.leave_pip(tab, why.pauses());
-        }
-        let Some(window) = self.pip.window.take() else {
-            return;
-        };
-        let page = window.close();
-        if why == End::TabGone {
-            return;
-        }
-        match self.ui.mounted.as_ref() {
-            Some((id, view)) if *id == tab && std::ptr::eq(&**view, &*page) => {
-                // SAFETY: reading the view hierarchy on the main thread.
-                let home = unsafe { page.superview() }
-                    .is_some_and(|p| std::ptr::eq(&*p, &**self.ui.clip as &NSView));
-                if !home {
-                    page.setFrame(self.ui.clip.bounds());
-                    page.setAutoresizingMask(
-                        NSAutoresizingMaskOptions::ViewWidthSizable
-                            | NSAutoresizingMaskOptions::ViewHeightSizable,
-                    );
-                    self.ui.clip.addSubview(&page);
-                }
-            }
-            _ => {
-                // Off screen now, like any tab you left.
-                self.content.tab_hidden(tab);
-                if self.tab_views.contains(tab) {
-                    self.idle.hidden(tab, Instant::now());
-                }
-            }
-        }
-        self.sync_pip();
-    }
-
     /// Moves `view`, `tab`'s page view, into a new floating window.
     fn pip_float(&mut self, tab: TabId, view: &NSView) {
+        self.pip_land_now();
         let Some(f) = self.pip.model.floating().filter(|f| f.tab == tab) else {
             return;
         };

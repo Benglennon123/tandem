@@ -4,15 +4,16 @@
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView, NSPanel, NSTitlebarSeparatorStyle,
-    NSView, NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSAnimatablePropertyContainer, NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView,
+    NSPanel, NSTitlebarSeparatorStyle, NSView, NSWindowButton, NSWindowCollectionBehavior,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSRect, NSSize, NSString};
 
-use crate::mac::style::{animate, color, ns_rect, symbol};
+use crate::mac::style::{animate, animate_then, color, ns_rect, symbol};
 use crate::mac::views::{EventView, Fill, Handler, Source, Surface};
 use crate::model::pip::{Button, VideoSize, min_size};
-use crate::tokens::motion::FAST;
+use crate::tokens::motion::{Ease, FAST};
 use crate::tokens::pip::{BUTTON, LETTERBOX, SYMBOL};
 use crate::tokens::{Color, Weight};
 
@@ -174,6 +175,47 @@ impl PipWindow {
                 c.surface.setAlphaValue(alpha);
             }
         });
+    }
+
+    /// True while `page` sits in this window.
+    pub(super) fn holds(&self, page: &NSView) -> bool {
+        std::ptr::eq(&*self.page, page)
+    }
+
+    /// Moves and grows the window so its content covers `to`, in screen
+    /// coordinates, then runs `done`. The page follows on each step, so the video
+    /// grows into place. The buttons hide and clicks pass through on the way.
+    pub(super) fn fly(&mut self, to: NSRect, duration: f64, done: impl Fn() + 'static) {
+        self.leaving();
+        let frame = self.panel.frameRectForContentRect(to);
+        let panel = self.panel.clone();
+        animate_then(
+            duration,
+            Ease::Out,
+            move || panel.animator().setFrame_display(frame, true),
+            done,
+        );
+    }
+
+    /// Fades the window out, then runs `done`.
+    pub(super) fn fade(&mut self, done: impl Fn() + 'static) {
+        self.leaving();
+        let panel = self.panel.clone();
+        animate_then(
+            FAST,
+            Ease::In,
+            move || panel.animator().setAlphaValue(0.0),
+            done,
+        );
+    }
+
+    /// Hides the buttons at once and lets clicks through, as the window goes.
+    fn leaving(&mut self) {
+        self.shown = false;
+        for c in &self.controls {
+            c.surface.setAlphaValue(0.0);
+        }
+        self.panel.setIgnoresMouseEvents(true);
     }
 
     /// Takes the page view out and closes the window. The caller puts the page

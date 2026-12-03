@@ -96,6 +96,30 @@ impl End {
     pub fn pauses(self) -> bool {
         matches!(self, Self::Closed | Self::Replaced)
     }
+
+    /// How the window leaves the screen. Coming back to a tab on screen, it flies
+    /// onto the page's sheet, so the video lands where it plays on. Closing it, or
+    /// coming back with nowhere to land, fades it. With Reduce Motion it fades
+    /// rather than moves. Anything else ends it at once.
+    #[must_use]
+    pub fn exit(self, home_on_screen: bool, reduce_motion: bool) -> Exit {
+        match self {
+            Self::Returned if home_on_screen && !reduce_motion => Exit::Fly,
+            Self::Returned | Self::Closed => Exit::Fade,
+            Self::PageLeft | Self::TabGone | Self::Replaced => Exit::Cut,
+        }
+    }
+}
+
+/// How the floating window leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// It moves and grows onto the page's sheet, then hands the page back.
+    Fly,
+    /// It fades out, then hands the page back.
+    Fade,
+    /// It closes at once.
+    Cut,
 }
 
 /// A video floating now.
@@ -357,6 +381,25 @@ impl Button {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coming_back_to_a_tab_on_screen_flies_home() {
+        assert_eq!(End::Returned.exit(true, false), Exit::Fly);
+    }
+
+    #[test]
+    fn reduce_motion_or_no_home_fades() {
+        assert_eq!(End::Returned.exit(true, true), Exit::Fade);
+        assert_eq!(End::Returned.exit(false, false), Exit::Fade);
+        assert_eq!(End::Closed.exit(true, false), Exit::Fade);
+    }
+
+    #[test]
+    fn page_or_tab_endings_cut() {
+        for end in [End::PageLeft, End::TabGone, End::Replaced] {
+            assert_eq!(end.exit(true, false), Exit::Cut);
+        }
+    }
 
     const HD: VideoSize = VideoSize {
         width: 1920,
