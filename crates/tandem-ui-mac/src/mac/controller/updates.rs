@@ -27,6 +27,13 @@ impl State {
         }
     }
 
+    /// True when a link clicked in a start point should open in a new tab.
+    pub(crate) fn opens_link_in_new_tab(&self, tab: TabId, url: &str) -> bool {
+        self.browser
+            .tab(tab)
+            .is_some_and(|t| t.opens_link_in_new_tab(url))
+    }
+
     /// Sets a tab's favicon from PNG bytes, as the page reports it.
     pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
         if self.holds_glance(tab) || self.holds_quick(tab) || self.holds_panel(tab) {

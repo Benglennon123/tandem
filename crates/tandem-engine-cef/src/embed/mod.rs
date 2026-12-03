@@ -55,6 +55,13 @@ pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
 pub use self::live::{BrowserHandle, LiveBrowser};
 
+/// Asks the app whether a clicked link to this URL leaves the tab's start page.
+/// See [`EmbeddedBrowser::keep_start_page`].
+pub type StartPage = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// The page's [`StartPage`] question, once the app sets one.
+pub(crate) type StartPageSlot = Arc<Mutex<Option<StartPage>>>;
+
 /// What an embedded page tells the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageEvent {
@@ -166,6 +173,7 @@ pub(crate) fn is_quitting() -> bool {
 pub struct EmbeddedBrowser {
     slot: Slot<LiveBrowser>,
     owner: OwnerSlot,
+    start_page: StartPageSlot,
 }
 
 impl std::fmt::Debug for EmbeddedBrowser {
@@ -240,6 +248,7 @@ impl EmbeddedBrowser {
         .set_as_child(parent_ptr.cast_mut().cast(), &bounds);
         let slot = Slot::default();
         let owner = OwnerSlot::default();
+        let start_page = StartPageSlot::default();
         let mut client = EmbedClient::new(
             events,
             Arc::default(),
@@ -247,6 +256,7 @@ impl EmbeddedBrowser {
             slot.clone(),
             owner.clone(),
             private,
+            start_page.clone(),
         );
         // Human tabs may use passkeys, once the app turned them on. See `passkeys`.
         let mut extra = crate::passkeys::extra_info();
@@ -272,7 +282,21 @@ impl EmbeddedBrowser {
             return None;
         }
         tracing::debug!(url, "embedded browser requested");
-        Some(Self { slot, owner })
+        Some(Self {
+            slot,
+            owner,
+            start_page,
+        })
+    }
+
+    /// Makes this page a start point, as pinned tabs and Essentials are: a link the
+    /// human clicks, to a URL `leaves` says leaves the start page, opens in a new tab
+    /// through [`PageEvent::OpenTab`] instead. Asked on the main thread at each click.
+    pub fn keep_start_page(&self, leaves: StartPage) {
+        *self
+            .start_page
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(leaves);
     }
 
     /// A handle any thread may hold, for an agent to drive this page.

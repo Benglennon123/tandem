@@ -234,6 +234,11 @@ impl PageStart {
             return false;
         };
         let id = self.tab;
+        // Pinned tabs and Essentials are start points. Asked at each click, so a tab
+        // pinned or unpinned later answers for what it is then.
+        page.keep_start_page(Arc::new(move |url: &str| {
+            super::with_tab(id, |chrome| chrome.opens_link_in_new_tab(id, url)).unwrap_or(false)
+        }));
         page.with_live(move |live| {
             crate::veils::browser_arrived(id);
             page_tools::set_tools(id, live.tools());

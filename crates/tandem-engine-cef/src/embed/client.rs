@@ -10,6 +10,7 @@ wrap_client! {
         slot: Slot<LiveBrowser>,
         owner: OwnerSlot,
         private: bool,
+        start_page: StartPageSlot,
     }
 
     impl Client {
@@ -53,7 +54,11 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            Some(EmbedRequestHandler::new(self.events.clone(), self.private))
+            Some(EmbedRequestHandler::new(
+                self.events.clone(),
+                self.private,
+                self.start_page.clone(),
+            ))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
