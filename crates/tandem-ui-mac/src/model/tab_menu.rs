@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn full_grid_greys_out_add_and_folders_offer_a_way_out() {
         let mut b = Browser::new("Home");
-        for i in 0..crate::model::MAX_ESSENTIALS {
+        for i in 0..b.essentials_capacity() {
             let t = b.open_tab(format!("https://e{i}.test/"), "");
             b.add_essential(t, usize::MAX).unwrap();
         }
