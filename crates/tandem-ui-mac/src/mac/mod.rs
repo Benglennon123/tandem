@@ -160,6 +160,17 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_tab_url(tab, url));
     }
 
+    /// True when a link the human clicked in `tab`, to `url`, should open in a new
+    /// tab because the tab is a start point. See [`Tab::opens_link_in_new_tab`].
+    ///
+    /// [`Tab::opens_link_in_new_tab`]: crate::model::Tab::opens_link_in_new_tab
+    #[must_use]
+    pub fn opens_link_in_new_tab(&self, tab: TabId, url: &str) -> bool {
+        self.controller
+            .with_state(|s| s.opens_link_in_new_tab(tab, url))
+            .unwrap_or(false)
+    }
+
     /// Sets a tab's favicon from PNG bytes, as its page reports it.
     pub fn set_tab_favicon(&self, tab: TabId, png: Vec<u8>) {
         self.controller.with_state(|s| s.set_tab_favicon(tab, png));
