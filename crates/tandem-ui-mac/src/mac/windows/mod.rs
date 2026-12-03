@@ -206,12 +206,6 @@ impl BrowserWindows {
     pub fn most_recent(&self) -> Option<Rc<BrowserChrome>> {
         most_recent(&self.shared)
     }
-
-    /// Number of open windows of a kind.
-    #[must_use]
-    pub fn count(&self, kind: WindowKind) -> usize {
-        self.shared.inner.borrow().list.count(kind)
-    }
 }
 
 fn chrome_of(shared: &Shared, id: WindowId) -> Option<Rc<BrowserChrome>> {

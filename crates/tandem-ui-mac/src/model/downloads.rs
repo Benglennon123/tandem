@@ -233,12 +233,6 @@ impl Downloads {
         &self.items[..self.items.len().min(SHOWN)]
     }
 
-    /// True when there is nothing to list.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
-
     /// Downloads still running.
     #[must_use]
     pub fn in_progress(&self) -> usize {

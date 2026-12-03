@@ -17,7 +17,7 @@
 use serde::{Deserialize, Serialize};
 use tandem_core::{SessionId, TabId};
 
-use super::browser::{Browser, Section, Space};
+use super::browser::{Browser, EssentialsShape, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
 use super::windows::WindowKind;
 
@@ -313,6 +313,9 @@ impl SavedSession {
         for profile in &self.profiles {
             browser.restore_profile(profile.session, &profile.name);
         }
+        // The window's grid shape comes with the settings, after restore. Until
+        // then the largest grid holds them, and the shape sends any extra to Pinned.
+        browser.set_essentials_shape(EssentialsShape::ThreeByThree);
         let mut essentials = Vec::with_capacity(self.essentials.len());
         for tab in &self.essentials {
             if let Some(id) = browser.add_essential_page(tab.url.clone(), tab.title.clone()) {
@@ -320,6 +323,15 @@ impl SavedSession {
                     let _ = browser.set_pinned_url(id, pinned.clone());
                 }
                 essentials.push(id);
+            } else if let Some(first) = browser.spaces().first().map(Space::id) {
+                // Sessions from before the grid had a shape held up to twelve.
+                let _ = browser.add_tab(
+                    first,
+                    Section::Pinned,
+                    tab.url.clone(),
+                    tab.title.clone(),
+                    false,
+                );
             }
         }
 
@@ -765,7 +777,8 @@ mod tests {
         let mut b = Browser::new("Personal");
         let work = b.add_profile("Work").unwrap();
         b.add_profile("Side project").unwrap();
-        b.new_space_in("Work", Some(work));
+        let space = b.new_space("Work");
+        b.set_space_profile(space, Some(work)).unwrap();
         b.open_tab("https://work.test/", "Work");
         let saved = SavedSession::capture(&b, &Sidebar::default());
         let json = serde_json::to_string(&saved).unwrap();

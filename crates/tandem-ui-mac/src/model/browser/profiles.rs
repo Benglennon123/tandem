@@ -32,14 +32,6 @@ impl Browser {
         self.profiles.insert(session, name);
     }
 
-    /// Makes a space and shows it, like [`Browser::new_space`], in a profile.
-    /// An unknown profile falls back to Default.
-    pub fn new_space_in(&mut self, name: &str, profile: Option<SessionId>) -> SpaceId {
-        let id = self.new_space(name);
-        let _ = self.set_space_profile(id, profile);
-        id
-    }
-
     /// Sets the profile a space's tabs load in. Returns true when it changed.
     /// An unknown profile changes nothing.
     pub fn set_space_profile(

@@ -124,13 +124,6 @@ impl AgentsPage {
             None => {}
         }
     }
-
-    /// Takes the page out of its window.
-    pub fn close(&self) {
-        if let Some(page) = self.page.borrow_mut().take() {
-            page.close();
-        }
-    }
 }
 
 /// When a task began, as "Today, 2:04 PM" in the human's own locale.

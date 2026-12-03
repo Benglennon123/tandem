@@ -9,7 +9,10 @@
 //!
 //! The app moves the tab's whole browser view into a small floating window. The
 //! script lifts the video into the page's top layer, over the whole viewport, so the
-//! window shows only the video. The page keeps playing as it was: same element, same
+//! window shows only the video. A page that moves its player, as YouTube does when
+//! it lays out for the window's size, takes the video out of the top layer, and its
+//! player writes its own size and offset over the video's styles. So while it floats,
+//! the script puts the video back on top and its styles back too. The page keeps playing as it was: same element, same
 //! sound, same controls in the page once it comes back.
 //!
 //! The script reports, as marked console messages that [`parse`] reads:
@@ -107,15 +110,27 @@ pub(crate) const WATCHER_PART: &str = r"
       for (const k of [...Object.keys(LIFT), 'background']) {
         style[k] = [v.style.getPropertyValue(k), v.style.getPropertyPriority(k)];
       }
-      saved = { style, popover: v.getAttribute('popover') };
-      for (const [k, val] of Object.entries(LIFT)) v.style.setProperty(k, val, 'important');
-      v.style.setProperty('background', bg, 'important');
-      try {
-        if (saved.popover === null) v.setAttribute('popover', 'manual');
-        if (!v.matches(':popover-open')) v.showPopover();
-      } catch (e) {}
+      saved = { style, popover: v.getAttribute('popover'), bg, keep: 0, watch: null };
+      if (saved.popover === null) v.setAttribute('popover', 'manual');
+      raise(v);
+      saved.keep = setInterval(() => { if (current === v) raise(v); }, 200);
+      saved.watch = new MutationObserver(() => { if (current === v) raise(v); });
+      saved.watch.observe(v, { attributes: true, attributeFilter: ['style', 'popover'] });
+    };
+    const pin = (v, k, val) => {
+      if (v.style.getPropertyValue(k) !== val || v.style.getPropertyPriority(k) !== 'important') {
+        v.style.setProperty(k, val, 'important');
+      }
+    };
+    const raise = (v) => {
+      if (!saved) return;
+      for (const [k, val] of Object.entries(LIFT)) pin(v, k, val);
+      pin(v, 'background', saved.bg);
+      if (v.getAttribute('popover') === null) v.setAttribute('popover', 'manual');
+      try { if (v.isConnected && !v.matches(':popover-open')) v.showPopover(); } catch (e) {}
     };
     const drop = (v) => {
+      if (saved) { clearInterval(saved.keep); saved.watch.disconnect(); }
       try { if (v.matches(':popover-open')) v.hidePopover(); } catch (e) {}
       if (!saved) return;
       for (const [k, [val, prio]] of Object.entries(saved.style)) {
@@ -351,6 +366,14 @@ mod tests {
             show_script(0xFF1A_1917),
             "window.__tandemPip && window.__tandemPip.show('#1a1917');"
         );
+    }
+
+    #[test]
+    fn the_video_goes_back_on_top_after_the_page_moves_it() {
+        assert!(WATCHER_PART.contains("saved.keep = setInterval"));
+        assert!(WATCHER_PART.contains("clearInterval(saved.keep)"));
+        assert!(WATCHER_PART.contains("attributeFilter: ['style', 'popover']"));
+        assert!(WATCHER_PART.contains("saved.watch.disconnect()"));
     }
 
     #[test]

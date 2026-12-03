@@ -97,14 +97,6 @@ pub enum MadeBy {
     },
 }
 
-impl MadeBy {
-    /// Whether an agent wrote it.
-    #[must_use]
-    pub fn is_agent(&self) -> bool {
-        matches!(self, Self::Agent { .. })
-    }
-}
-
 /// A new tailor, or a change to one, waiting for the human's review.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Waiting {

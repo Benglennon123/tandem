@@ -132,6 +132,8 @@ cargo test --workspace
 
 For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
+After deleting or moving code, run `just dead-code`. It asks the linker which workspace functions nothing reachable from `main` calls, and sorts them into dead, tests only and dev tools only. Delete what it finds, or add it to `scripts/check/dead-code-keep.txt` with the reason.
+
 If you touched `tandem-codemode`, `tandem-v8`, `tandem-recipes` or `tandem-mcp/src/code`, also run `just check-v8`. If you touched `tandem-engine-cef` or `apps/tandem-shell`, also run `just check-cef`. If you touched `site/`, run `just check-site`. If you touched agent tools, run `just bench-size`.
 
 ## Docs

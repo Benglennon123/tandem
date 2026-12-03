@@ -49,6 +49,8 @@ pub(super) fn on_before_popup(
     let browser = EmbeddedBrowser {
         slot,
         owner: popup_owner,
+        // An agent's popup is never a start point.
+        start_page: StartPageSlot::default(),
     };
     let page: NewPage = Box::new(move |owner| Box::new(AgentPage::popup(browser, owner)));
     tracing::info!("agent page opened a popup");

@@ -23,6 +23,8 @@ pub(super) struct Ui {
     /// Holds the Essentials tiles above the pages, so they stay put while spaces slide.
     pub(super) essentials: Retained<Surface>,
     pub(super) tiles: HashMap<TabId, super::essentials::TileViews>,
+    /// The empty slots that complete the grid's shape, under the tiles.
+    pub(super) slots: Vec<Retained<Surface>>,
     /// The ink line that shows where a dragged tab will land.
     pub(super) drop_line: Retained<Surface>,
     pub(super) pages: HashMap<SpaceId, PageViews>,
@@ -228,6 +230,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         pages_clip,
         essentials,
         tiles: HashMap::new(),
+        slots: Vec::new(),
         drop_line,
         pages: HashMap::new(),
         tools,

@@ -18,7 +18,12 @@ fn laying_out_every_space() {
     within("sidebar layout, 200 tabs in 5 spaces", ms(5), || {
         let chrome = layout::chrome_layout(1440.0, 900.0, &sidebar, false);
         for space in browser.spaces() {
-            let l = layout::layout_space(space, browser.essentials(), chrome.sidebar.width);
+            let l = layout::layout_space(
+                space,
+                browser.essentials(),
+                browser.essentials_shape(),
+                chrome.sidebar.width,
+            );
             black_box(l);
         }
     });
@@ -32,7 +37,12 @@ fn rows(browser: &tandem_ui_mac::model::Browser) -> Rows {
         .spaces()
         .iter()
         .map(|space| {
-            let l = layout::layout_space(space, browser.essentials(), WIDTH);
+            let l = layout::layout_space(
+                space,
+                browser.essentials(),
+                browser.essentials_shape(),
+                WIDTH,
+            );
             l.items.into_iter().collect()
         })
         .collect()
@@ -54,7 +64,12 @@ fn syncing_rows_after_a_tab_moves() {
         || before.clone(),
         |mut kept| {
             for (space, rows) in browser.spaces().iter().zip(kept.iter_mut()) {
-                let l = layout::layout_space(space, browser.essentials(), WIDTH);
+                let l = layout::layout_space(
+                    space,
+                    browser.essentials(),
+                    browser.essentials_shape(),
+                    WIDTH,
+                );
                 let now: HashMap<SidebarItem, Rect> = l.items.into_iter().collect();
                 rows.retain(|item, _| now.contains_key(item));
                 for (item, rect) in now {
@@ -69,7 +84,12 @@ fn syncing_rows_after_a_tab_moves() {
 #[test]
 fn hit_testing_a_pointer_sweep() {
     let (browser, _) = fixtures::browser();
-    let l = layout::layout_space(browser.active_space(), browser.essentials(), WIDTH);
+    let l = layout::layout_space(
+        browser.active_space(),
+        browser.essentials(),
+        browser.essentials_shape(),
+        WIDTH,
+    );
     within("sidebar hit test, 1000 pointer moves", ms(8), || {
         for i in 0..1000 {
             let y = f64::from(i) * l.height / 1000.0;
