@@ -117,7 +117,7 @@ perf: seed
 # Print the memory a running tandem uses, by process role. Read only.
 # Pass --app "Google Chrome" to compare, -p for every process, --watch 5 to follow it.
 mem *ARGS:
-    cargo run -q -p tandem-memstat -- {{ARGS}}
+    cargo run -q -p tandem-memstat --bin tandem-memstat -- {{ARGS}}
 
 # Compare tandem's memory with other browsers under the same load: tabs opened one
 # by one to 10, 30 and 60, then idle to 15 and 45 minutes. About 5.5 hours for two
