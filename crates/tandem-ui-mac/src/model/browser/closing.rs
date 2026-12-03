@@ -243,6 +243,22 @@ impl Browser {
         id
     }
 
+    /// Forgets every closed tab that closed before `cutoff`. Returns how many.
+    pub fn forget_closed_before(&mut self, cutoff: Instant) -> usize {
+        let before = self.closed_tab_count();
+        for batch in &mut self.closed {
+            batch.retain(|c| c.at >= cutoff);
+        }
+        self.closed.retain(|batch| !batch.is_empty());
+        before - self.closed_tab_count()
+    }
+
+    /// Number of closed tabs in the Closed list. A bulk close counts each tab.
+    #[must_use]
+    pub fn closed_tab_count(&self) -> usize {
+        self.closed.iter().map(Vec::len).sum()
+    }
+
     /// Number of closes that can be undone. A bulk close counts once.
     #[must_use]
     pub fn closed_count(&self) -> usize {
@@ -330,6 +346,29 @@ mod tests {
         assert_eq!(b.reopen_closed(), Some(ids[1]));
         assert_eq!(b.active_space().tabs(), &[ids[1], ids[2]]);
         assert_eq!(b.closed_count(), 0);
+    }
+
+    #[test]
+    fn old_closed_tabs_are_forgotten() {
+        let (mut b, ids) = browser_with(3);
+        b.close_many(&[ids[0], ids[1]]);
+        b.close_tab(ids[2]).unwrap();
+        assert_eq!((b.closed_count(), b.closed_tab_count()), (2, 3));
+        let start = Instant::now();
+        assert_eq!(
+            b.forget_closed_before(start - std::time::Duration::from_secs(60)),
+            0
+        );
+        // Make the first batch an hour old.
+        for c in &mut b.closed[0] {
+            c.at = start - std::time::Duration::from_secs(3600);
+        }
+        assert_eq!(
+            b.forget_closed_before(start - std::time::Duration::from_secs(60)),
+            2
+        );
+        assert_eq!((b.closed_count(), b.closed_tab_count()), (1, 1));
+        assert_eq!(b.reopen_closed(), Some(ids[2]));
     }
 
     #[test]

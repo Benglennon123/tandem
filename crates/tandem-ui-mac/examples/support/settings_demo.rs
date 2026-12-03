@@ -33,28 +33,3 @@ pub(super) fn shortcuts(
     ui.show_pane(chrome.cover_host(), SettingsPane::Shortcuts);
     Ok(ui)
 }
-
-pub(super) fn site_rules(
-    mtm: MainThreadMarker,
-    chrome: &BrowserChrome,
-) -> anyhow::Result<(tandem_ui_mac::mac::SettingsUi, tempfile::TempDir)> {
-    use tandem_core::RuleAuthor;
-    use tandem_site_rules::{SitePattern, SiteRuleStore};
-    use tandem_ui_mac::mac::SettingsUi;
-    use tandem_ui_mac::model::settings_page::SettingsPane;
-
-    let profile = tempfile::tempdir()?;
-    let dir = profile.path();
-    let rules = SiteRuleStore::open(dir)?;
-    let site = SitePattern::parse("example.org")?;
-    rules.add(&site, "Read pages only", RuleAuthor::Human)?;
-    rules.add(
-        &site,
-        "Export is in the Download menu",
-        RuleAuthor::Agent("claude".into()),
-    )?;
-    let store = tandem_settings::SettingsStore::open(dir);
-    let ui = SettingsUi::new(mtm, store, dir.to_owned(), dir.to_owned(), |_| {});
-    ui.show_pane(chrome.cover_host(), SettingsPane::Agents);
-    Ok((ui, profile))
-}

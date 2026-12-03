@@ -1,5 +1,6 @@
-//! The list on the left: what needs the human, this session's agents, and earlier
-//! tasks. Each agent shows its mark, its name, and its state in mono.
+//! The list on the left: the site rules, what needs the human, this session's
+//! agents, and earlier tasks. Each agent shows its mark, its name, and its state
+//! in mono. The rules are the human's, so their row stays in ink.
 
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
@@ -8,11 +9,12 @@ use super::super::pill::mark::MarkView;
 use super::super::rows::STATUS_DOT;
 use super::body::{Column, rect};
 use super::{AgentsAction, when};
-use crate::mac::style::breathe;
+use crate::mac::style::{breathe, symbol_view};
 use crate::mac::views::{Fill, Surface};
 use crate::model::agent_center::{Dot, ListRow, Pick};
 use crate::model::agent_mark::mark_for;
 use crate::model::settings_page::ROW_HEIGHT;
+use crate::model::site_rules::TITLE as RULES;
 use crate::tokens::agents_page::{LIST_MARK, LIST_ROW};
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
 
@@ -30,6 +32,35 @@ pub(super) fn fill_list(col: &Column<'_>, rows: &[ListRow]) -> f64 {
     };
     for (i, row) in rows.iter().enumerate() {
         match row {
+            ListRow::Rules { picked } => {
+                let y = col.y();
+                let tile = tile(col, *picked, LIST_ROW);
+                let icon = symbol_view(
+                    col.view().mtm(),
+                    "list.bullet",
+                    text::BODY.size,
+                    Weight::Medium,
+                    Color::Ink2,
+                );
+                icon.setFrame(rect(
+                    INSET,
+                    y + (LIST_ROW - LIST_MARK) / 2.0,
+                    LIST_MARK,
+                    LIST_MARK,
+                ));
+                col.view().addSubview(&icon);
+                let top = y + (LIST_ROW - medium.line - text::CAPTION.line) / 2.0;
+                col.text_at(RULES, (words_x, top, words_w), medium, Face::Ui, Color::Ink);
+                col.text_at(
+                    "For every agent",
+                    (words_x, top + medium.line, words_w),
+                    text::CAPTION,
+                    Face::Ui,
+                    Color::Ink3,
+                );
+                col.press(&tile, AgentsAction::Pick(Pick::Rules));
+                col.skip(LIST_ROW + space::S4);
+            }
             ListRow::Heading(name) => {
                 if i > 0 {
                     col.skip(space::S24);

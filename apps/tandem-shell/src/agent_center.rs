@@ -36,7 +36,8 @@ thread_local! {
 /// Builds the page and forgets tasks past [`KEEP_DAYS`]. Call once on the main
 /// thread, once the history writer exists.
 pub(crate) fn install(mtm: MainThreadMarker, reporter: ControlReporter) {
-    let page = AgentsPage::new(mtm, move |action| act(&reporter, action));
+    let profile = tandem_core::paths::default_profile_dir();
+    let page = AgentsPage::new(mtm, profile, move |action| act(&reporter, action));
     PAGE.with(|p| *p.borrow_mut() = Some(page));
     if let Some(writer) = crate::chrome::history_writer() {
         let cutoff = SystemTime::now() - Duration::from_secs(KEEP_DAYS * 86_400);

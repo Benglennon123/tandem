@@ -1,20 +1,25 @@
-//! Closed tabs: the Closed panel the bin in the bottom bar opens over the tab
-//! list, the list in the command bar, reopening one tab, and noting who closed
-//! each tab so both can say.
+//! Closed tabs: the Closed row at the bottom of the tab list, the list it
+//! unfolds upward with its search, the list in the command bar,
+//! reopening one tab, forgetting tabs kept past their time, and noting who
+//! closed each tab so all of them can say.
 //!
 //! [`crate::model::browser`] keeps the closed tabs and their order, and
 //! [`crate::model::closed_panel`] the panel's state and geometry. This draws the
 //! panel and applies its clicks. Your closes stay in ink. A tab an agent closed
 //! has its line in mono, in the accent: the agent's voice.
 
+mod keep;
+mod row;
+mod search;
+
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::model::ClosedEntry;
 use crate::model::closed_panel::{
     CLOSED_ACTION, CLOSED_AGE_WIDTH, ClosedHit, ClosedLayout, ClosedLine, ClosedPanel, ago,
-    closed_layout, count_label, row_line,
+    closed_height, closed_layout, empty_label, row_line,
 };
 
 use super::*;
@@ -39,9 +44,8 @@ struct RowViews {
 pub(super) struct ClosedPanelViews {
     model: ClosedPanel,
     root: Retained<EventView>,
-    back: Retained<Surface>,
-    title: Retained<NSTextField>,
-    count: Retained<NSTextField>,
+    /// The hairline at the top, between the tabs and the list.
+    rule: Retained<Surface>,
     list: Retained<Surface>,
     empty: Retained<NSTextField>,
     groups: Vec<Retained<NSTextField>>,
@@ -51,6 +55,14 @@ pub(super) struct ClosedPanelViews {
     frame: Cell<Rect>,
     /// The entries last synced, for frames and clicks between renders.
     entries: Vec<ClosedEntry>,
+    /// The search field under the header.
+    search: search::Search,
+    /// The Closed row at the bottom of the tab list.
+    row: row::ClosedRow,
+    /// How many tabs are closed, found or not, for the row.
+    total: usize,
+    /// How long a closed tab is kept. `None` until tandem quits.
+    keep: Cell<Option<Duration>>,
 }
 
 impl ClosedPanelViews {
@@ -70,32 +82,8 @@ impl ClosedPanelViews {
         let bg = Surface::new(mtm, Fill::Paper, 0.0);
         bg.setAutoresizingMask(fill_mask());
         root.addSubview(&bg);
-        let back = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
-        let chevron = symbol_view(
-            mtm,
-            "chevron.left",
-            ICON_TINY + 2.0,
-            Weight::Medium,
-            Color::Ink2,
-        );
-        chevron.setFrame(ns_rect(Rect::new(
-            0.0,
-            0.0,
-            CLOSED_ACTION + 4.0,
-            CLOSED_ACTION + 4.0,
-        )));
-        back.addSubview(&chevron);
-        back.setToolTip(Some(&NSString::from_str("Back to tabs")));
-        root.addSubview(&back);
-        let style = TypeStyle {
-            weight: Weight::Medium,
-            ..text::BODY
-        };
-        let title = label(mtm, "Closed", style, Face::Ui, Color::Ink);
-        root.addSubview(&title);
-        let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
-        count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
-        root.addSubview(&count);
+        let rule = Surface::new(mtm, Fill::Separator, 0.0);
+        root.addSubview(&rule);
         let list = Surface::new(mtm, Fill::Clear, 0.0);
         list.set_clips(true);
         root.addSubview(&list);
@@ -109,12 +97,13 @@ impl ClosedPanelViews {
         );
         center_text(&empty);
         list.addSubview(&empty);
+        // Over the panel, which takes every click on itself.
+        let search = search::Search::new(mtm, controller, parent);
+        let row = row::ClosedRow::new(mtm, controller, parent);
         Self {
             model: ClosedPanel::default(),
             root,
-            back,
-            title,
-            count,
+            rule,
             list,
             empty,
             groups: Vec::new(),
@@ -122,13 +111,21 @@ impl ClosedPanelViews {
             hover: Cell::new(None),
             frame: Cell::new(Rect::default()),
             entries: Vec::new(),
+            search,
+            row,
+            total: 0,
+            keep: Cell::new(None),
         }
     }
 
     /// Creates and removes rows and sets every text. No frames.
-    fn sync(&mut self, mtm: MainThreadMarker, entries: Vec<ClosedEntry>) {
-        self.root.setHidden(!self.model.is_open());
-        if !self.model.is_open() {
+    fn sync(&mut self, mtm: MainThreadMarker, entries: Vec<ClosedEntry>, total: usize, row: bool) {
+        let open = self.model.is_open();
+        self.total = total;
+        self.row.sync(row && (total > 0 || open), total, open);
+        self.root.setHidden(!open);
+        self.search.set_shown(open);
+        if !open {
             return;
         }
         self.rows.retain(|tab, row| {
@@ -174,7 +171,7 @@ impl ClosedPanelViews {
             self.list.addSubview(&header);
             self.groups.push(header);
         }
-        set_text(&self.count, &count_label(entries.len()));
+        set_text(&self.empty, empty_label(!self.model.query().is_empty()));
         self.empty.setHidden(!entries.is_empty());
         self.entries = entries;
         self.update_hover();
@@ -193,11 +190,17 @@ impl ClosedPanelViews {
             return;
         }
         let layout = self.layout(frame.width, frame.height);
-        self.back.setFrame(ns_rect(layout.back));
-        let t = layout.title;
-        place_label(&self.title, t.x, t.width, t.height);
-        let c = layout.count;
-        place_label(&self.count, c.x, c.width, c.height);
+        // Inset as the tab list's own hairline.
+        let inset = crate::model::layout::SIDEBAR_PAD + space::S8;
+        self.rule.setFrame(ns_rect(Rect::new(
+            inset,
+            0.0,
+            (frame.width - 2.0 * inset).max(0.0),
+            HAIRLINE,
+        )));
+        let s = layout.search;
+        self.search
+            .place(Rect::new(frame.x + s.x, frame.y + s.y, s.width, s.height));
         self.list.setFrame(ns_rect(layout.list));
         place_label(
             &self.empty,
@@ -249,9 +252,6 @@ impl ClosedPanelViews {
     /// the pointer.
     fn update_hover(&self) {
         let hover = self.hover.get();
-        self.back.set_fill(Fill::Tool {
-            hovered: hover == Some(ClosedHit::Back),
-        });
         for (tab, row) in &self.rows {
             let over = hover.and_then(ClosedHit::tab) == Some(*tab);
             row.root.set_fill(Fill::Row {
@@ -341,16 +341,16 @@ fn frame_row(row: &RowViews, rect: Rect, button: Rect) {
 }
 
 impl State {
-    /// True while the Closed panel covers the tab list.
-    pub(super) fn closed_panel_open(&self) -> bool {
-        self.closed.model.is_open()
-    }
-
-    /// Opens or closes the Closed panel, as the bin does.
+    /// Opens or closes the Closed panel, as the Closed row does. Opening puts
+    /// the keys in its search.
     pub(super) fn toggle_closed_panel(&mut self) {
         self.closed.model.toggle();
-        tracing::debug!(open = self.closed.model.is_open(), "closed panel");
+        let open = self.closed.model.is_open();
+        tracing::debug!(open, "closed panel");
         self.render(ROWS_DURATION);
+        if open {
+            self.closed.search.focus();
+        }
     }
 
     /// Shows the closed tabs, ⇧⌘Y: the Closed panel when the sidebar shows, or
@@ -374,14 +374,25 @@ impl State {
             self.closed.model.close();
         }
         let entries = if self.closed.model.is_open() {
-            self.browser.closed_entries()
+            self.closed.model.filter(self.browser.closed_entries())
         } else {
             Vec::new()
         };
-        self.closed.sync(self.mtm, entries);
+        let total = self.browser.closed_tab_count();
+        let row = !self.on_top() && self.sidebar.is_visible();
+        self.closed.sync(self.mtm, entries, total, row);
     }
 
-    /// Frames the panel over the tab list, at `frame` in sidebar coordinates.
+    /// How tall the open list is, given `room`, the tab list's height. Nothing
+    /// while it is folded away.
+    pub(super) fn closed_list_height(&self, width: f64, room: f64) -> f64 {
+        if !self.closed.model.is_open() {
+            return 0.0;
+        }
+        closed_height(&self.closed.entries, width, room)
+    }
+
+    /// Frames the list above the Closed row, at `frame` in sidebar coordinates.
     pub(super) fn apply_closed_frames(&self, frame: Rect) {
         self.closed.apply_frames(frame);
     }
@@ -389,7 +400,6 @@ impl State {
     /// A pointer event on the panel.
     pub(super) fn closed_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
         match self.closed.pointer(kind, x, y) {
-            Some(ClosedHit::Back) => self.toggle_closed_panel(),
             Some(ClosedHit::Row(tab) | ClosedHit::Reopen(tab)) => {
                 self.reopen_picked(tab);
                 self.render(ROWS_DURATION);

@@ -20,6 +20,7 @@ mod agents;
 mod appearance;
 mod archive;
 mod blocking;
+mod closed;
 mod links;
 mod panels;
 mod replay;
@@ -38,6 +39,7 @@ pub use appearance::{
 };
 pub use archive::AutoArchive;
 pub use blocking::BlockingSettings;
+pub use closed::KeepClosed;
 pub use links::{LinkSettings, OtherAppLinks};
 pub use panels::{
     DEFAULT_WIDTH as PANEL_DEFAULT_WIDTH, FLAG as PANELS_FLAG, MAX_PANELS,
@@ -143,6 +145,8 @@ pub struct TabSettings {
     /// Human tabs in the Tabs section unused this long are archived: closed into
     /// the closed tabs list. Pinned, Essentials and agent tabs never are.
     pub auto_archive: AutoArchive,
+    /// How long closed tabs stay in the Closed list. Quitting always clears it.
+    pub keep_closed: KeepClosed,
     /// Leaving a tab whose video plays with sound floats the video in picture in
     /// picture, as Arc and Zen do. A page's own picture in picture button works
     /// either way.
@@ -155,6 +159,7 @@ impl Default for TabSettings {
             unload_idle: true,
             unload_after_minutes: 10,
             auto_archive: AutoArchive::Off,
+            keep_closed: KeepClosed::UntilQuit,
             auto_picture_in_picture: true,
         }
     }

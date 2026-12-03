@@ -5,6 +5,7 @@
 //! with Pause and Stop at their right, over a hairline.
 
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 use std::time::SystemTime;
 
@@ -18,12 +19,14 @@ use super::super::rows::STATUS_DOT;
 use super::body::{Column, fill_body, rect};
 use super::chip::{Chip, ChipLook};
 use super::list::fill_list;
+use super::rules::Rules;
 use super::{AgentsAction, AgentsView};
+use crate::mac::controller::cover::AGENTS_TITLE;
 use crate::mac::settings::{ButtonLook, ButtonViews, Flipped, Stage, StageEvent, StageKey};
 use crate::mac::style::{breathe, color, label, set_text, text_width};
 use crate::mac::views::{Fill, Surface};
 use crate::mac::{CoverHost, CoverMode};
-use crate::model::agent_center::{AgentHeader, Dot, HaltButton, body_rows, list_rows};
+use crate::model::agent_center::{AgentHeader, Dot, HaltButton, Pick, body_rows, list_rows};
 use crate::model::agent_mark::mark_for;
 use crate::model::settings_page::NAV;
 use crate::tokens::agents_page::{BODY_MAX, BUTTON, MARK};
@@ -64,6 +67,10 @@ pub(super) struct Page {
     document: Retained<Flipped>,
     empty: Retained<NSTextField>,
     empty_line: Retained<NSTextField>,
+    /// The site rules, in place of an agent's column while picked.
+    rules: Rc<Rules>,
+    /// The site rules show.
+    on_rules: Cell<bool>,
     /// What each row target does, from [`FIRST_ROW`].
     pub(super) presses: RefCell<Vec<AgentsAction>>,
     header: RefCell<Option<AgentHeader>>,
@@ -75,9 +82,12 @@ impl Page {
     pub(super) fn new(
         mtm: MainThreadMarker,
         host: CoverHost,
+        profile: &Path,
         on_action: Rc<dyn Fn(AgentsAction)>,
     ) -> Rc<Self> {
         let stage = Stage::new(mtm, Fill::Page);
+        let rules = Rules::new(mtm, profile, &stage);
+        stage.scroll_with(rules.scroll());
         let ui = |s: &str, style, tint| label(mtm, s, style, Face::Ui, tint);
         let chip = |words: &str, look| Chip::new(mtm, &stage, words, look, false);
         let this = Rc::new(Self {
@@ -112,6 +122,8 @@ impl Page {
                 text::BODY,
                 Color::Ink2,
             ),
+            rules,
+            on_rules: Cell::new(false),
             presses: RefCell::new(Vec::new()),
             header: RefCell::new(None),
             confirming: Cell::new(false),
@@ -160,7 +172,7 @@ impl Page {
     pub(super) fn show(&self, view: &AgentsView<'_>) {
         if !self
             .host
-            .show_titled(&self.stage, CoverMode::Page, ("Agents", "person.2"))
+            .show_titled(&self.stage, CoverMode::Page, AGENTS_TITLE)
         {
             tracing::warn!("no window to show the agents page in");
         }
@@ -226,6 +238,12 @@ impl Page {
         self.stage.drop_targets(FIRST_ROW);
         self.presses.borrow_mut().clear();
         let rows = list_rows(view.center);
+        let on_rules = view.center.pick() == Some(&Pick::Rules);
+        // Read the rules again each time they are picked, not on every redraw.
+        if on_rules && !self.on_rules.get() {
+            self.rules.refresh();
+        }
+        self.on_rules.set(on_rules);
         let (_, width) = self.columns();
         let body = body_rows(view.center, view.rules, SystemTime::now());
         let list_height = fill_list(&Column::new(self, &self.list, NAV), &rows);
@@ -245,7 +263,8 @@ impl Page {
         if let Some(head) = &header {
             self.show_head(head);
         }
-        let empty = rows.is_empty();
+        let empty =
+            !on_rules && view.center.agents().is_empty() && view.center.earlier().is_empty();
         self.empty.setHidden(!empty);
         self.empty_line.setHidden(!empty);
         *self.header.borrow_mut() = header;
@@ -353,6 +372,9 @@ impl Page {
         ] {
             v.setHidden(!shown);
         }
+        let rules = (self.on_rules.get() && !shown)
+            .then(|| rect(x, top, w + space::S16, (size.height - top).max(0.0)));
+        self.rules.place(rules, w);
         let Some(head) = head else {
             self.mark.hide();
             for chip in [&self.halt, &self.stop, &self.confirm, &self.cancel] {
@@ -443,7 +465,7 @@ impl Page {
 }
 
 /// A clear scroll view whose scroller shows only while scrolling.
-fn scroll_view(mtm: MainThreadMarker) -> Retained<NSScrollView> {
+pub(super) fn scroll_view(mtm: MainThreadMarker) -> Retained<NSScrollView> {
     let scroll =
         NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(0.0, 0.0, 400.0, 400.0));
     scroll.setDrawsBackground(false);

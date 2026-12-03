@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSButton, NSPopUpButton, NSView};
-use tandem_settings::{AutoArchive, Choice, OtherAppLinks};
+use tandem_settings::{AutoArchive, Choice, KeepClosed, OtherAppLinks};
 
 use super::rows::{ROW_STEP, checkbox, hint, menu, select, set_checked};
 use super::{Cx, Flipped, Section};
@@ -20,6 +20,9 @@ const UNLOAD_HINT: &str = "Tabs off screen give their memory back and load again
 /// Under the archive menu.
 const ARCHIVE_HINT: &str = "Closes tabs you have not opened in a while. Pinned tabs, \
      Essentials and agent tabs stay. Reopen closed tab brings them back.";
+/// Under the keep closed menu.
+const KEEP_HINT: &str = "Closed tabs wait under Closed at the bottom of your tabs, \
+     where you can search them and bring one back. Quitting clears them.";
 /// Under the links menu.
 const LINKS_HINT: &str = "A link from Slack, Mail or another app opens on its own in a small \
      window. Close it when you are done, or open it in a space to keep it.";
@@ -70,6 +73,7 @@ pub(super) struct TabsSection {
     unload: Retained<NSButton>,
     after: Retained<NSPopUpButton>,
     archive: Retained<NSPopUpButton>,
+    keep: Retained<NSPopUpButton>,
     pip: Retained<NSButton>,
     links: Retained<NSPopUpButton>,
 }
@@ -98,6 +102,12 @@ impl TabsSection {
         y += ROW_STEP;
         y += hint(cx, &view, ARCHIVE_HINT, y) + space::S16;
         let prefs = Rc::clone(&cx.prefs);
+        let keep = menu::<KeepClosed>(cx, &view, "Keep closed tabs", y, move |v| {
+            prefs.update(|s| s.tabs.keep_closed = v);
+        });
+        y += ROW_STEP;
+        y += hint(cx, &view, KEEP_HINT, y) + space::S16;
+        let prefs = Rc::clone(&cx.prefs);
         let pip = checkbox(
             cx,
             &view,
@@ -123,6 +133,7 @@ impl TabsSection {
             unload,
             after,
             archive,
+            keep,
             pip,
             links,
         });
@@ -142,6 +153,7 @@ impl Section for TabsSection {
         select(&self.after, UnloadAfter::nearest(tabs.unload_after_minutes));
         self.after.setEnabled(tabs.unload_idle);
         select(&self.archive, tabs.auto_archive);
+        select(&self.keep, tabs.keep_closed);
         set_checked(&self.pip, tabs.auto_picture_in_picture);
         select(&self.links, self.cx.prefs.get().links.from_other_apps);
     }
