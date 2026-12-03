@@ -20,8 +20,9 @@ use tandem_settings::{Choice, index_of};
 use super::{Cx, Flipped};
 use crate::mac::style::{center_text, color, ns_rect, symbol_view};
 use crate::mac::views::{Fill, Outline, Surface};
+use crate::model::browser::EssentialsShape;
 use crate::model::layout::Rect;
-use crate::model::settings_preview::{MiniWindow, NAME_GAP, tiles};
+use crate::model::settings_preview::{MiniWindow, NAME_GAP, grid_cells, tiles};
 use crate::model::sidebar::SidebarSide;
 use crate::tokens::{Color, HAIRLINE, Weight, radius, space, text};
 
@@ -47,6 +48,8 @@ pub(super) struct Look {
     pub(super) halves: bool,
     /// The agent's page wears its outline, as a working agent's does.
     pub(super) ring: bool,
+    /// Draws an Essentials grid of this shape instead of a window.
+    pub(super) grid: Option<EssentialsShape>,
 }
 
 impl Look {
@@ -58,6 +61,7 @@ impl Look {
         needs_you: false,
         halves: false,
         ring: false,
+        grid: None,
     };
 }
 
@@ -259,13 +263,27 @@ fn draw(parent: &Surface, x: f64, width: f64, height: f64, look: Look) {
     ));
     force(&canvas, look.dark);
     parent.addSubview(&canvas);
-    let m = MiniWindow::new(width, height, look.side);
     let add = |fill: Fill, r: Rect, corner: f64| {
         let s = Surface::new(mtm, fill, corner);
         s.setFrame(ns_rect(r));
         canvas.addSubview(&s);
         s
     };
+    if let Some(shape) = look.grid {
+        let cells = grid_cells(shape.columns(), shape.rows(), width, height);
+        for cell in cells {
+            add(
+                Fill::Tile {
+                    selected: false,
+                    hovered: false,
+                },
+                cell,
+                (cell.width * 0.2).round(),
+            );
+        }
+        return;
+    }
+    let m = MiniWindow::new(width, height, look.side);
     for light in m.lights {
         add(Fill::Separator, light, light.width / 2.0);
     }
