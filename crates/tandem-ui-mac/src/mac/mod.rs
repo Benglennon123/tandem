@@ -160,6 +160,17 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_tab_url(tab, url));
     }
 
+    /// True when a link the human clicked in `tab`, to `url`, should open in a new
+    /// tab because the tab is a start point. See [`Tab::opens_link_in_new_tab`].
+    ///
+    /// [`Tab::opens_link_in_new_tab`]: crate::model::Tab::opens_link_in_new_tab
+    #[must_use]
+    pub fn opens_link_in_new_tab(&self, tab: TabId, url: &str) -> bool {
+        self.controller
+            .with_state(|s| s.opens_link_in_new_tab(tab, url))
+            .unwrap_or(false)
+    }
+
     /// Sets a tab's favicon from PNG bytes, as its page reports it.
     pub fn set_tab_favicon(&self, tab: TabId, png: Vec<u8>) {
         self.controller.with_state(|s| s.set_tab_favicon(tab, png));
@@ -480,14 +491,6 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_appearance(appearance));
     }
 
-    /// Adds pages, as URL and title, to the end of the Essentials without showing
-    /// them. Stops when the grid is full. Returns how many were added.
-    pub fn add_essential_pages(&self, pages: &[(String, String)]) -> usize {
-        self.controller
-            .with_state(|s| s.add_essential_pages(pages))
-            .unwrap_or(0)
-    }
-
     /// Adds an import's Pinned folders and Essentials to this window without showing
     /// them. Returns what was added.
     pub fn apply_import(
@@ -496,21 +499,6 @@ impl BrowserChrome {
     ) -> crate::model::browser::ImportedCounts {
         self.controller
             .with_state(|s| s.apply_import(setup))
-            .unwrap_or_default()
-    }
-
-    /// The URLs of this window's Essentials, in order.
-    #[must_use]
-    pub fn essential_urls(&self) -> Vec<String> {
-        self.controller
-            .with_state(|s| {
-                let browser = s.browser();
-                browser
-                    .essentials()
-                    .iter()
-                    .filter_map(|id| browser.tab(*id).map(|t| t.url.clone()))
-                    .collect()
-            })
             .unwrap_or_default()
     }
 

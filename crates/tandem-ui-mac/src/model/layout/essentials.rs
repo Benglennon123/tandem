@@ -1,10 +1,11 @@
-//! Geometry of the Essentials grid: square tiles in rows of as many as fit.
+//! Geometry of the Essentials grid: square tiles in a full 4 by 2 or 3 by 3
+//! grid. Tiles stretch to fill the sidebar's width, and every slot of the shape
+//! is drawn, empty or not, so the grid is always complete.
 
 use super::{Rect, SIDEBAR_PAD};
+use crate::model::browser::EssentialsShape;
 use crate::tokens::space;
 
-/// Narrowest tile, `essential-min` in the brand guide. Tiles grow to fill the row.
-pub const ESSENTIAL_MIN: f64 = 44.0;
 /// Size of the favicon in a tile, `essential-icon` in the brand guide.
 pub const ESSENTIAL_ICON: f64 = 20.0;
 /// Gap between tiles, across and down.
@@ -19,42 +20,36 @@ pub struct EssentialsGrid {
     pub columns: usize,
     /// Each tile's frame, in grid order.
     pub tiles: Vec<Rect>,
+    /// Every slot of the full grid, tiles first, then the empty ones.
+    pub slots: Vec<Rect>,
     /// The rectangle the tiles fill.
     pub area: Rect,
 }
 
-/// Tiles that fit across a sidebar `width` points wide. Always at least one.
-#[must_use]
-pub fn columns(width: f64) -> usize {
-    let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
-    let fit = ((inner + ESSENTIAL_GAP) / (ESSENTIAL_MIN + ESSENTIAL_GAP)).floor();
-    // Bounded: a sidebar is a few hundred points wide.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let fit = fit.max(1.0) as usize;
-    fit
-}
-
 impl EssentialsGrid {
-    /// Lays out `count` tiles for a sidebar `width` points wide, from `top` down.
+    /// Lays out `count` tiles in the full `shape` for a sidebar `width` points
+    /// wide, from `top` down. Tiles past the shape's capacity get no slot.
     #[must_use]
-    pub fn new(count: usize, width: f64, top: f64) -> Self {
+    pub fn new(count: usize, shape: EssentialsShape, width: f64, top: f64) -> Self {
         let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
-        let columns = columns(width);
+        let columns = shape.columns();
         #[allow(clippy::cast_precision_loss)]
         let cols = columns as f64;
         let tile = ((inner - (cols - 1.0) * ESSENTIAL_GAP) / cols).floor();
         let pitch = tile + ESSENTIAL_GAP;
-        let tiles: Vec<Rect> = (0..count)
+        let slots: Vec<Rect> = (0..shape.capacity())
             .map(|i| {
                 #[allow(clippy::cast_precision_loss)]
                 let (col, row) = ((i % columns) as f64, (i / columns) as f64);
                 Rect::new(SIDEBAR_PAD + col * pitch, top + row * pitch, tile, tile)
             })
             .collect();
-        let bottom = tiles.last().map_or(top, Rect::max_y);
+        let tiles = slots[..count.min(slots.len())].to_vec();
+        let bottom = slots.last().map_or(top, Rect::max_y);
         Self {
             columns,
             tiles,
+            slots,
             area: Rect::new(SIDEBAR_PAD, top, inner, bottom - top),
         }
     }
@@ -127,26 +122,46 @@ mod tests {
     use crate::model::sidebar::{DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH};
 
     #[test]
-    fn four_square_tiles_fit_the_default_width() {
-        assert_eq!(columns(DEFAULT_WIDTH), 4);
-        assert!(columns(MIN_WIDTH) >= 3);
-        assert!(columns(MAX_WIDTH) > 4);
-        let g = EssentialsGrid::new(6, DEFAULT_WIDTH, 100.0);
+    fn the_grid_always_fills_its_shape() {
+        let g = EssentialsGrid::new(6, EssentialsShape::FourByTwo, DEFAULT_WIDTH, 100.0);
+        assert_eq!(g.columns, 4);
         assert_eq!(g.tiles.len(), 6);
+        assert_eq!(g.slots.len(), 8);
         let t = g.tiles[0];
         assert!((t.width - t.height).abs() < 1e-9, "square");
-        assert!(t.width >= ESSENTIAL_MIN);
-        assert!(g.tiles[3].max_x() <= DEFAULT_WIDTH - SIDEBAR_PAD + 1e-9);
+        assert!(g.slots[3].max_x() <= DEFAULT_WIDTH - SIDEBAR_PAD + 1e-9);
+        assert!(
+            (DEFAULT_WIDTH - SIDEBAR_PAD - g.slots[3].max_x()) < 4.0,
+            "fills the width"
+        );
         assert!(
             (g.tiles[4].y - (t.max_y() + ESSENTIAL_GAP)).abs() < 1e-9,
             "wraps"
         );
-        assert!((g.area.max_y() - g.tiles[5].max_y()).abs() < 1e-9);
+        assert!(
+            (g.area.max_y() - g.slots[7].max_y()).abs() < 1e-9,
+            "two full rows"
+        );
+
+        let g = EssentialsGrid::new(1, EssentialsShape::ThreeByThree, DEFAULT_WIDTH, 0.0);
+        assert_eq!(g.slots.len(), 9);
+        assert!(
+            (g.area.max_y() - g.slots[8].max_y()).abs() < 1e-9,
+            "three full rows"
+        );
+        assert!(g.tiles[0].width > 60.0, "three across are bigger");
+        for width in [MIN_WIDTH, MAX_WIDTH] {
+            let g = EssentialsGrid::new(9, EssentialsShape::ThreeByThree, width, 0.0);
+            assert!(g.slots[2].max_x() <= width - SIDEBAR_PAD + 1e-9);
+            let g = EssentialsGrid::new(9, EssentialsShape::FourByTwo, width, 0.0);
+            assert_eq!(g.tiles.len(), 8, "no tile past the shape");
+            assert!(g.tiles[0].width > ESSENTIAL_ICON);
+        }
     }
 
     #[test]
     fn drop_slots_follow_the_pointer() {
-        let g = EssentialsGrid::new(6, DEFAULT_WIDTH, 0.0);
+        let g = EssentialsGrid::new(6, EssentialsShape::FourByTwo, DEFAULT_WIDTH, 0.0);
         let t = &g.tiles;
         assert_eq!(g.insert_index(t[0].x, t[0].center().1), 0);
         assert_eq!(g.insert_index(t[0].max_x(), t[0].center().1), 1);

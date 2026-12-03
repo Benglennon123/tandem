@@ -20,8 +20,7 @@ pub use self::chrome::{ChromeLayout, RIGHT_LIGHTS_TOP, chrome_layout};
 pub use self::corners::{CORNER_BAND, CornerRing, corner_ring};
 pub use self::dock::{Dock, Docked, PanelSide, dock};
 pub use self::essentials::{
-    ESSENTIAL_GAP, ESSENTIAL_ICON, ESSENTIAL_MIN, EssentialsGrid, TILE_MARKER,
-    columns as essential_columns, tile_marker,
+    ESSENTIAL_GAP, ESSENTIAL_ICON, EssentialsGrid, TILE_MARKER, tile_marker,
 };
 pub use self::hold::{HOLD_SECS, Hold, HoldTarget};
 pub use self::listed::FOLDER_INDENT;

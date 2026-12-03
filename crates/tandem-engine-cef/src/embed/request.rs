@@ -20,25 +20,64 @@ const _: () = {
     assert!(Ts::TS_INTEGRITY_FAILURE as i32 == 5);
 };
 
+/// The request's transition type, source and qualifiers, as plain bits. The `cef`
+/// crate types it as an enum, which cannot hold a source with qualifiers.
+fn transition_of(request: &Request) -> u32 {
+    let raw = request.get_raw();
+    // SAFETY: `raw` is the live request CEF handed this callback. The getter
+    // returns a C enum, which is a `u32` on every platform CEF runs on, so reading
+    // it as one keeps qualifier bits a Rust enum could not hold.
+    unsafe {
+        let Some(get) = (*raw).get_transition_type else {
+            return u32::MAX;
+        };
+        let get: unsafe extern "C" fn(*mut sys::_cef_request_t) -> u32 = std::mem::transmute(get);
+        get(raw)
+    }
+}
+
+/// Asks the app whether `url` leaves the page's start page. False until the app
+/// made the page a start point.
+fn leaves_start_page(slot: &StartPageSlot, url: &str) -> bool {
+    let leaves = slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    leaves.is_some_and(|leaves| leaves(url))
+}
+
 wrap_request_handler! {
     pub(super) struct EmbedRequestHandler {
         events: PageEvents,
         private: bool,
+        start_page: StartPageSlot,
     }
 
     impl RequestHandler {
         fn on_before_browse(
             &self,
             browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             request: Option<&mut Request>,
             user_gesture: ::std::os::raw::c_int,
-            _is_redirect: ::std::os::raw::c_int,
+            is_redirect: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
             let (Some(browser), Some(request)) = (browser, request) else {
                 return 0;
             };
             let url = CefString::from(&request.url()).to_string();
+            let main_frame = frame.is_some_and(|f| f.is_main() != 0);
+            let click = crate::start_page::is_link_click(
+                transition_of(request),
+                user_gesture != 0,
+                is_redirect != 0,
+                main_frame,
+            );
+            if click && leaves_start_page(&self.start_page, &url) {
+                tracing::debug!("link left a start page, opening it in a new tab");
+                (self.events)(PageEvent::OpenTab(url));
+                return 1;
+            }
             let Some(scheme) = external_scheme(&url) else {
                 return 0;
             };

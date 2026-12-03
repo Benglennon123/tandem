@@ -52,6 +52,8 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 ## Shortcuts
 
+16d. **Start points.** Pin `https://en.wikipedia.org/wiki/Main_Page` and add `https://news.ycombinator.com` to Essentials. Click a link to an article in each. Correct: the article opens as a new tab in your tabs and is shown, and the pinned tab and the tile stay on their page with no return arrow. Click a link back to the Main Page from the pinned tab: it loads in place. Search from the Wikipedia search box: the result loads in the pinned tab, and the return arrow shows. Cmd+click a link: it still opens in the background. In an ordinary tab, links load in place as before.
+
 16c. **Custom shortcuts.** Open Settings > Shortcuts. Correct: every action is listed under File, Edit, View, Developer, Tab, Spaces and History, with its key. Click the key of Duplicate tab and press Cmd+D. Correct: a line asks "⌘D is used by Pin or unpin tab. Use it here instead?" Choose Replace: Duplicate tab shows ⌘D with Reset beside it, and Pin or unpin tab shows None. Open the Tab menu: Duplicate Tab shows ⌘D, and Pin or Unpin Tab is there with no key. Press Cmd+D on a page: the tab duplicates. Click a key again and press Cmd+Space: a line in red says macOS uses it for Spotlight, and it keeps listening. Press Escape: nothing changes and settings stay open. Quit and relaunch: the change is kept. Press Reset all: every key is back and the menu shows them.
 
 ## Blocking

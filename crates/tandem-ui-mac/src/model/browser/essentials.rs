@@ -1,6 +1,7 @@
 //! Essentials: the window's grid of tiles above every space.
 //!
-//! Essentials are the same in every space of a window. They behave like pinned
+//! The grid comes in two shapes, 4 by 2 or 3 by 3, and holds no more than one
+//! full grid. Essentials are the same in every space of a window. They behave like pinned
 //! tabs: each remembers its page, closing one unloads it, and the return marker
 //! shows when it has wandered off. Any space may show one: it becomes that
 //! space's active tab without leaving the grid. Agent tabs never become
@@ -8,13 +9,52 @@
 
 use tandem_core::TabId;
 
-use super::{Browser, Section};
+use super::{Browser, EssentialsShape, Section};
 use crate::UiMacError;
 
-/// Most tiles the grid holds.
-pub const MAX_ESSENTIALS: usize = 12;
+/// Most tiles any grid shape holds: 3 by 3.
+pub const MAX_ESSENTIALS: usize = 9;
 
 impl Browser {
+    /// The grid's shape.
+    #[must_use]
+    pub fn essentials_shape(&self) -> EssentialsShape {
+        self.essentials_shape
+    }
+
+    /// Most Essentials the grid's shape holds.
+    #[must_use]
+    pub fn essentials_capacity(&self) -> usize {
+        self.essentials_shape.capacity()
+    }
+
+    /// True when the grid has no empty slot left.
+    #[must_use]
+    pub fn essentials_full(&self) -> bool {
+        self.essentials.len() >= self.essentials_capacity()
+    }
+
+    /// Changes the grid's shape. Tiles that no longer fit leave the grid, last
+    /// first, for the top of the active space's pinned tabs, so none is lost.
+    /// Returns the tabs that left.
+    pub fn set_essentials_shape(&mut self, shape: EssentialsShape) -> Vec<TabId> {
+        self.essentials_shape = shape;
+        let mut left = Vec::new();
+        while self.essentials.len() > shape.capacity() {
+            let Some(&tab) = self.essentials.last() else {
+                break;
+            };
+            if self.move_to(tab, Section::Pinned, 0).is_err() {
+                break;
+            }
+            left.push(tab);
+        }
+        if !left.is_empty() {
+            tracing::debug!(count = left.len(), "essentials left a smaller grid");
+        }
+        left
+    }
+
     /// The window's Essentials, in grid order.
     #[must_use]
     pub fn essentials(&self) -> &[TabId] {
@@ -33,7 +73,7 @@ impl Browser {
     pub fn can_add_essential(&self, tab: TabId) -> bool {
         self.tab(tab).is_some_and(|t| t.agent.is_none())
             && !self.is_essential(tab)
-            && self.essentials.len() < MAX_ESSENTIALS
+            && !self.essentials_full()
     }
 
     /// Moves a tab into the Essentials at `index`, clamped to the grid, or
@@ -50,7 +90,7 @@ impl Browser {
             self.essentials.insert(at, tab);
             return Ok(from != at);
         }
-        if self.essentials.len() >= MAX_ESSENTIALS {
+        if self.essentials_full() {
             return Ok(false);
         }
         let home = self
@@ -87,7 +127,7 @@ impl Browser {
         url: impl Into<String>,
         title: impl Into<String>,
     ) -> Option<TabId> {
-        if self.essentials.len() >= MAX_ESSENTIALS {
+        if self.essentials_full() {
             return None;
         }
         let tab = super::Tab::new(url, title);
@@ -164,16 +204,45 @@ mod tests {
         b.move_to(agent, Section::Essentials, 0).unwrap();
         assert!(b.essentials().is_empty());
         assert!(!b.can_add_essential(agent));
-        let tabs: Vec<TabId> = (0..=MAX_ESSENTIALS)
+        let cap = b.essentials_capacity();
+        assert_eq!(cap, 8, "4 by 2 by default");
+        let tabs: Vec<TabId> = (0..=cap)
             .map(|i| b.open_tab(format!("https://e{i}.test/"), ""))
             .collect();
-        for t in &tabs[..MAX_ESSENTIALS] {
+        for t in &tabs[..cap] {
             assert_eq!(b.add_essential(*t, usize::MAX), Ok(true));
         }
-        let last = tabs[MAX_ESSENTIALS];
+        assert!(b.essentials_full());
+        let last = tabs[cap];
         assert!(!b.can_add_essential(last));
         assert_eq!(b.add_essential(last, 0), Ok(false));
         assert_eq!(b.position(last), Some((Section::Tabs, 0)));
+    }
+
+    #[test]
+    fn a_smaller_shape_sends_the_extra_tiles_to_pinned() {
+        let (mut b, ids) = browser_with(MAX_ESSENTIALS);
+        assert!(
+            b.set_essentials_shape(EssentialsShape::ThreeByThree)
+                .is_empty()
+        );
+        for t in &ids {
+            assert_eq!(b.add_essential(*t, usize::MAX), Ok(true));
+        }
+        assert!(b.essentials_full());
+        let left = b.set_essentials_shape(EssentialsShape::FourByTwo);
+        assert_eq!(left, vec![ids[8]]);
+        assert_eq!(b.essentials(), &ids[..8]);
+        assert_eq!(b.active_space().pinned(), &[ids[8]]);
+        assert!(
+            b.tab(ids[8]).unwrap().pinned_url.is_some(),
+            "keeps its page"
+        );
+        assert!(
+            b.set_essentials_shape(EssentialsShape::ThreeByThree)
+                .is_empty()
+        );
+        assert!(!b.essentials_full(), "room for one more");
     }
 
     #[test]

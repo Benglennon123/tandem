@@ -309,7 +309,7 @@ Each run follows the same schedule in every browser:
 
 1. Starts the browser on a fresh, empty profile in a temp dir, with no history, extensions or sync, in a 1280 by 820 point window. tandem gets `TANDEM_BENCH_WINDOW`, since on a fresh profile it fills the screen. Chromium browsers get `--window-size` and `--disable-backgrounding-occluded-windows` ([below](#fairness)), Firefox and Zen a `xulstore.json`. tandem gets its own profile, CEF cache and socket, and never touches the human's tandem. Browsers start through Launch Services without activating, as `open -g` does. tandem also gets `TANDEM_LAUNCH_BACKGROUND=1` and `TANDEM_TELEMETRY=off`.
 2. Opens tabs one at a time, each in front for 5 seconds, as a person opens them. At 10, 30 and 60 tabs it holds for 60 seconds, then measures. tandem paces its own launch tabs with `TANDEM_LAUNCH_TAB_GAP_MS`, a list of waits. A Chromium browser gets each tab through the DevTools HTTP endpoints (`PUT /json/new`, then `/json/activate`), which attach no debugger to the page. Firefox and Zen get each tab through WebDriver BiDi on `--remote-debugging-port`, with `remote.prefs.recommended` off so they keep the prefs they ship with. Each tab is made in the background, then brought to the front without waiting for the answer: they answer that only once their window has focus, which a window opened in the background never gets. Firefox's terms of use modal is skipped with `termsofuse.bypassNotification`, as a person accepts it once. While it is open, no other tab can come to the front.
-3. Leaves the browser alone and measures at 15 and 45 minutes. Each browser keeps its default settings, so what it does with tabs nobody looks at, such as tandem unloading tabs off screen for 30 minutes or a browser discarding tabs, counts. Neither point sits on tandem's own 30 minute rule.
+3. Leaves the browser alone and measures at 15 and 45 minutes. Each browser keeps its default settings, so what it does with tabs nobody looks at, such as tandem unloading tabs off screen for 10 minutes or a browser discarding tabs, counts. Both points fall after tandem's 10 minute rule, so by then tandem holds only its front tab and tabs playing sound. Runs kept from before December 3 2026 used the 30 minute rule.
 4. Samples the whole process tree every 5 seconds. A measurement is the median of the last three samples up to its mark.
 5. Quits the browser and waits for its helpers to exit, then rests 10 seconds.
 
@@ -334,7 +334,7 @@ Supported: tandem, Chrome, Brave, Edge, Vivaldi, Chromium, Firefox and Zen, or a
 The benchmark must not favour tandem. Every choice applies to all browsers alike, and anything that still differs is said next to the numbers.
 
 - Every browser is launched in the background, so it can run beside the human's work. A person browses with the browser in front, though, and tandem frees its caches once it has been in the background for a minute or two ([below](#freeing-caches-in-the-background)). So the benchmark sets `TANDEM_BENCH_FRONT_SECS` and tandem acts as in front until the idle phase starts. No other browser does anything like it when inactive.
-- The idle points, 15 and 45 minutes, sit either side of tandem's 30 minute unload, not on it.
+- The idle points, 15 and 45 minutes, both fall after tandem's 10 minute unload. Kept runs from before December 3 2026 had a 30 minute unload, between the two points.
 - Fixture pages report their viewport to the fixture server. Each browser's own toolbars and sidebar take part of the same window, so pages get different areas, and a smaller page paints less. The table lists each viewport and warns when they differ by more than 5%. The website says so too.
 - 46 of the 60 tabs are the six kinds of page tandem's memory work was tuned on in the quick loop. The mail, docs, chat and video pages were added later and never tuned on. Confirm a claim on live sites before making it.
 - The ads in the fixtures are local, so Brave's ad blocking has nothing to block. Its real advantage does not show here, and the website says so when Brave is in the results.
@@ -502,7 +502,7 @@ Measured with `just mem-quick` on the six fixture pages, November 2026, CEF 156 
 
 | Change | Total | What moved | Verdict |
 | --- | --- | --- | --- |
-| Free caches once tandem has been in the background for two minute checks | -124 MB (-10%), 150 s settle | Browser 224 to 135 MB, GPU 544 to 519 MB | On. See below. |
+| Free caches once tandem has been in the background for two minute checks, then every five | -124 MB (-10%), 150 s settle | Browser 224 to 135 MB, GPU 544 to 519 MB | On. See below. |
 | `--disable-features=SkiaGraphite` | -99 MB, peak -420 MB | GPU 568 to 275 MB, but every renderer grew 20 to 90 MB | Off. Memory moves into renderers, likely as raster on the CPU instead of the GPU. Chrome ships Graphite for speed. |
 | `--js-flags=--max-semi-space-size=4` | -157 MB | All in the app page's renderer, 285 to 120 MB, and only while that tab is hidden | Off. A node run of an allocation heavy loop took 880 to 1340 ms instead of 450 to 530 ms. 8 and 16 MB fall in between. |
 | `--js-flags=--optimize-for-size` | -136 MB | The app page's renderer | Off. It trades V8 speed for size everywhere. |
@@ -586,11 +586,11 @@ Each with `just mem-quick`, against a baseline in the same batch.
 - A crashed page, or one the hung page sheet ends, takes every tab of its site with it.
 - Tabs of a site share one main thread. A busy hidden tab, or an agent's tab on the same site, can delay input in the tab the human is using.
 
-Freeing more of hidden tabs needs them unloaded: their renderers hold their own DOM, script heap and layout. Unloading sooner than 30 minutes would beat Chrome, which keeps every tab until memory runs low, but today an unload loses scroll position, form fields and back history. That is a product decision.
+Freeing more of hidden tabs needs them unloaded: their renderers hold their own DOM, script heap and layout. Since December 2026 human tabs unload after 10 minutes off screen, not 30. A renderer for a mail, video or chat tab holds 150 to 290 MB, so each unload frees about that. The cost is that an unload loses scroll position, form fields and back history, and the tab loads again when the human opens it.
 
 #### Freeing caches in the background
 
-Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends once per time away. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
+Once the app has been inactive at two of the minute checks in a row, so one to two minutes away, the shell sends one moderate memory pressure notification through any page's DevTools (`tandem_engine_cef::pressure`, `chrome::relief`). Chromium sends it on to every process. It is what macOS does when memory runs low, done while nobody is looking. It sends again every five checks while the app stays away, since pages that keep running, such as mail and chat, fill their caches again. When the human comes back, pages decode the images they show again, which may cost a moment on the first paint of an image heavy tab.
 
 Measured against the build before it, with a 150 s settle so the notification falls inside the run: 1137 MB against 1261 MB, ranges 1117 to 1158 MB and 1255 to 1271 MB.
 
@@ -601,7 +601,7 @@ Not yet done:
 
 ### Idle tabs
 
-- Background tabs held a renderer forever. Human tabs now unload after 30 minutes off screen. See [architecture](architecture.md#idle-tabs).
+- Background tabs held a renderer forever. Human tabs now unload after 10 minutes off screen. See [architecture](architecture.md#idle-tabs).
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 
 ### Agent responsiveness

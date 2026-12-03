@@ -134,19 +134,6 @@ impl SitePermissions {
         self.save(snapshot)
     }
 
-    /// Forgets every decision for `origin` and saves the file.
-    ///
-    /// # Errors
-    /// Same as [`SitePermissions::set`].
-    pub fn clear(&self, origin: &str) -> Result<(), SessionError> {
-        let snapshot = {
-            let mut sites = self.lock();
-            sites.remove(origin);
-            sites.clone()
-        };
-        self.save(snapshot)
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, Sites> {
         self.sites.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -223,10 +210,6 @@ mod tests {
             None
         );
         assert_eq!(store.for_origin(site).len(), 2);
-
-        store.clear(site).unwrap();
-        let store = SitePermissions::open(dir.path()).unwrap();
-        assert!(store.for_origin(site).is_empty());
     }
 
     #[test]

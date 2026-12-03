@@ -98,15 +98,6 @@ pub fn rows_that_fit(height: f64) -> usize {
     rows.min(trail::MAX_ROWS)
 }
 
-/// The height `rows` rows take.
-#[must_use]
-pub fn card_height(rows: usize) -> f64 {
-    // A handful of rows, so the cast is exact.
-    #[allow(clippy::cast_precision_loss)]
-    let rows = rows as f64;
-    rows * trail::ROW
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,7 +140,7 @@ mod tests {
     #[test]
     fn rows_fit_the_room_and_the_cap() {
         assert_eq!(rows_that_fit(0.0), 0);
-        assert_eq!(rows_that_fit(card_height(3)), 3);
+        assert_eq!(rows_that_fit(3.0 * trail::ROW), 3);
         assert_eq!(rows_that_fit(10_000.0), trail::MAX_ROWS);
     }
 }

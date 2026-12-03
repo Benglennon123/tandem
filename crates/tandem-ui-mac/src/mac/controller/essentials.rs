@@ -6,12 +6,16 @@
 //! yours, so it stays in ink: the active one gets an ink outline, and a tile
 //! that left its pinned page shows the return arrow in its corner.
 //!
+//! The grid always shows its whole shape, 4 by 2 or 3 by 3. Slots with no tile
+//! are a `rule` hairline with no fill, so the grid reads as complete.
+//!
 //! Every icon is made to read on its tile (see `model::icon_fit`), and tiles
 //! whose icons would look the same show letters instead.
 
 use std::collections::HashMap;
 
 use super::*;
+use crate::model::MAX_ESSENTIALS;
 use crate::model::icon_fit::{Fitted, look_alikes};
 use crate::model::layout::{ESSENTIAL_ICON, SpaceLayout, tile_marker};
 
@@ -81,6 +85,17 @@ impl State {
 
     /// Creates tiles for new Essentials and drops tiles for ones that left.
     pub(super) fn sync_tiles(&mut self) {
+        // Made before any tile, so the slots sit under them.
+        while self.ui.slots.len() < MAX_ESSENTIALS {
+            let slot = Surface::new(self.mtm, Fill::Clear, radius::ROW);
+            slot.set_outline(Some(Outline {
+                color: Color::Rule,
+                width: HAIRLINE,
+            }));
+            slot.setHidden(true);
+            self.ui.essentials.addSubview(&slot);
+            self.ui.slots.push(slot);
+        }
         let essentials = self.browser.essentials();
         self.ui.tiles.retain(|id, tile| {
             let keep = essentials.contains(id);
@@ -145,9 +160,21 @@ impl State {
         }
     }
 
-    /// Frames of the tiles and their insides. `dragged` keeps the tile under the
-    /// pointer where the drag put it.
+    /// Frames of the tiles and their insides, and of the empty slots that
+    /// complete the grid. `dragged` keeps the tile under the pointer where the
+    /// drag put it.
     pub(super) fn apply_tile_frames(&self, layout: &SpaceLayout, dragged: Option<SidebarItem>) {
+        let empty = layout
+            .grid
+            .as_ref()
+            .map_or(&[][..], |g| &g.slots[g.tiles.len()..]);
+        for (i, slot) in self.ui.slots.iter().enumerate() {
+            let rect = empty.get(i);
+            slot.setHidden(rect.is_none());
+            if let Some(rect) = rect {
+                slot.setFrame(ns_rect(*rect));
+            }
+        }
         for (id, tile) in &self.ui.tiles {
             let item = SidebarItem::Essential(*id);
             let Some(rect) = layout.rect_of(item) else {

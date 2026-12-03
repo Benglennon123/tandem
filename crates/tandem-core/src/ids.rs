@@ -34,12 +34,6 @@ macro_rules! define_id {
                 self.0.fmt(f)
             }
         }
-
-        impl From<Uuid> for $name {
-            fn from(id: Uuid) -> Self {
-                Self(id)
-            }
-        }
     };
 }
 

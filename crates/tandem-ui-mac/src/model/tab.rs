@@ -137,6 +137,21 @@ impl Tab {
             .is_some_and(|pinned| !same_page(pinned, &self.url))
     }
 
+    /// True when a link the human clicks here, to `url`, should open in a new tab.
+    /// Pinned tabs and Essentials are start points: links that leave the page open
+    /// beside them, so the start page stays put. A link back to the pinned page, or
+    /// to the page itself, loads here. An agent's clicks always stay in its tab.
+    #[must_use]
+    pub fn opens_link_in_new_tab(&self, url: &str) -> bool {
+        let Some(pinned) = self.pinned_url.as_deref() else {
+            return false;
+        };
+        self.agent.is_none()
+            && (url.starts_with("https://") || url.starts_with("http://"))
+            && !same_page(pinned, url)
+            && !same_page(&self.url, url)
+    }
+
     /// True when the tab has no real page yet: no URL or `about:blank`.
     #[must_use]
     pub fn is_blank(&self) -> bool {
@@ -248,5 +263,30 @@ mod tests {
         assert!(!t.left_pinned_page());
         t.url = "https://mail.test/settings".into();
         assert!(t.left_pinned_page());
+    }
+
+    #[test]
+    fn start_points_open_links_that_leave_in_a_new_tab() {
+        let mut t = Tab::new("https://mail.test/inbox", "Inbox");
+        assert!(
+            !t.opens_link_in_new_tab("https://mail.test/msg/1"),
+            "not pinned"
+        );
+        t.pinned_url = Some("https://mail.test/inbox".into());
+        assert!(t.opens_link_in_new_tab("https://mail.test/msg/1"));
+        assert!(t.opens_link_in_new_tab("https://other.test/"));
+        assert!(!t.opens_link_in_new_tab("https://mail.test/inbox/"), "home");
+        assert!(
+            !t.opens_link_in_new_tab("https://mail.test/inbox#top"),
+            "fragment"
+        );
+        assert!(!t.opens_link_in_new_tab("about:blank"));
+        t.url = "https://mail.test/login".into();
+        assert!(
+            !t.opens_link_in_new_tab("https://mail.test/login"),
+            "same page"
+        );
+        t.agent = Some(AgentTab::new("claude", false));
+        assert!(!t.opens_link_in_new_tab("https://mail.test/msg/1"), "agent");
     }
 }

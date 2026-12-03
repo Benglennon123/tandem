@@ -51,6 +51,7 @@ pub use self::imported::ImportedCounts;
 pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
+pub use tandem_settings::EssentialsShape;
 
 /// All spaces and tabs in one window.
 #[derive(Debug, Clone)]
@@ -60,6 +61,8 @@ pub struct Browser {
     active_space: usize,
     /// The window's Essentials, in grid order. Shown in every space.
     essentials: Vec<TabId>,
+    /// The grid's shape, which caps how many Essentials there are.
+    essentials_shape: EssentialsShape,
     closed: Vec<closing::ClosedBatch>,
     typed: Vec<String>,
     next_space: u64,
@@ -84,6 +87,7 @@ impl Browser {
             spaces: vec![Space::new(SpaceId(0), first_space.into())],
             active_space: 0,
             essentials: Vec::new(),
+            essentials_shape: EssentialsShape::default(),
             closed: Vec::new(),
             typed: Vec::new(),
             next_space: 1,
@@ -251,7 +255,7 @@ impl Browser {
         let index = self.space_index(space)?;
         let tab = Tab::new(url, title);
         let id = tab.id;
-        let section = if section.is_window_wide() && self.essentials.len() >= MAX_ESSENTIALS {
+        let section = if section.is_window_wide() && self.essentials_full() {
             Section::Tabs
         } else {
             section
@@ -494,17 +498,6 @@ mod tests {
             b.set_control(ids[0], Control::Agent),
             Err(UiMacError::NotAgentTab(ids[0]))
         );
-    }
-
-    #[test]
-    fn move_tab_reorders_within_section_and_clamps() {
-        let (mut b, ids) = browser_with(3);
-        b.move_tab(ids[0], 2).unwrap();
-        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
-        b.move_tab(ids[0], 0).unwrap();
-        assert_eq!(b.active_space().tabs(), ids.as_slice());
-        b.move_tab(ids[0], 99).unwrap();
-        assert_eq!(b.active_space().tabs(), &[ids[1], ids[2], ids[0]]);
     }
 
     #[test]

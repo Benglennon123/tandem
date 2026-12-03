@@ -34,7 +34,8 @@ use serde::{Deserialize, Serialize};
 
 pub use agents::AgentSettings;
 pub use appearance::{
-    AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
+    AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, EssentialsShape, SidebarSide,
+    Theme, index_of,
 };
 pub use archive::AutoArchive;
 pub use blocking::BlockingSettings;
@@ -156,7 +157,7 @@ impl Default for TabSettings {
     fn default() -> Self {
         Self {
             unload_idle: true,
-            unload_after_minutes: 30,
+            unload_after_minutes: 10,
             auto_archive: AutoArchive::Off,
             keep_closed: KeepClosed::UntilQuit,
             auto_picture_in_picture: true,
@@ -294,9 +295,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tabs_unload_after_thirty_minutes_by_default() {
+    fn tabs_unload_after_ten_minutes_by_default() {
         let tabs = TabSettings::default();
-        assert_eq!(tabs.unload_after(), Some(Duration::from_secs(30 * 60)));
+        assert_eq!(tabs.unload_after(), Some(Duration::from_secs(10 * 60)));
     }
 
     #[test]
