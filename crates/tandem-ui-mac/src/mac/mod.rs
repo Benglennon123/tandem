@@ -449,14 +449,16 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_unload_policy(policy));
     }
 
-    /// Unloads tabs that have been off screen past the policy's time, and archives
-    /// tabs unused past the auto-archive time. Call now and then, such as once a minute.
+    /// Unloads tabs that have been off screen past the policy's time, archives
+    /// tabs unused past the auto-archive time, and forgets closed tabs kept past
+    /// their time. Call now and then, such as once a minute.
     /// Returns how many tabs unloaded.
     pub fn unload_idle_tabs(&self) -> usize {
         self.controller
             .with_state(|s| {
                 let unloaded = s.unload_idle_tabs();
                 s.archive_stale_tabs();
+                s.forget_old_closed();
                 unloaded
             })
             .unwrap_or(0)
@@ -469,6 +471,12 @@ impl BrowserChrome {
         self.controller
             .with_state(|s| s.page_counts())
             .unwrap_or_default()
+    }
+
+    /// Sets how long closed tabs stay in the Closed list. `None` keeps them until
+    /// tandem quits.
+    pub fn set_keep_closed(&self, keep: Option<std::time::Duration>) {
+        self.controller.with_state(|s| s.set_keep_closed(keep));
     }
 
     /// Sets how long a human tab may go unused before it is archived. `None`

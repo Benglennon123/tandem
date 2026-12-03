@@ -106,7 +106,7 @@ Status colors appear as a dot or a short label. Never as a filled background.
 | --- | --- | --- | --- |
 | `private-paper` | `#E6E1D6` | `#121110` | Window and sidebar background of a private window |
 
-A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the gear in the sidebar's bottom bar. Never use the accent: agents never see private windows.
+A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the bottom bar's agents button. Never use the accent: agents never see private windows.
 
 ## Type
 
@@ -220,7 +220,9 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
-- A small bin follows the gear: a 20 pt `ink-2` `trash` symbol on the `control` radius, `wash` on hover and while its panel shows, tooltip "Closed tabs  ⇧⌘Y". It opens the Closed panel over the tab list, under the address bar, on `paper`. The header is a back chevron, "Closed" in `body` medium `ink`, and the count in `caption` `ink-3`. Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). On hover the age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
+- The bottom bar holds only places to go: settings, agents and spaces. Tab actions stay with the tabs.
+- Closed tabs end the tab list, like a settled list: a "Closed" row in `body` medium `ink-2`, the count in `ink-3` and a `chevron.up` at its right, `wash` on hover, tooltip "Closed tabs  ⇧⌘Y". It shows only while a tab is closed. Pressing it unfolds the list upward from the row, on `paper`, under a `rule` hairline inset as the tab list's own. The tabs above give it room: it grows to fit, up to 60 percent of the tab list, then scrolls. The row is its header, lit with its chevron turned down until it folds again. At the list's top, a search field on the address bar's well, "Search closed tabs", narrows the list by title, site or space as you type. Return reopens the first tab found, Escape clears the search, then closes the panel. With nothing found it says "No closed tabs match". Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). On hover the age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
+- The agents button follows the gear: a 20 pt `ink-2` `brain` symbol on the `control` radius, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name, or choose "Rename space" in the command bar, to rename the space you are in.
 
@@ -485,7 +487,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `shortcut-keys` | 112 pt | The width of an action's keys button |
 | `shortcut-reset` | 56 pt | The width of the Reset button beside it |
 
-- The agents pane lists site rules under each site, a `caption` header in `ink-3`. Each rule is `body` `ink`, with Edit and Remove on native buttons at its right. Under it, a `small` line says who added it and when: `ink-2` for you, mono in the accent for an agent, since that line is agent activity. The form on top is a site field and a rule field, then Add rule, or Save and Cancel while a rule is edited. A problem with the form is one `small` line in `danger`. Rules you write are never in the accent.
+- The agents page lists "Site rules" first, with a `list.bullet` symbol in `ink-2` and "For every agent" in `caption` `ink-3`, in ink because the rules are yours. Picked, the column shows "Site rules" in the display face and a `body` `ink-2` line under it, then the form and the rules. It lists site rules under each site, a `caption` header in `ink-3`. Each rule is `body` `ink`, with Edit and Remove on native buttons at its right. Under it, a `small` line says who added it and when: `ink-2` for you, mono in the accent for an agent, since that line is agent activity. The form on top is a site field and a rule field, then Add rule, or Save and Cancel while a rule is edited. A problem with the form is one `small` line in `danger`. Rules you write are never in the accent.
 
 ## Voice
 

@@ -302,10 +302,11 @@ pub fn settings_button(height: f64) -> Rect {
     )
 }
 
-/// Frame of the Closed button, the small bin after Settings in the sidebar's
-/// bottom bar. A dot-sized target, like the "+".
+/// Frame of the Agents button, after Settings in the sidebar's bottom bar. It
+/// opens the agents page, with every agent and the site rules. A dot-sized
+/// target, like the "+".
 #[must_use]
-pub fn closed_button(height: f64) -> Rect {
+pub fn agents_button(height: f64) -> Rect {
     Rect::new(
         settings_button(height).max_x() + space::S4,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
@@ -317,12 +318,12 @@ pub fn closed_button(height: f64) -> Rect {
 /// Height of the tag slot in the sidebar's bottom bar.
 pub const BAR_TAG_HEIGHT: f64 = 20.0;
 
-/// Frame of the tag slot after the Closed button in the sidebar's bottom bar.
+/// Frame of the tag slot after the Agents button in the sidebar's bottom bar.
 /// A private window says "Private" here. A normal window leaves it empty.
 #[must_use]
 pub fn bar_tag_frame(height: f64) -> Rect {
     Rect::new(
-        closed_button(height).max_x() + space::S8,
+        agents_button(height).max_x() + space::S8,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
         64.0,
         BAR_TAG_HEIGHT,
@@ -429,13 +430,16 @@ mod tests {
             "the gear's centre mirrors the plus's"
         );
         assert!(gear.x >= 0.0);
-        let bin = closed_button(800.0);
-        assert!(gear.max_x() < bin.x, "the bin follows settings");
-        assert!((bin.center().1 - dots[0].center().1).abs() < 1e-9);
-        assert!(bin.max_x() + space::S4 <= tag.x, "the tag follows the bin");
-        // The tag fades in a narrow sidebar, but the dots never reach the bin.
+        let agents = agents_button(800.0);
+        assert!(gear.max_x() < agents.x, "agents follow settings");
+        assert!((agents.center().1 - dots[0].center().1).abs() < 1e-9);
+        assert!(
+            agents.max_x() + space::S8 <= tag.x,
+            "the tag follows agents"
+        );
+        // The tag fades in a narrow sidebar, but the dots never reach agents.
         assert!(space_dots(240.0, 800.0, 3)[0].x >= tag.x + 56.0);
-        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= bin.max_x() + DOT_GAP);
+        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= agents.max_x() + DOT_GAP);
     }
 
     const MIN_SIDEBAR: f64 = crate::model::sidebar::MIN_WIDTH;

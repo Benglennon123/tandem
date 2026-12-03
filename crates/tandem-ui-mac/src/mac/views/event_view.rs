@@ -37,6 +37,8 @@ pub(crate) enum Source {
     Downloads,
     /// The Closed panel over the sidebar's tab list.
     Closed,
+    /// The Closed row at the bottom of the sidebar's tab list.
+    ClosedRow,
     /// The scrim behind a Glance, which dismisses it.
     Glance,
     /// The floating picture in picture window, over its video.

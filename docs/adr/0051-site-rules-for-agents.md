@@ -71,7 +71,7 @@ The text says to follow them, so `api.d.ts` does not declare the field. The tool
 
 ### The human manages them
 
-Settings gets an Agents pane: every rule grouped by site, with who added it and when, and buttons to add, edit and remove. The pane's rows and wording are model code in `tandem-ui-mac/src/model/site_rules.rs`, with unit tests. Rules the human writes are in ink. The note that an agent added one is agent activity, so it is in the accent.
+Settings gets an Agents pane (since moved to the agents page of ADR 0050, as its Site rules, so everything about agents is in one place): every rule grouped by site, with who added it and when, and buttons to add, edit and remove. The pane's rows and wording are model code in `tandem-ui-mac/src/model/site_rules.rs`, with unit tests. Rules the human writes are in ink. The note that an agent added one is agent activity, so it is in the accent.
 
 ## Consequences
 

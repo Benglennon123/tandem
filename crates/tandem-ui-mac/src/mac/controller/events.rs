@@ -43,6 +43,7 @@ impl State {
                 self.closed_pointer(kind, x, y)
             }
             (Source::Closed, ViewEvent::Scroll { dy, .. }) => self.closed_scroll(dy),
+            (Source::ClosedRow, ViewEvent::Pointer { kind, .. }) => self.closed_row_pointer(kind),
             (Source::Sidebar, ViewEvent::Scroll { dx, dy, phase }) => {
                 self.sidebar_swipe(dx, dy, phase)
             }

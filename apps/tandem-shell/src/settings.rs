@@ -34,10 +34,12 @@ fn apply_tabs(tabs: tandem_settings::TabSettings) {
         after: tabs.unload_after(),
     };
     let archive = tabs.auto_archive.after();
+    let keep_closed = tabs.keep_closed.after();
     let auto_pip = tabs.auto_picture_in_picture;
     with_every_window(move |chrome| {
         chrome.set_unload_policy(policy);
         chrome.set_archive_after(archive);
+        chrome.set_keep_closed(keep_closed);
         chrome.set_auto_pip(auto_pip);
     });
 }

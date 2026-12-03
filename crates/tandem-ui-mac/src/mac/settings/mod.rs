@@ -10,7 +10,6 @@
 //! Settings are read from and written to [`tandem_settings::SettingsStore`]. Every
 //! change is saved at once and passed to the app's change callback.
 
-mod agents;
 mod appearance;
 mod default_browser;
 mod import;
@@ -54,7 +53,7 @@ pub(crate) use stage::{ButtonLook, ButtonViews, Stage, StageEvent, StageKey};
 /// Width of a section's body.
 const BODY_WIDTH: f64 = crate::model::settings_page::BODY;
 /// Height of a native push button or pop-up button.
-pub(super) const CONTROL_HEIGHT: f64 = 28.0;
+pub(crate) const CONTROL_HEIGHT: f64 = 28.0;
 
 /// The body of one settings pane.
 pub(super) trait Section {
@@ -113,7 +112,7 @@ pub(super) struct Cx {
     /// tandem's profile folder.
     pub(super) profile: PathBuf,
     /// Targets for controls. Controls hold their target weakly, so they live here.
-    actions: RefCell<Vec<Retained<Action>>>,
+    actions: RefCell<Vec<Bound>>,
     /// Lays the page out again. Set once the page exists.
     relayout: RefCell<Option<Box<dyn Fn()>>>,
 }
@@ -145,30 +144,13 @@ impl Cx {
 
     /// Calls `f` when `control` is used.
     pub(super) fn on_action(&self, control: &NSControl, f: impl Fn() + 'static) {
-        let action = Action::new(self.mtm, Box::new(f));
-        let target: &AnyObject = &action;
-        // SAFETY: `perform:` takes one object argument, and the target lives in
-        // `actions` for as long as the page.
-        unsafe {
-            control.setTarget(Some(target));
-            control.setAction(Some(sel!(perform:)));
-        }
-        self.actions.borrow_mut().push(action);
+        self.actions.borrow_mut().push(bind(self.mtm, control, f));
     }
 
     /// A push button that calls `f`.
     pub(super) fn button(&self, title: &str, f: impl Fn() + 'static) -> Retained<NSButton> {
-        // SAFETY: no target or action yet. `on_action` sets both.
-        let button = unsafe {
-            NSButton::buttonWithTitle_target_action(
-                &NSString::from_str(title),
-                None,
-                None,
-                self.mtm,
-            )
-        };
-        button.setFont(Some(&font(self.mtm, text::BODY, Face::Ui)));
-        self.on_action(&button, f);
+        let (button, action) = push_button(self.mtm, title, f);
+        self.actions.borrow_mut().push(action);
         button
     }
 
@@ -184,17 +166,59 @@ impl Cx {
         style: TypeStyle,
         tint: Color,
     ) -> Retained<NSTextField> {
-        let field = NSTextField::wrappingLabelWithString(&NSString::from_str(s), self.mtm);
-        field.setFont(Some(&font(self.mtm, style, Face::Ui)));
-        field.setTextColor(Some(&color(tint)));
-        field.setSelectable(false);
-        field
+        paragraph(self.mtm, s, style, tint)
     }
+}
+
+/// What a control calls when used. Whoever binds it keeps it, since the control
+/// holds its target weakly.
+pub(crate) type Bound = Retained<NSObject>;
+
+/// Makes `control` call `f` when used. Keep the result as long as the control.
+pub(crate) fn bind(mtm: MainThreadMarker, control: &NSControl, f: impl Fn() + 'static) -> Bound {
+    let action = Action::new(mtm, Box::new(f));
+    let target: &AnyObject = &action;
+    // SAFETY: `perform:` takes one object argument, and the caller keeps the
+    // target for as long as the control.
+    unsafe {
+        control.setTarget(Some(target));
+        control.setAction(Some(sel!(perform:)));
+    }
+    Retained::into_super(action)
+}
+
+/// A native push button that calls `f`, and the target to keep with it.
+pub(crate) fn push_button(
+    mtm: MainThreadMarker,
+    title: &str,
+    f: impl Fn() + 'static,
+) -> (Retained<NSButton>, Bound) {
+    // SAFETY: no target or action yet. `bind` sets both.
+    let button = unsafe {
+        NSButton::buttonWithTitle_target_action(&NSString::from_str(title), None, None, mtm)
+    };
+    button.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
+    let action = bind(mtm, &button, f);
+    (button, action)
+}
+
+/// A label that wraps once placed with [`place_text`].
+pub(crate) fn paragraph(
+    mtm: MainThreadMarker,
+    s: &str,
+    style: TypeStyle,
+    tint: Color,
+) -> Retained<NSTextField> {
+    let field = NSTextField::wrappingLabelWithString(&NSString::from_str(s), mtm);
+    field.setFont(Some(&font(mtm, style, Face::Ui)));
+    field.setTextColor(Some(&color(tint)));
+    field.setSelectable(false);
+    field
 }
 
 /// Places text at `y`, `width` wide, at the height it needs when wrapped to that
 /// width. Returns the height used.
-pub(super) fn place_text(field: &NSTextField, x: f64, y: f64, width: f64) -> f64 {
+pub(crate) fn place_text(field: &NSTextField, x: f64, y: f64, width: f64) -> f64 {
     field.setPreferredMaxLayoutWidth(width);
     let height = field.intrinsicContentSize().height.ceil();
     field.setFrame(NSRect::new(NSPoint::new(x, y), NSSize::new(width, height)));
