@@ -67,10 +67,13 @@ target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import j
 bin_dir="$target_dir/$profile"
 
 # cef-dll-sys puts the distribution at $CEF_PATH/<cef version>/cef_macos_<arch>, or uses
-# $CEF_PATH directly if it already holds one. Take the newest framework we can find.
-framework="$(find "$CEF_PATH" -maxdepth 3 -type d -name 'Chromium Embedded Framework.framework' | sort -V | tail -n 1)"
-if [[ -z "$framework" ]]; then
-  echo "no CEF framework under $CEF_PATH. Build once with --features cef to download it." >&2
+# $CEF_PATH directly if it already holds one. Take the version the binaries were built
+# against: after a CEF bump both versions sit side by side, and a framework of the other
+# version would not match the binaries.
+cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
+framework="$(find "$CEF_PATH/$cef_version" "$CEF_PATH" -maxdepth 2 -type d -name 'Chromium Embedded Framework.framework' 2>/dev/null | head -n 1)"
+if [[ -z "$cef_version" || -z "$framework" ]]; then
+  echo "no CEF $cef_version framework under $CEF_PATH. Build once with --features cef to download it." >&2
   exit 1
 fi
 
