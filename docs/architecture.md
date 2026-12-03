@@ -202,6 +202,7 @@ The chrome saves its model to `<profile>/session.json` so a relaunch picks up wh
 - The Essentials tiles live in one view above the space pages, so they hold still while spaces slide. Each space's layout reserves the same room for them.
 - "Clear" on the Tabs header closes every unpinned tab of yours in the space. Agent tabs stay. Bulk closes, from Clear or the tab menu, go on the closed stack as one batch, so one "Reopen closed tab" brings them all back.
 - Pinned tabs remember their pinned page. Closing one unloads it in place. See [ADR 0012](adr/0012-pinned-tabs-keep-their-page-and-unload-on-close.md).
+- Pinned tabs and Essentials are start points. A link the human clicks in one, to another page, opens in a new tab, so the start page stays put. Typed URLs, history, redirects and form posts stay in the tab, so a login can finish where it started. A link back to the pinned page loads in place. `Tab::opens_link_in_new_tab` decides the URL, `tandem-engine-cef`'s `start_page` decides which navigations count, and the request handler cancels the load and raises `PageEvent::OpenTab`.
 - The tab menu, from a right click or Control click, comes from `model::tab_menu`, and so does the folder menu. A middle click closes a row. Cmd+Shift+D duplicates. Renaming a folder asks with a native sheet.
 - Closing your tab shows the next of your tabs, never an agent's unless nothing else is left.
 

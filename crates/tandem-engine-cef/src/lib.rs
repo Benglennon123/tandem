@@ -81,6 +81,7 @@ pub(crate) mod shutdown_watch;
 #[cfg(feature = "cef")]
 mod sigterm;
 pub(crate) mod site;
+pub(crate) mod start_page;
 #[cfg(feature = "cef")]
 mod startup;
 pub(crate) mod switches;
