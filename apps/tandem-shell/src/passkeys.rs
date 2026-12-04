@@ -37,7 +37,7 @@ thread_local! {
 pub(crate) fn install() {
     let entitled = system::entitled();
     ENTITLED.store(entitled, Ordering::Relaxed);
-    let forced = std::env::var("TANDEM_PASSKEYS").is_ok_and(|v| v == "1");
+    let forced = tandem_core::flags::PASSKEYS.is_on();
     if !entitled && !forced {
         tracing::info!(
             entitlement = system::ENTITLEMENT,

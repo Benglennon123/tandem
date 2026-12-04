@@ -33,13 +33,13 @@ pub use installed::{Installed, InstalledExtension};
 pub use launch::prepare;
 
 /// The environment variable that turns extensions on while they are being built.
-pub const ENV: &str = "TANDEM_EXTENSIONS";
+pub const ENV: &str = tandem_core::flags::EXTENSIONS.name;
 
-/// True when `TANDEM_EXTENSIONS=1`. Read once per process.
+/// True when `TANDEM_EXTENSIONS` is on. Read once per process.
 #[must_use]
 pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var(ENV).is_ok_and(|v| v == "1"))
+    *ENABLED.get_or_init(|| tandem_core::flags::EXTENSIONS.is_on())
 }
 
 /// Errors from installing, updating and loading extensions.

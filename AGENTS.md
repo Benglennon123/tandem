@@ -79,6 +79,11 @@ There is no hard line limit. Code must stay easy to read and easy to change. Jud
 - No `unwrap` or `expect` outside tests. Clippy enforces this.
 - The engine returns `EngineError::Unsupported` for things it cannot do yet.
 
+## Flags
+
+- Every `TANDEM_*` variable is listed in `crates/tandem-core/src/flags.rs`, the source of truth. Add a new one there, read on-off ones with `Flag::is_on`, and run `just flags-doc` to write the tables in `docs/flags.md`. `cargo test` fails on a variable the list does not name, an entry nothing reads, or out of date tables. See `docs/adr/0056-one-list-of-flags.md`.
+- Never change a flag's default without the human. A feature that ships loses its flag and its off path.
+
 ## Logging
 
 - Use `tracing`. Never `println!` or `eprintln!`. Clippy enforces this.
