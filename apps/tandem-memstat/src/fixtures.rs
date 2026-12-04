@@ -20,6 +20,55 @@ pub const PORT: &str = "{port}";
 /// how much each one leaves to the page.
 static VIEWPORTS: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
 
+/// What a page told the benchmark, besides its viewport.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageReport {
+    /// The page became `visible` or `hidden`, as `document.visibilityState` says.
+    Visibility {
+        /// The page's host, such as `news.localhost:8080`.
+        host: String,
+        /// `visible` or `hidden`.
+        state: String,
+    },
+    /// The frame rate a smoothly scrolling page drew over its last 10 s.
+    Frames {
+        /// The page's host.
+        host: String,
+        /// Frames per second.
+        fps: u32,
+    },
+}
+
+/// Reports from pages since the last [`take_reports`].
+static REPORTS: Mutex<Vec<PageReport>> = Mutex::new(Vec::new());
+
+/// The reports pages sent since the last call, in order, emptying the list.
+pub fn take_reports() -> Vec<PageReport> {
+    REPORTS
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default()
+}
+
+/// The report in a `/__visible?state=..` or `/__frames?fps=..` request.
+fn page_report(path: &str, host: &str) -> Option<PageReport> {
+    let host = host.to_owned();
+    if let Some(query) = path.strip_prefix("/__visible?") {
+        let state = query_value(query, "state")?.to_owned();
+        return Some(PageReport::Visibility { host, state });
+    }
+    let query = path.strip_prefix("/__frames?")?;
+    let fps = query_value(query, "fps")?.parse().ok()?;
+    Some(PageReport::Frames { host, fps })
+}
+
+fn query_value<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query
+        .split('&')
+        .find_map(|pair| pair.split_once('=').filter(|(k, _)| *k == key))
+        .map(|(_, v)| v)
+}
+
 /// The viewports reported since the last call, emptying the list.
 pub fn take_viewports() -> Vec<(u32, u32)> {
     VIEWPORTS
@@ -80,11 +129,25 @@ fn respond(root: &Path, mut stream: TcpStream) -> std::io::Result<()> {
     let mut request = String::new();
     reader.read_line(&mut request)?;
     // Read the headers to their end, so the browser sees a clean close.
+    let mut host = String::new();
     let mut line = String::new();
     while reader.read_line(&mut line)? > 2 {
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("host")
+        {
+            value.trim().clone_into(&mut host);
+        }
         line.clear();
     }
     let path = request.split_whitespace().nth(1).unwrap_or("/");
+    if let Some(report) = page_report(path, &host) {
+        if let Ok(mut all) = REPORTS.lock() {
+            all.push(report);
+        }
+        return stream.write_all(
+            b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    }
     if let Some(size) = viewport(path) {
         if let Ok(mut all) = VIEWPORTS.lock() {
             all.push(size);
@@ -191,6 +254,26 @@ mod tests {
         assert_eq!(viewport("/__viewport?h=7&w=9&x=1"), Some((9, 7)));
         assert_eq!(viewport("/__viewport?w=1"), None);
         assert_eq!(viewport("/a.html?w=1&h=2"), None);
+    }
+
+    #[test]
+    fn pages_report_visibility_and_frames() {
+        assert_eq!(
+            page_report("/__visible?state=hidden", "a.localhost:1"),
+            Some(PageReport::Visibility {
+                host: "a.localhost:1".into(),
+                state: "hidden".into()
+            })
+        );
+        assert_eq!(
+            page_report("/__frames?fps=118", "b"),
+            Some(PageReport::Frames {
+                host: "b".into(),
+                fps: 118
+            })
+        );
+        assert_eq!(page_report("/__frames?fps=x", "b"), None);
+        assert_eq!(page_report("/a.html?state=visible", "b"), None);
     }
 
     #[test]
