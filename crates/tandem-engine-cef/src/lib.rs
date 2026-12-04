@@ -66,6 +66,8 @@ pub mod place;
 mod popup;
 mod popup_rules;
 #[cfg(feature = "cef")]
+pub mod preconnect;
+#[cfg(feature = "cef")]
 pub mod pressure;
 #[cfg(feature = "cef")]
 pub mod private;

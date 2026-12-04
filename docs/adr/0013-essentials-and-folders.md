@@ -20,7 +20,7 @@ Essentials:
 - Essentials are a section, `Section::Essentials`, but they belong to the window. `Browser` holds them, not a `Space`. Every space shows the same tiles.
 - They answer the section questions like Pinned: they keep their tabs on close, so a tile remembers its page, unloads on close and shows the return marker when it wanders off. Agent tabs never join. They cannot be cleared.
 - Showing a tile makes it the active tab of the space you are in. You stay in that space. Each space may show a different tile, or none.
-- Up to 12 tiles. The grid fits as many square tiles in a row as the sidebar allows, four at the default width. An empty grid takes no room. Since 2026-12-03 the grid is a fixed 4 by 2 or 3 by 3, picked in settings, and holds one full shape at most. See `docs/brand.md`.
+- Up to 12 tiles. The grid fits as many square tiles in a row as the sidebar allows, four at the default width. An empty grid takes no room. Since 2026-12-03 the grid is a fixed 4 by 2 or 3 by 3, picked in settings, and holds one full shape at most. Since 2026-12-04 there is no setting: slim tiles fill even rows that span the sidebar, up to 16. See `docs/brand.md`.
 - "Add to Essentials" and "Remove from Essentials" sit in the tab menu and the command bar. Dragging a row onto the grid adds it. Dragging a tile among the rows removes it. Removing puts the tab at the top of the active space's tabs.
 - Cmd+1..9 count tiles first, left to right, then the space's pinned tabs, tabs and agent tabs, because that is the order on screen. Ctrl+Tab treats a tile shown in a space as that space's tab: it joins that space's recently used order and leaves it when it leaves the grid.
 - The grid holds still while spaces slide, since it is the same in each.

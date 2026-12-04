@@ -59,8 +59,7 @@ impl State {
             CommandOutcome::OpenNewTab(url) => {
                 self.frames
                     .begin(&self.ui.root, tandem_responsiveness::Action::NewTab);
-                self.browser.record_typed(url.clone());
-                self.browser.open_tab(url, "");
+                self.open_from_command(url);
             }
             CommandOutcome::Navigate { tab, url } => {
                 if self.browser.navigate(tab, url).is_ok()
@@ -116,6 +115,7 @@ impl State {
                 cv.scrim.setHidden(true);
                 cv.host.setHidden(true);
                 self.ui.window.makeFirstResponder(None);
+                self.ahead_closed();
             }
             return;
         }
@@ -224,6 +224,7 @@ impl State {
             unsafe { cv.field.selectText(None) };
         }
         self.sync_autofill();
+        self.follow_ahead();
     }
 }
 

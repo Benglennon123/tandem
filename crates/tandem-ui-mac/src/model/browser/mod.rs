@@ -55,7 +55,6 @@ pub use self::imported::ImportedCounts;
 pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
-pub use tandem_settings::EssentialsShape;
 
 /// All spaces and tabs in one window.
 #[derive(Debug, Clone)]
@@ -65,8 +64,6 @@ pub struct Browser {
     active_space: usize,
     /// The window's Essentials, in grid order. Shown in every space.
     essentials: Vec<TabId>,
-    /// The grid's shape, which caps how many Essentials there are.
-    essentials_shape: EssentialsShape,
     closed: Vec<closing::ClosedBatch>,
     typed: Vec<String>,
     next_space: u64,
@@ -91,7 +88,6 @@ impl Browser {
             spaces: vec![Space::new(SpaceId(0), first_space.into())],
             active_space: 0,
             essentials: Vec::new(),
-            essentials_shape: EssentialsShape::default(),
             closed: Vec::new(),
             typed: Vec::new(),
             next_space: 1,

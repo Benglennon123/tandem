@@ -20,6 +20,7 @@ impl State {
         if self.side_report(tab, PageReport::Url(url)) {
             return;
         }
+        self.opened_committed(tab);
         if self.browser.set_url(tab, url).is_ok() {
             self.clear_link_hover(tab);
             self.history_url_committed(tab);
@@ -36,14 +37,19 @@ impl State {
 
     /// Sets a tab's favicon from PNG bytes, as the page reports it.
     pub(crate) fn set_tab_favicon(&mut self, tab: TabId, png: Vec<u8>) {
-        if self.holds_glance(tab) || self.holds_quick(tab) || self.holds_panel(tab) {
+        if self.holds_glance(tab)
+            || self.holds_quick(tab)
+            || self.holds_panel(tab)
+            || self.holds_ahead(tab)
+        {
             self.side_report(tab, PageReport::Favicon(png));
             return;
         }
         self.set_sidebar_favicon(tab, png);
     }
 
-    /// Hands a page report to the Glance, a quick window or a web panel, when
+    /// Hands a page report to the Glance, a quick window, a web panel or the page
+    /// loading ahead, when
     /// `tab` is theirs. Returns false for a sidebar tab.
     fn side_report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {
         if self.holds_glance(tab) {
@@ -51,6 +57,9 @@ impl State {
         }
         if self.holds_panel(tab) {
             return self.panel_report(tab, report);
+        }
+        if self.holds_ahead(tab) {
+            return self.ahead_report(tab, report);
         }
         self.quick_report(tab, report)
     }
@@ -70,6 +79,7 @@ impl State {
         if self.side_report(tab, PageReport::Nav(nav)) {
             return;
         }
+        self.opened_nav(tab, nav);
         if self.browser.tab(tab).is_some_and(|t| t.nav != nav)
             && self.browser.set_nav(tab, nav).is_ok()
         {

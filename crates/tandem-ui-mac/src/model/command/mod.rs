@@ -13,6 +13,7 @@ mod results;
 mod suggest;
 
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use tandem_core::TabId;
 use tandem_history::HistoryStore;
@@ -282,6 +283,31 @@ impl CommandBar {
     #[must_use]
     pub fn selected(&self) -> usize {
         self.selected - self.scroll
+    }
+
+    /// What the highlighted row offers to warm or load ahead. `private` for a
+    /// private window, `agent_tab` when Command L edits an agent's tab. See
+    /// [`super::ahead`].
+    #[must_use]
+    pub fn ahead_target(
+        &self,
+        private: bool,
+        agent_tab: bool,
+        now: SystemTime,
+    ) -> Option<super::ahead::Target> {
+        let url = match &self.items.get(self.selected)?.action {
+            CommandAction::Open(url) => url.as_str(),
+            _ => return None,
+        };
+        super::ahead::target(&super::ahead::Inputs {
+            mode: self.mode?,
+            typed: self.query.trim(),
+            url: Some(url),
+            history: self.found.candidates(),
+            private,
+            agent_tab,
+            now,
+        })
     }
 
     /// A delete key is about to change the input. The edit that follows removes
@@ -659,6 +685,26 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_completed_host_visited_often_is_the_page_to_load_ahead() -> anyhow::Result<()> {
+        let (b, _, _) = sample();
+        let history = with_history(&[("https://often.test/", "Often", 6, Visitor::Human)])?;
+        let mut bar = CommandBar::default();
+        bar.set_history(Some(history));
+        bar.open(CommandMode::NewTab, &b);
+        bar.set_query("oft", &b);
+        let target = bar.ahead_target(false, false, SystemTime::now());
+        let target = target.ok_or_else(|| anyhow::anyhow!("no target"))?;
+        assert_eq!(target.url, "https://often.test/");
+        assert!(target.load && target.connect);
+        assert_eq!(bar.ahead_target(true, false, SystemTime::now()), None);
+        // A search warms its engine and loads nothing.
+        bar.set_query("quiet words", &b);
+        let search = bar.ahead_target(false, false, SystemTime::now());
+        assert!(search.is_some_and(|t| !t.load));
+        Ok(())
     }
 
     #[test]

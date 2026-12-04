@@ -56,6 +56,11 @@ pub trait ContentSource {
     /// the page again.
     fn set_mobile(&mut self, _tab: TabId, _mobile: bool) {}
 
+    /// Warm the connection to `origin`, given as `https://example.com/`, in
+    /// `profile`: look its host up and, with `connect`, open a connection. The
+    /// command bar does this for its top match. See [`crate::model::ahead`].
+    fn warm(&mut self, _origin: &str, _connect: bool, _profile: Option<SessionId>) {}
+
     /// The human loaded a new URL in an existing tab from the command bar.
     fn navigate(&mut self, _tab: &Tab) {}
 
