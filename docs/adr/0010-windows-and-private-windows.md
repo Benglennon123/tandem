@@ -55,7 +55,7 @@ Spaces already group tabs inside a window. A window model has to say how the two
 - Two windows can hold two tasks without spaces getting crowded.
 - Private browsing is isolated from disk and from agents by construction, not by a filter.
 - Each window keeps its own space list, so a space added in one window does not appear in another. That may surprise people who expect spaces to be global.
-- The session file (ADR 0007) saves the first window only. Other normal windows are not restored on relaunch yet. Saving every window needs a new session file version.
+- The session file (ADR 0007) saved the first window only. Since ADR 0055 it saves every normal window.
 - The broker does not report agent tabs to the chrome yet. `BrowserWindows::open_agent_tab` is the routing point that wiring should call.
 - `tandem-session` private sessions are not yet synced with CEF's cookie manager. Nothing is today. When that sync lands, private windows must sync with their private session only.
 - Moving a tab between windows relies on CEF following its parent `NSView` into another window. If a CEF update breaks that, a move can fall back to a reload in the new window.

@@ -15,7 +15,7 @@ use crate::{SitePattern, SiteRulesError};
 const FILE: &str = "site-rules.sqlite";
 
 /// Schema version, kept in `PRAGMA user_version`.
-const VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 2;
 
 /// How long a write waits for another connection, such as the Settings pane's.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -71,7 +71,7 @@ impl SiteRuleStore {
     fn init(mut conn: Connection) -> Result<Self, SiteRulesError> {
         conn.busy_timeout(BUSY_TIMEOUT)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version < VERSION {
+        if version < SCHEMA_VERSION {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
             if version == 1 {
@@ -87,7 +87,7 @@ impl SiteRuleStore {
             } else if version == 0 {
                 tx.execute_batch(SCHEMA)?;
             }
-            tx.pragma_update(None, "user_version", VERSION)?;
+            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
         Ok(Self {

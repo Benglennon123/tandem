@@ -1,21 +1,26 @@
 //! The session file: loading it on launch and writing it as the human browses.
 //!
 //! The session lives at `<profile>/session.json` as a versioned [`SavedSession`].
+//! Every normal window saves into it: the first window at the top level, the
+//! others in [`SavedSession::windows`], in the order they opened.
+//!
 //! Writes happen on a background thread and are debounced: a burst of changes,
 //! such as a page reporting its title and URL, becomes one write. The thread
 //! writes after [`QUIET`] without changes, and at least every [`MAX_DELAY`].
-//! Each write goes to a temp file that is synced to disk and renamed into
-//! place, so a crash never leaves half a file. The file it replaces is kept as
-//! `session.json.bak`, which loading falls back to if the main file is bad.
+//! Each write goes through [`tandem_durable::write`], so a crash or power loss
+//! leaves the old file or the new one, never half of one, and the file before is
+//! kept as `session.json.bak`, which loading falls back to if the main file is bad.
 
-use std::fs;
-use std::io::{ErrorKind, Write as _};
-use std::path::{Path, PathBuf};
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
+use tandem_durable::Read;
 
 use crate::UiMacError;
 use crate::model::saved::{OLDEST_VERSION, SavedSession, VERSION};
@@ -23,34 +28,43 @@ use crate::model::saved::{OLDEST_VERSION, SavedSession, VERSION};
 /// File name of the session inside the profile directory.
 pub const FILE_NAME: &str = "session.json";
 
-/// How long the session must stay unchanged before it is written.
-pub const QUIET: Duration = Duration::from_millis(500);
+/// File name of the previous session, kept beside it in the profile.
+pub const BACKUP_NAME: &str = "session.json.bak";
 
-/// Longest a change waits to be written while changes keep coming.
-pub const MAX_DELAY: Duration = Duration::from_secs(3);
+/// How long the session must stay unchanged before it is written.
+pub const QUIET: Duration = Duration::from_millis(300);
+
+/// Longest a change waits to be written while changes keep coming. This bounds
+/// what a crash can lose. The write runs on the writer thread, so a shorter
+/// wait costs disk writes, never main thread time.
+pub const MAX_DELAY: Duration = Duration::from_secs(1);
 
 /// A message to the writer thread.
 enum Msg {
-    /// The session changed.
-    Save(Box<SavedSession>),
+    /// A window's session changed.
+    Save(u64, Box<SavedSession>),
+    /// A window closed while others stay open.
+    Forget(u64),
+    /// The app is quitting: windows closing from now on stay saved.
+    Quitting,
     /// Write anything pending now, then reply.
     Flush(Sender<()>),
 }
 
-/// Writes the session to the profile on a background thread.
+/// Writes the session to the profile on a background thread. Every normal
+/// window shares one, through its own [`WindowSession`].
 ///
-/// Dropping it writes anything still pending.
+/// Dropping the last handle writes anything still pending.
 #[derive(Debug)]
 pub struct SessionStore {
-    path: PathBuf,
-    last: Option<SavedSession>,
+    next_window: Cell<u64>,
     tx: Option<Sender<Msg>>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl SessionStore {
     /// Starts a writer for the session file in `profile`. Does not read the file.
-    pub fn start(profile: &Path) -> Result<Self, UiMacError> {
+    pub fn start(profile: &Path) -> Result<Rc<Self>, UiMacError> {
         let path = profile.join(FILE_NAME);
         let (tx, rx) = mpsc::channel();
         let thread_path = path.clone();
@@ -58,41 +72,47 @@ impl SessionStore {
             .name("tandem-session-writer".to_owned())
             .spawn(move || writer_loop(&thread_path, &rx))
             .map_err(|e| UiMacError::SessionStore(format!("spawning the writer: {e}")))?;
-        Ok(Self {
-            path,
-            last: None,
+        Ok(Rc::new(Self {
+            next_window: Cell::new(0),
             tx: Some(tx),
             handle: Some(handle),
-        })
+        }))
     }
 
-    /// The session file this store writes.
+    /// A handle for one more window. Windows are saved in the order their
+    /// handles were made.
     #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub fn window(self: &Rc<Self>) -> WindowSession {
+        let key = self.next_window.get();
+        self.next_window.set(key + 1);
+        WindowSession {
+            store: Rc::clone(self),
+            key,
+            last: None,
+        }
     }
 
-    /// Records the current session. Queues a write only if it changed since the last call.
-    pub fn update(&mut self, session: SavedSession) {
-        if self.last.as_ref() == Some(&session) {
-            return;
-        }
-        if let Some(tx) = &self.tx
-            && tx.send(Msg::Save(Box::new(session.clone()))).is_err()
-        {
-            tracing::warn!("session writer stopped, changes are not saved");
-        }
-        self.last = Some(session);
+    /// Call as quitting starts. Windows that close after this stay in the file,
+    /// so the next launch brings every one of them back.
+    pub fn quitting(&self) {
+        self.send(Msg::Quitting);
     }
 
     /// Writes any pending change now and waits for it. Call before quitting.
     pub fn flush(&self) {
-        let Some(tx) = &self.tx else { return };
         let (ack, done) = mpsc::channel();
-        if tx.send(Msg::Flush(ack)).is_ok() {
+        if self.send(Msg::Flush(ack)) {
             // An error means the thread exited, so there is nothing left to wait for.
             let _ = done.recv();
         }
+    }
+
+    fn send(&self, msg: Msg) -> bool {
+        let sent = self.tx.as_ref().is_some_and(|tx| tx.send(msg).is_ok());
+        if !sent {
+            tracing::warn!("session writer stopped, changes are not saved");
+        }
+        sent
     }
 }
 
@@ -108,53 +128,129 @@ impl Drop for SessionStore {
     }
 }
 
+/// One window's place in the session file.
+#[derive(Debug)]
+pub struct WindowSession {
+    store: Rc<SessionStore>,
+    key: u64,
+    last: Option<SavedSession>,
+}
+
+impl WindowSession {
+    /// Records the window's current session. Queues a write only if it changed
+    /// since the last call.
+    pub fn update(&mut self, session: SavedSession) {
+        if self.last.as_ref() == Some(&session) {
+            return;
+        }
+        self.store
+            .send(Msg::Save(self.key, Box::new(session.clone())));
+        self.last = Some(session);
+    }
+
+    /// The window closed. Its tabs leave the file, unless the app is quitting or
+    /// it was the last window saved.
+    pub fn forget(&self) {
+        self.store.send(Msg::Forget(self.key));
+    }
+}
+
+/// What the writer thread holds: the last session of every window.
+#[derive(Debug, Default)]
+struct Windows {
+    saved: BTreeMap<u64, SavedSession>,
+    /// The last window closed while no other was saved. It stays in the file
+    /// until another window saves, so closing the last window keeps its tabs.
+    closed_last: Option<u64>,
+    quitting: bool,
+}
+
+impl Windows {
+    /// Applies one change. True when the file must be written again.
+    fn apply(&mut self, msg: Msg) -> bool {
+        match msg {
+            Msg::Save(key, session) => {
+                if let Some(closed) = self.closed_last.take_if(|c| *c != key) {
+                    self.saved.remove(&closed);
+                }
+                self.saved.insert(key, *session);
+                true
+            }
+            Msg::Forget(key) if !self.quitting && self.saved.contains_key(&key) => {
+                if self.saved.len() > 1 {
+                    self.saved.remove(&key);
+                    true
+                } else {
+                    self.closed_last = Some(key);
+                    false
+                }
+            }
+            Msg::Quitting => {
+                self.quitting = true;
+                false
+            }
+            Msg::Forget(_) | Msg::Flush(_) => false,
+        }
+    }
+
+    /// The file's contents: the first window, with the others inside it.
+    fn combined(&self) -> Option<SavedSession> {
+        let mut windows = self.saved.values();
+        let mut first = windows.next()?.clone();
+        first.windows = windows.cloned().collect();
+        Some(first)
+    }
+}
+
 /// Runs until every sender is gone. Writes pending changes before it exits.
 fn writer_loop(path: &Path, rx: &Receiver<Msg>) {
-    let mut pending: Option<Box<SavedSession>> = None;
+    let mut windows = Windows::default();
+    let mut pending = false;
     let mut first_change = Instant::now();
     let mut last_change = Instant::now();
     loop {
-        let msg = match &pending {
-            None => match rx.recv() {
+        let msg = if pending {
+            let deadline = (last_change + QUIET).min(first_change + MAX_DELAY);
+            let wait = deadline.saturating_duration_since(Instant::now());
+            match rx.recv_timeout(wait) {
+                Ok(msg) => msg,
+                Err(RecvTimeoutError::Timeout) => {
+                    write_pending(path, &windows, &mut pending);
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    write_pending(path, &windows, &mut pending);
+                    return;
+                }
+            }
+        } else {
+            match rx.recv() {
                 Ok(msg) => msg,
                 Err(_) => return,
-            },
-            Some(_) => {
-                let deadline = (last_change + QUIET).min(first_change + MAX_DELAY);
-                let wait = deadline.saturating_duration_since(Instant::now());
-                match rx.recv_timeout(wait) {
-                    Ok(msg) => msg,
-                    Err(RecvTimeoutError::Timeout) => {
-                        write_pending(path, &mut pending);
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => {
-                        write_pending(path, &mut pending);
-                        return;
-                    }
-                }
             }
         };
-        match msg {
-            Msg::Save(session) => {
-                let now = Instant::now();
-                if pending.is_none() {
-                    first_change = now;
-                }
-                last_change = now;
-                pending = Some(session);
+        if let Msg::Flush(ack) = msg {
+            write_pending(path, &windows, &mut pending);
+            let _ = ack.send(());
+            continue;
+        }
+        if windows.apply(msg) {
+            let now = Instant::now();
+            if !pending {
+                first_change = now;
             }
-            Msg::Flush(ack) => {
-                write_pending(path, &mut pending);
-                let _ = ack.send(());
-            }
+            last_change = now;
+            pending = true;
         }
     }
 }
 
-/// Writes and clears the pending session, logging any failure.
-fn write_pending(path: &Path, pending: &mut Option<Box<SavedSession>>) {
-    if let Some(session) = pending.take()
+/// Writes the combined session if a change is pending, logging any failure.
+fn write_pending(path: &Path, windows: &Windows, pending: &mut bool) {
+    if !std::mem::take(pending) {
+        return;
+    }
+    if let Some(session) = windows.combined()
         && let Err(error) = write(path, &session)
     {
         tracing::warn!(path = %path.display(), %error, "could not save the session");
@@ -162,50 +258,14 @@ fn write_pending(path: &Path, pending: &mut Option<Box<SavedSession>>) {
 }
 
 /// Writes a session file atomically and keeps the file it replaces as a backup.
-///
-/// The JSON goes to a temp file that is synced to disk before anything else
-/// moves, so a crash or power loss leaves either the old file or the new one,
-/// never half of one. The old file then becomes [`BACKUP_NAME`], and the temp
-/// file takes its place. A crash between those two renames leaves only the
-/// backup, which [`load`] falls back to.
+/// See [`tandem_durable::write`] for what a crash at any moment leaves.
 pub fn write(path: &Path, session: &SavedSession) -> Result<(), UiMacError> {
-    let io = |what: &str, p: &Path, e: std::io::Error| {
-        UiMacError::SessionStore(format!("{what} {}: {e}", p.display()))
-    };
-    let dir = path.parent().unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(dir).map_err(|e| io("creating", dir, e))?;
     let json = serde_json::to_vec_pretty(session)
         .map_err(|e| UiMacError::SessionStore(format!("encoding: {e}")))?;
-    let tmp = path.with_extension("json.tmp");
-    write_synced(&tmp, &json).map_err(|e| io("writing", &tmp, e))?;
-    let backup = backup_path(path);
-    match fs::rename(path, &backup) {
-        Err(e) if e.kind() != ErrorKind::NotFound => return Err(io("backing up", path, e)),
-        _ => {}
-    }
-    fs::rename(&tmp, path).map_err(|e| io("renaming", path, e))?;
-    // Make the renames themselves durable. Failing here loses nothing already
-    // written, so it is only logged.
-    if let Err(error) = fs::File::open(dir).and_then(|d| d.sync_all()) {
-        tracing::debug!(%error, "could not sync the profile directory");
-    }
+    tandem_durable::write(path, &json)
+        .map_err(|e| UiMacError::SessionStore(format!("writing {}: {e}", path.display())))?;
     tracing::debug!(path = %path.display(), tabs = session.tab_count(), "session saved");
     Ok(())
-}
-
-/// Writes `bytes` to a new file at `path` and waits until they are on disk.
-fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = fs::File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
-/// File name of the previous session, kept beside it in the profile.
-pub const BACKUP_NAME: &str = "session.json.bak";
-
-/// Where the backup of the session at `path` lives.
-fn backup_path(path: &Path) -> PathBuf {
-    path.with_file_name(BACKUP_NAME)
 }
 
 /// Just the version, read before the rest so a newer format is not misread.
@@ -214,83 +274,53 @@ struct Header {
     version: u32,
 }
 
-/// Why a session file could not be used.
-enum Unusable {
-    /// There is no file.
-    Missing,
-    /// The file exists but cannot be read, parsed or understood.
-    Bad(String),
-}
-
-/// Loads the session saved in `profile`.
+/// Reads the session saved in `profile`, and how that went.
 ///
-/// Returns `None` when there is no session yet. A file that cannot be read,
+/// The value is `None` when there is no session yet. A file that cannot be read,
 /// does not parse or has an unknown version is moved aside to
 /// `session.json.bad` with a warning, so the browser still starts and the old
 /// file is not lost. The backup from the write before is tried next, so a
-/// truncated or corrupt file costs at most the last few seconds of changes.
-/// Older versions are migrated with [`SavedSession::migrate`].
+/// truncated or corrupt file costs at most the last change. Older versions are
+/// migrated with [`SavedSession::migrate`].
 #[must_use]
-pub fn load(profile: &Path) -> Option<SavedSession> {
-    let path = profile.join(FILE_NAME);
-    let backup = backup_path(&path);
-    for file in [&path, &backup] {
-        match read(file) {
-            Ok(session) => {
-                tracing::info!(path = %file.display(), tabs = session.tab_count(), "session loaded");
-                return Some(session);
-            }
-            Err(Unusable::Missing) => {}
-            Err(Unusable::Bad(error)) => set_aside(file, &error),
+pub fn read(profile: &Path) -> Read<SavedSession> {
+    let read = tandem_durable::read(&profile.join(FILE_NAME), parse);
+    match &read.value {
+        Some(session) => {
+            tracing::info!(
+                tabs = session.tab_count(),
+                windows = 1 + session.windows.len(),
+                outcome = read.outcome().name(),
+                "session loaded"
+            );
         }
+        None => tracing::info!(outcome = read.outcome().name(), "no session to restore"),
     }
-    None
+    read
 }
 
-/// Reads, parses and migrates one session file.
-fn read(path: &Path) -> Result<SavedSession, Unusable> {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Err(Unusable::Missing),
-        Err(e) => return Err(Unusable::Bad(e.to_string())),
-    };
-    let header =
-        serde_json::from_slice::<Header>(&bytes).map_err(|e| Unusable::Bad(e.to_string()))?;
+/// Parses and migrates one session file.
+fn parse(bytes: &[u8]) -> Result<SavedSession, String> {
+    let header = serde_json::from_slice::<Header>(bytes).map_err(|e| e.to_string())?;
     if !(OLDEST_VERSION..=VERSION).contains(&header.version) {
-        return Err(Unusable::Bad(format!("unknown version {}", header.version)));
+        return Err(format!("unknown version {}", header.version));
     }
-    serde_json::from_slice::<SavedSession>(&bytes)
+    serde_json::from_slice::<SavedSession>(bytes)
         .map(SavedSession::migrate)
-        .map_err(|e| Unusable::Bad(e.to_string()))
-}
-
-/// Most files [`set_aside`] keeps before it reuses the last name.
-const MAX_ASIDE: u32 = 9;
-
-/// Moves an unusable file to `<name>.bad`, or `<name>.bad.2` and on if that is
-/// taken, so one bad file never replaces another the human may want back. It is
-/// also out of the way of the next write, which would otherwise make it the backup.
-fn set_aside(path: &Path, error: &str) {
-    let name = path
-        .file_name()
-        .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
-    let aside = (1..=MAX_ASIDE)
-        .map(|n| match n {
-            1 => path.with_file_name(format!("{name}.bad")),
-            n => path.with_file_name(format!("{name}.bad.{n}")),
-        })
-        .find(|p| !p.exists())
-        .unwrap_or_else(|| path.with_file_name(format!("{name}.bad.{MAX_ASIDE}")));
-    tracing::warn!(path = %path.display(), %error, aside = %aside.display(), "session not restored");
-    if let Err(error) = fs::rename(path, &aside) {
-        tracing::warn!(%error, "could not move the session file aside");
-    }
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
     use super::*;
     use crate::model::{Browser, Sidebar};
+
+    fn load(profile: &Path) -> Option<SavedSession> {
+        read(profile).value
+    }
 
     fn session(url: &str) -> SavedSession {
         let mut b = Browser::new("Personal");
@@ -315,9 +345,10 @@ mod tests {
     #[test]
     fn flush_writes_the_latest_change() {
         let dir = tempfile::tempdir().unwrap();
-        let mut store = SessionStore::start(dir.path()).unwrap();
-        store.update(session("https://a.test/"));
-        store.update(session("https://b.test/"));
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut window = store.window();
+        window.update(session("https://a.test/"));
+        window.update(session("https://b.test/"));
         store.flush();
         let loaded = load(dir.path()).unwrap();
         assert_eq!(loaded.spaces[0].tabs[0].url, "https://b.test/");
@@ -326,14 +357,15 @@ mod tests {
     #[test]
     fn writes_after_a_quiet_period_and_on_drop() {
         let dir = tempfile::tempdir().unwrap();
-        let mut store = SessionStore::start(dir.path()).unwrap();
-        store.update(session("https://a.test/"));
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut window = store.window();
+        window.update(session("https://a.test/"));
         assert_eq!(load(dir.path()), None, "debounced, not written yet");
         std::thread::sleep(QUIET * 3);
         assert!(load(dir.path()).is_some());
 
-        store.update(session("https://c.test/"));
-        drop(store);
+        window.update(session("https://c.test/"));
+        drop((window, store));
         assert_eq!(
             load(dir.path()).unwrap().spaces[0].tabs[0].url,
             "https://c.test/"
@@ -343,14 +375,15 @@ mod tests {
     #[test]
     fn unchanged_session_is_written_once() {
         let dir = tempfile::tempdir().unwrap();
-        let mut store = SessionStore::start(dir.path()).unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut window = store.window();
         let s = session("https://a.test/");
-        store.update(s.clone());
+        window.update(s.clone());
         store.flush();
-        fs::remove_file(store.path()).unwrap();
-        store.update(s);
+        fs::remove_file(dir.path().join(FILE_NAME)).unwrap();
+        window.update(s);
         store.flush();
-        assert!(!store.path().exists());
+        assert!(!dir.path().join(FILE_NAME).exists());
     }
 
     #[test]
@@ -426,8 +459,9 @@ mod tests {
         );
 
         // The next save must not turn the bad file, or anything else, into the backup.
-        let mut store = SessionStore::start(dir.path()).unwrap();
-        store.update(session("https://c.test/"));
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut window = store.window();
+        window.update(session("https://c.test/"));
         store.flush();
         assert_eq!(fs::read(dir.path().join(BACKUP_NAME)).unwrap(), bak_before);
         assert_eq!(url_of(&load(dir.path()).unwrap()), "https://c.test/");
@@ -515,6 +549,104 @@ mod tests {
             url_of(&kept),
             "https://a.test/",
             "the unread session survives"
+        );
+    }
+
+    fn urls(session: &SavedSession) -> Vec<&str> {
+        std::iter::once(session)
+            .chain(&session.windows)
+            .map(url_of)
+            .collect()
+    }
+
+    #[test]
+    fn every_window_is_saved_in_the_order_it_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut first = store.window();
+        let mut second = store.window();
+        second.update(session("https://two.test/"));
+        first.update(session("https://one.test/"));
+        store.flush();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(urls(&loaded), ["https://one.test/", "https://two.test/"]);
+        assert_eq!(loaded.tab_count(), 2);
+    }
+
+    #[test]
+    fn a_window_closed_while_others_stay_leaves_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut first = store.window();
+        let mut second = store.window();
+        first.update(session("https://one.test/"));
+        second.update(session("https://two.test/"));
+        first.forget();
+        store.flush();
+        assert_eq!(urls(&load(dir.path()).unwrap()), ["https://two.test/"]);
+    }
+
+    #[test]
+    fn windows_closing_as_the_app_quits_stay_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut first = store.window();
+        let mut second = store.window();
+        first.update(session("https://one.test/"));
+        second.update(session("https://two.test/"));
+        store.flush();
+        store.quitting();
+        first.forget();
+        second.forget();
+        drop((first, second));
+        drop(store);
+        assert_eq!(
+            urls(&load(dir.path()).unwrap()),
+            ["https://one.test/", "https://two.test/"]
+        );
+    }
+
+    #[test]
+    fn closing_the_last_window_keeps_it_until_another_saves() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut only = store.window();
+        only.update(session("https://one.test/"));
+        // A change still waiting for its write is not lost by the close.
+        only.update(session("https://latest.test/"));
+        only.forget();
+        store.flush();
+        assert_eq!(urls(&load(dir.path()).unwrap()), ["https://latest.test/"]);
+
+        // A private window kept the app open, then a new window opened.
+        let mut next = store.window();
+        next.update(session("https://new.test/"));
+        store.flush();
+        assert_eq!(urls(&load(dir.path()).unwrap()), ["https://new.test/"]);
+    }
+
+    /// The window of loss: a change reaches the disk at most [`MAX_DELAY`] after
+    /// it was made, even while changes keep coming faster than [`QUIET`].
+    #[test]
+    fn steady_changes_reach_the_disk_within_the_max_delay() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::start(dir.path()).unwrap();
+        let mut window = store.window();
+        let began = Instant::now();
+        window.update(session("https://0.test/"));
+        let mut n = 1;
+        let on_disk = loop {
+            std::thread::sleep(QUIET / 3);
+            window.update(session(&format!("https://{n}.test/")));
+            n += 1;
+            if load(dir.path()).is_some() {
+                break began.elapsed();
+            }
+            assert!(began.elapsed() < MAX_DELAY * 3, "never written");
+        };
+        assert!(
+            on_disk < MAX_DELAY + Duration::from_millis(400),
+            "first write after {on_disk:?}"
         );
     }
 }

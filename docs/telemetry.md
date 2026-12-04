@@ -35,7 +35,7 @@ Sent while "Share anonymous usage" is on.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `app_started` | `first_run` | tandem launched. |
+| `app_started` | `first_run`, `previous_exit`: `clean`, `unclean` or `unknown` | tandem launched. `previous_exit` says whether the run before quit normally. `unclean` means it crashed, was killed or lost power. See [crash-free sessions](#crash-free-sessions). |
 | `app_launched` | `launch_ms`, `cef_ms`, `window_ms`, `first_page_ms`, `first_page_failed`, `mcp_ms`, `restore_ms`, `tabs`, `spaces`, `slow` | The launch finished. Each `_ms` is from process start, as in [performance](performance.md#launch). `first_page_ms` is left out with no tab open, `mcp_ms` when the MCP server failed, and `restore_ms` on a fresh profile. `tabs` and `spaces` are how many were restored. |
 | `app_quit` | `minutes` | tandem quit. Minutes since launch. |
 | `command_used` | `command`, such as `new_tab` or `split_toggle` | A shortcut, menu item or command bar command ran. Names are in `model/keys/command_name.rs`. |
@@ -83,6 +83,7 @@ Sent while "Send crash reports" is on.
 | --- | --- | --- |
 | `$exception` | type, message, stack frames, `process` | tandem crashed, sent on the next launch. |
 | `error_logged` | `target`, such as `tandem_shell::agents`, and `at`, a source file and line | Code logged an error. Each place once per launch. Not the message. |
+| `store_recovered` | `store`: `session`, `settings` or `permissions`, and `outcome`: `backup` or `fresh` | A saved file was damaged at launch. `backup`: the copy from the write before was used. `fresh`: nothing could be used, so that file started empty. Not the file's path or what it held. |
 
 Crash reports come from two places.
 
@@ -90,6 +91,19 @@ Crash reports come from two places.
 2. Native crashes, such as a fault inside Chromium. macOS writes those to `~/Library/Logs/DiagnosticReports/`. tandem reads only its own reports there, only ones newer than the last it saw, and never deletes them.
 
 A report keeps the exception type, a short message and up to 40 frames of function and binary names. Source paths are cut to the repo, as in `crates/tandem-broker/src/lib.rs`. URLs, emails and other paths in a message become `<url>`, `<email>` and `<path>`, and the message is cut to 300 characters. Registers, memory and the other threads are never read.
+
+### Crash-free sessions
+
+The share of runs that ended normally. Each launch leaves a marker, `<profile>/telemetry/running`, and a normal quit removes it. The next launch's `app_started` reports `previous_exit`. In PostHog SQL:
+
+```sql
+SELECT countIf(properties.previous_exit = 'clean')
+     / countIf(properties.previous_exit IN ('clean', 'unclean')) AS crash_free
+FROM events
+WHERE event = 'app_started' AND timestamp > now() - INTERVAL 30 DAY
+```
+
+A run counts against the rate if it crashed, was force quit, was killed or lost power. A run that never launches again is not counted. `$exception` says which crashes were tandem's own.
 
 ## Update checks
 

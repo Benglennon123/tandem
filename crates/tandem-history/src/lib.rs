@@ -25,7 +25,7 @@ use std::time::SystemTime;
 pub use agents::{AgentLine, AgentTask};
 pub use error::HistoryError;
 pub use imported::{Import, ImportedBookmark, ImportedPage, from_unix_secs};
-pub use store::HistoryStore;
+pub use store::{HistoryStore, SCHEMA_VERSION};
 pub use writer::HistoryWriter;
 
 /// Who made a visit.

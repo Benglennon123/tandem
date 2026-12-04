@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "search": {
+    "engine": {
+      "kind": "kagi"
+    },
+    "suggestions": false
+  },
+  "import": {
+    "add_to_sidebar": true,
+    "safari": null,
+    "chrome": null,
+    "arc": null,
+    "brave": null,
+    "zen": null,
+    "firefox": null
+  },
+  "tabs": {
+    "unload_idle": true,
+    "unload_after_minutes": 25,
+    "auto_archive": "off",
+    "keep_closed": "quit",
+    "auto_picture_in_picture": true
+  },
+  "appearance": {
+    "theme": "match_system",
+    "accent": "ink_blue",
+    "density": "comfortable",
+    "sidebar_side": "left",
+    "paper_grain": false,
+    "agent_activity": "everything"
+  },
+  "welcome": {
+    "shown": false
+  },
+  "updates": {
+    "automatic": true
+  },
+  "telemetry": {
+    "usage": true,
+    "crash_reports": true
+  },
+  "uploads": {
+    "folders": []
+  },
+  "replay": {
+    "frames": true
+  },
+  "links": {
+    "from_other_apps": "quick_window"
+  },
+  "shortcuts": {},
+  "agents": {
+    "keep_history": true
+  },
+  "blocking": {
+    "ads_and_trackers": true
+  },
+  "panels": {
+    "mode": "docked",
+    "items": []
+  }
+}

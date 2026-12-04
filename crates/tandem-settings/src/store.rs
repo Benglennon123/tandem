@@ -1,14 +1,15 @@
 //! The settings file on disk.
 //!
 //! The file is small and changes only when the human edits a setting, so writes are
-//! synchronous. Each write goes to a temporary file first and is renamed into place, so
-//! a crash never leaves half a file.
+//! synchronous. Each write goes through [`tandem_durable::write`]: a crash or power
+//! loss leaves the old file or the new one, and the one before is kept as
+//! `settings.json.bak`. A file that cannot be used is moved aside and the backup is
+//! read instead, so a damaged file costs at most the last change.
 
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use tandem_durable::Outcome;
 
 use crate::{Settings, SettingsError, VERSION};
 
@@ -23,26 +24,28 @@ pub struct SettingsStore {
     /// Set when the file came from a newer tandem. Its settings are used but the file
     /// is never overwritten.
     newer: Option<u32>,
+    /// How reading the file went.
+    outcome: Outcome,
 }
 
 impl SettingsStore {
     /// Loads `<profile>/settings.json`. A missing file gives the defaults. A file that
-    /// does not parse is moved aside to `settings.json.bad` and the defaults are used.
+    /// cannot be read or parsed is moved aside to `settings.json.bad`, and the backup
+    /// from the write before is used. Only when both are bad are the defaults used.
     #[must_use]
     pub fn open(profile: &Path) -> Self {
         let path = profile.join(FILE_NAME);
-        let (settings, newer) = match fs::read(&path) {
-            Ok(bytes) => load(&path, &bytes),
-            Err(e) if e.kind() == ErrorKind::NotFound => (Settings::default(), None),
-            Err(error) => {
-                tracing::warn!(path = %path.display(), %error, "could not read settings");
-                (Settings::default(), None)
-            }
-        };
+        let read = tandem_durable::read(&path, parse);
+        let outcome = read.outcome();
+        if outcome != Outcome::Clean {
+            tracing::warn!(outcome = outcome.name(), "settings file was damaged");
+        }
+        let (settings, newer) = read.value.unwrap_or_default();
         Self {
             path,
             settings,
             newer,
+            outcome,
         }
     }
 
@@ -56,6 +59,12 @@ impl SettingsStore {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// How reading the file went: clean, from the backup, or fresh after damage.
+    #[must_use]
+    pub fn outcome(&self) -> Outcome {
+        self.outcome
     }
 
     /// Changes the settings and writes the file.
@@ -74,31 +83,19 @@ impl SettingsStore {
     }
 
     fn save(&self) -> Result<(), SettingsError> {
-        let io = |source| SettingsError::Io {
-            path: self.path.clone(),
-            source,
-        };
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir).map_err(io)?;
-        }
         let mut json = serde_json::to_vec_pretty(&self.settings)?;
         json.push(b'\n');
-        let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, json).map_err(io)?;
-        fs::rename(&tmp, &self.path).map_err(io)
+        tandem_durable::write(&self.path, &json).map_err(|source| SettingsError::Io {
+            path: self.path.clone(),
+            source,
+        })
     }
 }
 
 /// Parses a settings file. Returns the settings, and the file's version if it is newer
 /// than this build.
-fn load(path: &Path, bytes: &[u8]) -> (Settings, Option<u32>) {
-    let value = match serde_json::from_slice::<Value>(bytes) {
-        Ok(v) => v,
-        Err(error) => {
-            set_aside(path, &error);
-            return (Settings::default(), None);
-        }
-    };
+fn parse(bytes: &[u8]) -> Result<(Settings, Option<u32>), String> {
+    let value = serde_json::from_slice::<Value>(bytes).map_err(|e| e.to_string())?;
     let version = value
         .get("version")
         .and_then(Value::as_u64)
@@ -111,36 +108,25 @@ fn load(path: &Path, bytes: &[u8]) -> (Settings, Option<u32>) {
             "settings file is from a newer tandem. Using it read only"
         );
     }
-    match serde_json::from_value::<Settings>(migrate(value, version)) {
-        Ok(mut settings) => {
-            settings.version = VERSION;
-            (settings, newer)
-        }
-        Err(error) => {
-            set_aside(path, &error);
-            (Settings::default(), None)
-        }
-    }
+    let mut settings =
+        serde_json::from_value::<Settings>(migrate(value, version)).map_err(|e| e.to_string())?;
+    settings.version = VERSION;
+    Ok((settings, newer))
 }
 
 /// Brings a file from an older version up to [`VERSION`].
 ///
 /// Version 1 is the first. A file without a version is treated as version 1. Add a step
-/// here when a later version changes what an existing field means.
+/// here when a later version changes what an existing field means, with a fixture in
+/// `tests/fixtures/` that `tests/upgrade.rs` loads.
 fn migrate(value: Value, _from: u32) -> Value {
     value
 }
 
-fn set_aside(path: &Path, error: &serde_json::Error) {
-    let bad = path.with_extension("json.bad");
-    tracing::warn!(path = %path.display(), %error, "settings file is damaged. Starting fresh");
-    if let Err(error) = fs::rename(path, &bad) {
-        tracing::warn!(%error, "could not move the damaged settings file aside");
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::{ImportRecord, SearchEngine};
 
@@ -206,6 +192,59 @@ mod tests {
         assert_eq!(store.get(), &Settings::default());
         assert!(!path.exists());
         assert!(d.path().join("settings.json.bad").exists());
+        assert_eq!(store.outcome(), Outcome::Fresh);
+    }
+
+    #[test]
+    fn a_damaged_file_falls_back_to_the_settings_before() {
+        let d = dir();
+        let mut store = SettingsStore::open(d.path());
+        assert!(
+            store
+                .update(|s| s.search.engine = SearchEngine::Kagi)
+                .is_ok()
+        );
+        assert!(
+            store
+                .update(|s| s.search.engine = SearchEngine::Bing)
+                .is_ok()
+        );
+        let path = d.path().join(FILE_NAME);
+        let full = fs::read(&path).unwrap_or_default();
+        assert!(fs::write(&path, &full[..full.len() / 3]).is_ok());
+
+        let again = SettingsStore::open(d.path());
+        assert_eq!(
+            again.get().search.engine,
+            SearchEngine::Kagi,
+            "not the defaults"
+        );
+        assert_eq!(again.outcome(), Outcome::Backup);
+        // Every later open in the same launch sees the same settings.
+        assert_eq!(SettingsStore::open(d.path()).get(), again.get());
+    }
+
+    #[test]
+    fn an_unreadable_file_is_never_overwritten_with_defaults() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let d = dir();
+        let mut store = SettingsStore::open(d.path());
+        assert!(
+            store
+                .update(|s| s.search.engine = SearchEngine::Kagi)
+                .is_ok()
+        );
+        let path = d.path().join(FILE_NAME);
+        assert!(fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).is_ok());
+        if fs::read(&path).is_ok() {
+            return; // Root reads anything.
+        }
+        let mut again = SettingsStore::open(d.path());
+        assert!(again.update(|s| s.search.suggestions = false).is_ok());
+        let aside = d.path().join("settings.json.bad");
+        assert!(fs::set_permissions(&aside, fs::Permissions::from_mode(0o600)).is_ok());
+        let kept = fs::read_to_string(&aside).unwrap_or_default();
+        assert!(kept.contains("kagi"), "the unread file survives: {kept}");
     }
 
     #[test]

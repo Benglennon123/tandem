@@ -14,7 +14,7 @@ use crate::{HistoryEntry, HistoryError, Visitor};
 const FILE: &str = "history.sqlite";
 
 /// Schema version, kept in `PRAGMA user_version`.
-const VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// How long a write waits for another connection, such as an import, to finish.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -101,8 +101,8 @@ impl HistoryStore {
         if version < 3 {
             conn.execute_batch(crate::agents::SCHEMA_V3)?;
         }
-        if version < VERSION {
-            conn.pragma_update(None, "user_version", VERSION)?;
+        if version < SCHEMA_VERSION {
+            conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         Ok(Self {
             conn: Mutex::new(conn),
