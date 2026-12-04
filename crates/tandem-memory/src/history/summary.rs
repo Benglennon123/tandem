@@ -1,5 +1,6 @@
 //! What a stretch of memory history says: typical and worst sizes by role, how
-//! they moved over time, which sessions grew, and the largest processes seen.
+//! they moved over time, which sessions grew, the largest processes seen, and the
+//! sites whose renderers were largest.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -92,6 +93,7 @@ fn app_summary(out: &mut String, app: &str, samples: &[&Sample], now: u64) {
     over_time(out, samples, now);
     session_table(out, &sessions, now);
     largest(out, samples);
+    by_site(out, samples);
 }
 
 fn over_time(out: &mut String, samples: &[&Sample], now: u64) {
@@ -195,33 +197,95 @@ fn slope(session: &[&Sample]) -> Option<f64> {
 
 /// The processes with the highest peaks, one row per process.
 fn largest(out: &mut String, samples: &[&Sample]) {
-    let mut seen: BTreeMap<(i32, i32), (&super::TopProcess, u64)> = BTreeMap::new();
+    let mut seen: BTreeMap<(i32, i32), (&super::TopProcess, u64, String)> = BTreeMap::new();
     for sample in samples {
         for p in &sample.top {
-            let entry = seen.entry((sample.pid, p.pid)).or_insert((p, 0));
+            let entry = seen
+                .entry((sample.pid, p.pid))
+                .or_insert((p, 0, String::new()));
             entry.0 = p;
             entry.1 = entry.1.max(p.mb);
+            let hosts = p.hosts();
+            if !hosts.is_empty() {
+                entry.2 = hosts;
+            }
         }
     }
     let mut rows: Vec<_> = seen.into_values().collect();
-    rows.sort_by_key(|(p, _)| std::cmp::Reverse(p.peak_mb));
-    let _ = writeln!(out, "\n  largest processes seen, by peak");
+    rows.sort_by_key(|(p, _, _)| std::cmp::Reverse(p.peak_mb));
     let _ = writeln!(
         out,
-        "  {:>7}  {:<20} {:>8} {:>8} {:>8}",
+        "\n  largest processes seen, by peak, with the sites last seen"
+    );
+    let _ = writeln!(
+        out,
+        "  {:>7}  {:<20} {:>8} {:>8} {:>8}  sites",
         "pid", "role", "peak", "high", "last"
     );
-    for (p, high) in rows.into_iter().take(8) {
+    for (p, high, hosts) in rows.into_iter().take(8) {
         let role = match &p.service {
             Some(service) => format!("{} ({service})", p.role.label()),
             None => p.role.label().to_owned(),
         };
         let _ = writeln!(
             out,
-            "  {:>7}  {role:<20} {:>5} MB {high:>5} MB {:>5} MB",
-            p.pid, p.peak_mb, p.mb
+            "  {:>7}  {role:<20} {:>5} MB {high:>5} MB {:>5} MB  {}",
+            p.pid,
+            p.peak_mb,
+            p.mb,
+            clip(&hosts)
         );
     }
+}
+
+/// Renderers by the sites they host, largest first. A renderer with two sites
+/// counts once, under both together. Only the largest processes of each sample
+/// are kept, so small sites do not show.
+fn by_site(out: &mut String, samples: &[&Sample]) {
+    let mut sites: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+    for sample in samples {
+        for p in sample.top.iter().filter(|p| p.role == Role::Renderer) {
+            let hosts = p.hosts();
+            if !hosts.is_empty() {
+                sites.entry(hosts).or_default().push(p.mb);
+            }
+        }
+    }
+    if sites.is_empty() {
+        return;
+    }
+    let mut rows: Vec<_> = sites
+        .into_iter()
+        .map(|(hosts, mb)| (hosts, mb.len(), Stats::of(mb)))
+        .collect();
+    rows.sort_by_key(|(_, _, s)| std::cmp::Reverse(s.max));
+    let _ = writeln!(
+        out,
+        "\n  largest renderers by site, over samples where they were in the top"
+    );
+    let _ = writeln!(
+        out,
+        "  {:<32} {:>8} {:>8} {:>8}",
+        "sites", "median", "max", "samples"
+    );
+    for (hosts, n, s) in rows.into_iter().take(12) {
+        let _ = writeln!(
+            out,
+            "  {:<32} {:>5} MB {:>5} MB {n:>8}",
+            clip(&hosts),
+            s.median,
+            s.max
+        );
+    }
+}
+
+/// `text` cut to fit a 32 character column.
+fn clip(text: &str) -> String {
+    if text.chars().count() <= 32 {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(31).collect();
+    format!("{cut}…")
 }
 
 struct Stats {
@@ -271,7 +335,7 @@ fn ago(secs: u64) -> String {
 mod tests {
     use super::*;
     use crate::history::tests::report;
-    use crate::history::{Sample, Tabs};
+    use crate::history::{Sample, Sites, Tabs};
 
     fn at(pid: i32, at: u64, renderer: u64) -> Sample {
         let sizes = [
@@ -279,7 +343,12 @@ mod tests {
             (Role::Renderer, renderer),
             (Role::Gpu, 100),
         ];
-        Sample::new(&report(pid, &sizes), at, Some(Tabs { open: 10, views: 2 }))
+        Sample::new(
+            &report(pid, &sizes),
+            at,
+            Some(Tabs { open: 10, views: 2 }),
+            &Sites::new(),
+        )
     }
 
     #[test]
@@ -306,6 +375,29 @@ mod tests {
         );
         assert!(text.contains("+100 MB/h"), "{text}");
         assert!(text.contains("225 MB of renderer per loaded tab"), "{text}");
+    }
+
+    #[test]
+    fn renderers_show_their_sites() {
+        let mut big = at(7, 0, 900);
+        let mut small = at(7, 60, 400);
+        for (sample, site) in [(&mut big, "github.com"), (&mut small, "github.com")] {
+            for p in sample.top.iter_mut().filter(|p| p.role == Role::Renderer) {
+                p.sites = vec![site.to_owned()];
+            }
+        }
+        let mut framed = at(7, 120, 300);
+        for p in framed.top.iter_mut().filter(|p| p.role == Role::Renderer) {
+            p.frames = vec!["youtube.com".to_owned()];
+        }
+        let text = summary(&[big, small, framed], 180);
+        assert!(text.contains("largest renderers by site"), "{text}");
+        let row = |site: &str| text.lines().rfind(|l| l.trim_start().starts_with(site));
+        let github = row("github.com").unwrap_or_default();
+        assert!(github.contains("900 MB"), "{text}");
+        assert!(github.trim_end().ends_with('2'), "{text}");
+        assert!(row("frames youtube.com").is_some(), "{text}");
+        assert_eq!(clip(&"a".repeat(40)).chars().count(), 32);
     }
 
     #[test]

@@ -159,7 +159,19 @@ fn run() -> anyhow::Result<()> {
         launch::step("startup memory logger", || {
             let history =
                 tandem_memory::history::dir_in(&tandem_core::paths::default_profile_dir());
-            if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE, Some(history)) {
+            tandem_memory::history::set_site_source(|| {
+                tandem_engine_cef::renderer_sites::renderer_sites()
+                    .into_iter()
+                    .map(|(pid, s)| {
+                        let hosted = tandem_memory::history::Hosted {
+                            pages: s.pages,
+                            frames: s.frames,
+                        };
+                        (pid, hosted)
+                    })
+                    .collect()
+            });
+            if let Err(error) = tandem_memory::spawn_logger(memory_sample(), Some(history)) {
                 tracing::warn!(%error, "memory will not be logged");
             }
         });
@@ -188,8 +200,16 @@ fn run() -> anyhow::Result<()> {
 }
 
 /// How often the browser logs the memory of its process tree. See docs/performance.md.
+/// `TANDEM_MEMORY_SAMPLE_SECS` overrides it, so a short benchmark run gets samples.
 #[cfg(all(feature = "cef", target_os = "macos"))]
-const MEMORY_SAMPLE: std::time::Duration = std::time::Duration::from_secs(60);
+fn memory_sample() -> std::time::Duration {
+    let secs = std::env::var("TANDEM_MEMORY_SAMPLE_SECS")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|&s| s > 0)
+        .unwrap_or(60);
+    std::time::Duration::from_secs(secs)
+}
 
 /// CEF's profile directory. `TANDEM_CEF_CACHE` overrides the default.
 #[cfg(all(feature = "cef", target_os = "macos"))]

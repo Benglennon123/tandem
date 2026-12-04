@@ -46,7 +46,12 @@ fn keep(history: &mut Option<PathBuf>, report: &MemoryReport) {
     let Some(dir) = history.as_deref() else {
         return;
     };
-    let sample = Sample::new(report, crate::history::now(), crate::history::tabs::noted());
+    let sample = Sample::new(
+        report,
+        crate::history::now(),
+        crate::history::tabs::noted(),
+        &crate::history::sites::current(),
+    );
     if let Err(error) = crate::history::append(dir, &sample) {
         tracing::warn!(%error, "memory history stopped");
         *history = None;

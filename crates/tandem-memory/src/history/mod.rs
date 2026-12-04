@@ -3,9 +3,11 @@
 //! The shell appends a sample every minute while it runs, and `just mem --record`
 //! does the same for any browser. `just mem-history` reads them back and sums them
 //! up with [`summary`]. Files live in a folder of the profile, named by UTC day,
-//! and are kept for [`KEEP_DAYS`]. A sample holds sizes and roles only, never a
-//! URL or title.
+//! and are kept for [`KEEP_DAYS`]. A sample holds sizes, roles and the sites each
+//! large renderer hosts, as registrable domains such as `github.com`. Never a URL,
+//! path or title.
 
+pub(crate) mod sites;
 pub mod summary;
 pub(crate) mod tabs;
 
@@ -20,13 +22,14 @@ use serde::{Deserialize, Serialize};
 use crate::format::whole_megabytes;
 use crate::report::{MemoryReport, Role};
 
+pub use sites::{Hosted, Sites, set_site_source};
 pub use tabs::{Tabs, note_tabs};
 
 /// Days of samples kept. Older files are deleted when a new day's file starts.
 pub const KEEP_DAYS: u64 = 30;
 
 /// How many of the largest processes each sample keeps.
-const TOP: usize = 5;
+const TOP: usize = 12;
 
 const DAY: u64 = 86_400;
 
@@ -73,11 +76,34 @@ pub struct TopProcess {
     pub mb: u64,
     /// The highest footprint over its life, in megabytes.
     pub peak_mb: u64,
+    /// For a renderer, the sites of the tab pages it runs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sites: Vec<String>,
+    /// For a renderer, sites it runs only in frames inside other sites' pages.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frames: Vec<String>,
+}
+
+impl TopProcess {
+    /// What it hosts, such as `github.com` or `frames youtube.com`. Empty if unknown.
+    pub fn hosts(&self) -> String {
+        hosts(&self.sites, &self.frames)
+    }
+}
+
+/// `pages` joined, or `frames ` and the frame sites when it runs no pages.
+pub fn hosts(pages: &[String], frames: &[String]) -> String {
+    if pages.is_empty() && !frames.is_empty() {
+        format!("frames {}", frames.join(", "))
+    } else {
+        pages.join(", ")
+    }
 }
 
 impl Sample {
-    /// The sample for `report`, taken at `at` seconds since the epoch.
-    pub fn new(report: &MemoryReport, at: u64, tabs: Option<Tabs>) -> Sample {
+    /// The sample for `report`, taken at `at` seconds since the epoch, with the
+    /// sites each renderer hosts.
+    pub fn new(report: &MemoryReport, at: u64, tabs: Option<Tabs>, sites: &Sites) -> Sample {
         let roles = report
             .by_role()
             .into_iter()
@@ -91,12 +117,17 @@ impl Sample {
         let top = processes
             .into_iter()
             .take(TOP)
-            .map(|p| TopProcess {
-                pid: p.pid,
-                role: p.role,
-                service: p.service.clone(),
-                mb: whole_megabytes(p.usage.footprint),
-                peak_mb: whole_megabytes(p.usage.peak),
+            .map(|p| {
+                let hosted = sites.get(&p.pid).cloned().unwrap_or_default();
+                TopProcess {
+                    pid: p.pid,
+                    role: p.role,
+                    service: p.service.clone(),
+                    mb: whole_megabytes(p.usage.footprint),
+                    peak_mb: whole_megabytes(p.usage.peak),
+                    sites: hosted.pages,
+                    frames: hosted.frames,
+                }
             })
             .collect();
         Sample {
@@ -262,24 +293,36 @@ pub(crate) mod tests {
             (Role::Utility, 10),
             (Role::Utility, 12),
         ];
-        let sample = Sample::new(&report(10, &sizes), 5, None);
+        let hosted = Hosted {
+            pages: vec!["github.com".to_owned()],
+            frames: vec!["youtube.com".to_owned()],
+        };
+        let sites = Sites::from([(12, hosted), (11, Hosted::default())]);
+        let sample = Sample::new(&report(10, &sizes), 5, None, &sites);
         assert_eq!(sample.total_mb, 722);
         assert_eq!(sample.role(Role::Renderer), RoleMb { mb: 350, count: 2 });
         assert_eq!(sample.role(Role::Plugin), RoleMb::default());
         let top: Vec<u64> = sample.top.iter().map(|p| p.mb).collect();
-        assert_eq!(top, [300, 200, 150, 50, 12]);
+        assert_eq!(top, [300, 200, 150, 50, 12, 10]);
         assert_eq!(sample.top[0].peak_mb, 600);
+        assert_eq!(sample.top[0].hosts(), "github.com");
+        assert_eq!(sample.top[0].frames, ["youtube.com"]);
+        assert_eq!(sample.top[1].hosts(), "");
+        assert_eq!(
+            hosts(&[], &["ads.example".to_owned()]),
+            "frames ads.example"
+        );
     }
 
     #[test]
     fn samples_round_trip_and_old_days_are_pruned() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let report = report(10, &[(Role::Browser, 100)]);
-        let old = Sample::new(&report, 0, None);
+        let old = Sample::new(&report, 0, None, &Sites::new());
         let tabs = Some(Tabs { open: 3, views: 2 });
         let today = 40 * DAY;
-        let recent = Sample::new(&report, today - DAY, tabs);
-        let now = Sample::new(&report, today + 60, tabs);
+        let recent = Sample::new(&report, today - DAY, tabs, &Sites::new());
+        let now = Sample::new(&report, today + 60, tabs, &Sites::new());
         append(dir.path(), &old)?;
         append(dir.path(), &recent)?;
         std::fs::write(dir.path().join("notes.txt"), "kept")?;

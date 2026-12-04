@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use serde::Serialize;
+use tandem_memory::history::TopProcess;
 use tandem_memory::{MemoryReport, Role, format};
 
 use crate::browser::{Browser, Kind};
@@ -66,6 +67,9 @@ pub(crate) struct RunResult {
     pub(crate) last: MemoryReport,
     /// The page viewport the fixture pages reported, in CSS pixels, if any did.
     pub(crate) viewport: Option<(u32, u32)>,
+    /// tandem's largest renderers in the last sample it kept, with their sites.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) sites: Vec<TopProcess>,
 }
 
 impl RunResult {
@@ -162,6 +166,8 @@ pub(crate) fn run_once(
     quit(pid, &name, &tree);
     if let Ok(result) = &mut result {
         result.viewport = typical(&crate::fixtures::take_viewports());
+        result.sites = renderer_sites(&dir.path().join("profile"));
+        print_sites(out, &result.sites)?;
     }
     // The profile dir goes once the browser is gone.
     drop(dir);
@@ -231,7 +237,33 @@ fn sample(
         samples,
         last,
         viewport: None,
+        sites: Vec::new(),
     })
+}
+
+/// The renderers with sites in the newest sample tandem kept in `profile`.
+fn renderer_sites(profile: &Path) -> Vec<TopProcess> {
+    let dir = tandem_memory::history::dir_in(profile);
+    let samples = tandem_memory::history::read(&dir, 0).unwrap_or_default();
+    samples.last().map_or_else(Vec::new, |s| {
+        s.top
+            .iter()
+            .filter(|p| p.role == Role::Renderer && !p.hosts().is_empty())
+            .cloned()
+            .collect()
+    })
+}
+
+/// One line of the largest renderers and their sites.
+fn print_sites(out: &mut impl std::io::Write, sites: &[TopProcess]) -> std::io::Result<()> {
+    if sites.is_empty() {
+        return Ok(());
+    }
+    let list: Vec<String> = sites
+        .iter()
+        .map(|p| format!("{} {} MB", p.hosts(), p.mb))
+        .collect();
+    writeln!(out, "  largest renderers: {}", list.join(", "))
 }
 
 /// The most common viewport, the largest on a tie. Pages in background tabs

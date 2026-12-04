@@ -107,6 +107,7 @@ wrap_render_process_handler! {
         ) -> ::std::os::raw::c_int {
             let message = message.as_deref();
             let handled = crate::renderer_ping::on_process_message(frame.as_deref(), message)
+                || crate::renderer_pid::on_process_message(frame.as_deref(), message)
                 || crate::passkeys::renderer::on_process_message(message)
                 || crate::tailors::renderer::on_process_message(
                     browser.as_deref(),

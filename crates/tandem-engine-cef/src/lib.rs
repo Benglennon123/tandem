@@ -21,6 +21,7 @@
 //! - [`private::PrivateContext`] is the in-memory request context private windows share.
 //! - [`profile::ProfileContext`] is the on-disk request context of one named profile.
 //! - [`filter`] is the hook the app sets to block requests and hide parts of pages.
+//! - [`renderer_sites`] says which sites each renderer process hosts, for memory.
 
 // cef-rs is a thin FFI binding. Its wrapper macros and the macOS `NSApplication`
 // subclass that CEF requires both expand to `unsafe` code. Only the `cef` build needs it.
@@ -70,7 +71,10 @@ pub mod profile;
 pub mod prompts;
 pub(crate) mod quit;
 #[cfg(feature = "cef")]
+mod renderer_pid;
+#[cfg(feature = "cef")]
 mod renderer_ping;
+pub mod renderer_sites;
 pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;

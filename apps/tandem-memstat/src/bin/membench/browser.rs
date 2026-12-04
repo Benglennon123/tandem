@@ -173,6 +173,11 @@ impl Browser {
                     // Show the window without taking focus from the human.
                     "TANDEM_LAUNCH_BACKGROUND=1".into(),
                     "TANDEM_TELEMETRY=off".into(),
+                    // Kept samples name each renderer's sites. Read back at the end.
+                    format!(
+                        "TANDEM_MEMORY_SAMPLE_SECS={}",
+                        schedule.interval.as_secs().max(1)
+                    ),
                 ];
                 // Launch Services starts the app with a clean environment, so the
                 // switches are only there when a variant sets them.

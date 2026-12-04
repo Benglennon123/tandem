@@ -189,6 +189,7 @@ wrap_request_handler! {
             let status = sys::cef_termination_status_t::from(status) as i32;
             if let Some(browser) = browser {
                 hang::ended(browser.identifier());
+                process_sites::forget(browser.identifier());
             }
             if is_quitting() {
                 return;

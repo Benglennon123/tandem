@@ -55,6 +55,7 @@ wrap_load_handler! {
         ) {
             if let Some(frame) = frame.as_deref() {
                 watch_media(frame);
+                process_sites::ask(frame);
             }
             let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
                 return;
@@ -93,6 +94,7 @@ wrap_load_handler! {
             if let Some(browser) = browser {
                 crate::tailors::on_load_start(browser);
                 hang::committed(browser.identifier());
+                process_sites::forget(browser.identifier());
                 clock(browser.identifier(), |c| c.committed(Instant::now()));
             }
             // A new document: the last one's sound stopped with it. Load start comes

@@ -1,5 +1,6 @@
 //! Text for people: sizes, a role table and a one line summary.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::report::{MemoryReport, Role};
@@ -21,8 +22,9 @@ fn mb(bytes: u64) -> f64 {
 }
 
 /// A table of the tree's total and each role's count and footprint. With
-/// `processes`, every process follows on its own line.
-pub fn table(report: &MemoryReport, processes: bool) -> String {
+/// `processes`, every process follows on its own line, with the sites it hosts
+/// when `processes` names them by process ID.
+pub fn table(report: &MemoryReport, processes: Option<&BTreeMap<i32, String>>) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -41,7 +43,7 @@ pub fn table(report: &MemoryReport, processes: bool) -> String {
             megabytes(total.footprint)
         );
     }
-    if processes {
+    if let Some(sites) = processes {
         let _ = writeln!(
             out,
             "\n  {:>7}  {:<10}{:>13}{:>13}  name",
@@ -49,15 +51,17 @@ pub fn table(report: &MemoryReport, processes: bool) -> String {
         );
         for p in &report.processes {
             let service = p.service.as_deref().map(|s| format!(" ({s})"));
+            let site = sites.get(&p.pid).map(|s| format!("  {s}"));
             let _ = writeln!(
                 out,
-                "  {:>7}  {:<10}{:>13}{:>13}  {}{}",
+                "  {:>7}  {:<10}{:>13}{:>13}  {}{}{}",
                 p.pid,
                 p.role.label(),
                 megabytes(p.usage.footprint),
                 megabytes(p.usage.peak),
                 p.name,
-                service.unwrap_or_default()
+                service.unwrap_or_default(),
+                site.unwrap_or_default()
             );
         }
     }
@@ -119,12 +123,17 @@ mod tests {
 
     #[test]
     fn the_table_lists_roles_and_optionally_processes() {
-        let short = table(&report(), false);
+        let short = table(&report(), None);
         assert!(short.starts_with("tandem-shell  pid 10  440.0 MB total\n"));
         assert!(short.contains("renderer       2     240.0 MB"));
         assert!(!short.contains("peak"));
-        let long = table(&report(), true);
-        assert!(long.contains("160.0 MB  tandem-shell Helper (Renderer)"));
+        let sites = BTreeMap::from([(14, "github.com".to_owned())]);
+        let long = table(&report(), Some(&sites));
+        assert!(long.contains("160.0 MB  tandem-shell Helper (Renderer)\n"));
+        assert!(
+            long.contains("100.0 MB  tandem-shell Helper (Renderer)  github.com\n"),
+            "{long}"
+        );
     }
 
     #[test]
