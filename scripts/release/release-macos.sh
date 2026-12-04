@@ -2,18 +2,22 @@
 # Builds a release: a signed, notarized disk image for first installs, an update
 # archive, deltas from earlier versions, and a signed appcast. See ADR 0023.
 #
-# It stops before anything leaves this Mac. The last lines say what to upload.
+# It stops before anything leaves this Mac. The last lines print the command that
+# publishes it, scripts/release/publish-macos.sh.
 #
 # Usage: scripts/release/release-macos.sh <version> [--unsigned]
 #   version     such as 0.2.0. Tags the commit v<version>.
 #   --unsigned  ad hoc signing, no notarization and no tag. For trying updates on
-#               this Mac only. Another Mac refuses the result.
+#               this Mac only. Another Mac refuses the result. Kept apart from real
+#               releases, in target/unsigned-releases unless TANDEM_RELEASES_DIR is set.
 #
 # Needs:
 #   TANDEM_SITE_URL         the site that serves /appcast.xml and /updates/<file>
 #   TANDEM_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)"
 #   TANDEM_NOTARY_PROFILE   a notarytool keychain profile. See docs/releasing.md.
 #   TANDEM_RELEASES_DIR     where every release's archive is kept, for deltas. Optional.
+#   TANDEM_UPDATE_KEY_FILE  a private EdDSA key file to sign with instead of the
+#                           keychain's. Optional, for trying updates with a throwaway key.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned]}"
@@ -39,7 +43,12 @@ if [[ "$unsigned" == 0 ]]; then
   fi
 fi
 
-releases="${TANDEM_RELEASES_DIR:-$HOME/Library/Application Support/tandem-releases}"
+# An unsigned try never lands among real releases, so it can't reach their appcast.
+default_releases="$HOME/Library/Application Support/tandem-releases"
+if [[ "$unsigned" == 1 ]]; then
+  default_releases="target/unsigned-releases"
+fi
+releases="${TANDEM_RELEASES_DIR:-$default_releases}"
 out="target/release-$version"
 rm -rf "$out"
 mkdir -p "$out" "$releases"
@@ -75,7 +84,11 @@ rm -rf "$stage"
 # Writes appcast.xml and deltas from the last few archives. It signs each entry with
 # the private key `just update-keys` put in the login keychain.
 sparkle_dir="$(scripts/release/sparkle.sh)"
-"$sparkle_dir/bin/generate_appcast" \
+key_args=()
+if [[ -n "${TANDEM_UPDATE_KEY_FILE:-}" ]]; then
+  key_args=(--ed-key-file "$TANDEM_UPDATE_KEY_FILE")
+fi
+"$sparkle_dir/bin/generate_appcast" ${key_args[@]+"${key_args[@]}"} \
   --download-url-prefix "${TANDEM_SITE_URL%/}/updates/" \
   --maximum-deltas 3 \
   "$releases"
@@ -86,8 +99,9 @@ fi
 
 cp "$dmg" "$out/tandem-$version.dmg"
 echo "release $version is ready in $releases and $out" >&2
-echo "upload: $out/tandem-$version.dmg, $archive, any new .delta in $releases, and $releases/appcast.xml" >&2
 if [[ "$unsigned" == 0 ]]; then
-  echo "then push the tag: git push origin v$version" >&2
+  echo "nothing is uploaded yet. Push the tag, then publish it on GitHub Releases:" >&2
+  echo "  git push origin v$version" >&2
+  echo "  just publish $version" >&2
 fi
 echo "$releases/appcast.xml"

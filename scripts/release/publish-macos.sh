@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Publishes a release made by release-macos.sh on GitHub Releases. See docs/releasing.md.
+#
+# The release goes up as a draft under the tag v<version>, its files are uploaded, and
+# only then is it published and marked latest. So the site's /appcast.xml never points
+# at a release that is missing a file. Running it again uploads only the files that are
+# missing or differ, so a failed run can simply be repeated.
+#
+# Files, named as the site expects (site/src/lib/releases.ts):
+#   tandem.dmg                the disk image, under one name so /download finds it
+#   tandem-<version>.zip      the full update
+#   tandem<build>-<old>.delta each delta to this build
+#   appcast.xml               the feed, listing every version
+#
+# Usage: scripts/release/publish-macos.sh <version>
+#
+# Needs:
+#   TANDEM_RELEASES_REPO  owner/repo that holds the releases, such as
+#                         Benglennon123/tandem-releases. See docs/releasing.md, Hosting.
+#   TANDEM_RELEASES_DIR   the same folder release-macos.sh used. Optional.
+#   gh, signed in with write access to that repo.
+set -euo pipefail
+
+version="${1:?usage: scripts/release/publish-macos.sh <version>}"
+repo="${TANDEM_RELEASES_REPO:?set TANDEM_RELEASES_REPO to the repo that holds releases, such as owner/tandem-releases}"
+releases="${TANDEM_RELEASES_DIR:-$HOME/Library/Application Support/tandem-releases}"
+tag="v$version"
+dmg="target/release-$version/tandem-$version.dmg"
+archive="$releases/tandem-$version.zip"
+appcast="$releases/appcast.xml"
+
+for file in "$dmg" "$archive" "$appcast"; do
+  if [[ ! -f "$file" ]]; then
+    echo "no $file. Make the release first: just release $version" >&2
+    exit 1
+  fi
+done
+# Unsigned tries are for this Mac only. Every other Mac refuses them.
+if ! xcrun stapler validate -q "$dmg" >/dev/null 2>&1; then
+  echo "$dmg is not notarized. Publish only a release made without --unsigned." >&2
+  exit 1
+fi
+
+# The appcast must be this release's own: its newest entry is this build. Publishing
+# an older version would otherwise mark it latest with a feed that names a newer one.
+build="$(unzip -p "$archive" tandem.app/Contents/Info.plist | plutil -extract CFBundleVersion raw -o - -)"
+newest="$(grep -o '<sparkle:version>[0-9]*</sparkle:version>' "$appcast" | tr -dc '0-9\n' | sort -n | tail -n 1)"
+if [[ "$build" != "$newest" ]]; then
+  echo "$appcast is newest at build $newest, but $version is build $build. Publish the newest release." >&2
+  exit 1
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cp -c "$dmg" "$work/tandem.dmg" 2>/dev/null || cp "$dmg" "$work/tandem.dmg"
+files=("$work/tandem.dmg" "$archive")
+shopt -s nullglob
+files+=("$releases/tandem$build-"*.delta)
+shopt -u nullglob
+
+# In the source repo the tag is the release commit, pushed by hand. Never let gh make one.
+create_args=()
+if [[ "$repo" == "$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)" ]]; then
+  create_args+=(--verify-tag)
+fi
+if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+  gh release create "$tag" --repo "$repo" --draft --title "tandem $version" \
+    --notes "tandem $version for macOS. New installs: download tandem.dmg." \
+    ${create_args[@]+"${create_args[@]}"}
+fi
+
+# Uploads the files not already there at the same size. $@: paths.
+upload_missing() {
+  local present file name size
+  present="$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[] | "\(.name) \(.size)"')"
+  for file in "$@"; do
+    name="$(basename "$file")"
+    size="$(stat -f %z "$file")"
+    if grep -qxF "$name $size" <<<"$present"; then
+      echo "$name is already up" >&2
+    else
+      gh release upload "$tag" --repo "$repo" --clobber "$file"
+    fi
+  done
+}
+
+# The feed goes last, once every file it names is up.
+upload_missing "${files[@]}"
+upload_missing "$appcast"
+gh release edit "$tag" --repo "$repo" --draft=false --latest >/dev/null
+echo "published $tag on $repo" >&2
+gh release view "$tag" --repo "$repo" --json url --jq .url
