@@ -477,7 +477,7 @@ The benchmark must not favour tandem. Every choice applies to all browsers alike
 - The idle points, 15 and 45 minutes, both fall after tandem's 10 minute unload. Kept runs from before December 3 2026 had a 30 minute unload, between the two points.
 - Fixture pages report their viewport to the fixture server. Each browser's own toolbars and sidebar take part of the same window, so pages get different areas, and a smaller page paints less. The table lists each viewport and warns when they differ by more than 5%. The website says so too.
 - 46 of the 60 tabs are the six kinds of page tandem's memory work was tuned on in the quick loop. The mail, docs, chat and video pages were added later and never tuned on. Confirm a claim on live sites before making it.
-- The ads in the fixtures are local, so Brave's ad blocking has nothing to block. Its real advantage does not show here, and the website says so when Brave is in the results.
+- The ads in the fixtures are local, so Brave's ad blocking may have nothing to block. tandem's built-in blocking does block the news fixture's ad and tracker frames, two renderers and about 40 MB at 30 s (see [the request path](#the-request-path-december-2026)). Check Brave on the same page before comparing. Its real advantage does not show here, and the website says so when Brave is in the results.
 - Remote control adds a little to a Chromium browser's or Firefox's own process. tandem has none.
 - The website claims a gap only when tandem's worst run beats Chrome's best at that step. Otherwise its headline makes no claim.
 - A browser started in the background opens its window behind the human's. Chromium counts a covered window as hidden, and Chrome then gets tab visibility wrong: every tab opened after the first stays `visible` behind the front tab, keeps painting, and holds its tiles and a display buffer queue on the GPU. That added about 3 GB to Chrome's GPU process at 60 tabs in the first kept run. So Chromium browsers get `--disable-backgrounding-occluded-windows`. A covered window then counts as on screen, the front tab is visible and the rest hidden, as a person sees with the browser in front. tandem tells Chromium itself which tab is in front, so the same holds for it. Firefox and Zen need no switch: checked with every tab's `document.visibilityState` and `requestAnimationFrame` over BiDi, a fully covered window keeps its front tab visible and painting, and hides the rest. To check a browser, read `document.visibilityState` in each tab while a run holds.
@@ -520,7 +520,7 @@ It is the same benchmark as `just mem-bench`, with `--quick`:
 Keep in mind:
 
 - Pages are on screen for 1 second each, then sit behind the next. That is less painting than real use, so GPU numbers read low. Confirm a win with `just mem-bench` on live sites before you claim it.
-- Fixtures have no ads to block, so content blocking needs live pages to measure.
+- The news fixture's ad and tracker frames, `ads.localhost` and `tracker.localhost`, match EasyList, so tandem's built-in blocking stops them and runs two fewer renderers. See [the request path](#the-request-path-december-2026). Other fixtures have nothing to block.
 - A difference smaller than the range between runs is noise. Add runs before you trust it.
 - Change a fixture page in its own commit. Results from different fixtures do not compare.
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
@@ -840,6 +840,100 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 - JavaScript heap by page: YouTube 93 MB, The Verge 33 MB with 5400 nodes, GitHub 19 MB, Reddit 18 MB, Stack Overflow 14 MB, BBC 8 MB, Wikipedia 6 MB, the rest under 5 MB. Renderers hold 2 to 4 times their heap, in DOM, layout, images and code.
 - On launch only the active tab loads, and other tabs load when first shown, so restored tabs never stack their peaks. Only URLs given at launch open at once, which people rarely do. Not worth pacing.
 - Three sites ran service workers: Reddit, YouTube and The Verge, whose worker is named `ad-block-service-worker.js`. They run in the site's own renderer.
+
+#### The request path, December 2026
+
+Built-in blocking (ADR 0048) puts tandem's code on every subresource request: CEF asks each tab's request handler on the browser's IO thread, and the handler asks the filter. Agent tabs also turn on DevTools `Network` events, to tell when a page settles. Measured on December 4 2026 on a release bundle, background launches on fresh profiles, with a build that could leave the handler out.
+
+The variants:
+
+- **On**: blocking on, as shipped.
+- **Off**: the settings switch off. The handler still runs and asks the filter, which says no before matching.
+- **No hook**: the handler returns at once, so no tandem code runs per request.
+
+CEF itself routes every request of a browser through its own proxy, whether or not a handler answers (`CefRequestHandler::GetResourceRequestHandler`, falling back to the request context's). No variant removes that hop, and only a patched CEF could. So what tandem can take out is its own call, which is what these variants compare.
+
+Page loads, `what=page load` on the ten live pages and the six fixtures, each page in front for 8 s in turn, 4 launches per variant, interleaved. Medians in ms:
+
+| Page | Commit on | Off | No hook | Load on | Off | No hook |
+| --- | --- | --- | --- | --- | --- | --- |
+| `en.wikipedia.org` | 66 | 76 | 67 | 237 | 271 | 230 |
+| `github.com` | 669 | 517 | 476 | 948 | 739 | 680 |
+| `developer.mozilla.org` | 55 | 40 | 94 | 119 | 101 | 156 |
+| `www.youtube.com` | 141 | 124 | 169 | 4614 | 2442 | 3409 |
+| `www.bbc.com` | 71 | 67 | 77 | 291 | 350 | 317 |
+| `www.reddit.com` | 46 | 37 | 39 | 52 | 43 | 45 |
+| `stackoverflow.com` | 61 | 59 | 55 | 940 | 156 | 151 |
+| `news.ycombinator.com` | 520 | 535 | 476 | 839 | 837 | 1310 |
+| `www.theverge.com` | 54 | 44 | 702 | 2110 | 786 | 2038 |
+| Google Maps, a consent page here | 691 | 192 | 231 | 845 | 336 | 957 |
+| Six fixtures | 6 to 8 | 6 to 11 | 6 to 7 | 32 to 473 | 38 to 450 | 31 to 471 |
+
+The gaps follow single slow runs, not the variant. GitHub's commit read 150 ms slower with blocking on in all 4 runs, so it was measured again with 6 launches per variant on three pages:
+
+| Page | Commit on | Off | No hook | Load on | Off | No hook |
+| --- | --- | --- | --- | --- | --- | --- |
+| `github.com` | 518 | 528 | 499 | 749 | 708 | 717 |
+| `stackoverflow.com` | 52 | 56 | 59 | 216 | 226 | 219 |
+| `www.theverge.com` | 42 | 44 | 40 | 1474 | 960 | 1022 |
+
+Commits match within noise. The Verge's load end with blocking on is either 0.55 to 0.67 s or 2.3 s, 3 runs each, against 0.86 to 1.7 s without. Its commit is the same, so the page shows as soon. The load ends at a different time because the page acts differently when its ads are blocked.
+
+The filter's own time, summed in the handler on the IO thread:
+
+| | Requests per launch | Time per request | Longest call |
+| --- | --- | --- | --- |
+| On | 1000 to 1200 | 24 to 39 µs | 1.1 to 2.6 ms, once per launch |
+| Off | 1200 | 4 to 6 µs | 0.03 to 0.09 ms |
+
+That is 24 to 33 ms of IO thread time across 16 pages, about 2 ms per page. The match alone is 2.8 µs, timed outside the app. The rest is CEF reading the request and the tab's top URL, and adblock-rust parsing the URL. The hiding stylesheet is made on the UI thread when a frame starts: 0.1 to 0.2 ms and 25 KB, 430 rules, on news sites. Nothing on Wikipedia.
+
+How it feels:
+
+- No `slow frame` or `slow scroll event` line in any of the 48 launches.
+- The browser process used the same CPU in every variant: 4.1 to 4.7 s per launch on, 4.1 to 4.8 s off, 4.3 to 4.8 s with no hook. Chromium's helpers used less with blocking on, 30 to 34 s against 33 to 37 s off, as fewer ads run.
+- A `gpuBenchmarking.smoothScrollBy` scroll of 4000 px, started 0.7 s into the load while the page was still loading, 3 launches each:
+
+| Page | On | No hook |
+| --- | --- | --- |
+| `www.theverge.com`, frames late at 120 Hz | 2 to 14 of 300 to 324, worst 17 to 108 ms | 5 to 8 of 316 to 322, worst 18 to 42 ms |
+| `www.bbc.com`, frames late | 1 to 5 of 322 to 326, worst 25 ms | 2 to 10 of 299 to 326, worst 17 to 108 ms |
+
+Each variant had one bad run, on a different page. A scroll during a heavy load drops a few frames either way, and the drops are the page's own work, not the request path.
+
+Memory, `just mem-quick`, 3 runs:
+
+| Variant | Total | Browser | Renderers |
+| --- | --- | --- | --- |
+| On | 1241 MB (1236 to 1248) | 189 MB | 7, 325 MB |
+| No hook | 1251 MB (1196 to 1307) | 191 MB | 9, 345 MB |
+| Lists never loaded | 1318 MB (1270 to 1466) | 182 MB | 9, 339 MB |
+
+The compiled lists hold about 8 MB in the browser process. Their serialized form is 6.1 MB, and it loads in 5 ms. Blocking pays that back: the news fixture's ad and tracker frames are blocked, which saves two renderers.
+
+Agent tabs, with `Network.enable` as before and with both buffer limits at 0:
+
+- Checked first that 0 turns the buffer off in this Chromium. Over DevTools, after a reload, `Network.getResponseBody` still answered most requests, from Blink's own resource cache, which keeps them anyway. What 0 removes is DevTools' extra copy: The Verge's retrievable bodies fell from 10.6 to 7.3 million characters, and YouTube's from 20.4 to 17.5 million, with "Request content was evicted from inspector cache" for the rest. The load event came at the same time with either setting.
+- Three agent tabs on The Verge, BBC News and GitHub, each navigated and scrolled four times, 3 launches each: renderers 482 to 503 MB with 0, against 498 to 511 MB before. Totals 788 to 868 MB against 810 to 847 MB. About 3 MB per page, within the range between runs.
+- An earlier run with YouTube and Reddit added showed a 110 MB gap. It came from which pages timed out. Agent navigates to YouTube timed out at 30 s in about half the launches with either setting, and Reddit in all of them. Both are worth looking at apart from this.
+
+Verdict:
+
+| Change | Result | Verdict |
+| --- | --- | --- |
+| Buffer limits of 0 on agent tabs' `Network.enable` | About 3 MB per page in renderers, within run noise. Bounds a copy tandem never reads. | Shipped |
+| Leave the request handler out | Same page loads, CPU and frames as with it. Saves about 2 ms of IO thread time per page. | Not done. Blocking needs it. |
+| Check only the request types ads use | The filter already returns early for documents. The rest is 2 ms per page. | Not done. Nothing to win. |
+| Count settle's in-flight requests from the request handler, dropping `Network.enable` | `Network.enable` costs about 3 MB per page once bodies are off. Doing it in the handler would give every agent request a resource handler and a second path to the same answer. | Not tried |
+| Move blocking into Chromium's renderer side subresource filter | See below | Not started |
+
+Chromium's subresource filter (`components/subresource_filter`) matches requests in the renderer against an indexed ruleset that every renderer maps from one file. It would take tandem's call off the IO thread. But CEF's proxy hop stays, since CEF installs it for every browser, and what it would save is the 2 ms per page measured above. It also costs:
+
+- A patch to CEF's Alloy runtime, which does not create the subresource filter's throttle manager or renderer agent, plus our own activation in place of Safe Browsing's.
+- Our own CEF build for releases. Releases use the official CEF today (ADR 0030), so this waits on the codec licensing question too. Every cef-rs bump means rebasing the patch and a build of several hours.
+- Rules the indexed format cannot hold: no regular expressions, and less of EasyList's options than adblock-rust reads. Hiding rules would still come from tandem.
+
+At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `slow frame` lines start to follow loads.
 
 ### Idle tabs
 

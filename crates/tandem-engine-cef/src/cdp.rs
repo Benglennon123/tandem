@@ -85,6 +85,12 @@ pub(crate) fn parse(bytes: &[u8]) -> Option<Incoming> {
     }))
 }
 
+/// Params for `Network.enable`. Agent pages read request events to tell when a page
+/// settles, never response bodies, so DevTools keeps no copy of them.
+pub(crate) fn network_enable() -> Value {
+    json!({ "maxTotalBufferSize": 0, "maxResourceBufferSize": 0 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +145,13 @@ mod tests {
         );
         assert_eq!(parse(b"not json"), None);
         assert_eq!(parse(br#"{"hello":1}"#), None);
+    }
+
+    #[test]
+    fn network_keeps_no_response_bodies() {
+        assert_eq!(
+            network_enable(),
+            json!({ "maxTotalBufferSize": 0, "maxResourceBufferSize": 0 })
+        );
     }
 }

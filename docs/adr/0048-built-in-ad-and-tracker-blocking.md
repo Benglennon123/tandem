@@ -66,7 +66,7 @@ Easier:
 
 Harder:
 
-- Every subresource now passes through CEF's request handler. Measure page loads and memory (`just mem-quick`, `just launch-test --web`) before it ships. If the cost shows, check only the request types ads use.
+- Every subresource now passes through CEF's request handler. Measured on December 4 2026 (see [the request path](../performance.md#the-request-path-december-2026)): page commits, CPU and frames are the same with and without the handler. The filter costs about 2 ms of IO thread time per page, and the lists about 8 MB, which blocked ad frames pay back. CEF routes every request through its own proxy either way.
 - The built-in lists age until background updates land. Each release ships fresh ones.
 - A blocked request can break a site. The per-site switch is the way out, and the action log says nothing about it, so a broken agent task may take a human to notice.
 - When extensions arrive, a human may run uBlock Origin Lite as well. The global switch lets them turn ours off.
