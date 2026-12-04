@@ -21,7 +21,7 @@
     "@fontsource/geist": "^5.3.0",
     "@fontsource/geist-mono": "^5.3.0",
     "@fontsource/newsreader": "^5.3.0",
-    "astro": "^7.4.13"
+    "astro": "^7.4.14"
   },
   "private": true,
   "devDependencies": {
