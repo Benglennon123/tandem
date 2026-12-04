@@ -54,7 +54,7 @@ mod tests {
     #[test]
     fn urls_emails_and_paths_are_replaced() {
         assert_eq!(
-            message("failed to load https://bank.example/acct?id=4 for me@mail.com"),
+            message("failed to load https://bank.example/acct?id=4 for me@mail.test"),
             "failed to load <url> for <email>"
         );
         assert_eq!(
