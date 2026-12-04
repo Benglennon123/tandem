@@ -100,7 +100,7 @@ A patch release on the same branch reuses the checkout and the build output, so 
 
 ## Licensing
 
-H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Shipping our build to users means shipping FFmpeg's H.264 and AAC decoders, and that raises patent licensing questions, through pools such as Via LA. Get advice before a public release uses this build. Development use is not affected.
+H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Shipping our build to users means shipping FFmpeg's H.264 and AAC decoders, which needs patent licenses through pools such as Via LA. Get advice before a public release uses this build. Development use is not affected. [Licenses](licenses.md) says what else changes, under H.264 and AAC.
 
 ## Follow-ups
 

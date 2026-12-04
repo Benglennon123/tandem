@@ -12,6 +12,7 @@
 #   tandem-<version>.zip      the full update
 #   tandem<build>-<old>.delta each delta to this build
 #   appcast.xml               the feed, listing every version
+#   source-*                  the source of FFmpeg, CEF and adblock-rust, see sources.sh
 #
 # Usage: scripts/release/publish-macos.sh <version>
 #
@@ -54,6 +55,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp -c "$dmg" "$work/tandem.dmg" 2>/dev/null || cp "$dmg" "$work/tandem.dmg"
 files=("$work/tandem.dmg" "$archive")
+# The source of the copyleft code in the app goes up with it, from the CEF it was built
+# with. The app's source.html names these files. See docs/licenses.md.
+cef="$(unzip -p "$archive" "tandem.app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources/Info.plist" |
+  plutil -extract CFBundleShortVersionString raw -o - -)"
+scripts/release/sources.sh "$work/sources" "$HOME/.local/share/cef/${cef%.0}/cef_macos_aarch64"
+files+=("$work/sources"/*)
 shopt -s nullglob
 files+=("$releases/tandem$build-"*.delta)
 shopt -u nullglob
