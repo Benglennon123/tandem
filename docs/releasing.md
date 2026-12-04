@@ -12,7 +12,11 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Store a notarytool profile. It is `tandem`, under the Account Holder's Apple ID.
 - [x] Run `just update-keys` and commit `apps/tandem-shell/sparkle-public-key`. The key was made 2026-12-04.
 - [x] Back up the private key somewhere safe, with `generate_keys -x`. Losing it strands every copy. Backed up 2026-12-04.
-- [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
+- [x] Make a signed, notarized build and test it under the hardened runtime in a background run: Chromium, heavy JavaScript pages, code mode, Widevine, downloads, ad blocking and extensions. Done 2026-12-04 with `just release 0.0.0 --try`. See trying a signed build below.
+- [x] Open the signed disk image as a download. Gatekeeper showed only its "checked for malicious software" note. Done 2026-12-04.
+- [x] Check the signed build by hand: camera, microphone, location and picture in picture. Done 2026-12-04.
+- [ ] Check Bluetooth, a USB security key and saving a password to the Passwords app on the signed build.
+- [ ] Test passkeys on a signed build once Apple grants the entitlement. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
@@ -96,6 +100,22 @@ Every bundle carries the licenses of what it ships in `Contents/Resources/licens
 The disk image is about 123 MB, nearly all of it Chromium. Two things keep it there. The image is LZMA compressed (`ULMO`), a quarter smaller than zlib. The app ships only CEF's `en.lproj`, which saves about 10 MB, so Chromium's own text is in English. Pages still see the languages set in macOS, from `tandem-engine-cef/src/languages.rs`. When tandem gets another language, keep its `.lproj` in `scripts/release/bundle-shell-macos.sh`.
 
 `tandem-shell` keeps its symbols, because crash reports name frames from them. Link-time optimization saved about 1 MB of the image, so the release profile does without it.
+
+## Trying a signed build
+
+`just release 0.0.0 --try` makes a build signed, notarized and stapled exactly as a release is, without a tag, an update archive or an appcast. The tree may be dirty. It embeds Sparkle once the update key exists. Use it to test the hardened runtime after a change to signing, the entitlements or CEF. Each process gets only the runtime exceptions it needs. See ADR 0053.
+
+Check the result, `target/release-0.0.0/dmg-app/tandem-shell.app`:
+
+```sh
+codesign --verify --deep --strict --verbose=2 <app>
+spctl -a -vvv -t exec <app>        # accepted, source=Notarized Developer ID
+xcrun stapler validate <app>
+codesign -d --entitlements - <app> # and each helper under Contents/Frameworks
+just media-test --app <app> --suite all
+```
+
+Then run it in the background, as `scripts/check/agent-check.py --app <app>` does, and look for `Library Validation failed` or `CODE SIGNING` in `log show` for its processes. The checks that need a person are in the smoke test: passkeys (4), media and picture in picture (5 to 5b), camera and microphone (6), location (7), notifications (8), upload (10), download (12) and print (14). Add the first launch from the disk image as a download, and saving a password to the Passwords app.
 
 ## Trying an update on this Mac
 

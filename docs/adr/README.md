@@ -58,3 +58,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0050](0050-agents-page.md) | The agents page | Accepted |
 | [0051](0051-site-rules-for-agents.md) | Site rules for agents | Proposed |
 | [0052](0052-tailors-fit-a-site-to-you.md) | Tailors fit a site to the way you use it | Proposed |
+| [0053](0053-hardened-runtime-entitlements-per-process.md) | Hardened runtime entitlements per process | Accepted |

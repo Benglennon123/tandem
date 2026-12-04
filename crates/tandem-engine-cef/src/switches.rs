@@ -47,7 +47,21 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// does not update in place. Each new link changes the executable's metadata,
 /// which makes macOS check the whole executable again at the next launch: about
 /// 400 ms before `main`. See docs/performance.md.
-pub(crate) const DISABLED_FEATURES: &[&str] = &["MacAppCodeSignClone"];
+///
+/// `UserMediaElement`, `UserMediaElementLegacy`, `GeolocationElement` and
+/// `WebAppInstallation` turn off the in-page permission elements and their follow-up
+/// prompts. After a grant from one, Chromium shows its prompt again for the same
+/// requests, for steps such as asking macOS. CEF hands that to tandem as a new
+/// prompt, a second grant follows, and a CHECK in `PermissionRequest::PermissionGranted`
+/// ends the app. Google Meet hit it on every camera grant. Without the elements,
+/// pages fall back to `getUserMedia` and the Geolocation API.
+pub(crate) const DISABLED_FEATURES: &[&str] = &[
+    "MacAppCodeSignClone",
+    "UserMediaElement",
+    "UserMediaElementLegacy",
+    "GeolocationElement",
+    "WebAppInstallation",
+];
 
 /// Chromium features the browser process always turns on, with their parameters.
 ///
@@ -201,7 +215,7 @@ mod tests {
             vec![
                 Switch {
                     name: "disable-features".into(),
-                    value: Some("MacAppCodeSignClone".into())
+                    value: Some(DISABLED_FEATURES.join(","))
                 },
                 Switch {
                     name: "enable-features".into(),
@@ -229,7 +243,10 @@ mod tests {
             s,
             vec![Switch {
                 name: "disable-features".into(),
-                value: Some("MacAppCodeSignClone,BackForwardCacheSize".into())
+                value: Some(format!(
+                    "{},BackForwardCacheSize",
+                    DISABLED_FEATURES.join(",")
+                ))
             }]
         );
     }
@@ -244,7 +261,7 @@ mod tests {
             vec![
                 Switch {
                     name: "disable-features".into(),
-                    value: Some("MacAppCodeSignClone,Foo,Bar".into())
+                    value: Some(format!("{},Foo,Bar", DISABLED_FEATURES.join(",")))
                 },
                 Switch {
                     name: "enable-features".into(),
@@ -275,7 +292,10 @@ mod tests {
             vec![
                 Switch {
                     name: "disable-features".into(),
-                    value: Some("MacAppCodeSignClone,DisableLoadExtensionCommandLineSwitch".into())
+                    value: Some(format!(
+                        "{},DisableLoadExtensionCommandLineSwitch",
+                        DISABLED_FEATURES.join(",")
+                    ))
                 },
                 Switch {
                     name: "enable-features".into(),
@@ -303,7 +323,13 @@ mod tests {
         );
         assert_eq!(
             s[0].value.as_deref(),
-            Some("MacAppCodeSignClone,DisableLoadExtensionCommandLineSwitch")
+            Some(
+                format!(
+                    "{},DisableLoadExtensionCommandLineSwitch",
+                    DISABLED_FEATURES.join(",")
+                )
+                .as_str()
+            )
         );
     }
 

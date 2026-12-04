@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The hardened runtime exceptions for `tandem-shell Helper.app` and `Helper (Plugin).app`,
+     added by scripts/release/sign-macos.sh. See docs/adr/0053.
+     allow-jit: this helper runs the GPU process, with SwiftShader's JIT when Metal is
+     not there, and utility processes such as the proxy resolver, which runs V8.
+     disable-library-validation: the Widevine CDM runs here, in the CdmServiceBroker
+     utility process. Chromium downloads it at run time, signed by Google's team, not
+     ours, and the kernel refuses to load it otherwise ("CreateCdmFunc not available").
+     The Plugin helper gets the same, as Chrome puts the CDM there. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict>
+</plist>

@@ -5,11 +5,14 @@
 # It stops before anything leaves this Mac. The last lines print the command that
 # publishes it, scripts/release/publish-macos.sh.
 #
-# Usage: scripts/release/release-macos.sh <version> [--unsigned]
+# Usage: scripts/release/release-macos.sh <version> [--unsigned | --try]
 #   version     such as 0.2.0. Tags the commit v<version>.
 #   --unsigned  ad hoc signing, no notarization and no tag. For trying updates on
 #               this Mac only. Another Mac refuses the result. Kept apart from real
 #               releases, in target/unsigned-releases unless TANDEM_RELEASES_DIR is set.
+#   --try       signed, notarized and stapled like a release, but no tag, no update
+#               archive and no appcast, and the tree may be dirty. For testing the
+#               signed build under the hardened runtime. Use version 0.0.0.
 #
 # Needs:
 #   TANDEM_SITE_URL         the site that serves /appcast.xml and /updates/<file>
@@ -20,11 +23,15 @@
 #                           keychain's. Optional, for trying updates with a throwaway key.
 set -euo pipefail
 
-version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned]}"
+version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned | --try]}"
 unsigned=0
-if [[ "${2:-}" == "--unsigned" ]]; then
-  unsigned=1
-fi
+try=0
+case "${2:-}" in
+  "") ;;
+  --unsigned) unsigned=1 ;;
+  --try) try=1 ;;
+  *) echo "unknown option ${2}. Use --unsigned or --try." >&2; exit 1 ;;
+esac
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "use a version such as 0.2.0" >&2
   exit 1
@@ -33,11 +40,11 @@ fi
 if [[ "$unsigned" == 0 ]]; then
   : "${TANDEM_SIGN_IDENTITY:?set TANDEM_SIGN_IDENTITY to a Developer ID Application identity}"
   : "${TANDEM_NOTARY_PROFILE:?set TANDEM_NOTARY_PROFILE to a notarytool keychain profile}"
-  if [[ -n "$(git status --porcelain)" ]]; then
+  if [[ "$try" == 0 && -n "$(git status --porcelain)" ]]; then
     echo "commit or set aside your changes first. A release builds one commit." >&2
     exit 1
   fi
-  if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+  if [[ "$try" == 0 ]] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
     echo "v$version is already tagged" >&2
     exit 1
   fi
@@ -57,18 +64,33 @@ sign=1
 if [[ "$unsigned" == 1 ]]; then
   sign=0
 fi
+# A try build embeds Sparkle when the update key exists, so its signing is tested too.
+updates=1
+if [[ "$try" == 1 && ! -s apps/tandem-shell/sparkle-public-key ]]; then
+  echo "no update key yet, so this try build has no Sparkle. Run just update-keys first to test it." >&2
+  updates=0
+fi
 # Releases ship the official CEF, without H.264 and AAC, until shipping those decoders
 # is cleared for licensing. See docs/cef-codecs.md.
-dmg="$(CEF_PATH="$HOME/.local/share/cef" TANDEM_VERSION="$version" TANDEM_UPDATES=1 TANDEM_RELEASE_SIGN="$sign" \
+dmg="$(CEF_PATH="$HOME/.local/share/cef" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" TANDEM_RELEASE_SIGN="$sign" \
   scripts/release/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
 
 if [[ "$unsigned" == 0 ]]; then
+  # The image is signed too, so Gatekeeper checks it as a whole before it mounts.
+  codesign --force --timestamp --sign "$TANDEM_SIGN_IDENTITY" "$dmg"
   # The image's ticket covers the app inside, so both can be stapled from one submission.
   echo "notarizing $dmg. This takes a few minutes." >&2
   xcrun notarytool submit "$dmg" --keychain-profile "$TANDEM_NOTARY_PROFILE" --wait
   xcrun stapler staple "$dmg"
   xcrun stapler staple "$app"
+fi
+
+if [[ "$try" == 1 ]]; then
+  cp "$dmg" "$out/tandem-$version.dmg"
+  echo "try build ready: $app and $out/tandem-$version.dmg. Nothing was tagged or kept for updates." >&2
+  echo "$app"
+  exit 0
 fi
 
 # The update archive holds tandem.app, the name the image installs, so Sparkle swaps

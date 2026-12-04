@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use objc2::MainThreadMarker;
+use tandem_access::Access;
 use tandem_core::SitePermission;
 use tandem_engine_cef::prompts::{self, Prompt, PromptHost, PromptId, PromptKind, WebNotification};
 use tandem_session::SitePermissions;
@@ -51,6 +52,33 @@ pub(crate) fn focus(browser: i32) -> bool {
             .map(|(_, p)| p.focus())
             .is_some()
     })
+}
+
+/// The macOS access each site permission needs on this Mac, in the order to ask.
+fn system_access(permissions: &[SitePermission]) -> Vec<Access> {
+    permissions
+        .iter()
+        .filter_map(|p| match p {
+            SitePermission::Camera => Some(Access::Camera),
+            SitePermission::Microphone => Some(Access::Microphone),
+            SitePermission::Location => Some(Access::Location),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Asks macOS for each access in turn, then calls `done` on the main thread. macOS
+/// shows its prompt only for one it has not asked about, so the rest answer at once.
+fn ask_then(mut left: Vec<Access>, done: impl FnOnce() + 'static) {
+    if left.is_empty() {
+        done();
+        return;
+    }
+    let next = left.remove(0);
+    tandem_access::ask(next, move |state| {
+        tracing::info!(access = ?next, ?state, "macOS access before a site permission");
+        ask_then(left, done);
+    });
 }
 
 struct Host;
@@ -114,5 +142,32 @@ impl PromptHost for Host {
 
     fn notify(&self, notification: WebNotification) {
         notifications::post(&notification);
+    }
+
+    fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
+        // macOS is asked first, as Chrome does, so its dialog comes before the page
+        // starts the camera, and a site never holds a grant macOS has not been asked
+        // about.
+        ask_then(system_access(permissions), done);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devices_are_asked_of_macos_and_the_rest_are_not() {
+        let asked = system_access(&[
+            SitePermission::Notifications,
+            SitePermission::Camera,
+            SitePermission::Microphone,
+            SitePermission::Location,
+            SitePermission::Clipboard,
+        ]);
+        assert_eq!(
+            asked,
+            vec![Access::Camera, Access::Microphone, Access::Location]
+        );
     }
 }
