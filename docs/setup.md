@@ -7,7 +7,7 @@ How to get tandem building and running on another machine. tandem is Mac only.
 - macOS on Apple silicon or Intel.
 - Xcode command line tools: `xcode-select --install`.
 - [Homebrew](https://brew.sh).
-- Rust through rustup. The repo pins the stable channel in `rust-toolchain.toml`, so rustup picks it up on its own.
+- Rust through rustup. The repo pins an exact Rust version in `rust-toolchain.toml`, so rustup picks it up on its own. CI installs the same version. To move to a newer Rust, bump the version in `rust-toolchain.toml`, `.github/workflows/ci.yml` and `rust-version` in the root `Cargo.toml`, fix any new lints, then run `just ci`.
 - `just`, `cmake` and `ninja`. CEF needs the last two to build its wrapper.
 - `python3`. The bundle script uses it. macOS ships one with the command line tools.
 - `cargo-about`, which lists the licenses of the Rust crates the app links. `just ci` and release bundles install it on first use, or install it once by hand: `cargo install cargo-about --locked --features cli`. See [licenses](licenses.md).

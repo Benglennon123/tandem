@@ -1,4 +1,8 @@
+# Pinned to an exact release so a new stable can't break CI with no code change.
+# To bump on purpose: change `channel` here, `toolchain` in .github/workflows/ci.yml
+# and `rust-version` in the root Cargo.toml to the same version. Fix any new
+# lints, then run `just ci`.
 [toolchain]
-channel = "stable"
+channel = "1.99.0"
 components = ["rustfmt", "clippy"]
 profile = "minimal"
