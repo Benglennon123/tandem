@@ -62,6 +62,23 @@ lint: seed
 test: seed
     cargo test --workspace
 
+# Clippy on the crates this branch can affect, against origin/main, uncommitted work included.
+lint-changed: seed
+    #!/usr/bin/env bash
+    set -euo pipefail
+    packages="$(scripts/check/changed-crates.py)"
+    if [[ -z "$packages" ]]; then echo "lint-changed: no crate affected"; exit 0; fi
+    cargo clippy $packages --all-targets -- -D warnings
+
+# Tests for the crates this branch can affect. See scripts/check/changed-crates.py.
+test-changed: seed
+    #!/usr/bin/env bash
+    set -euo pipefail
+    packages="$(scripts/check/changed-crates.py)"
+    if [[ -z "$packages" ]]; then echo "test-changed: no crate affected"; exit 0; fi
+    echo "test-changed: cargo test $packages"
+    cargo test $packages
+
 # Check code mode with V8 enabled. Downloads a prebuilt V8 on first run.
 check-v8: seed
     cargo clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets -- -D warnings
@@ -97,9 +114,13 @@ audit:
     @command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
     cargo deny check advisories
 
-# What CI runs, job for job. CI also runs check-v8 as its own job, and check-site
+# CI also runs check-v8 as its own job when a code mode crate is affected, and check-site
 # when site/ changes (.github/workflows/site.yml).
-ci: fmt-check hakari-check licenses-check lint test
+# What CI runs on a pull request: clippy and tests only on the crates the branch can affect.
+ci: fmt-check hakari-check licenses-check lint-changed test-changed
+
+# Every check on every crate, as CI runs on a push to main.
+ci-all: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
 # compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.

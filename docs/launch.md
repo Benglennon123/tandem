@@ -12,7 +12,7 @@ A trial build goes to one colleague first, then a few more. It is the ad-hoc sig
 
 | Criterion | Measured by | Bar | Now |
 | --- | --- | --- | --- |
-| CI | `just ci` | Green, perf budgets untouched | Green |
+| CI | `just ci-all` | Green, perf budgets untouched | Green |
 | Smoke test | [smoke test](smoke-test.md) on the trial build | 22 of 22, apart from passkeys, or each failure listed under known gaps | Not run |
 | Warm launch | `just launch-test`, 30 tabs | Window under 1 s | 267 ms |
 | Own daily use | The human uses the trial build as the only browser for 5 working days | No lost tabs, sign-ins or downloads. No crash seen twice | Not started |

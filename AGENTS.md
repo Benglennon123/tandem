@@ -133,13 +133,17 @@ The human is almost always working on the same Mac at the same time. Work in the
 
 ## Before you finish
 
-Run `just ci`, or the same by hand:
+Run `just ci`. It runs clippy and tests only on the crates your branch can affect: those you changed and every crate that depends on them, worked out by `scripts/check/changed-crates.py` against `origin/main`, uncommitted work included. A change to `Cargo.lock`, the toolchain or the workspace hack checks everything. Pull requests in CI do the same. Pushes to main check everything.
+
+`just ci-all` checks every crate. Run it before a release, or by hand:
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+If a test reads a file outside its own crate, add the path to `EXTRA` in `scripts/check/changed-crates.py`, or a change to that file won't run it.
 
 `cargo test` includes the perf budgets in `crates/tandem-ui-mac/tests/perf/`. If one fails, treat it as a regression. Don't raise the budget to make it pass. See `docs/performance.md`.
 
