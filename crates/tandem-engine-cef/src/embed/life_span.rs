@@ -100,6 +100,7 @@ wrap_life_span_handler! {
                 hang::untrack(browser.identifier());
                 load::forget(browser.identifier());
                 process_sites::forget(browser.identifier());
+                place::forget(browser.identifier());
                 devtools::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
                 browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));

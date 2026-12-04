@@ -82,6 +82,20 @@ impl CefContent {
             page.with_live(f);
         }
     }
+
+    /// Closes a tab's browser and lets go of everything that served it.
+    fn drop_page(&self, tab: TabId) {
+        lock(&self.shown).remove(&tab);
+        crate::veils::detach(tab);
+        page_tools::detach(tab);
+        problems::detach(tab);
+        protected_media::detach(tab);
+        crate::approvals::detach(tab);
+        crate::tailor_review::detach(tab);
+        passkeys::untrack(tab);
+        let page = self.pages.borrow_mut().remove(&tab);
+        drop(page);
+    }
 }
 
 /// Locks a set that only the main thread touches, so poisoning cannot matter.
@@ -125,6 +139,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.picture_in_picture(tab, pip_event(report));
                 }
                 PageEvent::LinkHover(url) => chrome.set_link_hover(tab, &url),
+                PageEvent::Place(place) => crate::places::noted(tab, place),
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
@@ -296,6 +311,10 @@ impl ContentSource for CefContent {
             profile,
         };
         if start.start(url_of(tab)) {
+            // A tab that unloaded comes back where the human left it.
+            if let Some(place) = crate::places::take(tab.id) {
+                self.with_page(tab.id, move |page| page.return_to(place));
+            }
             page_tools::attach(tab.id, &view, mtm);
             problems::attach(tab.id, &view, Rc::new(move |url: &str| start.restart(url)));
         }
@@ -339,16 +358,13 @@ impl ContentSource for CefContent {
     }
 
     fn tab_closed(&mut self, tab: TabId) {
-        lock(&self.shown).remove(&tab);
-        crate::veils::detach(tab);
-        page_tools::detach(tab);
-        problems::detach(tab);
-        protected_media::detach(tab);
-        crate::approvals::detach(tab);
-        crate::tailor_review::detach(tab);
-        passkeys::untrack(tab);
-        let page = self.pages.borrow_mut().remove(&tab);
-        drop(page);
+        crate::places::forget(tab);
+        self.drop_page(tab);
+    }
+
+    fn tab_unloaded(&mut self, tab: TabId) {
+        // The tab keeps its place, for when it loads again.
+        self.drop_page(tab);
     }
 
     fn tab_shown(&mut self, tab: TabId) {
@@ -369,7 +385,11 @@ impl ContentSource for CefContent {
 
     fn tab_hidden(&mut self, tab: TabId) {
         lock(&self.shown).remove(&tab);
-        self.with_page(tab, |page| page.set_hidden(true));
+        self.with_page(tab, |page| {
+            // Read now, while the page is alive: it may unload while hidden.
+            page.ask_place();
+            page.set_hidden(true);
+        });
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {

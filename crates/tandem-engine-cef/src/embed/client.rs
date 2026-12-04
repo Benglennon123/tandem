@@ -89,7 +89,8 @@ wrap_client! {
             let handled = hang::on_process_message(browser.as_deref(), message)
                 || crate::prompts::on_process_message(frame, message)
                 || crate::passkeys::on_process_message(browser.as_deref(), frame, message)
-                || process_sites::on_process_message(browser.as_deref(), frame, message);
+                || process_sites::on_process_message(browser.as_deref(), frame, message)
+                || place::on_process_message(frame, message, &self.events);
             i32::from(handled)
         }
     }

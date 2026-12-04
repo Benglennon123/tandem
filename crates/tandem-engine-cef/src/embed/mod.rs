@@ -37,6 +37,7 @@ mod live;
 mod load;
 mod media;
 mod pip;
+mod place;
 mod process_sites;
 mod request;
 
@@ -141,6 +142,9 @@ pub enum PageEvent {
     /// The page asked for picture in picture or left it, or the video an automatic
     /// picture in picture would show changed. See [`crate::pip`].
     PictureInPicture(crate::pip::PipReport),
+    /// Where the page was scrolled to as its tab was hidden, after
+    /// [`LiveBrowser::ask_place`]. None for a page at its top.
+    Place(Option<crate::place::Place>),
 }
 
 /// Receives [`PageEvent`]s. Most come on the CEF UI thread, and
