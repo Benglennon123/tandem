@@ -15,13 +15,13 @@ impl State {
 
     pub(super) fn sidebar_pointer(&mut self, kind: Pointer, x: f64, y: f64, clicks: isize) -> bool {
         if self.on_top() {
-            return self.strip_pointer(kind, x, y, clicks);
+            return self.strip_pointer(kind, x, y);
         }
         let (width, height) = self.sidebar_size();
         let layout = self.space_layout(self.browser.active_space(), width, None);
         // A drag keeps going wherever the pointer goes.
         if self.drag.is_some() && matches!(kind, Pointer::Dragged | Pointer::Up) {
-            return self.page_pointer(kind, &layout, x, y, clicks, true);
+            return self.page_pointer(kind, &layout, x, y, true);
         }
         if y < SPACE_TOP {
             let hit = self.sidebar_chrome().hit(x, y);
@@ -37,6 +37,11 @@ impl State {
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
         self.agents_hover(kind, agents.contains(x, y));
         let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
+        if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
+            // The name sheet needs the state free, so it runs after this event.
+            self.deferred.push(Command::RenameSpace);
+            return true;
+        }
         if in_bar && kind == Pointer::Down {
             if agents.contains(x, y) {
                 // The page needs the state free, so it opens after this event.
@@ -46,7 +51,7 @@ impl State {
             let dots = layout::space_dots(width, height, self.browser.spaces().len());
             return self.bar_press(x, y, gear, plus, &dots).unwrap_or(false);
         }
-        self.page_pointer(kind, &layout, x, y, clicks, !in_bar)
+        self.page_pointer(kind, &layout, x, y, !in_bar)
     }
 
     /// A pointer event over the toolbar or address bar, which `hit` names.
@@ -132,7 +137,6 @@ impl State {
         layout: &layout::SpaceLayout,
         x: f64,
         y: f64,
-        clicks: isize,
         inside: bool,
     ) -> bool {
         let (ox, oy) = self.page_origin();
@@ -154,11 +158,6 @@ impl State {
             }
             Pointer::Down if !inside => false,
             Pointer::Down => {
-                if clicks >= 2 && layout.header.contains(x, y) {
-                    // The name sheet needs the state free, so it runs after this event.
-                    self.deferred.push(Command::RenameSpace);
-                    return true;
-                }
                 if let Some(tab) = self.speaker_hit(layout, x, y) {
                     self.toggle_mute(tab);
                     self.render(0.0);
@@ -228,7 +227,7 @@ impl State {
                     self.request_menu(tab_menu::MenuTarget::Folder(folder), x + ox, y + oy);
                     true
                 }
-                _ if inside && layout.header.contains(x, y) => {
+                _ if self.space_name_hit(x, y) => {
                     let space = self.browser.active_space().id();
                     self.request_menu(tab_menu::MenuTarget::Space(space), x + ox, y + oy);
                     true

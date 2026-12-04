@@ -32,6 +32,8 @@ pub(super) struct Ui {
     pub(super) address: AddressViews,
     /// Holds "Private" after the agents button in a private window. Empty otherwise.
     pub(super) bar_tag: Retained<Surface>,
+    /// The name of the space you are in, just before the space dots.
+    pub(super) space_name: Retained<NSTextField>,
     /// The "+" at the right of the bottom bar that makes a new space.
     pub(super) new_space: Retained<Surface>,
     /// The gear at the left of the bottom bar that opens settings.
@@ -184,6 +186,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let tools = build_tools(mtm, &sidebar);
     let address = build_address(mtm, &sidebar);
     let bar_tag = build_bar_tag(mtm, &sidebar);
+    let space_name = super::space_name::build(mtm, &sidebar);
     let new_space = build_bar_button(mtm, &sidebar, "plus", "New space", BarButton::Quiet);
     let settings = build_bar_button(
         mtm,
@@ -239,6 +242,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         tools,
         address,
         bar_tag,
+        space_name,
         new_space,
         settings,
         agents,

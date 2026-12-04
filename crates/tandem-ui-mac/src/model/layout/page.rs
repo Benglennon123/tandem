@@ -17,6 +17,9 @@ use crate::tokens::space;
 
 /// Width of the "Clear" button at the right end of a clearable group header.
 pub const CLEAR_WIDTH: f64 = 44.0;
+/// The band left under the address bar while the Essentials grid is empty. A
+/// tab dropped there starts the grid.
+const EMPTY_GRID_BAND: f64 = space::S8;
 /// Thickness of the insertion line a dragged tab shows where it will land.
 pub const DROP_LINE: f64 = 2.0;
 
@@ -119,8 +122,6 @@ pub struct DropTarget {
 /// Geometry of one space's page in the sidebar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpaceLayout {
-    /// Where the space name goes.
-    pub header: Rect,
     /// Headers and rows, in drawing order.
     pub items: Vec<(SidebarItem, Rect)>,
     /// Bottom of the last item.
@@ -140,8 +141,8 @@ pub struct SpaceLayout {
     pub(super) cross: Option<(f64, f64)>,
 }
 
-/// Lays out one space's page for a sidebar width: the window's Essentials, the
-/// space name, pinned tabs, a hairline, the new tab row and your tabs, then the
+/// Lays out one space's page for a sidebar width: the window's Essentials,
+/// pinned tabs, a hairline, the new tab row and your tabs, then the
 /// agent tabs under a hairline. An empty grid takes no room.
 #[must_use]
 pub fn layout_space(
@@ -160,24 +161,23 @@ pub fn layout_space(
         for (id, tile) in essentials.iter().zip(&grid.tiles) {
             items.push((SidebarItem::Essential(*id), *tile));
         }
-        y = grid.area.max_y() + GROUP_GAP;
+        y = grid.area.max_y() + space::S12;
     }
-    let header = Rect::new(SIDEBAR_PAD + space::S8, y, inner - space::S8, HEADER_HEIGHT);
     if grid.is_none() {
-        // No tiles yet: the space name takes a drop that starts the grid.
+        // No tiles yet: the band under the address bar takes a drop that starts the grid.
         gaps.push(Gap::plain(
             Section::Essentials,
             0,
-            header.center().1,
-            header.y - 1.0,
+            y,
+            y + EMPTY_GRID_BAND / 2.0 - 1.0,
         ));
+        y += EMPTY_GRID_BAND;
     }
-    y += HEADER_HEIGHT + 4.0;
 
     let mut clear = None;
     let mut agents_rect = None;
 
-    // Pinned tabs sit right under the space name, with no header of their own.
+    // Pinned tabs come first, with no header of their own.
     let pinned_top = y;
     y = listed::lay_out(page, Section::Pinned, None, y, inner, &mut items, &mut gaps);
     if y > pinned_top {
@@ -217,7 +217,6 @@ pub fn layout_space(
         agents_rect = Some(rect);
     }
     SpaceLayout {
-        header,
         items,
         height: y,
         clear,
@@ -439,8 +438,9 @@ mod tests {
         let p1 = l.rect_of(SidebarItem::Tab(ids[1])).unwrap();
         let rule = l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap();
         let w0 = l.rect_of(SidebarItem::Tab(ids[2])).unwrap();
-        // Space name, pinned tabs, the hairline, new tab, then your tabs.
-        let order = [l.header, p0, p1, rule, new_tab, w0];
+        // Pinned tabs, the hairline, new tab, then your tabs. No space name.
+        assert!((p0.y - SPACE_TOP - EMPTY_GRID_BAND).abs() < 1e-9);
+        let order = [p0, p1, rule, new_tab, w0];
         assert_eq!(l.rect_of(SidebarItem::Header(Section::Pinned)), None);
         assert!(order.windows(2).all(|w| w[0].max_y() <= w[1].y));
         assert!(
@@ -620,7 +620,8 @@ mod tests {
             240.0,
         );
         assert!(empty.grid.is_none());
-        let (_, name_y) = empty.header.center();
+        // The band under the address bar starts the grid.
+        let name_y = SPACE_TOP + 1.0;
         let start = empty.drop_target(X, name_y, false, Some((Section::Tabs, 1)));
         assert_eq!(
             start.map(|d| (d.section, d.index)),
@@ -641,8 +642,9 @@ mod tests {
         );
         let tile = l.rect_of(SidebarItem::Essential(ids[0])).unwrap();
         assert!((tile.y - SPACE_TOP).abs() < 1e-9);
-        assert!(tile.max_y() < l.header.y, "the space name moves down");
-        assert!(empty.header.y < l.header.y);
+        let first = |l: &SpaceLayout| l.rect_of(SidebarItem::Header(Section::Tabs)).unwrap().y;
+        assert!(tile.max_y() < first(&l), "the tabs move down");
+        assert!(first(&empty) < first(&l));
         assert_eq!(
             l.hit(tile.x + 4.0, tile.y + 4.0),
             Some(SidebarHit::Item(SidebarItem::Essential(ids[0])))

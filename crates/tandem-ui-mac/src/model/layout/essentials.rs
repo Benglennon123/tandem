@@ -1,6 +1,6 @@
-//! Geometry of the Essentials grid: square tiles in a full 4 by 2 or 3 by 3
-//! grid. Tiles stretch to fill the sidebar's width, and every slot of the shape
-//! is drawn, empty or not, so the grid is always complete.
+//! Geometry of the Essentials grid: square tiles in a 4 by 2 or 3 by 3 grid.
+//! Tiles stretch to fill the sidebar's width. Only rows that hold a tile are
+//! drawn, with their empty slots, so a few tiles take a single row.
 
 use super::{Rect, SIDEBAR_PAD};
 use crate::model::browser::EssentialsShape;
@@ -20,15 +20,15 @@ pub struct EssentialsGrid {
     pub columns: usize,
     /// Each tile's frame, in grid order.
     pub tiles: Vec<Rect>,
-    /// Every slot of the full grid, tiles first, then the empty ones.
+    /// Every slot of the rows that hold a tile, tiles first, then the empty ones.
     pub slots: Vec<Rect>,
     /// The rectangle the tiles fill.
     pub area: Rect,
 }
 
 impl EssentialsGrid {
-    /// Lays out `count` tiles in the full `shape` for a sidebar `width` points
-    /// wide, from `top` down. Tiles past the shape's capacity get no slot.
+    /// Lays out `count` tiles in `shape` for a sidebar `width` points wide, from
+    /// `top` down, one row at a time. Tiles past the shape's capacity get no slot.
     #[must_use]
     pub fn new(count: usize, shape: EssentialsShape, width: f64, top: f64) -> Self {
         let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
@@ -37,7 +37,8 @@ impl EssentialsGrid {
         let cols = columns as f64;
         let tile = ((inner - (cols - 1.0) * ESSENTIAL_GAP) / cols).floor();
         let pitch = tile + ESSENTIAL_GAP;
-        let slots: Vec<Rect> = (0..shape.capacity())
+        let rows = count.clamp(1, shape.capacity()).div_ceil(columns);
+        let slots: Vec<Rect> = (0..rows * columns)
             .map(|i| {
                 #[allow(clippy::cast_precision_loss)]
                 let (col, row) = ((i % columns) as f64, (i / columns) as f64);
@@ -122,7 +123,22 @@ mod tests {
     use crate::model::sidebar::{DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH};
 
     #[test]
-    fn the_grid_always_fills_its_shape() {
+    fn the_grid_takes_only_the_rows_it_needs() {
+        let g = EssentialsGrid::new(2, EssentialsShape::FourByTwo, DEFAULT_WIDTH, 0.0);
+        assert_eq!(g.slots.len(), 4, "one row, its empty slots included");
+        assert!((g.area.max_y() - g.slots[3].max_y()).abs() < 1e-9);
+        let g = EssentialsGrid::new(4, EssentialsShape::FourByTwo, DEFAULT_WIDTH, 0.0);
+        assert_eq!(
+            g.slots.len(),
+            4,
+            "a full row asks for no empty one under it"
+        );
+        let g = EssentialsGrid::new(4, EssentialsShape::ThreeByThree, DEFAULT_WIDTH, 0.0);
+        assert_eq!(g.slots.len(), 6);
+    }
+
+    #[test]
+    fn the_grid_wraps_and_keeps_to_its_shape() {
         let g = EssentialsGrid::new(6, EssentialsShape::FourByTwo, DEFAULT_WIDTH, 100.0);
         assert_eq!(g.columns, 4);
         assert_eq!(g.tiles.len(), 6);
@@ -143,7 +159,7 @@ mod tests {
             "two full rows"
         );
 
-        let g = EssentialsGrid::new(1, EssentialsShape::ThreeByThree, DEFAULT_WIDTH, 0.0);
+        let g = EssentialsGrid::new(9, EssentialsShape::ThreeByThree, DEFAULT_WIDTH, 0.0);
         assert_eq!(g.slots.len(), 9);
         assert!(
             (g.area.max_y() - g.slots[8].max_y()).abs() < 1e-9,

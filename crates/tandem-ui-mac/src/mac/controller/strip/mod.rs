@@ -154,7 +154,6 @@ impl State {
                 index, active, bar.tabs, offset,
             )));
             // The space button names the space.
-            page.header.setHidden(true);
             let layout = self.space_layout(space, sb.width, Some(&bar));
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
@@ -177,6 +176,7 @@ impl State {
         ui.agents_dot.setAlphaValue(0.0);
         ui.new_space.setHidden(true);
         ui.bar_tag.setHidden(true);
+        ui.space_name.setHidden(true);
         for dot in &ui.dots {
             dot.setHidden(true);
         }

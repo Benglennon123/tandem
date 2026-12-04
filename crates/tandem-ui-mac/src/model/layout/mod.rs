@@ -279,6 +279,25 @@ pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
         .collect()
 }
 
+/// Frame of the name of the space you are in, in the sidebar's bottom bar. It
+/// ends just before the space dots, `text` points wide, and is cut to the room
+/// left after the agents button.
+#[must_use]
+pub fn space_name_frame(width: f64, height: f64, count: usize, text: f64) -> Rect {
+    let end = space_dots(width, height, count)
+        .first()
+        .map_or_else(|| new_space_button(width, height).x, |d| d.x)
+        - space::S4;
+    let start = agents_button(height).max_x() + space::S8;
+    let w = text.min(end - start).max(0.0);
+    Rect::new(
+        end - w,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
+        w,
+        BAR_TAG_HEIGHT,
+    )
+}
+
 /// Frame of the "New space" button at the right end of the sidebar's bottom bar.
 #[must_use]
 pub fn new_space_button(width: f64, height: f64) -> Rect {
@@ -509,5 +528,20 @@ mod tests {
         assert!(r.height > command_bar_frame(content, 0).height);
         let narrow = command_bar_frame(Rect::new(0.0, 0.0, 400.0, 600.0), 0);
         assert!(narrow.width <= 400.0);
+    }
+
+    #[test]
+    fn the_space_name_sits_before_the_dots_and_fits_the_bar() {
+        let (w, h) = (240.0, 800.0);
+        let dots = space_dots(w, h, 3);
+        let name = space_name_frame(w, h, 3, 60.0);
+        assert!((name.max_x() + space::S4 - dots[0].x).abs() < 1e-9);
+        assert!((name.width - 60.0).abs() < 1e-9);
+        assert!(name.y >= h - BOTTOM_BAR_HEIGHT);
+        let long = space_name_frame(w, h, 3, 900.0);
+        assert!(
+            long.x >= agents_button(h).max_x(),
+            "a long name is cut short"
+        );
     }
 }

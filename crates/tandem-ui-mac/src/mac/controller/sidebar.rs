@@ -5,7 +5,6 @@ use super::*;
 /// Views for one space's page in the sidebar.
 pub(super) struct PageViews {
     pub(super) view: Retained<Surface>,
-    pub(super) header: Retained<NSTextField>,
     /// The hairline over the agent tabs.
     pub(super) agent_rule: Retained<Surface>,
     /// Carries the active row to the sidebar's edge, so it joins the page.
@@ -58,20 +57,14 @@ impl State {
                 let bridge = Surface::new(mtm, Fill::Sheet, 0.0);
                 bridge.setHidden(true);
                 view.addSubview(&bridge);
-                // The space you are in reads as a title, not a hint.
-                let header = label(mtm, space.name(), text::TITLE, Face::Ui, Color::Ink);
-                view.addSubview(&header);
                 self.ui.pages_clip.addSubview(&view);
                 PageViews {
                     view,
-                    header,
                     agent_rule,
                     bridge,
                     rows: HashMap::new(),
                 }
             });
-            set_text(&page.header, space.name());
-
             page.rows.retain(|item, row| {
                 let keep = layout.items.iter().any(|(i, _)| i == item);
                 if !keep {
@@ -300,6 +293,10 @@ impl State {
                 }
             }
         }
+        if !self.on_top() {
+            let (width, height) = self.sidebar_size();
+            self.place_space_name(width, height);
+        }
         let active = self.browser.active_space_index();
         for (i, dot) in self.ui.dots.iter().enumerate() {
             dot.set_fill(Fill::Dot {
@@ -323,6 +320,7 @@ impl State {
         ui.agents_dot.setAlphaValue(1.0);
         ui.new_space.setHidden(false);
         ui.bar_tag.setHidden(false);
+        ui.space_name.setHidden(false);
         for dot in &ui.dots {
             dot.setHidden(false);
         }
@@ -362,8 +360,6 @@ impl State {
                 index, active, sb.width, sb.height, offset,
             )));
             let layout = self.space_layout(space, sb.width, None);
-            page.header.setHidden(false);
-            page.header.setFrame(ns_rect(layout.header));
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);
@@ -393,9 +389,11 @@ impl State {
             .setFrame(ns_rect(layout::bar_tag_frame(sb.height)));
         ui.new_space
             .setFrame(ns_rect(layout::new_space_button(sb.width, sb.height)));
-        // "Private" gives way to the space dots in a narrow sidebar.
+        self.place_space_name(sb.width, sb.height);
+        // "Private" gives way to the space name in a narrow sidebar.
         let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
-        let tag_room = dots.first().map_or(sb.width, |d| d.x) - layout::bar_tag_frame(sb.height).x;
+        let tag_room =
+            self.space_name_frame(sb.width, sb.height).x - layout::bar_tag_frame(sb.height).x;
         ui.bar_tag
             .setAlphaValue(if tag_room >= 56.0 { 1.0 } else { 0.0 });
         for (dot, target) in ui.dots.iter().zip(dots) {
