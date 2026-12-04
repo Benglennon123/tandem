@@ -388,9 +388,9 @@ struct Drive<'a> {
     recipes: Option<&'a Path>,
 }
 
-/// Writes a results file, with the home folder taken out. See [`redact`].
+/// Writes a results file, with local paths taken out. See [`redact`].
 fn write_results(path: &Path, results: &Results) -> Result<(), AgentbenchError> {
-    write_with(path, results, redact::home)
+    write_with(path, results, redact::paths)
 }
 
 fn write(path: &Path, value: &impl serde::Serialize) -> Result<(), AgentbenchError> {
