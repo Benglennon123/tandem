@@ -21,7 +21,9 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
-- [ ] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, and the codecs and Widevine in the CEF build.
+- [x] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, FFmpeg under the LGPL, and the codecs in the CEF build. Each release uploads the source of FFmpeg, CEF and adblock-rust.
+- [ ] Decide Widevine in release builds: get a Google agreement, or turn off the CDM download until there is one. See Widevine in [licenses](licenses.md).
+- [ ] Optional: ask a lawyer whether Chromium's own source must be hosted with each release, or a written offer added. See FFmpeg under LGPL 2.1 in [licenses](licenses.md).
 - [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
 - [ ] When this repo goes public, work through the list below.
@@ -93,7 +95,7 @@ just publish 0.2.0
 
 ## Open source licenses
 
-Every bundle carries the licenses of what it ships in `Contents/Resources/licenses`, and Settings, Updates opens them. A release fails if a Rust crate's license is not accepted in `about.toml`. See [licenses](licenses.md).
+Every bundle carries the licenses of what it ships in `Contents/Resources/licenses`, and Settings, Updates opens them. A release fails if a Rust crate's license is not accepted in `about.toml`. `just publish` uploads the source of FFmpeg, CEF and adblock-rust with each release, and needs network for it. See [licenses](licenses.md).
 
 ## Download size
 

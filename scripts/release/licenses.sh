@@ -59,7 +59,7 @@ rm -rf "$out"
 mkdir -p "$out"
 cp LICENSE "$out/LICENSE.txt"
 cp NOTICE "$out/NOTICE.txt"
-cp "$static/cef.txt" "$static/v8.txt" "$static/easylist.txt" "$out/"
+cp "$static/cef.txt" "$static/v8.txt" "$static/easylist.txt" "$static/lgpl-2.1.txt" "$out/"
 cp apps/tandem-shell/bundle/Fonts/OFL-geist.txt "$out/fonts.txt"
 
 # Chromium's credits, which CEF's distribution carries: the about:credits page.
@@ -68,6 +68,25 @@ if [[ ! -s "$cef_dir/CREDITS.html" ]]; then
   exit 1
 fi
 cp "$cef_dir/CREDITS.html" "$out/chromium.html"
+
+# The versions source.html names. CEF's header says which CEF and Chromium these are,
+# and Cargo.lock which adblock-rust. Our codec build is marked with tandem-codecs.txt.
+cef_header="$cef_dir/include/cef_version.h"
+cef_version="$(sed -n 's/^#define CEF_VERSION "\(.*\)"$/\1/p' "$cef_header" 2>/dev/null || true)"
+cef_commit="$(sed -n 's/^#define CEF_COMMIT_HASH "\(.*\)"$/\1/p' "$cef_header" 2>/dev/null || true)"
+chromium_version="${cef_version##*+chromium-}"
+adblock_version="$(awk '/^name = "adblock"$/ { getline; gsub(/version = |"/, ""); print }' Cargo.lock)"
+if [[ -z "$cef_version" || -z "$cef_commit" || "$chromium_version" == "$cef_version" || -z "$adblock_version" ]]; then
+  echo "licenses: cannot read the CEF, Chromium or adblock-rust version for source.html" >&2
+  exit 1
+fi
+codecs=false
+[[ -e "$cef_dir/tandem-codecs.txt" ]] && codecs=true
+cat >"$work/source.json" <<JSON
+{"cef_version": "$cef_version", "cef_commit": "$cef_commit",
+ "chromium_version": "$chromium_version", "adblock_version": "$adblock_version",
+ "codecs": $codecs}
+JSON
 
 if [[ -n "$sparkle_dir" ]]; then
   if [[ ! -s "$sparkle_dir/LICENSE" ]]; then
@@ -82,4 +101,4 @@ if [[ "${TANDEM_LICENSES_RUST:-1}" != 0 ]]; then
   rust_reports
   reports=("$work"/*.json)
 fi
-python3 -I "$here/licenses_page.py" "$out" ${reports[@]+"${reports[@]}"}
+python3 -I "$here/licenses_page.py" "$out" --source "$work/source.json" ${reports[@]+"${reports[@]}"}

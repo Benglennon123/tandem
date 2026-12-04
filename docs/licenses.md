@@ -9,10 +9,12 @@ What third-party software the app ships, where its licenses come from, and how t
 | File | What | From |
 | --- | --- | --- |
 | `index.html` | A page linking the rest | `scripts/release/licenses_page.py` |
+| `source.html` | Where the source of tandem, CEF, Chromium, FFmpeg and adblock-rust is, for this build's versions | `licenses_page.py`, from CEF's `include/cef_version.h` and `Cargo.lock` |
 | `LICENSE.txt`, `NOTICE.txt` | tandem itself | The repo root |
 | `chromium.html` | Chromium and every project it includes, FFmpeg, ICU and V8 among them | `CREDITS.html` in the CEF distribution |
 | `cef.txt` | The Chromium Embedded Framework, BSD 3-clause | `LICENSE.txt` in the CEF distribution, kept in `apps/tandem-shell/bundle/licenses/`, since `cef-dll-sys` does not unpack it |
 | `rust.html` | Every Rust crate in `tandem-shell` and `tandem-mcp` | cargo-about, with `about.toml` |
+| `lgpl-2.1.txt` | The LGPL 2.1, FFmpeg's license | `apps/tandem-shell/bundle/licenses/`, copied from FFmpeg's `COPYING.LGPLv2.1` |
 | `v8.txt` | How V8 reaches the app, through the `v8` crate | `apps/tandem-shell/bundle/licenses/` |
 | `easylist.txt` | EasyList and EasyPrivacy, CC BY-SA 3.0 | `apps/tandem-shell/bundle/licenses/` |
 | `fonts.txt` | Geist and Geist Mono, SIL Open Font License 1.1 | `apps/tandem-shell/bundle/Fonts/OFL-geist.txt`, which also sits next to the fonts in `Contents/Resources/Fonts` |
@@ -38,13 +40,92 @@ When a new crate fails the check, don't add its license to `accepted`. Ask the h
 
 `chrome://credits` does not open in tandem. Typed in the address bar it becomes a search, because the address bar only treats web, file, about, data, mailto and view-source input as URLs. `about:credits` is blocked by Chromium and shows a blank page. Agents can open neither. The bundled `chromium.html` is the same page.
 
-## Open questions
+## Source for each release
 
-These need a human decision, and maybe advice, before the first public release.
+Some of what tandem ships is under copyleft licenses that ask for its source to be available to users. `scripts/release/publish-macos.sh` runs `scripts/release/sources.sh`, which uploads three files to each GitHub release, next to `tandem.dmg`:
 
-- **adblock-rust is MPL-2.0.** It is Brave's filter engine, behind `tandem-adblock`. MPL-2.0 is file-level copyleft: the binary may ship under other terms if the source of the MPL files stays available to users. NOTICE points at its source. `about.toml` allows it for that crate alone so builds run.
-- **FFmpeg in Chromium is LGPL 2.1.** It is built into the CEF framework, which ships as a separate dynamic library, and Chromium's credits carry its license. Check that this meets the LGPL's terms for a signed app, such as offering the source of the FFmpeg version shipped.
-- **H.264 and AAC.** Releases still use the official CEF build, without them. Shipping the codec build raises patent licensing questions. See [cef-codecs](cef-codecs.md).
-- **Widevine.** The app does not ship the CDM. Chromium's component updater downloads it at run time, under Google's terms. Shipping VMP-signed builds needs an agreement. See [media](media.md).
+| File | What |
+| --- | --- |
+| `source-ffmpeg-chromium-<chromium>.tar.gz` | Chromium's copy of FFmpeg, at the `ffmpeg_revision` the Chromium tag's `DEPS` pins |
+| `source-cef-<cef>.tar.gz` | CEF at the commit in the shipped build's `cef_version.h` |
+| `source-adblock-<version>.crate` | adblock-rust from crates.io, checked against the checksum in `Cargo.lock` |
+
+The script stops if Chromium's FFmpeg config for macOS arm64 is not LGPL 2.1 or later, or if it decodes H.264, HEVC or AAC. For CEF 156.0.31 the files come to about 23 MB.
+
+The app's `source.html` names these files, links the Chromium tag and the CEF commit, and says how to swap in a rebuilt framework. tandem's own source is this repo, tagged per release.
+
+## Decisions
+
+These were the open questions before the first public release. They are decided as below, as of 4 December 2026. This is a reading of the licenses, not legal advice. Where a lawyer would help, it says so.
+
+### adblock-rust under MPL-2.0
+
+Decided: shipping is fine, with what is in place.
+
+[MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/) is file-level copyleft. Section 3.2 lets the executable ship under other terms if the MPL files are "made available in Source Code Form" and recipients are told "how they can obtain a copy". tandem uses adblock-rust 0.13.6 from crates.io, unchanged, so:
+
+- `source.html` and `NOTICE` tell users where the source is: crates.io, GitHub, and the `.crate` on each release.
+- `rust.html` carries the MPL text, from the crate's own `LICENSE`.
+- tandem's Apache-2.0 terms do not limit anyone's rights in the MPL files, which 3.2(b) asks.
+- tandem's own files are not covered. MPL-2.0 is not "Incompatible With Secondary Licenses", and a larger work may combine it (section 3.3).
+
+What would change it: patching adblock-rust's files, through a fork or `[patch]`. The changed files must then be published under MPL-2.0, which this public repo and the release `.crate` would need to carry. `about.toml` still allows MPL-2.0 for the `adblock` crate alone.
+
+### FFmpeg under LGPL 2.1
+
+Decided: the release source files, `source.html`, `lgpl-2.1.txt` and the `NOTICE` line meet it. One part is a judgement call, below.
+
+What ships. The official CEF 156.0.31 build carries Chromium 156.0.8078.100. Its FFmpeg is Chromium's fork at revision `9db86ce5b5b454dfc96c435f9f0723012980c37f` ([DEPS](https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.100/DEPS)). The config for this build is `chromium/config/Chromium/mac/arm64/config.h` in [Chromium's FFmpeg](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/chromium/config/Chromium/mac/arm64/config.h). It says `FFMPEG_LICENSE "LGPL version 2.1 or later"`, with no `--enable-gpl` or `--enable-nonfree`. Chromium sets `is_component_ffmpeg = is_component_build` in `ffmpeg_options.gni`, so in a release build FFmpeg is linked into the `Chromium Embedded Framework` binary, not a library of its own. That binary is itself a dynamic framework, which `tandem-shell` loads.
+
+What [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) asks, and how tandem meets it:
+
+| Section | Asks | tandem |
+| --- | --- | --- |
+| 4 | Object code ships with its source, or "equivalent access to copy the source code from the same place" | The FFmpeg source goes up with each release, on the same GitHub release as `tandem.dmg` |
+| 6 | "Prominent notice" that the library is used and under the LGPL | `NOTICE` and `source.html` say so, in the words FFmpeg's checklist suggests |
+| 6 | "Supply a copy of this License" | `lgpl-2.1.txt`, and the FFmpeg entry in `chromium.html` |
+| 6 | Terms that "permit modification of the work for the customer's own use and reverse engineering" | tandem is Apache-2.0 and has no EULA. Never add terms that forbid reverse engineering |
+| 6(a), 6(d) | The means to rebuild with a changed library: the work's source or objects, so the user can relink | The framework's whole source is public: the CEF commit, also on each release, and the Chromium tag. tandem's own code links the framework dynamically, which is 6(b) |
+
+Signing. LGPL 2.1 has no clause on installation keys. That clause is in GPLv3 and LGPLv3, section 6 "Installation Information". A user who swaps the framework breaks tandem's signature, and can sign the app again ad hoc on their own Mac, as `source.html` shows. `codesign --force` without `--options runtime` drops the hardened runtime and its library validation, and a local build is not quarantined, so Gatekeeper and notarization do not apply. It runs as a development build does, without passkeys. If an LGPLv3 or GPLv3 component ever ships, this needs another look.
+
+Against [FFmpeg's checklist](https://ffmpeg.org/legal.html), which is advice, not the license: no GPL or nonfree parts, source hosted with the binary, the notice, no reverse engineering ban, the name spelled right. The item tandem does not meet is "use dynamic linking". FFmpeg sits inside the CEF framework, as in every Chrome and CEF build. Electron splits it out as `libffmpeg.dylib` and publishes an `ffmpeg-*.zip` per platform on [its releases](https://github.com/electron/electron/releases). CEF has no such option for its official build.
+
+The judgement call: the framework also holds Chromium, whose own LGPL parts, mainly Blink's files from WebKit, sit under the same terms. tandem points to Google's public tag for Chromium's source rather than hosting it, since Chromium's full source is many gigabytes and tandem does not change it. Chrome, CEF apps and Electron apps do the same. Vivaldi, which changes Chromium, hosts [its full source](https://vivaldi.com/source/). The strictest reading of "same place" would have tandem mirror Chromium's source too. The risk is low, but this is the one point to put to a lawyer. The cheap fix, if they advise it, is a written offer in `source.html` with a contact address, valid three years, as Section 6(c) allows.
+
+How Spotify's desktop app handles this was not checked.
+
+### H.264 and AAC
+
+Decided: the release build ships no patent-encumbered codecs. Nothing to license now.
+
+The official CEF build uses Chromium's FFmpeg branding. Its decoder list, `libavcodec/codec_list.c` in the config above, is FLAC, MP3, Vorbis, Opus and PCM. MP3's patents have expired. FLAC, Vorbis and Opus are royalty free. Video is VP8 and VP9 through libvpx and AV1 through dav1d, not FFmpeg. With `proprietary_codecs` off, Chromium does not use VideoToolbox for H.264 or HEVC either. `sources.sh` checks the decoder list on every release.
+
+One remaining note: Sisvel runs pools that claim patents on VP9 and AV1. Every browser ships them, and those pools have so far gone after device makers. Not a blocker.
+
+What changes with the codec build (`docs/cef-codecs.md`):
+
+- The config becomes `chromium/config/Chrome/mac/arm64`, which adds `ff_h264_decoder` and `ff_aac_decoder`. It is still LGPL 2.1 or later, so the steps above stay, but tandem builds the framework itself. The source to offer is then the CEF commit, the Chromium tag, and `build-cef-codecs.sh` with its build args, all in this repo. `sources.sh` would check the Chrome config instead, and must still refuse a GPL config.
+- H.264 and AAC are covered by patents, licensed through pools such as [Via LA](https://www.via-la.com/) for AVC and AAC. A decoder in a free app is still a licensed product. This needs a lawyer and the pools' current terms before any release ships it.
+- The way around it, in `cef-codecs.md`'s follow-ups: decode through Apple's VideoToolbox and AudioToolbox. Apple holds the licenses for its own decoders, and Chrome on a Mac uses VideoToolbox for H.264 already.
+
+### Widevine
+
+Not decided. This needs the human.
+
+tandem does not ship the Widevine CDM. Chromium's component updater downloads it from Google at run time, so tandem does not distribute it, and there is nothing to put in the bundle or NOTICE. But using it is the question. The `LICENSE` file that comes with the downloaded CDM says: "You may not use, modify, sell, or otherwise distribute the Software without a separate license agreement with Google. The Software is not open source software." It points to [widevine.com](https://www.widevine.com/) for a license.
+
+So a public tandem that fetches and runs the CDM, with no agreement, is using it against those terms. Brave, Vivaldi, Opera and Microsoft Edge hold Widevine agreements. The same agreement also brings the VMP certificate that Spotify and Netflix need ([media](media.md)).
+
+Recommendation: ask Google for a Widevine agreement now. Until it is signed, turn off the CDM download in release builds, so DRM sites fail as in any browser without Widevine. Shipping with it on is a real, if quiet, risk with a party that controls Chromium's update servers. The human decides.
+
+### EasyList and EasyPrivacy
+
+Decided: CC BY-SA 3.0 asks nothing of tandem's own code.
+
+`easylist.txt` gives the attribution, the license and its URL. The [CC BY-SA 3.0 legal code](https://creativecommons.org/licenses/by-sa/3.0/legalcode) says, in section 1, that a Collection, which holds the work "in unmodified form along with one or more other contributions", "will not be considered an Adaptation". ShareAlike reaches Adaptations only. Section 3 allows "such modifications as are technically necessary to exercise the rights in other media and formats", which covers compiling the lists into adblock-rust's form. Even read as an Adaptation, ShareAlike would cover the lists, not tandem's code, and the lists already sit unchanged, under their license, in `crates/tandem-adblock/lists/`.
+
+## Notes
+
 - **V8's own notice.** The `v8` crate ships no license file of its own, so `rust.html` shows the MIT text without a copyright line. V8 and its libraries are covered by Chromium's credits, which list the same projects, at Chromium's versions rather than the crate's.
-- **EasyList and EasyPrivacy.** The lists are offered under GPLv3 or CC BY-SA 3.0, and tandem uses CC BY-SA 3.0. `easylist.txt` gives the attribution and the license URL. Confirm that a compiled form of the lists counts as using them unchanged, and so needs no ShareAlike for tandem's own code.
+- **Other copyleft in Chromium's credits.** `chromium.html` lists every project Chromium can include, on any platform, so it names some LGPL and MPL projects that a Mac build does not ship, such as GTK and libsecret. The ones in a Mac build, mainly Blink's files from WebKit under the LGPL 2 or later, are covered by Chromium's public source, as for FFmpeg above.
