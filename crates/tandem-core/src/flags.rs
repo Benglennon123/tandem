@@ -554,14 +554,6 @@ pub const ALL: &[Flag] = &[
         Some(23),
     ),
     flag(
-        "TANDEM_RELEASES_REPO",
-        Kind::Release,
-        "The GitHub repo `just publish` uploads to.",
-        Unset::Means("Required"),
-        "scripts/release/publish-macos.sh",
-        Some(23),
-    ),
-    flag(
         "TANDEM_UPDATE_KEY_FILE",
         Kind::Release,
         "A private key file to sign the feed with instead of the keychain's.",

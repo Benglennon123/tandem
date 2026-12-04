@@ -72,7 +72,7 @@ Flipping a flag's default without deleting it is not a step. A feature on by def
 
 ### Release configuration
 
-- `scripts/release/release.env` holds the non-secret release inputs: `TANDEM_SITE_URL`, `TANDEM_SIGN_IDENTITY`, `TANDEM_NOTARY_PROFILE`, `TANDEM_RELEASES_REPO` and `TANDEM_TELEMETRY_HOST`. `release-macos.sh` sources it, and the shell's exports override it. The release no longer depends on one `~/.zshrc`.
+- `scripts/release/release.env` holds the non-secret release inputs: `TANDEM_SITE_URL`, `TANDEM_SIGN_IDENTITY`, `TANDEM_NOTARY_PROFILE` and `TANDEM_TELEMETRY_HOST`. `release-macos.sh` sources it, and the shell's exports override it. The release no longer depends on one `~/.zshrc`.
 - A real release, not `--try` or `--unsigned`, fails without `TANDEM_TELEMETRY_KEY`. Today it only warns.
 
 ### Order

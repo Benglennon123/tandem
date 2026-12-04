@@ -18,13 +18,13 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Check Bluetooth, a USB security key and saving a password to the Passwords app on the signed build.
 - [ ] Test passkeys on a signed build once Apple grants the entitlement. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
-- [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
 - [ ] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, and the codecs and Widevine in the CEF build.
 - [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
-- [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
-- [ ] When this repo goes public, work through the list below.
+- [ ] Make this repo public. Releases are downloaded from its GitHub Releases, which a private repo does not allow.
+- [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel to `https://github.com/Benglennon123/tandem/releases`, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
+- [ ] Work through the list below once the repo is public.
 
 ## After the repo goes public
 
@@ -33,11 +33,10 @@ Do these right after the repo turns public. Dependabot alerts and the repo homep
 - [ ] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo.
 - [ ] Turn on secret scanning with push protection in Settings, Security.
 - [ ] Once a CI run on a pull request has passed, make its checks required in the `protect main` ruleset. See required checks below.
-- [ ] Move release hosting to this repo, if wanted. See moving hosts below.
 
 ## How updates work
 
-A release build checks `<site>/appcast.xml` once a day. When it lists a newer version, the app downloads it in the background and installs it the next time tandem quits. The site redirects the feed and the archives to GitHub Releases, in the repo `RELEASES_URL` names. See hosting below.
+A release build checks `<site>/appcast.xml` once a day. When it lists a newer version, the app downloads it in the background and installs it the next time tandem quits. The site redirects the feed and the archives to this repo's GitHub Releases, which `RELEASES_URL` names. See hosting below.
 
 Dev builds never update. Settings, Updates says so, and Check for updates is hidden.
 
@@ -65,10 +64,9 @@ Dev builds never update. Settings, Updates says so, and Check for updates is hid
    export TANDEM_SITE_URL=https://tandem-browser.com
    export TANDEM_SIGN_IDENTITY="Developer ID Application: <Name> (<TEAM>)"
    export TANDEM_NOTARY_PROFILE=tandem
-   export TANDEM_RELEASES_REPO=Benglennon123/tandem-releases
    ```
 
-5. Sign `gh` in with write access to that repo: `gh auth status`.
+5. Sign `gh` in with write access to this repo: `gh auth status`.
 
 ## Making a release
 
@@ -89,7 +87,7 @@ git push origin v0.2.0
 just publish 0.2.0
 ```
 
-`just publish` makes a draft release `v0.2.0` in `TANDEM_RELEASES_REPO`, uploads the disk image as `tandem.dmg`, the zip, the new deltas and `appcast.xml`, then publishes it and marks it latest. The feed goes up last, so it never names a file that is not there yet. It refuses an unsigned release, and a release older than the newest in the feed. Run it again after a failure: it uploads only what is missing.
+`just publish` makes a draft release from the pushed tag `v0.2.0` in this repo, uploads the disk image as `tandem.dmg`, the zip, the new deltas and `appcast.xml`, then publishes it and marks it latest. The feed goes up last, so it never names a file that is not there yet. It refuses an unsigned release, and a release older than the newest in the feed. Run it again after a failure: it uploads only what is missing.
 
 ## Open source licenses
 
@@ -170,27 +168,11 @@ An archive's name carries its version, so it goes to its own tag and stays right
 
 The disk image is uploaded as `tandem.dmg` in every release, so `latest` can find it by one name.
 
-### The two setups
+### Setting the host
 
-Switching between them is two values. No code changes, and no build changes.
+`RELEASES_URL` on Vercel, Production, is `https://github.com/Benglennon123/tandem/releases`. `just publish` uses the tag you pushed and never makes one.
 
-| | While the source is private | Once this repo is public |
-| --- | --- | --- |
-| `RELEASES_URL` on Vercel, Production | `https://github.com/Benglennon123/tandem-releases/releases` | `https://github.com/Benglennon123/tandem/releases` |
-| `TANDEM_RELEASES_REPO` in your shell | `Benglennon123/tandem-releases` | `Benglennon123/tandem` |
-
-The releases repo is public and holds only a README. `just publish` tags its default branch, so it needs that one commit. Its tags never point at source. In this repo `just publish` uses the tag you pushed and never makes one.
-
-After changing `RELEASES_URL` on Vercel, redeploy. Environment changes only reach new deployments.
-
-### Moving hosts
-
-To move from the releases repo to this repo once it is public:
-
-1. Push the newest release's tag here if it is not, then publish that release here: `TANDEM_RELEASES_REPO=Benglennon123/tandem just publish <version>`. Sparkle only ever downloads the newest version, so older releases can stay behind.
-2. Set `RELEASES_URL` to `https://github.com/Benglennon123/tandem/releases` and redeploy.
-3. Check the three site URLs redirect to this repo, then change `TANDEM_RELEASES_REPO` in your shell.
-4. Keep the releases repo. Links people saved still point at it. Archive it on GitHub rather than deleting it.
+After changing `RELEASES_URL`, redeploy. Environment changes only reach new deployments.
 
 ## Required checks
 
