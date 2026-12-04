@@ -1,0 +1,18 @@
+# cargo-deny config. CI runs only the advisories check, against the RustSec database:
+# `just audit`, and the security workflow on every pull request that changes
+# dependencies and once a week. Licenses are checked by cargo-about instead, see
+# docs/licenses.md.
+
+[graph]
+all-features = true
+
+[advisories]
+# Fail on unmaintained crates only when we depend on them directly.
+unmaintained = "workspace"
+yanked = "deny"
+# Each ignore needs the advisory id and a reason.
+ignore = [
+  # chrono is unmaintained, with no fixed version. It comes in through rmcp and
+  # schemars, and the workspace-hack only re-exports it. Drop this once they move off it.
+  { id = "RUSTSEC-2026-0543", reason = "transitive via rmcp and schemars, no fix" },
+]
