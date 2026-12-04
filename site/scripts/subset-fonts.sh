@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 UNICODES="U+0020-007E,U+00A0,U+00B7,U+2018-201D,U+2026,U+2192,U+2303,U+2318,U+21E7"
 FILES=node_modules/@fontsource
 
-# $3 is the OpenType features to keep. Mono drops its coding ligatures, which the site never shows.
+# $3 is the OpenType features to keep. Mono drops its ligatures, which the site never shows.
 subset() {
   uvx --quiet --from 'fonttools[woff]' pyftsubset "$FILES/$1/files/$1-latin-$2-normal.woff2" \
     --unicodes="$UNICODES" --layout-features="$3" \
@@ -17,9 +17,9 @@ subset() {
     --output-file="src/fonts/$1-$2.woff2"
 }
 
-subset google-sans-flex 400 kern,liga
-subset google-sans-flex 500 kern,liga
+subset geist 400 kern,liga
+subset geist 500 kern,liga
 subset newsreader 400 kern,liga
-subset jetbrains-mono 400 ''
-subset jetbrains-mono 500 ''
+subset geist-mono 400 ''
+subset geist-mono 500 ''
 wc -c src/fonts/*.woff2

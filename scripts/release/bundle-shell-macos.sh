@@ -5,6 +5,7 @@
 #   tandem-shell.app/Contents/MacOS/tandem-shell        the browser, broker and MCP server
 #   tandem-shell.app/Contents/MacOS/tandem-mcp          the command agents run (stdio bridge)
 #   tandem-shell.app/Contents/Resources/Assets.car      the app icon, light and dark
+#   tandem-shell.app/Contents/Resources/Fonts/          Geist and Geist Mono, the brand faces
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
@@ -159,6 +160,11 @@ if xcrun --find actool >/dev/null 2>&1; then
 else
   echo "actool not found, so the app has no icon. Install Xcode to add it." >&2
 fi
+
+# The brand faces. Info.plist names this folder in ATSApplicationFontsPath, so macOS
+# loads them for the app alone, before the first window draws.
+mkdir -p "$app/Contents/Resources/Fonts"
+clone apps/tandem-shell/bundle/Fonts/*.ttf apps/tandem-shell/bundle/Fonts/OFL-geist.txt "$app/Contents/Resources/Fonts/"
 
 # Agents run this. It finds the app it sits in and starts it when needed.
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
