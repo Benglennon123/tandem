@@ -14,7 +14,8 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Back up the private key somewhere safe, with `generate_keys -x`. Losing it strands every copy. Backed up 2026-12-04.
 - [x] Make a signed, notarized build and test it under the hardened runtime in a background run: Chromium, heavy JavaScript pages, code mode, Widevine, downloads, ad blocking and extensions. Done 2026-12-04 with `just release 0.0.0 --try`. See trying a signed build below.
 - [x] Open the signed disk image as a download. Gatekeeper showed only its "checked for malicious software" note. Done 2026-12-04.
-- [ ] Check the signed build by hand: camera, microphone, location, Bluetooth, passwords and picture in picture. See trying a signed build below.
+- [x] Check the signed build by hand: camera, microphone, location and picture in picture. Done 2026-12-04.
+- [ ] Check Bluetooth, a USB security key and saving a password to the Passwords app on the signed build.
 - [ ] Test passkeys on a signed build once Apple grants the entitlement. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
