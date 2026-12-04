@@ -57,6 +57,8 @@ impl State {
                 let _ = self.browser.activate(tab);
             }
             CommandOutcome::OpenNewTab(url) => {
+                self.frames
+                    .begin(&self.ui.root, tandem_responsiveness::Action::NewTab);
                 self.browser.record_typed(url.clone());
                 self.browser.open_tab(url, "");
             }

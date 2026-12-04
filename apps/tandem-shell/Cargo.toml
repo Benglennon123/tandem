@@ -36,6 +36,7 @@ tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-engine-cef.workspace = true
 tandem-telemetry.workspace = true
+tandem-responsiveness.workspace = true
 tandem-broker = { workspace = true, optional = true }
 tandem-mcp = { workspace = true, optional = true }
 tandem-session = { workspace = true, optional = true }
@@ -63,7 +64,7 @@ tandem-extensions = { workspace = true, optional = true }
 tandem-passkeys = { workspace = true, optional = true }
 objc2 = { workspace = true, optional = true }
 objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSRunningApplication", "NSWindow"] }
-objc2-foundation = { workspace = true, optional = true, features = ["NSGeometry", "NSBundle", "NSError", "NSString"] }
+objc2-foundation = { workspace = true, optional = true, features = ["NSGeometry", "NSBundle", "NSError", "NSProcessInfo", "NSString"] }
 block2 = { workspace = true, optional = true }
 objc2-user-notifications = { workspace = true, optional = true, features = [
     "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger",

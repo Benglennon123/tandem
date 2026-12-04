@@ -262,6 +262,8 @@ impl EmbeddedBrowser {
         let mut extra = crate::passkeys::extra_info();
         // Every page carries the tailor set from the start. See `tailors`.
         crate::tailors::add_extra_info(&mut extra);
+        // The human's pages are timed for responsiveness. See `page_timing`.
+        crate::page_timing::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.
         let settings = BrowserSettings {
             background_color: background,

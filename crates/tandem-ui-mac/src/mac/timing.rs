@@ -3,7 +3,8 @@
 //! A [`Timed`] guard logs how long its work took when it drops, at debug level
 //! under the `tandem::perf` target. Turn it on with
 //! `RUST_LOG=tandem::perf=debug`. Work over one 60 Hz frame logs at info, so a
-//! slow frame shows up in normal logs too.
+//! slow frame shows up in normal logs too. While it runs, its name is the main
+//! thread's activity, so a hang says which work was under way.
 
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,8 @@ const FRAME: Duration = Duration::from_micros(16_667);
 #[must_use = "the guard measures until it drops"]
 pub(crate) struct Timed {
     what: &'static str,
+    /// Names the work for the hang watcher while it runs.
+    _activity: tandem_responsiveness::recorder::Activity,
     span: tracing::span::EnteredSpan,
     start: Instant,
 }
@@ -23,6 +26,7 @@ impl Timed {
     pub(crate) fn start(what: &'static str) -> Self {
         Self {
             what,
+            _activity: tandem_responsiveness::recorder::activity(what),
             span: tracing::debug_span!(target: "tandem::perf", "timed", what).entered(),
             start: Instant::now(),
         }

@@ -117,6 +117,36 @@ pub struct LoadSummary {
     pub over_10s: u64,
 }
 
+/// How responsive tandem was since the last `responsiveness_sampled` event. Counts
+/// and milliseconds only. See docs/performance.md, Responsiveness.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Responsiveness {
+    /// Interactions timed to a frame: chrome actions and page interactions.
+    pub interactions: u64,
+    /// The share of them under 50 ms, in whole percent.
+    pub instant_pct: u64,
+    /// Clicks, keys, scrolls and gestures dispatched.
+    pub input_events: u64,
+    /// Input events over one 120 Hz frame in lag or dispatch.
+    pub slow_inputs: u64,
+    /// The 95th percentile input lag, across kinds, in milliseconds.
+    pub input_lag_p95_ms: u64,
+    /// Chrome actions that showed a frame.
+    pub actions: u64,
+    /// The median chrome action, input to frame.
+    pub action_p50_ms: u64,
+    /// The 95th percentile chrome action.
+    pub action_p95_ms: u64,
+    /// Main thread hangs over 100 ms.
+    pub hangs: u64,
+    /// The longest hang.
+    pub hang_max_ms: u64,
+    /// Page views that reported.
+    pub page_views: u64,
+    /// The 75th percentile page INP across views, in milliseconds. None without one.
+    pub inp_p75_ms: Option<u64>,
+}
+
 /// Most loads kept for the percentiles between two summaries. Buckets count all.
 const KEEP: usize = 2000;
 

@@ -15,6 +15,7 @@ mod app_delegate;
 mod choice_menu;
 mod content;
 mod controller;
+mod frame_watch;
 mod latest;
 mod main_queue;
 mod menu;
@@ -137,6 +138,22 @@ impl BrowserChrome {
     /// Runs a command, exactly as its shortcut would.
     pub fn perform(&self, command: Command) {
         self.controller.perform(command);
+    }
+
+    /// Runs one step of the responsiveness benchmark's scripted session.
+    pub fn run_scripted(&self, step: &crate::model::scripted_session::ScriptedStep) {
+        use crate::model::scripted_session::ScriptedStep;
+        match step {
+            ScriptedStep::Command(command) => self.controller.perform(*command),
+            ScriptedStep::CloseCommandBar => {
+                self.controller
+                    .with_state(|s| s.scripted_close_command_bar());
+            }
+            ScriptedStep::OpenInNewTab(url) => {
+                self.controller
+                    .with_state(|s| s.scripted_open_in_new_tab(url));
+            }
+        }
     }
 
     /// Shows a short calm confirmation at the top of the page, such as

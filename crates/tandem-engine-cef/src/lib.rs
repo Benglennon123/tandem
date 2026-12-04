@@ -43,6 +43,8 @@ pub(crate) mod file_name;
 pub mod filter;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod input_watch;
 #[cfg(any(test, feature = "cef"))]
 pub(crate) mod languages;
 pub mod live;
@@ -55,6 +57,7 @@ pub(crate) mod menu_items;
 mod mobile_agent;
 #[cfg(feature = "cef")]
 mod notify;
+pub mod page_timing;
 #[cfg(feature = "cef")]
 pub mod passkeys;
 pub mod pip;
@@ -80,8 +83,6 @@ pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;
 pub(crate) mod scroll_timing;
-#[cfg(all(feature = "cef", target_os = "macos"))]
-mod scroll_watch;
 pub(crate) mod shutdown_watch;
 #[cfg(feature = "cef")]
 mod sigterm;

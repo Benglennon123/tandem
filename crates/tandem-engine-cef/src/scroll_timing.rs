@@ -16,7 +16,7 @@ use std::time::Duration;
 
 /// One frame at 120 Hz, as on a ProMotion display. An event that waits or takes
 /// longer than this can cost a frame.
-pub(crate) const SLOW_EVENT: Duration = Duration::from_micros(8_333);
+pub(crate) const SLOW_EVENT: Duration = tandem_responsiveness::SLOW_INPUT;
 
 /// A pause this long between events starts a new gesture. Mouse wheels have no
 /// phases, so this is how their gestures end.

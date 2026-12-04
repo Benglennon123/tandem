@@ -160,6 +160,7 @@ impl ChromeController {
             pip: pip::Pip::new(&this),
             lights: lights::Lights::default(),
             sidebar_shown: true,
+            frames: crate::mac::frame_watch::FrameWatch::new(),
             idle: crate::model::IdleTabs::default(),
             stale: crate::model::StaleTabs::default(),
             appearance: crate::model::Appearance::default(),

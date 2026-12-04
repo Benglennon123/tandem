@@ -16,6 +16,7 @@ cef = ["dep:cef", "dep:tandem-session", "dep:tracing", "dep:objc2", "dep:objc2-a
 [dependencies]
 tandem-core.workspace = true
 tandem-engine.workspace = true
+tandem-responsiveness.workspace = true
 tandem-session = { workspace = true, optional = true }
 async-trait.workspace = true
 base64.workspace = true

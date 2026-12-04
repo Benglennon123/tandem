@@ -74,14 +74,14 @@ It launches through Launch Services without activating, as `open -g` does, with 
 
 Every run ends with SIGTERM, which quits the way Cmd+Q does. Killing the app instead leaves a crash behind, and the next launch then pays for AppKit's crash recovery.
 
-### Scrolling
+### Input
 
-Every scroll event passes through the browser process's main thread on its way to Chromium. `sendEvent:` times each one:
+Every click, key, scroll and trackpad gesture passes through the browser process's main thread on its way to Chromium or the chrome. `sendEvent:` times each one:
 
 - `lag_us`: from the moment macOS stamped the event to the moment the app began to dispatch it. High lag means the main thread was busy.
-- `dispatch_us`: how long dispatching took, Chromium's handler included.
+- `dispatch_us`: how long dispatching took, Chromium's or the chrome's handler included.
 
-One `what=scroll` line per gesture logs at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow scroll event`.
+Clicks, keys and gestures log one `what=input` line each at debug, with `kind`. Scrolls log one `what=scroll` line per gesture at debug with the count, mean and worst lag, worst dispatch and the number of slow events. A trackpad gesture closes when its momentum ends. A mouse wheel gesture closes on the next scroll after a 300 ms pause. Any single event over one 120 Hz frame (8.3 ms) logs at `info` as `slow input event`, with `kind`. Pointer moves and drags are not timed. Every timed event also goes to the responsiveness recorder. See [responsiveness](#responsiveness).
 
 ### Page loads
 
@@ -92,6 +92,94 @@ Every load in every tab, the human's and the agents', logs one `what=page load` 
 - `browser`: the CEF browser ID, to match it with other lines.
 
 The clock starts when Chromium reports the tab loading, before any request goes out. A redirect keeps the first clock. The pure logic is `load_timing`, tested without CEF.
+
+### Responsiveness
+
+How quickly tandem answers the human, measured all the time in everyday use, and the same way every time in a benchmark. The bar: input never waits a 120 Hz frame, the chrome shows an action within 50 ms, pages answer within 200 ms, and the main thread never stalls a quarter of a second. The code is `crates/tandem-responsiveness`. It takes numbers from four places:
+
+| What | Measured by | From, to |
+| --- | --- | --- |
+| Input lag | `sendEvent:`, see [input](#input) | macOS's event timestamp to dispatch, and dispatch itself, per click, key, scroll and gesture |
+| Chrome actions | `mac::frame_watch` and `model::frame_timing` | The input's timestamp to the frame that shows the result |
+| Main thread hangs | `tandem_responsiveness::hang` | A ping to the main thread taking over 100 ms |
+| Page responsiveness | `page_timing` in the engine | Chromium's Event Timing and long animation frames, per page view |
+
+#### Chrome actions to frame
+
+The timed actions are `tab_switch`, `command_bar_open` (Cmd+T, Cmd+L and history), `new_tab` (picking a result that opens a tab), `close_tab`, `split_toggle` and `sidebar_toggle`. A tab switch is timed whatever caused it, from the input that led to the render that changed the front tab. One input times one action, so a close that shows another tab counts as a close.
+
+The start is the input's own timestamp, which the engine makes the current input while it dispatches the event. The end is the first frame after the change. Each window keeps a display link, paused unless an action waits. The chrome changes its views in the event's handler, Core Animation commits them as the run loop goes idle, and the link's next callback targets the frame that shows them. That target time is the end. It is accurate to one refresh. It is the first frame of the change, not the end of its animation. An action with no frame within a second, as in a hidden window, counts as missed. Actions with no input, such as an agent's, are not timed. The display link is new in macOS 14, so older systems time no actions.
+
+Each logs `what=action` at debug with `action` and `to_frame_us`, and over 50 ms `slow action` at info.
+
+#### Main thread hangs
+
+A thread, `tandem-hang-watch`, posts an empty task to the main thread every 50 ms, through Chromium's UI task queue, and waits for it to run before posting the next. A free main thread runs it within a millisecond. One that takes over 100 ms is a hang, and its length is how long the ping waited. Once a ping is past 100 ms, the watcher notes what the main thread is doing, so a hang names its cause, not what ran after. Every `Timed` span in the chrome, such as `tab switch` or `render`, names it, and so does each input event while it dispatches, such as `input key`. Anything unnamed is `other`. A hang logs `main thread hang` with `ms` and `during`, at info, and at warn over 250 ms. The watcher starts with the message loop, so launch is not counted. It costs 20 wake ups a second and a few microseconds each.
+
+#### Page responsiveness
+
+The human's tabs run `page_timing/timing.js` in every main frame before the page's own scripts. It watches Event Timing with a 16 ms threshold and long animation frames, and counts every interaction with `performance.interactionCount`, so interactions under 16 ms, which Chromium does not report, still count, as fast. When the page hides or goes away, it sends what it saw, and starts over, so each visible stretch of a page is one view. The renderer sends it with the page's registrable domain, such as `github.com`, never the URL. A view's INP is its slowest interaction, ignoring one in 50, as Chrome's web-vitals library does. A site's INP is the 75th percentile of its views, as Chrome's field data reports it. Agents' tabs are not measured.
+
+#### Kept results
+
+Every input, action, hang and page view goes to one recorder. With each resource sample, five minutes after launch and every 15 minutes after, and on quit, the shell appends what it holds to a file per UTC day in the profile's `responsiveness` folder, `~/.local/share/tandem/responsiveness/` for the everyday app, and starts over. A line holds counts and histograms, and sites as registrable domains. Never a URL, path, title or typed text. Files older than 30 days are deleted. Histograms keep about 3% precision, so a day of use is a few kilobytes.
+
+```sh
+just responsiveness                 # the last 24 hours
+just responsiveness --since 168     # the last week
+just responsiveness --dir "$TANDEM_DEV_DIR/profile/responsiveness"   # a dev build's
+just responsiveness --json          # the summary as JSON
+```
+
+The report gives the headline, the share of interactions under 50 ms, where interactions are chrome actions and page interactions. Then median, 95th percentile and worst input lag and dispatch per kind, the same for each action to frame, hang count, hangs per hour and what was running, and INP by site. It ends with every target missed. The same totals go out as the `responsiveness_sampled` telemetry event while usage telemetry is on. See [telemetry](telemetry.md).
+
+#### The benchmark
+
+`just responsiveness-bench` measures it the same way every run, while the human keeps working. Build first with `just bundle-shell --release`. Each run:
+
+1. Launches tandem in the background on a temp profile, socket and CEF cache, as `just launch-test` does: `open -g`, `TANDEM_LAUNCH_BACKGROUND=1`, with DevTools on a free port.
+2. Opens the six fixture pages of `apps/tandem-memstat/bench/fixtures/pages.txt`, then the ten live pages of `apps/tandem-memstat/bench/pages.txt`, one every 7 seconds, each in front.
+3. On each page, once loaded, adds tandem's page timing script over DevTools, waits a second, scrolls with six mouse wheel events and presses six scrolling keys, then reads what the script saw. No page is clicked, so none navigates.
+4. Runs the scripted session inside the app: each round switches tabs three times, opens and closes the command bar, opens a page in a new tab and closes it, hides and shows the sidebar, and opens and closes a split. Three rounds by default, one step every 500 ms. Each step is stamped as it is sent and runs inside that stamp, through the same path as the human's shortcut or command bar pick, so it is timed to its frame the same way. Nothing is simulated outside the app. `TANDEM_RESPONSIVENESS_SESSION` turns it on, see `model::scripted_session`.
+5. Quits with SIGTERM, then reads the profile's `responsiveness` folder for the chrome's own timings and hangs.
+
+It writes every run to `target/respbench/<time>.json` and prints the median and range over runs. `--runs`, `--rounds`, `--gap-ms`, `--no-live` and `--out` do what they say. A run shows its window for about two minutes, never taking focus. Clicking inside it while it runs skews that run.
+
+Comparing with Chrome is fair by construction. `--browser tandem --browser chrome` runs both in turn, on the same pages in the same order at the same pace, the same window size, and the same DevTools input, measured by the same script, read the same way. Chrome is started on a fresh profile in the background with `--disable-backgrounding-occluded-windows`, as the memory benchmark does, since tandem's window is in front. tandem runs its own copy of the script as well, so it carries a little more work, never less. Chrome has no equivalent of the chrome session or tandem's hang watcher, so only pages compare. Chrome's windows show too, so the human runs it.
+
+#### Budgets
+
+| Target | Budget | First baseline |
+| --- | --- | --- |
+| Input lag, p95 per kind | 8.3 ms | Not in the benchmark, which sends no macOS events. Read it with `just responsiveness` after real use. |
+| Chrome action to frame, p95 per action | 50 ms | 20 to 45 ms. The command bar is closest, at 36 to 45 ms. |
+| Page INP, p75 per site | 200 ms | 16 to 40 ms by median. The worst single run was github.com at 144 ms. |
+| Longest main thread hang | 250 ms | None over 100 ms in any run. |
+
+`just responsiveness` and the benchmark list every miss. A miss is a regression to look at. Never raise a budget to make it pass.
+
+The pure parts are unit tested: percentiles and merging in `histogram`, INP in `inp`, the roll up in `tally` and `report`, hang detection in `hang`, frame matching in `model::frame_timing` and the session plan in `model::scripted_session`. The model work behind each action has its own perf budget in `crates/tandem-ui-mac/tests/perf/actions.rs`, in the [budgets](#budgets) table.
+
+#### First baseline
+
+Release bundle, M4 Pro MacBook Pro (Mac16,8), macOS 27.2.1, December 2026, three runs of the default benchmark, 16 pages and 3 rounds each. The results are in `bench/baselines/responsiveness/20261204-tandem.json`. Median over runs, with the smallest and largest run:
+
+| Action | p50 to frame | p95 to frame |
+| --- | --- | --- |
+| `tab_switch` | 18.7 ms (16.0 to 19.2) | 23.4 ms (21.8 to 25.6) |
+| `command_bar_open` | 27.4 ms (24.8 to 31.5) | 44.8 ms (36.0 to 45.4) |
+| `new_tab` | 33.3 ms (30.0 to 36.4) | 39.9 ms (36.2 to 44.0) |
+| `close_tab` | 24.3 ms (22.8 to 26.9) | 26.8 ms (24.0 to 27.8) |
+| `split_toggle` | 15.5 ms (14.0 to 15.7) | 19.8 ms (19.5 to 21.6) |
+| `sidebar_toggle` | 12.4 ms (9.6 to 13.7) | 20.0 ms (19.8 to 21.1) |
+
+- 99.1% of interactions finished under 50 ms (99.1 to 100).
+- No main thread hang over 100 ms in any run.
+- Page INP, per site, was 16 to 24 ms on most pages. The fixture app page was 40 ms (32 to 96), and github.com 24 ms (24 to 144). Across sites, the 75th percentile was 24 ms in every run.
+- A tab switch is one or two frames at 120 Hz. Every action fits the 50 ms target. The command bar's p95 is the nearest to it, so watch it first.
+- reddit.com and stackoverflow.com show a check page to a browser driven over DevTools and take no input, so they report no interactions. google.com/maps lands on Google's consent page, which shows as `consent.google.com`.
+- With the debug model numbers below, the model work in each action is under 1.3 ms. Almost all of an action's time is AppKit, Core Animation and the frame.
+
 
 ### Agent calls
 
@@ -114,6 +202,7 @@ Timings in logs only show a slowdown to someone reading them. The perf tests in 
 - Sidebar layout, the row diff and hit testing, with 200 tabs in 5 spaces.
 - Session capture and compare after a render, and restore at launch, with 200 tabs.
 - Fitting a site icon to its Essentials tile.
+- The model work in each chrome action the responsiveness benchmark times. See [responsiveness](#responsiveness).
 
 Each case runs once to warm up, then five times, and keeps the fastest run. Cases in the binary take turns, so one never times another. Budgets are four to ten times the debug build's numbers below, or a few milliseconds for cases that take microseconds, so a busy Mac or a CI runner does not fail them. A blown budget is a regression to look at, not noise to retry. The whole set takes 2 to 5 seconds.
 
@@ -139,6 +228,11 @@ Measured in a debug build on an Apple silicon MacBook, November 2026, with the m
 | Favicon fit, 32 px icon | 0.90 to 0.97 ms | 10 ms |
 | Favicon fit, 64 px glyph tinted | 4.5 ms | 40 ms |
 | Favicon fit, tile with 3 candidates | 6.4 ms | 50 ms |
+| Action, 20 tab switches over 200 tabs | 0.07 ms | 5 ms |
+| Action, command bar open over 200 tabs | 0.85 to 1.3 ms | 8 ms |
+| Action, new tab then close it | 0.02 ms | 5 ms |
+| Action, split on and off | 0.01 to 0.03 ms | 5 ms |
+| Action, sidebar off and on with layout | under 0.01 ms | 2 ms |
 
 A release build is many times faster. The budgets are for the debug build `just ci` runs.
 
