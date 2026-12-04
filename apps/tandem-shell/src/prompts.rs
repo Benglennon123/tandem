@@ -145,10 +145,9 @@ impl PromptHost for Host {
     }
 
     fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
-        // macOS is asked first, as Chrome does. Granting camera and microphone through
-        // Chromium's prompt while macOS has not asked yet decides a request twice, and
-        // a CHECK in PermissionRequest::PermissionGranted ends the app. A geolocation
-        // request waits forever instead.
+        // macOS is asked first, as Chrome does, so its dialog comes before the page
+        // starts the camera, and a site never holds a grant macOS has not been asked
+        // about.
         ask_then(system_access(permissions), done);
     }
 }

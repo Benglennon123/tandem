@@ -195,7 +195,7 @@ A visible page whose renderer does not answer a ping within 8 seconds logs at wa
 
 ### Chromium switches
 
-`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default. tandem itself always turns off `MacAppCodeSignClone` (see [launch findings](#launch-findings)) and turns on `BackForwardCacheSize:cache_size/2` (see [the back/forward cache](#the-backforward-cache)). A `--disable-features` or `--enable-features` given here is added to tandem's list, not put in its place. A feature of the same name replaces tandem's, so `--enable-features=BackForwardCacheSize:cache_size/6` restores Chromium's default, and a feature turned off is no longer turned on.
+`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default. tandem itself always turns off `MacAppCodeSignClone` (see [launch findings](#launch-findings)) and the in-page permission elements, which crash CEF's prompts (see `crates/tandem-engine-cef/src/switches.rs`), and turns on `BackForwardCacheSize:cache_size/2` (see [the back/forward cache](#the-backforward-cache)). A `--disable-features` or `--enable-features` given here is added to tandem's list, not put in its place. A feature of the same name replaces tandem's, so `--enable-features=BackForwardCacheSize:cache_size/6` restores Chromium's default, and a feature turned off is no longer turned on.
 
 ```sh
 TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
