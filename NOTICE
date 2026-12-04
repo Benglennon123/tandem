@@ -3,3 +3,18 @@ Copyright 2026 Ben Glennon
 
 This product includes software developed as part of the tandem project.
 The tandem name, mark and icon are not covered by the license. See TRADEMARK.md.
+
+The tandem app bundles third-party software under its own licenses:
+
+- Chromium, through the Chromium Embedded Framework (BSD 3-clause), with the
+  projects Chromium includes. The credits are in the app as chromium.html.
+- V8, through the v8 crate, for agents' code.
+- Rust crates, under permissive licenses, and adblock-rust under the Mozilla
+  Public License 2.0. Its source is at https://github.com/brave/adblock-rust.
+- EasyList and EasyPrivacy, by The EasyList authors, under the Creative Commons
+  Attribution-ShareAlike 3.0 license. https://easylist.to/
+- Geist and Geist Mono, under the SIL Open Font License 1.1.
+- Sparkle (MIT), in builds that update themselves.
+
+Their license texts are in the app at tandem.app/Contents/Resources/licenses/,
+and Settings, Updates, Open source licenses opens them. See docs/licenses.md.

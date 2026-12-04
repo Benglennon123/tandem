@@ -8,7 +8,7 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `site-rules`, the agents page's rules, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
@@ -51,7 +51,7 @@ fn main() -> anyhow::Result<()> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
     use tandem_ui_mac::mac::{BrowserChrome, PlaceholderContent};
-    use tandem_ui_mac::model::{Command, Section};
+    use tandem_ui_mac::model::{Browser, Command, Section};
 
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
@@ -96,7 +96,7 @@ fn main() -> anyhow::Result<()> {
     let mut browser = if demo.as_deref() == Some("site") {
         site_demo::browser(icons.as_deref()).context("could not build the site tabs")?
     } else {
-        tabs_demo::demo_browser().context("could not build the demo tabs")?
+        demo_browser().context("could not build the demo tabs")?
     };
     // The agent the trail demo shows, as its MCP client names it.
     let agent = args
@@ -105,7 +105,7 @@ fn main() -> anyhow::Result<()> {
         .and_then(|i| args.get(i + 1))
         .map_or("claude", String::as_str);
     if matches!(demo.as_deref(), Some("trail" | "rail")) {
-        tabs_demo::trail_demo(&mut browser, agent)?;
+        tabs_demo::trail(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
@@ -114,7 +114,7 @@ fn main() -> anyhow::Result<()> {
         demo.as_deref(),
         Some("closed" | "closed-row" | "closed-bar" | "downloads" | "downloads-list")
     ) {
-        tabs_demo::closed_demo(&mut browser, agent)?;
+        tabs_demo::closed(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
@@ -201,7 +201,7 @@ fn main() -> anyhow::Result<()> {
         }
         Some(
             "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
-            | "site-rules" | "agents",
+            | "updates" | "site-rules" | "agents",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
@@ -236,6 +236,7 @@ fn main() -> anyhow::Result<()> {
 
     let settings = match demo.as_deref() {
         Some("shortcuts") => Some(settings_demo::shortcuts(mtm, &chrome)?),
+        Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
         _ => None,
     };
 
@@ -316,6 +317,111 @@ fn main() -> anyhow::Result<()> {
         .context("could not encode the PNG")?;
         std::fs::write(path, data.to_vec()).context("could not write the snapshot")?;
         Ok(())
+    }
+
+    // Spaces and tabs to look at.
+    fn demo_browser() -> anyhow::Result<Browser> {
+        let mut b = Browser::new("Personal");
+        let personal = b.active_space().id();
+        let work = b.add_space("Work");
+        let research = b.add_space("Research");
+        for (space, section, url, title) in [
+            (
+                personal,
+                Section::Essentials,
+                "https://mail.example.com/",
+                "Mail",
+            ),
+            (
+                personal,
+                Section::Essentials,
+                "https://calendar.example.com/",
+                "Calendar",
+            ),
+            (
+                personal,
+                Section::Pinned,
+                "https://music.example.com/",
+                "Music",
+            ),
+            (
+                personal,
+                Section::Pinned,
+                "https://notes.example.com/",
+                "Notes",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://news.ycombinator.com/",
+                "Hacker News",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://www.rust-lang.org/",
+                "Rust Programming Language",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://docs.rs/objc2",
+                "objc2 - Rust",
+            ),
+            (
+                personal,
+                Section::Tabs,
+                "https://en.wikipedia.org/wiki/Arc",
+                "Arc - Wikipedia",
+            ),
+            (work, Section::Pinned, "https://github.com/", "GitHub"),
+            (work, Section::Pinned, "https://linear.app/", "Linear"),
+            (
+                work,
+                Section::Tabs,
+                "https://github.com/Benglennon123/tandem",
+                "tandem",
+            ),
+            (
+                work,
+                Section::Tabs,
+                "https://developer.apple.com/documentation/appkit",
+                "AppKit",
+            ),
+            (
+                work,
+                Section::Tabs,
+                "https://bitbucket.org/chromiumembedded/cef",
+                "CEF",
+            ),
+            (research, Section::Tabs, "https://arxiv.org/", "arXiv"),
+            (
+                research,
+                Section::Tabs,
+                "https://scholar.google.com/",
+                "Google Scholar",
+            ),
+        ] {
+            b.add_tab(space, section, url, title, false)?;
+        }
+        // Music and Notes share a folder in the Pinned section.
+        let later: Vec<_> = b.active_space().pinned().to_vec();
+        b.new_folder(&later, Section::Pinned, Some("Later"))?;
+        // Two Rust pages share a folder in the tab list.
+        let rust: Vec<_> = b.active_space().tabs()[1..3].to_vec();
+        b.new_folder(&rust, Section::Tabs, Some("Rust"))?;
+        // Two agent tabs: one an agent is driving, one where it asked for help.
+        b.open_agent_tab("claude", "https://www.amazon.com/", "Amazon.com");
+        let blocked = b.open_agent_tab("claude", "https://accounts.example.com/login", "Sign in");
+        b.set_control(
+            blocked,
+            tandem_core::Control::AwaitingHuman {
+                reason: "sign in to continue".to_owned(),
+            },
+        )?;
+        let first = b.active_space().tabs()[0];
+        b.activate(first)?;
+        Ok(b)
     }
 }
 

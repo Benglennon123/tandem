@@ -82,8 +82,13 @@ hakari-check:
 hakari:
     scripts/check/check-hakari.sh --fix
 
+# Fail if a Rust crate the app links is under a license about.toml does not accept.
+# Installs cargo-about on first use. See docs/licenses.md.
+licenses-check:
+    scripts/release/licenses.sh --check
+
 # What CI runs.
-ci: fmt-check hakari-check lint test
+ci: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
 # compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.

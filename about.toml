@@ -1,0 +1,36 @@
+# cargo-about: the licenses of the Rust crates linked into the app. See
+# scripts/release/licenses.sh, which writes them into the bundle, and docs/licenses.md.
+#
+# Only permissive licenses are accepted. A crate under anything else fails the build
+# until a human decides. Allow it below for that crate alone, with the reason.
+
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MIT-0",
+    "0BSD",
+    "BSL-1.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "CC0-1.0",
+    "Unlicense",
+]
+
+targets = ["aarch64-apple-darwin"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Our own crates ship under LICENSE and NOTICE, which the bundle carries already.
+private = { ignore = true }
+# Known crates whose license files cargo-about cannot read on its own.
+workarounds = ["ring"]
+
+# adblock-rust, Brave's filter engine, behind tandem-adblock. MPL-2.0 is weak,
+# file-level copyleft: a binary may ship under other terms if the MPL files' source
+# stays available, and NOTICE says where. Allowed so builds run, but a human must
+# confirm it before the first public release. See docs/licenses.md.
+[adblock]
+accepted = ["MPL-2.0"]

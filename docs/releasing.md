@@ -17,6 +17,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
+- [ ] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, and the codecs and Widevine in the CEF build.
 - [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
 - [ ] When this repo goes public, work through the list below.
@@ -85,6 +86,10 @@ just publish 0.2.0
 ```
 
 `just publish` makes a draft release `v0.2.0` in `TANDEM_RELEASES_REPO`, uploads the disk image as `tandem.dmg`, the zip, the new deltas and `appcast.xml`, then publishes it and marks it latest. The feed goes up last, so it never names a file that is not there yet. It refuses an unsigned release, and a release older than the newest in the feed. Run it again after a failure: it uploads only what is missing.
+
+## Open source licenses
+
+Every bundle carries the licenses of what it ships in `Contents/Resources/licenses`, and Settings, Updates opens them. A release fails if a Rust crate's license is not accepted in `about.toml`. See [licenses](licenses.md).
 
 ## Download size
 
