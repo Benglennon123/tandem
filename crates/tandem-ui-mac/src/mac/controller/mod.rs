@@ -186,7 +186,7 @@ pub(crate) struct State {
     swipe: Option<f64>,
     shown_space: usize,
     quit_on_close: bool,
-    session: Option<crate::store::SessionStore>,
+    session: Option<crate::store::WindowSession>,
     history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
     glance: glance::GlanceCard,

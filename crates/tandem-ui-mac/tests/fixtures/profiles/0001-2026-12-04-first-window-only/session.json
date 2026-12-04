@@ -1,0 +1,115 @@
+{
+  "version": 6,
+  "spaces": [
+    {
+      "name": "Personal",
+      "pinned": [
+        {
+          "url": "https://trip.test/flights",
+          "title": "Flights",
+          "pinned_url": "https://trip.test/flights",
+          "folder": 0
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://news.test/",
+          "title": "News"
+        },
+        {
+          "url": "https://shop.test/chair",
+          "title": "Chair",
+          "folder": 1
+        },
+        {
+          "url": "https://shop.test/desk",
+          "title": "Desk",
+          "folder": 1
+        }
+      ],
+      "active": 2,
+      "collapsed": {
+        "pinned": false,
+        "tabs": false,
+        "agents": false
+      },
+      "folders": [
+        {
+          "name": "Trip",
+          "collapsed": false
+        },
+        {
+          "name": "Shopping",
+          "collapsed": true
+        }
+      ]
+    }
+  ],
+  "essentials": [
+    {
+      "url": "https://mail.test/",
+      "title": "Mail",
+      "pinned_url": "https://mail.test/"
+    }
+  ],
+  "active_space": 0,
+  "sidebar": {
+    "compact": false,
+    "width": 260.0
+  },
+  "typed": [],
+  "closed": [
+    [
+      {
+        "tab": {
+          "url": "https://shop.test/lamp",
+          "title": "Lamp"
+        },
+        "space": 0,
+        "section": "tabs",
+        "index": 1,
+        "folder": "Shopping",
+        "at": 1795000000
+      },
+      {
+        "tab": {
+          "url": "https://shop.test/rug",
+          "title": "Rug"
+        },
+        "space": 0,
+        "section": "tabs",
+        "index": 1,
+        "folder": "Shopping",
+        "at": 1795000000
+      }
+    ],
+    [
+      {
+        "tab": {
+          "url": "https://agent.test/",
+          "title": "Agent page"
+        },
+        "space": 0,
+        "section": "tabs",
+        "index": 3,
+        "by": {
+          "agent": "claude"
+        },
+        "at": 1795000600
+      }
+    ],
+    [
+      {
+        "tab": {
+          "url": "https://old.test/",
+          "title": "Old"
+        },
+        "space": 0,
+        "section": "tabs",
+        "index": 0,
+        "by": "archive",
+        "at": 1795001200
+      }
+    ]
+  ]
+}

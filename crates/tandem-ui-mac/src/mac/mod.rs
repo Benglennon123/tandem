@@ -65,7 +65,7 @@ pub use self::zoom_badge::ZoomBadge;
 use crate::model::{
     Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar, Tab, WindowKind,
 };
-use crate::store::SessionStore;
+use crate::store::WindowSession;
 
 /// The browser window and everything drawn around page content.
 ///
@@ -431,16 +431,11 @@ impl BrowserChrome {
         }
     }
 
-    /// Saves the session to `store` from now on, debounced, after every change.
-    /// Applies `sidebar`, as restored from the saved session.
-    pub fn save_session_to(&self, store: SessionStore, sidebar: Sidebar) {
+    /// Saves this window to `store` from now on, debounced, after every change.
+    /// Applies `sidebar`, as restored from the saved session, when given.
+    pub fn save_session_to(&self, store: WindowSession, sidebar: Option<Sidebar>) {
         self.controller
             .with_state(|s| s.attach_session(store, sidebar));
-    }
-
-    /// Writes any pending session change now. Call before the app quits.
-    pub fn flush_session(&self) {
-        self.controller.with_state(|s| s.flush_session());
     }
 
     /// Records every committed navigation through `writer` and offers its store in the

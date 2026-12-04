@@ -6,6 +6,8 @@
 //! - `sent.jsonl`: every event this install recorded, one JSON line each, so
 //!   anyone can read exactly what left their Mac. Kept under [`LOG_LIMIT`].
 //! - `crashes/`: panic reports written as tandem went down, sent on the next launch.
+//! - `running`: there while tandem runs, so the next launch knows whether it quit
+//!   normally. See `exit`.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
@@ -46,6 +48,11 @@ impl Folder {
     /// Where crash reports wait for the next launch.
     pub(crate) fn crashes(&self) -> PathBuf {
         self.dir.join("crashes")
+    }
+
+    /// The marker of a run that has not quit yet.
+    pub(crate) fn running(&self) -> PathBuf {
+        self.dir.join("running")
     }
 
     /// The local log of what was recorded.

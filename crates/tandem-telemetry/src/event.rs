@@ -34,6 +34,9 @@ pub enum Event {
     AppStarted {
         /// True on the first launch of a profile.
         first_run: bool,
+        /// How the run before ended: `clean`, `unclean` or `unknown`. The
+        /// crash-free sessions rate counts these.
+        previous_exit: &'static str,
     },
     /// The launch finished: Chromium ready, the window on screen, the active tab's
     /// first page in and the MCP socket bound or failed.
@@ -121,6 +124,14 @@ pub enum Event {
         /// The browser, such as `safari`.
         browser: &'static str,
     },
+    /// A saved file was damaged at launch, and tandem fell back or started fresh.
+    StoreRecovered {
+        /// Which file: `session`, `settings` or `permissions`.
+        store: &'static str,
+        /// `backup`: the copy from the write before was used. `fresh`: nothing
+        /// could be used, so it started empty. The damaged files are kept.
+        outcome: &'static str,
+    },
     /// Code logged an error. Only where it was logged is sent, never the message,
     /// which can hold an address or a path.
     ErrorLogged {
@@ -152,6 +163,7 @@ impl Event {
             Self::SettingChanged { .. } => "setting_changed",
             Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
+            Self::StoreRecovered { .. } => "store_recovered",
             Self::ErrorLogged { .. } => "error_logged",
         }
     }
@@ -160,14 +172,20 @@ impl Event {
     /// than the usage one.
     #[must_use]
     pub fn is_diagnostic(&self) -> bool {
-        matches!(self, Self::ErrorLogged { .. })
+        matches!(self, Self::ErrorLogged { .. } | Self::StoreRecovered { .. })
     }
 
     /// The event's own properties.
     #[must_use]
     pub fn properties(&self) -> Map<String, Value> {
         let value = match self {
-            Self::AppStarted { first_run } => json!({ "first_run": first_run }),
+            Self::AppStarted {
+                first_run,
+                previous_exit,
+            } => json!({ "first_run": first_run, "previous_exit": previous_exit }),
+            Self::StoreRecovered { store, outcome } => {
+                json!({ "store": store, "outcome": outcome })
+            }
             Self::AppLaunched(l) => launch(l),
             Self::AppQuit { minutes } => json!({ "minutes": minutes }),
             Self::CommandUsed { command } => json!({ "command": command }),
@@ -484,7 +502,14 @@ mod tests {
     #[test]
     fn every_event_has_an_object_of_properties() {
         let events = [
-            Event::AppStarted { first_run: true },
+            Event::AppStarted {
+                first_run: true,
+                previous_exit: "clean",
+            },
+            Event::StoreRecovered {
+                store: "session",
+                outcome: "backup",
+            },
             Event::PageCrashed { status: 2 },
             Event::ControlChanged {
                 to: Actor::Agent,

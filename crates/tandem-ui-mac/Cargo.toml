@@ -15,6 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 flate2.workspace = true
 tandem-settings.workspace = true
+tandem-durable.workspace = true
 tandem-tailors.workspace = true
 tandem-history.workspace = true
 tandem-import.workspace = true
@@ -70,6 +71,7 @@ objc2-core-media = { workspace = true, features = ["CMTime"] }
 
 [dev-dependencies]
 tandem-history = { workspace = true, features = ["fixtures"] }
+tandem-session.workspace = true
 anyhow.workspace = true
 tempfile.workspace = true
 tracing-subscriber.workspace = true

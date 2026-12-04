@@ -29,6 +29,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-recipes`: recipes, code mode scripts that worked, kept per site and replayed without the model. The format, the store, `locate` and the save rules. Behind `TANDEM_RECIPES=1`. See `docs/adr/0029-recipes-replay-a-task-without-the-model.md`.
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
+- `crates/tandem-durable`: profile files that survive a crash, a forced quit or power loss. A new file in the profile is written and read through it. See `docs/adr/0054-the-humans-stuff-survives-any-exit.md`.
 - `crates/tandem-site-rules`: the human's site rules for agents, in SQLite. The broker tells agents a site's rules and lets them add one. See `docs/adr/0051-site-rules-for-agents.md`.
 - `crates/tandem-tailors`: tailors, CSS and optional JavaScript the human keeps per site and tandem applies on every visit. The stored form, the store in the profile, review and approval, and the lint the review card shows. Plain data, no async, no engine. Which pages a tailor matches lives in `tandem_core::tailor`. See `docs/adr/0052-tailors-fit-a-site-to-you.md`.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.

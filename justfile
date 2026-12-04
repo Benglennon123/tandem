@@ -164,6 +164,12 @@ mem-quick *ARGS:
 launch-test *ARGS:
     scripts/dev/launch-test.sh {{ARGS}}
 
+# Kill tandem at random moments in background runs and check no session is lost.
+# Also kills the renderers and the GPU process. Windows show for a few seconds each.
+# Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.
+crash-test *ARGS:
+    python3 scripts/check/crash-test.py {{ARGS}}
+
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
 # See docs/visual-checks.md.

@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 tandem-core.workspace = true
+tandem-durable.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

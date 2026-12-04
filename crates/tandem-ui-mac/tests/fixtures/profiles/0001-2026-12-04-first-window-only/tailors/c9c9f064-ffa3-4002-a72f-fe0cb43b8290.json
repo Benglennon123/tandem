@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "c9c9f064-ffa3-4002-a72f-fe0cb43b8290",
+  "on": false,
+  "made_by": {
+    "by": "agent",
+    "name": "claude"
+  },
+  "waiting": {
+    "body": {
+      "name": "Waiting",
+      "sites": [
+        "shop.example"
+      ],
+      "css": "aside { display: none }",
+      "run_at": "ready"
+    },
+    "made_by": {
+      "by": "agent",
+      "name": "claude"
+    },
+    "at": 2
+  },
+  "created": 2,
+  "edited": 2
+}

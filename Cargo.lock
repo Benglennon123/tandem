@@ -3075,6 +3075,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-durable"
+version = "0.0.0"
+dependencies = [
+ "tandem-workspace-hack",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "tandem-engine"
 version = "0.0.0"
 dependencies = [
@@ -3280,9 +3289,11 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-core",
+ "tandem-durable",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
  "url",
 ]
 
@@ -3292,6 +3303,7 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tandem-durable",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3316,6 +3328,7 @@ dependencies = [
  "tandem-adblock",
  "tandem-broker",
  "tandem-core",
+ "tandem-durable",
  "tandem-engine",
  "tandem-engine-cef",
  "tandem-extensions",
@@ -3359,6 +3372,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-core",
+ "tandem-durable",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3402,10 +3416,12 @@ dependencies = [
  "serde_json",
  "tandem-access",
  "tandem-core",
+ "tandem-durable",
  "tandem-extensions",
  "tandem-favicons",
  "tandem-history",
  "tandem-import",
+ "tandem-session",
  "tandem-settings",
  "tandem-site-rules",
  "tandem-tailors",

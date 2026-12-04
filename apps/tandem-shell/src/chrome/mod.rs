@@ -43,8 +43,8 @@ thread_local! {
     static WINDOWS: RefCell<Option<Rc<BrowserWindows>>> = const { RefCell::new(None) };
     /// Every tab's browser, across windows. Set with the windows.
     static PAGES: RefCell<Option<Pages>> = const { RefCell::new(None) };
-    /// The window whose tabs the session file saves: the first one, restored on launch.
-    static SAVED: RefCell<Option<Rc<BrowserChrome>>> = const { RefCell::new(None) };
+    /// The session file every normal window saves to, kept to flush it on quit.
+    static SESSION: RefCell<Option<Rc<SessionStore>>> = const { RefCell::new(None) };
     /// The history writer every normal window shares, kept to flush it on quit.
     static HISTORY: RefCell<Option<Arc<tandem_history::HistoryWriter>>> =
         const { RefCell::new(None) };
@@ -65,11 +65,22 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     let profile = tandem_core::paths::default_profile_dir();
     let agents_reporter = reporter.clone();
     let restore_began = std::time::Instant::now();
-    let saved = crate::launch::step("startup session read", || store::load(&profile));
+    let read = crate::launch::step("startup session read", || store::read(&profile));
+    crate::reliability::session_read(&read);
+    let saved = read.value;
     let restoring = saved.is_some();
-    let (mut browser, sidebar) = crate::launch::step("startup session model", || {
-        SavedSession::restore_or_first_run(saved.as_ref(), FIRST_SPACE)
+    let mut restored = crate::launch::step("startup session model", || {
+        saved
+            .as_ref()
+            .map(SavedSession::restore_windows)
+            .unwrap_or_default()
+            .into_iter()
     });
+    let (mut browser, sidebar) = restored
+        .next()
+        .unwrap_or_else(|| SavedSession::restore_or_first_run(None, FIRST_SPACE));
+    // Windows after the first, each with its sidebar, opened once the first is up.
+    let more_windows: Vec<_> = restored.collect();
     // Rebuilding the session is reading it, the model, and the window below.
     let mut restore_took = restore_began.elapsed();
     let restored_tabs = browser.tabs().count();
@@ -133,8 +144,9 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     }
     crate::launch::first_window(first_tab);
     chrome.when_on_screen(crate::launch::window_on_screen);
-    match crate::launch::step("startup session store", || SessionStore::start(&profile)) {
-        Ok(store) => chrome.save_session_to(store, sidebar),
+    let session = crate::launch::step("startup session store", || SessionStore::start(&profile));
+    match &session {
+        Ok(store) => chrome.save_session_to(store.window(), Some(sidebar)),
         Err(error) => tracing::error!(%error, "the session will not be saved"),
     }
     // Draw the first frame now. The run loop has not started, and Chromium's
@@ -144,7 +156,12 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     // After the draw: a window ordered above other apps before its first frame is
     // flushed makes macOS activate the app, even when launched not to.
     crate::unattended::bring_to_front(&app, chrome.window().as_deref());
-    SAVED.with(|s| *s.borrow_mut() = Some(chrome));
+    if let Ok(store) = session {
+        restore_more_windows(&windows, &store, more_windows);
+        save_new_windows(&windows, &store);
+        SESSION.with(|s| *s.borrow_mut() = Some(store));
+    }
+    drop(chrome);
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");
     crate::agent_center::install(mtm, agents_reporter);
@@ -164,6 +181,7 @@ fn install_quit() {
         };
         tandem_ui_mac::mac::hide_for_quit(&NSApplication::sharedApplication(mtm));
         let started = std::time::Instant::now();
+        session_quitting();
         flush_session();
         tracing::info!(
             flush_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
@@ -176,12 +194,46 @@ fn install_quit() {
     });
 }
 
+/// Opens the windows after the first that the session saved, in order and
+/// behind it, each saving to `store` from the start.
+fn restore_more_windows(
+    windows: &BrowserWindows,
+    store: &Rc<SessionStore>,
+    saved: Vec<(tandem_ui_mac::model::Browser, tandem_ui_mac::model::Sidebar)>,
+) {
+    for (browser, sidebar) in saved {
+        match windows.open_behind(browser) {
+            Some(chrome) => chrome.save_session_to(store.window(), Some(sidebar)),
+            None => tracing::warn!("a saved window did not open"),
+        }
+    }
+}
+
+/// Saves every normal window the human opens from now on, beside the restored ones.
+fn save_new_windows(windows: &BrowserWindows, store: &Rc<SessionStore>) {
+    let store = Rc::clone(store);
+    windows.on_open(move |chrome| {
+        if !chrome.kind().is_private() {
+            chrome.save_session_to(store.window(), None);
+        }
+    });
+}
+
+/// Call as quitting starts: windows that close from now on stay in the session.
+pub(crate) fn session_quitting() {
+    SESSION.with(|s| {
+        if let Some(store) = s.borrow().as_ref() {
+            store.quitting();
+        }
+    });
+}
+
 /// Writes any pending session change and queued history. Runs when quitting starts,
 /// and again after the run loop ends in case anything changed while pages closed.
 pub(crate) fn flush_session() {
-    SAVED.with(|s| {
-        if let Some(chrome) = s.borrow().as_ref() {
-            chrome.flush_session();
+    SESSION.with(|s| {
+        if let Some(store) = s.borrow().as_ref() {
+            store.flush();
         }
     });
     HISTORY.with(|h| {
