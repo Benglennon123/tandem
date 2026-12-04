@@ -13,34 +13,34 @@ use serde::Serialize;
 
 /// The pacing every run follows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Schedule {
+pub struct Schedule {
     /// How long each new tab is on screen before the next opens.
-    pub(crate) dwell: Duration,
+    pub dwell: Duration,
     /// The tab counts to measure at, rising.
-    pub(crate) steps: Vec<usize>,
+    pub steps: Vec<usize>,
     /// How long to wait at each step before measuring.
-    pub(crate) hold: Duration,
+    pub hold: Duration,
     /// When to measure while the browser is left alone after the last step,
     /// counted from the last step, rising. Empty for no idle phase.
-    pub(crate) idle: Vec<Duration>,
+    pub idle: Vec<Duration>,
     /// Time between samples.
-    pub(crate) interval: Duration,
+    pub interval: Duration,
 }
 
 /// A point in the run where a measurement is taken.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Mark {
+pub struct Mark {
     /// What it measures, such as `30 tabs` or `idle 15 min`.
-    pub(crate) label: String,
+    pub label: String,
     /// Tabs open at this point.
-    pub(crate) tabs: usize,
+    pub tabs: usize,
     /// Seconds from the first tab to the measurement.
-    pub(crate) secs: u64,
+    pub secs: u64,
 }
 
 impl Schedule {
     /// Checks the steps against the pages there are.
-    pub(crate) fn check(&self, pages: usize) -> anyhow::Result<()> {
+    pub fn check(&self, pages: usize) -> anyhow::Result<()> {
         if self.steps.is_empty() {
             bail!("no steps to measure at");
         }
@@ -62,12 +62,12 @@ impl Schedule {
     }
 
     /// Tabs opened in a run: the last step.
-    pub(crate) fn tabs(&self) -> usize {
+    pub fn tabs(&self) -> usize {
         self.steps.last().copied().unwrap_or(0)
     }
 
     /// The wait before each tab after the first, from the tab before it.
-    pub(crate) fn gaps(&self) -> Vec<Duration> {
+    pub fn gaps(&self) -> Vec<Duration> {
         (1..self.tabs())
             .map(|k| {
                 // Tab k opens once k tabs are open. A step at k holds first.
@@ -82,7 +82,7 @@ impl Schedule {
     }
 
     /// Where the run measures, in order.
-    pub(crate) fn marks(&self) -> Vec<Mark> {
+    pub fn marks(&self) -> Vec<Mark> {
         let mut marks = Vec::new();
         let mut at = Duration::ZERO;
         let mut opened = 0;
@@ -109,7 +109,7 @@ impl Schedule {
 
     /// Seconds from the first tab to the end of the last step, where the idle
     /// phase starts. Until then a person would have the browser in front.
-    pub(crate) fn idle_starts(&self) -> u64 {
+    pub fn idle_starts(&self) -> u64 {
         // The step marks come first, one per step.
         self.marks()
             .get(self.steps.len().saturating_sub(1))
@@ -117,7 +117,7 @@ impl Schedule {
     }
 
     /// How long a run lasts from the first tab, with one more sample at the end.
-    pub(crate) fn length(&self) -> Duration {
+    pub fn length(&self) -> Duration {
         let last = self.marks().last().map_or(0, |m| m.secs);
         Duration::from_secs(last) + self.interval
     }

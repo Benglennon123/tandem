@@ -10,7 +10,7 @@ use crate::schedule::Schedule;
 
 /// How a browser is started, which decides its profile and first-run flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     /// A tandem bundle.
     Tandem,
     /// Chrome, Brave, Edge, Vivaldi and other Chromium browsers.
@@ -21,30 +21,30 @@ pub(crate) enum Kind {
 
 /// One browser to measure.
 #[derive(Debug, Clone)]
-pub(crate) struct Browser {
+pub struct Browser {
     /// The name given on the command line, such as `chrome`.
-    pub(crate) name: String,
+    pub name: String,
     /// How it starts.
-    pub(crate) kind: Kind,
+    pub kind: Kind,
     /// The `.app` bundle.
-    pub(crate) app: PathBuf,
+    pub app: PathBuf,
     /// Its version from the bundle, or `?`.
-    pub(crate) version: String,
+    pub version: String,
     /// Extra Chromium switches for a tandem variant, passed as
     /// `TANDEM_CHROMIUM_SWITCHES`. `None` runs tandem as it ships.
-    pub(crate) switches: Option<String>,
+    pub switches: Option<String>,
     /// Extra environment for a tandem variant, as `NAME=value`, such as
     /// `TANDEM_MEMORY_PRESSURE=warn`.
-    pub(crate) env: Vec<String>,
+    pub env: Vec<String>,
 }
 
 /// What to start a browser with: its environment and its arguments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Launch {
+pub struct Launch {
     /// Environment variables, as `NAME=value`.
-    pub(crate) env: Vec<String>,
+    pub env: Vec<String>,
     /// Command-line arguments.
-    pub(crate) args: Vec<String>,
+    pub args: Vec<String>,
 }
 
 /// Names the benchmark knows, with their bundle in /Applications.
@@ -76,7 +76,7 @@ const UNSUPPORTED: [(&str, &str); 3] = [
 
 impl Browser {
     /// Finds a browser by preset name, `tandem`, or a path to an `.app` bundle.
-    pub(crate) fn resolve(spec: &str, tandem_app: &Path) -> anyhow::Result<Browser> {
+    pub fn resolve(spec: &str, tandem_app: &Path) -> anyhow::Result<Browser> {
         let lower = spec.to_lowercase();
         if let Some((_, why)) = UNSUPPORTED.iter().find(|(n, _)| *n == lower) {
             bail!("{spec} is not supported: {why}");
@@ -122,14 +122,14 @@ impl Browser {
     }
 
     /// The executable inside the bundle.
-    pub(crate) fn executable(&self) -> anyhow::Result<PathBuf> {
+    pub fn executable(&self) -> anyhow::Result<PathBuf> {
         let name = plist_value(&self.app, "CFBundleExecutable")
             .with_context(|| format!("no executable in {}", self.app.display()))?;
         Ok(self.app.join("Contents/MacOS").join(name))
     }
 
     /// The main process's name, as the process list shows it.
-    pub(crate) fn process_name(&self) -> anyhow::Result<String> {
+    pub fn process_name(&self) -> anyhow::Result<String> {
         let exe = self.executable()?;
         exe.file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -140,7 +140,7 @@ impl Browser {
     /// URL and paces the tabs after the first by the schedule itself. Other browsers get
     /// the first URL and their remote control on `driver`'s port, and
     /// [`crate::open`] opens the rest.
-    pub(crate) fn launch(
+    pub fn launch(
         &self,
         dir: &Path,
         urls: &[String],
@@ -238,7 +238,7 @@ impl Browser {
 /// Chromium browsers as `--window-size`, Firefox and Zen through
 /// `xulstore.json`. Window size sets how much each page paints, so all get the
 /// same. It fits the smallest MacBook screen.
-pub(crate) const WINDOW: (u32, u32) = (1280, 820);
+pub const WINDOW: (u32, u32) = (1280, 820);
 
 /// The main window's saved size, which Firefox and Zen read on start.
 fn gecko_window() -> String {

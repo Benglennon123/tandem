@@ -6,7 +6,7 @@
 //! human runs it. `--quick` compares tandem with variants of itself on six
 //! fixture pages, in the background, in a few minutes.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail};
@@ -134,7 +134,7 @@ impl Args {
             bail!("two runs are named {dup}. Give each variant its own name");
         }
         let pages = self.pages.clone().unwrap_or_else(|| default_pages(quick));
-        let count = read_pages(&pages)?.len();
+        let count = crate::fixtures::read_pages(&pages)?.len();
         let schedule = self.schedule(count);
         schedule
             .check(count)
@@ -222,48 +222,13 @@ fn default_pages(quick: bool) -> PathBuf {
 /// The live sites, for checking a session result against the real web.
 #[cfg(test)]
 fn live_pages() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/pages.txt")
-}
-
-/// Whether pages need the fixture server.
-pub(crate) fn uses_fixtures(pages: &[String]) -> bool {
-    pages.iter().any(|p| p.contains(crate::fixtures::PORT))
-}
-
-/// `pages` with `{port}` filled in.
-pub(crate) fn with_port(pages: &[String], port: u16) -> Vec<String> {
-    pages
-        .iter()
-        .map(|p| p.replace(crate::fixtures::PORT, &port.to_string()))
-        .collect()
-}
-
-/// The URLs in a pages file, skipping blank lines and `#` comments.
-pub(crate) fn read_pages(path: &Path) -> anyhow::Result<Vec<String>> {
-    let text =
-        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let pages = parse_pages(&text);
-    if let Some(bad) = pages.iter().find(|p| !p.starts_with("http")) {
-        bail!("{}: not a URL: {bad}", path.display());
-    }
-    if pages.is_empty() {
-        bail!("{}: no pages", path.display());
-    }
-    Ok(pages)
-}
-
-/// The lines of a pages file that are not blank or `#` comments.
-pub(crate) fn parse_pages(text: &str) -> Vec<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_owned)
-        .collect()
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/pages.txt")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::{parse_pages, read_pages, uses_fixtures, with_port};
 
     #[test]
     fn pages_skip_comments_and_blanks() {

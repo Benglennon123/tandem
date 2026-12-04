@@ -10,10 +10,10 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 
 /// The placeholder for the server's port in a pages file.
-pub(crate) const PORT: &str = "{port}";
+pub const PORT: &str = "{port}";
 
 /// What pages reported at `/__viewport`: their width and height in CSS pixels.
 /// Each browser's own chrome takes some of the window, so the benchmark records
@@ -21,7 +21,7 @@ pub(crate) const PORT: &str = "{port}";
 static VIEWPORTS: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
 
 /// The viewports reported since the last call, emptying the list.
-pub(crate) fn take_viewports() -> Vec<(u32, u32)> {
+pub fn take_viewports() -> Vec<(u32, u32)> {
     VIEWPORTS
         .lock()
         .map(|mut v| std::mem::take(&mut *v))
@@ -44,13 +44,13 @@ fn viewport(path: &str) -> Option<(u32, u32)> {
 }
 
 /// The fixture pages directory.
-pub(crate) fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/fixtures")
 }
 
 /// Serves `root` on a free port, on IPv4 and IPv6 loopback, until the process
 /// exits. Returns the port.
-pub(crate) fn serve(root: PathBuf) -> anyhow::Result<u16> {
+pub fn serve(root: PathBuf) -> anyhow::Result<u16> {
     let v4 = TcpListener::bind("127.0.0.1:0").context("binding the fixture server")?;
     let port = v4.local_addr()?.port();
     let mut listeners = vec![v4];
@@ -135,6 +135,42 @@ fn content_type(file: &Path) -> &'static str {
     }
 }
 
+/// Whether pages need the fixture server.
+pub fn uses_fixtures(pages: &[String]) -> bool {
+    pages.iter().any(|p| p.contains(PORT))
+}
+
+/// `pages` with `{port}` filled in.
+pub fn with_port(pages: &[String], port: u16) -> Vec<String> {
+    pages
+        .iter()
+        .map(|p| p.replace(PORT, &port.to_string()))
+        .collect()
+}
+
+/// The URLs in a pages file, skipping blank lines and `#` comments.
+pub fn read_pages(path: &Path) -> anyhow::Result<Vec<String>> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let pages = parse_pages(&text);
+    if let Some(bad) = pages.iter().find(|p| !p.starts_with("http")) {
+        bail!("{}: not a URL: {bad}", path.display());
+    }
+    if pages.is_empty() {
+        bail!("{}: no pages", path.display());
+    }
+    Ok(pages)
+}
+
+/// The lines of a pages file that are not blank or `#` comments.
+pub fn parse_pages(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(str::to_owned)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,7 +206,7 @@ mod tests {
     fn every_listed_fixture_page_exists() -> anyhow::Result<()> {
         let mut pages = Vec::new();
         for list in ["pages.txt", "session.txt"] {
-            pages.extend(crate::args::read_pages(&dir().join(list))?);
+            pages.extend(read_pages(&dir().join(list))?);
         }
         assert!(pages.len() >= 66);
         for page in pages {

@@ -1,5 +1,5 @@
 //! Starts a browser through Launch Services without activating it, as `open -g`
-//! does, and finds the process it started.
+//! does, finds the process it started, and quits it with every helper gone.
 //!
 //! The window still shows, so its pages are on screen and paint, but the app the
 //! human is using keeps the keyboard. Launch Services starts the app with a clean
@@ -17,10 +17,12 @@ use crate::browser::{Browser, Launch};
 
 /// How long the browser's process gets to appear after `open` returns.
 const APPEAR_WAIT: Duration = Duration::from_secs(15);
+/// How long a browser gets to quit before it is killed.
+const QUIT_WAIT: Duration = Duration::from_secs(15);
 
 /// Starts `browser` with `launch`, writing its output to `log`, and returns the
 /// pid of its main process.
-pub(crate) fn start(browser: &Browser, launch: &Launch, log: &Path) -> anyhow::Result<i32> {
+pub fn start(browser: &Browser, launch: &Launch, log: &Path) -> anyhow::Result<i32> {
     let name = browser.process_name()?;
     let before: HashSet<i32> = running(&name)?.into_iter().collect();
     let status = Command::new("open")
@@ -63,7 +65,7 @@ fn open_args(app: &Path, launch: &Launch, log: &Path) -> Vec<String> {
 }
 
 /// Whether `pid` is still running as `name`.
-pub(crate) fn alive(pid: i32, name: &str) -> bool {
+pub fn alive(pid: i32, name: &str) -> bool {
     tandem_memory::processes().is_ok_and(|all| all.iter().any(|p| p.pid == pid && p.name == name))
 }
 
@@ -79,7 +81,7 @@ fn running(name: &str) -> anyhow::Result<Vec<i32>> {
 }
 
 /// The last lines of the browser's log, to explain a failure. Empty without one.
-pub(crate) fn log_tail(log: &Path) -> String {
+pub fn log_tail(log: &Path) -> String {
     let text = std::fs::read_to_string(log).unwrap_or_default();
     let lines: Vec<&str> = text.lines().collect();
     let tail = lines[lines.len().saturating_sub(15)..].join("\n");
@@ -87,6 +89,61 @@ pub(crate) fn log_tail(log: &Path) -> String {
         String::new()
     } else {
         format!(". Its log ended:\n{tail}")
+    }
+}
+
+/// Asks the browser to quit, kills it if it does not, then waits for its helpers.
+/// `tree` holds each helper's pid and name, so a pid reused by another process
+/// is never touched.
+pub fn quit(pid: i32, name: &str, tree: &[(i32, String)]) {
+    signal("-TERM", &[pid]);
+    if !wait_gone(&[(pid, name.to_owned())]) {
+        tracing::warn!(pid, "browser did not quit, killing it");
+        signal("-KILL", &[pid]);
+    }
+    // Helpers exit soon after their browser. Kill any that linger, so they do not
+    // count against the next run.
+    if !wait_gone(tree) {
+        let alive = lingering(tree);
+        tracing::warn!(?alive, "helpers lingered, killing them");
+        signal("-KILL", &alive);
+    }
+}
+
+/// Waits up to [`QUIT_WAIT`] for every process in `tree` to exit. False if some
+/// are still running.
+fn wait_gone(tree: &[(i32, String)]) -> bool {
+    let deadline = Instant::now() + QUIT_WAIT;
+    loop {
+        if lingering(tree).is_empty() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// The pids in `tree` still running under the same executable name.
+fn lingering(tree: &[(i32, String)]) -> Vec<i32> {
+    let Ok(all) = tandem_memory::processes() else {
+        return Vec::new();
+    };
+    tree.iter()
+        .filter(|(pid, name)| all.iter().any(|p| p.pid == *pid && p.name == *name))
+        .map(|(pid, _)| *pid)
+        .collect()
+}
+
+fn signal(sig: &str, pids: &[i32]) {
+    let status = Command::new("kill")
+        .arg(sig)
+        .args(pids.iter().map(i32::to_string))
+        .stderr(std::process::Stdio::null())
+        .status();
+    if let Err(error) = status {
+        tracing::warn!(%error, sig, "could not signal");
     }
 }
 
