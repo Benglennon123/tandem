@@ -195,7 +195,7 @@ A visible page whose renderer does not answer a ping within 8 seconds logs at wa
 
 ### Chromium switches
 
-`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default. tandem itself always turns off `MacAppCodeSignClone` (see [launch findings](#launch-findings)). A `--disable-features` given here is added to that list, not put in its place.
+`TANDEM_CHROMIUM_SWITCHES` adds switches to the browser process without a rebuild. Helpers inherit them. Nothing sets it by default. tandem itself always turns off `MacAppCodeSignClone` (see [launch findings](#launch-findings)) and turns on `BackForwardCacheSize:cache_size/2` (see [the back/forward cache](#the-backforward-cache)). A `--disable-features` or `--enable-features` given here is added to tandem's list, not put in its place. A feature of the same name replaces tandem's, so `--enable-features=BackForwardCacheSize:cache_size/6` restores Chromium's default, and a feature turned off is no longer turned on.
 
 ```sh
 TANDEM_CHROMIUM_SWITCHES="--show-fps-counter" \
@@ -598,6 +598,36 @@ Not yet done:
 
 - `just mem-bench` measures it in its idle phase, where tandem is in the background and frees caches about two minutes in. The saving holds only while tandem is in the background, so say so wherever the number is shown.
 - While tandem is in front, hidden tabs keep their decoded images. Freeing only their share would need a renderer level purge that Chromium does not expose.
+
+#### The back/forward cache
+
+Chromium keeps up to six pages per tab in its back/forward cache for ten minutes, so going back is instant. A cached page is frozen, but it keeps its renderer, its script heap and the tiles of its last frame on the GPU. Since December 2026 tandem keeps two pages per tab (`BackForwardCacheSize:cache_size/2`, in `switches::ENABLED_FEATURES`). Going back once or twice stays instant. Going back three or more pages loads the page again, from the HTTP cache where it can.
+
+The quick loop opens each page in its own tab and never navigates, so it cannot see this. Measured instead with one tab that loads the article fixture, then goes to the app, feed, photos, map and forum fixtures 10 s apart, each on its own site, measured 45 s after the last. A background launch with `--remote-debugging-port`, driven by `Page.navigate`, 3 runs each, alternating:
+
+| | Total | Renderers | GPU |
+| --- | --- | --- | --- |
+| Six pages kept, Chromium's default | 1163 MB (1151 to 1185) | 7, 305 MB | 636 MB |
+| Two pages kept | 884 MB (882 to 885) | 4, 108 MB | 573 MB |
+
+That is -279 MB, -24%. The release bundle with the limit built in read 890 MB on the same walk. On `just mem-quick --hold 75`, it read 975 MB against 967 MB for the build before it, ranges 965 to 985 and 963 to 971: noise, as the quick loop never navigates. One page kept read 744 MB, but then going back twice reloads. The map fixture's WebGL makes the GPU share large, so expect less on most real pages. Two tabs that each visit three sites keep two cached pages each, so the limit is per tab. Checked by marking each page's `window` and going back: with two kept, the first two steps back found the mark, the third did not.
+
+Also measured, and not shipped:
+
+| Change | What it did | Verdict |
+| --- | --- | --- |
+| `BackForwardCacheTimeToLiveControl:time_to_live_seconds/N`, 20 to 120 s | Frees every cached page N seconds after it is left: 1163 to about 260 MB on the walk above | Off. Going back after reading a page for a few minutes, such as to a feed, would load it again and lose its place. |
+| `--disable-features=BackForwardCache` | Same as a short lifetime, at once | Off, for the same reason. |
+
+#### Hidden tabs, the GPU and the media process, December 2026
+
+Read from memory-infra dumps (`Tracing.requestMemoryDump` over DevTools) of the six quick pages in a background launch.
+
+- The GPU process held 437 MB 85 s after the last tab. `iosurface` was 245 MB: one shared image client per renderer, plus 48 MB for the display. The front tab held its tiles, and each of the five hidden tabs still held its last frame, 20 to 53 MB each, which makes switching back to it instant. `gpu/angle/metal` reported 410 MB, but it counts the same surfaces again, and fell with them.
+- Chromium keeps a hidden tab's last frame for minutes. A moderate pressure notification freed one hidden tab's frame, 20 MB, not all five. Only the oldest one had gone 5 minutes in. `ScalableFrameEviction`, `EvictionUnlocksResources` and `HideDelegatedFrameHostMac`, turned on or off, changed nothing, within 10 MB. No switch or CEF call frees one tab's frame, so freeing them while tandem is in front would cost instant tab switches anyway. Not pursued. Hidden tabs unload after 10 minutes, which frees their frame with them.
+- The GPU process peaks while pages load and raster, then falls: 620 MB at 60 s, 438 MB at 180 s, in the same run. The human's live session read 544 MB after a 1057 MB peak. A peak is not resident memory.
+- The 60 MB media process is Chromium's Widevine CDM. It starts only when a page creates `MediaKeys`, and exits within 5 s once no page holds them. A page left in the back/forward cache still holds them, and with it the CDM, for up to ten minutes. In a live session, a tab such as Spotify that sets up DRM on load keeps it alive while it is open. Chrome does the same. Nothing to change in tandem beyond the cache limit above.
+- Extra renderers beyond one per tab are cross-site frames, the spare renderer (about 13 MB) and pages in the back/forward cache. With the helper extension off, no renderer ran with `--extension-process`.
 
 ### Idle tabs
 

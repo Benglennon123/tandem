@@ -1,6 +1,7 @@
 //! The Chromium switches the browser process starts with.
 //!
-//! tandem turns off the Chromium features in [`DISABLED_FEATURES`]. On top of that,
+//! tandem turns off the Chromium features in [`DISABLED_FEATURES`] and turns on
+//! those in [`ENABLED_FEATURES`]. On top of that,
 //! `TANDEM_CHROMIUM_SWITCHES="--show-fps-counter --enable-gpu-benchmarking"` adds
 //! those switches to the browser process, and Chromium passes them on to its
 //! helpers. It lets the human or an agent try a switch without a rebuild. Nothing
@@ -48,33 +49,73 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// 400 ms before `main`. See docs/performance.md.
 pub(crate) const DISABLED_FEATURES: &[&str] = &["MacAppCodeSignClone"];
 
+/// Chromium features the browser process always turns on, with their parameters.
+///
+/// `BackForwardCacheSize` keeps at most two pages per tab in the back/forward cache,
+/// not Chromium's six. A cached page keeps its renderer, its script heap and its
+/// last frame's tiles on the GPU for up to ten minutes. Going back once or twice
+/// stays instant. Going back further loads the page again. On one tab that walked
+/// through six fixture sites, it freed about 280 MB of 1160 MB. See
+/// docs/performance.md.
+pub(crate) const ENABLED_FEATURES: &[&str] = &["BackForwardCacheSize:cache_size/2"];
+
 /// The switch that turns features off.
 const DISABLE_FEATURES: &str = "disable-features";
 
-/// The switches for the browser process: [`DISABLED_FEATURES`], then `extra`.
+/// The switch that turns features on.
+const ENABLE_FEATURES: &str = "enable-features";
+
+/// A feature's name, without the parameters or field trial after it.
+fn feature_name(feature: &str) -> &str {
+    feature.split([':', '<']).next().unwrap_or(feature)
+}
+
+/// Adds each feature in a comma separated `value` to `list`, in place of one of
+/// the same name.
+fn merge_features(list: &mut Vec<String>, value: Option<String>) {
+    for feature in value
+        .unwrap_or_default()
+        .split(',')
+        .filter(|f| !f.is_empty())
+    {
+        let name = feature_name(feature);
+        match list.iter_mut().find(|f| feature_name(f) == name) {
+            Some(existing) => *existing = feature.to_owned(),
+            None => list.push(feature.to_owned()),
+        }
+    }
+}
+
+/// The switches for the browser process: [`DISABLED_FEATURES`] and
+/// [`ENABLED_FEATURES`], then `extra`.
 ///
-/// Chromium keeps only the last `--disable-features`, so one in `extra` is merged
-/// into tandem's list instead of replacing it.
+/// Chromium keeps only the last `--disable-features` and `--enable-features`, so
+/// those in `extra` are merged into tandem's lists instead of replacing them. A
+/// feature given in `extra` takes the place of tandem's own of the same name, and
+/// one it turns off is no longer turned on.
 #[must_use]
 pub(crate) fn for_browser(extra: Vec<Switch>) -> Vec<Switch> {
     let mut disabled: Vec<String> = DISABLED_FEATURES.iter().map(|&f| f.to_owned()).collect();
+    let mut enabled: Vec<String> = ENABLED_FEATURES.iter().map(|&f| f.to_owned()).collect();
     let mut rest = Vec::with_capacity(extra.len());
     for switch in extra {
-        if switch.name != DISABLE_FEATURES {
-            rest.push(switch);
-            continue;
-        }
-        let features = switch.value.unwrap_or_default();
-        for feature in features.split(',').filter(|f| !f.is_empty()) {
-            if !disabled.iter().any(|d| d == feature) {
-                disabled.push(feature.to_owned());
-            }
+        match switch.name.as_str() {
+            DISABLE_FEATURES => merge_features(&mut disabled, switch.value),
+            ENABLE_FEATURES => merge_features(&mut enabled, switch.value),
+            _ => rest.push(switch),
         }
     }
+    enabled.retain(|f| !disabled.iter().any(|d| feature_name(d) == feature_name(f)));
     let mut switches = vec![Switch {
         name: DISABLE_FEATURES.to_owned(),
         value: Some(disabled.join(",")),
     }];
+    if !enabled.is_empty() {
+        switches.push(Switch {
+            name: ENABLE_FEATURES.to_owned(),
+            value: Some(enabled.join(",")),
+        });
+    }
     switches.extend(rest);
     switches
 }
@@ -153,13 +194,42 @@ mod tests {
     }
 
     #[test]
-    fn browser_turns_off_the_code_sign_clone() {
+    fn browser_turns_off_the_code_sign_clone_and_caps_the_back_forward_cache() {
         let s = for_browser(Vec::new());
+        assert_eq!(
+            s,
+            vec![
+                Switch {
+                    name: "disable-features".into(),
+                    value: Some("MacAppCodeSignClone".into())
+                },
+                Switch {
+                    name: "enable-features".into(),
+                    value: Some("BackForwardCacheSize:cache_size/2".into())
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn enabled_features_from_the_environment_merge_by_name() {
+        let s = for_browser(parse(
+            "--enable-features=Foo,BackForwardCacheSize:cache_size/1,,Bar<Trial",
+        ));
+        assert_eq!(
+            s[1].value.as_deref(),
+            Some("BackForwardCacheSize:cache_size/1,Foo,Bar<Trial")
+        );
+    }
+
+    #[test]
+    fn a_feature_turned_off_is_not_turned_on() {
+        let s = for_browser(parse("--disable-features=BackForwardCacheSize"));
         assert_eq!(
             s,
             vec![Switch {
                 name: "disable-features".into(),
-                value: Some("MacAppCodeSignClone".into())
+                value: Some("MacAppCodeSignClone,BackForwardCacheSize".into())
             }]
         );
     }
@@ -175,6 +245,10 @@ mod tests {
                 Switch {
                     name: "disable-features".into(),
                     value: Some("MacAppCodeSignClone,Foo,Bar".into())
+                },
+                Switch {
+                    name: "enable-features".into(),
+                    value: Some("BackForwardCacheSize:cache_size/2".into())
                 },
                 Switch {
                     name: "show-fps-counter".into(),
@@ -202,6 +276,10 @@ mod tests {
                 Switch {
                     name: "disable-features".into(),
                     value: Some("MacAppCodeSignClone,DisableLoadExtensionCommandLineSwitch".into())
+                },
+                Switch {
+                    name: "enable-features".into(),
+                    value: Some("BackForwardCacheSize:cache_size/2".into())
                 },
                 Switch {
                     name: "show-fps-counter".into(),
