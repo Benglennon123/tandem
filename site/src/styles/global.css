@@ -13,8 +13,8 @@
   --needs-you: #95610F;
   --shadow: 0 8px 24px rgba(34, 32, 28, 0.08);
 
-  --sans: "Google Sans Flex", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --sans: "Geist", system-ui, -apple-system, sans-serif;
+  --mono: "Geist Mono", "SF Mono", ui-monospace, monospace;
   --serif: "Newsreader", Georgia, serif;
 
   --r-control: 6px;

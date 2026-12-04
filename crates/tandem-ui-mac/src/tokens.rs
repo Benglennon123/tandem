@@ -192,9 +192,9 @@ pub enum Weight {
 /// Which family a piece of text uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
-    /// Google Sans Flex, else the system UI font. All interface text.
+    /// Geist, else the system UI font. All interface text.
     Ui,
-    /// JetBrains Mono, else SF Mono. The agent's voice.
+    /// Geist Mono, else SF Mono. The agent's voice.
     Mono,
     /// Newsreader, else Georgia. Only for onboarding and empty states.
     Display,

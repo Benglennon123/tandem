@@ -112,11 +112,12 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 
 | Role | Typeface | Fallback |
 | --- | --- | --- |
-| Interface | Google Sans Flex | System UI font |
-| Agent and code | JetBrains Mono | SF Mono, system monospace |
+| Interface | Geist | System UI font |
+| Agent and code | Geist Mono | SF Mono, system monospace |
 | Display | Newsreader | Georgia, system serif |
 
-- Google Sans Flex carries all interface text.
+- Geist carries all interface text. Geist Mono is its mono, so the two share proportions and sit level on one line.
+- The app bundles Geist and Geist Mono in `apps/tandem-shell/bundle/Fonts`, so every Mac shows them. The site self-hosts subsets of all three.
 - Mono is the agent's voice: status lines, tool calls, logs, URLs being typed. If you see mono, an agent said it.
 - The serif is only for big, quiet moments: onboarding, empty states, the new tab greeting, and an agent's name at the top of its panel. Nowhere else in the chrome.
 
