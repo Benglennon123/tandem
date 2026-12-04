@@ -12,6 +12,10 @@ use super::browser::Tab;
 use super::layout::{BOTTOM_BAR_HEIGHT, ROW_GAP, Rect, SIDEBAR_PAD};
 use crate::tokens::space;
 
+mod indicator;
+
+pub use self::indicator::{Ring, notice};
+
 /// Most downloads the shelf lists at once. Older ones stay in the model.
 pub const SHOWN: usize = 3;
 /// Height of the shelf's "Downloads" header.

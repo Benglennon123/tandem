@@ -216,6 +216,16 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 - Dragging a tab moves it along the row, and the drop line stands upright. Move a tab to another space from its menu.
 - Compact hides the strip above the window. Touching the top edge slides it down over the page with `layout` and `ease-out`, and moving down past it hides it again with `ease-in`. The traffic lights ride with it.
 - The downloads button shows only while there are downloads. It opens the shelf in a `paper` card under it, a sidebar wide, with the one shadow. A new download opens the card. The button stays lit on `wash` while the card is open.
+- While downloads run, the button's glyph becomes a `download-ring`: a `rule` track around a small down arrow, filling clockwise from the top with the bytes received across every running download. It is `ink-2` for yours, and the accent only when every running download is an agent's. It fills and never spins. With no known size it shows the track alone. Reduce Motion sets each new length at once.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `download-ring` | 18 pt, 2 pt stroke, round caps, 8 pt arrow | The progress ring on the downloads button |
+
+### Download notices
+
+- The shelf can be out of sight, behind its button or with the sidebar hidden. So when one of your downloads starts, finishes or fails, the toast at the top of the page says so: "Downloading report.pdf", "Downloaded report.pdf", "Couldn't download report.pdf". A long name keeps its start and its extension.
+- An agent's download gets no notice. Its row on the shelf says it, in the agent's voice.
 
 ### Spaces
 
