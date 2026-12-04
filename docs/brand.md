@@ -492,6 +492,7 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 - The sidebar's bottom bar has a gear at its left, `settings-gear` in `ink`, so it is found at a glance. It is the one way into settings with the mouse, so it outranks the `ink-2` "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
+- The Updates pane ends with "Open source licenses", a native button under one `small` `ink-2` line. It leaves settings and opens the licenses in a tab.
 - The shortcuts pane lists every action under its menu's name, a `caption` header in `ink-3`. Each row has the name in `body` `ink` and its keys on a native button, `shortcut-keys` wide, in `caption`. A changed action shows "Reset" in `small` `ink-2` beside it, `shortcut-reset` wide. While a button listens it reads "Type keys", and one `small` line under the row says what to do: `ink-2` for the hint, `ink` with Replace and Cancel when another action has the keys, `danger` when macOS or a standard menu item keeps them. Never the accent: these are your own keys.
 
 | Token | Value | Use |

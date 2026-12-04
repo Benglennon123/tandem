@@ -10,6 +10,7 @@ How to get tandem building and running on another machine. tandem is Mac only.
 - Rust through rustup. The repo pins the stable channel in `rust-toolchain.toml`, so rustup picks it up on its own.
 - `just`, `cmake` and `ninja`. CEF needs the last two to build its wrapper.
 - `python3`. The bundle script uses it. macOS ships one with the command line tools.
+- `cargo-about`, which lists the licenses of the Rust crates the app links. `just ci` and release bundles install it on first use, or install it once by hand: `cargo install cargo-about --locked --features cli`. See [licenses](licenses.md).
 - Disk space: about 500 MB for CEF, about 5 GB for a debug build with `just ci`, and more if you also build release.
 
 ```sh

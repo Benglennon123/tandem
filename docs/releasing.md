@@ -16,6 +16,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Make the repo public, then set up hosting. See hosting below.
 - [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
+- [ ] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, and the codecs and Widevine in the CEF build.
 - [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Set `UPDATES_BASE_URL` and `DOWNLOAD_URL` on Vercel, and check `/appcast.xml` answers with the feed.
 
@@ -64,6 +65,10 @@ Every archive and the appcast stay in `~/Library/Application Support/tandem-rele
 If the release comes with a claim about cost, run `just bench-release` on the release commit first and quote only the claims its report states. A claim from an older build or another model does not carry over.
 
 Nothing is uploaded. The script prints what to upload: the disk image, the new zip, any new `.delta` files and `appcast.xml`. Then push the tag.
+
+## Open source licenses
+
+Every bundle carries the licenses of what it ships in `Contents/Resources/licenses`, and Settings, Updates opens them. A release fails if a Rust crate's license is not accepted in `about.toml`. See [licenses](licenses.md).
 
 ## Download size
 

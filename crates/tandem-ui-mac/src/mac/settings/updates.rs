@@ -1,14 +1,16 @@
-//! The updates section: automatic updates, the version, and a check now button.
+//! The updates section: automatic updates, the version, a check now button, and the
+//! open source licenses the app ships with.
 
 use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSButton, NSTextField, NSView};
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSBundle, NSPoint, NSRect, NSSize};
 
 use super::rows::{ROW_STEP, checkbox, hint, set_checked};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section};
 use crate::mac::updater::{app_version, check_for_updates, updates_available};
+use crate::model::licenses;
 use crate::tokens::{Color, space, text};
 
 /// Under the checkbox, when this build can update.
@@ -59,7 +61,9 @@ impl UpdatesSection {
             NSSize::new(width, CONTROL_HEIGHT),
         ));
         view.addSubview(&check as &NSView);
-        y += CONTROL_HEIGHT;
+        y += CONTROL_HEIGHT + space::S24;
+        y += hint(cx, &view, licenses::HINT, y) + space::S8;
+        y += licenses_button(cx, &view, y);
         view.set_height(y);
 
         let this = Rc::new(Self {
@@ -70,6 +74,30 @@ impl UpdatesSection {
         this.refresh();
         this
     }
+}
+
+/// The button that opens the licenses in a tab, off when this build has none, such
+/// as a run outside an app bundle. Returns its height.
+fn licenses_button(cx: &Rc<Cx>, view: &Flipped, y: f64) -> f64 {
+    let url = NSBundle::mainBundle()
+        .resourcePath()
+        .map(|p| std::path::PathBuf::from(p.to_string()))
+        .and_then(|resources| licenses::index_url(&resources, std::path::Path::exists));
+    let open_cx = Rc::downgrade(cx);
+    let target = url.clone();
+    let button = cx.button(licenses::BUTTON, move || {
+        if let (Some(cx), Some(url)) = (open_cx.upgrade(), target.as_deref()) {
+            cx.open_page(url);
+        }
+    });
+    button.setEnabled(url.is_some());
+    let width = button.fittingSize().width.ceil();
+    button.setFrame(NSRect::new(
+        NSPoint::new(0.0, y),
+        NSSize::new(width, CONTROL_HEIGHT),
+    ));
+    view.addSubview(&button as &NSView);
+    CONTROL_HEIGHT
 }
 
 impl Section for UpdatesSection {

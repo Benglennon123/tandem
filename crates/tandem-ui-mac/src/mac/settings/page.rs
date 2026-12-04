@@ -101,6 +101,12 @@ impl SettingsPage {
                 this.layout();
             }
         });
+        let weak = Rc::downgrade(&this);
+        cx.set_leave(move || {
+            if let Some(this) = weak.upgrade() {
+                this.close();
+            }
+        });
         let weak: Weak<Self> = Rc::downgrade(&this);
         this.stage.on_event(move |event| {
             let Some(this) = weak.upgrade() else { return };

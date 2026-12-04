@@ -26,6 +26,7 @@ pub mod import_setup;
 pub mod input;
 pub mod keys;
 pub mod layout;
+pub mod licenses;
 pub mod link;
 pub mod page;
 pub mod pages;
