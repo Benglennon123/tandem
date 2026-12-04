@@ -87,6 +87,12 @@ hakari:
 licenses-check:
     scripts/release/licenses.sh --check
 
+# Check every Rust dependency against the RustSec advisory database. Installs cargo-deny
+# on first use. The security workflow runs this weekly and on dependency changes.
+audit:
+    @command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
+    cargo deny check advisories
+
 # What CI runs.
 ci: fmt-check hakari-check licenses-check lint test
 
