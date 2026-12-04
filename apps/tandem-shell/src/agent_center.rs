@@ -31,6 +31,8 @@ thread_local! {
     static READ: Cell<bool> = const { Cell::new(false) };
     /// A redraw is on its way.
     static REDRAW: Cell<bool> = const { Cell::new(false) };
+    /// Some agent waits on the human, as the windows' agents buttons show.
+    static NEEDS_YOU: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Builds the page and forgets tasks past [`KEEP_DAYS`]. Call once on the main
@@ -39,6 +41,8 @@ pub(crate) fn install(mtm: MainThreadMarker, reporter: ControlReporter) {
     let profile = tandem_core::paths::default_profile_dir();
     let page = AgentsPage::new(mtm, profile, move |action| act(&reporter, action));
     PAGE.with(|p| *p.borrow_mut() = Some(page));
+    // Every window's agents button shows whether an agent waits, new ones too.
+    crate::chrome::with_every_window(|chrome| chrome.set_agents_need_you(NEEDS_YOU.get()));
     if let Some(writer) = crate::chrome::history_writer() {
         let cutoff = SystemTime::now() - Duration::from_secs(KEEP_DAYS * 86_400);
         writer.forget_agent_tasks_before(cutoff);
@@ -67,6 +71,7 @@ pub(crate) fn show() {
 pub(crate) fn news(news: AgentNews) {
     let writes = CENTER.with(|c| c.borrow_mut().news(news, SystemTime::now()));
     keep(writes);
+    show_needs_you();
 }
 
 /// An agent took a step in `tab`.
@@ -79,6 +84,17 @@ pub(crate) fn step(tab: TabId, step: &Step) {
 pub(crate) fn control(tab: TabId, control: &Control) {
     let writes = CENTER.with(|c| c.borrow_mut().control(tab, control, SystemTime::now()));
     keep(writes);
+    show_needs_you();
+}
+
+/// Lights or clears the `needs-you` dot on every window's agents button when
+/// whether any agent waits on the human changed.
+fn show_needs_you() {
+    let need = CENTER.with(|c| !c.borrow().needs_you().is_empty());
+    if NEEDS_YOU.with(|n| n.replace(need)) == need {
+        return;
+    }
+    crate::chrome::each_window(|chrome| chrome.set_agents_need_you(need));
 }
 
 /// Keeps agent history in the profile, or stops and forgets all of it.

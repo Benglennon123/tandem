@@ -36,7 +36,7 @@ pub(super) struct Cover {
 /// What the address bar reads over settings.
 const SETTINGS_TITLE: (&str, &str) = ("Settings", "gearshape");
 /// What the address bar reads over the agents page.
-pub(super) const AGENTS_TITLE: (&str, &str) = ("Agents", "person.2");
+pub(super) const AGENTS_TITLE: (&str, &str) = ("Agents", "brain");
 
 impl State {
     /// True while a page covers the whole window.

@@ -51,7 +51,8 @@ impl ClosedRow {
         };
         let title = label(mtm, "Closed", style, Face::Ui, Color::Ink2);
         root.addSubview(&title);
-        let count = label(mtm, "", text::BODY, Face::Ui, Color::Ink3);
+        // As a folder header's count.
+        let count = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
         count.setAlignment(objc2_app_kit::NSTextAlignment::Right);
         root.addSubview(&count);
         let chevron = symbol_view(mtm, "chevron.up", ICON_TINY, Weight::Medium, Color::Ink3);

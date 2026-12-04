@@ -10,8 +10,9 @@
 //! - Agent tabs are not saved (ADR 0007). A space whose active tab was an agent
 //!   tab comes back on its first tab.
 //! - Private windows are never saved (ADR 0010).
-//! - Splits and the closed tabs list are not saved, so split tabs come back as
-//!   plain tabs and archived tabs stay gone.
+//! - Splits are not saved, so split tabs come back as plain tabs.
+//! - Closed tabs are saved, archived ones and agents' too, and come back on the
+//!   closed list as yours.
 //!
 //! The generator is a small seeded PRNG rather than proptest, to keep the
 //! dependency tree as it is. A failure prints its seed. Run one seed with
@@ -75,10 +76,15 @@ fn check(seed: u64) {
         .expect("normal windows save");
     let bytes = serde_json::to_vec_pretty(&saved).expect("session encodes");
     let text = String::from_utf8(bytes.clone()).expect("JSON is UTF-8");
+    let open = serde_json::to_string(&saved.clone().without_closed()).expect("session encodes");
 
-    // Agent tabs, other windows and private windows leave nothing in the file.
+    // Open agent tabs, other windows and private windows leave nothing in the
+    // file. Closed tabs are kept, so only the open tabs are free of the rest.
     for url in forbidden_urls(&main, &others) {
         assert!(!text.contains(&url), "{ctx}: {url} must not be saved");
+    }
+    for host in ["private.test", "other-window.test"] {
+        assert!(!text.contains(host), "{ctx}: no {host} tab is saved");
     }
     for host in [
         "agent.test",
@@ -86,7 +92,7 @@ fn check(seed: u64) {
         "other-window.test",
         "archived.test",
     ] {
-        assert!(!text.contains(host), "{ctx}: no {host} tab is saved");
+        assert!(!open.contains(host), "{ctx}: no open {host} tab is saved");
     }
 
     let loaded = if seed < DISK_SEEDS {
@@ -119,7 +125,11 @@ fn check(seed: u64) {
     for space in after.spaces() {
         assert!(space.section(Section::Agents).is_empty(), "{ctx}");
     }
-    assert_eq!(after.closed_count(), 0, "{ctx}: archived tabs stay gone");
+    assert_eq!(
+        (after.closed_count(), after.closed_tab_count()),
+        (main.closed_count(), main.closed_tab_count()),
+        "{ctx}: the closed list comes back whole"
+    );
     assert!(
         after.tabs().all(|t| after.split_of(t.id).is_none()),
         "{ctx}: splits are not saved"

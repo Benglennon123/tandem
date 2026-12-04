@@ -55,6 +55,7 @@
 
 pub(crate) mod agent_center;
 mod agent_rows;
+mod agents_button;
 mod appearance;
 mod archive;
 mod audio;
@@ -433,7 +434,9 @@ impl State {
 
         // Ease in when the sidebar goes away, ease out when it comes or stays.
         let visible = self.sidebar.is_visible();
-        let ease = Ease::for_change(self.sidebar_shown, visible);
+        let ease = self
+            .closed_ease()
+            .unwrap_or_else(|| Ease::for_change(self.sidebar_shown, visible));
         self.sidebar_shown = visible;
         let top = self.chrome_for(&chrome);
         animate_eased(duration, ease, || self.apply_frames(&chrome, &top));

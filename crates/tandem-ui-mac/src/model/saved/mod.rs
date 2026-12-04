@@ -8,14 +8,19 @@
 //! so there is nothing to hand them back to. See ADR 0007.
 //!
 //! Private windows are never saved, see [`saves_window`] and ADR 0010. Splits
-//! and the closed tabs list are not saved either: their tabs come back as plain
-//! tabs, and archived tabs stay gone.
+//! are not saved either: their tabs come back as plain tabs. Closed tabs are
+//! saved, with wall-clock times, unless they are kept only until you quit. See
+//! [`closed`].
 //!
 //! Essentials belong to the window, so they sit at the top level. Folders belong
 //! to a space's Pinned section or tab list. See ADR 0013 and ADR 0045.
 
+pub mod closed;
+
 use serde::{Deserialize, Serialize};
 use tandem_core::{SessionId, TabId};
+
+use self::closed::SavedClosed;
 
 use super::browser::{Browser, EssentialsShape, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
@@ -30,7 +35,8 @@ use super::windows::WindowKind;
 ///   as a space's active tab.
 /// - 4: named profiles, and the profile each space loads in.
 /// - 5: folders in the tab list too. A tab there names its folder by index.
-pub const VERSION: u32 = 5;
+/// - 6: closed tabs, so the Closed list survives a relaunch.
+pub const VERSION: u32 = 6;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -164,6 +170,10 @@ pub struct SavedSession {
     /// Typed URLs for command bar suggestions, most recent first.
     #[serde(default)]
     pub typed: Vec<String>,
+    /// Closed tabs, oldest close first. A bulk close is one batch. Missing
+    /// before version 6.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<Vec<SavedClosed>>,
 }
 
 /// True when a window of this kind is saved to the session file. A private
@@ -182,7 +192,7 @@ impl SavedSession {
     /// drops folder indexes that point nowhere. Version 3 has no profiles, so
     /// every space reads as Default; the step to 4 drops space profiles that
     /// name no saved profile. Version 4 has no folders in the tab list, so its
-    /// tabs read as loose.
+    /// tabs read as loose. Version 5 has no closed tabs, so its list reads empty.
     #[must_use]
     pub fn migrate(mut self) -> Self {
         if self.version < 2 {
@@ -277,7 +287,15 @@ impl SavedSession {
                 width: sidebar.width(),
             },
             typed: browser.typed_urls().to_vec(),
+            closed: closed::save(&browser.closed_records()),
         }
+    }
+
+    /// Leaves the closed tabs out, for when they are kept only until you quit.
+    #[must_use]
+    pub fn without_closed(mut self) -> Self {
+        self.closed.clear();
+        self
     }
 
     /// Like [`SavedSession::capture`], but `None` for a window that is never
@@ -388,6 +406,7 @@ impl SavedSession {
         for url in self.typed.iter().rev() {
             browser.record_typed(url.clone());
         }
+        browser.restore_closed(closed::restore(&self.closed));
 
         let mut sidebar = Sidebar::default();
         sidebar.set_width(self.sidebar.width);
@@ -569,6 +588,7 @@ mod tests {
             active_space: 4,
             sidebar: SavedSidebar::default(),
             typed: vec![],
+            closed: vec![],
         };
         let (b, sidebar) = saved.restore();
         assert_eq!(b.spaces().len(), 1);
@@ -699,7 +719,7 @@ mod tests {
         );
         assert!((sidebar.width() - 260.0).abs() < f64::EPSILON);
         let out = serde_json::to_string(&SavedSession::capture(&b, &sidebar)).unwrap();
-        assert!(out.contains(r#""version":5"#));
+        assert!(out.contains(r#""version":6"#));
         assert!(
             !out.contains("essentials"),
             "empty fields stay out of the file"
@@ -818,5 +838,22 @@ mod tests {
             b.active_tab().map(|t| t.url.as_str()),
             Some("https://x.test/")
         );
+    }
+
+    #[test]
+    fn closed_tabs_survive_a_round_trip_unless_left_out() {
+        let (mut b, sidebar) = sample();
+        let tab = b.open_tab("https://closed.test/", "Closed");
+        b.close(tab).unwrap();
+        let saved = SavedSession::capture(&b, &sidebar);
+        assert_eq!(saved.closed.len(), 1);
+        let (restored, _) = saved.restore();
+        let entries = restored.closed_entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].url, "https://closed.test/");
+        assert_eq!(saved.clone().without_closed().closed.len(), 0);
+        let json = serde_json::to_string(&saved).unwrap();
+        let back: SavedSession = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, saved);
     }
 }
