@@ -16,6 +16,8 @@ impl State {
         if self.ui.mounted.as_ref().map(|m| m.0) == want {
             return;
         }
+        // A floating window on its way home hands its page back first.
+        self.pip_land_now();
         if let Some((old, view)) = self.ui.mounted.take() {
             self.stale.seen(old, Instant::now());
             // A video floating in picture in picture keeps its page awake.
@@ -38,12 +40,15 @@ impl State {
             .tab_views
             .view_for(tab.id, || content.view_for_tab(&tab, profile, mtm));
         self.note_view_profile(tab.id);
-        view.setFrame(self.ui.clip.bounds());
-        view.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-        self.ui.clip.addSubview(&view);
+        // A page in the floating window stays there and flies home from it.
+        if !self.pip_holds(&view) {
+            view.setFrame(self.ui.clip.bounds());
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            self.ui.clip.addSubview(&view);
+        }
         self.ui.mounted = Some((tab.id, view));
         self.pip_on_shown(tab.id);
         self.idle.shown(tab.id);

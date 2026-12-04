@@ -4,15 +4,16 @@
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView, NSPanel, NSTitlebarSeparatorStyle,
-    NSView, NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSAnimatablePropertyContainer, NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView,
+    NSPanel, NSTitlebarSeparatorStyle, NSView, NSWindowButton, NSWindowCollectionBehavior,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSRect, NSSize, NSString};
 
-use crate::mac::style::{animate, color, ns_rect, symbol};
+use crate::mac::style::{animate, animate_then, color, ns_rect, symbol};
 use crate::mac::views::{EventView, Fill, Handler, Source, Surface};
 use crate::model::pip::{Button, VideoSize, min_size};
-use crate::tokens::motion::FAST;
+use crate::tokens::motion::{Ease, FAST};
 use crate::tokens::pip::{BUTTON, LETTERBOX, SYMBOL};
 use crate::tokens::{Color, Weight};
 
@@ -34,6 +35,7 @@ pub(super) struct PipWindow {
     overlay: Retained<EventView>,
     controls: Vec<Control>,
     shown: bool,
+    video: VideoSize,
 }
 
 impl PipWindow {
@@ -73,6 +75,7 @@ impl PipWindow {
                 button.setHidden(true);
             }
         }
+        hide_title_bar(&panel);
         panel.setFloatingPanel(true);
         panel.setHidesOnDeactivate(false);
         panel.setBecomesKeyOnlyIfNeeded(true);
@@ -89,6 +92,8 @@ impl PipWindow {
 
         let overlay = EventView::new(mtm, Source::Pip, true, true);
         overlay.track_pointer_always();
+        // The back and close buttons sit in the title bar's band.
+        overlay.keep_clicks();
         overlay.set_handler(handler);
         let controls = Button::ALL
             .into_iter()
@@ -123,6 +128,7 @@ impl PipWindow {
             overlay,
             controls,
             shown: false,
+            video,
         };
         this.set_playing(true);
         this.layout();
@@ -176,6 +182,47 @@ impl PipWindow {
         });
     }
 
+    /// True while `page` sits in this window.
+    pub(super) fn holds(&self, page: &NSView) -> bool {
+        std::ptr::eq(&*self.page, page)
+    }
+
+    /// Where the video shows now, in screen coordinates.
+    pub(super) fn content_on_screen(&self) -> NSRect {
+        self.panel.contentRectForFrameRect(self.panel.frame())
+    }
+
+    /// The video's size, for the window's shape.
+    pub(super) fn video(&self) -> VideoSize {
+        self.video
+    }
+
+    /// The tab's page view.
+    pub(super) fn page(&self) -> Retained<NSView> {
+        self.page.clone()
+    }
+
+    /// Fades the window out, then runs `done`.
+    pub(super) fn fade(&mut self, done: impl Fn() + 'static) {
+        self.leaving();
+        let panel = self.panel.clone();
+        animate_then(
+            FAST,
+            Ease::In,
+            move || panel.animator().setAlphaValue(0.0),
+            done,
+        );
+    }
+
+    /// Hides the buttons at once and lets clicks through, as the window goes.
+    fn leaving(&mut self) {
+        self.shown = false;
+        for c in &self.controls {
+            c.surface.setAlphaValue(0.0);
+        }
+        self.panel.setIgnoresMouseEvents(true);
+    }
+
     /// Takes the page view out and closes the window. The caller puts the page
     /// view back where it belongs.
     pub(super) fn close(self) -> Retained<NSView> {
@@ -193,6 +240,37 @@ impl PipWindow {
         self.panel.close();
         self.page
     }
+}
+
+/// Hides the panel's see-through title bar. It sits over the top of the video,
+/// where the close and back buttons are, and on a panel that is not key it takes
+/// the first click for itself, so those buttons needed two. Walks up from the
+/// close button to the view the window's frame view holds, never the frame view
+/// itself, as the depth differs between macOS versions.
+fn hide_title_bar(panel: &NSPanel) {
+    let Some(frame) = panel
+        .contentView()
+        // SAFETY: reading the view hierarchy on the main thread.
+        .and_then(|content| unsafe { content.superview() })
+    else {
+        return;
+    };
+    let mut view: Option<Retained<NSView>> = panel
+        .standardWindowButton(NSWindowButton::CloseButton)
+        .map(|b| b.into_super().into_super());
+    let mut chain = Vec::new();
+    while let Some(v) = view {
+        chain.push(v.class().name().to_string_lossy().into_owned());
+        // SAFETY: as above.
+        let parent = unsafe { v.superview() };
+        if parent.as_deref().is_some_and(|p| std::ptr::eq(p, &*frame)) {
+            v.setHidden(true);
+            tracing::debug!(?chain, "picture in picture title bar hidden");
+            return;
+        }
+        view = parent;
+    }
+    tracing::warn!(?chain, "picture in picture title bar not found");
 }
 
 /// The color around a video of another shape.

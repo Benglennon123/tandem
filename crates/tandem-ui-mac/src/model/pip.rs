@@ -96,6 +96,30 @@ impl End {
     pub fn pauses(self) -> bool {
         matches!(self, Self::Closed | Self::Replaced)
     }
+
+    /// How the window leaves the screen. Coming back to a tab on screen, it flies
+    /// onto the page's sheet, so the video lands where it plays on. Closing it, or
+    /// coming back with nowhere to land, fades it. With Reduce Motion it fades
+    /// rather than moves. Anything else ends it at once.
+    #[must_use]
+    pub fn exit(self, home_on_screen: bool, reduce_motion: bool) -> Exit {
+        match self {
+            Self::Returned if home_on_screen && !reduce_motion => Exit::Fly,
+            Self::Returned | Self::Closed => Exit::Fade,
+            Self::PageLeft | Self::TabGone | Self::Replaced => Exit::Cut,
+        }
+    }
+}
+
+/// How the floating window leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// It moves and grows onto the page's sheet, then hands the page back.
+    Fly,
+    /// It fades out, then hands the page back.
+    Fade,
+    /// It closes at once.
+    Cut,
 }
 
 /// A video floating now.
@@ -254,6 +278,30 @@ impl PictureInPicture {
     }
 }
 
+/// Where the video shows in a page of `width` by `height`: as large as fits,
+/// centered, as the lifted video does with `object-fit: contain`.
+#[must_use]
+pub fn video_in(width: f64, height: f64, video: VideoSize) -> Rect {
+    let aspect = video.aspect();
+    let (w, h) = if width / height > aspect {
+        (height * aspect, height)
+    } else {
+        (width, width / aspect)
+    };
+    Rect::new((width - w) / 2.0, (height - h) / 2.0, w, h)
+}
+
+/// How small the page starts its flight home: the scale that fits `video`, the
+/// video's place in the page at home, into the window's content of `width` by
+/// `height`.
+#[must_use]
+pub fn flight_scale(width: f64, height: f64, video: Rect) -> f64 {
+    if video.width <= 0.0 || video.height <= 0.0 {
+        return 1.0;
+    }
+    (width / video.width).min(height / video.height)
+}
+
 /// Where the window opens: in the bottom right of `visible`, the screen's area
 /// clear of the Dock and menu bar, inset from its edges. Both rectangles use the
 /// screen's own coordinates, with the origin at the bottom left.
@@ -357,6 +405,47 @@ impl Button {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_video_fits_its_page_centered() {
+        let r = video_in(1200.0, 900.0, HD);
+        assert_eq!((r.x, r.width), (0.0, 1200.0));
+        assert!((r.height - 675.0).abs() < 1e-9);
+        assert!((r.y - 112.5).abs() < 1e-9);
+        let tall = video_in(1000.0, 400.0, HD);
+        assert!((tall.width - 400.0 * 16.0 / 9.0).abs() < 1e-9);
+        assert_eq!(tall.height, 400.0);
+    }
+
+    #[test]
+    fn the_flight_starts_at_the_windows_size() {
+        let home = video_in(1200.0, 900.0, HD);
+        let s = flight_scale(400.0, 225.0, home);
+        assert!((s - 1.0 / 3.0).abs() < 1e-9);
+        assert_eq!(
+            flight_scale(400.0, 225.0, Rect::new(0.0, 0.0, 0.0, 0.0)),
+            1.0
+        );
+    }
+
+    #[test]
+    fn coming_back_to_a_tab_on_screen_flies_home() {
+        assert_eq!(End::Returned.exit(true, false), Exit::Fly);
+    }
+
+    #[test]
+    fn reduce_motion_or_no_home_fades() {
+        assert_eq!(End::Returned.exit(true, true), Exit::Fade);
+        assert_eq!(End::Returned.exit(false, false), Exit::Fade);
+        assert_eq!(End::Closed.exit(true, false), Exit::Fade);
+    }
+
+    #[test]
+    fn page_or_tab_endings_cut() {
+        for end in [End::PageLeft, End::TabGone, End::Replaced] {
+            assert_eq!(end.exit(true, false), Exit::Cut);
+        }
+    }
 
     const HD: VideoSize = VideoSize {
         width: 1920,
