@@ -162,6 +162,9 @@ pub(crate) fn run_once(
                 .collect()
         })
         .unwrap_or_default();
+    // Read before quitting: tandem hides its windows as it quits, and its pages
+    // would report that.
+    let reports = fixtures::take_reports();
     tandem_memstat::launch::quit(pid, &name, &tree);
     let (window, opened) = result?;
     let total = window.total();
@@ -170,7 +173,6 @@ pub(crate) fn run_once(
         "  {:<12} {:<11} run {run}  {:>8.1} mW  {:>6.2}% CPU  {:>7.1} wakeups/s",
         browser.name, scenario.name, total.milliwatts, total.cpu_percent, total.wakeups_per_sec
     )?;
-    let reports = fixtures::take_reports();
     let front_host = urls.last().and_then(|u| crate::scenario::host(u));
     Ok(RunResult {
         browser: browser.name.clone(),
