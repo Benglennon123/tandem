@@ -320,6 +320,7 @@ impl State {
         ui.strip.hide();
         ui.settings.setHidden(false);
         ui.agents.setHidden(false);
+        ui.agents_dot.setAlphaValue(1.0);
         ui.new_space.setHidden(false);
         ui.bar_tag.setHidden(false);
         for dot in &ui.dots {
@@ -383,8 +384,7 @@ impl State {
         ui.settings.set_fill(Fill::Tool {
             hovered: self.settings_in_page(),
         });
-        ui.agents
-            .setFrame(ns_rect(layout::agents_button(sb.height)));
+        self.place_agents_button(layout::agents_button(sb.height));
         // The agents button stays lit while the agents page shows.
         ui.agents.set_fill(Fill::Tool {
             hovered: self.agents_in_page(),

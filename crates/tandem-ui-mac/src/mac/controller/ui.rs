@@ -38,6 +38,8 @@ pub(super) struct Ui {
     pub(super) settings: Retained<Surface>,
     /// The brain after the gear that opens the agents page.
     pub(super) agents: Retained<Surface>,
+    /// The still `needs-you` dot on the agents button.
+    pub(super) agents_dot: Retained<Surface>,
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
@@ -194,9 +196,10 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         mtm,
         &sidebar,
         "brain",
-        "Agents and site rules  \u{21e7}\u{2318}A",
+        super::agents_button::agents_tip(),
         BarButton::Quiet,
     );
+    let agents_dot = super::agents_button::build_needs_you_dot(mtm, &sidebar);
     let strip = strip::build_strip(mtm, &sidebar);
 
     // Floats over the page, so it casts the one shadow.
@@ -239,6 +242,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         new_space,
         settings,
         agents,
+        agents_dot,
         pill,
         trail,
         replay,

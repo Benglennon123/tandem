@@ -1,5 +1,6 @@
-//! The search field under the Closed panel's header. Typing narrows the list as
-//! you type. Return reopens the first tab found. Escape clears the search, or
+//! The search field at the Closed list's top. Typing narrows the list as you
+//! type. Up and Down move the highlight through the matches, and Return reopens
+//! the highlighted tab, or the first one found. Escape clears the search, or
 //! closes the panel when it is already empty.
 //!
 //! The field sits beside the panel, not inside it, because the panel takes
@@ -25,8 +26,12 @@ use crate::tokens::{Color, Face, radius, space, text};
 /// What a key in the field asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SearchKey {
-    /// Return: reopen the first tab found.
+    /// Return: reopen the highlighted tab, or the first one found.
     Open,
+    /// Up arrow: highlight the row above.
+    Up,
+    /// Down arrow: highlight the row below.
+    Down,
     /// Escape: clear the search, or close the panel.
     Escape,
 }
@@ -59,6 +64,10 @@ define_class!(
         fn do_command(&self, _control: &NSControl, _view: &NSTextView, selector: Sel) -> bool {
             let key = if selector == sel!(insertNewline:) {
                 Some(SearchKey::Open)
+            } else if selector == sel!(moveUp:) {
+                Some(SearchKey::Up)
+            } else if selector == sel!(moveDown:) {
+                Some(SearchKey::Down)
             } else if selector == sel!(cancelOperation:) {
                 Some(SearchKey::Escape)
             } else {
@@ -84,7 +93,7 @@ impl SearchDelegate {
     }
 }
 
-/// The field on its quiet well. Hidden while the panel is closed.
+/// The field on its quiet well, at the top of the panel.
 pub(super) struct Search {
     well: Retained<Surface>,
     pub(super) field: Retained<NSTextField>,
@@ -93,7 +102,7 @@ pub(super) struct Search {
 }
 
 impl Search {
-    /// Builds the hidden field in `parent`, over the panel.
+    /// Builds the field in `parent`, the panel.
     pub(super) fn new(
         mtm: MainThreadMarker,
         controller: &ChromeController,
@@ -102,7 +111,6 @@ impl Search {
         let delegate = SearchDelegate::new(mtm, controller);
         // Your own search, on the address bar's well. Ink, never the accent.
         let well = Surface::new(mtm, Fill::Address { hovered: false }, radius::CONTROL);
-        well.setHidden(true);
         parent.addSubview(&well);
         let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::ZERO);
         field.setBezeled(false);
@@ -127,13 +135,10 @@ impl Search {
         }
     }
 
-    /// Shows or hides the field. Hiding drops what it held.
-    pub(super) fn set_shown(&self, shown: bool) {
-        self.well.setHidden(!shown);
-        if !shown {
-            self.field.abortEditing();
-            self.field.setStringValue(&NSString::from_str(""));
-        }
+    /// Lets go of the keys and drops what the field held, as the panel folds.
+    pub(super) fn reset(&self) {
+        self.field.abortEditing();
+        self.clear();
     }
 
     /// Frames the well at `rect`, in its parent's coordinates.
@@ -179,8 +184,10 @@ impl State {
     /// Return or Escape in the search.
     fn closed_search_key(&mut self, key: SearchKey) {
         match key {
+            SearchKey::Up | SearchKey::Down => self.closed.step(key == SearchKey::Down),
             SearchKey::Open => {
-                let first = self.closed.entries.first().map(|e| e.tab);
+                let lit = self.closed.highlighted();
+                let first = lit.or_else(|| self.closed.entries.first().map(|e| e.tab));
                 if let Some(tab) = first {
                     self.reopen_picked(tab);
                     self.render(ROWS_DURATION);

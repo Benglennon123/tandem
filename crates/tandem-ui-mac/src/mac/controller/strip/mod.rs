@@ -173,6 +173,8 @@ impl State {
         // The space button stands in for the sidebar's bottom bar.
         ui.settings.setHidden(true);
         ui.agents.setHidden(true);
+        // The strip has no agents button, so no dot either.
+        ui.agents_dot.setAlphaValue(0.0);
         ui.new_space.setHidden(true);
         ui.bar_tag.setHidden(true);
         for dot in &ui.dots {

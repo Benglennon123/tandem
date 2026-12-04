@@ -1,7 +1,8 @@
 //! How long closed tabs stay in the Closed list before they are forgotten.
 //!
-//! The list lives in memory, so quitting always clears it. A shorter time clears
-//! it sooner. Auto-archived tabs and tabs an agent closed are kept the same way.
+//! The list is saved with the session, so it survives a relaunch, except with
+//! "Until you quit", which keeps it in memory only. Auto-archived tabs and tabs
+//! an agent closed are kept the same way.
 
 use std::time::Duration;
 
@@ -18,6 +19,9 @@ pub enum KeepClosed {
     /// One day.
     #[serde(rename = "24h")]
     Day,
+    /// Seven days.
+    #[serde(rename = "7d")]
+    Week,
     /// Until tandem quits.
     #[default]
     #[serde(rename = "quit")]
@@ -32,18 +36,20 @@ impl KeepClosed {
         match self {
             Self::Hour => Some(Duration::from_secs(HOUR)),
             Self::Day => Some(Duration::from_secs(24 * HOUR)),
+            Self::Week => Some(Duration::from_secs(7 * 24 * HOUR)),
             Self::UntilQuit => None,
         }
     }
 }
 
 impl Choice for KeepClosed {
-    const ALL: &'static [Self] = &[Self::Hour, Self::Day, Self::UntilQuit];
+    const ALL: &'static [Self] = &[Self::Hour, Self::Day, Self::Week, Self::UntilQuit];
 
     fn label(self) -> &'static str {
         match self {
             Self::Hour => "For 1 hour",
             Self::Day => "For 1 day",
+            Self::Week => "For 7 days",
             Self::UntilQuit => "Until you quit",
         }
     }
@@ -60,5 +66,11 @@ mod tests {
         assert_eq!(KeepClosed::Hour.after(), Some(Duration::from_secs(3600)));
         let json = serde_json::to_string(&KeepClosed::Day).unwrap();
         assert_eq!(json, "\"24h\"");
+        assert_eq!(
+            KeepClosed::Week.after(),
+            Some(Duration::from_secs(7 * 86_400))
+        );
+        let week: KeepClosed = serde_json::from_str("\"7d\"").unwrap();
+        assert_eq!(week, KeepClosed::Week);
     }
 }

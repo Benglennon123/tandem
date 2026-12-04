@@ -20,10 +20,15 @@ impl State {
     /// A private window is never saved, even with a store attached.
     pub(super) fn save_session(&mut self) {
         let kind = self.kind();
+        let closed = self.saves_closed();
         if let Some(store) = &mut self.session
             && let Some(saved) = SavedSession::capture_window(kind, &self.browser, &self.sidebar)
         {
-            store.update(saved);
+            store.update(if closed {
+                saved
+            } else {
+                saved.without_closed()
+            });
         }
     }
 

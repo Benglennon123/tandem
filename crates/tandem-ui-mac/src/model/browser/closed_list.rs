@@ -6,7 +6,7 @@
 //! tab" still takes the newest batch whole. Picking an entry here takes only that
 //! tab out of its batch and puts it back in its own space, section and folder.
 
-use std::time::Instant;
+use std::time::SystemTime;
 
 use tandem_core::TabId;
 
@@ -44,8 +44,8 @@ pub struct ClosedEntry {
     pub here: bool,
     /// Who closed it.
     pub by: ClosedBy,
-    /// When it closed.
-    pub closed_at: Instant,
+    /// When it closed, by the wall clock.
+    pub closed_at: SystemTime,
 }
 
 impl ClosedEntry {

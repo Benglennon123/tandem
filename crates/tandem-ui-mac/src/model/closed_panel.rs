@@ -5,12 +5,15 @@
 //! The row is its header, so the list has none of its own.
 //!
 //! Each row is the tab's title, then a quiet line saying who closed it and where
-//! it was, and how long ago on the right. Hovering a row shows its reopen button.
+//! it was, and how long ago on the right. One row at a time is highlighted: the
+//! one under the pointer, or the one Up and Down moved to. The highlighted row
+//! shows its reopen button, and Return reopens it. While a search finds
+//! anything and nothing else is highlighted, the first match is.
 //! A click anywhere on a row reopens the tab in its own space. The panel stays
 //! open, so several tabs can come back in a row. The Closed row folds it away.
 //!
 //! This holds whether it is open, its scroll, and the geometry. The AppKit layer
-//! in `mac/controller/closed_panel.rs` draws it.
+//! in `mac/controller/closed/` draws it.
 
 use std::time::Duration;
 
@@ -44,6 +47,8 @@ pub struct ClosedPanel {
     open: bool,
     scroll: f64,
     query: String,
+    /// The highlighted row, by its place among the entries the search lets through.
+    highlight: Option<usize>,
 }
 
 impl ClosedPanel {
@@ -59,6 +64,50 @@ impl ClosedPanel {
         self.open = !self.open;
         self.scroll = 0.0;
         self.query.clear();
+        self.highlight = None;
+    }
+
+    /// The highlighted row among `len` found entries: the one picked, or the
+    /// first match while searching.
+    #[must_use]
+    pub fn highlighted(&self, len: usize) -> Option<usize> {
+        self.highlight
+            .filter(|i| *i < len)
+            .or_else(|| (!self.query.is_empty() && len > 0).then_some(0))
+    }
+
+    /// Highlights the row under the pointer, or none. True if it changed.
+    pub fn hover(&mut self, row: Option<usize>) -> bool {
+        std::mem::replace(&mut self.highlight, row) != row
+    }
+
+    /// Moves the highlight down or up one row among `len` found entries, as the
+    /// arrow keys do. It stops at either end. With none highlighted, Down starts
+    /// at the top and Up at the bottom. Returns the new highlight.
+    pub fn step(&mut self, down: bool, len: usize) -> Option<usize> {
+        let last = len.checked_sub(1)?;
+        let next = match (self.highlighted(len), down) {
+            (None, true) => 0,
+            (None, false) => last,
+            (Some(i), true) => (i + 1).min(last),
+            (Some(i), false) => i.saturating_sub(1),
+        };
+        self.highlight = Some(next);
+        Some(next)
+    }
+
+    /// Scrolls just enough to show the band `top` to `bottom`, in scrolled list
+    /// coordinates, in a list `height` tall. True if it moved.
+    pub fn reveal(&mut self, top: f64, bottom: f64, height: f64) -> bool {
+        let by = if top < 0.0 {
+            top
+        } else if bottom > height {
+            (bottom - height).min(top)
+        } else {
+            return false;
+        };
+        self.scroll = (self.scroll + by).max(0.0);
+        true
     }
 
     /// What the search field holds.
@@ -74,6 +123,7 @@ impl ClosedPanel {
         }
         query.clone_into(&mut self.query);
         self.scroll = 0.0;
+        self.highlight = None;
         true
     }
 
@@ -154,6 +204,40 @@ impl ClosedLayout {
     #[must_use]
     pub fn max_scroll(&self) -> f64 {
         (self.content - self.list.height).max(0.0)
+    }
+
+    /// The rect of the `index`th row, in scrolled list coordinates.
+    #[must_use]
+    pub fn row_rect(&self, index: usize) -> Option<Rect> {
+        self.lines
+            .iter()
+            .filter(|(line, _)| matches!(line, ClosedLine::Row(..)))
+            .nth(index)
+            .map(|(_, rect)| *rect)
+    }
+
+    /// The tab of the `index`th row.
+    #[must_use]
+    pub fn row_tab(&self, index: usize) -> Option<TabId> {
+        self.lines
+            .iter()
+            .filter_map(|(line, _)| match line {
+                ClosedLine::Row(t, _) => Some(*t),
+                ClosedLine::Group(_) => None,
+            })
+            .nth(index)
+    }
+
+    /// The place among the rows of `tab`'s row.
+    #[must_use]
+    pub fn row_index(&self, tab: TabId) -> Option<usize> {
+        self.lines
+            .iter()
+            .filter_map(|(line, _)| match line {
+                ClosedLine::Row(t, _) => Some(*t),
+                ClosedLine::Group(_) => None,
+            })
+            .position(|t| t == tab)
     }
 
     /// What the point `x`, `y` in panel coordinates lands on.
@@ -544,5 +628,64 @@ mod tests {
         assert_eq!(ago(Duration::from_secs(2 * 86_400)), "2d");
         assert_eq!(count_label(0), "");
         assert_eq!(count_label(12), "12");
+    }
+
+    #[test]
+    fn keys_move_the_highlight_and_stop_at_the_ends() {
+        let mut p = ClosedPanel::default();
+        p.toggle();
+        assert_eq!(p.highlighted(3), None, "nothing until a key or the pointer");
+        assert_eq!(p.step(true, 3), Some(0));
+        assert_eq!(p.step(true, 3), Some(1));
+        assert_eq!(p.step(true, 3), Some(2));
+        assert_eq!(p.step(true, 3), Some(2), "stops at the bottom");
+        assert_eq!(p.step(false, 3), Some(1));
+        assert_eq!(p.step(false, 0), None, "nothing to move through");
+        p.toggle();
+        p.toggle();
+        assert_eq!(p.step(false, 3), Some(2), "Up starts at the bottom");
+    }
+
+    #[test]
+    fn a_search_highlights_its_first_match_and_the_pointer_wins() {
+        let mut p = ClosedPanel::default();
+        p.toggle();
+        p.step(true, 3);
+        p.step(true, 3);
+        p.set_query("a");
+        assert_eq!(p.highlighted(3), Some(0), "a new search starts at the top");
+        assert_eq!(p.highlighted(0), None, "nothing found, nothing lit");
+        assert!(p.hover(Some(2)));
+        assert!(!p.hover(Some(2)));
+        assert_eq!(p.highlighted(3), Some(2));
+        assert_eq!(p.highlighted(2), Some(0), "a row gone falls back");
+        assert!(p.hover(None));
+        assert_eq!(p.highlighted(3), Some(0));
+    }
+
+    #[test]
+    fn a_highlighted_row_out_of_view_scrolls_in() {
+        let mut b = Browser::new("Personal");
+        let tabs: Vec<_> = (0..20)
+            .map(|i| b.open_tab(format!("https://s{i}.test/"), format!("S{i}")))
+            .collect();
+        b.close_many(&tabs);
+        let entries = b.closed_entries();
+        let mut p = ClosedPanel::default();
+        p.toggle();
+        let layout = closed_layout(&entries, 240.0, 300.0, p.scroll());
+        let last = layout.row_rect(19).unwrap();
+        assert!(last.max_y() > layout.list.height);
+        assert!(p.reveal(last.y, last.max_y(), layout.list.height));
+        let layout = closed_layout(&entries, 240.0, 300.0, p.scroll());
+        let last = layout.row_rect(19).unwrap();
+        assert!(
+            (last.max_y() - layout.list.height).abs() < 1e-9,
+            "just in view"
+        );
+        assert!(!p.reveal(last.y, last.max_y(), layout.list.height));
+        let first = layout.row_rect(0).unwrap();
+        assert!(p.reveal(first.y, first.max_y(), layout.list.height));
+        assert_eq!(layout.row_index(tabs[19]), Some(0), "newest first");
     }
 }
