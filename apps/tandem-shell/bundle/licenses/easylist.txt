@@ -1,0 +1,14 @@
+EasyList and EasyPrivacy
+
+tandem blocks ads and trackers with the EasyList and EasyPrivacy filter lists,
+by The EasyList authors (https://easylist.to/). The app carries them compiled
+into the form its filter engine reads.
+
+They are used under the Creative Commons Attribution-ShareAlike 3.0 Unported
+license (CC BY-SA 3.0):
+https://creativecommons.org/licenses/by-sa/3.0/
+
+The lists' own licensing page: https://easylist.to/pages/licence.html
+
+The lists as tandem uses them, each with its source URL and the date it was
+fetched, are in tandem's source under crates/tandem-adblock/lists/.

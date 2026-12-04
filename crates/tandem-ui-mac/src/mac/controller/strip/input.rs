@@ -13,14 +13,13 @@ impl State {
         kind: Pointer,
         x: f64,
         y: f64,
-        clicks: isize,
     ) -> bool {
         let bar = self.strip_bar();
         let layout = self.space_layout(self.browser.active_space(), 0.0, Some(&bar));
         let (px, py) = (x - bar.tabs.x, y - bar.tabs.y);
         // A drag keeps going wherever the pointer goes.
         if self.drag.is_some() && matches!(kind, Pointer::Dragged | Pointer::Up) {
-            return self.page_pointer(kind, &layout, px, py, clicks, true);
+            return self.page_pointer(kind, &layout, px, py, true);
         }
         let button = strip_button_at(&bar, x, y);
         match kind {
@@ -40,7 +39,7 @@ impl State {
         }
         self.leave_chrome();
         let inside = bar.tabs.contains(x, y);
-        self.page_pointer(kind, &layout, px, py, clicks, inside)
+        self.page_pointer(kind, &layout, px, py, inside)
     }
 
     /// A press on one of the strip's own buttons.
@@ -52,9 +51,8 @@ impl State {
                 self.request_menu(tab_menu::MenuTarget::Spaces, at.x, at.max_y() + space::S4);
             }
             StripButton::Downloads => {
-                let shelf = &self.ui.strip.shelf_open;
-                shelf.set(!shelf.get());
-                self.render(0.0);
+                let duration = self.show_downloads();
+                self.render(duration);
             }
             // The page needs the state free, so it opens after this event.
             StripButton::Settings => self.deferred.push(Command::OpenSettings),

@@ -33,6 +33,9 @@ pub(crate) struct Browser {
     /// Extra Chromium switches for a tandem variant, passed as
     /// `TANDEM_CHROMIUM_SWITCHES`. `None` runs tandem as it ships.
     pub(crate) switches: Option<String>,
+    /// Extra environment for a tandem variant, as `NAME=value`, such as
+    /// `TANDEM_MEMORY_PRESSURE=warn`.
+    pub(crate) env: Vec<String>,
 }
 
 /// What to start a browser with: its environment and its arguments.
@@ -114,6 +117,7 @@ impl Browser {
             version: plist_value(&app, "CFBundleShortVersionString").unwrap_or_else(|| "?".into()),
             app,
             switches: None,
+            env: Vec::new(),
         })
     }
 
@@ -173,6 +177,11 @@ impl Browser {
                     // Show the window without taking focus from the human.
                     "TANDEM_LAUNCH_BACKGROUND=1".into(),
                     "TANDEM_TELEMETRY=off".into(),
+                    // Kept samples name each renderer's sites. Read back at the end.
+                    format!(
+                        "TANDEM_MEMORY_SAMPLE_SECS={}",
+                        schedule.interval.as_secs().max(1)
+                    ),
                 ];
                 // Launch Services starts the app with a clean environment, so the
                 // switches are only there when a variant sets them.
@@ -181,6 +190,7 @@ impl Browser {
                         .env
                         .push(format!("TANDEM_CHROMIUM_SWITCHES={switches}"));
                 }
+                launch.env.extend(self.env.iter().cloned());
                 launch.args.extend(urls.iter().cloned());
             }
             Kind::Chromium => {
@@ -321,6 +331,7 @@ mod tests {
             app: "/x.app".into(),
             version: "1".into(),
             switches: None,
+            env: Vec::new(),
         };
         let schedule = Schedule {
             dwell: Duration::from_secs(1),
@@ -376,6 +387,7 @@ mod tests {
             app: "/t.app".into(),
             version: "1".into(),
             switches: None,
+            env: Vec::new(),
         };
         let urls = [
             "http://a.localhost:1/".to_owned(),
@@ -417,6 +429,13 @@ mod tests {
         assert!(
             lean.env
                 .contains(&"TANDEM_CHROMIUM_SWITCHES=--a --b=c".to_owned())
+        );
+        browser.env = vec!["TANDEM_MEMORY_PRESSURE=warn".into()];
+        let squeezed = browser.launch(dir.path(), &urls, &schedule, None)?;
+        assert!(
+            squeezed
+                .env
+                .contains(&"TANDEM_MEMORY_PRESSURE=warn".to_owned())
         );
         Ok(())
     }

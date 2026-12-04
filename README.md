@@ -106,4 +106,4 @@ Before the first public release, work through the checklist in [docs/releasing.m
 
 ## License
 
-The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork, and [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. The bundled fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. CEF and Chromium keep their own BSD-style licenses.
+The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork, and [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. The website's fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. The app ships Chromium, V8, Rust crates, EasyList and EasyPrivacy, Geist and Geist Mono, and Sparkle under their own licenses, listed in NOTICE. The app carries their texts and shows them in Settings, Updates. See [docs/licenses.md](docs/licenses.md).

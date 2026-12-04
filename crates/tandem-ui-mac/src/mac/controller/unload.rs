@@ -4,8 +4,13 @@
 //! the content source, which closes the browser. The tab keeps its title, favicon
 //! and URL in the sidebar. Selecting it asks the source for a new view, which loads
 //! the URL again.
+//!
+//! Under memory pressure, [`State::unload_largest_tabs`] unloads the hidden tabs
+//! whose pages hold the most memory first.
 
-use crate::model::UnloadPolicy;
+use std::collections::HashMap;
+
+use crate::model::{UnloadPolicy, shares};
 
 use super::*;
 
@@ -24,9 +29,40 @@ impl State {
         let due = self
             .idle
             .due(&self.browser, |id| views.contains(id), Instant::now());
+        self.unload(due, |tab| tracing::info!(%tab, "idle tab unloaded"))
+    }
+
+    /// Under memory pressure: unloads up to `count` hidden tabs, those whose pages
+    /// hold the most memory first. `sizes` is each process's footprint in bytes, by
+    /// process ID. Returns how many unloaded.
+    pub(crate) fn unload_largest_tabs(&mut self, sizes: &HashMap<i32, u64>, count: usize) -> usize {
+        let renderers: HashMap<_, _> = self
+            .browser
+            .tabs()
+            .filter(|t| self.tab_views.contains(t.id))
+            .filter_map(|t| Some((t.id, self.content.tab_renderer(t.id)?)))
+            .collect();
+        let bytes = shares(&renderers, sizes);
+        let views = &self.tab_views;
+        let picked = self.idle.largest(
+            &self.browser,
+            |id| views.contains(id),
+            &bytes,
+            Instant::now(),
+            count,
+        );
+        self.unload(picked, |tab| {
+            let mb = bytes.get(&tab).map_or(0, |b| b >> 20);
+            tracing::info!(target: "tandem::perf", what = "memory pressure", %tab, mb, "tab unloaded under memory pressure");
+        })
+    }
+
+    /// Unloads `tabs`, except the one mounted, a split's other half and a tab in
+    /// picture in picture. Calls `log` for each. Returns how many unloaded.
+    fn unload(&mut self, tabs: Vec<TabId>, log: impl Fn(TabId)) -> usize {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         let mut unloaded = 0;
-        for tab in due {
+        for tab in tabs {
             if Some(tab) == mounted || self.is_split_mate(tab) || self.pip_tab() == Some(tab) {
                 continue;
             }
@@ -34,7 +70,7 @@ impl State {
             self.idle.forget(tab);
             self.content.tab_unloaded(tab);
             unloaded += 1;
-            tracing::info!(%tab, "idle tab unloaded");
+            log(tab);
         }
         if unloaded > 0 {
             self.check_pages();

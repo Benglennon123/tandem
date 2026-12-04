@@ -6,6 +6,7 @@
 #   tandem-shell.app/Contents/MacOS/tandem-mcp          the command agents run (stdio bridge)
 #   tandem-shell.app/Contents/Resources/Assets.car      the app icon, light and dark
 #   tandem-shell.app/Contents/Resources/Fonts/          Geist and Geist Mono, the brand faces
+#   tandem-shell.app/Contents/Resources/licenses/       open source licenses, see licenses.sh
 #   tandem-shell.app/Contents/Frameworks/Chromium Embedded Framework.framework
 #   tandem-shell.app/Contents/Frameworks/tandem-shell Helper*.app   (one per process type)
 #   tandem-shell.app/Contents/Frameworks/Sparkle.framework           (with TANDEM_UPDATES=1)
@@ -53,7 +54,8 @@ build="${TANDEM_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
 sparkle_dir=""
 if [[ "${TANDEM_UPDATES:-}" == 1 ]]; then
   : "${TANDEM_SITE_URL:?set TANDEM_SITE_URL to the site, such as https://example.com}"
-  key_file="apps/tandem-shell/sparkle-public-key"
+  # TANDEM_UPDATE_PUBLIC_KEY_FILE swaps in a throwaway key for trying updates. See docs/releasing.md.
+  key_file="${TANDEM_UPDATE_PUBLIC_KEY_FILE:-apps/tandem-shell/sparkle-public-key}"
   if [[ ! -s "$key_file" ]]; then
     echo "no $key_file. Run just update-keys once to make the signing key." >&2
     exit 1
@@ -178,6 +180,18 @@ if [[ -n "$sparkle_dir" ]]; then
   # ditto keeps the framework's symlinks, which its signature covers.
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 fi
+
+# The open source licenses the app ships with, which Settings, Updates opens. A release
+# fails here if a crate's license is not accepted in about.toml. Debug bundles skip the
+# Rust crates, which take cargo-about about 30 seconds, unless TANDEM_LICENSES_RUST=1.
+# See docs/licenses.md.
+if [[ "$profile" == debug ]]; then
+  export TANDEM_LICENSES_RUST="${TANDEM_LICENSES_RUST:-0}"
+else
+  export TANDEM_LICENSES_RUST=1
+fi
+scripts/release/licenses.sh "$app/Contents/Resources/licenses" "$(dirname "$framework")" \
+  ${sparkle_dir:+"$sparkle_dir"}
 
 # The helper links the framework at launch (apps/tandem-shell/build.rs), by its install
 # name, which is relative to the main app. Helpers sit three levels deeper, so the copy

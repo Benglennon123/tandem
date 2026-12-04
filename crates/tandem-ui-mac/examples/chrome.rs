@@ -8,12 +8,14 @@
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
-//! window, `shortcuts`, a Settings pane with sample data, `site-rules`, the agents page's rules, `panel` and
+//! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
-//! `notice-more`, the protected media notice and its explanation, or `downloads`, one
-//! of your downloads running and one done, with a few closed tabs. `--icons <dir>`
+//! `notice-more`, the protected media notice and its explanation, `downloads`, one
+//! of your downloads running, one done and one failed, with a few closed tabs, or
+//! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
-//! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
+//! agent in `trail` and `rail`, as its MCP client would. `--query <text>` types
+//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
@@ -22,6 +24,9 @@
 #[cfg(target_os = "macos")]
 #[path = "support/agents_demo.rs"]
 mod agents_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/downloads_demo.rs"]
+mod downloads_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
@@ -37,6 +42,9 @@ mod settings_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/site_demo.rs"]
 mod site_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/tabs_demo.rs"]
+mod tabs_demo;
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
@@ -98,16 +106,16 @@ fn main() -> anyhow::Result<()> {
         .and_then(|i| args.get(i + 1))
         .map_or("claude", String::as_str);
     if matches!(demo.as_deref(), Some("trail" | "rail")) {
-        trail_demo(&mut browser, agent)?;
+        tabs_demo::trail(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
     }
     if matches!(
         demo.as_deref(),
-        Some("closed" | "closed-row" | "closed-bar" | "downloads")
+        Some("closed" | "closed-row" | "closed-bar" | "downloads" | "downloads-list")
     ) {
-        closed_demo(&mut browser, agent)?;
+        tabs_demo::closed(&mut browser, agent)?;
     }
     if demo.as_deref() == Some("agent") {
         // Show the tab the agent is driving.
@@ -182,7 +190,12 @@ fn main() -> anyhow::Result<()> {
         }
         Some("command") => {
             chrome.perform(Command::NewTab);
-            chrome.set_command_query("git");
+            let query = args
+                .iter()
+                .position(|a| a == "--query")
+                .and_then(|i| args.get(i + 1))
+                .map_or("git", String::as_str);
+            chrome.set_command_query(query);
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
@@ -194,13 +207,17 @@ fn main() -> anyhow::Result<()> {
         }
         Some(
             "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
-            | "site-rules" | "agents",
+            | "updates" | "site-rules" | "agents",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
-        Some("downloads") => downloads_demo(&chrome),
+        Some("downloads") => downloads_demo::add(&chrome),
+        Some("downloads-list") => {
+            downloads_demo::add(&chrome);
+            chrome.perform(Command::ShowDownloads);
+        }
         Some("replay") => {
             // Its own folder, never a running tandem's.
             chrome.set_replay_dir(std::env::temp_dir().join("tandem-replay-demo"));
@@ -225,6 +242,7 @@ fn main() -> anyhow::Result<()> {
 
     let settings = match demo.as_deref() {
         Some("shortcuts") => Some(settings_demo::shortcuts(mtm, &chrome)?),
+        Some("updates") => Some(settings_demo::updates(mtm, &chrome)?),
         _ => None,
     };
 
@@ -275,33 +293,6 @@ fn main() -> anyhow::Result<()> {
     drop(chrome);
     return Ok(());
 
-    // One of your downloads part way, and one an agent finished.
-    fn downloads_demo(chrome: &BrowserChrome) {
-        use std::path::PathBuf;
-        use tandem_ui_mac::model::downloads::{DownloadId, DownloadStatus, DownloadUpdate};
-        const MB: u64 = 1024 * 1024;
-        let update = |id, name: &str, received, status| DownloadUpdate {
-            id: DownloadId(id),
-            path: PathBuf::from("/Users/me/Downloads").join(name),
-            received,
-            total: Some(10 * MB),
-            status,
-        };
-        chrome.download_changed(
-            None,
-            update(1, "invoice-2026-11.pdf", 10 * MB, DownloadStatus::Done),
-        );
-        chrome.download_changed(
-            None,
-            update(
-                2,
-                "quarterly-report.pdf",
-                4 * MB,
-                DownloadStatus::InProgress,
-            ),
-        );
-    }
-
     // Runs the main run loop for a while, so queued work and animations finish.
     fn settle(time: std::time::Duration) {
         use objc2_foundation::{NSDate, NSRunLoop};
@@ -335,76 +326,6 @@ fn main() -> anyhow::Result<()> {
     }
 
     // Spaces and tabs to look at.
-    // An agent tab that searched Wikipedia, shown with its trail.
-    fn trail_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
-        use tandem_core::trail::{Step, Target};
-
-        let tab = b.open_agent_tab(
-            agent,
-            "https://en.wikipedia.org/wiki/Tandem_bicycle#History",
-            "Tandem bicycle - Wikipedia",
-        );
-        let wiki = "en.wikipedia.org/wiki";
-        for step in [
-            Step::Went {
-                to: format!("{wiki}/Main_Page"),
-            },
-            Step::Landed {
-                title: "Wikipedia, the free encyclopedia".into(),
-                place: format!("{wiki}/Main_Page"),
-            },
-            Step::Read,
-            Step::Typed {
-                into: Some(Target::new("searchbox", "Search Wikipedia")),
-                text: Some("tandem bicycle".into()),
-                submitted: true,
-            },
-            Step::Landed {
-                title: "Tandem bicycle - Wikipedia".into(),
-                place: format!("{wiki}/Tandem_bicycle"),
-            },
-            Step::Read,
-            Step::Clicked {
-                target: Some(Target::new("link", "History")),
-            },
-            Step::Read,
-        ] {
-            b.push_step(tab, step)?;
-        }
-        b.activate(tab)?;
-        Ok(())
-    }
-
-    // Closes a few tabs: two of yours, one an agent closed, two archived and one
-    // in another space, so the recently closed list shows every kind.
-    fn closed_demo(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
-        let home = b.active_space_index();
-        anyhow::ensure!(b.switch_space(1), "the demo has a Work space");
-        let work = b.open_tab("https://linear.app/team/issues", "Issues · Linear");
-        b.close(work)?;
-        anyhow::ensure!(b.switch_space(home), "the demo has a first space");
-        let old = [
-            b.open_tab(
-                "https://en.wikipedia.org/wiki/Tandem_bicycle",
-                "Tandem bicycle",
-            ),
-            b.open_tab("https://www.bbc.co.uk/weather", "BBC Weather"),
-        ];
-        b.close_many(&old);
-        b.mark_archived(&old);
-        let mine = b.open_tab(
-            "https://doc.rust-lang.org/book/",
-            "The Rust Programming Language",
-        );
-        b.close(mine)?;
-        let theirs = b.open_agent_tab(agent, "https://github.com/tandem/pulls", "Pull requests");
-        b.close(theirs)?;
-        b.mark_closed_by_agent(theirs);
-        let last = b.open_tab("https://news.ycombinator.com/", "Hacker News");
-        b.close(last)?;
-        Ok(())
-    }
-
     fn demo_browser() -> anyhow::Result<Browser> {
         let mut b = Browser::new("Personal");
         let personal = b.active_space().id();

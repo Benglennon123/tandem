@@ -37,8 +37,9 @@ impl State {
                 self.sidebar_pointer(kind, x, y, clicks)
             }
             (Source::Downloads, ViewEvent::Pointer { kind, x, y, .. }) => {
-                self.shelf_pointer(kind, x, y)
+                self.downloads_pointer(kind, x, y)
             }
+            (Source::Downloads, ViewEvent::Scroll { dy, .. }) => self.downloads_scroll(dy),
             (Source::Closed, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.closed_pointer(kind, x, y)
             }

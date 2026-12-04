@@ -9,7 +9,6 @@ use std::cell::{Cell, RefCell};
 
 use tandem_core::trail::Step;
 
-use super::pill::STEPS_TOP;
 use super::*;
 use crate::model::layout::Dock;
 use crate::model::trail::{Line, LineKind, TrailView, rows_that_fit};
@@ -96,11 +95,12 @@ impl State {
 
         let live = self.appearance.tone(GroupState::of([&agent.control])) == Tone::Live;
         let lines = agent.trail.lines(&agent.name, live);
-        let room = (panel.height - STEPS_TOP - PAD).max(0.0);
+        let steps_top = self.steps_top();
+        let room = (panel.height - steps_top - PAD).max(0.0);
         let fits = rows_that_fit(room);
         trail.extent.set((lines.len(), fits));
         let range = view.range(lines.len(), fits);
-        let frame = Rect::new(panel.x, panel.y + STEPS_TOP, panel.width, room);
+        let frame = Rect::new(panel.x, panel.y + steps_top, panel.width, room);
         trail.host.setFrame(ns_rect(frame));
         self.place_rows(&lines[range], frame.width, live);
         trail.host.setHidden(false);

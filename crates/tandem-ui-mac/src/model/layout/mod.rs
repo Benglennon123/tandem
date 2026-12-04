@@ -279,6 +279,25 @@ pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
         .collect()
 }
 
+/// Frame of the name of the space you are in, in the sidebar's bottom bar. It
+/// ends just before the space dots, `text` points wide, and is cut to the room
+/// left after the agents button.
+#[must_use]
+pub fn space_name_frame(width: f64, height: f64, count: usize, text: f64) -> Rect {
+    let end = space_dots(width, height, count)
+        .first()
+        .map_or_else(|| new_space_button(width, height).x, |d| d.x)
+        - space::S4;
+    let start = agents_button(height).max_x() + space::S4;
+    let w = text.min(end - start).max(0.0);
+    Rect::new(
+        end - w,
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
+        w,
+        BAR_TAG_HEIGHT,
+    )
+}
+
 /// Frame of the "New space" button at the right end of the sidebar's bottom bar.
 #[must_use]
 pub fn new_space_button(width: f64, height: f64) -> Rect {
@@ -302,13 +321,27 @@ pub fn settings_button(height: f64) -> Rect {
     )
 }
 
-/// Frame of the Agents button, after Settings in the sidebar's bottom bar. It
+/// Frame of the Downloads button, after Settings in the sidebar's bottom bar.
+/// It opens the Downloads card above it. A dot-sized target, like the "+". It
+/// meets the gear's wider target, so the symbols sit as far apart as the
+/// downloads and agents symbols do, and the space dots keep their room.
+#[must_use]
+pub fn downloads_button(height: f64) -> Rect {
+    Rect::new(
+        settings_button(height).max_x(),
+        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
+        DOT_TARGET,
+        DOT_TARGET,
+    )
+}
+
+/// Frame of the Agents button, after Downloads in the sidebar's bottom bar. It
 /// opens the agents page, with every agent and the site rules. A dot-sized
 /// target, like the "+".
 #[must_use]
 pub fn agents_button(height: f64) -> Rect {
     Rect::new(
-        settings_button(height).max_x() + space::S4,
+        downloads_button(height).max_x() + space::S4,
         height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
         DOT_TARGET,
         DOT_TARGET,
@@ -430,8 +463,11 @@ mod tests {
             "the gear's centre mirrors the plus's"
         );
         assert!(gear.x >= 0.0);
+        let downloads = downloads_button(800.0);
+        assert!(gear.max_x() <= downloads.x, "downloads follow settings");
+        assert!((downloads.center().1 - dots[0].center().1).abs() < 1e-9);
         let agents = agents_button(800.0);
-        assert!(gear.max_x() < agents.x, "agents follow settings");
+        assert!(downloads.max_x() < agents.x, "agents follow downloads");
         assert!((agents.center().1 - dots[0].center().1).abs() < 1e-9);
         assert!(
             agents.max_x() + space::S8 <= tag.x,
@@ -509,5 +545,21 @@ mod tests {
         assert!(r.height > command_bar_frame(content, 0).height);
         let narrow = command_bar_frame(Rect::new(0.0, 0.0, 400.0, 600.0), 0);
         assert!(narrow.width <= 400.0);
+    }
+
+    #[test]
+    fn the_space_name_sits_before_the_dots_and_fits_the_bar() {
+        let (w, h) = (240.0, 800.0);
+        let dots = space_dots(w, h, 3);
+        // About "Personal", the first space's name, fits whole.
+        let name = space_name_frame(w, h, 3, 56.0);
+        assert!((name.max_x() + space::S4 - dots[0].x).abs() < 1e-9);
+        assert!((name.width - 56.0).abs() < 1e-9);
+        assert!(name.y >= h - BOTTOM_BAR_HEIGHT);
+        let long = space_name_frame(w, h, 3, 900.0);
+        assert!(
+            long.x >= agents_button(h).max_x(),
+            "a long name is cut short"
+        );
     }
 }

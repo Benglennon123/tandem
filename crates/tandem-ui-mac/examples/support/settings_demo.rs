@@ -33,3 +33,21 @@ pub(super) fn shortcuts(
     ui.show_pane(chrome.cover_host(), SettingsPane::Shortcuts);
     Ok(ui)
 }
+
+// Settings on the Updates pane, on an empty settings file of its own. Outside an app
+// bundle there are no licenses, so their button shows off.
+pub(super) fn updates(
+    mtm: MainThreadMarker,
+    chrome: &BrowserChrome,
+) -> anyhow::Result<tandem_ui_mac::mac::SettingsUi> {
+    use tandem_ui_mac::mac::SettingsUi;
+    use tandem_ui_mac::model::settings_page::SettingsPane;
+
+    let dir = std::env::temp_dir().join("tandem-updates-demo");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).context("could not make the demo profile")?;
+    let store = tandem_settings::SettingsStore::open(&dir);
+    let ui = SettingsUi::new(mtm, store, dir.clone(), dir, |_| {});
+    ui.show_pane(chrome.cover_host(), SettingsPane::Updates);
+    Ok(ui)
+}

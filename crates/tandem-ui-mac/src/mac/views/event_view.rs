@@ -33,7 +33,7 @@ pub(crate) enum Source {
     Trail,
     /// The replay card over the page.
     Replay,
-    /// The downloads shelf at the bottom of the sidebar.
+    /// The Downloads card, above the downloads button or under it.
     Downloads,
     /// The Closed panel over the sidebar's tab list.
     Closed,

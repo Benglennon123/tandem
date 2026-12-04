@@ -30,6 +30,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-settings`: the settings file. New settings sections go here.
 - `crates/tandem-history`: browsing history in SQLite, with frecency ranking.
 - `crates/tandem-site-rules`: the human's site rules for agents, in SQLite. The broker tells agents a site's rules and lets them add one. See `docs/adr/0051-site-rules-for-agents.md`.
+- `crates/tandem-tailors`: tailors, CSS and optional JavaScript the human keeps per site and tandem applies on every visit. The stored form, the store in the profile, review and approval, and the lint the review card shows. Plain data, no async, no engine. Which pages a tailor matches lives in `tandem_core::tailor`. See `docs/adr/0052-tailors-fit-a-site-to-you.md`.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
 - `crates/tandem-extensions`: Chrome extensions from the Web Store. Installs, updates, and the files Chromium and tandem's helper extension read at launch. Behind `TANDEM_EXTENSIONS=1`. See `docs/adr/0047-extensions-run-in-alloy-tabs.md`.
 - `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
@@ -52,13 +53,19 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - Only apps wire the CEF engine into the broker. Broker and MCP tests use a small recording engine of their own, in `tandem-broker/src/test_engine.rs` and `tandem-mcp/tests/support/`. It records calls and pretends to load nothing. Page behaviour is tested in the engine's pure modules and in a background run.
 - MCP tools hold no state. Put logic in the broker and call it.
 - New shared types go in `tandem-core` only if two or more crates need them.
-- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate. Then run `just hakari`. A new crate also gets `tandem-workspace-hack.workspace = true`, which `just hakari` adds.
+- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate. Then run `just hakari`. A new crate also gets `tandem-workspace-hack.workspace = true`, which `just hakari` adds. A new dependency must be under a license `about.toml` accepts, or `just ci` fails. Never widen the list yourself. See `docs/licenses.md`. Run `just audit` after adding or bumping one. It checks the RustSec advisories, and CI runs it weekly. Ignore an advisory in `deny.toml` only with its id and a reason.
 
-## File size and modules
+## Structure and modules
 
-- Split code by responsibility, not by convenience. One file owns one thing.
-- A file holds at most 500 lines of non-test code. `scripts/check/check-file-size.sh` enforces this in `just ci`. Aim for under 300.
-- When a file nears the limit, turn it into a directory module (`foo/mod.rs` plus one file per part) before adding more.
+There is no hard line limit. Code must stay easy to read and easy to change. Judge a file by what it does, not how long it is.
+
+- One file owns one thing. Split by responsibility, not by convenience. If you can't name what a file owns in one short phrase, split it.
+- A type or function has one reason to change. When a change touches unrelated parts of a file, those parts belong apart.
+- Depend on traits at boundaries, not concrete types. New behaviour should arrive as a new type or module, not as another branch in an old `match`.
+- Keep traits small. A caller should not have to implement or see methods it does not use.
+- Length is a smell, not a rule. Past about 400 lines of non-test code, stop and ask whether the file still owns one thing. A long file that does is fine. A short one that does three things is not.
+- To split, turn the file into a directory module (`foo/mod.rs` plus one file per part). Do it before you add the new part, not after.
+- Reviewers flag a file that has grown a second responsibility, whatever its length.
 - A new chrome feature gets its own module under `crates/tandem-ui-mac/src/mac/controller/`, with its views, its build function and its own `impl State` block. Don't grow `controller/mod.rs`.
 - A new CEF handler gets its own file under `crates/tandem-engine-cef/src/embed/`. Register it in `embed/client.rs` only.
 - Model logic stays in `crates/tandem-ui-mac/src/model/`, as plain data with unit tests, never in the AppKit layer.
@@ -123,7 +130,6 @@ Run `just ci`, or the same by hand:
 
 ```sh
 cargo fmt --all -- --check
-scripts/check/check-file-size.sh
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```

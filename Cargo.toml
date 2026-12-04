@@ -6,7 +6,7 @@ default-members = ["crates/*", "apps/*", "bench/runner"]
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.99"
 license = "Apache-2.0"
 repository = "https://github.com/Benglennon123/tandem"
 publish = false

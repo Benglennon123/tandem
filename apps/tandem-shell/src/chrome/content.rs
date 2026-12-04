@@ -438,6 +438,10 @@ impl ContentSource for CefContent {
         cancel_download(id.0);
     }
 
+    fn tab_renderer(&self, tab: TabId) -> Option<i32> {
+        self.pages.borrow().get(&tab)?.renderer()
+    }
+
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {
         crate::blocking::site_blocking(&tab.url, self.private.is_some())
     }

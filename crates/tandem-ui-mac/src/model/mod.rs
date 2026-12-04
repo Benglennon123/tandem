@@ -26,6 +26,7 @@ pub mod import_setup;
 pub mod input;
 pub mod keys;
 pub mod layout;
+pub mod licenses;
 pub mod link;
 pub mod page;
 pub mod pages;
@@ -81,5 +82,5 @@ pub use split::{
     SplitLayout, SplitPair, SplitPane,
 };
 pub use takeover::PageInput;
-pub use unload::{IdleTabs, UnloadPolicy};
+pub use unload::{IdleTabs, UnloadPolicy, shares};
 pub use windows::{WindowId, WindowKind, WindowList};

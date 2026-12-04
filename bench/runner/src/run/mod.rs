@@ -15,6 +15,7 @@ pub mod harness;
 pub mod judge;
 pub mod limit;
 pub mod plan;
+pub mod redact;
 pub mod release;
 pub mod replay;
 pub mod report;
@@ -172,7 +173,7 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
                     done = results.runs.len(), "usage limit hit, stopping the suite"
                 );
                 results.stopped = Some(reason);
-                write(&file, &results)?;
+                write_results(&file, &results)?;
                 break 'suite;
             }
             tracing::info!(
@@ -183,7 +184,7 @@ pub async fn run_suite(suite: Suite, state: Arc<AppState>) -> Result<Results, Ag
             );
             results.runs.push(run);
             results.summarise();
-            write(&file, &results)?;
+            write_results(&file, &results)?;
         }
     }
     server.abort();
@@ -387,7 +388,20 @@ struct Drive<'a> {
     recipes: Option<&'a Path>,
 }
 
+/// Writes a results file, with local paths taken out. See [`redact`].
+fn write_results(path: &Path, results: &Results) -> Result<(), AgentbenchError> {
+    write_with(path, results, redact::paths)
+}
+
 fn write(path: &Path, value: &impl serde::Serialize) -> Result<(), AgentbenchError> {
+    write_with(path, value, str::to_owned)
+}
+
+fn write_with(
+    path: &Path,
+    value: &impl serde::Serialize,
+    finish: fn(&str) -> String,
+) -> Result<(), AgentbenchError> {
     let io = |source| AgentbenchError::Io {
         path: path.to_owned(),
         source,
@@ -397,7 +411,7 @@ fn write(path: &Path, value: &impl serde::Serialize) -> Result<(), AgentbenchErr
     }
     let text = serde_json::to_string_pretty(value)
         .map_err(|e| AgentbenchError::Runner(format!("cannot encode {}: {e}", path.display())))?;
-    std::fs::write(path, text).map_err(|source| AgentbenchError::Io {
+    std::fs::write(path, finish(&text)).map_err(|source| AgentbenchError::Io {
         path: path.to_owned(),
         source,
     })

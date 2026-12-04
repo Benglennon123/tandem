@@ -2,13 +2,14 @@
 //!
 //! `cargo run -p tandem-access --example check`
 
-use std::cell::Cell;
-use std::rc::Rc;
-
-use objc2_foundation::{NSDate, NSRunLoop};
-use tandem_access::{Access, check};
-
+#[cfg(target_os = "macos")]
 fn main() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use objc2_foundation::{NSDate, NSRunLoop};
+    use tandem_access::{Access, check};
+
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .init();
@@ -28,4 +29,12 @@ fn main() {
         run_loop.runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.1));
     }
     tracing::info!(unanswered = left.get(), "done");
+}
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .init();
+    tracing::error!("the check example runs on macOS only");
 }

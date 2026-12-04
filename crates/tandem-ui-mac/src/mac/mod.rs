@@ -232,7 +232,7 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.web_panels())
     }
 
-    /// Shows a download's progress in the downloads shelf. `tab` is the tab that
+    /// Shows a download's progress in the Downloads list. `tab` is the tab that
     /// started it. A download an agent starts in its own tab is credited to it.
     pub fn download_changed(&self, tab: Option<TabId>, update: DownloadUpdate) {
         self.controller
@@ -308,6 +308,11 @@ impl BrowserChrome {
     /// Sets who controls an agent's tab, as the broker reports it.
     pub fn set_agent_control(&self, tab: TabId, control: Control) {
         self.controller.with_state(|s| s.set_control(tab, control));
+    }
+
+    /// Sets the line saying what the agent in `tab` is doing, as the agent said it.
+    pub fn set_agent_task(&self, tab: TabId, task: &str) {
+        self.controller.with_state(|s| s.set_agent_task(tab, task));
     }
 
     /// Adds a step an agent took to its tab's trail, as the broker reports it.
@@ -461,6 +466,19 @@ impl BrowserChrome {
                 s.forget_old_closed();
                 unloaded
             })
+            .unwrap_or(0)
+    }
+
+    /// Under memory pressure: unloads up to `count` hidden tabs whose pages hold
+    /// the most memory. `sizes` is each process's footprint in bytes, by process ID.
+    /// Returns how many unloaded. See [`crate::model::unload`].
+    pub fn unload_largest_tabs(
+        &self,
+        sizes: &std::collections::HashMap<i32, u64>,
+        count: usize,
+    ) -> usize {
+        self.controller
+            .with_state(|s| s.unload_largest_tabs(sizes, count))
             .unwrap_or(0)
     }
 

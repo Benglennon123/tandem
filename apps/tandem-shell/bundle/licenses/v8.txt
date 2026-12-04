@@ -1,0 +1,13 @@
+V8
+
+Agents' code runs in a V8 isolate. tandem links V8 through the v8 crate
+(rusty_v8, MIT), listed with the Rust crates.
+
+The crate builds in V8 itself and the libraries V8 uses: ICU, Abseil, Highway,
+simdutf, fast_float, dragonbox, FP16, rapidhash, re2, llvm-libc and V8's fork
+of fdlibm. Chromium ships the same projects, so their license texts are in
+Chromium's credits, under "V8 JavaScript Engine" and each library's name.
+
+It also builds in LLVM's libc++, libc++abi and libunwind, under the Apache
+License 2.0 with LLVM Exceptions. The exception waives the notice requirement
+for code compiled into a binary.

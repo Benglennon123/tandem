@@ -37,6 +37,7 @@ mod recent;
 mod replay;
 mod split;
 mod taken;
+mod task;
 
 use std::collections::HashMap;
 

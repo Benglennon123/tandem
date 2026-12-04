@@ -13,9 +13,11 @@ tandem-core.workspace = true
 tandem-access.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+flate2.workspace = true
 tandem-settings.workspace = true
 tandem-tailors.workspace = true
 tandem-history.workspace = true
+tandem-import.workspace = true
 tandem-site-rules.workspace = true
 tandem-favicons.workspace = true
 tandem-extensions.workspace = true
@@ -27,7 +29,6 @@ tandem-workspace-hack.workspace = true
 
 # AppKit bindings exist only on macOS. Other platforms build the model alone.
 [target.'cfg(target_os = "macos")'.dependencies]
-tandem-import.workspace = true
 # Live search suggestions, fetched on a worker thread.
 reqwest = { workspace = true, features = ["blocking"] }
 block2.workspace = true

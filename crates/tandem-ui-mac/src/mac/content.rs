@@ -76,6 +76,12 @@ pub trait ContentSource {
         self.tab_closed(tab);
     }
 
+    /// The process ID of the renderer that runs the tab's page, if it is loaded
+    /// and known. Memory pressure unloads the tabs whose renderers are largest.
+    fn tab_renderer(&self, _tab: TabId) -> Option<i32> {
+        None
+    }
+
     /// A command for the page itself: history, reload, zoom, print or DevTools.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}
@@ -119,7 +125,7 @@ pub trait ContentSource {
     /// The human pressed play or pause on the floating window.
     fn toggle_pip(&mut self, _tab: TabId) {}
 
-    /// The human cancelled a download from the downloads shelf. The app tells the engine.
+    /// The human cancelled a download from the Downloads list. The app tells the engine.
     fn cancel_download(&mut self, _id: DownloadId) {}
 
     /// Whether ads and trackers are blocked on the tab's site, for the tab menu and

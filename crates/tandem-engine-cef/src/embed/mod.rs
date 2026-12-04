@@ -37,6 +37,7 @@ mod live;
 mod load;
 mod media;
 mod pip;
+mod process_sites;
 mod request;
 
 use self::client::*;
@@ -301,6 +302,14 @@ impl EmbeddedBrowser {
             slot: self.slot.clone(),
             owner: self.owner.clone(),
         }
+    }
+
+    /// The process ID of the renderer that runs this page's main frame, once the
+    /// page has loaded. See [`crate::renderer_sites`].
+    #[must_use]
+    pub fn renderer(&self) -> Option<i32> {
+        let id = self.slot.live()?.id();
+        crate::renderer_sites::with(|frames| frames.page_process(id))
     }
 
     /// Runs `f` on the browser now if it has arrived, or as soon as it does.

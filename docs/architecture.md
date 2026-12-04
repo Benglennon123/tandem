@@ -173,8 +173,8 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 1. Every download goes to `~/Downloads` with no dialog, except an agent's. A download from a page an agent drives goes to the profile's agent downloads folder, `tandem_core::paths::agent_downloads_dir`. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
 2. Progress reaches the chrome as `PageEvent::Download`. The shell turns it into a `DownloadUpdate` for the chrome model in `tandem-ui-mac::model::downloads`.
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
-4. The shelf at the bottom of the sidebar lists the three newest downloads with progress, cancel, show in Finder and open.
-5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row gets the accent outline and a mono status line. Yours stay in ink.
+4. The downloads button in the sidebar's bottom bar, between settings and agents, opens a card above it with every download this session: progress, cancel, show in Finder and open (`model::downloads::list`, drawn by `mac/controller/downloads/`). With the tabs on top the same card hangs under the toolbar's downloads button. ⌥⌘L (`Command::ShowDownloads`) opens either.
+5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row's line is in mono, in the accent. Yours stay in ink.
 6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `tandem.readDownload` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
 
 ## Browser session
@@ -301,6 +301,7 @@ A tab's browser is made asynchronously. The tab gets its page view at once and t
 - `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
 - The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](performance.md#live-counts).
 - `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
+- Under memory pressure, the minute check does not wait. When macOS reports warning pressure, each window unloads its largest hidden tab, and under critical its three largest. A tab must have been off screen for a minute and hold at least 32 MB, its share of its renderer. The same tabs are safe as above, and turning unloading off turns this off too. `chrome::pressure` reads the level and each process's footprint. `IdleTabs::largest` picks the tabs. The engine knows each tab's renderer from `renderer_sites`. `TANDEM_MEMORY_PRESSURE=warn` or `critical` pretends, for a background run.
 
 ## Web panels
 
