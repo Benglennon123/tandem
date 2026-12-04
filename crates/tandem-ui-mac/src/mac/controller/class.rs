@@ -126,7 +126,7 @@ impl ChromeController {
         let ui = Timed::quiet("window views", || build_ui(mtm, &this));
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
-        let downloads = downloads::DownloadShelf::new(mtm, &this, &ui.sidebar_bg);
+        let downloads = downloads::DownloadsView::new(mtm, &this, &ui.sidebar, &ui.downloads_card);
         let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let panels =
             web_panels::Panels::new(mtm, &this, &ui.root, &ui.sidebar_host, &ui.sidebar_bg);

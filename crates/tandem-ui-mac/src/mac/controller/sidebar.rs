@@ -312,7 +312,6 @@ impl State {
             self.apply_strip_frames(chrome);
             return;
         }
-        self.shelf_to_sidebar();
         let ui = &self.ui;
         ui.strip.hide();
         ui.settings.setHidden(false);
@@ -334,10 +333,9 @@ impl State {
         ui.sidebar_bg.set_radius(chrome.sidebar_radius);
         ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
         ui.sidebar.setFrame(ns_rect(local));
-        // The downloads shelf takes its room from the bottom of the tab list.
-        let shelf = self.apply_shelf_frames(sb.width, sb.height);
-        // The web panel icons sit above the shelf, and take their room the same way.
-        let foot = sb.height - BOTTOM_BAR_HEIGHT - shelf;
+        self.apply_downloads_card(chrome);
+        // The web panel icons take their room from the bottom of the tab list.
+        let foot = sb.height - BOTTOM_BAR_HEIGHT;
         let panels = self.apply_panel_bar_frames(sb.width, foot);
         // The Closed row ends the tab list, above the panel icons.
         let closed = self.apply_closed_row_frames(sb.width, foot - panels);
@@ -380,6 +378,7 @@ impl State {
         ui.settings.set_fill(Fill::Tool {
             hovered: self.settings_in_page(),
         });
+        self.place_downloads_button(Some(layout::downloads_button(sb.height)));
         self.place_agents_button(layout::agents_button(sb.height));
         // The agents button stays lit while the agents page shows.
         ui.agents.set_fill(Fill::Tool {

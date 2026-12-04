@@ -216,25 +216,33 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 - The active tab is a plain `sheet` tab. The address bar sits between it and the page, so it does not run into the page.
 - Dragging a tab moves it along the row, and the drop line stands upright. Move a tab to another space from its menu.
 - Compact hides the strip above the window. Touching the top edge slides it down over the page with `layout` and `ease-out`, and moving down past it hides it again with `ease-in`. The traffic lights ride with it.
-- The downloads button shows only while there are downloads. It opens the shelf in a `paper` card under it, a sidebar wide, with the one shadow. A new download opens the card. The button stays lit on `wash` while the card is open.
+- The downloads button shows only while there are downloads. It opens the Downloads card under it, its right edge in line with the button's. The button stays lit on `wash` while the card is open.
 - While downloads run, the button's glyph becomes a `download-ring`: a `rule` track around a small down arrow, filling clockwise from the top with the bytes received across every running download. It is `ink-2` for yours, and the accent only when every running download is an agent's. It fills and never spins. With no known size it shows the track alone. Reduce Motion sets each new length at once.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `download-ring` | 18 pt, 2 pt stroke, round caps, 8 pt arrow | The progress ring on the downloads button |
+| `download-ring` | 18 pt, 2 pt stroke, round caps, 8 pt arrow | The progress ring on the downloads button and a running download's row |
+
+### Downloads
+
+- With the sidebar, downloads live in the bottom bar, between the gear and the agents button: a 20 pt `ink-2` `arrow.down.circle` on the `control` radius, `wash` on hover and while its card is open, tooltip "Downloads  ⌥⌘L". It always shows, so the bar never shifts. While downloads run, a `download-ring` takes the arrow's place and fills.
+- Pressing it, or ⌥⌘L, opens the Downloads card above it: a `sheet` card with the 14 pt radius and the one shadow, inset 8 pt from the sidebar's edges, so it never runs into the page. It grows to fit, up to 60 percent of the room above the button, then scrolls. Pressing again closes it. In compact mode ⌥⌘L peeks the sidebar with the card open. A private window's card is `private-paper`.
+- At the card's top, "Open folder" and "Clear" in `caption` `ink-2`, turning `ink` on hover. "Clear" shows only while a download is finished. Then a row per download this session, newest first. With none it says "No downloads yet" in the serif.
+- A row is `agent-row` high, as a closed tab's: the file's own Finder icon at 16 pt, as a favicon, then the name in `ink-2`, turning `ink` on hover, over a `small` line in `ink-3` with progress, size or outcome. The slot at its right holds a `download-ring` while it runs and how long ago it finished after ("now", "5m", "3h"). On hover the row takes the hover fill and its button takes the slot: cancel while running, show in Finder when done, remove when it failed. A click on a finished row opens the file.
+- An agent's download has its line in mono, in the accent, "claude · 4.2 of 10 MB", and its ring in the accent. Yours stay in ink.
 
 ### Download notices
 
-- The shelf can be out of sight, behind its button or with the sidebar hidden. So when one of your downloads starts, finishes or fails, the toast at the top of the page says so: "Downloading report.pdf", "Downloaded report.pdf", "Couldn't download report.pdf". A long name keeps its start and its extension.
-- An agent's download gets no notice. Its row on the shelf says it, in the agent's voice.
+- The card is closed most of the time, or the sidebar is hidden. So when one of your downloads starts, finishes or fails, the toast at the top of the page says so: "Downloading report.pdf", "Downloaded report.pdf", "Couldn't download report.pdf". A long name keeps its start and its extension.
+- An agent's download gets no notice. Its row in the card says it, in the agent's voice.
 
 ### Spaces
 
 - The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
-- The bottom bar holds only places to go: settings, agents and spaces. Tab actions stay with the tabs.
+- The bottom bar holds only places to go: settings, downloads, agents and spaces. Tab actions stay with the tabs.
 - The name of the space you are in sits just before the space dots, in `small` medium and `ink`, so the dots read as places. The space you are in is never a hint. A long name truncates to the room after the agents button, and in a private window "Private" gives way to it. Its secondary click opens the space's menu.
 - Closed tabs end the tab list, like a settled list: a "Closed" row in `body` medium `ink-2`, the count in `caption` `ink-3`, as a folder header's, and a `chevron.up` at its right, `wash` on hover, tooltip "Closed tabs  ⇧⌘Y". It shows only while a tab is closed. Pressing it unfolds the list upward from the row, on `paper`, under a `rule` hairline inset as the tab list's own. It slides up out of the row over `layout` (240 ms) with `ease-out`, and the tabs above give it room in the same motion. Folding slides it back down into the row with `ease-in`. With Reduce Motion it fades in and out over `fast` and nothing slides. It grows to fit, up to 60 percent of the tab list, then scrolls. The row is its header, lit with its chevron turned down until it folds again. At the list's top, a search field on the address bar's well, "Search closed tabs", narrows the list by title, site or space as you type. Opening it, by the row or ⇧⌘Y, puts the keys in the search. Up and Down move a highlight through the rows, and the highlight follows the pointer. While a search finds anything and nothing else is lit, the first match is. Return reopens the highlighted tab, or the first one when none is. Escape clears the search, then closes the panel. With nothing found it says "No closed tabs match". Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). The highlighted row takes the hover fill, its title turns `ink`, and its age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
-- The agents button follows the gear: a 20 pt `ink-2` `brain` symbol on the `control` radius, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
+- The agents button follows the downloads button: a 20 pt `ink-2` `brain` symbol on the `control` radius, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
 - While any agent, in any window, waits on you, a still 6 pt `needs-you` dot sits just past the brain's top right corner, and the tooltip says "An agent needs you  ⇧⌘A". It is a status dot, never a fill, and it never breathes. The glyph stays `ink-2`. It goes the moment nothing waits.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
 - Double-click the space name in the bottom bar, or choose "Rename space" in the command bar, to rename the space you are in.
@@ -455,7 +463,7 @@ Small pages beside the page, such as a chat, music or notes, opened from icons i
 - The panel is a `sheet` with the 14 pt radius. Docked, it sits beside the page sheet like a second sheet, with no shadow. Floating, it is a card over the page with the one shadow.
 - It sits across the page from the sidebar, so the selected tab still runs into its page. Its top, bottom and outer edge line up with the page sheet's. An agent's panel keeps the window's edge, and the web panel sits between it and the page.
 - The page fills the whole panel. The header stays away until the pointer reaches the panel's top edge, then fades in over the page's top and fades out once the pointer leaves it. It holds back, forward and reload, then the site in `ink` and the page title in `ink-2`, as Glance does, then the dock or float button and close. It is `sheet` with a `rule` hairline under it.
-- The icons sit above the downloads shelf at the sidebar's foot, ending with a "+". With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
+- The icons sit at the sidebar's foot, above the bottom bar and under the Closed row, ending with a "+". With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
 - Panels are yours, so they are paper and ink. No accent.
 - Fade the panel in over `fast`. Nothing moves. Reduce Motion skips the fade.
 

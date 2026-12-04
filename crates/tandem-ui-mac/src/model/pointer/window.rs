@@ -2,8 +2,8 @@
 //!
 //! The order matches the window's view tree, bottom first: the paper
 //! backdrop, the page sheet with its pages and their dialogs, an open web panel,
-//! the sidebar and its downloads
-//! shelf, the control pill and its trail card, the find bar, the Glance, the command bar, a page
+//! the sidebar, the Downloads
+//! card, the control pill and its trail card, the find bar, the Glance, the command bar, a page
 //! in HTML fullscreen, then a cover over the whole window. Views that only
 //! paint, like the link pill and the page's corner band, sit among them and
 //! take nothing.
@@ -26,7 +26,7 @@ pub enum ChromePart {
     Sheet,
     /// The sidebar, expanded or peeking.
     Sidebar,
-    /// The downloads shelf at the bottom of the sidebar.
+    /// The Downloads card, by the downloads button.
     Downloads,
     /// The control pill over an agent's tab.
     Pill,
@@ -92,7 +92,7 @@ pub struct PanelLayer {
 /// window coordinates. `None` is hidden.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Overlays {
-    /// The downloads shelf.
+    /// The Downloads card.
     pub downloads: Option<Rect>,
     /// The open web panel.
     pub panel: Option<PanelLayer>,
@@ -178,16 +178,11 @@ pub fn window_scene(scene: &WindowScene) -> PointerScene {
     }
     let sidebar = clip(c.sidebar, window);
     out.push(Layer::clicks(sidebar, chrome(ChromePart::Sidebar)).rounded(c.sidebar_radius));
-    if let Some(shelf) = overlays.downloads {
-        // In the sidebar the shelf stays inside it. Under the tab strip it
-        // hangs in its own card over the page.
-        let bound = if c.sidebar.width >= scene.width && c.sidebar.height < scene.height {
-            window
-        } else {
-            sidebar
-        };
+    if let Some(card) = overlays.downloads {
+        // A card of its own, over the sidebar's edge or the page. It hides
+        // with the sidebar.
         out.push(Layer::clicks(
-            clip(shelf, bound),
+            clip(card, window),
             chrome(ChromePart::Downloads),
         ));
     }
@@ -715,7 +710,7 @@ mod tests {
         assert_eq!(w.target_at(1.0, H - 1.0), part(ChromePart::CommandScrim));
     }
 
-    // Find bar, pill and the downloads shelf.
+    // Find bar, pill and the Downloads list.
 
     #[test]
     fn the_pill_and_find_bar_take_only_their_frames() {
@@ -791,24 +786,18 @@ mod tests {
     }
 
     #[test]
-    fn the_downloads_shelf_sits_inside_the_sidebar() {
+    fn the_downloads_card_takes_clicks_past_the_sidebar_edge() {
         let (mut w, tab) = tab_window(Mode::Expanded, SidebarSide::Left);
-        let shelf = Rect::new(8.0, H - 140.0, 224.0, 96.0);
-        w.overlays.downloads = Some(shelf);
+        let edge = w.chrome.content.x;
+        let card = Rect::new(8.0, H - 140.0, edge + 40.0, 96.0);
+        w.overlays.downloads = Some(card);
         assert_eq!(w.target_at(20.0, H - 100.0), part(ChromePart::Downloads));
+        assert_eq!(
+            w.target_at(edge + 20.0, H - 100.0),
+            part(ChromePart::Downloads)
+        );
         assert_eq!(w.target_at(20.0, H - 141.0), SIDEBAR);
-        assert_eq!(w.target_at(w.chrome.content.x + 1.0, H - 100.0), page(tab));
-    }
-
-    #[test]
-    fn a_hidden_sidebar_takes_its_shelf_with_it() {
-        let (mut w, tab) = tab_window(Mode::Compact, SidebarSide::Left);
-        // The shelf keeps its place in the sidebar, which waits off screen.
-        let s = w.chrome.sidebar;
-        w.overlays.downloads = Some(Rect::new(s.x + 8.0, H - 140.0, 224.0, 96.0));
-        for x in [0.0, 20.0, 100.0] {
-            assert_eq!(w.target_at(x, H - 100.0), page(tab));
-        }
+        assert_eq!(w.target_at(edge + 60.0, H - 100.0), page(tab));
     }
 
     // HTML fullscreen and covers.

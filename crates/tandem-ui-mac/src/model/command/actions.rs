@@ -85,6 +85,7 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::ShowHistory, "Show history", Needs::Nothing),
     (Command::ShowClosedTabs, "Closed tabs", Needs::Nothing),
+    (Command::ShowDownloads, "Downloads", Needs::Nothing),
     (
         Command::ClearBrowsingData,
         "Clear browsing data",
