@@ -183,7 +183,6 @@ pub fn layout_strip(page: &Space, essentials: &[TabId], width: f64, center: f64)
     let mut placed = Placer::new(top, tab).run(page, essentials);
     placed.agents_to_the_end(width);
     SpaceLayout {
-        header: Rect::default(),
         items: placed.items,
         height: TRAFFIC_LIGHT_ZONE,
         clear: None,
