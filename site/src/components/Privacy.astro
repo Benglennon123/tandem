@@ -1,0 +1,58 @@
+---
+// The privacy policy. Every claim is sourced: docs/telemetry.md, crates/tandem-telemetry,
+// crates/tandem-favicons, docs/releasing.md and this site's PostHog and /ingest code.
+// Change it when any of those change, and move the date.
+const updated = '4 December 2026';
+const issues = 'https://github.com/Benglennon123/tandem/issues';
+---
+<section id="privacy">
+  <div class="wrap">
+    <div class="policy">
+      <p class="eyebrow">Updated {updated}</p>
+      <h1>Privacy</h1>
+      <p class="intro">What tandem and this site send, where it goes, and how to turn it off.</p>
+
+      <h2>Your browsing stays on your Mac</h2>
+      <p>History, bookmarks, cookies, site data and settings live in your tandem profile on your Mac. We never receive them. Saved passwords stay in the macOS Passwords app. Agents connect to tandem over a local socket, not the network.</p>
+
+      <h2>Usage and crash reports</h2>
+      <p>tandem sends anonymous usage events and crash reports by default. The first step of the welcome says so and shows both switches, so you can turn them off before anything is sent.</p>
+      <ul>
+        <li>Settings, Privacy has two switches: usage, and crash reports. Each applies at once.</li>
+        <li>Setting <code>DO_NOT_TRACK=1</code> or <code>TANDEM_TELEMETRY=off</code> in the environment turns both off, whatever Settings say.</li>
+        <li>Events never include a URL, page title, search, typed text, file path, cookie, password or page content. They say things like which command ran, how long a launch took, or that a page failed to load, with its error code.</li>
+        <li>Each install has a random ID, not tied to you or your Mac. Turning both switches off forgets it. Turning them back on starts as a new install.</li>
+        <li>Crash reports keep the error type, a short message and function names. Web addresses, emails and file paths in the message are replaced before it is sent.</li>
+        <li>Every event is also written to <code>telemetry/sent.jsonl</code> in your profile, so you can read exactly what was sent. Settings, Privacy, Show what was sent opens it.</li>
+      </ul>
+      <p>The full list of events is in <a href="https://github.com/Benglennon123/tandem/blob/main/docs/telemetry.md">docs/telemetry.md</a>. A build from source, without our key, sends nothing.</p>
+
+      <h2>Where reports go</h2>
+      <p>Events go over HTTPS to PostHog, in its EU cloud. Each one asks PostHog to keep no person profile and to skip location lookup. Our PostHog project discards IP addresses, so they are not stored.</p>
+
+      <h2>Update checks</h2>
+      <p>Once a day, tandem asks this site for <code>/appcast.xml</code> to see whether a new version is out. You can turn this off in Settings, Updates. The site counts each check by app version, with a new random ID each time, never the install ID.</p>
+
+      <h2>Site icons</h2>
+      <p>For an Essential or imported bookmark you have not visited yet, tandem fetches its icon from that site directly, without cookies. No other service is involved. Ad and tracker blocking lists are built into the app, so blocking contacts no one.</p>
+
+      <h2>This website</h2>
+      <p>The site is hosted on Vercel. It counts page views with PostHog, sent through this site's own address at <code>/ingest</code>. PostHog keeps a random visitor ID in a cookie, creates no person profile, and works out a rough location from your IP address before discarding it. If your browser sends Do Not Track, nothing is recorded. Downloads are counted on the server, with the page you came from, any campaign tags in the link and your browser's user agent.</p>
+
+      <h2>Questions</h2>
+      <p>Open an issue on <a href={issues}>GitHub</a>. If anything here changes, this page will too, with a new date at the top.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .policy { max-width: 680px; }
+  h1 { margin: 0 0 16px; font: 400 clamp(36px, 5vw, 52px)/1.1 var(--serif); }
+  h2 { margin: 40px 0 8px; font: 500 18px/1.4 var(--sans); max-width: none; }
+  p, li { color: var(--ink-2); }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin: 0 0 8px; }
+  code { font: 15px var(--mono); color: var(--ink); }
+  .intro { margin-bottom: 8px; }
+</style>

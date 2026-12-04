@@ -400,6 +400,7 @@ A tab's video in a small window that floats over every app. See [media](media.md
 
 - The window is the video and nothing else: no title bar, no frame of its own beyond the system's rounded corners and shadow. It keeps the video's shape.
 - Its three buttons are `sheet` circles with `ink` symbols, so they read on any picture: close at the top left, back to tab at the top right, play or pause in the middle. They fade in over `fast` while the pointer is over the window and out when it leaves. Nothing moves.
+- Going back to its tab, the window flies onto the page's sheet over `layout` (240 ms) with `ease-out`, and the page takes the video back where it lands. Closing it fades it out over `fast` with `ease-in`. With Reduce Motion, going back fades too.
 - Picture in picture is yours, so it is paper and ink. No accent. An agent's tab never floats.
 - While a video the page asked to float is away, its page sheet says "Playing in picture in picture" in `body` and `ink-2`.
 - The window fades in over `fast`. Reduce Motion keeps the fade, as it moves nothing.
