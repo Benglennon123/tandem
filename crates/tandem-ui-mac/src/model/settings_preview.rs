@@ -36,29 +36,6 @@ pub fn tiles(count: usize, width: f64) -> Vec<Rect> {
         .collect()
 }
 
-/// The cells of an Essentials grid `columns` by `rows`, square, centred in a
-/// drawing `width` by `height`.
-#[must_use]
-pub fn grid_cells(columns: usize, rows: usize, width: f64, height: f64) -> Vec<Rect> {
-    let gap = (width * 0.04).round().max(2.0);
-    let pad = (height * 0.14).round();
-    // A grid is a few cells, so the casts are exact.
-    #[allow(clippy::cast_precision_loss)]
-    let (cols, rws) = (columns.max(1) as f64, rows.max(1) as f64);
-    let across = (width - 2.0 * pad - (cols - 1.0) * gap) / cols;
-    let down = (height - 2.0 * pad - (rws - 1.0) * gap) / rws;
-    let cell = across.min(down).floor().max(0.0);
-    let x0 = ((width - cols * cell - (cols - 1.0) * gap) / 2.0).round();
-    let y0 = ((height - rws * cell - (rws - 1.0) * gap) / 2.0).round();
-    (0..columns * rows)
-        .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
-            let (c, r) = ((i % columns) as f64, (i / columns) as f64);
-            Rect::new(x0 + c * (cell + gap), y0 + r * (cell + gap), cell, cell)
-        })
-        .collect()
-}
-
 /// The parts of a small browser window drawn `width` by `height`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MiniWindow {
@@ -205,20 +182,6 @@ mod tests {
         assert!(five[0].width < three[0].width);
         for pair in five.windows(2) {
             assert!((pair[1].x - pair[0].max_x() - GAP).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn grid_cells_are_square_and_fit() {
-        let (w, h) = (154.0, 96.0);
-        let window = Rect::new(0.0, 0.0, w, h);
-        for (cols, rows) in [(4, 2), (3, 3)] {
-            let cells = grid_cells(cols, rows, w, h);
-            assert_eq!(cells.len(), cols * rows);
-            for c in &cells {
-                assert!(inside(*c, window), "{cols}x{rows} {c:?}");
-                assert!((c.width - c.height).abs() < 1e-9);
-            }
         }
     }
 

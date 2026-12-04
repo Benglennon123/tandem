@@ -178,7 +178,9 @@ Tab handling is yours, so it stays in ink.
 | `hold` | 0.5 s | How long a dragged tab rests on a row before the hold takes |
 | `drop-line` | 2 pt, `ink`, radius 1 | Where a dragged tab will land |
 | `clear-width` | 44 pt | The "Clear" button at the right end of the tabs hairline |
-| `essential-icon` | 20 pt | The favicon in an Essentials tile |
+| `essential-icon` | 20 pt | The favicon in an Essentials tile, smaller in a small tile so it keeps 5 pt around it |
+| `essential-tile` | 40 pt high, at least 48 pt wide, 6 pt apart | An Essentials tile in the sidebar |
+| `tile-radius` | 22.5 percent of the shorter side, continuous curve | An Essentials tile's corner, a squircle at any size |
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
 | `icon-plate` | `ink`, radius 5 on the 20 pt icon, icon at 70 percent | Behind a site icon that reads on neither appearance's tile any other way |
 | `folder-indent` | 16 pt | How far tabs in a folder sit in from loose tabs |
@@ -249,10 +251,9 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ### Essentials
 
-- Essentials are a grid of square favicon tiles under the address bar, the same in every space. The grid is 4 by 2 or 3 by 3, picked in settings, and nothing else. Tiles are 8 pt apart, with the 10 pt row radius, and stretch to fill the sidebar's width.
-- The grid shows only the rows that hold a tile, so two tiles take one row. A slot with no tile in those rows is a `rule` hairline with no fill. It holds one full shape and no more: 8 tiles in 4 by 2, 9 in 3 by 3. A tab dropped after a full row starts the next. An empty grid takes no room but a thin band under the address bar, where a dropped tab starts it.
-- Switching to a smaller shape sends the tiles that no longer fit to the top of the space's pinned tabs. None is lost.
-- With tabs on top, the tiles sit in one row in the strip, with no empty slots. The shape still sets how many there can be.
+- Essentials are a grid of favicon tiles under the address bar, the same in every space. Tiles are slim, `essential-tile` high, and squircles with the `tile-radius` corner. Rows span the sidebar's width edge to edge, with nothing left over, so the grid sits in the column's flow like the rows under it.
+- The grid takes the fewest rows that keep tiles at least 48 pt wide, then spreads the tiles evenly over them: 5 tiles are 3 and 2, not 4 and 1. A row holds at least 3 slots, so one tile still reads as a grid. A slot with no tile is a `rule` hairline with no fill, in the same squircle. It holds 16 and no more. An empty grid takes no room but a thin band under the address bar, where a dropped tab starts it.
+- With tabs on top, the tiles sit in one row in the strip, with no empty slots, up to the same 16.
 - The grid holds still while spaces slide. Only the pages under it move.
 - A tile at rest sits on `tile-rest`. Hover fills it with `wash` and shows the page title as a tooltip. The active tile gets `wash` and a 1 pt `ink` outline. Tiles are yours, so never the accent.
 - A tile that left its pinned page shows the return arrow in `ink-3` in its top right corner.
@@ -540,7 +541,6 @@ tandem ships with one look that works. You can change it to suit you, and change
 | Agent accent | Ink blue, Graphite, Moss, Clay, Plum | Ink blue |
 | Density | Comfortable, Compact | Comfortable |
 | Sidebar side | Left, Right, Top | Left |
-| Essentials | 4 by 2, 3 by 3 | 4 by 2 |
 | Paper grain | On, Off | Off |
 | Agent activity | Show everything, Only when it needs me | Show everything |
 

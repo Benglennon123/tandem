@@ -106,12 +106,7 @@ mod tests {
         let mut b = Browser::default();
         let a = b.open_tab("https://a.test/", "");
         let c = b.open_tab("https://c.test/", "");
-        let l = layout_space(
-            b.active_space(),
-            b.essentials(),
-            b.essentials_shape(),
-            240.0,
-        );
+        let l = layout_space(b.active_space(), b.essentials(), 240.0);
         let row = l.rect_of(SidebarItem::Tab(c)).unwrap();
         let (x, mid) = row.center();
         assert_eq!(

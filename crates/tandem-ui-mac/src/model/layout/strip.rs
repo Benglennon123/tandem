@@ -282,6 +282,7 @@ impl Placer {
         }
         self.grid = Some(EssentialsGrid {
             columns: essentials.len(),
+            gap: ESSENTIAL_GAP,
             area: Rect::new(self.x, self.top, end - self.x, side),
             slots: tiles.clone(),
             tiles,

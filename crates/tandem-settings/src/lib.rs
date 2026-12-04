@@ -34,8 +34,7 @@ use serde::{Deserialize, Serialize};
 
 pub use agents::AgentSettings;
 pub use appearance::{
-    AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, EssentialsShape, SidebarSide,
-    Theme, index_of,
+    AgentAccent, AgentActivity, AppearanceSettings, Choice, Density, SidebarSide, Theme, index_of,
 };
 pub use archive::AutoArchive;
 pub use blocking::BlockingSettings;
