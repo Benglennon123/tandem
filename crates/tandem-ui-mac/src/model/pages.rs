@@ -34,6 +34,8 @@ pub struct PageViews<V> {
     quick: HashMap<TabId, V>,
     /// Web panel pages. See [`crate::model::web_panel`].
     panels: HashMap<TabId, V>,
+    /// The page loading ahead from the command bar. See [`crate::model::ahead`].
+    ahead: Option<(TabId, V)>,
 }
 
 impl<V> Default for PageViews<V> {
@@ -43,6 +45,7 @@ impl<V> Default for PageViews<V> {
             glance: None,
             quick: HashMap::new(),
             panels: HashMap::new(),
+            ahead: None,
         }
     }
 }
@@ -51,7 +54,11 @@ impl<V> PageViews<V> {
     /// Page views held, the Glance's and quick windows' included.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.views.len() + usize::from(self.glance.is_some()) + self.quick.len() + self.panels.len()
+        self.views.len()
+            + usize::from(self.glance.is_some())
+            + self.quick.len()
+            + self.panels.len()
+            + usize::from(self.ahead.is_some())
     }
 
     /// True when the window holds no page view at all.
@@ -157,6 +164,38 @@ impl<V> PageViews<V> {
         view
     }
 
+    /// Holds the page loading ahead, in place of any other.
+    pub fn hold_ahead(&mut self, tab: TabId, view: V) {
+        let before = self.len();
+        self.ahead = Some((tab, view));
+        self.counted(before);
+    }
+
+    /// Lets go of the page loading ahead in `tab`.
+    pub fn release_ahead(&mut self, tab: TabId) -> Option<V> {
+        if self.ahead.as_ref().is_none_or(|(t, _)| *t != tab) {
+            return None;
+        }
+        let before = self.len();
+        let view = self.ahead.take().map(|(_, v)| v);
+        self.counted(before);
+        view
+    }
+
+    /// The page loading ahead in `tab` became a tab. Its view moves over.
+    pub fn promote_ahead(&mut self, tab: TabId) -> bool {
+        match self.ahead.take() {
+            Some((t, view)) if t == tab => {
+                self.views.insert(tab, view);
+                true
+            }
+            other => {
+                self.ahead = other;
+                false
+            }
+        }
+    }
+
     /// The web panel page for `tab`, made with `make` the first time.
     pub fn panel_view(&mut self, tab: TabId, make: impl FnOnce() -> V) -> V
     where
@@ -201,6 +240,7 @@ impl<V> PageViews<V> {
         all.extend(self.glance.take());
         all.extend(self.quick.drain());
         all.extend(self.panels.drain());
+        all.extend(self.ahead.take());
         self.counted(before);
         all
     }
@@ -213,7 +253,8 @@ impl<V> PageViews<V> {
         let held = views
             .chain(self.glance())
             .chain(self.quick.keys().copied())
-            .chain(self.panels.keys().copied());
+            .chain(self.panels.keys().copied())
+            .chain(self.ahead.as_ref().map(|(t, _)| *t));
         held.filter(|t| browser.tab(*t).is_none() && !outside.contains(t))
             .collect()
     }
@@ -537,6 +578,35 @@ mod tests {
         w.quick.close(b);
         assert_eq!(w.pages.check(&w.browser, &[]), vec![b]);
         w.pages.release_quick(b);
+        assert_eq!(w.alive(), 1);
+    }
+
+    #[test]
+    fn a_page_loaded_ahead_counts_and_either_drops_or_becomes_a_tab() {
+        let mut w = Window::new();
+        w.open(1);
+        let hold = |w: &mut Window| {
+            let tab = crate::model::Tab::new("https://ahead.test/", "");
+            let view = Rc::new(tab.id);
+            w.made.push(Rc::downgrade(&view));
+            w.pages.hold_ahead(tab.id, view);
+            tab
+        };
+        let dropped = hold(&mut w);
+        assert_eq!(w.pages.len(), 2);
+        assert_eq!(w.pages.check(&w.browser, &[dropped.id]), vec![]);
+        assert!(w.pages.release_ahead(TabId::new()).is_none());
+        assert!(w.pages.release_ahead(dropped.id).is_some());
+        assert_eq!(w.alive(), 1);
+        // Return moves the same view into a new tab.
+        let kept = hold(&mut w);
+        assert!(!w.pages.promote_ahead(TabId::new()));
+        assert!(w.pages.promote_ahead(kept.id));
+        w.browser.attach(kept.clone());
+        assert_eq!(w.pages.len(), 2);
+        assert_eq!(w.alive(), 2);
+        w.assert_clean();
+        w.pages.close(&mut w.browser, kept.id).expect("close");
         assert_eq!(w.alive(), 1);
     }
 

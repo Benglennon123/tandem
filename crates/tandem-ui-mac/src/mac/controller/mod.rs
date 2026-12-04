@@ -56,6 +56,7 @@
 pub(crate) mod agent_center;
 mod agent_rows;
 mod agents_button;
+mod ahead;
 mod appearance;
 mod archive;
 mod audio;
@@ -101,6 +102,7 @@ mod takeover;
 mod toast;
 mod toolbar;
 mod trail;
+mod type_probe;
 mod ui;
 mod unload;
 mod updates;
@@ -120,6 +122,7 @@ use self::sidebar::*;
 use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
+pub(crate) use self::type_probe::schedule_from_env as schedule_type_probe;
 use self::ui::*;
 
 use std::cell::RefCell;
@@ -192,6 +195,8 @@ pub(crate) struct State {
     glance: glance::GlanceCard,
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
+    /// The command bar's top match, warmed and loaded ahead.
+    ahead: ahead::AheadRunner,
     downloads: downloads::DownloadsView,
     /// The Closed panel the bin opens over the tab list.
     closed: closed::ClosedPanelViews,

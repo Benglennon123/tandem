@@ -93,6 +93,21 @@ Every load in every tab, the human's and the agents', logs one `what=page load` 
 
 The clock starts when Chromium reports the tab loading, before any request goes out. A redirect keeps the first clock. The pure logic is `load_timing`, tested without CEF.
 
+### Pages from the command bar
+
+Every page Return opens from the command bar logs one `what=command open` line at debug, under `tandem::perf`:
+
+- `commit_us`: from Return to the page committing. 0 when a page loaded ahead had committed already.
+- `loaded_us`: from Return to the page loading.
+- `ahead`: the page was loaded ahead. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
+
+`scripts/dev/ahead-test.sh` times these on live sites with each `TANDEM_LOAD_AHEAD` mode, in background runs, with nobody at the Mac. It types into the bar through the typing probe, `TANDEM_TYPE_SCRIPT`, which drives the bar's model and simulates no key. Build first with `just bundle-shell --release`. Each run shows its window in front, without focus, for about a minute.
+
+```sh
+scripts/dev/ahead-test.sh                                            # 8 sites, 2 rounds, every mode
+scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on"   # wasted loads
+```
+
 ### Agent calls
 
 Each DevTools call an agent's page makes logs `devtools call answered` at debug under `tandem_engine_cef::embed::devtools`, with `method` and `elapsed_us` from sending the call to its reply. To see where an agent's time goes:
@@ -424,6 +439,22 @@ Keep in mind:
 ## Findings
 
 Audit of November 2026.
+
+### Loading ahead
+
+Measured December 2026 with `scripts/dev/ahead-test.sh` on a release bundle, CEF 156, home broadband. Each site was visited twice first, so it was in history and the HTTP cache. 8 live sites, 3 rounds, modes alternating, 24 opens per mode. The bar's top match was the completed host, typed at 130 ms a key with 400 ms before Return.
+
+| Mode | Commit, median | Commit, p90 | Loaded, median | Peak memory, median |
+| --- | --- | --- | --- | --- |
+| Off | 184 ms | 633 ms | 311 ms | 1037 MB |
+| `lookup`: host looked up | 143 ms | 483 ms | 287 ms | 1054 MB |
+| `warm`: looked up and connected | 73 ms | 556 ms | 220 ms | 1052 MB |
+| `1`: loaded ahead | 0 ms | 0 ms | 0 ms | 1095 MB |
+
+- All 24 opens used the page loaded ahead. In all but one it had committed and loaded before Return. Its load started once the top match held still for 250 ms, often while the last letters were still typed.
+- Warming alone takes most of the network setup out: the `HEAD` with cookies does leave a socket the navigation reuses.
+- The realistic session, `scripts/dev/ahead-session.txt`, mixes sites, searches, a pause on a match before typing on and two changes of mind, 2 runs. 22 pages loaded ahead and 16 were opened, so 6 were wasted, each from a pause or a dismissal. 16 of 18 site opens were served ahead. Memory sampled each second averaged 356 MB with it off and 436 MB on, renderers 82 MB and 95 MB. Peaks were too noisy to compare: two runs with it off read 738 and 1010 MB.
+- At rest it costs nothing. `just mem-quick` with `TANDEM_LOAD_AHEAD=1` read 1152 MB for 6 tabs against 1219 to 1285 MB for the baseline, within its noise, since nothing is typed.
 
 ### Launch findings
 
