@@ -702,10 +702,18 @@ What it shows:
 Ideas to try, in order of what they might save:
 
 1. Unload by size. Done for memory pressure, see [idle tabs](#idle-tabs). A budget for tandem's own total, with no pressure, is not done.
-2. Find the 1.7 GB renderer. Run a build with sites for a day and read `just mem-history`. If one site's renderer grows through a session, it is a leak in that page or in tandem's injected scripts, such as tailors or the helper scripts, and worth a DevTools heap snapshot.
-3. Block more third-party frames. A frame-only renderer costs 15 to 80 MB. Check which frames get through built-in blocking on the live pages, such as Google ad and consent frames, and whether a list or a cosmetic rule stops them.
-4. Pause hidden video. The video page held 150 to 190 MB in a hidden tab. Media in a hidden tab with no sound could pause after a while, then the tab unload, as Chrome's Memory Saver does.
-5. Look at peaks on load. The web app and photo pages peak at 3 to 13 times what they keep. Opening many tabs at once stacks those peaks. Spacing the loads of restored tabs keeps the peak lower.
+2. Find the 1.7 GB renderer. Run a build with sites for a day and read `just mem-history`. If one site's renderer grows through a session, it is a leak in that page or in tandem's injected scripts, such as tailors or the helper scripts, and worth a DevTools heap snapshot. Waits on a day of real use.
+3. Block more third-party frames. Checked, nothing to block. See below.
+4. Pause hidden video. Checked, nothing to pause. See below.
+5. Space out loads. Checked, already done for restore. See below.
+
+Checked on December 4 2026 with the ten live pages in a background launch on a fresh profile, built-in blocking on, read over DevTools 45 s after the last tab:
+
+- Three cross-site frames ran in renderers of their own, and none was an ad. Two were reCAPTCHA (`google.com/recaptcha`), on `theverge.com` and on Reddit's bot check. The third was YouTube's passive sign-in check on `accounts.google.com`. Both reCAPTCHA frames share the one `google.com` frame renderer, the 34 MB one above. Blocking them would break forms and sign-in, so they stay. Built-in blocking already stops the ad frames.
+- The YouTube tab's video was paused at 0 s while hidden, as Chromium does not autoplay a hidden tab. Its renderer's 150 to 190 MB is the page itself: 93 MB of JavaScript heap with no video playing. A hidden tab that plays sound never unloads by design, and the page holds its heap whether the video plays or not. So pausing hidden video would free little. Not checked: a muted video left playing in a hidden tab. What frees a big page is unloading it, which [idea 1](#idle-tabs) does sooner under pressure.
+- JavaScript heap by page: YouTube 93 MB, The Verge 33 MB with 5400 nodes, GitHub 19 MB, Reddit 18 MB, Stack Overflow 14 MB, BBC 8 MB, Wikipedia 6 MB, the rest under 5 MB. Renderers hold 2 to 4 times their heap, in DOM, layout, images and code.
+- On launch only the active tab loads, and other tabs load when first shown, so restored tabs never stack their peaks. Only URLs given at launch open at once, which people rarely do. Not worth pacing.
+- Three sites ran service workers: Reddit, YouTube and The Verge, whose worker is named `ad-block-service-worker.js`. They run in the site's own renderer.
 
 ### Idle tabs
 
