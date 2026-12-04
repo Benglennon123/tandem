@@ -111,19 +111,18 @@ What changes with the codec build (`docs/cef-codecs.md`):
 
 ### Widevine
 
-How we handle it for now: as Zen does. Still to settle before going live, in [releasing](releasing.md).
+Open. To work through before going live, in [releasing](releasing.md).
 
 tandem does not ship the Widevine CDM. Chromium's component updater downloads it from Google at run time, so tandem does not distribute it, and there is nothing to put in the bundle or NOTICE. But using it is the question. The `LICENSE` file that comes with the downloaded CDM says: "You may not use, modify, sell, or otherwise distribute the Software without a separate license agreement with Google. The Software is not open source software." It points to [widevine.com](https://www.widevine.com/) for a license.
 
 So a public tandem that fetches and runs the CDM, with no agreement, is using it against those terms. Brave, Vivaldi, Opera and Microsoft Edge hold Widevine agreements. The same agreement also brings the VMP certificate that Spotify and Netflix need ([media](media.md)).
 
-For now tandem does as Zen does. Zen is a Firefox fork with no VMP signature of its own, and fetches the CDM through Firefox's setup. Its DRM half works, with the same Spotify failures as tandem. So for now:
+Today tandem does what Zen does. Zen is a Firefox fork with no VMP signature of its own, and fetches the CDM through Firefox's setup. Its DRM half works, with the same Spotify failures as tandem. So today:
 
-- Release builds keep Chromium's CDM download on, as today.
+- Builds keep Chromium's CDM download on.
 - DRM plays where the license server accepts an unverified browser, and fails where it does not.
-- We accept the risk that the CDM's terms are not met, and say so here.
 
-Still to figure out before going live: whether to keep this, apply to Google for a Widevine agreement, which also brings VMP, or make the download opt in, so the CDM is fetched only when the human agrees the first time a site asks. If Google ever raises it, turn the download off in release builds.
+This is where things stand, not a decision to accept the risk. Still to work through before going live: whether to keep this, apply to Google for a Widevine agreement, which also brings VMP, or make the download opt in, so the CDM is fetched only when the human agrees the first time a site asks. If Google ever raises it, turn the download off in release builds.
 
 ### EasyList and EasyPrivacy
 
