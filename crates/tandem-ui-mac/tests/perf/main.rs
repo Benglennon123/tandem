@@ -10,6 +10,7 @@
 // Fixtures and helpers sit outside `#[test]` functions. A failure there is a test failure.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod actions;
 mod command;
 mod favicon;
 mod fixtures;

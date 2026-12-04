@@ -61,6 +61,29 @@ pub trait ContentSource {
     /// command bar does this for its top match. See [`crate::model::ahead`].
     fn warm(&mut self, _origin: &str, _connect: bool, _profile: Option<SessionId>) {}
 
+    /// Whether a page may load ahead now. Say no under memory pressure or in Low
+    /// Power Mode.
+    fn may_load_ahead(&self) -> bool {
+        true
+    }
+
+    /// The view for a page loading ahead, as [`ContentSource::view_for_tab`]
+    /// makes one. Until [`ContentSource::ahead_opened`], its page must hold back
+    /// dialogs, popups, downloads, logins, permissions and other apps, and
+    /// report the first with [`super::BrowserChrome::ahead_refused`].
+    fn view_ahead(
+        &mut self,
+        tab: &Tab,
+        profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
+        self.view_for_tab(tab, profile, mtm)
+    }
+
+    /// The human opened the page loading ahead in `tab`. It is a page like any
+    /// other now.
+    fn ahead_opened(&mut self, _tab: TabId) {}
+
     /// The human loaded a new URL in an existing tab from the command bar.
     fn navigate(&mut self, _tab: &Tab) {}
 

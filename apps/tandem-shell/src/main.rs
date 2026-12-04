@@ -57,6 +57,8 @@ mod prompts;
 mod protected_media;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod replay;
+#[cfg(any(test, all(feature = "cef", target_os = "macos")))]
+mod responsiveness;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -193,6 +195,9 @@ fn run() -> anyhow::Result<()> {
         // Each further URL opens and shows, as a link from another app does, so
         // every one of them loads. The memory benchmark relies on this.
         chrome::open_launch_urls(more);
+        // From the message loop's first task, so its start is not counted as a hang.
+        tandem_engine_cef::embed::post_to_ui(responsiveness::start_watcher);
+        responsiveness::start_session_from_env();
     });
 
     agents::cleanup(&socket);

@@ -3102,6 +3102,7 @@ dependencies = [
  "serde_json",
  "tandem-core",
  "tandem-engine",
+ "tandem-responsiveness",
  "tandem-session",
  "tandem-workspace-hack",
  "thiserror 2.0.21",
@@ -3217,6 +3218,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "tandem-core",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3233,6 +3235,7 @@ dependencies = [
  "serde_json",
  "tandem-core",
  "tandem-memory",
+ "tandem-responsiveness",
  "tandem-workspace-hack",
  "tempfile",
  "tracing",
@@ -3272,6 +3275,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "tandem-responsiveness"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -3327,6 +3343,7 @@ dependencies = [
  "tandem-memory",
  "tandem-passkeys",
  "tandem-recipes",
+ "tandem-responsiveness",
  "tandem-session",
  "tandem-settings",
  "tandem-site-rules",
@@ -3408,6 +3425,7 @@ dependencies = [
  "tandem-favicons",
  "tandem-history",
  "tandem-import",
+ "tandem-responsiveness",
  "tandem-settings",
  "tandem-site-rules",
  "tandem-tailors",

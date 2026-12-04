@@ -90,7 +90,8 @@ wrap_client! {
                 || crate::prompts::on_process_message(frame, message)
                 || crate::passkeys::on_process_message(browser.as_deref(), frame, message)
                 || process_sites::on_process_message(browser.as_deref(), frame, message)
-                || place::on_process_message(frame, message, &self.events);
+                || place::on_process_message(frame, message, &self.events)
+                || crate::page_timing::on_process_message(message);
             i32::from(handled)
         }
     }

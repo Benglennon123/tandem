@@ -170,6 +170,7 @@ fn install_quit() {
             flush_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             "session and history saved for quit"
         );
+        crate::responsiveness::flush();
         if let Some(windows) = windows() {
             report::sample_on_quit(&windows);
             windows.close_all_for_quit();
@@ -200,7 +201,8 @@ const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 /// and under memory pressure unloads the largest hidden ones. See [`pressure`].
 /// Then checks the live counts. See [`live`]. Once tandem has been in the background
 /// for a while, it frees Chromium's caches. See [`relief`]. Now and then it also sends a
-/// resource sample. See [`report`].
+/// resource sample. See [`report`]. With it, it writes down how responsive tandem was,
+/// from the timer thread. See [`crate::responsiveness`].
 /// The timer thread only reads memory for the sample, and posts the rest to the
 /// main thread, which does the work.
 pub(crate) fn start_unloader() {
@@ -209,6 +211,9 @@ pub(crate) fn start_unloader() {
         .spawn(|| {
             for minute in 1.. {
                 std::thread::sleep(UNLOAD_CHECK);
+                if report::sample_due(minute) {
+                    crate::responsiveness::flush();
+                }
                 let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
                     .then(report::memory);
                 let squeeze = pressure::read();

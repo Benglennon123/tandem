@@ -56,7 +56,11 @@ impl State {
             CommandOutcome::SwitchTab(tab) => {
                 let _ = self.browser.activate(tab);
             }
-            CommandOutcome::OpenNewTab(url) => self.open_from_command(url),
+            CommandOutcome::OpenNewTab(url) => {
+                self.frames
+                    .begin(&self.ui.root, tandem_responsiveness::Action::NewTab);
+                self.open_from_command(url);
+            }
             CommandOutcome::Navigate { tab, url } => {
                 if self.browser.navigate(tab, url).is_ok()
                     && let Some(t) = self.browser.tab(tab)

@@ -81,6 +81,9 @@ wrap_request_handler! {
             let Some(scheme) = external_scheme(&url) else {
                 return 0;
             };
+            if crate::ahead::refuse(browser.identifier(), crate::ahead::Holdback::OtherApp) {
+                return 1;
+            }
             tracing::info!(%scheme, "page asked to open another app");
             crate::prompts::ask_open_app(browser, &url, &scheme, user_gesture != 0);
             // Chromium cannot load it. Cancel, so the page stays where it was.
@@ -92,13 +95,19 @@ wrap_request_handler! {
         fn resource_request_handler(
             &self,
             browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             request: Option<&mut Request>,
-            _is_navigation: ::std::os::raw::c_int,
+            is_navigation: ::std::os::raw::c_int,
             _is_download: ::std::os::raw::c_int,
             _request_initiator: Option<&CefString>,
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
+            // Never blocked: blocking spares documents.
+            if let Some(ahead) =
+                ahead_request::for_request(browser.as_deref(), frame.as_deref(), is_navigation != 0)
+            {
+                return Some(ahead);
+            }
             blocking::for_request(browser.as_deref(), request.as_deref(), self.private)
                 .or_else(|| license_watch::for_request(request, &self.events))
         }
@@ -134,6 +143,9 @@ wrap_request_handler! {
             let (Some(browser), Some(callback)) = (browser, callback) else {
                 return 0;
             };
+            if crate::ahead::refuse(browser.identifier(), crate::ahead::Holdback::Login) {
+                return 0;
+            }
             let host = host.map(CefString::to_string).unwrap_or_default();
             let realm = realm.map(CefString::to_string).unwrap_or_default();
             let asked = crate::prompts::ask_login(browser, &host, &realm, is_proxy != 0, callback);

@@ -162,6 +162,19 @@ mem-bench *ARGS:
 mem-quick *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
 
+# Sum up how responsive tandem was: the headline, input lag and chrome actions by percentile,
+# hangs and page INP by site. Read only. --since 168 for a week, --dir for a dev build's
+# profile/responsiveness, --json for the summary itself. See docs/performance.md.
+responsiveness *ARGS:
+    cargo run -q -p tandem-memstat --bin tandem-responsiveness -- {{ARGS}}
+
+# Measure responsiveness the same way every run: fixture and live pages scrolled over
+# DevTools, then a scripted session of chrome actions, in a background launch. Windows
+# show for about two minutes a run but never take focus. Build first with
+# `just bundle-shell --release`. --runs, --rounds, --no-live; --browser chrome is for the human.
+responsiveness-bench *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-respbench -- {{ARGS}}
+
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.

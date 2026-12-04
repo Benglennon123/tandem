@@ -47,13 +47,14 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. Behind `TANDEM_EXTENSIONS=1`. See [extensions](#extensions). |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
+| `tandem-responsiveness` | How responsive tandem feels: input lag, chrome actions to frame, main thread hangs and page interactions, recorded from any thread, kept a file per day in the profile and summed up. Plain data and one watcher thread. See [performance](performance.md#responsiveness). |
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |
 | `tandem-access` | The macOS permissions sites reach through tandem: notifications, passkeys, Bluetooth, camera, microphone, location and screen recording. Reads where each stands and asks for it, so the welcome can ask for all of them up front. |
 | `apps/tandem-shell` | The app. The visible browser, plus the broker and the MCP server on a background thread. Its `agent_tabs` backend opens agent tabs in the chrome. |
 | `apps/tandem-mcp-stdio` | Builds `tandem-mcp`, the command agents run. Pipes stdio to the socket, starts the app if needed, and writes agent configs with `setup`. |
-| `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers under the same load, tabs opened one by one to 60 then left idle for 45 minutes, on fresh profiles. `just mem-quick` compares tandem with variants of itself on local fixture pages. |
+| `apps/tandem-memstat` | `just mem` prints the memory a running tandem uses. `just mem-bench` compares tandem with other browsers under the same load, tabs opened one by one to 60 then left idle for 45 minutes, on fresh profiles. `just mem-quick` compares tandem with variants of itself on local fixture pages. `just responsiveness` sums up the responsiveness tandem kept, and `just responsiveness-bench` measures it the same way every run. |
 | `bench/runner` | The agent benchmark: fixture sites served on `127.0.0.1`, task files, checks, and the runner that drives Claude Code through each harness's MCP tools. Knows no engine. See [the methodology](../bench/docs/methodology.md). Not shipped. |
 
 ## Dependency rules
@@ -267,7 +268,7 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 - Inline completion: when the best match is a page whose host starts with the input, the rest of the host is filled in and selected. Return opens that host, or switches to the tab it came from. A delete key removes the completion. Only pages the human visited complete.
 - Actions: typing a command name, such as "pin tab" or "new private window", offers it with its shortcut. Choosing it runs the same `Command` as the menu item. Actions rank below a strong tab or page match, and lead over a search only when the input starts the name.
 - ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
-- Loading ahead, behind `TANDEM_LOAD_AHEAD=1`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
+- Loading ahead, behind `TANDEM_LOAD_AHEAD=1`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`, and what a hidden page may not do `tandem_engine_cef::ahead`. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
 

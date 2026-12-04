@@ -360,6 +360,43 @@ impl ContentSource for CefContent {
         crate::profiles::warm(origin, connect, private, profile);
     }
 
+    fn may_load_ahead(&self) -> bool {
+        let pressure = tandem_memory::pressure();
+        let low_power = objc2_foundation::NSProcessInfo::processInfo().isLowPowerModeEnabled();
+        if pressure != tandem_memory::Pressure::Normal || low_power {
+            tracing::debug!(?pressure, low_power, "no loading ahead now");
+            return false;
+        }
+        true
+    }
+
+    fn view_ahead(
+        &mut self,
+        tab: &Tab,
+        profile: Option<SessionId>,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSView> {
+        // Its first request must already say it loads ahead, so the page starts
+        // blank and loads its URL once it is held.
+        let blank = Tab {
+            url: String::new(),
+            ..tab.clone()
+        };
+        let view = self.view_for_tab(&blank, profile, mtm);
+        let (id, url) = (tab.id, url_of(tab).to_owned());
+        let refused: tandem_engine_cef::ahead::Refused = Arc::new(move |_| {
+            post_to_ui(move || {
+                super::with_tab(id, |chrome| chrome.ahead_refused(id));
+            });
+        });
+        self.with_page(id, move |page| page.load_ahead(&url, refused));
+        view
+    }
+
+    fn ahead_opened(&mut self, tab: TabId) {
+        self.with_page(tab, LiveBrowser::end_ahead);
+    }
+
     fn navigate(&mut self, tab: &Tab) {
         let url = url_of(tab).to_owned();
         self.with_page(tab.id, move |page| page.load(&url));
