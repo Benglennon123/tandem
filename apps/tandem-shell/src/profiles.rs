@@ -83,6 +83,25 @@ pub(crate) fn create(
     }
 }
 
+/// Warms `origin`'s connection in `profile`'s context, as the command bar asks.
+/// Never in a private window: nothing it looks up ahead may leave it.
+pub(crate) fn warm(
+    origin: &str,
+    connect: bool,
+    private: Option<&PrivateContext>,
+    profile: Option<SessionId>,
+) {
+    match target(private, profile) {
+        Target::Private(_) => {}
+        Target::Default => tandem_engine_cef::preconnect::warm(origin, connect, None),
+        Target::Named(session) => {
+            if let Some(context) = context_of(session) {
+                tandem_engine_cef::preconnect::warm(origin, connect, Some(&context));
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

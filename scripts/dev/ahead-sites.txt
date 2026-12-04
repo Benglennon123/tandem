@@ -1,0 +1,11 @@
+# Sites for scripts/dev/ahead-test.sh: what is typed, then the @host the seed
+# visits twice first. Each opens the site the bar completes. Pace in ms.
+gap=130 think=400 dwell=5000
+githu @github.com
+en.wiki @en.wikipedia.org
+news.yc @news.ycombinator.com
+developer.mo @developer.mozilla.org
+bbc.co @bbc.co.uk
+docs.r @docs.rs
+stackov @stackoverflow.com
+theguard @theguardian.com

@@ -154,6 +154,7 @@ impl ChromeController {
             find,
             glance,
             quick: quick::QuickWindows::new(&this),
+            ahead: ahead::AheadRunner::new(&this),
             downloads,
             closed,
             fullscreen: fullscreen::Fullscreen::new(&this),

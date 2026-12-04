@@ -1,0 +1,18 @@
+# A realistic typing session for scripts/dev/ahead-test.sh, to count wasted
+# loads: sites opened, searches, a pause on a match then typing on, and a change
+# of mind. `|` pauses mid-word, `!` dismisses with Escape.
+gap=130 think=400 dwell=3000 pause=700
+githu @github.com
+rust borrow checker
+en.wiki @en.wikipedia.org
+!news.y|c
+git|hub actions docs
+docs.r @docs.rs
+weather london
+stack|ov @stackoverflow.com
+bbc.co @bbc.co.uk
+!theg
+developer.mo @developer.mozilla.org
+the|guard @theguardian.com
+hacker news best
+news.yc @news.ycombinator.com

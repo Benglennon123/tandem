@@ -352,6 +352,14 @@ impl ContentSource for CefContent {
         });
     }
 
+    fn warm(&mut self, origin: &str, connect: bool, profile: Option<SessionId>) {
+        if self.kind.is_private() {
+            return;
+        }
+        let private = self.private.as_ref().map(|p| &p.context);
+        crate::profiles::warm(origin, connect, private, profile);
+    }
+
     fn navigate(&mut self, tab: &Tab) {
         let url = url_of(tab).to_owned();
         self.with_page(tab.id, move |page| page.load(&url));
