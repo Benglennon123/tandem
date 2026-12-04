@@ -84,6 +84,19 @@ impl LiveBrowser {
         }
     }
 
+    /// Loads `url` as a page loading ahead: it says so to the server, and the
+    /// first dialog, popup, download, login, permission or other app it asks for
+    /// is refused and told to `refused`. See [`crate::ahead`].
+    pub fn load_ahead(&self, url: &str, refused: crate::ahead::Refused) {
+        crate::ahead::hold(self.id(), refused);
+        self.load(url);
+    }
+
+    /// The human opened this page loading ahead. It is a page like any other now.
+    pub fn end_ahead(&self) {
+        crate::ahead::release(self.id());
+    }
+
     /// Asks sites for their phone layout, or the desktop one again. Applies from
     /// the next request, so reload or load after it. See [`crate::mobile_agent`].
     pub fn set_mobile_user_agent(&self, mobile: bool) {

@@ -273,6 +273,9 @@ pub struct Ahead {
     loading: Option<Loading>,
     /// Sites warmed lately, newest last.
     warmed: Vec<(String, Instant)>,
+    /// Pages refused while the bar was open: they asked for a dialog, popup or
+    /// the like. Not loaded ahead again until it closes.
+    refused: Vec<String>,
 }
 
 impl Ahead {
@@ -333,7 +336,9 @@ impl Ahead {
         }
         if target.load && !self.load_done && self.loading.is_none() && held >= LOAD_AFTER {
             self.load_done = true;
-            steps.push(Step::Load(target.url.clone()));
+            if !self.refused.contains(&target.url) {
+                steps.push(Step::Load(target.url.clone()));
+            }
         }
         steps
     }
@@ -379,9 +384,20 @@ impl Ahead {
         tab
     }
 
+    /// The page loading ahead in `tab` asked for something it may not have, such
+    /// as a dialog. Returns true if it was loading, and is now to be dropped.
+    pub fn refuse(&mut self, tab: TabId) -> bool {
+        let Some(l) = self.loading.take_if(|l| l.tab == tab) else {
+            return false;
+        };
+        self.refused.push(l.url);
+        true
+    }
+
     /// The bar closed. Returns the page loading ahead, to drop.
     pub fn close(&mut self) -> Option<TabId> {
         self.want = None;
+        self.refused.clear();
         self.loading.take().map(|l| l.tab)
     }
 
@@ -647,6 +663,31 @@ mod tests {
         ahead.aim(None, later);
         ahead.aim(Some(only_warm), later);
         assert_eq!(ahead.tick(later + WARM_AFTER).len(), 1);
+    }
+
+    #[test]
+    fn a_refused_page_is_not_loaded_again_until_the_bar_closes() {
+        let t0 = Instant::now();
+        let mut ahead = Ahead::default();
+        ahead.aim(Some(sure("https://a.test/")), t0);
+        ahead.tick(t0 + LOAD_AFTER);
+        let a = TabId::new();
+        ahead.started(a, "https://a.test/".into(), t0 + LOAD_AFTER);
+        assert!(!ahead.refuse(TabId::new()));
+        assert!(ahead.refuse(a));
+        assert_eq!(ahead.take("https://a.test/"), None);
+        // Typing away and back does not load it again.
+        let t1 = t0 + ms(400);
+        ahead.aim(Some(sure("https://a.test/")), t1);
+        let steps = ahead.tick(t1 + LOAD_AFTER);
+        assert!(!steps.iter().any(|s| matches!(s, Step::Load(_))));
+        assert_eq!(ahead.next_tick(t1 + LOAD_AFTER), None);
+        // A new bar may.
+        ahead.close();
+        let t2 = t1 + ms(800);
+        ahead.aim(Some(sure("https://a.test/")), t2);
+        let steps = ahead.tick(t2 + LOAD_AFTER);
+        assert!(steps.contains(&Step::Load("https://a.test/".into())));
     }
 
     #[test]

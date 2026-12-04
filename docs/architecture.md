@@ -267,7 +267,7 @@ The floating command bar opens with ⌘T, ⌘L and ⌘Y. `model::command::Comman
 - Inline completion: when the best match is a page whose host starts with the input, the rest of the host is filled in and selected. Return opens that host, or switches to the tab it came from. A delete key removes the completion. Only pages the human visited complete.
 - Actions: typing a command name, such as "pin tab" or "new private window", offers it with its shortcut. Choosing it runs the same `Command` as the menu item. Actions rank below a strong tab or page match, and lead over a search only when the input starts the name.
 - ⇧⌘C copies the active tab's URL and says "Link copied" for a moment.
-- Loading ahead, behind `TANDEM_LOAD_AHEAD=1`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
+- Loading ahead, behind `TANDEM_LOAD_AHEAD=1`: the top match's site is warmed through `ContentSource::warm`, and a page the human opens often loads in one hidden page that Return moves into the new tab. The policy is `model::ahead`, the clock and the hidden page `mac::controller::ahead`, the warming `tandem_engine_cef::preconnect`, and what a hidden page may not do `tandem_engine_cef::ahead`. See [ADR 0054](adr/0054-load-ahead-from-the-command-bar.md).
 
 `mac::latest` runs the two workers. Each keeps only the newest job, so a burst of keystrokes costs one read and one fetch.
 

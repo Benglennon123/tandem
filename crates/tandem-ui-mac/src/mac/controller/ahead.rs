@@ -159,13 +159,18 @@ impl State {
         self.ahead.schedule(next);
     }
 
-    /// Starts loading `url` in a hidden page, muted, in the active space's profile.
+    /// Starts loading `url` in a hidden page, muted, in the active space's profile,
+    /// unless memory or power is short.
     fn load_ahead(&mut self, url: String, now: Instant) {
+        if !self.content.may_load_ahead() {
+            tracing::debug!("not loading ahead: memory or power is short");
+            return;
+        }
         let profile = self.browser.active_space().profile();
         let mut tab = Tab::new(url.clone(), "");
         tab.nav.loading = true;
         let id = tab.id;
-        let view = self.content.view_for_tab(&tab, profile, self.mtm);
+        let view = self.content.view_ahead(&tab, profile, self.mtm);
         // Nothing of a page loaded ahead may be heard before it is opened.
         self.content.set_muted(id, true);
         self.tab_views.hold_ahead(id, view);
@@ -216,6 +221,7 @@ impl State {
         let mut model = page.tab;
         model.nav.loading = !page.loaded;
         self.browser.attach(model);
+        self.content.ahead_opened(tab);
         self.content.set_muted(tab, false);
         if page.committed {
             self.history_url_committed(tab);
@@ -223,6 +229,14 @@ impl State {
         }
         tracing::info!(%tab, committed = page.committed, loaded = page.loaded, "page loaded ahead opened");
         self.time_opened(tab, at, true, page.committed, page.loaded);
+    }
+
+    /// The page loading ahead in `tab` asked for a dialog, popup or the like. It
+    /// goes, and does not load ahead again while the bar stays open.
+    pub(crate) fn ahead_refused(&mut self, tab: TabId) {
+        if self.ahead.ahead.refuse(tab) {
+            self.drop_ahead(tab);
+        }
     }
 
     /// True when `tab` is the page loading ahead.

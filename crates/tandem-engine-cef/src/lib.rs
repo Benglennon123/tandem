@@ -28,6 +28,8 @@
 #![cfg_attr(feature = "cef", allow(unsafe_code))]
 
 pub mod agent;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub mod ahead;
 mod browser_slot;
 #[cfg(feature = "cef")]
 mod browsers;
