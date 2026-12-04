@@ -46,6 +46,8 @@ mod page_tools;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod passkeys;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod places;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod problems;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod profiles;

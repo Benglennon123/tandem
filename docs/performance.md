@@ -618,7 +618,7 @@ Each with `just mem-quick`, against a baseline in the same batch.
 - A crashed page, or one the hung page sheet ends, takes every tab of its site with it.
 - Tabs of a site share one main thread. A busy hidden tab, or an agent's tab on the same site, can delay input in the tab the human is using.
 
-Freeing more of hidden tabs needs them unloaded: their renderers hold their own DOM, script heap and layout. Since December 2026 human tabs unload after 10 minutes off screen, not 30. A renderer for a mail, video or chat tab holds 150 to 290 MB, so each unload frees about that. The cost is that an unload loses scroll position, form fields and back history, and the tab loads again when the human opens it.
+Freeing more of hidden tabs needs them unloaded: their renderers hold their own DOM, script heap and layout. Since December 2026 human tabs unload after 10 minutes off screen, not 30. A renderer for a mail, video or chat tab holds 150 to 290 MB, so each unload frees about that. The cost is that an unload loses form fields and back history, and the tab loads again when the human opens it. Since December 2026 it keeps the scroll position, see [idle tabs](#idle-tabs).
 
 #### Freeing caches in the background
 
@@ -720,6 +720,9 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 - Background tabs held a renderer forever. Human tabs now unload after 10 minutes off screen. See [architecture](architecture.md#idle-tabs).
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 - Under memory pressure, the largest hidden tabs unload without waiting. See [architecture](architecture.md#idle-tabs). Each unload logs `what=memory pressure` with the tab's `mb`. Measured on December 4 2026 with `just mem-quick --hold 200 --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn`, 2 runs: 727 MB (722 to 732) against 1011 MB (977 to 1044), -284 MB, -28%. The app and article tabs, the two largest, unloaded at the second and third minute checks, and renderers fell from 324 to 121 MB. Real pressure was not tried. The cost is the same as an idle unload, sooner: the tab loads again when the human opens it.
+- Since December 2026 an unloaded tab loads again at the scroll position it was left at. Checked on December 4 2026 in a background run: a Wikipedia article scrolled to 3000 px, hidden, unloaded under pretend pressure and loaded again came back at 3000 px of 6253. Reading the place is one process message as the tab hides, so switching tabs costs nothing more.
+
+Smoothness, checked the same day on a release bundle with the ten live pages: 40 tab switches in the chrome took 2.6 ms at the median and 10.7 ms at worst, with no `slow frame` line. A `gpuBenchmarking.smoothScrollBy` scroll of the front tab ran 319 frames at 8.3 ms, 120 Hz, with none dropped. Hidden tab heaps were 150 MB of 875 MB of renderers. `Memory.forciblyPurgeJavaScriptMemory` on every hidden tab freed 12 MB, so a per-tab purge is not worth it. What renderers hold is DOM, layout and images, which only an unload frees.
 
 ### Agent responsiveness
 

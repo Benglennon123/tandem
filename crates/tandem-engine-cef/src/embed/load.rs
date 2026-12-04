@@ -95,6 +95,7 @@ wrap_load_handler! {
                 crate::tailors::on_load_start(browser);
                 hang::committed(browser.identifier());
                 process_sites::forget(browser.identifier());
+                place::committed(browser.identifier(), frame);
                 clock(browser.identifier(), |c| c.committed(Instant::now()));
             }
             // A new document: the last one's sound stopped with it. Load start comes

@@ -58,6 +58,7 @@ mod notify;
 #[cfg(feature = "cef")]
 pub mod passkeys;
 pub mod pip;
+pub mod place;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;

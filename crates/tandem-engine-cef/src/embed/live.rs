@@ -228,6 +228,17 @@ impl LiveBrowser {
         }
     }
 
+    /// Asks the page where it is scrolled. The answer comes as [`PageEvent::Place`].
+    pub fn ask_place(&self) {
+        place::ask(&self.browser);
+    }
+
+    /// Scrolls the page back to `place` once it commits, if it commits that URL.
+    /// For a browser just made to load a tab again. See [`crate::place`].
+    pub fn return_to(&self, place: crate::place::Place) {
+        place::return_to(self.id(), place);
+    }
+
     /// Gives the page keyboard focus.
     pub fn focus(&self) {
         if let Some(host) = self.browser.host() {
