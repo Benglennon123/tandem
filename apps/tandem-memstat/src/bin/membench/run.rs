@@ -122,7 +122,7 @@ pub(crate) fn run_once(
     let name = browser.process_name()?;
     let launch = browser.launch(dir.path(), urls, schedule, driver)?;
     // Only this run's pages report their viewport.
-    crate::fixtures::take_viewports();
+    tandem_memstat::fixtures::take_viewports();
     let log = dir.path().join("browser.log");
     let pid = crate::launch::start(browser, &launch, &log)
         .with_context(|| format!("starting {}", browser.name))?;
@@ -165,7 +165,7 @@ pub(crate) fn run_once(
         .unwrap_or_default();
     quit(pid, &name, &tree);
     if let Ok(result) = &mut result {
-        result.viewport = typical(&crate::fixtures::take_viewports());
+        result.viewport = typical(&tandem_memstat::fixtures::take_viewports());
         result.sites = renderer_sites(&dir.path().join("profile"));
         print_sites(out, &result.sites)?;
     }

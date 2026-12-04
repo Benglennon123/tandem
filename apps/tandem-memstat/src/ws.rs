@@ -1,11 +1,21 @@
-//! The smallest WebSocket client BiDi needs: text messages to and from a local
-//! browser, with no extensions. RFC 6455.
+//! The smallest WebSocket client the benchmarks need, for WebDriver BiDi and the
+//! DevTools protocol: text messages to and from a local browser, with no
+//! extensions. RFC 6455.
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail};
+
+/// Fails unless an HTTP response head says 200 or 101.
+pub fn expect_ok(head: &str, what: &str) -> anyhow::Result<()> {
+    let status = head.lines().next().unwrap_or("");
+    if !(status.contains(" 200") || status.contains(" 101")) {
+        bail!("{what}: {status}");
+    }
+    Ok(())
+}
 
 /// A fixed handshake key. The server only echoes a hash of it back.
 const KEY: &str = "dGFuZGVtLW1lbWJlbmNoIQ==";
@@ -15,14 +25,14 @@ const MASK: [u8; 4] = [0x37, 0xfa, 0x21, 0x3d];
 const REPLY_WAIT: Duration = Duration::from_secs(30);
 
 /// An open WebSocket.
-pub(super) struct Socket {
+pub struct Socket {
     reader: BufReader<TcpStream>,
     writer: TcpStream,
 }
 
 impl Socket {
     /// Connects to `ws://127.0.0.1:{port}{path}`.
-    pub(super) fn connect(port: u16, path: &str) -> anyhow::Result<Socket> {
+    pub fn connect(port: u16, path: &str) -> anyhow::Result<Socket> {
         let mut writer = TcpStream::connect(("127.0.0.1", port)).context("connecting")?;
         writer.set_read_timeout(Some(REPLY_WAIT))?;
         write!(
@@ -41,18 +51,18 @@ impl Socket {
             }
             head.push_str(&line);
         }
-        super::expect_ok(&head, path)?;
+        expect_ok(&head, path)?;
         Ok(Socket { reader, writer })
     }
 
     /// Sends one text message.
-    pub(super) fn send(&mut self, text: &str) -> anyhow::Result<()> {
+    pub fn send(&mut self, text: &str) -> anyhow::Result<()> {
         self.writer.write_all(&frame(0x1, text.as_bytes()))?;
         Ok(())
     }
 
     /// The next text message, answering pings on the way.
-    pub(super) fn receive(&mut self) -> anyhow::Result<String> {
+    pub fn receive(&mut self) -> anyhow::Result<String> {
         let mut message = Vec::new();
         loop {
             let mut head = [0u8; 2];

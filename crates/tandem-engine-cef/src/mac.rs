@@ -35,12 +35,10 @@ define_class!(
             }
             let was_sending = self.ivars().handling_send_event.get();
             self.ivars().handling_send_event.set(Bool::YES);
-            let scroll = crate::scroll_watch::start(event);
-            // SAFETY: forwards to NSApplication's own sendEvent: with the same argument.
-            let _: () = unsafe { msg_send![super(self), sendEvent: event] };
-            if let Some(scroll) = scroll {
-                scroll.done(event);
-            }
+            crate::input_watch::dispatch(event, || {
+                // SAFETY: forwards to NSApplication's own sendEvent: with the same argument.
+                let _: () = unsafe { msg_send![super(self), sendEvent: event] };
+            });
             self.ivars().handling_send_event.set(was_sending);
         }
 

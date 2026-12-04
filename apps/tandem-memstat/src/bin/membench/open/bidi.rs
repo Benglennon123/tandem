@@ -4,7 +4,7 @@
 use anyhow::{Context as _, bail};
 use serde_json::{Value, json};
 
-use super::ws::Socket;
+use tandem_memstat::ws::Socket;
 
 /// A BiDi session on a running browser.
 pub(super) struct Session {

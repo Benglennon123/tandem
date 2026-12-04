@@ -1,0 +1,23 @@
+[package]
+name = "tandem-responsiveness"
+description = "How responsive tandem feels: input lag, chrome actions to frame, main thread hangs and page interactions, kept per day and summed up."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tandem-workspace-hack.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

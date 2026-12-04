@@ -1,0 +1,1675 @@
+{
+  "started": 1796423853,
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "macos": "27.2.1"
+  },
+  "pages": [
+    "http://wiki.localhost:56728/article.html",
+    "http://app.localhost:56728/app.html",
+    "http://news.localhost:56728/feed.html",
+    "http://photos.localhost:56728/photos.html",
+    "http://maps.localhost:56728/map.html",
+    "http://forum.localhost:56728/forum.html",
+    "https://en.wikipedia.org/wiki/Web_browser",
+    "https://github.com/rust-lang/rust",
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    "https://www.bbc.com/news",
+    "https://www.reddit.com/r/programming/",
+    "https://stackoverflow.com/questions/tagged/rust",
+    "https://news.ycombinator.com/",
+    "https://www.theverge.com/",
+    "https://www.google.com/maps"
+  ],
+  "gap_ms": 7000,
+  "rounds": 3,
+  "ranges": [
+    {
+      "browser": "tandem",
+      "runs": 3,
+      "instant_pct": {
+        "min": 99.12280701754386,
+        "median": 99.12280701754386,
+        "max": 100.0
+      },
+      "actions": {
+        "close_tab": [
+          {
+            "min": 22.8,
+            "median": 24.3,
+            "max": 26.9
+          },
+          {
+            "min": 24.0,
+            "median": 26.8,
+            "max": 27.8
+          }
+        ],
+        "command_bar_open": [
+          {
+            "min": 24.8,
+            "median": 27.4,
+            "max": 31.5
+          },
+          {
+            "min": 36.0,
+            "median": 44.8,
+            "max": 45.4
+          }
+        ],
+        "new_tab": [
+          {
+            "min": 30.0,
+            "median": 33.3,
+            "max": 36.4
+          },
+          {
+            "min": 36.2,
+            "median": 39.9,
+            "max": 44.0
+          }
+        ],
+        "sidebar_toggle": [
+          {
+            "min": 9.6,
+            "median": 12.4,
+            "max": 13.7
+          },
+          {
+            "min": 19.8,
+            "median": 20.0,
+            "max": 21.1
+          }
+        ],
+        "split_toggle": [
+          {
+            "min": 14.0,
+            "median": 15.5,
+            "max": 15.7
+          },
+          {
+            "min": 19.5,
+            "median": 19.8,
+            "max": 21.6
+          }
+        ],
+        "tab_switch": [
+          {
+            "min": 16.0,
+            "median": 18.7,
+            "max": 19.2
+          },
+          {
+            "min": 21.8,
+            "median": 23.4,
+            "max": 25.6
+          }
+        ]
+      },
+      "hangs": [
+        {
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        {
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        }
+      ],
+      "pages": {
+        "app.localhost": [
+          {
+            "min": 32.0,
+            "median": 40.0,
+            "max": 96.0
+          },
+          {
+            "min": 5.0,
+            "median": 5.0,
+            "max": 5.0
+          }
+        ],
+        "bbc.co.uk": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 24.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "consent.google.com": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 24.0
+          },
+          {
+            "min": 0.0,
+            "median": 0.0,
+            "max": 0.0
+          }
+        ],
+        "developer.mozilla.org": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 16.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "en.wikipedia.org": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 24.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 2.0
+          }
+        ],
+        "forum.localhost": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 16.0
+          },
+          {
+            "min": 0.0,
+            "median": 0.0,
+            "max": 0.0
+          }
+        ],
+        "github.com": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 144.0
+          },
+          {
+            "min": 2.0,
+            "median": 3.0,
+            "max": 3.0
+          }
+        ],
+        "maps.localhost": [
+          {
+            "min": 24.0,
+            "median": 32.0,
+            "max": 32.0
+          },
+          {
+            "min": 0.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "news.localhost": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 24.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "news.ycombinator.com": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 24.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "photos.localhost": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 16.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "theverge.com": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 24.0
+          },
+          {
+            "min": 2.0,
+            "median": 2.0,
+            "max": 3.0
+          }
+        ],
+        "wiki.localhost": [
+          {
+            "min": 16.0,
+            "median": 16.0,
+            "max": 16.0
+          },
+          {
+            "min": 1.0,
+            "median": 1.0,
+            "max": 1.0
+          }
+        ],
+        "youtube.com": [
+          {
+            "min": 24.0,
+            "median": 24.0,
+            "max": 24.0
+          },
+          {
+            "min": 3.0,
+            "median": 4.0,
+            "max": 4.0
+          }
+        ]
+      },
+      "inp_p75": {
+        "min": 24.0,
+        "median": 24.0,
+        "max": 24.0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "browser": "tandem",
+      "run": 1,
+      "pages": [
+        {
+          "site": "wiki.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 156,
+            "blocking_ms": 103
+          }
+        },
+        {
+          "site": "app.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              32
+            ],
+            "long_frames": 5,
+            "long_frame_max_ms": 154,
+            "blocking_ms": 193
+          }
+        },
+        {
+          "site": "news.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 101,
+            "blocking_ms": 47
+          }
+        },
+        {
+          "site": "photos.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 477,
+            "blocking_ms": 423
+          }
+        },
+        {
+          "site": "maps.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              24,
+              24,
+              16,
+              16,
+              24
+            ],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "forum.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              24,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 68,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "github.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              24,
+              24
+            ],
+            "long_frames": 3,
+            "long_frame_max_ms": 80,
+            "blocking_ms": 5
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 55,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "youtube.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16
+            ],
+            "long_frames": 4,
+            "long_frame_max_ms": 581,
+            "blocking_ms": 200
+          }
+        },
+        {
+          "site": "bbc.co.uk",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 104,
+            "blocking_ms": 54
+          }
+        },
+        {
+          "site": "reddit.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "stackoverflow.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 442,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "theverge.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 2,
+            "long_frame_max_ms": 105,
+            "blocking_ms": 11
+          }
+        },
+        {
+          "site": "consent.google.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24
+            ],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        }
+      ],
+      "summary": {
+        "hours": 0.03,
+        "interactions": 114,
+        "instant_share": 1.0,
+        "inputs": [],
+        "actions": [
+          {
+            "action": "tab_switch",
+            "count": 9,
+            "to_frame_ms": {
+              "p50": 16.0,
+              "p95": 21.8,
+              "max": 21.8
+            },
+            "missed": 0
+          },
+          {
+            "action": "command_bar_open",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 24.8,
+              "p95": 44.8,
+              "max": 44.8
+            },
+            "missed": 0
+          },
+          {
+            "action": "new_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 33.3,
+              "p95": 39.9,
+              "max": 39.9
+            },
+            "missed": 0
+          },
+          {
+            "action": "close_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 26.9,
+              "p95": 27.8,
+              "max": 27.8
+            },
+            "missed": 0
+          },
+          {
+            "action": "split_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 15.5,
+              "p95": 21.6,
+              "max": 21.6
+            },
+            "missed": 0
+          },
+          {
+            "action": "sidebar_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 9.6,
+              "p95": 20.0,
+              "max": 20.0
+            },
+            "missed": 0
+          }
+        ],
+        "hangs": {
+          "count": 0,
+          "per_hour": 0.0,
+          "max_ms": 0,
+          "over_budget": 0,
+          "during": []
+        },
+        "pages": [
+          {
+            "site": "app.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 32,
+            "inp_max_ms": 32,
+            "interactions": 1,
+            "long_frames": 5,
+            "long_frame_max_ms": 154
+          },
+          {
+            "site": "bbc.co.uk",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 104
+          },
+          {
+            "site": "consent.google.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 2,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "en.wikipedia.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 3,
+            "long_frames": 1,
+            "long_frame_max_ms": 68
+          },
+          {
+            "site": "github.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 3,
+            "long_frames": 3,
+            "long_frame_max_ms": 80
+          },
+          {
+            "site": "maps.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "news.ycombinator.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 442
+          },
+          {
+            "site": "youtube.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 2,
+            "long_frames": 4,
+            "long_frame_max_ms": 581
+          },
+          {
+            "site": "developer.mozilla.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 55
+          },
+          {
+            "site": "forum.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "news.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 101
+          },
+          {
+            "site": "photos.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 477
+          },
+          {
+            "site": "theverge.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 2,
+            "long_frame_max_ms": 105
+          },
+          {
+            "site": "wiki.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 2,
+            "long_frames": 1,
+            "long_frame_max_ms": 156
+          },
+          {
+            "site": "reddit.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "stackoverflow.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          }
+        ]
+      },
+      "failures": []
+    },
+    {
+      "browser": "tandem",
+      "run": 2,
+      "pages": [
+        {
+          "site": "wiki.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [],
+            "long_frames": 1,
+            "long_frame_max_ms": 142,
+            "blocking_ms": 88
+          }
+        },
+        {
+          "site": "app.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              40
+            ],
+            "long_frames": 5,
+            "long_frame_max_ms": 170,
+            "blocking_ms": 267
+          }
+        },
+        {
+          "site": "news.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [],
+            "long_frames": 1,
+            "long_frame_max_ms": 96,
+            "blocking_ms": 45
+          }
+        },
+        {
+          "site": "photos.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 432,
+            "blocking_ms": 380
+          }
+        },
+        {
+          "site": "maps.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24,
+              32,
+              24,
+              24,
+              32
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 139,
+            "blocking_ms": 88
+          }
+        },
+        {
+          "site": "forum.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 68,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "github.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              32,
+              144
+            ],
+            "long_frames": 2,
+            "long_frame_max_ms": 127,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 50,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "youtube.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 3,
+            "long_frame_max_ms": 918,
+            "blocking_ms": 208
+          }
+        },
+        {
+          "site": "bbc.co.uk",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24,
+              16,
+              24,
+              24,
+              24
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 100,
+            "blocking_ms": 49
+          }
+        },
+        {
+          "site": "reddit.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "stackoverflow.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 942,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "theverge.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16
+            ],
+            "long_frames": 3,
+            "long_frame_max_ms": 104,
+            "blocking_ms": 26
+          }
+        },
+        {
+          "site": "consent.google.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              24
+            ],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        }
+      ],
+      "summary": {
+        "hours": 0.03,
+        "interactions": 114,
+        "instant_share": 0.9912280701754386,
+        "inputs": [],
+        "actions": [
+          {
+            "action": "tab_switch",
+            "count": 9,
+            "to_frame_ms": {
+              "p50": 18.7,
+              "p95": 23.4,
+              "max": 23.4
+            },
+            "missed": 0
+          },
+          {
+            "action": "command_bar_open",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 27.4,
+              "p95": 45.4,
+              "max": 45.4
+            },
+            "missed": 0
+          },
+          {
+            "action": "new_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 36.4,
+              "p95": 44.0,
+              "max": 44.0
+            },
+            "missed": 0
+          },
+          {
+            "action": "close_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 24.3,
+              "p95": 26.8,
+              "max": 26.8
+            },
+            "missed": 0
+          },
+          {
+            "action": "split_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 15.7,
+              "p95": 19.8,
+              "max": 19.8
+            },
+            "missed": 0
+          },
+          {
+            "action": "sidebar_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 12.4,
+              "p95": 19.8,
+              "max": 19.8
+            },
+            "missed": 0
+          }
+        ],
+        "hangs": {
+          "count": 0,
+          "per_hour": 0.0,
+          "max_ms": 0,
+          "over_budget": 0,
+          "during": []
+        },
+        "pages": [
+          {
+            "site": "github.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 144,
+            "inp_max_ms": 144,
+            "interactions": 3,
+            "long_frames": 2,
+            "long_frame_max_ms": 127
+          },
+          {
+            "site": "app.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 40,
+            "inp_max_ms": 40,
+            "interactions": 1,
+            "long_frames": 5,
+            "long_frame_max_ms": 170
+          },
+          {
+            "site": "maps.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 32,
+            "inp_max_ms": 32,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 139
+          },
+          {
+            "site": "bbc.co.uk",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 100
+          },
+          {
+            "site": "consent.google.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 3,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "en.wikipedia.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 2,
+            "long_frames": 1,
+            "long_frame_max_ms": 68
+          },
+          {
+            "site": "news.ycombinator.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 942
+          },
+          {
+            "site": "youtube.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 4,
+            "long_frames": 3,
+            "long_frame_max_ms": 918
+          },
+          {
+            "site": "developer.mozilla.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 50
+          },
+          {
+            "site": "forum.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "news.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 0,
+            "long_frames": 1,
+            "long_frame_max_ms": 96
+          },
+          {
+            "site": "photos.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 2,
+            "long_frames": 1,
+            "long_frame_max_ms": 432
+          },
+          {
+            "site": "theverge.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 2,
+            "long_frames": 3,
+            "long_frame_max_ms": 104
+          },
+          {
+            "site": "wiki.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 0,
+            "long_frames": 1,
+            "long_frame_max_ms": 142
+          },
+          {
+            "site": "reddit.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "stackoverflow.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          }
+        ]
+      },
+      "failures": []
+    },
+    {
+      "browser": "tandem",
+      "run": 3,
+      "pages": [
+        {
+          "site": "wiki.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 137,
+            "blocking_ms": 85
+          }
+        },
+        {
+          "site": "app.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              96
+            ],
+            "long_frames": 5,
+            "long_frame_max_ms": 153,
+            "blocking_ms": 218
+          }
+        },
+        {
+          "site": "news.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16,
+              24,
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 110,
+            "blocking_ms": 59
+          }
+        },
+        {
+          "site": "photos.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 514,
+            "blocking_ms": 459
+          }
+        },
+        {
+          "site": "maps.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24,
+              24,
+              32,
+              24,
+              24
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 143,
+            "blocking_ms": 92
+          }
+        },
+        {
+          "site": "forum.localhost",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 2,
+            "long_frame_max_ms": 1768,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "github.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 3,
+            "long_frame_max_ms": 81,
+            "blocking_ms": 7
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              16,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 58,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "youtube.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              24,
+              24
+            ],
+            "long_frames": 4,
+            "long_frame_max_ms": 2016,
+            "blocking_ms": 264
+          }
+        },
+        {
+          "site": "bbc.co.uk",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 104,
+            "blocking_ms": 54
+          }
+        },
+        {
+          "site": "reddit.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "stackoverflow.com",
+          "view": {
+            "count": 0,
+            "interactions": [],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 1,
+            "long_frame_max_ms": 155,
+            "blocking_ms": 0
+          }
+        },
+        {
+          "site": "theverge.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              16,
+              24,
+              16,
+              16,
+              16,
+              16
+            ],
+            "long_frames": 2,
+            "long_frame_max_ms": 231,
+            "blocking_ms": 26
+          }
+        },
+        {
+          "site": "consent.google.com",
+          "view": {
+            "count": 6,
+            "interactions": [
+              24,
+              16,
+              16,
+              16,
+              16,
+              24
+            ],
+            "long_frames": 0,
+            "long_frame_max_ms": 0,
+            "blocking_ms": 0
+          }
+        }
+      ],
+      "summary": {
+        "hours": 0.03,
+        "interactions": 114,
+        "instant_share": 0.9912280701754386,
+        "inputs": [],
+        "actions": [
+          {
+            "action": "tab_switch",
+            "count": 9,
+            "to_frame_ms": {
+              "p50": 19.2,
+              "p95": 25.6,
+              "max": 25.6
+            },
+            "missed": 0
+          },
+          {
+            "action": "command_bar_open",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 31.5,
+              "p95": 36.0,
+              "max": 36.0
+            },
+            "missed": 0
+          },
+          {
+            "action": "new_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 30.0,
+              "p95": 36.2,
+              "max": 36.2
+            },
+            "missed": 0
+          },
+          {
+            "action": "close_tab",
+            "count": 3,
+            "to_frame_ms": {
+              "p50": 22.8,
+              "p95": 24.0,
+              "max": 24.0
+            },
+            "missed": 0
+          },
+          {
+            "action": "split_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 14.0,
+              "p95": 19.5,
+              "max": 19.5
+            },
+            "missed": 0
+          },
+          {
+            "action": "sidebar_toggle",
+            "count": 6,
+            "to_frame_ms": {
+              "p50": 13.7,
+              "p95": 21.1,
+              "max": 21.1
+            },
+            "missed": 0
+          }
+        ],
+        "hangs": {
+          "count": 0,
+          "per_hour": 0.0,
+          "max_ms": 0,
+          "over_budget": 0,
+          "during": []
+        },
+        "pages": [
+          {
+            "site": "app.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 96,
+            "inp_max_ms": 96,
+            "interactions": 1,
+            "long_frames": 5,
+            "long_frame_max_ms": 153
+          },
+          {
+            "site": "maps.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 32,
+            "inp_max_ms": 32,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 143
+          },
+          {
+            "site": "bbc.co.uk",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 104
+          },
+          {
+            "site": "consent.google.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "en.wikipedia.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 2,
+            "long_frame_max_ms": 1768
+          },
+          {
+            "site": "github.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 3,
+            "long_frame_max_ms": 81
+          },
+          {
+            "site": "news.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 5,
+            "long_frames": 1,
+            "long_frame_max_ms": 110
+          },
+          {
+            "site": "news.ycombinator.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 155
+          },
+          {
+            "site": "theverge.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 6,
+            "long_frames": 2,
+            "long_frame_max_ms": 231
+          },
+          {
+            "site": "youtube.com",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 24,
+            "inp_max_ms": 24,
+            "interactions": 3,
+            "long_frames": 4,
+            "long_frame_max_ms": 2016
+          },
+          {
+            "site": "developer.mozilla.org",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 6,
+            "long_frames": 1,
+            "long_frame_max_ms": 58
+          },
+          {
+            "site": "forum.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 4,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "photos.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 1,
+            "long_frames": 1,
+            "long_frame_max_ms": 514
+          },
+          {
+            "site": "wiki.localhost",
+            "views": 1,
+            "views_with_inp": 1,
+            "inp_p75_ms": 16,
+            "inp_max_ms": 16,
+            "interactions": 5,
+            "long_frames": 1,
+            "long_frame_max_ms": 137
+          },
+          {
+            "site": "reddit.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          },
+          {
+            "site": "stackoverflow.com",
+            "views": 1,
+            "views_with_inp": 0,
+            "inp_p75_ms": 0,
+            "inp_max_ms": 0,
+            "interactions": 0,
+            "long_frames": 0,
+            "long_frame_max_ms": 0
+          }
+        ]
+      },
+      "failures": []
+    }
+  ]
+}

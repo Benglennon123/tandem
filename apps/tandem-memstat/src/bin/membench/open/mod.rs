@@ -5,14 +5,13 @@
 
 mod bidi;
 mod devtools;
-mod ws;
 
 use std::net::TcpListener;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context as _, bail};
+use anyhow::Context as _;
 
 /// How long a browser gets to start its remote control.
 const READY_WAIT: Duration = Duration::from_secs(30);
@@ -103,13 +102,4 @@ fn sleep_until(when: Instant, stop: &AtomicBool) -> bool {
         }
         std::thread::sleep((when - now).min(Duration::from_millis(250)));
     }
-}
-
-/// Fails unless an HTTP response head says 200 or 101.
-fn expect_ok(head: &str, what: &str) -> anyhow::Result<()> {
-    let status = head.lines().next().unwrap_or("");
-    if !(status.contains(" 200") || status.contains(" 101")) {
-        bail!("{what}: {status}");
-    }
-    Ok(())
 }
