@@ -16,12 +16,12 @@ pub use tailor::{Body, MadeBy, Tailor, VERSION, Waiting};
 pub use tandem_core::tailor::{ActiveTailor, RunAt, SitePattern, TailorSet};
 
 /// The environment variable that turns tailors on, for the prototype.
-pub const FLAG: &str = "TANDEM_TAILORS";
+pub const FLAG: &str = tandem_core::flags::TAILORS.name;
 
-/// Whether `TANDEM_TAILORS` asks for tailors: `1`, `true` or `on`.
+/// Whether `TANDEM_TAILORS` asks for tailors: `1`.
 #[must_use]
 pub fn enabled_by_env() -> bool {
-    std::env::var(FLAG).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "on"))
+    tandem_core::flags::TAILORS.is_on()
 }
 
 /// Errors from tailors.

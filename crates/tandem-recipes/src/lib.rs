@@ -20,12 +20,12 @@ pub use store::RecipeStore;
 pub use trace::{Mode, Proven, Trace};
 
 /// The environment variable that turns recipes on, for the prototype.
-pub const FLAG: &str = "TANDEM_RECIPES";
+pub const FLAG: &str = tandem_core::flags::RECIPES.name;
 
-/// Whether `TANDEM_RECIPES` asks for recipes: `1`, `true` or `on`.
+/// Whether `TANDEM_RECIPES` asks for recipes: `1`.
 #[must_use]
 pub fn enabled_by_env() -> bool {
-    std::env::var(FLAG).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "on"))
+    tandem_core::flags::RECIPES.is_on()
 }
 
 /// Errors from recipes.

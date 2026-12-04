@@ -89,6 +89,9 @@ fn main() -> anyhow::Result<()> {
         )
         .with(tandem_telemetry::ErrorLayer::new())
         .init();
+    for (name, value) in tandem_core::flags::misread() {
+        tracing::warn!(name, value, "ignored. on-off flags take 1 or 0");
+    }
     run()
 }
 

@@ -10,6 +10,7 @@ pub mod approval;
 pub mod control;
 pub mod dialog;
 pub mod evaluate;
+pub mod flags;
 pub mod form;
 pub mod ids;
 pub mod live;
