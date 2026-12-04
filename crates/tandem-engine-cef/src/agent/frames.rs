@@ -29,7 +29,7 @@ fn prepare_calls() -> [(&'static str, Value); 6] {
         ("DOM.enable", Value::Null),
         ("Accessibility.enable", Value::Null),
         ("Page.enable", Value::Null),
-        ("Network.enable", Value::Null),
+        ("Network.enable", crate::cdp::network_enable()),
         (
             "Emulation.setFocusEmulationEnabled",
             json!({ "enabled": true }),
