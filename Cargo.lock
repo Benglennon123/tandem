@@ -3214,7 +3214,9 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "serde",
+ "serde_json",
  "tandem-workspace-hack",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -3227,6 +3229,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "tandem-core",
  "tandem-memory",
  "tandem-workspace-hack",
  "tempfile",

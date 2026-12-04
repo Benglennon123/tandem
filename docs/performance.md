@@ -237,6 +237,32 @@ just mem --json > before.json    # for scripts and comparisons
 
 The shell also samples itself once a minute. Each sample logs at debug as `what=memory` with `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb` and `other_mb`. Each time the total first passes another 256 MB, the line logs at info, so growth shows without the debug filter.
 
+### Memory history
+
+Each minute's sample is also kept, so memory can be read through days of real use, not only during a benchmark. The shell appends one line of JSON per sample to a file per UTC day in the profile's `memory` folder, `~/.local/share/tandem/memory/` for the everyday app. Files older than 30 days are deleted. A line is about 500 bytes, so a day of use is under 1 MB. A sample holds the total, each role's footprint and process count, the open and loaded tab counts, and the five largest processes with their peaks. Never a URL or title.
+
+```sh
+just mem-history                 # the last 24 hours
+just mem-history --since 168     # the last week
+just mem-history --dir "$TANDEM_DEV_DIR/profile/memory"   # a dev build's history
+just mem-history --json          # the samples themselves
+```
+
+The summary shows, for each app:
+
+- Median, 95th percentile and maximum of the total and each role, with the median process count.
+- Open and loaded tabs, and renderer memory per loaded tab.
+- Medians over time, in up to 24 rows.
+- Each session, by root process: when it started, how long it ran, its first, last and highest total, and its growth in MB per hour. Steady growth over hours with steady tabs points to a leak.
+- The largest processes seen, by peak. A process that once grew large often keeps that memory, so a high peak next to a lower now is worth a look.
+
+To keep the same history for another browser, or for a tandem build from before history, record while watching:
+
+```sh
+just mem --watch 60 --app "Google Chrome" --with-tandem --record /tmp/mem
+just mem-history --dir /tmp/mem
+```
+
 ### Live counts
 
 A closed tab must let go of its page view, and the view must let go of its Chromium browser. Commit a75ae61 fixed a case where neither happened. Three cheap atomic counts catch the next one.

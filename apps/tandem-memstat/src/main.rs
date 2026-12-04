@@ -4,14 +4,20 @@
 //! of each one's process tree and prints it by role. `--app` measures another
 //! browser the same way, so tandem can be compared with Chrome, Arc or Brave on the
 //! same Mac. Reads only. It never starts, focuses or touches a window.
+//!
+//! `--history` sums up the samples a running tandem keeps of itself, and
+//! `--record` keeps samples the same way for any browser while `--watch` runs.
 
 use std::io::Write as _;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use clap::Parser;
 use tandem_memory::{MemoryReport, format};
 use tracing_subscriber::EnvFilter;
+
+mod history;
 
 /// The executables a tandem tree starts from.
 const TANDEM: [&str; 1] = ["tandem-shell"];
@@ -39,6 +45,25 @@ struct Args {
     /// Sample again every this many seconds, one line per tree, until stopped.
     #[arg(long, value_name = "SECS")]
     watch: Option<u64>,
+    /// With `--watch`, also append each sample to the history folder DIR, which
+    /// `--history --dir DIR` reads back.
+    #[arg(long, value_name = "DIR", requires = "watch")]
+    record: Option<PathBuf>,
+    /// Sum up the memory history instead of measuring now: sizes by role, how
+    /// they moved, which sessions grew and the largest processes.
+    #[arg(long, conflicts_with_all = ["watch", "pid", "processes"])]
+    history: bool,
+    /// With `--history`, only the last this many hours.
+    #[arg(
+        long,
+        value_name = "HOURS",
+        default_value_t = 24.0,
+        requires = "history"
+    )]
+    since: f64,
+    /// With `--history`, read this folder instead of the everyday profile's.
+    #[arg(long, value_name = "DIR", requires = "history")]
+    dir: Option<PathBuf>,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -47,6 +72,9 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     let args = Args::parse();
+    if args.history {
+        return history::print(&args);
+    }
 
     let reports = measure(&args)?;
     if reports.is_empty() {
@@ -70,7 +98,13 @@ fn main() -> anyhow::Result<()> {
     };
     let start = Instant::now();
     loop {
+        let at = tandem_memory::history::now();
         for report in measure(&args)? {
+            if let Some(dir) = &args.record {
+                let sample = tandem_memory::history::Sample::new(&report, at, None);
+                tandem_memory::history::append(dir, &sample)
+                    .with_context(|| format!("recording to {}", dir.display()))?;
+            }
             writeln!(
                 out,
                 "+{:>5}s  {}",
