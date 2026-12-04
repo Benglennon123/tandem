@@ -3312,6 +3312,7 @@ dependencies = [
  "objc2-user-notifications",
  "plist",
  "serde_json",
+ "tandem-access",
  "tandem-adblock",
  "tandem-broker",
  "tandem-core",
