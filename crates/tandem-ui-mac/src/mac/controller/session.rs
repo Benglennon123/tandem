@@ -6,14 +6,25 @@
 
 use super::State;
 use crate::model::{SavedSession, Sidebar};
-use crate::store::SessionStore;
+use crate::store::WindowSession;
 
 impl State {
-    /// Starts saving the session to `store`, and applies the restored sidebar.
-    pub(crate) fn attach_session(&mut self, store: SessionStore, sidebar: Sidebar) {
-        self.sidebar = sidebar;
+    /// Starts saving the window to `store`, and applies the restored sidebar if
+    /// there is one.
+    pub(crate) fn attach_session(&mut self, store: WindowSession, sidebar: Option<Sidebar>) {
+        if let Some(sidebar) = sidebar {
+            self.sidebar = sidebar;
+        }
         self.session = Some(store);
         self.render(0.0);
+    }
+
+    /// The window is closing. It saves nothing more, and leaves the session file
+    /// unless the app is quitting or it is the last window. See `WindowSession::forget`.
+    pub(super) fn detach_session(&mut self) {
+        if let Some(store) = self.session.take() {
+            store.forget();
+        }
     }
 
     /// Queues a save if the session changed. The store debounces the write.
@@ -29,13 +40,6 @@ impl State {
             } else {
                 saved.without_closed()
             });
-        }
-    }
-
-    /// Writes any pending session change now.
-    pub(crate) fn flush_session(&self) {
-        if let Some(store) = &self.session {
-            store.flush();
         }
     }
 }

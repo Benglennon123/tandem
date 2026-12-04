@@ -9,7 +9,7 @@ mod pattern;
 mod store;
 
 pub use pattern::SitePattern;
-pub use store::SiteRuleStore;
+pub use store::{SCHEMA_VERSION, SiteRuleStore};
 
 /// Errors from the site rules store.
 #[derive(Debug, thiserror::Error)]

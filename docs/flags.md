@@ -1,6 +1,6 @@
 # Flags and release configuration
 
-Every switch that changes what tandem does, where it is read, and what a release build does with it. The proposal for managing them is [ADR 0055](adr/0055-one-list-of-flags.md).
+Every switch that changes what tandem does, where it is read, and what a release build does with it. The proposal for managing them is [ADR 0056](adr/0056-one-list-of-flags.md).
 
 Audited 2026-12-04 at `eac615ed`. The list of variables lives in code, in `crates/tandem-core/src/flags.rs`, and the tables below are written from it.
 
@@ -116,6 +116,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_DISK_FREE_GB` | Free space below which `clean-stale.sh` frees build folders. | 60 | `scripts/dev/clean-stale.sh` |  |
 | `TANDEM_STALE_DAYS` | Days idle before a worktree's build folder counts as stale. | 3 | `scripts/dev/clean-stale.sh` |  |
 | `TANDEM_SEED` | Seeds the session round trip test. | Random | `crates/tandem-ui-mac/tests/session_round_trip/main.rs` |  |
+| `TANDEM_WRITE_PROFILE` | Writes the profile upgrade test's sample profile to this folder. | No profile written | `crates/tandem-ui-mac/tests/profile_upgrade.rs` |  |
 | `TANDEM_BENCH_URL` | The fixture server the forms check uses. | `http://127.0.0.1:8740` | `scripts/check/forms-check.sh` |  |
 
 <!-- flags:end -->
@@ -177,7 +178,7 @@ Routes 1 and 2 need the human. Route 3 needs only whatever wrote the agent's env
 
 The rest are harmless in a release. Prototype flags turn on code that was reviewed. Dev hooks write files or set timings. `TANDEM_TYPE_SCRIPT` opens pages in the human's window, and `TANDEM_PROBE_DIR` writes window pictures, so they are worth closing too.
 
-Should they be reachable? Test runs need them, and every test run uses a temp profile and CEF cache. Nothing needs them on the human's everyday profile. ADR 0055 proposes honouring them only when both `TANDEM_PROFILE` and `TANDEM_CEF_CACHE` are set, and having `tandem-mcp` pass on only the variables marked for it.
+Should they be reachable? Test runs need them, and every test run uses a temp profile and CEF cache. Nothing needs them on the human's everyday profile. ADR 0056 proposes honouring them only when both `TANDEM_PROFILE` and `TANDEM_CEF_CACHE` are set, and having `tandem-mcp` pass on only the variables marked for it.
 
 ## How a release is made
 

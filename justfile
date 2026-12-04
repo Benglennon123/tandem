@@ -69,7 +69,7 @@ check-v8: seed
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
 
-# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs. See ADR 0055.
+# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs. See ADR 0056.
 flags-doc: seed
     cargo test -q -p tandem-core --lib flags::tests::write_doc -- --ignored --exact
 
@@ -180,6 +180,12 @@ responsiveness-bench *ARGS:
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
 launch-test *ARGS:
     scripts/dev/launch-test.sh {{ARGS}}
+
+# Kill tandem at random moments in background runs and check no session is lost.
+# Also kills the renderers and the GPU process. Windows show for a few seconds each.
+# Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.
+crash-test *ARGS:
+    python3 scripts/check/crash-test.py {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.

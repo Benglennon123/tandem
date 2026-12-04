@@ -1,5 +1,5 @@
 //! Every `TANDEM_*` variable, in one list: what it does, what it means unset,
-//! and where it is read. See `docs/adr/0055-one-list-of-flags.md`.
+//! and where it is read. See `docs/adr/0056-one-list-of-flags.md`.
 //!
 //! This list is the source of truth. Its tests fail when the code or a script
 //! reads a `TANDEM_*` variable the list does not name, when the list names one
@@ -639,6 +639,14 @@ pub const ALL: &[Flag] = &[
         "Seeds the session round trip test.",
         Unset::Means("Random"),
         "crates/tandem-ui-mac/tests/session_round_trip/main.rs",
+        None,
+    ),
+    flag(
+        "TANDEM_WRITE_PROFILE",
+        Kind::Dev,
+        "Writes the profile upgrade test's sample profile to this folder.",
+        Unset::Means("No profile written"),
+        "crates/tandem-ui-mac/tests/profile_upgrade.rs",
         None,
     ),
     flag(

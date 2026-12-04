@@ -19,6 +19,7 @@ mod consent;
 mod crash;
 mod errors;
 mod event;
+mod exit;
 mod perf;
 mod scrub;
 mod sender;
@@ -35,6 +36,7 @@ pub use consent::{Consent, Endpoint, build_sends};
 pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
 pub use event::{Actor, Event};
+pub use exit::PreviousExit;
 pub use perf::{
     LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Resources, Responsiveness, SampleReason,
 };
@@ -49,6 +51,7 @@ static RUNNING: OnceLock<Running> = OnceLock::new();
 struct Running {
     tx: Mutex<Sender<Msg>>,
     started: Instant,
+    folder: store::Folder,
 }
 
 /// What [`start`] needs.
@@ -90,6 +93,7 @@ pub fn start(options: Options) -> Result<(), TelemetryError> {
         return Ok(());
     }
     let folder = store::Folder::new(&options.profile);
+    let previous_exit = exit::begin(&folder);
     install_panic_hook(folder.crashes(), options.version.clone());
     let (tx, rx) = mpsc::channel();
     let setup = sender::Setup {
@@ -109,6 +113,7 @@ pub fn start(options: Options) -> Result<(), TelemetryError> {
     let running = Running {
         tx: Mutex::new(tx),
         started: Instant::now(),
+        folder: store::Folder::new(&options.profile),
     };
     if RUNNING.set(running).is_err() {
         return Ok(());
@@ -124,6 +129,7 @@ pub fn start(options: Options) -> Result<(), TelemetryError> {
     );
     record(Event::AppStarted {
         first_run: options.first_run,
+        previous_exit: previous_exit.name(),
     });
     Ok(())
 }
@@ -184,6 +190,7 @@ pub fn shutdown(timeout: Duration) {
     record(Event::AppQuit {
         minutes: running.started.elapsed().as_secs() / 60,
     });
+    exit::end(&running.folder);
     let (done, wait) = mpsc::channel();
     send(Msg::Shutdown(done));
     let _ = wait.recv_timeout(timeout);

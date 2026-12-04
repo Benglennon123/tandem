@@ -28,7 +28,9 @@ fn consent(t: TelemetrySettings) -> Consent {
 /// Starts telemetry with the saved settings. Call once, early, on the main thread.
 pub(crate) fn start() {
     let profile = tandem_core::paths::default_profile_dir();
-    let settings = SettingsStore::open(&profile).get().clone();
+    let store = SettingsStore::open(&profile);
+    let outcome = store.outcome();
+    let settings = store.get().clone();
     let options = tandem_telemetry::Options {
         profile,
         version: version(),
@@ -38,6 +40,8 @@ pub(crate) fn start() {
     if let Err(error) = tandem_telemetry::start(options) {
         tracing::warn!(%error, "telemetry did not start");
     }
+    // The first open of the settings is the one that finds damage.
+    crate::reliability::report("settings", outcome);
     LAST.with(|l| *l.borrow_mut() = Some(settings));
 }
 

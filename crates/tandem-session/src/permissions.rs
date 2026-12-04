@@ -2,17 +2,18 @@
 //!
 //! Decisions live in `<profile>/permissions.json`: a format version and a map from
 //! origin (`https://meet.google.com`) to permission to decision. The file is small and
-//! changes only when the human answers a prompt, so every change writes it at once.
+//! changes only when the human answers a prompt, so every change writes it at once,
+//! through [`tandem_durable::write`]. The file before is kept as `permissions.json.bak`,
+//! and a damaged file falls back to it.
 //! Pages with an opaque origin, such as `data:` URLs, are never remembered.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use tandem_core::{Decision, SitePermission};
+use tandem_durable::Outcome;
 use url::Url;
 
 use crate::SessionError;
@@ -21,7 +22,7 @@ use crate::SessionError;
 const FILE: &str = "permissions.json";
 
 /// Current on-disk format version.
-const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 1;
 
 type Sites = BTreeMap<String, BTreeMap<SitePermission, Decision>>;
 
@@ -44,6 +45,7 @@ pub fn origin_of(url: &str) -> Option<String> {
 pub struct SitePermissions {
     sites: Mutex<Sites>,
     path: Option<PathBuf>,
+    outcome: Option<Outcome>,
 }
 
 impl SitePermissions {
@@ -55,27 +57,46 @@ impl SitePermissions {
 
     /// Loads the decisions saved in `profile`. A missing file is an empty store.
     ///
+    /// A file that cannot be read or parsed is moved aside to `permissions.json.bad`,
+    /// and the backup from the write before is used, or an empty store if that is
+    /// bad too. Either way the store saves from then on.
+    ///
     /// # Errors
-    /// [`SessionError::Io`] if the file cannot be read, [`SessionError::Json`] if it is
-    /// not valid, or [`SessionError::UnknownVersion`].
+    /// [`SessionError::UnknownVersion`] for a file from a newer tandem. It is left as
+    /// it is, so the caller should keep decisions in memory only.
     pub fn open(profile: &Path) -> Result<Self, SessionError> {
         let path = profile.join(FILE);
-        let sites = match fs::read(&path) {
-            Ok(bytes) => {
-                let file: PermissionFile =
-                    serde_json::from_slice(&bytes).map_err(SessionError::Json)?;
-                if file.version != FORMAT_VERSION {
-                    return Err(SessionError::UnknownVersion(file.version));
-                }
-                file.sites
-            }
-            Err(e) if e.kind() == ErrorKind::NotFound => Sites::new(),
-            Err(source) => return Err(SessionError::Io { path, source }),
+        let read = tandem_durable::read(&path, |bytes| {
+            let file: PermissionFile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+            Ok(if file.version > FORMAT_VERSION {
+                Err(file.version)
+            } else {
+                Ok(file.sites)
+            })
+        });
+        let outcome = read.outcome();
+        if outcome != Outcome::Clean {
+            tracing::warn!(
+                outcome = outcome.name(),
+                "site permissions file was damaged"
+            );
+        }
+        let sites = match read.value {
+            Some(Err(version)) => return Err(SessionError::UnknownVersion(version)),
+            Some(Ok(sites)) => sites,
+            None => Sites::new(),
         };
         Ok(Self {
             sites: Mutex::new(sites),
             path: Some(path),
+            outcome: Some(outcome),
         })
+    }
+
+    /// How reading the file went, or `None` for a store kept in memory.
+    #[must_use]
+    pub fn outcome(&self) -> Option<Outcome> {
+        self.outcome
     }
 
     /// The saved decision for `origin`, if the human made one.
@@ -142,27 +163,22 @@ impl SitePermissions {
         let Some(path) = &self.path else {
             return Ok(());
         };
-        let io = |path: &Path| {
-            let path = path.to_owned();
-            move |source| SessionError::Io { path, source }
-        };
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(io(dir))?;
-        }
         let file = PermissionFile {
             version: FORMAT_VERSION,
             sites,
         };
         let json = serde_json::to_vec_pretty(&file).map_err(SessionError::Json)?;
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, json).map_err(io(&tmp))?;
-        fs::rename(&tmp, path).map_err(io(path))?;
-        Ok(())
+        tandem_durable::write(path, &json).map_err(|source| SessionError::Io {
+            path: path.clone(),
+            source,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -266,6 +282,42 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_file_falls_back_to_the_decisions_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SitePermissions::open(dir.path()).unwrap();
+        store
+            .set(
+                "https://a.example",
+                [(SitePermission::Camera, Decision::Allow)],
+            )
+            .unwrap();
+        store
+            .set(
+                "https://b.example",
+                [(SitePermission::Camera, Decision::Deny)],
+            )
+            .unwrap();
+        fs::write(dir.path().join(FILE), b"{\"version\":1,\"si").unwrap();
+
+        let again = SitePermissions::open(dir.path()).unwrap();
+        assert_eq!(again.outcome(), Some(Outcome::Backup));
+        assert_eq!(
+            again.get("https://a.example", SitePermission::Camera),
+            Some(Decision::Allow)
+        );
+        // It still saves, so the next answer is kept.
+        again
+            .set(
+                "https://c.example",
+                [(SitePermission::Camera, Decision::Allow)],
+            )
+            .unwrap();
+        let third = SitePermissions::open(dir.path()).unwrap();
+        assert_eq!(third.outcome(), Some(Outcome::Clean));
+        assert_eq!(third.for_origin("https://c.example").len(), 1);
+    }
+
+    #[test]
     fn unknown_versions_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(FILE), r#"{"version":99,"sites":{}}"#).unwrap();
@@ -273,5 +325,6 @@ mod tests {
             SitePermissions::open(dir.path()),
             Err(SessionError::UnknownVersion(99))
         ));
+        assert!(dir.path().join(FILE).exists(), "a newer file is left alone");
     }
 }

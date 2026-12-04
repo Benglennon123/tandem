@@ -1,4 +1,4 @@
-# 0055. One list of flags
+# 0056. One list of flags
 
 - Status: proposed
 - Date: 2026-12-04

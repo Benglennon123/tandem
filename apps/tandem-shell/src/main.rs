@@ -56,6 +56,8 @@ mod prompts;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod protected_media;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod reliability;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod replay;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod responsiveness;

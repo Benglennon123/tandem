@@ -36,7 +36,8 @@ use super::windows::WindowKind;
 /// - 4: named profiles, and the profile each space loads in.
 /// - 5: folders in the tab list too. A tab there names its folder by index.
 /// - 6: closed tabs, so the Closed list survives a relaunch.
-pub const VERSION: u32 = 6;
+/// - 7: every normal window, not only the first, in `windows`.
+pub const VERSION: u32 = 7;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -174,6 +175,10 @@ pub struct SavedSession {
     /// before version 6.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub closed: Vec<Vec<SavedClosed>>,
+    /// The other normal windows, in the order they opened, each saved like the
+    /// first. Their own `windows` are empty. Missing before version 7.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<SavedSession>,
 }
 
 /// True when a window of this kind is saved to the session file. A private
@@ -193,8 +198,18 @@ impl SavedSession {
     /// every space reads as Default; the step to 4 drops space profiles that
     /// name no saved profile. Version 4 has no folders in the tab list, so its
     /// tabs read as loose. Version 5 has no closed tabs, so its list reads empty.
+    /// Version 6 saves only the first window, so it reads as one.
     #[must_use]
     pub fn migrate(mut self) -> Self {
+        let from = self.version;
+        self.windows = std::mem::take(&mut self.windows)
+            .into_iter()
+            .map(|mut w| {
+                w.version = from;
+                w.windows.clear();
+                w.migrate()
+            })
+            .collect();
         if self.version < 2 {
             for tab in self.spaces.iter_mut().flat_map(|s| s.pinned.iter_mut()) {
                 tab.pinned_url.get_or_insert_with(|| tab.url.clone());
@@ -211,7 +226,7 @@ impl SavedSession {
             }
         }
         if self.version != VERSION {
-            tracing::info!(from = self.version, to = VERSION, "session migrated");
+            tracing::info!(from, to = VERSION, "session migrated");
         }
         self.version = VERSION;
         self
@@ -288,6 +303,7 @@ impl SavedSession {
             },
             typed: browser.typed_urls().to_vec(),
             closed: closed::save(&browser.closed_records()),
+            windows: Vec::new(),
         }
     }
 
@@ -413,7 +429,17 @@ impl SavedSession {
         (browser, sidebar)
     }
 
-    /// Total number of saved tabs across every space and the Essentials.
+    /// Builds every saved window: this one first, then [`SavedSession::windows`]
+    /// in order.
+    #[must_use]
+    pub fn restore_windows(&self) -> Vec<(Browser, Sidebar)> {
+        std::iter::once(self)
+            .chain(&self.windows)
+            .map(Self::restore)
+            .collect()
+    }
+
+    /// Total number of saved tabs across every window, space and the Essentials.
     #[must_use]
     pub fn tab_count(&self) -> usize {
         self.essentials.len()
@@ -422,6 +448,7 @@ impl SavedSession {
                 .iter()
                 .map(|s| s.pinned.len() + s.tabs.len())
                 .sum::<usize>()
+            + self.windows.iter().map(Self::tab_count).sum::<usize>()
     }
 }
 
@@ -586,6 +613,7 @@ mod tests {
             sidebar: SavedSidebar::default(),
             typed: vec![],
             closed: vec![],
+            windows: vec![],
         };
         let (b, sidebar) = saved.restore();
         assert_eq!(b.spaces().len(), 1);
@@ -716,7 +744,7 @@ mod tests {
         );
         assert!((sidebar.width() - 260.0).abs() < f64::EPSILON);
         let out = serde_json::to_string(&SavedSession::capture(&b, &sidebar)).unwrap();
-        assert!(out.contains(r#""version":6"#));
+        assert!(out.contains(&format!(r#""version":{VERSION}"#)));
         assert!(
             !out.contains("essentials"),
             "empty fields stay out of the file"

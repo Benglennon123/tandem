@@ -34,6 +34,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-engine-cef` | Chromium via CEF, the engine for every tab. Behind the `cef` feature. Embeds a browser in each tab's view. Drives agent tabs through in-process DevTools (`agent`, `embed::devtools`): navigation and snapshots so far, no input yet. Reports fullscreen and playing audio, see [media](media.md). |
 | `tandem-session` | Site permissions per profile, in `<profile>/permissions.json`, the per-site ad blocking switch included. Chromium keeps cookies and storage. |
 | `tandem-adblock` | Built-in ad and tracker blocking with Brave's `adblock` engine: EasyList and EasyPrivacy compiled into the app, whether a request is blocked, and which selectors a page hides. No CEF. See [ADR 0048](adr/0048-built-in-ad-and-tracker-blocking.md). |
+| `tandem-durable` | Profile files that survive a crash, a forced quit or power loss: a synced write with a backup, and a read that falls back to it. The session, settings, site permissions and tailors use it. See [what is never lost](#what-is-never-lost). |
 | `tandem-site-rules` | Site rules for agents, one line of text per rule, in `<profile>/site-rules.sqlite`. The broker tells agents a site's rules, and the agents page's Site rules edit them. See [ADR 0051](adr/0051-site-rules-for-agents.md). |
 | `tandem-broker` | Single owner of tab state. Enforces ownership and control. |
 | `tandem-mcp` | rmcp server. One `TandemServer` per connection. Its tools are `execute`, which runs agent JavaScript against the `tandem` API, and `screenshot`, plus the recipe tools when recipes are on. `execute` needs the `code-mode` feature, which the app always turns on. See [ADR 0031](adr/0031-code-mode-is-the-only-way-in.md). |
@@ -180,16 +181,34 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 
 ## Browser session
 
-The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it.
+The chrome saves its model to `<profile>/session.json` so a relaunch picks up where the human left off. `tandem-ui-mac` owns it. Every normal window is saved, see [what is never lost](#what-is-never-lost).
 
-- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which tab sits in which, in Pinned or the tab list, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It also holds the named profiles and each space's profile. It has a `version` field, now 6. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, version 2 files, which have no Essentials or folders, version 3 files, which have no profiles, version 4 files, which have no folders in the tab list, and version 5 files, which have no closed tabs. A bump adds a step there, a test, and a fixture in `crates/tandem-ui-mac/tests/fixtures/session/`.
+- `model::saved::SavedSession` is the file's shape: the window's Essentials, spaces, pinned tabs and tabs with URL and title, each pinned and Essential tab's pinned page, folders and which tab sits in which, in Pinned or the tab list, order, the active tab of each space (an Essential or one of its own) and the active space, folded sections and folders, compact mode, sidebar width and typed URLs. It also holds the named profiles and each space's profile. Other normal windows sit in `windows`, each saved the same way, in the order they opened. It has a `version` field, now 7. `SavedSession::migrate` reads version 1 files, where each pinned tab's URL becomes its pinned page, version 2 files, which have no Essentials or folders, version 3 files, which have no profiles, version 4 files, which have no folders in the tab list, version 5 files, which have no closed tabs, and version 6 files, which save the first window only. A bump adds a step there, a test, and a fixture in `crates/tandem-ui-mac/tests/fixtures/session/`.
 - Restore is a pure function, `SavedSession::restore`, and `SavedSession::restore_or_first_run` picks the launch state. `tests/session_round_trip.rs` checks capture, save, load, migrate and restore over hundreds of generated browsers.
-- `store::SessionStore` writes it on a background thread. A change is written after 500 ms without changes, or at most 3 s after it was made. The shell flushes it once the run loop ends.
-- Each write goes to a temp file synced to disk, the old file becomes `session.json.bak`, and the temp file is renamed into place. A file that cannot be read or parsed is moved to `session.json.bad` (or `.bad.2` and on, never replacing an earlier one), and loading falls back to the backup.
+- `store::SessionStore` writes it on a background thread. Each window saves through its own `store::WindowSession`, and the writer puts them in one file. A change is written after 300 ms without changes, or at most 1 s after it was made. The shell flushes it as quitting starts and once the run loop ends.
+- Each write goes through `tandem_durable::write`, and loading through `tandem_durable::read`. See [what is never lost](#what-is-never-lost).
 - Private windows are never saved, see `model::saved::saves_window` and [ADR 0010](adr/0010-windows-and-private-windows.md). Splits are not saved.
 - Closed tabs are saved, archived ones and agents' included, so the Closed list survives a relaunch (`model::saved::closed`, version 6). Each keeps its page, space by index, section, place, folder by name, who closed it, and when, in seconds since 1970, so ages and "Keep closed tabs" go by the wall clock. An agent's closed tab comes back among your tabs, still marked as the agent's close. With "Until you quit" the controller leaves them out of the file (`SavedSession::without_closed`), so quitting clears them. Until the settings arrive at launch it keeps them, so an early save never drops them.
 - On launch only the active tab loads. Other tabs load the first time they are shown.
 - Agent tabs are not saved. See [ADR 0007](adr/0007-session-restore-drops-agent-tabs.md).
+
+## What is never lost
+
+A crash, a forced quit, a kill or power loss never loses the human's stuff. See [ADR 0055](adr/0055-the-humans-stuff-survives-any-exit.md).
+
+- `tandem-durable` writes the session, settings, site permissions and tailors. The bytes go to a temp file synced with `F_FULLFSYNC`. The old file is hard linked as `<name>.bak`. The temp file is renamed over the old one, and the folder is synced. At every moment the file holds the old contents or the new, whole.
+- Reading tries the file, then its backup. A file that cannot be read or parsed moves to `<name>.bad`, or `.bad.2` and on, and is never overwritten. Only when both are bad does tandem start that file fresh.
+- So a damaged file costs at most the last change to it. A damaged settings file no longer resets every setting, and an unreadable one is never overwritten with defaults.
+- The session writer saves at most 1 s after a change. A crash loses at most that second. Over 30 random kills the crash test measured at most 1.03 s.
+- Every normal window is saved, in the order it opened. Windows that close while the app quits stay saved. The last window closed stays saved too, until another window saves.
+- History and site rules are SQLite. History runs in WAL mode with `synchronous = NORMAL`: a crash loses nothing committed, and power loss can lose the last few commits but never corrupts the file. Site rules use SQLite's defaults, which sync each commit.
+- Chromium keeps cookies and site storage, and recovers them itself.
+- Killing a renderer or the GPU process loses no tab. The tab shows that its page ended, and Chromium starts a new process for the next page.
+- Every format has a fixture. Session files of each version are in `crates/tandem-ui-mac/tests/fixtures/session/`. Whole profiles, one per format change, are in `crates/tandem-ui-mac/tests/fixtures/profiles/`, and `tests/profile_upgrade.rs` opens each with today's build. It fails when a format changes without a new profile.
+- `just crash-test` runs the app in the background, kills it at random moments, mid launch and mid save, and checks the session after each. It also kills the renderers and the GPU process. See `scripts/check/crash-test.py`.
+- `app_started` reports whether the run before quit normally, for the crash-free sessions rate, and `store_recovered` reports a damaged file. See [telemetry](telemetry.md).
+
+What can still be lost: up to 1 s of session changes in a crash, the last change to a damaged settings, permissions or tailor file, and what is never saved, such as splits, back history, form fields, scroll places after a relaunch and private windows.
 
 ## Tabs in the sidebar
 
@@ -326,7 +345,7 @@ The chrome opens any number of windows. `tandem-ui-mac::mac::BrowserWindows` own
 - Agent tabs open in the most recently focused normal window.
 - Private windows share one in-memory CEF request context and one private `tandem-session` session. Neither touches disk, and both end when the last private window closes. Private tabs never reach the broker.
 - Each space belongs to a profile. Default uses the global CEF context. A named profile has its own on-disk context and `tandem-session` session, keyed by one `SessionId`. See [ADR 0018](adr/0018-space-profiles.md).
-- The session file saves the first window only, for now.
+- The session file saves every normal window. A window closed while others stay open leaves it. See [what is never lost](#what-is-never-lost).
 - A link from another app opens in a quick window, a small window of its own that belongs to the normal window used last. Its page loads in the active space's profile, and "Open in" moves it into that space as a tab without a reload. Settings > Tabs can open these links as tabs instead. See [ADR 0044](adr/0044-links-from-other-apps-open-in-a-quick-window.md).
 - AppKit's own window restoration is off. The app delegate tells AppKit not to save or restore window state, since the session file already restores tandem's windows. See [ADR 0024](adr/0024-launch-without-system-extras.md).
 

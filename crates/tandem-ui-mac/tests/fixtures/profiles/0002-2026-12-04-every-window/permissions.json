@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "sites": {
+    "https://meet.example": {
+      "camera": "allow",
+      "location": "deny"
+    }
+  }
+}

@@ -171,7 +171,10 @@ fn main() -> anyhow::Result<()> {
             std::fs::create_dir_all(&dir)?;
             let mut sidebar = tandem_ui_mac::model::Sidebar::default();
             sidebar.set_width(width);
-            chrome.save_session_to(tandem_ui_mac::store::SessionStore::start(&dir)?, sidebar);
+            chrome.save_session_to(
+                tandem_ui_mac::store::SessionStore::start(&dir)?.window(),
+                Some(sidebar),
+            );
             Some(dir)
         }
         None => None,
