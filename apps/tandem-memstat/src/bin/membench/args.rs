@@ -30,6 +30,10 @@ pub(crate) struct Args {
     /// Variants run after the browsers.
     #[arg(long = "variant", value_name = "NAME=SWITCHES")]
     variants: Vec<String>,
+    /// An environment variable for a variant, such as
+    /// `squeeze=TANDEM_MEMORY_PRESSURE=warn`. Only `TANDEM_` variables. Repeat for each.
+    #[arg(long = "variant-env", value_name = "NAME=VAR=VALUE")]
+    variant_env: Vec<String>,
     /// The quick loop: six fixture pages, tandem alone unless told otherwise,
     /// short timings, no idle and no prompt. Results go to target/membench/quick/.
     #[arg(long)]
@@ -112,6 +116,19 @@ impl Args {
             variant.name = name.to_owned();
             variant.switches = Some(switches.to_owned());
             subjects.push(variant);
+        }
+        for spec in &self.variant_env {
+            let (name, var) = parse_variant(spec)?;
+            if !var.starts_with("TANDEM_") || !var.contains('=') {
+                bail!("variant env {spec}: write it as NAME=TANDEM_VAR=VALUE");
+            }
+            let Some(variant) = subjects
+                .iter_mut()
+                .find(|s| s.name == name && s.switches.is_some())
+            else {
+                bail!("variant env {spec}: no --variant named {name}");
+            };
+            variant.env.push(var.to_owned());
         }
         if let Some(dup) = duplicate(&subjects) {
             bail!("two runs are named {dup}. Give each variant its own name");
@@ -323,6 +340,7 @@ mod tests {
             app: "/t.app".into(),
             version: "1".into(),
             switches: None,
+            env: Vec::new(),
         };
         assert_eq!(duplicate(&[b("tandem"), b("lean")]), None);
         assert_eq!(

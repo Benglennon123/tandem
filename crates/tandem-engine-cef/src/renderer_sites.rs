@@ -75,6 +75,14 @@ impl Frames {
         self.frames.retain(|(id, _), _| *id != browser);
     }
 
+    /// The process that runs `browser`'s main frame, once it has answered.
+    pub(crate) fn page_process(&self, browser: i32) -> Option<i32> {
+        self.frames
+            .iter()
+            .find(|((id, _), hosted)| *id == browser && hosted.main)
+            .map(|(_, hosted)| hosted.pid)
+    }
+
     /// Sites by process ID. A site a process runs as a page is not listed again
     /// among its frames.
     fn by_pid(&self) -> BTreeMap<i32, RendererSites> {
@@ -165,6 +173,9 @@ mod tests {
         frames.note(3, "m3", true, 300, "https://news.ycombinator.com/");
         frames.note(3, "f3", false, 300, "about:blank");
         let sites = frames.by_pid();
+        assert_eq!(frames.page_process(1), Some(100));
+        assert_eq!(frames.page_process(3), Some(300));
+        assert_eq!(frames.page_process(4), None);
         assert_eq!(sites.len(), 3);
         assert_eq!(sites[&100].pages, ["github.com"]);
         assert!(sites[&100].frames.is_empty());

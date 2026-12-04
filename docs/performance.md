@@ -393,6 +393,7 @@ just bundle-shell --release
 just mem-quick --variant lean="--disable-features=SpareRendererForSitePerProcess"
 just mem-quick --variant a="--switch-a" --variant b="--switch-b" --runs 3
 just mem-quick --browser tandem --browser /tmp/before/tandem-shell.app   # two builds
+just mem-quick --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn   # a TANDEM_ variable
 ```
 
 It is the same benchmark as `just mem-bench`, with `--quick`:
@@ -700,7 +701,7 @@ What it shows:
 
 Ideas to try, in order of what they might save:
 
-1. Unload by size. The engine now knows each tab's renderer, so the unloader can know its footprint. Under memory pressure, or past a budget, unload the largest hidden renderer first instead of waiting 10 minutes for every tab. A hidden video or news tab frees 100 to 190 MB.
+1. Unload by size. Done for memory pressure, see [idle tabs](#idle-tabs). A budget for tandem's own total, with no pressure, is not done.
 2. Find the 1.7 GB renderer. Run a build with sites for a day and read `just mem-history`. If one site's renderer grows through a session, it is a leak in that page or in tandem's injected scripts, such as tailors or the helper scripts, and worth a DevTools heap snapshot.
 3. Block more third-party frames. A frame-only renderer costs 15 to 80 MB. Check which frames get through built-in blocking on the live pages, such as Google ad and consent frames, and whether a list or a cosmetic rule stops them.
 4. Pause hidden video. The video page held 150 to 190 MB in a hidden tab. Media in a hidden tab with no sound could pause after a while, then the tab unload, as Chrome's Memory Saver does.
@@ -710,6 +711,7 @@ Ideas to try, in order of what they might save:
 
 - Background tabs held a renderer forever. Human tabs now unload after 10 minutes off screen. See [architecture](architecture.md#idle-tabs).
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
+- Under memory pressure, the largest hidden tabs unload without waiting. See [architecture](architecture.md#idle-tabs). Each unload logs `what=memory pressure` with the tab's `mb`. Measured on December 4 2026 with `just mem-quick --hold 200 --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn`, 2 runs: 727 MB (722 to 732) against 1011 MB (977 to 1044), -284 MB, -28%. The app and article tabs, the two largest, unloaded at the second and third minute checks, and renderers fell from 324 to 121 MB. Real pressure was not tried. The cost is the same as an idle unload, sooner: the tab loads again when the human opens it.
 
 ### Agent responsiveness
 

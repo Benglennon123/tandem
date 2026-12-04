@@ -9,6 +9,9 @@
 //! download in progress. A tab's time off screen counts from when it was last
 //! shown or last stopped playing sound, so music in a background tab is never
 //! unloaded in the moment between two songs.
+//!
+//! Under memory pressure, [`IdleTabs::largest`] picks the hidden tabs whose pages
+//! hold the most memory, without waiting for the usual time off screen.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -20,6 +23,14 @@ use super::downloads::DownloadId;
 
 /// How long a tab stays loaded off screen when the human has not set a time.
 pub const DEFAULT_AFTER: Duration = Duration::from_secs(10 * 60);
+
+/// Under memory pressure, how long a tab must be off screen before it can unload.
+/// A tab the human just left is likely the one they go back to.
+pub const PRESSURE_AFTER: Duration = Duration::from_secs(60);
+
+/// Under memory pressure, the least memory a tab's page must hold to unload. Less
+/// is not worth losing the page's state for.
+pub const PRESSURE_MIN_BYTES: u64 = 32 << 20;
 
 /// When tabs unload. `None` keeps every tab loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,25 +120,78 @@ impl IdleTabs {
         let Some(after) = self.policy.after else {
             return Vec::new();
         };
-        let active = browser.active_tab().map(|t| t.id);
         let mut due: Vec<(Instant, TabId)> = self
-            .hidden_at
-            .iter()
-            .filter(|(id, at)| {
-                let Some(tab) = browser.tab(**id) else {
-                    return false;
-                };
-                Some(**id) != active
-                    && tab.agent.is_none()
-                    && !tab.audio.playing
-                    && !self.downloading.contains_key(id)
-                    && now.saturating_duration_since(**at) >= after
-            })
-            .map(|(id, at)| (*at, *id))
+            .eligible(browser, after, now)
+            .map(|(id, at)| (at, id))
             .collect();
         due.sort();
         due.into_iter().map(|(_, id)| id).collect()
     }
+
+    /// Under memory pressure: up to `count` loaded tabs to unload at `now`, those
+    /// whose pages hold the most memory first. `bytes` is each tab's share of its
+    /// renderer, as [`shares`] works out. A tab must be off screen for
+    /// [`PRESSURE_AFTER`] and hold at least [`PRESSURE_MIN_BYTES`]. With unloading
+    /// turned off, none.
+    pub fn largest(
+        &mut self,
+        browser: &Browser,
+        loaded: impl Fn(TabId) -> bool,
+        bytes: &HashMap<TabId, u64>,
+        now: Instant,
+        count: usize,
+    ) -> Vec<TabId> {
+        self.hidden_at
+            .retain(|id, _| browser.tab(*id).is_some() && loaded(*id));
+        if self.policy.after.is_none() {
+            return Vec::new();
+        }
+        let mut big: Vec<(u64, TabId)> = self
+            .eligible(browser, PRESSURE_AFTER, now)
+            .filter_map(|(id, _)| Some((*bytes.get(&id)?, id)))
+            .filter(|(size, _)| *size >= PRESSURE_MIN_BYTES)
+            .collect();
+        big.sort_by(|a, b| b.cmp(a));
+        big.into_iter().take(count).map(|(_, id)| id).collect()
+    }
+
+    /// Hidden tabs that may unload after `after` off screen, with when they left.
+    fn eligible<'a>(
+        &'a self,
+        browser: &'a Browser,
+        after: Duration,
+        now: Instant,
+    ) -> impl Iterator<Item = (TabId, Instant)> + 'a {
+        let active = browser.active_tab().map(|t| t.id);
+        self.hidden_at.iter().filter_map(move |(id, at)| {
+            let tab = browser.tab(*id)?;
+            let idle = Some(*id) != active
+                && tab.agent.is_none()
+                && !tab.audio.playing
+                && !self.downloading.contains_key(id)
+                && now.saturating_duration_since(*at) >= after;
+            idle.then_some((*id, *at))
+        })
+    }
+}
+
+/// Each tab's share of its renderer's memory: the renderer's bytes split evenly
+/// between the tabs it runs. `renderers` maps each loaded tab to its renderer's
+/// process ID, and `sizes` each process ID to its footprint. Tabs whose renderer
+/// is unknown or unmeasured are left out.
+#[must_use]
+pub fn shares(renderers: &HashMap<TabId, i32>, sizes: &HashMap<i32, u64>) -> HashMap<TabId, u64> {
+    let mut tabs_per: HashMap<i32, u64> = HashMap::new();
+    for pid in renderers.values() {
+        *tabs_per.entry(*pid).or_default() += 1;
+    }
+    renderers
+        .iter()
+        .filter_map(|(tab, pid)| {
+            let size = sizes.get(pid)?;
+            Some((*tab, size / tabs_per.get(pid).copied().unwrap_or(1).max(1)))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -233,6 +297,49 @@ mod tests {
         assert!(b.close(old).is_ok());
         assert!(idle.due(&b, |_| true, start + 60 * MIN).is_empty());
         assert!(idle.hidden_at.is_empty());
+    }
+
+    const MB: u64 = 1 << 20;
+
+    #[test]
+    fn under_pressure_the_largest_hidden_tabs_unload_first() {
+        let (mut b, mut idle, old, active, start) = setup();
+        let big = b.open_tab("https://big.test/", "");
+        let small = b.open_tab("https://small.test/", "");
+        let fresh = b.open_tab("https://fresh.test/", "");
+        assert!(b.activate(active).is_ok());
+        idle.hidden(big, start);
+        idle.hidden(small, start);
+        idle.hidden(fresh, start + 2 * MIN);
+        let bytes = HashMap::from([
+            (old, 80 * MB),
+            (big, 200 * MB),
+            (small, 20 * MB),
+            (fresh, 500 * MB),
+            (active, 900 * MB),
+        ]);
+        let now = start + 2 * MIN;
+        // The fresh tab left a moment ago, the small one is not worth it, and the
+        // active one is in use.
+        assert_eq!(idle.largest(&b, |_| true, &bytes, now, 3), vec![big, old]);
+        assert_eq!(idle.largest(&b, |_| true, &bytes, now, 1), vec![big]);
+        assert_eq!(
+            idle.largest(&b, |_| true, &bytes, now + MIN, 1),
+            vec![fresh]
+        );
+        idle.set_policy(UnloadPolicy { after: None });
+        assert!(idle.largest(&b, |_| true, &bytes, now, 3).is_empty());
+    }
+
+    #[test]
+    fn tabs_sharing_a_renderer_split_its_memory() {
+        let (a, b, c) = (TabId::new(), TabId::new(), TabId::new());
+        let renderers = HashMap::from([(a, 10), (b, 10), (c, 11)]);
+        let sizes = HashMap::from([(10, 300 * MB), (12, 5 * MB)]);
+        let shares = shares(&renderers, &sizes);
+        assert_eq!(shares.get(&a), Some(&(150 * MB)));
+        assert_eq!(shares.get(&b), Some(&(150 * MB)));
+        assert_eq!(shares.get(&c), None);
     }
 
     #[test]

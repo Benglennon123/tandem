@@ -304,6 +304,14 @@ impl EmbeddedBrowser {
         }
     }
 
+    /// The process ID of the renderer that runs this page's main frame, once the
+    /// page has loaded. See [`crate::renderer_sites`].
+    #[must_use]
+    pub fn renderer(&self) -> Option<i32> {
+        let id = self.slot.live()?.id();
+        crate::renderer_sites::with(|frames| frames.page_process(id))
+    }
+
     /// Runs `f` on the browser now if it has arrived, or as soon as it does.
     /// Dropped if the page is dropped first.
     pub fn with_live(&self, f: impl FnOnce(&LiveBrowser) + Send + 'static) {

@@ -10,18 +10,20 @@
 //! [`report`] is plain data with tests. The process list comes from the OS, which
 //! only macOS supports for now.
 
-#![cfg_attr(target_os = "macos", allow(unsafe_code))] // libproc calls in `darwin`.
+#![cfg_attr(target_os = "macos", allow(unsafe_code))] // libproc and sysctl calls.
 
 #[cfg(target_os = "macos")]
 mod darwin;
 pub mod format;
 pub mod history;
 mod logger;
+mod pressure;
 pub mod report;
 mod unload;
 
 pub use history::{Tabs, note_tabs};
 pub use logger::spawn_logger;
+pub use pressure::{PRESSURE_ENV, Pressure, pressure};
 pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
 pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};
 

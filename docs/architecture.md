@@ -301,6 +301,7 @@ A tab's browser is made asynchronously. The tab gets its page view at once and t
 - `model::unload::IdleTabs` remembers when each loaded tab left the screen and picks the ones due. It never picks the active tab, agent tabs, tabs playing sound or tabs with a download running.
 - The shell checks every window once a minute, then checks that live browsers do not outnumber page views. `model::pages::PageViews` owns every page view a window holds. See [live counts](performance.md#live-counts).
 - `tabs.unload_idle` and `tabs.unload_after_minutes` in `settings.json` turn it off or change the time.
+- Under memory pressure, the minute check does not wait. When macOS reports warning pressure, each window unloads its largest hidden tab, and under critical its three largest. A tab must have been off screen for a minute and hold at least 32 MB, its share of its renderer. The same tabs are safe as above, and turning unloading off turns this off too. `chrome::pressure` reads the level and each process's footprint. `IdleTabs::largest` picks the tabs. The engine knows each tab's renderer from `renderer_sites`. `TANDEM_MEMORY_PRESSURE=warn` or `critical` pretends, for a background run.
 
 ## Web panels
 

@@ -87,7 +87,13 @@ pub(crate) fn summarize(browsers: &[Browser], results: &[RunResult]) -> Vec<Summ
             Some(Summary {
                 browser: b.name.clone(),
                 version: b.version.clone(),
-                switches: b.switches.clone(),
+                switches: b.switches.clone().map(|s| {
+                    std::iter::once(s)
+                        .chain(b.env.iter().cloned())
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                }),
                 runs: runs.len(),
                 marks,
                 peak: median(&each(&RunResult::peak)),
@@ -275,6 +281,7 @@ mod tests {
             app: "/x.app".into(),
             version: "1.0".to_owned(),
             switches: None,
+            env: Vec::new(),
         }
     }
 
