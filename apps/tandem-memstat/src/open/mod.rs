@@ -59,6 +59,15 @@ pub fn open_tabs(
     Ok(())
 }
 
+/// Minimizes the browser's window, as a person sends it to the Dock. Only
+/// Chromium browsers can be asked to from outside.
+pub fn minimize(driver: Driver) -> anyhow::Result<()> {
+    match driver {
+        Driver::Devtools(port) => devtools::minimize(port),
+        Driver::Bidi(_) => bail!("Firefox and Zen cannot be minimized from outside"),
+    }
+}
+
 /// A browser ready to take tabs.
 enum Opener {
     Devtools(u16),

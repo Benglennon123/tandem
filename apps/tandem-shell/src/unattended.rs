@@ -41,6 +41,42 @@ pub(crate) fn bring_to_front(
     }
 }
 
+/// Set by the energy benchmark: this many seconds after launch, every window goes
+/// to the Dock, as a person leaves a browser in the background. The benchmark
+/// minimizes Chromium browsers at the same point over DevTools.
+const MINIMIZE_VAR: &str = "TANDEM_BENCH_MINIMIZE_SECS";
+
+/// Minimizes every window once [`MINIMIZE_VAR`]'s seconds have passed, when set.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+pub(crate) fn minimize_from_env() {
+    let Some(secs) = std::env::var(MINIMIZE_VAR)
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+    else {
+        return;
+    };
+    let spawned = std::thread::Builder::new()
+        .name("tandem-bench-minimize".to_owned())
+        .spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(secs));
+            tandem_engine_cef::embed::post_to_ui(|| {
+                let Some(mtm) = objc2::MainThreadMarker::new() else {
+                    return;
+                };
+                let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+                for window in app.windows().iter() {
+                    if window.isVisible() {
+                        window.miniaturize(None);
+                    }
+                }
+                tracing::info!("minimized for the benchmark");
+            });
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "the benchmark window will not minimize");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::is_on;

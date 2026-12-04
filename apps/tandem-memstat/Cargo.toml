@@ -1,6 +1,6 @@
 [package]
 name = "tandem-memstat"
-description = "Measures how much memory tandem uses: `tandem-memstat` reads a running tandem, `tandem-membench` compares browsers on the same pages."
+description = "Measures how much memory and energy tandem uses: `tandem-memstat` reads a running tandem, `tandem-membench` and `tandem-energybench` compare browsers on the same pages."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,8 +16,13 @@ path = "src/main.rs"
 name = "tandem-membench"
 path = "src/bin/membench/main.rs"
 
+[[bin]]
+name = "tandem-energybench"
+path = "src/bin/energybench/main.rs"
+
 [dependencies]
 tandem-memory.workspace = true
+tandem-energy.workspace = true
 tandem-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true

@@ -144,6 +144,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     // After the draw: a window ordered above other apps before its first frame is
     // flushed makes macOS activate the app, even when launched not to.
     crate::unattended::bring_to_front(&app, chrome.window().as_deref());
+    crate::unattended::minimize_from_env();
     SAVED.with(|s| *s.borrow_mut() = Some(chrome));
     crate::launch::step("startup menu", || windows.install_menu(&app));
     tracing::info!("browser window open");

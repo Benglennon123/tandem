@@ -8,7 +8,7 @@ use crate::window::{Rate, Window};
 #[must_use]
 pub fn header(first: &str) -> String {
     format!(
-        "{first:<22}{:>6}{:>10}{:>9}{:>8}{:>10}{:>8}",
+        "{first:<26}{:>6}{:>10}{:>9}{:>8}{:>10}{:>8}",
         "count", "mW", "J/min", "CPU %", "wakeups/s", "idle/s"
     )
 }
@@ -18,7 +18,7 @@ pub fn header(first: &str) -> String {
 pub fn row(name: &str, count: Option<usize>, rate: &Rate) -> String {
     let count = count.map_or(String::new(), |c| c.to_string());
     format!(
-        "{name:<22}{count:>6}{:>10.1}{:>9.2}{:>8.2}{:>10.1}{:>8.1}",
+        "{name:<26}{count:>6}{:>10.1}{:>9.2}{:>8.2}{:>10.1}{:>8.1}",
         rate.milliwatts,
         rate.joules_per_minute(),
         rate.cpu_percent,

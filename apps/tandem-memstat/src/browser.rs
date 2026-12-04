@@ -152,12 +152,13 @@ impl Browser {
             Kind::Tandem => {
                 let profile = dir.join("profile");
                 std::fs::create_dir_all(&profile).context("creating the tandem profile")?;
-                // Skip the first-run welcome, which would cover the window.
-                std::fs::write(
-                    profile.join("settings.json"),
-                    r#"{"version":1,"welcome":{"shown":true}}"#,
-                )
-                .context("writing tandem settings")?;
+                // Skip the first-run welcome, which would cover the window. On
+                // fixture pages, ad blocking is off: their ads are local frames on
+                // `ads.localhost` and `tracker.localhost`, which tandem's lists
+                // block and no other browser does by default, so tandem would
+                // load less than the rest.
+                std::fs::write(profile.join("settings.json"), tandem_settings(urls))
+                    .context("writing tandem settings")?;
                 let gaps: Vec<String> = schedule
                     .gaps()
                     .iter()
@@ -231,6 +232,17 @@ impl Browser {
             }
         }
         Ok(launch)
+    }
+}
+
+/// tandem's first settings: the welcome shown, and ad blocking off when every
+/// page is a local fixture.
+fn tandem_settings(urls: &[String]) -> &'static str {
+    let fixtures = !urls.is_empty() && urls.iter().all(|u| u.contains(".localhost:"));
+    if fixtures {
+        r#"{"version":1,"welcome":{"shown":true},"blocking":{"ads_and_trackers":false}}"#
+    } else {
+        r#"{"version":1,"welcome":{"shown":true}}"#
     }
 }
 
@@ -438,6 +450,14 @@ mod tests {
                 .contains(&"TANDEM_MEMORY_PRESSURE=warn".to_owned())
         );
         Ok(())
+    }
+
+    #[test]
+    fn tandem_blocks_no_fixture_ads_but_keeps_blocking_on_live_sites() {
+        let fixture = ["http://news.localhost:81/feed.html".to_owned()];
+        let live = ["https://example.com/".to_owned()];
+        assert!(tandem_settings(&fixture).contains(r#""ads_and_trackers":false"#));
+        assert!(!tandem_settings(&live).contains("blocking"));
     }
 
     #[test]

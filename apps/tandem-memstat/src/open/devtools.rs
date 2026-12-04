@@ -33,6 +33,69 @@ pub(super) fn open(port: u16, url: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Minimizes the window of the browser's first page, as a person sends the
+/// browser to the Dock. Uses the browser's own DevTools session, which attaches
+/// to no page.
+pub(super) fn minimize(port: u16) -> anyhow::Result<()> {
+    let targets: Vec<Target> =
+        serde_json::from_str(&request(port, "GET", "/json/list")?).context("reading targets")?;
+    let page = targets
+        .iter()
+        .find(|t| t.kind == "page")
+        .context("no page to minimize")?;
+    let version: Version =
+        serde_json::from_str(&request(port, "GET", "/json/version")?).context("reading version")?;
+    let path = browser_path(&version.socket).context("no browser socket")?;
+    let mut socket = super::ws::Socket::connect(port, path)?;
+    let window = call(
+        &mut socket,
+        1,
+        "Browser.getWindowForTarget",
+        serde_json::json!({ "targetId": page.id }),
+    )?;
+    let window_id = window["windowId"].as_i64().context("no window id")?;
+    call(
+        &mut socket,
+        2,
+        "Browser.setWindowBounds",
+        serde_json::json!({ "windowId": window_id, "bounds": { "windowState": "minimized" } }),
+    )?;
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+struct Version {
+    #[serde(rename = "webSocketDebuggerUrl")]
+    socket: String,
+}
+
+/// The path of `ws://127.0.0.1:9222/devtools/browser/<id>`.
+fn browser_path(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("ws://")?;
+    rest.find('/').map(|at| &rest[at..])
+}
+
+/// Sends one DevTools command and waits for its answer, skipping events.
+fn call(
+    socket: &mut super::ws::Socket,
+    id: u64,
+    method: &str,
+    params: serde_json::Value,
+) -> anyhow::Result<serde_json::Value> {
+    let message = serde_json::json!({ "id": id, "method": method, "params": params });
+    socket.send(&message.to_string())?;
+    loop {
+        let mut reply: serde_json::Value = serde_json::from_str(&socket.receive()?)?;
+        if reply["id"].as_u64() != Some(id) {
+            continue;
+        }
+        if let Some(error) = reply.get("error") {
+            bail!("{method}: {error}");
+        }
+        return Ok(reply["result"].take());
+    }
+}
+
 /// One request to the DevTools server, returning the body.
 fn request(port: u16, method: &str, path: &str) -> anyhow::Result<String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).context("connecting to devtools")?;
@@ -88,6 +151,15 @@ mod tests {
         let targets: Vec<Target> = serde_json::from_str(json)?;
         assert_eq!(targets.iter().filter(|t| t.kind == "page").count(), 1);
         Ok(())
+    }
+
+    #[test]
+    fn the_browser_socket_path_drops_the_host() {
+        assert_eq!(
+            browser_path("ws://127.0.0.1:9222/devtools/browser/ab-cd"),
+            Some("/devtools/browser/ab-cd")
+        );
+        assert_eq!(browser_path("http://x/y"), None);
     }
 
     #[test]

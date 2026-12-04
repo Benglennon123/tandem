@@ -1,0 +1,27 @@
+# The tabs `just energy` opens for its idle and background scenarios, one at a
+# time, in this order. Twenty tabs of a usual day: mail and chat that sync in
+# the background, documents, feeds with ads, photos, a map and many articles.
+# No video, so nothing plays. The last tab stays in front and holds still, as a
+# page left open does. The benchmark serves this folder and fills in {port}.
+# Change the list or a page in its own commit, since results from different
+# lists do not compare.
+http://mail1.localhost:{port}/mail.html?seed=1
+http://wiki1.localhost:{port}/article.html?seed=2
+http://docs1.localhost:{port}/docs.html?seed=4
+http://news1.localhost:{port}/feed.html?seed=5
+http://chat1.localhost:{port}/chat.html?seed=6
+http://forum1.localhost:{port}/forum.html?seed=7
+http://app1.localhost:{port}/app.html?seed=8
+http://wiki2.localhost:{port}/article.html?seed=9
+http://photos1.localhost:{port}/photos.html?seed=10
+http://wiki3.localhost:{port}/article.html?seed=11
+http://forum2.localhost:{port}/forum.html?seed=12
+http://wiki4.localhost:{port}/article.html?seed=13
+http://docs2.localhost:{port}/docs.html?seed=14
+http://news2.localhost:{port}/feed.html?seed=15
+http://wiki5.localhost:{port}/article.html?seed=16
+http://photos2.localhost:{port}/photos.html?seed=17
+http://forum3.localhost:{port}/forum.html?seed=18
+http://wiki6.localhost:{port}/article.html?seed=19
+http://maps1.localhost:{port}/map.html?seed=20
+http://front.localhost:{port}/article.html?seed=99&still=1

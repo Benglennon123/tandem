@@ -3075,6 +3075,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-energy"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "tandem-memory",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "tandem-engine"
 version = "0.0.0"
 dependencies = [
@@ -3231,6 +3241,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-core",
+ "tandem-energy",
  "tandem-memory",
  "tandem-workspace-hack",
  "tempfile",
