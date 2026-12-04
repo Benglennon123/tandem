@@ -53,7 +53,8 @@ build="${TANDEM_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
 sparkle_dir=""
 if [[ "${TANDEM_UPDATES:-}" == 1 ]]; then
   : "${TANDEM_SITE_URL:?set TANDEM_SITE_URL to the site, such as https://example.com}"
-  key_file="apps/tandem-shell/sparkle-public-key"
+  # TANDEM_UPDATE_PUBLIC_KEY_FILE swaps in a throwaway key for trying updates. See docs/releasing.md.
+  key_file="${TANDEM_UPDATE_PUBLIC_KEY_FILE:-apps/tandem-shell/sparkle-public-key}"
   if [[ ! -s "$key_file" ]]; then
     echo "no $key_file. Run just update-keys once to make the signing key." >&2
     exit 1

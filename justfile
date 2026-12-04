@@ -204,6 +204,11 @@ dmg *ARGS: seed
 release VERSION *ARGS: seed
     scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
 
+# Upload a release to GitHub Releases, in TANDEM_RELEASES_REPO. The human runs it,
+# after `just release`. Safe to run again. See docs/releasing.md.
+publish VERSION:
+    scripts/release/publish-macos.sh {{VERSION}}
+
 # Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
 update-keys:
     scripts/release/update-keys.sh

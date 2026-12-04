@@ -9,11 +9,12 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "test": "node --test src/lib/*.test.ts",
     "budget": "node scripts/check-budget.mjs",
     "bench:import": "node scripts/import-bench.mjs",
     "fonts": "scripts/subset-fonts.sh",
     "astro": "astro",
-    "verify": "astro check && astro build && node scripts/check-budget.mjs"
+    "verify": "astro check && pnpm test && astro build && node scripts/check-budget.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^11.0.22",
@@ -25,6 +26,7 @@
   "private": true,
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/node": "^22.20.7",
     "typescript": "^6.0.3"
   }
 }
