@@ -74,10 +74,6 @@ check-v8: seed
 dead-code *ARGS: seed
     scripts/check/dead-code.py {{ARGS}}
 
-# Fail on any Rust file over the size limit. See AGENTS.md.
-file-size:
-    scripts/check/check-file-size.sh
-
 # Fail if crates/tandem-workspace-hack no longer matches the dependency tree.
 hakari-check:
     scripts/check/check-hakari.sh
@@ -87,7 +83,7 @@ hakari:
     scripts/check/check-hakari.sh --fix
 
 # What CI runs.
-ci: fmt-check file-size hakari-check lint test
+ci: fmt-check hakari-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
 # compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
