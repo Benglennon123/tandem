@@ -130,7 +130,7 @@ Done over Christmas 2026, before the repo goes public.
 | Developer ID and notarization | Certificate and notarytool profile set up. See [releasing](releasing.md#one-time-setup) | Certificate made 2026-12-04, valid to 2028-01-03. App ID `com.tandem-browser.tandem` registered. Notarytool profile `tandem` stored |
 | Passkey entitlement | Applied for on the macOS Browsers Passkeys request form, then granted, and in a provisioning profile. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) | Applied for 2026-12-04 from the App ID's Capability Requests tab. Waiting on Apple |
 | Passkeys in agent tabs | Every passkey use shows the macOS sheet, so the human approves it. Apple may ask | Not checked |
-| Sparkle keys | `just update-keys`, public key committed, private key backed up | Not done |
+| Sparkle keys | `just update-keys`, public key committed, private key backed up | Key made 2026-12-04 and its public half committed. The private key is in the release Mac's login keychain. Private key backed up 2026-12-04 |
 | Hardened runtime | Camera, microphone, location, passkeys and heavy JavaScript pages work on the signed build | Not run. CEF has not run signed yet |
 | Updates | A full update on this Mac with a local feed, then from the real feed | Not run |
 | First launch after an update | `app_launched` `window_ms` on the first launch of a signed build, under 2 s | Not measured |

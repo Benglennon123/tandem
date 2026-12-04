@@ -60,6 +60,7 @@ mkdir -p "$out"
 cp LICENSE "$out/LICENSE.txt"
 cp NOTICE "$out/NOTICE.txt"
 cp "$static/cef.txt" "$static/v8.txt" "$static/easylist.txt" "$out/"
+cp apps/tandem-shell/bundle/Fonts/OFL-geist.txt "$out/fonts.txt"
 
 # Chromium's credits, which CEF's distribution carries: the about:credits page.
 if [[ ! -s "$cef_dir/CREDITS.html" ]]; then

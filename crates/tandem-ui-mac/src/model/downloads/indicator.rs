@@ -1,4 +1,4 @@
-//! What tells you a download is happening when the shelf is out of sight: the
+//! What tells you a download is happening when the list is out of sight: the
 //! progress ring on the downloads button, and the notice at the top of the page
 //! when one of yours starts or ends.
 
@@ -106,23 +106,36 @@ mod tests {
             total: None,
             status,
             agent: agent.map(str::to_owned),
+            finished: None,
         }
+    }
+
+    fn put(d: &mut Downloads, update: DownloadUpdate, agent: Option<&str>) {
+        d.apply(update, agent, std::time::SystemTime::UNIX_EPOCH);
     }
 
     #[test]
     fn no_ring_while_nothing_runs() {
         let mut d = Downloads::default();
         assert_eq!(d.ring(), None);
-        d.apply(update(1, 10, Some(10), DownloadStatus::Done), None);
+        put(&mut d, update(1, 10, Some(10), DownloadStatus::Done), None);
         assert_eq!(d.ring(), None);
     }
 
     #[test]
     fn ring_sums_the_running_downloads() {
         let mut d = Downloads::default();
-        d.apply(update(1, 25, Some(100), DownloadStatus::InProgress), None);
-        d.apply(update(2, 75, Some(100), DownloadStatus::InProgress), None);
-        d.apply(update(3, 9, Some(9), DownloadStatus::Done), None);
+        put(
+            &mut d,
+            update(1, 25, Some(100), DownloadStatus::InProgress),
+            None,
+        );
+        put(
+            &mut d,
+            update(2, 75, Some(100), DownloadStatus::InProgress),
+            None,
+        );
+        put(&mut d, update(3, 9, Some(9), DownloadStatus::Done), None);
         let ring = d.ring().expect("running");
         assert_eq!(ring.fraction, Some(0.5));
         assert!(!ring.agent);
@@ -131,19 +144,24 @@ mod tests {
     #[test]
     fn ring_with_no_known_size_has_no_fraction() {
         let mut d = Downloads::default();
-        d.apply(update(1, 25, None, DownloadStatus::InProgress), None);
+        put(
+            &mut d,
+            update(1, 25, None, DownloadStatus::InProgress),
+            None,
+        );
         assert_eq!(d.ring().and_then(|r| r.fraction), None);
     }
 
     #[test]
     fn ring_takes_the_accent_only_when_every_download_is_an_agents() {
         let mut d = Downloads::default();
-        d.apply(
+        put(
+            &mut d,
             update(1, 0, None, DownloadStatus::InProgress),
             Some("Claude"),
         );
         assert!(d.ring().expect("running").agent);
-        d.apply(update(2, 0, None, DownloadStatus::InProgress), None);
+        put(&mut d, update(2, 0, None, DownloadStatus::InProgress), None);
         assert!(!d.ring().expect("running").agent);
     }
 

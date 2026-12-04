@@ -10,8 +10,9 @@
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
-//! `notice-more`, the protected media notice and its explanation, or `downloads`, one
-//! of your downloads running and one done, with a few closed tabs. `--icons <dir>`
+//! `notice-more`, the protected media notice and its explanation, `downloads`, one
+//! of your downloads running, one done and one failed, with a few closed tabs, or
+//! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
@@ -23,6 +24,9 @@
 #[path = "support/agents_demo.rs"]
 mod agents_demo;
 #[cfg(target_os = "macos")]
+#[path = "support/downloads_demo.rs"]
+mod downloads_demo;
+
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
 #[cfg(target_os = "macos")]
@@ -108,7 +112,7 @@ fn main() -> anyhow::Result<()> {
     }
     if matches!(
         demo.as_deref(),
-        Some("closed" | "closed-row" | "closed-bar" | "downloads")
+        Some("closed" | "closed-row" | "closed-bar" | "downloads" | "downloads-list")
     ) {
         tabs_demo::closed(&mut browser, agent)?;
     }
@@ -203,7 +207,11 @@ fn main() -> anyhow::Result<()> {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
-        Some("downloads") => downloads_demo(&chrome),
+        Some("downloads") => downloads_demo::add(&chrome),
+        Some("downloads-list") => {
+            downloads_demo::add(&chrome);
+            chrome.perform(Command::ShowDownloads);
+        }
         Some("replay") => {
             // Its own folder, never a running tandem's.
             chrome.set_replay_dir(std::env::temp_dir().join("tandem-replay-demo"));
@@ -278,33 +286,6 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
-
-    // One of your downloads part way, and one an agent finished.
-    fn downloads_demo(chrome: &BrowserChrome) {
-        use std::path::PathBuf;
-        use tandem_ui_mac::model::downloads::{DownloadId, DownloadStatus, DownloadUpdate};
-        const MB: u64 = 1024 * 1024;
-        let update = |id, name: &str, received, status| DownloadUpdate {
-            id: DownloadId(id),
-            path: PathBuf::from("/Users/me/Downloads").join(name),
-            received,
-            total: Some(10 * MB),
-            status,
-        };
-        chrome.download_changed(
-            None,
-            update(1, "invoice-2026-11.pdf", 10 * MB, DownloadStatus::Done),
-        );
-        chrome.download_changed(
-            None,
-            update(
-                2,
-                "quarterly-report.pdf",
-                4 * MB,
-                DownloadStatus::InProgress,
-            ),
-        );
-    }
 
     // Runs the main run loop for a while, so queued work and animations finish.
     fn settle(time: std::time::Duration) {

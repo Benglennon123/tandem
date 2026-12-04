@@ -46,6 +46,8 @@ ENTRIES = [
     ("v8.txt", "V8", "The JavaScript engine agents' code runs in."),
     ("easylist.txt", "EasyList and EasyPrivacy",
      "The ad and tracker filter lists, under CC BY-SA 3.0."),
+    ("fonts.txt", "Geist and Geist Mono",
+     "The interface typefaces, under the SIL Open Font License 1.1."),
     ("sparkle.txt", "Sparkle", "How tandem updates itself, under the MIT license."),
 ]
 

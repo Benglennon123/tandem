@@ -57,6 +57,13 @@ let ink3 = color(0x857F74)
 // The default agent accent, ink blue. Only the agent's parts use it.
 let accent = color(0x3A5BB8)
 
+// The app's bundled faces, so the art matches the app on a Mac without them installed.
+// make-dmg-macos.sh runs this from the repo root.
+for file in ["Geist-Regular.ttf", "GeistMono-Regular.ttf"] {
+    let url = URL(fileURLWithPath: "apps/tandem-shell/bundle/Fonts/\(file)")
+    CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+}
+
 func font(_ names: [String], _ size: CGFloat, fallback: NSFont) -> NSFont {
     for name in names {
         if let f = NSFont(name: name, size: size) { return f }
@@ -65,11 +72,11 @@ func font(_ names: [String], _ size: CGFloat, fallback: NSFont) -> NSFont {
 }
 let serif = font(["Newsreader", "Georgia"], 26, fallback: NSFont.systemFont(ofSize: 26))
 let sans = font(
-    ["Google Sans Flex", "GoogleSansFlex-Regular"], 15,
+    ["Geist", "Geist-Regular"], 15,
     fallback: NSFont.systemFont(ofSize: 15, weight: .medium))
 func mono(_ size: CGFloat) -> NSFont {
     font(
-        ["JetBrains Mono", "JetBrainsMono-Regular", "JetBrainsMonoNL-Regular"], size,
+        ["Geist Mono", "GeistMono-Regular"], size,
         fallback: NSFont.monospacedSystemFont(ofSize: size, weight: .regular))
 }
 

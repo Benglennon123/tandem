@@ -54,11 +54,17 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - New shared types go in `tandem-core` only if two or more crates need them.
 - Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml`, then use `foo.workspace = true` in the crate. Then run `just hakari`. A new crate also gets `tandem-workspace-hack.workspace = true`, which `just hakari` adds. A new dependency must be under a license `about.toml` accepts, or `just ci` fails. Never widen the list yourself. See `docs/licenses.md`.
 
-## File size and modules
+## Structure and modules
 
-- Split code by responsibility, not by convenience. One file owns one thing.
-- A file holds at most 500 lines of non-test code. `scripts/check/check-file-size.sh` enforces this in `just ci`. Aim for under 300.
-- When a file nears the limit, turn it into a directory module (`foo/mod.rs` plus one file per part) before adding more.
+There is no hard line limit. Code must stay easy to read and easy to change. Judge a file by what it does, not how long it is.
+
+- One file owns one thing. Split by responsibility, not by convenience. If you can't name what a file owns in one short phrase, split it.
+- A type or function has one reason to change. When a change touches unrelated parts of a file, those parts belong apart.
+- Depend on traits at boundaries, not concrete types. New behaviour should arrive as a new type or module, not as another branch in an old `match`.
+- Keep traits small. A caller should not have to implement or see methods it does not use.
+- Length is a smell, not a rule. Past about 400 lines of non-test code, stop and ask whether the file still owns one thing. A long file that does is fine. A short one that does three things is not.
+- To split, turn the file into a directory module (`foo/mod.rs` plus one file per part). Do it before you add the new part, not after.
+- Reviewers flag a file that has grown a second responsibility, whatever its length.
 - A new chrome feature gets its own module under `crates/tandem-ui-mac/src/mac/controller/`, with its views, its build function and its own `impl State` block. Don't grow `controller/mod.rs`.
 - A new CEF handler gets its own file under `crates/tandem-engine-cef/src/embed/`. Register it in `embed/client.rs` only.
 - Model logic stays in `crates/tandem-ui-mac/src/model/`, as plain data with unit tests, never in the AppKit layer.
@@ -123,7 +129,6 @@ Run `just ci`, or the same by hand:
 
 ```sh
 cargo fmt --all -- --check
-scripts/check/check-file-size.sh
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```

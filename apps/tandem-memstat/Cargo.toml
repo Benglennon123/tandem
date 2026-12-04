@@ -18,6 +18,7 @@ path = "src/bin/membench/main.rs"
 
 [dependencies]
 tandem-memory.workspace = true
+tandem-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true

@@ -31,7 +31,7 @@
 //! - `toast`: brief confirmations, such as a copied link.
 //! - `link_hover`: the pill that shows the link under the pointer.
 //! - `updates`: what pages and the broker report back.
-//! - `downloads`: the downloads shelf at the bottom of the sidebar.
+//! - `downloads`: the downloads button in the bottom bar and the card it opens.
 //! - `closed`: the Closed panel and list, and reopening a closed tab.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `pages`: closing tabs and letting go of their page views, and the leak check.
@@ -91,6 +91,7 @@ mod session;
 mod sidebar;
 mod sidebar_input;
 mod site_icons;
+mod space_name;
 mod spaces;
 mod split;
 mod strip;
@@ -191,7 +192,7 @@ pub(crate) struct State {
     glance: glance::GlanceCard,
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
-    downloads: downloads::DownloadShelf,
+    downloads: downloads::DownloadsView,
     /// The Closed panel the bin opens over the tab list.
     closed: closed::ClosedPanelViews,
     /// The page in HTML fullscreen, and the window state it changed.
@@ -335,6 +336,7 @@ impl State {
                 0.0
             }
             Command::ShowClosedTabs => self.show_closed_tabs(),
+            Command::ShowDownloads => self.show_downloads(),
             // The controller handles these before they reach the state.
             Command::OpenSettings
             | Command::OpenAgents
@@ -428,7 +430,7 @@ impl State {
         self.update_address();
         self.update_fills();
         self.update_toolbar();
-        self.sync_shelf();
+        self.sync_downloads();
         self.sync_closed_panel();
         drop(sidebar_timed);
 

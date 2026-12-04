@@ -86,6 +86,8 @@ pub struct Agent {
     pub runs: u32,
     /// When it last did anything, to pick it when the page opens.
     pub last_active: SystemTime,
+    /// What it last said it is doing, in one line.
+    pub task: Option<String>,
 }
 
 impl Agent {
@@ -101,6 +103,7 @@ impl Agent {
             run: 0,
             runs: 0,
             last_active: now,
+            task: None,
         }
     }
 
@@ -313,6 +316,7 @@ impl AgentCenter {
                 agent.runs += 1;
                 agent.run = agent.runs;
             }
+            AgentEvent::Task { task } => agent.task = Some(task),
             AgentEvent::CallEnded { ok, ms } => {
                 if agent.run > 0 {
                     let line = HistoryLine::new(HistoryKind::Run, lines::run_text(ok, ms));
@@ -348,6 +352,15 @@ impl AgentCenter {
             }
         }
         out
+    }
+
+    /// What `agent` last said it is doing, with the tabs it holds, whose panels
+    /// show it.
+    #[must_use]
+    pub fn task_of(&self, agent: AgentId) -> Option<(&str, Vec<TabId>)> {
+        let agent = self.agents.iter().find(|a| a.id == agent)?;
+        let tabs = agent.tabs.iter().map(|t| t.tab).collect();
+        Some((agent.task.as_deref()?, tabs))
     }
 
     /// Takes in a step an agent took in `tab`.

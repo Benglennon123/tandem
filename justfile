@@ -74,10 +74,6 @@ check-v8: seed
 dead-code *ARGS: seed
     scripts/check/dead-code.py {{ARGS}}
 
-# Fail on any Rust file over the size limit. See AGENTS.md.
-file-size:
-    scripts/check/check-file-size.sh
-
 # Fail if crates/tandem-workspace-hack no longer matches the dependency tree.
 hakari-check:
     scripts/check/check-hakari.sh
@@ -92,7 +88,7 @@ licenses-check:
     scripts/release/licenses.sh --check
 
 # What CI runs.
-ci: fmt-check file-size hakari-check licenses-check lint test
+ci: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
 # compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
@@ -128,6 +124,12 @@ perf: seed
 # Pass --app "Google Chrome" to compare, -p for every process, --watch 5 to follow it.
 mem *ARGS:
     cargo run -q -p tandem-memstat --bin tandem-memstat -- {{ARGS}}
+
+# Sum up the memory tandem kept of itself, a sample a minute while it runs: sizes by
+# role, how they moved, which sessions grew and the largest processes. Read only.
+# Pass --since 168 for a week, --dir PATH for a dev profile's memory folder, --json.
+mem-history *ARGS:
+    cargo run -q -p tandem-memstat --bin tandem-memstat -- --history {{ARGS}}
 
 # Compare tandem's memory with other browsers under the same load: tabs opened one
 # by one to 10, 30 and 60, then idle to 15 and 45 minutes. About 5.5 hours for two
@@ -208,6 +210,11 @@ dmg *ARGS: seed
 # runs it. Pass --unsigned to try updates on this Mac only. See docs/releasing.md.
 release VERSION *ARGS: seed
     scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
+
+# Upload a release to GitHub Releases, in TANDEM_RELEASES_REPO. The human runs it,
+# after `just release`. Safe to run again. See docs/releasing.md.
+publish VERSION:
+    scripts/release/publish-macos.sh {{VERSION}}
 
 # Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
 update-keys:

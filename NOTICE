@@ -13,6 +13,7 @@ The tandem app bundles third-party software under its own licenses:
   Public License 2.0. Its source is at https://github.com/brave/adblock-rust.
 - EasyList and EasyPrivacy, by The EasyList authors, under the Creative Commons
   Attribution-ShareAlike 3.0 license. https://easylist.to/
+- Geist and Geist Mono, under the SIL Open Font License 1.1.
 - Sparkle (MIT), in builds that update themselves.
 
 Their license texts are in the app at tandem.app/Contents/Resources/licenses/,

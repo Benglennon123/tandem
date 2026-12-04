@@ -32,7 +32,7 @@ The performance section shows memory next to other browsers from `just mem-bench
 ## Analytics
 
 - Page views: PostHog loads after the page is idle, only when `PUBLIC_POSTHOG_KEY` is set. It goes through `/ingest`, a first-party proxy (`src/pages/ingest/[...path].ts`), so blockers don't drop it.
-- Downloads: every download button links to `/download` (`src/pages/download.ts`). It records a `download` event on the server, with UTM tags and referrer, then redirects to `DOWNLOAD_URL`.
+- Downloads: every download button links to `/download` (`src/pages/download.ts`). It records a `download` event on the server, with UTM tags and referrer, then redirects to the newest release's disk image under `RELEASES_URL`.
 
 ## Deploy
 

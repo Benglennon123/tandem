@@ -167,7 +167,7 @@ impl State {
         }
     }
 
-    /// Frames the bar above the downloads shelf, at the foot of a sidebar
+    /// Frames the bar above the bottom bar, at the foot of a sidebar
     /// `width` wide whose tab list ends at `bottom`. Returns the room it took.
     pub(in super::super) fn apply_panel_bar_frames(&self, width: f64, bottom: f64) -> f64 {
         let bar = sidebar_bar(self.panel_count(), width);

@@ -15,13 +15,14 @@ What third-party software the app ships, where its licenses come from, and how t
 | `rust.html` | Every Rust crate in `tandem-shell` and `tandem-mcp` | cargo-about, with `about.toml` |
 | `v8.txt` | How V8 reaches the app, through the `v8` crate | `apps/tandem-shell/bundle/licenses/` |
 | `easylist.txt` | EasyList and EasyPrivacy, CC BY-SA 3.0 | `apps/tandem-shell/bundle/licenses/` |
+| `fonts.txt` | Geist and Geist Mono, SIL Open Font License 1.1 | `apps/tandem-shell/bundle/Fonts/OFL-geist.txt`, which also sits next to the fonts in `Contents/Resources/Fonts` |
 | `sparkle.txt` | Sparkle, MIT, with the licenses of the code it includes | `LICENSE` in the Sparkle release, only in builds with updates |
 
 Settings, Updates ends with "Open source licenses". It leaves settings and opens `index.html` in a tab. The model is `crates/tandem-ui-mac/src/model/licenses.rs`.
 
-The app bundles no fonts. It uses the interface fonts installed on the Mac. The fonts in `site/src/fonts/` are the website's.
+The app bundles Geist and Geist Mono in `Contents/Resources/Fonts`, with their OFL text beside them. The fonts in `site/src/fonts/` are the website's.
 
-Nothing else sits in `Contents/Frameworks` or `Contents/Resources`: the CEF framework, the helper apps, Sparkle in builds with updates, the icon and these licenses.
+Nothing else sits in `Contents/Frameworks` or `Contents/Resources`: the CEF framework, the helper apps, Sparkle in builds with updates, the icon, the fonts and these licenses.
 
 ## Rust crates
 

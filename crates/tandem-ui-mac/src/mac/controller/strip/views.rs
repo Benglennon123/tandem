@@ -39,8 +39,6 @@ pub(in crate::mac::controller) struct StripViews {
     settings: Retained<Surface>,
     /// How wide the space button's words and chevron are, from the last update.
     pub(in crate::mac::controller) words: Cell<f64>,
-    /// True while the downloads card is open.
-    pub(in crate::mac::controller) shelf_open: Cell<bool>,
     /// The button under the pointer.
     hover: Cell<Option<StripButton>>,
 }
@@ -104,7 +102,6 @@ pub(in crate::mac::controller) fn build_strip(
         ring,
         settings,
         words: Cell::new(0.0),
-        shelf_open: Cell::new(false),
         hover: Cell::new(None),
     }
 }
@@ -179,7 +176,7 @@ impl State {
             hovered: on(StripButton::Space),
         });
         strip.downloads.set_fill(Fill::Tool {
-            hovered: on(StripButton::Downloads) || strip.shelf_open.get(),
+            hovered: on(StripButton::Downloads) || self.downloads.is_open(),
         });
         strip.settings.set_fill(Fill::Tool {
             hovered: on(StripButton::Settings) || self.cover_in_page(),
