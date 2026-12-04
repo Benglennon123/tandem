@@ -15,11 +15,19 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
-- [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
-- [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
+- [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
-- [ ] When this repo goes public, move hosting to it. See moving hosts below.
+- [ ] When this repo goes public, work through the list below.
+
+## After the repo goes public
+
+Do these right after the repo turns public. Dependabot alerts and the repo homepage are already on.
+
+- [ ] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo.
+- [ ] Turn on secret scanning with push protection in Settings, Security.
+- [ ] Make the CI checks required for `main` in a branch ruleset.
+- [ ] Move release hosting to this repo, if wanted. See moving hosts below.
 
 ## How updates work
 

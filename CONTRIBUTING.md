@@ -24,4 +24,4 @@ By sending a contribution, you agree it is licensed under the [Apache License 2.
 
 ## Security
 
-Please do not report security problems in a public issue. Use GitHub's private vulnerability reporting on this repository instead.
+Please do not report security problems in a public issue. Use GitHub's private vulnerability reporting on this repository instead. [SECURITY.md](SECURITY.md) says what is in scope.
