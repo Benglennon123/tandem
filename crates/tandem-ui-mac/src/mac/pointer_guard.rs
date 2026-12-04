@@ -23,8 +23,8 @@ fn receiver(before: &str) -> &str {
 }
 
 /// True when `view` cannot catch clicks once faded: it is built as a
-/// decoration, it is hidden somewhere, or the fade at `line` removes it when
-/// done.
+/// decoration, it is hidden somewhere, it is a window that ignores the mouse,
+/// or the fade at `line` removes it when done.
 fn lets_clicks_through(view: &str, lines: &[&str], line: usize) -> bool {
     let src = lines.join("\n");
     let decoration = [
@@ -33,6 +33,7 @@ fn lets_clicks_through(view: &str, lines: &[&str], line: usize) -> bool {
     ];
     if decoration.iter().any(|d| src.contains(d.as_str()))
         || src.contains(&format!("{view}.setHidden(true)"))
+        || src.contains(&format!("{view}.setIgnoresMouseEvents(true)"))
     {
         return true;
     }
