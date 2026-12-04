@@ -35,5 +35,5 @@ Harder:
 - Releasing needs the Apple Developer account, a notarytool profile and the signing key on the Mac that releases.
 - Losing the private key means every copy already out there stops updating. It has to be backed up.
 - The bundle id and the feed URL are fixed once a release ships. Changing either strands those copies.
-- A private repo's releases can't be downloaded without a token, so while the source is private, releases go in a separate public repo that holds only release files. Until `RELEASES_URL` is set, checks get a 503, which Sparkle treats as a quiet failure.
+- A private repo's releases can't be downloaded without a token, so the first release waits for this repo to go public. Until `RELEASES_URL` is set, checks get a 503, which Sparkle treats as a quiet failure.
 - The hardened runtime with CEF needs testing on a real build before the first public release.

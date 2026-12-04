@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publishes a release made by release-macos.sh on GitHub Releases. See docs/releasing.md.
+# Publishes a release made by release-macos.sh on this repo's GitHub Releases. See
+# docs/releasing.md.
 #
 # The release goes up as a draft under the tag v<version>, its files are uploaded, and
 # only then is it published and marked latest. So the site's /appcast.xml never points
@@ -15,14 +16,13 @@
 # Usage: scripts/release/publish-macos.sh <version>
 #
 # Needs:
-#   TANDEM_RELEASES_REPO  owner/repo that holds the releases, such as
-#                         Benglennon123/tandem-releases. See docs/releasing.md, Hosting.
+#   the tag v<version> pushed to this repo, on the release commit.
 #   TANDEM_RELEASES_DIR   the same folder release-macos.sh used. Optional.
-#   gh, signed in with write access to that repo.
+#   gh, signed in with write access to this repo.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/publish-macos.sh <version>}"
-repo="${TANDEM_RELEASES_REPO:?set TANDEM_RELEASES_REPO to the repo that holds releases, such as owner/tandem-releases}"
+repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 releases="${TANDEM_RELEASES_DIR:-$HOME/Library/Application Support/tandem-releases}"
 tag="v$version"
 dmg="target/release-$version/tandem-$version.dmg"
@@ -58,15 +58,11 @@ shopt -s nullglob
 files+=("$releases/tandem$build-"*.delta)
 shopt -u nullglob
 
-# In the source repo the tag is the release commit, pushed by hand. Never let gh make one.
-create_args=()
-if [[ "$repo" == "$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)" ]]; then
-  create_args+=(--verify-tag)
-fi
+# The tag is the release commit, pushed by hand. Never let gh make one.
 if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   gh release create "$tag" --repo "$repo" --draft --title "tandem $version" \
     --notes "tandem $version for macOS. New installs: download tandem.dmg." \
-    ${create_args[@]+"${create_args[@]}"}
+    --verify-tag
 fi
 
 # Uploads the files not already there at the same size. $@: paths.

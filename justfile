@@ -241,8 +241,8 @@ dmg *ARGS: seed
 release VERSION *ARGS: seed
     scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
 
-# Upload a release to GitHub Releases, in TANDEM_RELEASES_REPO. The human runs it,
-# after `just release`. Safe to run again. See docs/releasing.md.
+# Upload a release to this repo's GitHub Releases. The human runs it, after
+# `just release` and pushing its tag. Safe to run again. See docs/releasing.md.
 publish VERSION:
     scripts/release/publish-macos.sh {{VERSION}}
 

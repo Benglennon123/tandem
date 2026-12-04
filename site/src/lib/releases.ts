@@ -1,8 +1,8 @@
 // Where each release file lives on GitHub Releases. See docs/releasing.md, Hosting.
 //
-// `RELEASES_URL` is a repo's releases page, such as
-// https://github.com/<owner>/<repo>/releases. Every release is its own tag, v<version>.
-// Builds only ever know the site's URLs, so the repo can change without a new app.
+// `RELEASES_URL` is this repo's releases page,
+// https://github.com/Benglennon123/tandem/releases. Every release is its own tag,
+// v<version>. Builds only ever know the site's URLs, so hosting can move without a new app.
 
 /** The update feed: the newest release's appcast, which lists every version. */
 export function appcastUrl(releases: string): string {
