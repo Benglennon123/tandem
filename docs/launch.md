@@ -127,7 +127,7 @@ Done over Christmas 2026, before the repo goes public.
 | Final bundle id | Chosen, reverse DNS on a domain we own. Apple grants the passkey entitlement to one App ID | `com.tandem-browser.tandem`. See [ADR 0036](adr/0036-bundle-id.md) |
 | Final site domain | Chosen. It fixes the update feed URL in every build | `tandem-browser.com` |
 | Apple Developer Program | Enrolled, about $99 a year. An organization account shows the company name and needs a D-U-N-S number | Enrolled as Silvercan limited, team `T48MUZ75F3` |
-| Developer ID and notarization | Certificate and notarytool profile set up. See [releasing](releasing.md#one-time-setup) | Certificate made 2026-12-04, valid to 2028-01-03. App ID `com.tandem-browser.tandem` registered. Notarytool profile not set up |
+| Developer ID and notarization | Certificate and notarytool profile set up. See [releasing](releasing.md#one-time-setup) | Certificate made 2026-12-04, valid to 2028-01-03. App ID `com.tandem-browser.tandem` registered. Notarytool profile `tandem` stored |
 | Passkey entitlement | Applied for on the macOS Browsers Passkeys request form, then granted, and in a provisioning profile. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) | Applied for 2026-12-04 from the App ID's Capability Requests tab. Waiting on Apple |
 | Passkeys in agent tabs | Every passkey use shows the macOS sheet, so the human approves it. Apple may ask | Not checked |
 | Sparkle keys | `just update-keys`, public key committed, private key backed up | Not done |
