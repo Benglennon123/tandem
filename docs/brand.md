@@ -329,6 +329,7 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 
 - The panel is warm charcoal, the Ink `paper`, in both modes. It sits across from the sidebar: sidebar on the left puts it on the right, and the other way round. With tabs on top it goes on the right. The fold icon mirrors with it.
 - Its header is the agent's mark, then its name in the serif, then the status line under it with the working dot.
+- When the agent has said what it is doing, through `execute`'s `task`, that line sits under the header, across the panel, in mono `small` and `ink-2`. It is the agent's own words, so mono. It wraps onto as many lines as it needs and is never cut short, and the button and steps move down to make room.
 - A known agent shows its maker's mark in the maker's own color, and its maker's name: `gemini-cli-mcp-client` reads "Gemini". A maker's color too dark to read on charcoal (under 3:1) is drawn in `ink` instead. This is the one place a color other than ours appears in the chrome. It names the agent, so it never means activity.
 - Any other agent gets tandem's open ring, the agent half of the logo, with its initial in the serif. Its name drops the words clients add, such as "mcp" and "client".
 - Steps in the panel use the interface face. The status line and the sidebar rows keep mono.

@@ -310,6 +310,11 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_control(tab, control));
     }
 
+    /// Sets the line saying what the agent in `tab` is doing, as the agent said it.
+    pub fn set_agent_task(&self, tab: TabId, task: &str) {
+        self.controller.with_state(|s| s.set_agent_task(tab, task));
+    }
+
     /// Adds a step an agent took to its tab's trail, as the broker reports it.
     pub fn agent_step(&self, tab: TabId, step: tandem_core::trail::Step) {
         self.controller.with_state(|s| s.agent_step(tab, step));

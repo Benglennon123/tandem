@@ -77,6 +77,29 @@ pub(crate) fn forget(state: &mut State, tab: TabId) -> Option<PageHandle> {
     page
 }
 
+/// The longest task, in characters. The panel wraps it, so this only keeps a
+/// rambling agent from filling the panel.
+const TASK_CHARS: usize = 200;
+
+/// `text` on one line, its runs of whitespace made one space, cut after the last
+/// whole word within [`TASK_CHARS`]. `None` when nothing is left.
+fn one_line(text: &str) -> Option<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.is_empty() {
+        return None;
+    }
+    let line = words.join(" ");
+    if line.chars().count() <= TASK_CHARS {
+        return Some(line);
+    }
+    let cut: String = line.chars().take(TASK_CHARS + 1).collect();
+    match cut.rfind(' ') {
+        Some(end) => Some(cut[..end].trim_end().to_owned()),
+        // One word longer than the limit: cut inside it.
+        None => Some(cut.chars().take(TASK_CHARS).collect()),
+    }
+}
+
 impl Broker {
     /// Sends every [`AgentEvent`] to `hook`. See [`AgentHook`].
     #[must_use]
@@ -105,6 +128,14 @@ impl Broker {
     pub fn call_started(&self, agent: AgentId, tool: &str) {
         let tool = tool.to_owned();
         notify(&self.state(), agent, AgentEvent::CallStarted { tool });
+    }
+
+    /// Tells the hook what `agent` says it is doing, as one short line. A blank
+    /// line says nothing.
+    pub fn set_task(&self, agent: AgentId, task: &str) {
+        if let Some(task) = one_line(task) {
+            notify(&self.state(), agent, AgentEvent::Task { task });
+        }
     }
 
     /// Tells the hook the call ended.
@@ -239,6 +270,8 @@ mod tests {
         let agent = AgentId::new();
         b.agent_connected(agent, "claude");
         b.call_started(agent, "execute");
+        b.set_task(agent, "  Booking a table\n for two ");
+        b.set_task(agent, " \n ");
         b.call_ended(agent, true, 12);
         b.pause_agent(agent);
         b.agent_gone(agent);
@@ -253,10 +286,22 @@ mod tests {
                 AgentEvent::CallStarted {
                     tool: "execute".into()
                 },
+                AgentEvent::Task {
+                    task: "Booking a table for two".into()
+                },
                 AgentEvent::CallEnded { ok: true, ms: 12 },
                 AgentEvent::Paused,
                 AgentEvent::Gone,
             ]
         );
+    }
+
+    #[test]
+    fn a_long_task_is_cut_to_one_line() {
+        let long = "word\n".repeat(60);
+        let line = one_line(&long).unwrap();
+        assert!(line.chars().count() <= TASK_CHARS);
+        assert!(line.ends_with("word"));
+        assert!(!line.contains('\n'));
     }
 }
