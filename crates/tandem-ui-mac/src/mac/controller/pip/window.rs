@@ -1,17 +1,17 @@
-//! The floating window: an `NSPanel` that holds a tab's page view, with a clear
-//! event view over it for the buttons and for dragging.
+//! The floating window: a [`ClickPanel`] that holds a tab's page view, with a
+//! clear event view over it for the buttons and for dragging.
 
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{
-    NSAnimatablePropertyContainer, NSAutoresizingMaskOptions, NSBackingStoreType, NSImageView,
-    NSPanel, NSTitlebarSeparatorStyle, NSView, NSWindowButton, NSWindowCollectionBehavior,
+    NSAnimatablePropertyContainer, NSAutoresizingMaskOptions, NSImageView, NSPanel,
+    NSTitlebarSeparatorStyle, NSView, NSWindowButton, NSWindowCollectionBehavior,
     NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSRect, NSSize, NSString};
 
 use crate::mac::style::{animate, animate_then, color, ns_rect, symbol};
-use crate::mac::views::{EventView, Fill, Handler, Source, Surface};
+use crate::mac::views::{ClickPanel, EventView, Fill, Handler, Source, Surface};
 use crate::model::pip::{Button, VideoSize, min_size};
 use crate::tokens::motion::{Ease, FAST};
 use crate::tokens::pip::{BUTTON, LETTERBOX, SYMBOL};
@@ -52,13 +52,14 @@ impl PipWindow {
             | NSWindowStyleMask::Resizable
             | NSWindowStyleMask::FullSizeContentView
             | NSWindowStyleMask::NonactivatingPanel;
-        let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
-            NSPanel::alloc(mtm),
-            frame,
-            style,
-            NSBackingStoreType::Buffered,
-            false,
-        );
+        let overlay = EventView::new(mtm, Source::Pip, true, true);
+        overlay.track_pointer_always();
+        overlay.set_handler(handler);
+        let panel = ClickPanel::create(mtm, frame, style);
+        // The back and close buttons sit in the title bar's band, which would
+        // otherwise take the first click on a panel that is not key.
+        panel.send_clicks_to(&overlay, |w, h, x, y| Button::at(w, h, x, y).is_some());
+        let panel = Retained::into_super(panel);
         // SAFETY: the panel is owned here, so AppKit must not free it on close.
         unsafe { panel.setReleasedWhenClosed(false) };
         panel.setTitle(&NSString::from_str("Picture in picture"));
@@ -90,11 +91,6 @@ impl PipWindow {
         panel.setContentMinSize(NSSize::new(min_w, min_h));
         panel.setBackgroundColor(Some(&letterbox()));
 
-        let overlay = EventView::new(mtm, Source::Pip, true, true);
-        overlay.track_pointer_always();
-        // The back and close buttons sit in the title bar's band.
-        overlay.keep_clicks();
-        overlay.set_handler(handler);
         let controls = Button::ALL
             .into_iter()
             .map(|button| {
@@ -243,8 +239,7 @@ impl PipWindow {
 }
 
 /// Hides the panel's see-through title bar. It sits over the top of the video,
-/// where the close and back buttons are, and on a panel that is not key it takes
-/// the first click for itself, so those buttons needed two. Walks up from the
+/// and would otherwise zoom the window on a double click there. Walks up from the
 /// close button to the view the window's frame view holds, never the frame view
 /// itself, as the depth differs between macOS versions.
 fn hide_title_bar(panel: &NSPanel) {

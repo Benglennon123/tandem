@@ -1,6 +1,6 @@
 //! [`EventView`]: forwards pointer, scroll and resize events to a Rust closure.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
@@ -123,9 +123,6 @@ pub(crate) struct EventViewIvars {
     source: Source,
     capture: bool,
     report_resize: bool,
-    /// Every click is the view's own, never the start of a window drag, even in
-    /// a title bar. See [`EventView::keep_clicks`].
-    keeps_clicks: Cell<bool>,
     handler: RefCell<Option<Handler>>,
 }
 
@@ -142,13 +139,6 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
-        }
-
-        #[unsafe(method(mouseDownCanMoveWindow))]
-        fn mouse_down_can_move_window(&self) -> bool {
-            // SAFETY: calls NSView's own mouseDownCanMoveWindow.
-            !self.ivars().keeps_clicks.get()
-                && unsafe { msg_send![super(self), mouseDownCanMoveWindow] }
         }
 
         #[unsafe(method(acceptsFirstMouse:))]
@@ -285,21 +275,12 @@ impl EventView {
             source,
             capture,
             report_resize,
-            keeps_clicks: Cell::new(false),
             handler: RefCell::new(None),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         this.setWantsLayer(true);
         this
-    }
-
-    /// Keeps every click for this view. A see-through view otherwise tells AppKit a
-    /// click on it may move the window, and in a window's title bar band AppKit
-    /// then keeps the first click on a window that is not key for itself. The view
-    /// still drags its window from a click no target takes.
-    pub(crate) fn keep_clicks(&self) {
-        self.ivars().keeps_clicks.set(true);
     }
 
     /// Sets the closure that receives this view's events.
