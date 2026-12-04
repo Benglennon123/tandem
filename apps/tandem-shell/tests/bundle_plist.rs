@@ -1,4 +1,4 @@
-//! Checks the app bundle's checked-in Info.plist template and entitlements.
+//! Checks the app bundle's checked-in Info.plist template, entitlements and update key.
 //!
 //! macOS kills an app that reaches a privacy-guarded device without a usage string in
 //! its Info.plist. Commit aa2d38b fixed one such crash: Google sign-in reached for
@@ -199,4 +199,25 @@ fn the_bundle_script_fills_every_placeholder() {
             "bundle-shell-macos.sh never fills {placeholder}"
         );
     }
+}
+
+/// Copies out there trust only this key. A lost or changed file would ship builds that
+/// take no updates, or reject every update signed by the key in the keychain.
+#[test]
+fn the_update_public_key_is_an_ed25519_key() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("sparkle-public-key");
+    let key = std::fs::read_to_string(&path).expect("read sparkle-public-key");
+    let key = key.trim();
+    // 32 bytes in base64 is 43 characters and one `=` of padding.
+    assert_eq!(key.len(), 44, "{key:?} is not a base64 Ed25519 public key");
+    assert!(
+        key.ends_with('=') && !key.ends_with("=="),
+        "{key:?} has the wrong padding"
+    );
+    assert!(
+        key[..43]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/'),
+        "{key:?} is not base64"
+    );
 }
