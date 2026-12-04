@@ -200,3 +200,62 @@ fn the_bundle_script_fills_every_placeholder() {
         );
     }
 }
+
+fn sign_script() -> String {
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../scripts/release/sign-macos.sh");
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|err| panic!("cannot read {}: {err}", path.display()))
+}
+
+/// The runtime exceptions in an entitlements file, by key.
+fn runtime_exceptions(name: &str) -> BTreeSet<String> {
+    read_dict(name)
+        .iter()
+        .filter(|(key, value)| {
+            key.starts_with("com.apple.security.cs.") && value.as_boolean() == Some(true)
+        })
+        .map(|(key, _)| key.clone())
+        .collect()
+}
+
+#[test]
+fn helpers_get_only_the_runtime_exceptions_they_need() {
+    // ADR 0053: renderers JIT and load only our code. The plain helper also hosts the
+    // Google-signed Widevine CDM. No process needs unsigned executable memory.
+    let jit = "com.apple.security.cs.allow-jit".to_string();
+    let no_validation = "com.apple.security.cs.disable-library-validation".to_string();
+    assert_eq!(
+        runtime_exceptions("helper-renderer.entitlements"),
+        BTreeSet::from([jit.clone()])
+    );
+    assert_eq!(
+        runtime_exceptions("helper.entitlements"),
+        BTreeSet::from([jit, no_validation])
+    );
+    assert!(
+        runtime_exceptions("tandem-shell.entitlements").is_empty(),
+        "the sign script adds allow-jit to the app. Library validation stays on there"
+    );
+}
+
+#[test]
+fn the_sign_script_uses_these_files() {
+    let script = sign_script();
+    for file in [
+        "tandem-shell.entitlements",
+        "helper.entitlements",
+        "helper-renderer.entitlements",
+    ] {
+        assert!(script.contains(file), "sign-macos.sh must sign with {file}");
+    }
+    for key in [
+        "allow-unsigned-executable-memory",
+        "disable-library-validation",
+    ] {
+        assert!(
+            !script.contains(key),
+            "sign-macos.sh must not add {key} itself. Keep it in a checked-in file with its reason"
+        );
+    }
+}
