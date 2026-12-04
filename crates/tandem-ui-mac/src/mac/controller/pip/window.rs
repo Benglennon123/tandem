@@ -35,6 +35,7 @@ pub(super) struct PipWindow {
     overlay: Retained<EventView>,
     controls: Vec<Control>,
     shown: bool,
+    video: VideoSize,
 }
 
 impl PipWindow {
@@ -74,6 +75,7 @@ impl PipWindow {
                 button.setHidden(true);
             }
         }
+        hide_title_bar(&panel);
         panel.setFloatingPanel(true);
         panel.setHidesOnDeactivate(false);
         panel.setBecomesKeyOnlyIfNeeded(true);
@@ -90,6 +92,8 @@ impl PipWindow {
 
         let overlay = EventView::new(mtm, Source::Pip, true, true);
         overlay.track_pointer_always();
+        // The back and close buttons sit in the title bar's band.
+        overlay.keep_clicks();
         overlay.set_handler(handler);
         let controls = Button::ALL
             .into_iter()
@@ -124,6 +128,7 @@ impl PipWindow {
             overlay,
             controls,
             shown: false,
+            video,
         };
         this.set_playing(true);
         this.layout();
@@ -182,19 +187,19 @@ impl PipWindow {
         std::ptr::eq(&*self.page, page)
     }
 
-    /// Moves and grows the window so its content covers `to`, in screen
-    /// coordinates, then runs `done`. The page follows on each step, so the video
-    /// grows into place. The buttons hide and clicks pass through on the way.
-    pub(super) fn fly(&mut self, to: NSRect, duration: f64, done: impl Fn() + 'static) {
-        self.leaving();
-        let frame = self.panel.frameRectForContentRect(to);
-        let panel = self.panel.clone();
-        animate_then(
-            duration,
-            Ease::Out,
-            move || panel.animator().setFrame_display(frame, true),
-            done,
-        );
+    /// Where the video shows now, in screen coordinates.
+    pub(super) fn content_on_screen(&self) -> NSRect {
+        self.panel.contentRectForFrameRect(self.panel.frame())
+    }
+
+    /// The video's size, for the window's shape.
+    pub(super) fn video(&self) -> VideoSize {
+        self.video
+    }
+
+    /// The tab's page view.
+    pub(super) fn page(&self) -> Retained<NSView> {
+        self.page.clone()
     }
 
     /// Fades the window out, then runs `done`.
@@ -235,6 +240,37 @@ impl PipWindow {
         self.panel.close();
         self.page
     }
+}
+
+/// Hides the panel's see-through title bar. It sits over the top of the video,
+/// where the close and back buttons are, and on a panel that is not key it takes
+/// the first click for itself, so those buttons needed two. Walks up from the
+/// close button to the view the window's frame view holds, never the frame view
+/// itself, as the depth differs between macOS versions.
+fn hide_title_bar(panel: &NSPanel) {
+    let Some(frame) = panel
+        .contentView()
+        // SAFETY: reading the view hierarchy on the main thread.
+        .and_then(|content| unsafe { content.superview() })
+    else {
+        return;
+    };
+    let mut view: Option<Retained<NSView>> = panel
+        .standardWindowButton(NSWindowButton::CloseButton)
+        .map(|b| b.into_super().into_super());
+    let mut chain = Vec::new();
+    while let Some(v) = view {
+        chain.push(v.class().name().to_string_lossy().into_owned());
+        // SAFETY: as above.
+        let parent = unsafe { v.superview() };
+        if parent.as_deref().is_some_and(|p| std::ptr::eq(p, &*frame)) {
+            v.setHidden(true);
+            tracing::debug!(?chain, "picture in picture title bar hidden");
+            return;
+        }
+        view = parent;
+    }
+    tracing::warn!(?chain, "picture in picture title bar not found");
 }
 
 /// The color around a video of another shape.

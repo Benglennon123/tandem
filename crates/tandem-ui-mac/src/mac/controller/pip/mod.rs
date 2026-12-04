@@ -8,6 +8,7 @@
 //! page sheet says the video plays in picture in picture. The rules live in
 //! [`crate::model::pip`].
 
+mod flight;
 mod leave;
 mod window;
 
@@ -205,6 +206,7 @@ impl State {
             } => {
                 window.show_controls(true);
                 let (w, h) = window.size();
+                tracing::debug!(x, y, button = ?Button::at(w, h, x, y), "picture in picture click");
                 // Anywhere but a button drags the window.
                 let Some(button) = Button::at(w, h, x, y) else {
                     return false;

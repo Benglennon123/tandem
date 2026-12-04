@@ -1,12 +1,14 @@
 //! How the floating window leaves, and the page view's way home.
 //!
-//! Coming back to its tab, the window flies onto the page's sheet with the page
-//! still in it, so the video grows into place. Only when it lands does the page
-//! view move back to the sheet, at the same size, and the page drop its lifted
-//! video. Closing it fades it. The choice is [`End::exit`].
+//! Coming back to its tab, the page flies from the floating window onto its
+//! sheet (see [`super::flight`]), so the video grows into place. When it lands
+//! the page view moves back to the sheet, at the size it already has, and the
+//! page drops its lifted video. Closing the window fades it. The choice is
+//! [`End::exit`].
 
 use objc2_foundation::NSRect;
 
+use super::flight::Flight;
 use super::window::PipWindow;
 use super::*;
 use crate::mac::style::reduce_motion;
@@ -15,10 +17,35 @@ use crate::tokens::motion::LAYOUT_MIN;
 
 /// A window on its way out, holding its page until it lands.
 pub(super) struct Leaving {
-    window: PipWindow,
+    going: Going,
     tab: TabId,
     why: End,
     generation: u64,
+}
+
+/// What holds the page on its way.
+enum Going {
+    /// The floating window, fading out.
+    Fading(PipWindow),
+    /// The flight home.
+    Flying(Flight),
+}
+
+impl Going {
+    fn holds(&self, page: &NSView) -> bool {
+        match self {
+            Self::Fading(w) => w.holds(page),
+            Self::Flying(f) => f.holds(page),
+        }
+    }
+
+    /// Closes the window and hands the page view back.
+    fn finish(self) -> Retained<NSView> {
+        match self {
+            Self::Fading(w) => w.close(),
+            Self::Flying(f) => f.land(),
+        }
+    }
 }
 
 impl State {
@@ -35,19 +62,35 @@ impl State {
         let home = self.pip_home(tab);
         self.pip.generation += 1;
         let generation = self.pip.generation;
-        match why.exit(home.is_some(), reduce_motion()) {
-            Exit::Cut => {
-                self.pip_settle(window, tab, why);
+        let done = self.pip_on_landing(generation);
+        let going = match (why.exit(home.is_some(), reduce_motion()), home) {
+            (Exit::Cut, _) => {
+                let page = window.close();
+                self.pip_settle(page, tab, why);
                 return;
             }
-            Exit::Fly => {
-                let to = home.unwrap_or_else(|| self.ui.clip.bounds());
-                window.fly(to, LAYOUT_MIN, self.pip_on_landing(generation));
+            (Exit::Fly, Some(home)) => {
+                let (from, video) = (window.content_on_screen(), window.video());
+                let flight = Flight::start(
+                    self.mtm,
+                    &window.page(),
+                    from,
+                    home,
+                    video,
+                    LAYOUT_MIN,
+                    done,
+                );
+                // The page left it for the flight, so it closes empty.
+                window.close();
+                Going::Flying(flight)
             }
-            Exit::Fade => window.fade(self.pip_on_landing(generation)),
-        }
+            (Exit::Fly | Exit::Fade, _) => {
+                window.fade(done);
+                Going::Fading(window)
+            }
+        };
         self.pip.leaving = Some(Leaving {
-            window,
+            going,
             tab,
             why,
             generation,
@@ -59,7 +102,8 @@ impl State {
     /// else moves it.
     pub(in crate::mac::controller) fn pip_land_now(&mut self) {
         if let Some(l) = self.pip.leaving.take() {
-            self.pip_settle(l.window, l.tab, l.why);
+            let page = l.going.finish();
+            self.pip_settle(page, l.tab, l.why);
         }
     }
 
@@ -70,7 +114,7 @@ impl State {
                 .pip
                 .leaving
                 .as_ref()
-                .is_some_and(|l| l.window.holds(page))
+                .is_some_and(|l| l.going.holds(page))
     }
 
     fn pip_landed(&mut self, generation: u64) {
@@ -91,8 +135,7 @@ impl State {
     }
 
     /// Closes the window and puts its page view back where it belongs.
-    fn pip_settle(&mut self, window: PipWindow, tab: TabId, why: End) {
-        let page = window.close();
+    fn pip_settle(&mut self, page: Retained<NSView>, tab: TabId, why: End) {
         if why == End::TabGone {
             return;
         }
