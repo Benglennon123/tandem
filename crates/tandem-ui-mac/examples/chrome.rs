@@ -14,7 +14,8 @@
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
-//! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
+//! agent in `trail` and `rail`, as its MCP client would. `--query <text>` types
+//! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
@@ -189,7 +190,12 @@ fn main() -> anyhow::Result<()> {
         }
         Some("command") => {
             chrome.perform(Command::NewTab);
-            chrome.set_command_query("git");
+            let query = args
+                .iter()
+                .position(|a| a == "--query")
+                .and_then(|i| args.get(i + 1))
+                .map_or("git", String::as_str);
+            chrome.set_command_query(query);
         }
         Some("edit") => chrome.perform(Command::EditUrl),
         Some("space") => chrome.perform(Command::SelectSpace(2)),
