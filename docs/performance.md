@@ -454,6 +454,7 @@ Measured December 2026 with `scripts/dev/ahead-test.sh` on a release bundle, CEF
 - All 24 opens used the page loaded ahead. In all but one it had committed and loaded before Return. Its load started once the top match held still for 250 ms, often while the last letters were still typed.
 - Warming alone takes most of the network setup out: the `HEAD` with cookies does leave a socket the navigation reuses.
 - The realistic session, `scripts/dev/ahead-session.txt`, mixes sites, searches, a pause on a match before typing on and two changes of mind, 2 runs. 22 pages loaded ahead and 16 were opened, so 6 were wasted, each from a pause or a dismissal. 16 of 18 site opens were served ahead. Memory sampled each second averaged 356 MB with it off and 436 MB on, renderers 82 MB and 95 MB. Peaks were too noisy to compare: two runs with it off read 738 and 1010 MB.
+- With the guard rails, the same 8 sites were all still served ahead: none refused a request with `Sec-Purpose`. A local page that called `alert()` only when loaded ahead was refused and dropped, and Return loaded it fresh with no dialog.
 - At rest it costs nothing. `just mem-quick` with `TANDEM_LOAD_AHEAD=1` read 1152 MB for 6 tabs against 1219 to 1285 MB for the baseline, within its noise, since nothing is typed.
 
 ### Launch findings

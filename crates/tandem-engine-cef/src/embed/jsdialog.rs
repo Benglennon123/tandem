@@ -79,6 +79,12 @@ wrap_jsdialog_handler! {
             callback: Option<&mut JsdialogCallback>,
             suppress_message: Option<&mut ::std::os::raw::c_int>,
         ) -> ::std::os::raw::c_int {
+            if browser.as_deref().is_some_and(|b| crate::ahead::refuse(b.identifier(), Holdback::Dialog)) {
+                if let Some(suppress) = suppress_message {
+                    *suppress = 1;
+                }
+                return 0;
+            }
             let (true, Some(page), Some(reply)) = (is_agent(&self.owner), browser.as_deref(), callback.as_deref()) else {
                 return self.human.on_jsdialog(
                     browser,
@@ -110,6 +116,12 @@ wrap_jsdialog_handler! {
             is_reload: ::std::os::raw::c_int,
             callback: Option<&mut JsdialogCallback>,
         ) -> ::std::os::raw::c_int {
+            if let (Some(b), Some(reply)) = (browser.as_deref(), callback.as_deref())
+                && crate::ahead::refuse(b.identifier(), Holdback::Dialog)
+            {
+                reply.cont(1, None);
+                return 1;
+            }
             let (true, Some(page), Some(reply)) = (is_agent(&self.owner), browser.as_deref(), callback.as_deref()) else {
                 return self.human.on_before_unload_dialog(browser, message_text, is_reload, callback);
             };

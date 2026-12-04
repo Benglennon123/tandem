@@ -110,6 +110,12 @@ impl BrowserChrome {
         }
     }
 
+    /// The page loading ahead in `tab` asked for something it may not have
+    /// before it is opened. The chrome drops it. See [`ContentSource::view_ahead`].
+    pub fn ahead_refused(&self, tab: TabId) {
+        self.controller.with_state(|s| s.ahead_refused(tab));
+    }
+
     /// Starts the typing probe in this window if `TANDEM_TYPE_SCRIPT` names a
     /// script. A dev tool for timing the command bar in a background run.
     pub fn schedule_type_probe(&self) {

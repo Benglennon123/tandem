@@ -135,6 +135,12 @@ wrap_permission_handler! {
             let Some(callback) = callback else {
                 return 0;
             };
+            if browser.as_deref().is_some_and(|b| {
+                crate::ahead::refuse(b.identifier(), crate::ahead::Holdback::Permission)
+            }) {
+                callback.cancel();
+                return 1;
+            }
             let (Some(installed), Some(browser)) = (installed(), browser) else {
                 callback.cancel();
                 return 1;
@@ -197,6 +203,12 @@ wrap_permission_handler! {
             let Some(callback) = callback else {
                 return 0;
             };
+            if browser.as_deref().is_some_and(|b| {
+                crate::ahead::refuse(b.identifier(), crate::ahead::Holdback::Permission)
+            }) {
+                callback.cont(PermissionRequestResult::DENY);
+                return 1;
+            }
             let (permissions, unknown) = site::prompt_permissions(requested_permissions);
             let installed = installed();
             let (Some(installed), Some(browser), 0, false) =
