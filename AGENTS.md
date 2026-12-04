@@ -79,7 +79,7 @@ There is no hard line limit. Code must stay easy to read and easy to change. Jud
 
 ## Flags
 
-- Every `TANDEM_*` variable, Chromium switch and build input is listed in `docs/flags.md`. A new one gets a row there in the same commit, and a removed one leaves it. See `docs/adr/0055-one-list-of-flags.md`.
+- Every `TANDEM_*` variable is listed in `crates/tandem-core/src/flags.rs`, the source of truth. Add a new one there, read on-off ones with `Flag::is_on`, and run `just flags-doc` to write the tables in `docs/flags.md`. `cargo test` fails on a variable the list does not name, an entry nothing reads, or out of date tables. See `docs/adr/0055-one-list-of-flags.md`.
 - Never change a flag's default without the human. A feature that ships loses its flag and its off path.
 
 ## Logging

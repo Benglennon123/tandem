@@ -69,6 +69,10 @@ check-v8: seed
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
 
+# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs. See ADR 0055.
+flags-doc: seed
+    cargo test -q -p tandem-core --lib flags::tests::write_doc -- --ignored --exact
+
 # List functions nothing reachable from main calls: dead, tests only, or dev tools only.
 # Builds the app with CEF, the dev tools and the tests, then asks the linker what it kept.
 dead-code *ARGS: seed

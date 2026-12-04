@@ -2,107 +2,119 @@
 
 Every switch that changes what tandem does, where it is read, and what a release build does with it. The proposal for managing them is [ADR 0055](adr/0055-one-list-of-flags.md).
 
-Audited 2026-12-04 at `eac615ed`, from `git grep -ohE 'TANDEM_[A-Z0-9_]+' | sort -u`. When you add, flip or remove a switch, change its row here in the same commit.
+Audited 2026-12-04 at `eac615ed`. The list of variables lives in code, in `crates/tandem-core/src/flags.rs`, and the tables below are written from it.
 
 ## At a glance
 
 - 7 product flags. All are off by default, apart from approvals, which are on. None has a Settings switch.
-- 5 test and measurement switches that change behaviour, 4 path overrides and 8 dev hooks, all read by the app at launch.
+- 5 test switches that change behaviour, 6 dev hooks and 4 path overrides, all read by the app at launch.
 - About 20 build and release inputs, read by `scripts/release/` and `option_env!`.
-- Every switch is an environment variable. Each crate reads its own, and they accept different values.
+- Every switch is an environment variable. Each crate reads its own, but all are listed in `tandem_core::flags`, and every on-off one takes the same values.
 - A shipped release honours every one of them when launched with them. `tandem-mcp` passes on every `TANDEM_*` variable it has when it starts the app. See [reachable in a release](#reachable-in-a-release).
 
-## Product flags
+## Every variable
 
-Features waiting to ship, plus the one safety feature that is on. All are read once at launch.
+The tables below are written from `crates/tandem-core/src/flags.rs`, the source of truth. Don't edit them here. Change the list, then run `just flags-doc`. `cargo test` fails when the code or a script reads a `TANDEM_*` variable the list does not name, when the list names one nothing reads, or when these tables are out of date.
 
-| Variable | Gates | Default | Values that turn it on | Read in | ADR |
-| --- | --- | --- | --- | --- | --- |
-| `TANDEM_RECIPES` | Recipes: `save_recipe`, `run_recipe`, the store in `<profile>/recipes/` | Off | `1`, `true`, `on` | `tandem-recipes/src/lib.rs`, used in `apps/tandem-shell/src/agents.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
-| `TANDEM_TAILORS` | Tailors: the store, review card, page menu, agent `previewTailor` and `proposeTailor` | Off | `1`, `true`, `on` | `tandem-tailors/src/lib.rs`, used in `apps/tandem-shell/src/tailors.rs` and `tandem-engine-cef/src/context_menu.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
-| `TANDEM_EXTENSIONS` | Chrome extensions from the Web Store, the helper extension, "Add extension to tandem" | Off | `1` only | `tandem-extensions/src/lib.rs`, used in `apps/tandem-shell/src/extensions.rs` | [0047](adr/0047-extensions-run-in-alloy-tabs.md) |
-| `TANDEM_WEB_PANELS` | Web panels: icons, menu items, commands, panel pages | Off | `1`, `true`, `on` | `tandem-settings/src/panels.rs`, set on `PanelSettings::enabled` in `apps/tandem-shell/src/settings.rs` | [0049](adr/0049-web-panels.md) |
-| `TANDEM_LOAD_AHEAD` | Warming and loading the command bar's top match | Off | `1`, `true`, `on`. `lookup` and `warm` stop early, for measuring | `tandem-ui-mac/src/model/ahead.rs`, read in `mac/controller/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
-| `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError` | Off. On by itself in a build signed with the entitlement | `1` only | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
-| `TANDEM_APPROVALS` | Turns off agent approvals for what cannot be undone | On | `off` turns it off. Anything else leaves it on | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
+On-off variables all read through `tandem_core::flags::Flag::is_on`: `1`, `true` and `on` turn one on, `0`, `false` and `off` turn it off, and anything else leaves it as it is unset.
 
-`TANDEM_PASSKEYS` is really a dev switch: the product gate is the entitlement, which only a signed build has. `TANDEM_APPROVALS` is a test switch that turns a safety feature off. Both are listed here because they decide what the human sees.
+`TANDEM_PASSKEYS` is really a dev switch: the product gate is the entitlement, which only a signed build has. `TANDEM_APPROVALS` is a test switch that turns a safety feature off. Both are product flags here because they decide what the human sees.
 
-## Test and measurement switches
+`TANDEM_TYPE_SCRIPT` is the one hook that acts like a person: it opens pages in the human's window. `TANDEM_PROBE_DIR` writes pictures of tandem's own windows, tab titles included, to any folder.
 
-They change behaviour, so a run can try something no real launch would do. None is meant for a human.
+`scripts/dev/dev-env.sh` sets the path overrides per worktree, so dev builds never share the human's everyday profile. Every test launcher sets `TANDEM_PROFILE`, `TANDEM_CEF_CACHE` and `TANDEM_SOCKET` to a temp folder.
 
-| Variable | What it does | Read in | Used by |
-| --- | --- | --- | --- |
-| `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches to the browser process, such as `--show-fps-counter`. Merges `--enable-features` and `--disable-features` with tandem's own | `tandem-engine-cef/src/switches.rs` | The human, by hand. `just mem-bench` variants. ADR 0047's spike |
-| `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure | `tandem-memory/src/pressure.rs` | Background runs of tab unloading |
-| `TANDEM_UPLOAD_DIRS` | Adds folders an agent's `uploadFile` may read from | `tandem-core/src/paths.rs`, checked by the broker's `UploadPolicy` | `bench/runner` |
-| `TANDEM_TELEMETRY` | `off` sends nothing, as does `DO_NOT_TRACK`. A human may use it too | `tandem-telemetry/src/consent.rs` | Every test launcher |
-| `TANDEM_LAUNCH_TAB_GAP_MS` | Waits between the tabs a launch opens, such as `5000,5000,65000` | `apps/tandem-shell/src/chrome/launch_tabs.rs` | `just mem-bench` |
+Also built in: the cargo feature `cef`, which embeds Chromium and with it code mode, and `CEF_PATH`, which picks the CEF build. Releases use the official CEF, without H.264 and AAC. `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
 
-## Path overrides
+<!-- flags:start. Written by `just flags-doc` from tandem-core/src/flags.rs. -->
 
-| Variable | Default | Read in |
-| --- | --- | --- |
-| `TANDEM_PROFILE` | `~/Library/Application Support/tandem` | `tandem-core/src/paths.rs` |
-| `TANDEM_CEF_CACHE` | `~/Library/Application Support/tandem/cef`. Chromium's cookies and storage live here | `apps/tandem-shell/src/main.rs` |
-| `TANDEM_SOCKET` | `<profile>/tandem.sock` | `tandem-core/src/paths.rs`, and `tandem-mcp` |
-| `TANDEM_APP` | The app `tandem-mcp` sits in, else bundle id lookup | `apps/tandem-mcp-stdio/src/launch.rs` |
+### Product flags
 
-`scripts/dev/dev-env.sh` sets the first three per worktree, so dev builds never share the human's everyday profile. Every test launcher sets all three to a temp folder.
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
+| `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
+| `TANDEM_EXTENSIONS` | Chrome extensions from the Web Store, the helper extension and "Add extension to tandem". | Off | `crates/tandem-extensions/src/lib.rs` | [0047](adr/0047-extensions-run-in-alloy-tabs.md) |
+| `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
+| `TANDEM_LOAD_AHEAD` | Warms and loads the command bar's top match. `lookup` and `warm` stop early, for measuring. | Off | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
+| `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
+| `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 
-## Dev hooks
+### Test switches
 
-Hooks for checks and timing that run with nobody at the Mac. They change nothing a human would notice except where noted.
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
+| `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure. | The kernel's level | `crates/tandem-memory/src/pressure.rs` |  |
+| `TANDEM_UPLOAD_DIRS` | Adds folders an agent's `uploadFile` may read from. | Downloads and settings only | `crates/tandem-core/src/paths.rs` |  |
+| `TANDEM_TELEMETRY` | `off` sends no usage or crash reports, as `DO_NOT_TRACK` does. A human may use it too. | Settings decide | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
+| `TANDEM_LAUNCH_TAB_GAP_MS` | Waits between the tabs a launch opens, such as `5000,5000,65000`. | All at once | `apps/tandem-shell/src/chrome/launch_tabs.rs` |  |
 
-| Variable | What it does | Read in | Used by |
-| --- | --- | --- | --- |
-| `TANDEM_LAUNCH_BACKGROUND` | `1` launches without taking focus | `apps/tandem-shell/src/unattended.rs` | Every background run |
-| `TANDEM_PROBE_DIR` | Writes each window as a PNG plus `probe.json` to the folder, 2.5 s after launch | `tandem-ui-mac/src/mac/probe.rs` | `just visual-check` |
-| `TANDEM_TYPE_SCRIPT` | Types lines from a file into the command bar and presses Return, then closes the tab | `tandem-ui-mac/src/mac/controller/type_probe.rs` | `scripts/dev/ahead-test.sh` |
-| `TANDEM_BENCH_WINDOW` | Fixes the first window's size, and keeps it out of the saved frame | `tandem-ui-mac/src/mac/window_frame.rs` | `just mem-bench` |
-| `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this long, so idle relief waits | `apps/tandem-shell/src/chrome/relief.rs` | `just mem-bench` |
-| `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged. Default 60 | `apps/tandem-shell/src/main.rs` | `just mem-bench`, `ahead-test.sh` |
-| `TANDEM_SEED` | Seeds the session round trip test | `tandem-ui-mac/tests/session_round_trip/main.rs` | `cargo test` only |
-| `TANDEM_BENCH_URL` | The fixture server for the forms check | `scripts/check/forms-check.sh` | Script only |
+### Dev hooks
 
-`TANDEM_TYPE_SCRIPT` is the one that acts like a person: it opens pages in the human's window. `TANDEM_PROBE_DIR` writes pictures of tandem's own windows, tab titles included, to any folder.
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_LAUNCH_BACKGROUND` | Launches without taking focus. | Off | `apps/tandem-shell/src/unattended.rs` |  |
+| `TANDEM_PROBE_DIR` | Writes each window as a PNG, and `probe.json`, to this folder after launch. | No probe | `crates/tandem-ui-mac/src/mac/probe.rs` |  |
+| `TANDEM_TYPE_SCRIPT` | Types each line of this file into the command bar and presses Return. | No probe | `crates/tandem-ui-mac/src/mac/controller/type_probe.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
+| `TANDEM_BENCH_WINDOW` | Fixes the first window's size, such as `1280x820`, and keeps it out of the saved frame. | The saved frame | `crates/tandem-ui-mac/src/model/windows.rs` |  |
+| `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief.rs` |  |
+| `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |  |
 
-## Build inputs
+### Path overrides
 
-Read when the app is built. A shipped app cannot change them.
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_PROFILE` | The profile folder: settings, session, history and the rest. | `~/Library/Application Support/tandem` | `crates/tandem-core/src/paths.rs` |  |
+| `TANDEM_CEF_CACHE` | Chromium's folder, which holds cookies and site storage. | `~/Library/Application Support/tandem/cef` | `apps/tandem-shell/src/main.rs` |  |
+| `TANDEM_SOCKET` | The socket the app serves MCP on and `tandem-mcp` connects to. | `~/Library/Application Support/tandem/tandem.sock` | `crates/tandem-core/src/paths.rs` | [0005](adr/0005-one-app-hosts-the-mcp-server.md) |
+| `TANDEM_APP` | The app `tandem-mcp` starts when none is running. | The app it sits in, else by bundle id | `apps/tandem-mcp-stdio/src/launch.rs` | [0005](adr/0005-one-app-hosts-the-mcp-server.md) |
 
-| Variable | What it sets | Read in |
-| --- | --- | --- |
-| `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send | `option_env!` in `tandem-telemetry/src/consent.rs` |
-| `TANDEM_TELEMETRY_HOST` | The PostHog host. Default the EU host | Same |
-| `TANDEM_VERSION` | `CFBundleShortVersionString`, the image name. Default `0.0.0` | `bundle-shell-macos.sh`, `make-dmg-macos.sh` |
-| `TANDEM_BUILD` | `CFBundleVersion`. Default the commit count | `bundle-shell-macos.sh` |
-| `TANDEM_UPDATES` | `1` embeds Sparkle and writes `SUFeedURL` and `SUPublicEDKey`. Without them the app never updates | `bundle-shell-macos.sh`, set by `release-macos.sh` |
-| `TANDEM_SITE_URL` | The site in `SUFeedURL`. Fixed for every copy once shipped | `bundle-shell-macos.sh`, `release-macos.sh` |
-| `TANDEM_UPDATE_PUBLIC_KEY_FILE` | A throwaway public key, for trying updates | `bundle-shell-macos.sh` |
-| `TANDEM_BUNDLE_ID`, `TANDEM_APP_NAME`, `TANDEM_APP_ICON` | The dev build's identity, from `dev-env.sh`. `make-dmg-macos.sh` unsets them | `bundle-shell-macos.sh` |
-| `TANDEM_PASSKEYS_ENTITLED`, `TANDEM_PROVISIONING_PROFILE` | Signs with the passkey entitlement and embeds the profile | `bundle-shell-macos.sh`, `sign-macos.sh` |
-| `TANDEM_SIGN_IDENTITY`, `TANDEM_RELEASE_SIGN` | Developer ID signing for notarization | `make-dmg-macos.sh`, `sign-macos.sh` |
-| `TANDEM_LICENSES_RUST` | `1` runs cargo-about. Release builds always do | `licenses.sh` |
-| `CEF_PATH` | Which CEF. Releases use the official build without H.264 and AAC | `build.rs`, `release-macos.sh` |
-| Cargo feature `cef` | Embeds Chromium, and with it code mode (`tandem-mcp/code-mode`). Every bundle has it | `apps/tandem-shell/Cargo.toml` |
+### Build inputs
 
-## Release process inputs
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send. | Sends nothing | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
+| `TANDEM_TELEMETRY_HOST` | The PostHog host. | The EU host | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
+| `TANDEM_VERSION` | `CFBundleShortVersionString` and the disk image's name. | `0.0.0` | `scripts/release/bundle-shell-macos.sh` |  |
+| `TANDEM_BUILD` | `CFBundleVersion`. | The commit count | `scripts/release/bundle-shell-macos.sh` |  |
+| `TANDEM_UPDATES` | `1` embeds Sparkle and writes the feed and key into `Info.plist`. Without it the app never updates. | Off | `scripts/release/bundle-shell-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_SITE_URL` | The site in the feed URL. Fixed for every copy once a release ships. | Required with updates | `scripts/release/bundle-shell-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_UPDATE_PUBLIC_KEY_FILE` | A throwaway public update key, for trying updates. | `apps/tandem-shell/sparkle-public-key` | `scripts/release/bundle-shell-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_BUNDLE_ID` | The dev build's bundle id, from `dev-env.sh`. The disk image unsets it. | `com.tandem-browser.tandem` | `scripts/release/bundle-shell-macos.sh` | [0036](adr/0036-bundle-id.md) |
+| `TANDEM_APP_NAME` | The dev build's name, from `dev-env.sh`. The disk image unsets it. | `tandem` | `scripts/release/bundle-shell-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
+| `TANDEM_APP_ICON` | The dev build's icon, from `dev-env.sh`. The disk image unsets it. | `AppIcon` | `scripts/release/bundle-shell-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
+| `TANDEM_PASSKEYS_ENTITLED` | `1` signs with the passkey entitlement and embeds the provisioning profile. | Off | `scripts/release/bundle-shell-macos.sh` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
+| `TANDEM_PROVISIONING_PROFILE` | The provisioning profile that grants the passkey entitlement. | Required with the entitlement | `scripts/release/bundle-shell-macos.sh` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
+| `TANDEM_SIGN_IDENTITY` | The Developer ID Application identity. | Ad hoc signing | `scripts/release/sign-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_RELEASE_SIGN` | `1` signs for notarization. `release-macos.sh` sets it. | Off | `scripts/release/make-dmg-macos.sh` | [0053](adr/0053-hardened-runtime-entitlements-per-process.md) |
+| `TANDEM_LICENSES_RUST` | `1` runs cargo-about for the Rust licenses. Release builds always do. | Off in debug builds | `scripts/release/licenses.sh` |  |
 
-Read only by the scripts a human runs to release.
+### Release inputs
 
-| Variable | What it is |
-| --- | --- |
-| `TANDEM_NOTARY_PROFILE` | The notarytool keychain profile, `tandem` |
-| `TANDEM_RELEASES_DIR` | Where every archive is kept, for deltas |
-| `TANDEM_RELEASES_REPO` | The GitHub repo `just publish` uploads to |
-| `TANDEM_UPDATE_KEY_FILE` | A private key file to sign the appcast with instead of the keychain's |
-| `TANDEM_SPARKLE_DIR`, `TANDEM_DMG_TOOLS` | Tool folders for `sparkle.sh` and `make-dmg-macos.sh` |
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_NOTARY_PROFILE` | The notarytool keychain profile. | Required | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_RELEASES_DIR` | Where every release's archive is kept, for deltas. | `~/Library/Application Support/tandem-releases` | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_RELEASES_REPO` | The GitHub repo `just publish` uploads to. | Required | `scripts/release/publish-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_UPDATE_KEY_FILE` | A private key file to sign the feed with instead of the keychain's. | The login keychain | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
+| `TANDEM_SPARKLE_DIR` | Where Sparkle's tools are unpacked. | Under `~/Library/Caches/tandem` | `scripts/release/sparkle.sh` |  |
+| `TANDEM_DMG_TOOLS` | Where the disk image tools are installed. | Under `~/Library/Caches/tandem` | `scripts/release/make-dmg-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
 
-## Dev tooling
+### Dev tooling
 
-Read by scripts, never by the app: `TANDEM_DEV_DIR`, `TANDEM_DEV_SHARED`, `TANDEM_DEV_FRESH` (`dev-env.sh`, `seed-dev-profile.sh`), `TANDEM_NO_SEED` (`seed-target.sh`), `TANDEM_DISK_FREE_GB` and `TANDEM_STALE_DAYS` (`clean-stale.sh`). `TANDEM_VAR` is only a placeholder in a `membench` error message. `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
+| Variable | What it does | Unset | Read in | ADR |
+| --- | --- | --- | --- | --- |
+| `TANDEM_DEV_DIR` | Where `dev-env.sh` keeps this checkout's profile, socket and cache. | `~/Library/Application Support/tandem/dev/<checkout>` | `scripts/dev/dev-env.sh` |  |
+| `TANDEM_DEV_SHARED` | `1` makes a dev build use the shared everyday defaults. | Off | `scripts/dev/dev-env.sh` |  |
+| `TANDEM_DEV_FRESH` | `1` starts a dev profile signed out, instead of copying sign-ins from the everyday tandem. | Off | `scripts/dev/seed-dev-profile.sh` |  |
+| `TANDEM_NO_SEED` | `1` skips seeding a worktree's `target/` from the main checkout. | Off | `scripts/dev/seed-target.sh` | [0039](adr/0039-line-tables-only-incremental-stays-on.md) |
+| `TANDEM_DISK_FREE_GB` | Free space below which `clean-stale.sh` frees build folders. | 60 | `scripts/dev/clean-stale.sh` |  |
+| `TANDEM_STALE_DAYS` | Days idle before a worktree's build folder counts as stale. | 3 | `scripts/dev/clean-stale.sh` |  |
+| `TANDEM_SEED` | Seeds the session round trip test. | Random | `crates/tandem-ui-mac/tests/session_round_trip/main.rs` |  |
+| `TANDEM_BENCH_URL` | The fixture server the forms check uses. | `http://127.0.0.1:8740` | `scripts/check/forms-check.sh` |  |
+
+<!-- flags:end -->
 
 ## Chromium switches
 
@@ -201,8 +213,8 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 
 ## Findings
 
-1. No single list. This doc is the first. Every crate reads its own variable at its own point.
-2. Values differ: `1` only for extensions, passkeys and background, `1`, `true` or `on` for recipes, tailors, panels and load ahead, `off` only for approvals, `off`, `0` or `false` for telemetry.
+1. There was no single list. Now `crates/tandem-core/src/flags.rs` is one, checked by `cargo test` against the code, the scripts and this doc.
+2. Values differed: `1` only for extensions, passkeys and background, `1`, `true` or `on` for recipes, tailors and panels, `off` only for approvals. They now all read through `Flag::is_on`. Load ahead keeps its own modes, and telemetry its own opt-out.
 3. Three switches would let something outside the human turn off a safety feature on the human's own profile, through `tandem-mcp`. See [reachable in a release](#reachable-in-a-release).
 4. The mock keychain ships in release builds, against its own comment and the README.
 5. A release can ship without telemetry by mistake.

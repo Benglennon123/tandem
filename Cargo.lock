@@ -3117,6 +3117,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "tandem-core",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",
@@ -3292,6 +3293,7 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tandem-core",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",

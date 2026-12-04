@@ -34,7 +34,14 @@ It lives in `tandem-core` because every crate with a flag needs it, and it is pl
 
 One parser serves every on-off flag: `1`, `true` and `on` turn it on, `0`, `false` and `off` turn it off, anything else is the default. Crates keep their own `enabled()` functions, which call the registry, so no caller changes.
 
-A unit test in `tandem-core` reads the workspace's sources, as `tandem-ui-mac/src/mac/pointer_guard.rs` does, and fails on any `"TANDEM_` string literal not in the registry. Build and script inputs stay out of it. They stay listed in `docs/flags.md`.
+The registry lists build, release and dev script variables too, as their own kinds, so it names every `TANDEM_*` variable in the repo. It is the source of truth, and its tests hold everything else to it:
+
+- Every `TANDEM_*` word in `apps/`, `crates/`, `bench/runner/`, `scripts/` and the justfile must be in the registry.
+- Every registry entry must still be named somewhere there, so a flag whose code is deleted must leave the list.
+- Every entry's `read_in` file must name it, and every ADR it links must exist.
+- The tables in `docs/flags.md`, between its `flags:start` and `flags:end` markers, must match the registry. `just flags-doc` writes them. The prose around them stays hand written.
+
+A markdown file alone drifts, since nothing checks it. Generating the whole doc would lose the prose on blockers and history. So the list is code and the tables are written from it.
 
 ### Test switches need an isolated launch
 
@@ -72,7 +79,7 @@ Flipping a flag's default without deleting it is not a step. A feature on by def
 
 Each step is its own pull request, and none changes a flag's default.
 
-1. The registry, the one parser and the source check. `docs/flags.md` points at it.
+1. The registry, the one parser, the source checks and the written tables. Built with this record.
 2. The isolated launch rule, and `tandem-mcp` passing on registry variables only.
 3. `release.env` and the telemetry check.
 4. The Labs section and pane, with the first flag ready for it. It needs `docs/brand.md` for the pane.

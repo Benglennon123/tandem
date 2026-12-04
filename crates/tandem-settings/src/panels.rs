@@ -32,12 +32,12 @@ pub(crate) fn starts_in_phone_layout(url: &str) -> bool {
 }
 
 /// The environment variable that turns web panels on, while they are a prototype.
-pub const FLAG: &str = "TANDEM_WEB_PANELS";
+pub const FLAG: &str = tandem_core::flags::WEB_PANELS.name;
 
 /// Whether `TANDEM_WEB_PANELS` asks for web panels: `1`, `true` or `on`.
 #[must_use]
 pub fn enabled_by_env() -> bool {
-    std::env::var(FLAG).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "on"))
+    tandem_core::flags::WEB_PANELS.is_on()
 }
 
 /// The web panels section.
