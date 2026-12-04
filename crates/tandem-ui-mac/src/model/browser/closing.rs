@@ -5,7 +5,7 @@
 //! "Reopen closed tab" brings them all back where they were. Those three close
 //! loose tabs only: a folder in the tab list is kept, as ADR 0045 says.
 
-use std::time::Instant;
+use std::time::SystemTime;
 
 use tandem_core::TabId;
 
@@ -22,15 +22,15 @@ const CLOSED_LIMIT: usize = 64;
 pub(super) struct ClosedTab {
     pub(super) tab: Tab,
     pub(super) space: SpaceId,
-    section: Section,
-    index: usize,
+    pub(super) section: Section,
+    pub(super) index: usize,
     /// The folder it sat in, so reopening puts it back, making the folder again
     /// if it went away.
-    folder: Option<(FolderId, String)>,
+    pub(super) folder: Option<(FolderId, String)>,
     /// Who closed it: you, auto-archive or an agent.
     pub(super) by: ClosedBy,
-    /// When it closed, for the Closed panel's "5m".
-    pub(super) at: Instant,
+    /// When it closed, by the wall clock, so the time survives a relaunch.
+    pub(super) at: SystemTime,
 }
 
 /// Tabs closed together, in the order they were closed.
@@ -99,7 +99,7 @@ impl Browser {
         ids
     }
 
-    fn push_closed(&mut self, batch: ClosedBatch) {
+    pub(super) fn push_closed(&mut self, batch: ClosedBatch) {
         if batch.is_empty() {
             return;
         }
@@ -177,7 +177,7 @@ impl Browser {
             index: slot,
             folder,
             by: ClosedBy::You,
-            at: Instant::now(),
+            at: SystemTime::now(),
         })
     }
 
@@ -244,7 +244,7 @@ impl Browser {
     }
 
     /// Forgets every closed tab that closed before `cutoff`. Returns how many.
-    pub fn forget_closed_before(&mut self, cutoff: Instant) -> usize {
+    pub fn forget_closed_before(&mut self, cutoff: SystemTime) -> usize {
         let before = self.closed_tab_count();
         for batch in &mut self.closed {
             batch.retain(|c| c.at >= cutoff);
@@ -354,7 +354,7 @@ mod tests {
         b.close_many(&[ids[0], ids[1]]);
         b.close_tab(ids[2]).unwrap();
         assert_eq!((b.closed_count(), b.closed_tab_count()), (2, 3));
-        let start = Instant::now();
+        let start = SystemTime::now();
         assert_eq!(
             b.forget_closed_before(start - std::time::Duration::from_secs(60)),
             0

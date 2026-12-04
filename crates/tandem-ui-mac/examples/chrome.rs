@@ -13,6 +13,7 @@
 //! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
+//! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
@@ -112,12 +113,24 @@ fn main() -> anyhow::Result<()> {
         let driving = browser.active_space().section(Section::Agents)[0];
         browser.activate(driving)?;
     }
+    // The shell lights the agents button while any agent waits on the human.
+    let needs_you = browser.tabs().any(|t| {
+        t.agent.as_ref().is_some_and(|a| {
+            !a.done
+                && matches!(
+                    a.control,
+                    tandem_core::Control::AwaitingHuman { .. }
+                        | tandem_core::Control::AwaitingApproval { .. }
+                )
+        })
+    });
     let content = PlaceholderContent::new();
     let browsers = content.browsers();
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);
+    chrome.set_agents_need_you(needs_you);
     let side = args
         .iter()
         .position(|a| a == "--side")
@@ -136,6 +149,24 @@ fn main() -> anyhow::Result<()> {
             .into(),
         );
     }
+    // A sidebar width comes with a session. This one lives in a temp folder.
+    let width = args
+        .iter()
+        .position(|a| a == "--width")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|w| w.parse::<f64>().ok());
+    let session_dir = match width {
+        Some(width) => {
+            let dir =
+                std::env::temp_dir().join(format!("tandem-chrome-demo-{}", std::process::id()));
+            std::fs::create_dir_all(&dir)?;
+            let mut sidebar = tandem_ui_mac::model::Sidebar::default();
+            sidebar.set_width(width);
+            chrome.save_session_to(tandem_ui_mac::store::SessionStore::start(&dir)?, sidebar);
+            Some(dir)
+        }
+        None => None,
+    };
     if snapshot_path.is_none() {
         chrome.show();
         #[allow(deprecated)]
@@ -226,10 +257,16 @@ fn main() -> anyhow::Result<()> {
         snapshot(&window, &path)?;
         tracing::info!(%path, "snapshot written");
         let _ = std::fs::remove_dir_all(std::env::temp_dir().join("tandem-replay-demo"));
+        if let Some(dir) = session_dir {
+            let _ = std::fs::remove_dir_all(dir);
+        }
         return Ok(());
     }
 
     app.run();
+    if let Some(dir) = session_dir {
+        let _ = std::fs::remove_dir_all(dir);
+    }
     drop(settings);
     drop(agents);
     drop(notice);

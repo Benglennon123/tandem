@@ -64,8 +64,8 @@ pub mod zoom;
 pub use appearance::{Appearance, Tone};
 pub use archive::StaleTabs;
 pub use browser::{
-    AgentTab, Browser, CloseOutcome, ClosedBy, ClosedEntry, Folder, FolderId, MAX_ESSENTIALS,
-    NavState, Section, SectionEntry, Space, SpaceId, Tab, TabAudio,
+    AgentTab, Browser, CloseOutcome, ClosedBy, ClosedEntry, ClosedRecord, Folder, FolderId,
+    MAX_ESSENTIALS, NavState, Section, SectionEntry, Space, SpaceId, Tab, TabAudio,
 };
 pub use command::{CommandAction, CommandBar, CommandItem, CommandMode, CommandOutcome};
 pub use downloads::{Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads};

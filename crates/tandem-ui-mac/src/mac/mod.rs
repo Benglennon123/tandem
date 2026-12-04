@@ -473,6 +473,12 @@ impl BrowserChrome {
             .unwrap_or_default()
     }
 
+    /// Marks the agents button with a `needs-you` dot while any agent, in any
+    /// window, waits on the human.
+    pub fn set_agents_need_you(&self, need: bool) {
+        self.controller.with_state(|s| s.set_agents_need_you(need));
+    }
+
     /// Sets how long closed tabs stay in the Closed list. `None` keeps them until
     /// tandem quits.
     pub fn set_keep_closed(&self, keep: Option<std::time::Duration>) {

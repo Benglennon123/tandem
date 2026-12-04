@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use tandem_ui_mac::model::saved::{OLDEST_VERSION, VERSION};
-use tandem_ui_mac::model::{Browser, SavedSession, Section};
+use tandem_ui_mac::model::{Browser, ClosedBy, SavedSession, Section};
 use tandem_ui_mac::store;
 
 fn fixture_path(version: u32) -> PathBuf {
@@ -225,6 +225,29 @@ fn fixtures_keep_what_each_version_added() {
         .and_then(|id| v5.tab(id))
         .map(|t| t.title.as_str());
     assert_eq!(active, Some("Chair"), "v5 shows a tab in a folded folder");
+    assert!(v5.closed_entries().is_empty(), "v5 has no closed tabs");
+
+    let (_, _, mut v6) = load_fixture(6);
+    let closed: Vec<_> = v6
+        .closed_entries()
+        .iter()
+        .map(|e| (e.title.clone(), e.by.clone()))
+        .collect();
+    assert_eq!(
+        closed,
+        [
+            ("Old".to_owned(), ClosedBy::Archive),
+            ("Agent page".to_owned(), ClosedBy::Agent("claude".into())),
+            ("Rug".to_owned(), ClosedBy::You),
+            ("Lamp".to_owned(), ClosedBy::You),
+        ]
+    );
+    assert_eq!(v6.closed_count(), 3, "v6 keeps a bulk close as one");
+    let shopping = v6.spaces()[0].folders()[1].id();
+    v6.reopen_closed();
+    v6.reopen_closed();
+    let lamp = v6.reopen_closed().expect("the bulk close comes back");
+    assert_eq!(v6.spaces()[0].folder_of(lamp), Some(shopping));
 }
 
 #[test]
