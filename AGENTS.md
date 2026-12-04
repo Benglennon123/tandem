@@ -77,6 +77,11 @@ There is no hard line limit. Code must stay easy to read and easy to change. Jud
 - No `unwrap` or `expect` outside tests. Clippy enforces this.
 - The engine returns `EngineError::Unsupported` for things it cannot do yet.
 
+## Flags
+
+- Every `TANDEM_*` variable, Chromium switch and build input is listed in `docs/flags.md`. A new one gets a row there in the same commit, and a removed one leaves it. See `docs/adr/0055-one-list-of-flags.md`.
+- Never change a flag's default without the human. A feature that ships loses its flag and its off path.
+
 ## Logging
 
 - Use `tracing`. Never `println!` or `eprintln!`. Clippy enforces this.
