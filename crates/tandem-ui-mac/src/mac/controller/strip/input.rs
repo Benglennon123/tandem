@@ -51,9 +51,8 @@ impl State {
                 self.request_menu(tab_menu::MenuTarget::Spaces, at.x, at.max_y() + space::S4);
             }
             StripButton::Downloads => {
-                let shelf = &self.ui.strip.shelf_open;
-                shelf.set(!shelf.get());
-                self.render(0.0);
+                let duration = self.show_downloads();
+                self.render(duration);
             }
             // The page needs the state free, so it opens after this event.
             StripButton::Settings => self.deferred.push(Command::OpenSettings),

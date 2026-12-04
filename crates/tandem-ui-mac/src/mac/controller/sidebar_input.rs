@@ -34,7 +34,9 @@ impl State {
         let plus = layout::new_space_button(width, height);
         let gear = layout::settings_button(height);
         let agents = layout::agents_button(height);
+        let downloads = layout::downloads_button(height);
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
+        self.downloads_hover(kind, downloads.contains(x, y));
         self.agents_hover(kind, agents.contains(x, y));
         let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
         if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
@@ -43,6 +45,11 @@ impl State {
             return true;
         }
         if in_bar && kind == Pointer::Down {
+            if downloads.contains(x, y) {
+                let duration = self.show_downloads();
+                self.render(duration);
+                return true;
+            }
             if agents.contains(x, y) {
                 // The page needs the state free, so it opens after this event.
                 self.deferred.push(Command::OpenAgents);

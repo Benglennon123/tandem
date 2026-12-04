@@ -10,17 +10,25 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Choose the final site domain for `TANDEM_SITE_URL`. It is `https://tandem-browser.com`. The feed URL is baked into every build, so it can't change once a release ships.
 - [x] Get a Developer ID Application certificate. It is `Developer ID Application: Silvercan limited (T48MUZ75F3)`.
 - [x] Store a notarytool profile. It is `tandem`, under the Account Holder's Apple ID.
-- [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
+- [x] Run `just update-keys` and commit `apps/tandem-shell/sparkle-public-key`. The key was made 2026-12-04.
+- [x] Back up the private key somewhere safe, with `generate_keys -x`. Losing it strands every copy. Backed up 2026-12-04.
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
-- [ ] After the repo is public and the first CI run on a pull request passes, make its checks required on `main`. See required checks below.
-- [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
-- [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
+- [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
-- [ ] When this repo goes public, move hosting to it. See moving hosts below.
+- [ ] When this repo goes public, work through the list below.
+
+## After the repo goes public
+
+Do these right after the repo turns public. Dependabot alerts and the repo homepage are already on.
+
+- [ ] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo.
+- [ ] Turn on secret scanning with push protection in Settings, Security.
+- [ ] Once a CI run on a pull request has passed, make its checks required in the `protect main` ruleset. See required checks below.
+- [ ] Move release hosting to this repo, if wanted. See moving hosts below.
 
 ## How updates work
 

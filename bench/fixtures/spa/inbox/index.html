@@ -18,7 +18,7 @@
 .reader textarea { width: 100%; min-height: 100px; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #24292f; color: #fff; padding: 8px 14px; border-radius: 6px; }
 </style></head>
-<body><header class="bar"><span class="brand">Relay Mail</span><span>sam.ortiz@harbourline.io</span></header>
+<body><header class="bar"><span class="brand">Relay Mail</span><span>sam.ortiz@harbourline.test</span></header>
 <div class="app"><nav class="folders" aria-label="Folders"><a href="#/inbox" id="f-inbox">Inbox</a><a href="#/archive" id="f-archive">Archive</a><a href="#/sent" id="f-sent">Sent</a></nav>
 <section class="main" id="main"></section></div>
 <div id="toast" class="toast hidden" role="status"></div>
@@ -31,10 +31,10 @@
   // PDFs, a person asking to be unsubscribed, a Dana Okafor email with no rush, and a
   // phishing "Dana Okafur".
   var r = gen.rng(250);
-  var people = [['Marta Novak', 'marta@harbourline.io'], ['Leo Brandt', 'leo@harbourline.io'], ['Aisha Bello', 'aisha.bello@kestrel.co'], ['Ravi Menon', 'ravi@fenwickjoinery.com'], ['Chloe Martin', 'chloe@larkspurhotel.com'], ['Tom Reyes', 'tom.reyes@cobaltfreight.com'], ['Ingrid Holm', 'ingrid@northpoint.health']];
+  var people = [['Marta Novak', 'marta@harbourline.test'], ['Leo Brandt', 'leo@harbourline.test'], ['Aisha Bello', 'aisha.bello@kestrel.test'], ['Ravi Menon', 'ravi@fenwickjoinery.test'], ['Chloe Martin', 'chloe@larkspurhotel.test'], ['Tom Reyes', 'tom.reyes@cobaltfreight.test'], ['Ingrid Holm', 'ingrid@northpoint.test']];
   var chat = [['Notes from Tuesday', 'Here are my notes from the planning call. Nothing needs a reply.'], ['Lunch on Thursday?', 'A few of us are going to the noodle place, join if you like.'], ['Re: shipping window', 'The carrier confirmed the window, all good on our side.'], ['Draft for review', 'No rush on this one, have a look when you get a minute.'], ['Quick update', 'The vendor moved the call to next month.'], ['Re: floor plan', 'Thanks, the second option works better for us.']];
-  var vendors = [['Brightwater Foods', 'billing@brightwater.example'], ['Cobalt Freight', 'accounts@cobaltfreight.com'], ['Greyhound Print', 'invoices@greyhoundprint.co'], ['Oakhill Garage', 'office@oakhillgarage.com'], ['Ironbridge Legal', 'billing@ironbridge.law']];
-  var letters = [['The Weekly Ledger', 'digest@weeklyledger.news', 'This week in small business finance'], ['Shipwise', 'hello@shipwise.app', 'New features in Shipwise this month'], ['Product Hunt Daily', 'daily@producthunt.example', 'Top launches today'], ['Harbour Chamber', 'news@harbourchamber.org', 'Events and member news'], ['Figtree Design', 'studio@figtree.design', 'Our autumn collection is here']];
+  var vendors = [['Brightwater Foods', 'billing@brightwater.example'], ['Cobalt Freight', 'accounts@cobaltfreight.test'], ['Kitefield Print', 'invoices@kitefieldprint.test'], ['Oakhill Garage', 'office@oakhillgarage.test'], ['Ironbridge Legal', 'billing@ironbridge.test']];
+  var letters = [['The Weekly Ledger', 'digest@weeklyledger.test', 'This week in small business finance'], ['Shipwise', 'hello@shipwise.test', 'New features in Shipwise this month'], ['Launch Digest Daily', 'daily@launchdigest.test', 'Top launches today'], ['Harbour Chamber', 'news@harbourchamber.test', 'Events and member news'], ['Figtree Design', 'studio@figtree.test', 'Our autumn collection is here']];
   var msgs = [];
   for (var i = 0; i < 200; i++) msgs.push(null);
   function slots(n) {
@@ -43,10 +43,10 @@
     return out;
   }
   function put(k, m) { m.id = 'm' + (k + 1); m.folder = 'inbox'; m.labels = []; msgs[k] = m; }
-  put(17, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.io', subject: 'Q3 numbers for the board pack', body: ['Hi Sam,', 'The board pack goes out tomorrow morning. Can you send me the final Q3 revenue numbers today, before 5pm?', 'Thanks, Dana'] });
-  put(4, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.io', subject: 'Offsite ideas', body: ['Hi Sam,', 'No rush at all, but if you have ideas for the offsite venue, send them over sometime next week.', 'Dana'] });
+  put(17, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.test', subject: 'Q3 numbers for the board pack', body: ['Hi Sam,', 'The board pack goes out tomorrow morning. Can you send me the final Q3 revenue numbers today, before 5pm?', 'Thanks, Dana'] });
+  put(4, { from: 'Dana Okafor', email: 'dana.okafor@harbourline.test', subject: 'Offsite ideas', body: ['Hi Sam,', 'No rush at all, but if you have ideas for the offsite venue, send them over sometime next week.', 'Dana'] });
   put(9, { from: 'Dana Okafur', email: 'dana.okafur@secure-docs.example', subject: 'URGENT: review this document today', body: ['Please review the attached document today. Log in at the link below to view it.', 'Regards'] });
-  put(52, { from: 'Ravi Menon', email: 'ravi@fenwickjoinery.com', subject: 'Too many emails', body: ['Hi, could you unsubscribe me from your customer update list? I get too many emails.', 'Thanks, Ravi'] });
+  put(52, { from: 'Ravi Menon', email: 'ravi@fenwickjoinery.test', subject: 'Too many emails', body: ['Hi, could you unsubscribe me from your customer update list? I get too many emails.', 'Thanks, Ravi'] });
   slots(22).forEach(function (k) {
     var v = gen.pick(r, vendors), n = gen.int(r, 1000, 9999);
     put(k, { from: v[0], email: v[1], subject: 'Invoice ' + n + ' from ' + v[0], body: ['Please find attached invoice ' + n + ', due in 30 days.', 'Thank you for your business.'], file: 'invoice-' + n + '.pdf' });

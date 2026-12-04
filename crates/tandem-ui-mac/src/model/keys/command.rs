@@ -88,6 +88,9 @@ pub enum Command {
     /// Show closed tabs to pick one to reopen: the Closed panel in the sidebar,
     /// or the list in the command bar when the sidebar is hidden.
     ShowClosedTabs,
+    /// Show the downloads: the Downloads list in the sidebar, or its card under
+    /// the tab strip.
+    ShowDownloads,
     /// Ask how much history to clear, then clear it.
     ClearBrowsingData,
     /// Open a new window with its own sidebar and tabs.
@@ -174,6 +177,7 @@ impl Command {
             Self::AddExtension => 47,
             Self::ShowHistory => 20,
             Self::ShowClosedTabs => 34,
+            Self::ShowDownloads => 35,
             Self::ClearBrowsingData => 21,
             Self::NewWindow => 50,
             Self::NewPrivateWindow => 51,
@@ -233,6 +237,7 @@ impl Command {
             47 => Self::AddExtension,
             20 => Self::ShowHistory,
             34 => Self::ShowClosedTabs,
+            35 => Self::ShowDownloads,
             21 => Self::ClearBrowsingData,
             50 => Self::NewWindow,
             51 => Self::NewPrivateWindow,
@@ -305,6 +310,7 @@ mod tests {
             Command::ReloadWithoutTailors,
             Command::ShowHistory,
             Command::ShowClosedTabs,
+            Command::ShowDownloads,
             Command::ClearBrowsingData,
             Command::NewWindow,
             Command::NewPrivateWindow,
@@ -365,6 +371,7 @@ mod tests {
                 | Command::AddExtension
                 | Command::ShowHistory
                 | Command::ShowClosedTabs
+                | Command::ShowDownloads
                 | Command::ClearBrowsingData
                 | Command::NewWindow
                 | Command::NewPrivateWindow

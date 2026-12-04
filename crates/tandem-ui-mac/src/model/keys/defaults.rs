@@ -161,6 +161,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             G::History,
         ),
         shortcut(
+            C::ShowDownloads,
+            "l",
+            M::CMD_OPTION,
+            "Downloads",
+            G::History,
+        ),
+        shortcut(
             C::ClearBrowsingData,
             DELETE_KEY,
             M::CMD_SHIFT,

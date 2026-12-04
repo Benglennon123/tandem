@@ -192,6 +192,13 @@ impl State {
         }
     }
 
+    /// The agent said what it is doing. Its tab's panel shows the line at its top.
+    pub(crate) fn set_agent_task(&mut self, tab: TabId, task: &str) {
+        if self.browser.set_agent_task(tab, task) {
+            self.render(FADE_DURATION);
+        }
+    }
+
     /// The agent let go of a tab it opened. It stays open and done, the human's now.
     pub(crate) fn agent_done(&mut self, tab: TabId) {
         if self.browser.agent_done(tab) {

@@ -460,3 +460,25 @@ fn site_rules_lead_the_list_and_stay_picked() {
         "an agent that needs you still comes first"
     );
 }
+
+#[test]
+fn the_task_goes_to_every_tab_the_agent_holds() {
+    let (mut c, id, tab) = one();
+    assert_eq!(c.task_of(id), None);
+    let task = AgentEvent::Task {
+        task: "Booking a table".into(),
+    };
+    assert!(news(&mut c, id, task, 2).is_empty());
+    let second = TabId::new();
+    news(
+        &mut c,
+        id,
+        AgentEvent::Holds {
+            tab: second,
+            taken: true,
+        },
+        3,
+    );
+    assert_eq!(c.task_of(id), Some(("Booking a table", vec![tab, second])));
+    assert_eq!(c.task_of(AgentId::new()), None);
+}

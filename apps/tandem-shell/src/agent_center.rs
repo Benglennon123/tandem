@@ -10,9 +10,9 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, SystemTime};
 
 use objc2::MainThreadMarker;
-use tandem_core::agents::AgentNews;
+use tandem_core::agents::{AgentEvent, AgentNews};
 use tandem_core::trail::Step;
-use tandem_core::{Control, TabId};
+use tandem_core::{AgentId, Control, TabId};
 use tandem_ui_mac::mac::{AgentsAction, AgentsPage, AgentsView, TabLabel};
 use tandem_ui_mac::model::agent_center::{AgentCenter, KEEP_DAYS, MAX_EARLIER, Write};
 
@@ -69,9 +69,35 @@ pub(crate) fn show() {
 
 /// The broker reported something about an agent.
 pub(crate) fn news(news: AgentNews) {
+    let agent = news.agent;
+    // A new task goes to every tab the agent holds, and a new tab gets the task.
+    let task_to = match &news.event {
+        AgentEvent::Task { .. } => Some(None),
+        AgentEvent::Holds { tab, .. } => Some(Some(*tab)),
+        _ => None,
+    };
     let writes = CENTER.with(|c| c.borrow_mut().news(news, SystemTime::now()));
     keep(writes);
     show_needs_you();
+    if let Some(only) = task_to {
+        show_task(agent, only);
+    }
+}
+
+/// Shows what `agent` says it is doing on the panel of `only`, or of every tab it
+/// holds.
+fn show_task(agent: AgentId, only: Option<TabId>) {
+    let found = CENTER.with(|c| {
+        let center = c.borrow();
+        let (task, tabs) = center.task_of(agent)?;
+        Some((task.to_owned(), tabs))
+    });
+    let Some((task, tabs)) = found else {
+        return;
+    };
+    for tab in only.map_or(tabs, |tab| vec![tab]) {
+        crate::chrome::set_agent_task(tab, &task);
+    }
 }
 
 /// An agent took a step in `tab`.

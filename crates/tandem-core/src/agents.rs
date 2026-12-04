@@ -31,6 +31,11 @@ pub enum AgentEvent {
         /// The tool's name.
         tool: String,
     },
+    /// The agent said in one line what it is doing, for the human.
+    Task {
+        /// The line, trimmed to one short line.
+        task: String,
+    },
     /// The call ended.
     CallEnded {
         /// It answered without an error.

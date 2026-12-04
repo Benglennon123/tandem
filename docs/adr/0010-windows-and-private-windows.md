@@ -13,7 +13,7 @@ Spaces already group tabs inside a window. A window model has to say how the two
 
 ### Windows own their tabs
 
-- Every window has its own `Browser` model: its own spaces, tabs, sidebar, command bar, find bar and downloads shelf. A tab lives in exactly one window.
+- Every window has its own `Browser` model: its own spaces, tabs, sidebar, command bar, find bar and downloads list. A tab lives in exactly one window.
 - `tandem-ui-mac::model::windows::WindowList` tracks the open windows, their kind and the order the human focused them in. It is plain data and unit tested.
 - `tandem-ui-mac::mac::BrowserWindows` owns every `BrowserChrome` and routes what crosses windows. A window's controller never calls it while its own state is borrowed. It queues a request and flushes it afterwards.
 - The menu bar is one for the app. Window commands open windows. Every other command, and menu validation, goes to the window the human focused last.
