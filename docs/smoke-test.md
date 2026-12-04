@@ -35,7 +35,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 
 10. **Upload.** Go to `https://squoosh.app` and choose Select an image. Correct: the macOS open panel appears. Pick a picture. Squoosh shows it.
 11. **Paste an image.** Copy a picture to the clipboard, for example with Cmd+Ctrl+Shift+4. Go to `https://squoosh.app` and press Cmd+V. Correct: Squoosh opens the pasted picture.
-12. **Download.** Go to `https://proof.ovh.net/files/10Mb.dat`. Correct: no dialog. The shelf at the bottom of the sidebar shows progress, then the file. Show in Finder finds it in Downloads.
+12. **Download.** Go to `https://proof.ovh.net/files/10Mb.dat`. Correct: no dialog. A toast says "Downloading 10Mb.dat", and the downloads button between settings and agents fills as a ring. Press it: a card opens above it with the file's row, its ring, then its size and "now". Hover the row: Show in Finder finds it in Downloads. Click the row: the file opens. Press ⌥⌘L: the card closes. Set the sidebar to Top: the toolbar's downloads button opens the same card under it.
 13. **PDF.** Go to `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf`. Correct: the PDF shows in the tab, not as a download. It scrolls and zooms.
 
 ## Page tools

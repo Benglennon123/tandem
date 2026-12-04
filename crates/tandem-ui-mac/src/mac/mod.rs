@@ -232,7 +232,7 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.web_panels())
     }
 
-    /// Shows a download's progress in the downloads shelf. `tab` is the tab that
+    /// Shows a download's progress in the Downloads list. `tab` is the tab that
     /// started it. A download an agent starts in its own tab is credited to it.
     pub fn download_changed(&self, tab: Option<TabId>, update: DownloadUpdate) {
         self.controller

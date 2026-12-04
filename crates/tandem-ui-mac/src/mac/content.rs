@@ -119,7 +119,7 @@ pub trait ContentSource {
     /// The human pressed play or pause on the floating window.
     fn toggle_pip(&mut self, _tab: TabId) {}
 
-    /// The human cancelled a download from the downloads shelf. The app tells the engine.
+    /// The human cancelled a download from the Downloads list. The app tells the engine.
     fn cancel_download(&mut self, _id: DownloadId) {}
 
     /// Whether ads and trackers are blocked on the tab's site, for the tab menu and

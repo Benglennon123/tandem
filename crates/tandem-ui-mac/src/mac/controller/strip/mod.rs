@@ -6,7 +6,7 @@
 //! into page coordinates before the shared page code sees it. What the strip
 //! does its own way has its own views, in `views`: the space button, which
 //! takes the place of the space name, dots and "+", and the downloads and
-//! settings buttons at the toolbar row's end. The downloads shelf hangs in a
+//! settings buttons at the toolbar row's end. The Downloads list hangs in a
 //! card under the downloads button and opens from it. `input` routes the
 //! pointer.
 
@@ -15,9 +15,7 @@ mod views;
 
 use super::*;
 use crate::model::Space;
-use crate::model::downloads::shelf_layout;
-use crate::model::layout::{SIDEBAR_PAD, SpaceLayout, StripBar};
-use crate::model::sidebar::DEFAULT_WIDTH;
+use crate::model::layout::{SpaceLayout, StripBar};
 
 pub(super) use self::views::{StripViews, build_strip};
 
@@ -63,7 +61,7 @@ impl State {
     /// The strip's fixed parts for the window as it is.
     pub(super) fn strip_bar(&self) -> StripBar {
         let width = self.ui.root.bounds().size.width;
-        let downloads = !self.downloads.model().shown().is_empty();
+        let downloads = !self.downloads.model().is_empty();
         let panels = crate::model::web_panel::layout::strip_width(self.panel_count());
         layout::strip_bar(
             width,
@@ -138,7 +136,7 @@ impl State {
         ui.sidebar_bg.set_radius(0.0);
         ui.sidebar_bg.set_clips(false);
         ui.sidebar.setFrame(ns_rect(local));
-        self.apply_strip_shelf(chrome);
+        self.apply_downloads_card(chrome);
 
         let bar = self.strip_bar();
         ui.pages_clip.setFrame(ns_rect(bar.tabs));
@@ -172,6 +170,7 @@ impl State {
         // The space button stands in for the sidebar's bottom bar.
         ui.settings.setHidden(true);
         ui.agents.setHidden(true);
+        self.place_downloads_button(None);
         // The strip has no agents button, so no dot either.
         ui.agents_dot.setAlphaValue(0.0);
         ui.new_space.setHidden(true);
@@ -183,69 +182,4 @@ impl State {
         self.apply_strip_views(&bar);
         self.apply_panel_strip_frames(bar.panels);
     }
-
-    /// Size the shelf lays out for: the sidebar's, or a sidebar's width under
-    /// the strip.
-    pub(super) fn shelf_size(&self) -> (f64, f64) {
-        if self.on_top() {
-            (DEFAULT_WIDTH, self.ui.root.bounds().size.height)
-        } else {
-            self.sidebar_size()
-        }
-    }
-
-    /// Hangs the downloads shelf in its card under the downloads button. It
-    /// shows while it is open, the strip shows and there are downloads.
-    pub(super) fn apply_strip_shelf(&self, chrome: &ChromeLayout) {
-        let card = &self.ui.shelf_card;
-        let host = self.downloads.host();
-        // SAFETY: reading the view hierarchy on the main thread.
-        let parent = unsafe { host.superview() };
-        if parent.as_deref() != Some(&**card) {
-            host.removeFromSuperview();
-            card.addSubview(host);
-        }
-        let (width, height) = self.shelf_size();
-        let shelf = shelf_layout(self.downloads.model(), width, height);
-        self.apply_shelf_layout(&shelf);
-        let room = shelf.frame.height;
-        let bar = self.strip_bar();
-        let open = self.ui.strip.shelf_open.get();
-        let Some(button) = bar.downloads.filter(|_| open && room > 0.0) else {
-            card.setHidden(true);
-            return;
-        };
-        card.setHidden(!self.sidebar.is_visible());
-        let sb = chrome.sidebar;
-        let pad = space::S4;
-        // Under the button, its right edge in line with the button's.
-        let right = (sb.x + button.max_x()).min(sb.max_x() - CONTENT_GAP);
-        card.setFrame(ns_rect(Rect::new(
-            right - width,
-            sb.max_y() + pad,
-            width,
-            room + 2.0 * pad,
-        )));
-        host.setFrame(ns_rect(Rect::new(
-            SIDEBAR_PAD,
-            pad,
-            shelf.frame.width,
-            room,
-        )));
-    }
-
-    /// Puts the shelf back on the sidebar's paper after the strip.
-    pub(super) fn shelf_to_sidebar(&self) {
-        let host = self.downloads.host();
-        // SAFETY: reading the view hierarchy on the main thread.
-        let parent = unsafe { host.superview() };
-        if parent.as_deref() != Some(&**self.ui.sidebar_bg) {
-            host.removeFromSuperview();
-            self.ui.sidebar_bg.addSubview(host);
-        }
-        self.ui.shelf_card.setHidden(true);
-    }
 }
-
-/// Room between the shelf's card and the window's right edge.
-const CONTENT_GAP: f64 = layout::CONTENT_INSET;

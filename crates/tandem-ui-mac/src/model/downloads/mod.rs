@@ -1,31 +1,20 @@
-//! Downloads as the chrome shows them: progress, who started each one, and the
-//! shelf at the bottom of the sidebar that lists them.
+//! Downloads as the chrome shows them: progress, who started each one, and when
+//! each finished.
 //!
-//! Plain data. The app feeds in [`DownloadUpdate`]s from the engine. The AppKit
-//! layer draws [`Downloads::shown`] at the rects [`shelf_layout`] gives.
+//! Plain data. The app feeds in [`DownloadUpdate`]s from the engine. The
+//! Downloads row and the list it unfolds are in [`list`].
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use tandem_core::Control;
 
 use super::browser::Tab;
-use super::layout::{BOTTOM_BAR_HEIGHT, ROW_GAP, Rect, SIDEBAR_PAD};
-use crate::tokens::space;
 
 mod indicator;
+pub mod list;
 
 pub use self::indicator::{Ring, notice};
-
-/// Most downloads the shelf lists at once. Older ones stay in the model.
-pub const SHOWN: usize = 3;
-/// Height of the shelf's "Downloads" header.
-pub const SHELF_HEADER: f64 = 24.0;
-/// Height of one download row: a name and a status line.
-pub const SHELF_ROW: f64 = 40.0;
-/// Size of the cancel, show in Finder and remove buttons.
-pub const SHELF_ACTION: f64 = 20.0;
-/// Width of the "Clear" button in the header.
-pub const SHELF_CLEAR: f64 = 40.0;
 
 /// The engine's ID for a download. Unique while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -67,7 +56,7 @@ pub struct DownloadUpdate {
     pub status: DownloadStatus,
 }
 
-/// One download in the shelf.
+/// One download in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Download {
     /// The engine's ID.
@@ -82,6 +71,8 @@ pub struct Download {
     pub status: DownloadStatus,
     /// The agent that started it. `None` when you did.
     pub agent: Option<String>,
+    /// When it finished, failed or was cancelled. `None` while it runs.
+    pub finished: Option<SystemTime>,
 }
 
 impl Download {
@@ -142,7 +133,7 @@ pub enum RowAction {
     Cancel,
     /// Reveal the file in Finder.
     ShowInFinder,
-    /// Take the row off the shelf.
+    /// Take the row off the list.
     Remove,
 }
 
@@ -174,7 +165,7 @@ pub enum Change {
     None,
     /// Only bytes moved. Rows stay where they are.
     Progress,
-    /// A row came, went or changed state. Lay the shelf out again.
+    /// A row came, went or changed state. Lay the list out again.
     List,
 }
 
@@ -185,9 +176,15 @@ pub struct Downloads {
 }
 
 impl Downloads {
-    /// Applies an engine report. A new ID adds a row, credited to `agent`.
-    /// Reports after a download finished are ignored.
-    pub fn apply(&mut self, update: DownloadUpdate, agent: Option<&str>) -> Change {
+    /// Applies an engine report, made at `now`. A new ID adds a row, credited to
+    /// `agent`. Reports after a download finished are ignored.
+    pub fn apply(
+        &mut self,
+        update: DownloadUpdate,
+        agent: Option<&str>,
+        now: SystemTime,
+    ) -> Change {
+        let finished = update.status.is_finished().then_some(now);
         let Some(item) = self.items.iter_mut().find(|d| d.id == update.id) else {
             self.items.insert(
                 0,
@@ -198,6 +195,7 @@ impl Downloads {
                     total: update.total,
                     status: update.status,
                     agent: agent.map(str::to_owned),
+                    finished,
                 },
             );
             return Change::List;
@@ -216,6 +214,7 @@ impl Downloads {
         item.received = update.received;
         item.total = update.total.or(item.total);
         item.status = update.status;
+        item.finished = finished;
         change
     }
 
@@ -231,10 +230,10 @@ impl Downloads {
         &self.items
     }
 
-    /// The downloads the shelf lists: the newest [`SHOWN`].
+    /// True when there is no download to list.
     #[must_use]
-    pub fn shown(&self) -> &[Download] {
-        &self.items[..self.items.len().min(SHOWN)]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
     }
 
     /// Downloads still running.
@@ -329,108 +328,6 @@ fn scaled(bytes: u64, div: u64) -> String {
     }
 }
 
-/// What the pointer is over in the shelf.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShelfHit {
-    /// The "Clear" button in the header.
-    Clear,
-    /// A row's body. Opens a finished file.
-    Row(DownloadId),
-    /// A row's button.
-    Action(DownloadId, RowAction),
-}
-
-/// Where the shelf and its parts go.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ShelfLayout {
-    /// The shelf in sidebar coordinates. Zero height when it is hidden.
-    pub frame: Rect,
-    /// The header label, in shelf coordinates.
-    pub header: Rect,
-    /// The "Clear" button, in shelf coordinates. `None` when nothing is finished.
-    pub clear: Option<Rect>,
-    /// Each shown row, in shelf coordinates, with its button.
-    pub rows: Vec<(DownloadId, Rect, Rect, RowAction)>,
-}
-
-impl ShelfLayout {
-    /// Space the shelf takes from the bottom of the tab list.
-    #[must_use]
-    pub fn height(&self) -> f64 {
-        self.frame.height
-    }
-
-    /// What is at `(x, y)` in shelf coordinates.
-    #[must_use]
-    pub fn hit(&self, x: f64, y: f64) -> Option<ShelfHit> {
-        if self.clear.is_some_and(|r| r.contains(x, y)) {
-            return Some(ShelfHit::Clear);
-        }
-        self.rows
-            .iter()
-            .find(|(_, row, ..)| row.contains(x, y))
-            .map(|(id, _, button, action)| {
-                if button.contains(x, y) {
-                    ShelfHit::Action(*id, *action)
-                } else {
-                    ShelfHit::Row(*id)
-                }
-            })
-    }
-}
-
-/// Lays out the shelf at the bottom of a sidebar `width` by `height`, just above
-/// the space dots. Empty when there are no downloads.
-#[must_use]
-pub fn shelf_layout(downloads: &Downloads, width: f64, height: f64) -> ShelfLayout {
-    let shown = downloads.shown();
-    let inner = (width - 2.0 * SIDEBAR_PAD).max(0.0);
-    let bottom = (height - BOTTOM_BAR_HEIGHT).max(0.0);
-    if shown.is_empty() {
-        return ShelfLayout {
-            frame: Rect::new(SIDEBAR_PAD, bottom, inner, 0.0),
-            header: Rect::new(0.0, 0.0, inner, 0.0),
-            clear: None,
-            rows: Vec::new(),
-        };
-    }
-    #[allow(clippy::cast_precision_loss)]
-    let n = shown.len() as f64;
-    let rows_height = n * SHELF_ROW + (n - 1.0) * ROW_GAP;
-    let total = (SHELF_HEADER + rows_height + space::S4).min(bottom);
-    let header = Rect::new(space::S8, 0.0, inner - space::S8, SHELF_HEADER);
-    let clear = downloads.has_finished().then(|| {
-        Rect::new(
-            inner - SHELF_CLEAR - space::S4,
-            0.0,
-            SHELF_CLEAR,
-            SHELF_HEADER,
-        )
-    });
-    let rows = shown
-        .iter()
-        .enumerate()
-        .map(|(i, d)| {
-            #[allow(clippy::cast_precision_loss)]
-            let y = SHELF_HEADER + i as f64 * (SHELF_ROW + ROW_GAP);
-            let row = Rect::new(0.0, y, inner, SHELF_ROW);
-            let button = Rect::new(
-                inner - SHELF_ACTION - space::S8,
-                y + (SHELF_ROW - SHELF_ACTION) / 2.0,
-                SHELF_ACTION,
-                SHELF_ACTION,
-            );
-            (d.id, row, button, d.action())
-        })
-        .collect();
-    ShelfLayout {
-        frame: Rect::new(SIDEBAR_PAD, bottom - total, inner, total),
-        header,
-        clear,
-        rows,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,6 +347,11 @@ mod tests {
             total,
             status,
         }
+    }
+
+    /// Applies a report at a fixed time.
+    fn put(d: &mut Downloads, update: DownloadUpdate, agent: Option<&str>) -> Change {
+        d.apply(update, agent, SystemTime::UNIX_EPOCH)
     }
 
     fn tab(agent: Option<(&str, Control)>) -> Tab {
@@ -472,11 +374,12 @@ mod tests {
     fn new_downloads_go_first_and_keep_their_agent() {
         let mut d = Downloads::default();
         assert_eq!(
-            d.apply(update(1, 0, None, DownloadStatus::InProgress), None),
+            put(&mut d, update(1, 0, None, DownloadStatus::InProgress), None),
             Change::List
         );
         assert_eq!(
-            d.apply(
+            put(
+                &mut d,
                 update(2, 0, None, DownloadStatus::InProgress),
                 Some("Claude")
             ),
@@ -485,7 +388,11 @@ mod tests {
         assert_eq!(d.all()[0].id, DownloadId(2));
         assert_eq!(d.all()[0].agent.as_deref(), Some("Claude"));
         // Later reports do not change who started it.
-        d.apply(update(2, 10, Some(100), DownloadStatus::InProgress), None);
+        put(
+            &mut d,
+            update(2, 10, Some(100), DownloadStatus::InProgress),
+            None,
+        );
         assert_eq!(d.all()[0].agent.as_deref(), Some("Claude"));
         assert_eq!(d.in_progress(), 2);
     }
@@ -493,9 +400,17 @@ mod tests {
     #[test]
     fn progress_and_state_changes() {
         let mut d = Downloads::default();
-        d.apply(update(1, 0, Some(200), DownloadStatus::InProgress), None);
+        put(
+            &mut d,
+            update(1, 0, Some(200), DownloadStatus::InProgress),
+            None,
+        );
         assert_eq!(
-            d.apply(update(1, 50, Some(200), DownloadStatus::InProgress), None),
+            put(
+                &mut d,
+                update(1, 50, Some(200), DownloadStatus::InProgress),
+                None
+            ),
             Change::Progress
         );
         assert_eq!(
@@ -503,16 +418,24 @@ mod tests {
             Some(0.25)
         );
         assert_eq!(
-            d.apply(update(1, 50, Some(200), DownloadStatus::InProgress), None),
+            put(
+                &mut d,
+                update(1, 50, Some(200), DownloadStatus::InProgress),
+                None
+            ),
             Change::None
         );
         assert_eq!(
-            d.apply(update(1, 200, Some(200), DownloadStatus::Done), None),
+            put(
+                &mut d,
+                update(1, 200, Some(200), DownloadStatus::Done),
+                None
+            ),
             Change::List
         );
         // Finished is final.
         assert_eq!(
-            d.apply(update(1, 0, None, DownloadStatus::InProgress), None),
+            put(&mut d, update(1, 0, None, DownloadStatus::InProgress), None),
             Change::None
         );
         assert_eq!(
@@ -524,26 +447,20 @@ mod tests {
     #[test]
     fn unknown_size_has_no_fraction() {
         let mut d = Downloads::default();
-        d.apply(update(1, 10, None, DownloadStatus::InProgress), None);
+        put(
+            &mut d,
+            update(1, 10, None, DownloadStatus::InProgress),
+            None,
+        );
         assert_eq!(d.get(DownloadId(1)).and_then(Download::fraction), None);
-    }
-
-    #[test]
-    fn shelf_shows_the_newest_three() {
-        let mut d = Downloads::default();
-        for id in 1..=5 {
-            d.apply(update(id, 0, None, DownloadStatus::InProgress), None);
-        }
-        let ids: Vec<u32> = d.shown().iter().map(|x| x.id.0).collect();
-        assert_eq!(ids, [5, 4, 3]);
     }
 
     #[test]
     fn clear_and_remove_only_touch_finished_downloads() {
         let mut d = Downloads::default();
-        d.apply(update(1, 0, None, DownloadStatus::InProgress), None);
-        d.apply(update(2, 9, Some(9), DownloadStatus::Done), None);
-        d.apply(update(3, 0, None, DownloadStatus::Cancelled), None);
+        put(&mut d, update(1, 0, None, DownloadStatus::InProgress), None);
+        put(&mut d, update(2, 9, Some(9), DownloadStatus::Done), None);
+        put(&mut d, update(3, 0, None, DownloadStatus::Cancelled), None);
         assert!(!d.remove(DownloadId(1)));
         assert!(d.remove(DownloadId(3)));
         assert!(d.has_finished());
@@ -556,9 +473,9 @@ mod tests {
     #[test]
     fn done_path_only_for_finished_files() {
         let mut d = Downloads::default();
-        d.apply(update(1, 0, None, DownloadStatus::InProgress), None);
+        put(&mut d, update(1, 0, None, DownloadStatus::InProgress), None);
         assert_eq!(d.done_path(DownloadId(1)), None);
-        d.apply(update(1, 5, Some(5), DownloadStatus::Done), None);
+        put(&mut d, update(1, 5, Some(5), DownloadStatus::Done), None);
         assert_eq!(
             d.done_path(DownloadId(1)),
             Some(Path::new("/Users/me/Downloads/file1.zip"))
@@ -568,7 +485,8 @@ mod tests {
     #[test]
     fn status_lines() {
         let mut d = Downloads::default();
-        d.apply(
+        put(
+            &mut d,
             update(1, 0, Some(12_000_000), DownloadStatus::InProgress),
             None,
         );
@@ -578,26 +496,33 @@ mod tests {
                 .unwrap_or_default()
         };
         assert_eq!(line(&d), "Starting");
-        d.apply(
+        put(
+            &mut d,
             update(1, 4_200_000, Some(12_000_000), DownloadStatus::InProgress),
             None,
         );
         assert_eq!(line(&d), "4.2 of 12 MB");
-        d.apply(
+        put(
+            &mut d,
             update(1, 640_000, Some(1_200_000_000), DownloadStatus::InProgress),
             None,
         );
         assert_eq!(line(&d), "640 KB of 1.2 GB");
-        d.apply(update(1, 0, None, DownloadStatus::Failed), None);
+        put(&mut d, update(1, 0, None, DownloadStatus::Failed), None);
         assert_eq!(line(&d), "Couldn't download");
 
         let mut agent = Downloads::default();
-        agent.apply(
+        put(
+            &mut agent,
             update(1, 3_000, None, DownloadStatus::InProgress),
             Some("Claude"),
         );
         assert_eq!(line(&agent), "Claude \u{b7} 3 KB");
-        agent.apply(update(1, 0, None, DownloadStatus::Cancelled), None);
+        put(
+            &mut agent,
+            update(1, 0, None, DownloadStatus::Cancelled),
+            None,
+        );
         assert_eq!(line(&agent), "Claude \u{b7} Cancelled");
     }
 
@@ -632,9 +557,9 @@ mod tests {
     #[test]
     fn row_actions() {
         let mut d = Downloads::default();
-        d.apply(update(1, 0, None, DownloadStatus::InProgress), None);
-        d.apply(update(2, 1, Some(1), DownloadStatus::Done), None);
-        d.apply(update(3, 0, None, DownloadStatus::Failed), None);
+        put(&mut d, update(1, 0, None, DownloadStatus::InProgress), None);
+        put(&mut d, update(2, 1, Some(1), DownloadStatus::Done), None);
+        put(&mut d, update(3, 0, None, DownloadStatus::Failed), None);
         let actions: Vec<RowAction> = d.all().iter().map(Download::action).collect();
         assert_eq!(
             actions,
@@ -644,54 +569,5 @@ mod tests {
                 RowAction::Cancel
             ]
         );
-    }
-
-    #[test]
-    fn empty_shelf_takes_no_room() {
-        let layout = shelf_layout(&Downloads::default(), 260.0, 800.0);
-        assert_eq!(layout.height(), 0.0);
-        assert_eq!(layout.hit(10.0, 10.0), None);
-    }
-
-    #[test]
-    fn shelf_sits_above_the_space_dots() {
-        let mut d = Downloads::default();
-        d.apply(update(1, 0, None, DownloadStatus::InProgress), None);
-        d.apply(update(2, 1, Some(1), DownloadStatus::Done), None);
-        let layout = shelf_layout(&d, 260.0, 800.0);
-        assert!((layout.frame.max_y() - (800.0 - BOTTOM_BAR_HEIGHT)).abs() < f64::EPSILON);
-        assert_eq!(layout.frame.width, 260.0 - 2.0 * SIDEBAR_PAD);
-        assert_eq!(layout.rows.len(), 2);
-        assert!(layout.clear.is_some());
-        let (id, row, button, action) = layout.rows[0];
-        assert_eq!((id, action), (DownloadId(2), RowAction::ShowInFinder));
-        assert_eq!(
-            layout.hit(row.x + 4.0, row.y + 4.0),
-            Some(ShelfHit::Row(DownloadId(2)))
-        );
-        let (bx, by) = button.center();
-        assert_eq!(
-            layout.hit(bx, by),
-            Some(ShelfHit::Action(DownloadId(2), RowAction::ShowInFinder))
-        );
-        let clear = layout.clear.map(|r| r.center()).unwrap_or_default();
-        assert_eq!(layout.hit(clear.0, clear.1), Some(ShelfHit::Clear));
-    }
-
-    #[test]
-    fn no_clear_while_everything_runs() {
-        let mut d = Downloads::default();
-        d.apply(update(1, 0, None, DownloadStatus::InProgress), None);
-        assert!(shelf_layout(&d, 260.0, 800.0).clear.is_none());
-    }
-
-    #[test]
-    fn shelf_never_grows_past_the_sidebar() {
-        let mut d = Downloads::default();
-        for id in 1..=3 {
-            d.apply(update(id, 0, None, DownloadStatus::InProgress), None);
-        }
-        let layout = shelf_layout(&d, 260.0, 100.0);
-        assert!(layout.frame.y >= 0.0);
     }
 }

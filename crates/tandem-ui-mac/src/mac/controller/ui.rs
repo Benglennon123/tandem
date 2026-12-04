@@ -14,8 +14,8 @@ pub(super) struct Ui {
     pub(super) empty: Retained<NSTextField>,
     pub(super) sidebar_host: Retained<Surface>,
     pub(super) sidebar_bg: Retained<Surface>,
-    /// Holds the downloads shelf under the tab strip, where the strip has no room for it.
-    pub(super) shelf_card: Retained<Surface>,
+    /// Holds the Downloads list under the tab strip, where the strip has no room for it.
+    pub(super) downloads_card: Retained<Surface>,
     /// The tab strip's own buttons: space, downloads and settings.
     pub(super) strip: strip::StripViews,
     pub(super) sidebar: Retained<EventView>,
@@ -206,10 +206,10 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     let strip = strip::build_strip(mtm, &sidebar);
 
     // Floats over the page, so it casts the one shadow.
-    let shelf_card = Surface::new(mtm, Fill::Paper, radius::SHEET);
-    shelf_card.set_shadow(true);
-    shelf_card.setHidden(true);
-    root.addSubview(&shelf_card);
+    let downloads_card = Surface::new(mtm, Fill::Sheet, radius::SHEET);
+    downloads_card.set_shadow(true);
+    downloads_card.setHidden(true);
+    root.addSubview(&downloads_card);
 
     // The replay lays the page back under the pill, so the pill stays in reach.
     let replay = super::replay::build_replay(mtm, controller, &root);
@@ -230,7 +230,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         empty,
         sidebar_host,
         sidebar_bg,
-        shelf_card,
+        downloads_card,
         strip,
         sidebar,
         pages_clip,

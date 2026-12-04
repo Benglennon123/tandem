@@ -50,6 +50,7 @@ impl Command {
             Self::AddExtension => "add_extension",
             Self::ShowHistory => "show_history",
             Self::ShowClosedTabs => "show_closed_tabs",
+            Self::ShowDownloads => "show_downloads",
             Self::ClearBrowsingData => "clear_browsing_data",
             Self::NewWindow => "new_window",
             Self::NewPrivateWindow => "new_private_window",
