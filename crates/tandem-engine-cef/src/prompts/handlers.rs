@@ -5,8 +5,8 @@ use cef::*;
 use tandem_core::SitePermission;
 
 use super::{
-    Callback, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, installed, owner_of, present, split,
-    withdraw,
+    Callback, NewPrompt, OwnerSlot, PENDING, PromptKind, Save, grant_after_system, installed,
+    owner_of, present, split, withdraw,
 };
 use crate::site::{self, Dialog};
 use tandem_session::origin_of;
@@ -157,7 +157,8 @@ wrap_permission_handler! {
                 if granted == 0 {
                     callback.cancel();
                 } else {
-                    callback.cont(granted);
+                    let callback = callback.clone();
+                    grant_after_system(&allowed, move || callback.cont(granted));
                 }
                 return 1;
             }
@@ -171,6 +172,7 @@ wrap_permission_handler! {
                         callback: callback.clone(),
                         granted,
                         asked: bits(&ask),
+                        permissions: permissions.clone(),
                         save: origin.map(|origin| Save {
                             store: installed.store.clone(),
                             origin,
@@ -212,12 +214,14 @@ wrap_permission_handler! {
             let (_, denied, ask) =
                 split(&installed.store, origin.as_deref(), &permissions, owner.is_some());
             if ask.is_empty() {
-                let result = if denied.is_empty() {
-                    PermissionRequestResult::ACCEPT
+                if denied.is_empty() {
+                    let callback = callback.clone();
+                    grant_after_system(&permissions, move || {
+                        callback.cont(PermissionRequestResult::ACCEPT);
+                    });
                 } else {
-                    PermissionRequestResult::DENY
-                };
-                callback.cont(result);
+                    callback.cont(PermissionRequestResult::DENY);
+                }
                 return 1;
             }
             present(
@@ -229,6 +233,7 @@ wrap_permission_handler! {
                     callback: Callback::Permission {
                         callback: callback.clone(),
                         denied: !denied.is_empty(),
+                        permissions: permissions.clone(),
                         save: origin.map(|origin| Save {
                             store: installed.store.clone(),
                             origin,

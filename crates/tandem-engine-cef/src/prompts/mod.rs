@@ -119,6 +119,22 @@ pub trait PromptHost {
     fn dismiss(&self, id: PromptId);
     /// Posts a web notification to the system.
     fn notify(&self, notification: WebNotification);
+    /// Makes sure the system has been asked for the devices behind `permissions`,
+    /// then calls `done` on the UI thread. tandem calls it before it grants a site
+    /// any of them, from a click or a saved decision.
+    fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
+        let _ = permissions;
+        done();
+    }
+}
+
+/// Runs `grant` once the host has asked the system for `permissions`, or at once
+/// when no host is installed.
+pub(crate) fn grant_after_system(permissions: &[SitePermission], grant: impl FnOnce() + 'static) {
+    match installed() {
+        Some(installed) => installed.host.before_grant(permissions, Box::new(grant)),
+        None => grant(),
+    }
 }
 
 struct Installed {
@@ -172,12 +188,16 @@ enum Callback {
         granted: u32,
         /// Bits the human is asked about.
         asked: u32,
+        /// Every permission behind `granted` and `asked`.
+        permissions: Vec<SitePermission>,
         save: Option<Save>,
     },
     Permission {
         callback: PermissionPromptCallback,
         /// A saved decision already denies part of the request.
         denied: bool,
+        /// Every permission in the request.
+        permissions: Vec<SitePermission>,
         save: Option<Save>,
     },
     Login(AuthCallback),
@@ -214,6 +234,7 @@ impl Callback {
                 callback,
                 granted,
                 asked,
+                permissions,
                 save,
             } => {
                 if let (Some(save), Some(_)) = (save, answer) {
@@ -223,12 +244,13 @@ impl Callback {
                 if bits == 0 {
                     callback.cancel();
                 } else {
-                    callback.cont(bits);
+                    grant_after_system(&permissions, move || callback.cont(bits));
                 }
             }
             Self::Permission {
                 callback,
                 denied,
+                permissions,
                 save,
             } => {
                 let result = match answer {
@@ -239,7 +261,11 @@ impl Callback {
                 if let (Some(save), Some(_)) = (save, answer) {
                     save.apply(accepted);
                 }
-                callback.cont(result);
+                if result == PermissionRequestResult::ACCEPT {
+                    grant_after_system(&permissions, move || callback.cont(result));
+                } else {
+                    callback.cont(result);
+                }
             }
         }
     }

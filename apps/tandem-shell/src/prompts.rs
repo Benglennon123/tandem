@@ -100,10 +100,6 @@ impl PromptHost for Host {
             return;
         };
         let asks_notifications = matches!(&kind, PromptKind::Permission(p) if p.contains(&SitePermission::Notifications));
-        let devices = match &kind {
-            PromptKind::Permission(p) => system_access(p),
-            _ => Vec::new(),
-        };
         let spec = PromptSpec {
             code: None,
             agent,
@@ -131,15 +127,7 @@ impl PromptHost for Host {
             if accepted && asks_notifications {
                 notifications::request_authorization();
             }
-            if accepted {
-                // macOS is asked first, as Chrome does. Granting camera and microphone
-                // while macOS has not asked yet decides Chromium's microphone request
-                // twice, and a CHECK in PermissionRequest::PermissionGranted ends the
-                // app. A geolocation request waits forever instead.
-                ask_then(devices, move || reply.answer(true, &fields));
-            } else {
-                reply.answer(false, &fields);
-            }
+            reply.answer(accepted, &fields);
         });
         let shown = TabPrompt::show(mtm, &view, &spec, on_answer);
         OPEN.with(|open| open.borrow_mut().insert(id, (browser, shown)));
@@ -154,6 +142,14 @@ impl PromptHost for Host {
 
     fn notify(&self, notification: WebNotification) {
         notifications::post(&notification);
+    }
+
+    fn before_grant(&self, permissions: &[SitePermission], done: Box<dyn FnOnce()>) {
+        // macOS is asked first, as Chrome does. Granting camera and microphone through
+        // Chromium's prompt while macOS has not asked yet decides a request twice, and
+        // a CHECK in PermissionRequest::PermissionGranted ends the app. A geolocation
+        // request waits forever instead.
+        ask_then(system_access(permissions), done);
     }
 }
 
