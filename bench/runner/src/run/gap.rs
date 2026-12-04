@@ -91,7 +91,7 @@ pub fn keep(path: &Path, results: &Results) -> Result<(), AgentbenchError> {
     }
     let text = serde_json::to_string(results)
         .map_err(|e| AgentbenchError::Runner(format!("cannot encode results: {e}")))?;
-    std::fs::write(path, text + "\n").map_err(io)
+    std::fs::write(path, super::redact::home(&text) + "\n").map_err(io)
 }
 
 /// What the check will do, printed before it starts. `last` is the last run of the
