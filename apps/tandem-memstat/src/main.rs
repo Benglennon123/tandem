@@ -36,7 +36,8 @@ struct Args {
     /// Measure the tree under this process ID instead of looking up names.
     #[arg(long, conflicts_with_all = ["apps", "with_tandem"])]
     pid: Option<i32>,
-    /// List every process, not only the totals by role.
+    /// List every process, not only the totals by role. Large renderers show the
+    /// sites they host, from the newest sample in the history folder.
     #[arg(long, short)]
     processes: bool,
     /// Print JSON instead of a table.
@@ -61,8 +62,9 @@ struct Args {
         requires = "history"
     )]
     since: f64,
-    /// With `--history`, read this folder instead of the everyday profile's.
-    #[arg(long, value_name = "DIR", requires = "history")]
+    /// The history folder to read instead of the everyday profile's, for
+    /// `--history` and for the sites `--processes` shows.
+    #[arg(long, value_name = "DIR")]
     dir: Option<PathBuf>,
 }
 
@@ -89,7 +91,8 @@ fn main() -> anyhow::Result<()> {
             if i > 0 {
                 writeln!(out)?;
             }
-            write!(out, "{}", format::table(report, args.processes))?;
+            let sites = args.processes.then(|| history::sites(&args, report));
+            write!(out, "{}", format::table(report, sites.as_ref()))?;
         }
     }
 
@@ -101,7 +104,12 @@ fn main() -> anyhow::Result<()> {
         let at = tandem_memory::history::now();
         for report in measure(&args)? {
             if let Some(dir) = &args.record {
-                let sample = tandem_memory::history::Sample::new(&report, at, None);
+                let sample = tandem_memory::history::Sample::new(
+                    &report,
+                    at,
+                    None,
+                    &tandem_memory::history::Sites::new(),
+                );
                 tandem_memory::history::append(dir, &sample)
                     .with_context(|| format!("recording to {}", dir.display()))?;
             }

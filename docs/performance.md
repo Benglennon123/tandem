@@ -239,7 +239,9 @@ The shell also samples itself once a minute. Each sample logs at debug as `what=
 
 ### Memory history
 
-Each minute's sample is also kept, so memory can be read through days of real use, not only during a benchmark. The shell appends one line of JSON per sample to a file per UTC day in the profile's `memory` folder, `~/.local/share/tandem/memory/` for the everyday app. Files older than 30 days are deleted. A line is about 500 bytes, so a day of use is under 1 MB. A sample holds the total, each role's footprint and process count, the open and loaded tab counts, and the five largest processes with their peaks. Never a URL or title.
+Each minute's sample is also kept, so memory can be read through days of real use, not only during a benchmark. The shell appends one line of JSON per sample to a file per UTC day in the profile's `memory` folder, `~/.local/share/tandem/memory/` for the everyday app. Files older than 30 days are deleted. A line is about 1.5 KB, so a day of use is about 2 MB. A sample holds the total, each role's footprint and process count, the open and loaded tab counts, and the twelve largest processes with their peaks. A renderer among them also holds its sites: the registrable domain of each tab page it runs, such as `github.com`, and of sites it runs only in frames inside other sites' pages, such as an ad. Never a URL, path or title. Pages off the web show as their kind: `file`, `extension` or `chrome`.
+
+Chromium's renderer command line names no site, and neither CEF nor DevTools maps a renderer's process ID to its pages. So when a frame finishes loading, the browser sends it a `tandem.pid?` process message, and the renderer answers from its own process with its process ID (`renderer_pid`, `embed::process_sites`). `tandem_engine_cef::renderer_sites` keeps the answers by browser and frame, and forgets a browser's frames when its main frame starts a new document, its renderer ends or it closes. The sampler reads them from its own thread.
 
 ```sh
 just mem-history                 # the last 24 hours
@@ -254,7 +256,10 @@ The summary shows, for each app:
 - Open and loaded tabs, and renderer memory per loaded tab.
 - Medians over time, in up to 24 rows.
 - Each session, by root process: when it started, how long it ran, its first, last and highest total, and its growth in MB per hour. Steady growth over hours with steady tabs points to a leak.
-- The largest processes seen, by peak. A process that once grew large often keeps that memory, so a high peak next to a lower now is worth a look.
+- The largest processes seen, by peak, with the sites each last hosted. A process that once grew large often keeps that memory, so a high peak next to a lower now is worth a look.
+- The largest renderers by site: the median and highest footprint of each site's renderer over the samples where it was among the largest. A renderer that hosts two sites counts under both together. `frames youtube.com` is a renderer that runs only frames.
+
+`just mem -p` also names the sites of the processes in the newest sample from the last 150 s of the same tandem, so it works for a tandem that keeps history in the folder it reads. Pass `--dir` for a dev build's. `just mem-quick` and `just mem-bench` set `TANDEM_MEMORY_SAMPLE_SECS` to their sample interval, read back tandem's last sample before the profile is deleted, and print each run's largest renderers with their sites. They go to the results JSON as `sites`.
 
 To keep the same history for another browser, or for a tandem build from before history, record while watching:
 
@@ -654,6 +659,52 @@ Read from memory-infra dumps (`Tracing.requestMemoryDump` over DevTools) of the 
 - The GPU process peaks while pages load and raster, then falls: 620 MB at 60 s, 438 MB at 180 s, in the same run. The human's live session read 544 MB after a 1057 MB peak. A peak is not resident memory.
 - The 60 MB media process is Chromium's Widevine CDM. It starts only when a page creates `MediaKeys`, and exits within 5 s once no page holds them. A page left in the back/forward cache still holds them, and with it the CDM, for up to ten minutes. In a live session, a tab such as Spotify that sets up DRM on load keeps it alive while it is open. Chrome does the same. Nothing to change in tandem beyond the cache limit above.
 - Extra renderers beyond one per tab are cross-site frames, the spare renderer (about 13 MB) and pages in the back/forward cache. With the helper extension off, no renderer ran with `--extension-process`.
+
+#### Renderers by site, December 2026
+
+With the sites each renderer hosts, measured on December 4 2026 on a release bundle, `--hold 75`.
+
+The six quick fixtures, 2 runs, 944 MB in total (935 to 954): browser 185 MB, renderers 294 MB, GPU 448 MB.
+
+| Site | Now | Peak |
+| --- | --- | --- |
+| `app.localhost`, web app | 101 to 106 MB | 216 to 280 MB |
+| `wiki.localhost`, long article | 70 to 72 MB | 128 to 130 MB |
+| `forum.localhost`, `news.localhost` | 30 to 32 MB | 36 to 99 MB |
+| `photos.localhost` | 25 to 28 MB | 333 to 353 MB |
+| `maps.localhost`, WebGL | 19 to 20 MB | 91 to 95 MB |
+
+The ten live pages in `bench/pages.txt` with `just mem-quick --pages`, 3 runs, 1109 to 1241 MB in total: renderers 820 to 884 MB across 12 or 13 processes, GPU 147 to 213 MB, browser 93 to 135 MB.
+
+| Site | Now | Peak |
+| --- | --- | --- |
+| `youtube.com`, a video page | 154 to 192 MB | 266 to 269 MB |
+| `theverge.com` | 103 to 131 MB | 168 to 224 MB |
+| `github.com` | 78 to 95 MB | 94 to 117 MB |
+| `bbc.co.uk`, from `bbc.com/news` | 91 to 92 MB | 138 to 142 MB |
+| `reddit.com` | 77 to 82 MB | 104 to 117 MB |
+| `stackoverflow.com` | 70 to 74 MB | 100 to 106 MB |
+| `google.com`, Maps | 53 to 67 MB | 111 to 130 MB |
+| `wikipedia.org` | 56 MB | 78 MB |
+| `mozilla.org` | 43 MB | 54 MB |
+| Frames only, `google.com` | 34 MB | 82 MB |
+
+The first two runs kept five processes and eight, so the last three rows come from the third run alone.
+
+What it shows:
+
+- On live pages renderers are three quarters of the total, and two sites hold a third of them: a video page and an ad heavy news site. On the fixtures, the GPU process is the largest single process, from the photos and map pages.
+- Peaks are far above what a renderer holds a minute later. `photos.localhost` peaks at 350 MB while it decodes and falls to 27 MB once hidden. A peak in `just mem-history` says what a site cost at its worst, not what it holds.
+- Cross-site frames cost whole renderers. A renderer that only runs Google frames held 34 MB and peaked at 82 MB, even with built-in blocking on. Two more small renderers, 15 and 20 MB, were left out of the twelve kept processes, likely frames or `news.ycombinator.com`, and one is the 12 MB spare.
+- The human's everyday tandem, read on December 4 2026, ran a build from before history. It held 1674 MB: renderers 1252 MB across 9, one renderer at 297 MB that had peaked at 1704 MB, and the GPU at 156 MB after a 1057 MB peak. Which site that renderer was is unknown until a build with sites runs. Then `just mem-history` names it.
+
+Ideas to try, in order of what they might save:
+
+1. Unload by size. The engine now knows each tab's renderer, so the unloader can know its footprint. Under memory pressure, or past a budget, unload the largest hidden renderer first instead of waiting 10 minutes for every tab. A hidden video or news tab frees 100 to 190 MB.
+2. Find the 1.7 GB renderer. Run a build with sites for a day and read `just mem-history`. If one site's renderer grows through a session, it is a leak in that page or in tandem's injected scripts, such as tailors or the helper scripts, and worth a DevTools heap snapshot.
+3. Block more third-party frames. A frame-only renderer costs 15 to 80 MB. Check which frames get through built-in blocking on the live pages, such as Google ad and consent frames, and whether a list or a cosmetic rule stops them.
+4. Pause hidden video. The video page held 150 to 190 MB in a hidden tab. Media in a hidden tab with no sound could pause after a while, then the tab unload, as Chrome's Memory Saver does.
+5. Look at peaks on load. The web app and photo pages peak at 3 to 13 times what they keep. Opening many tabs at once stacks those peaks. Spacing the loads of restored tabs keeps the peak lower.
 
 ### Idle tabs
 

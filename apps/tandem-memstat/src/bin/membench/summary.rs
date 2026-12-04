@@ -249,6 +249,7 @@ mod tests {
                 })
                 .collect(),
             viewport: Some((1280, if browser == "chrome" { 700 } else { 740 })),
+            sites: Vec::new(),
             last: MemoryReport {
                 root: 1,
                 name: browser.to_owned(),
