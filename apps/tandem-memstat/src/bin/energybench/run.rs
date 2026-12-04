@@ -10,7 +10,7 @@ use anyhow::{Context as _, bail};
 use serde::Serialize;
 use tandem_energy::window::{ProcessRate, Rate};
 use tandem_energy::{RoleRate, Window};
-use tandem_memstat::browser::{Browser, Kind};
+use tandem_memstat::browser::{Browser, Kind, Launch};
 use tandem_memstat::fixtures::{self, PageReport};
 use tandem_memstat::open::{self, Driver};
 use tandem_memstat::schedule::Schedule;
@@ -22,8 +22,16 @@ pub(crate) const DWELL: Duration = Duration::from_secs(2);
 /// tandem samples its memory once a minute, as it ships. The memory benchmark
 /// samples faster, which would add wakeups only tandem has.
 const MEMORY_SAMPLE: Duration = Duration::from_secs(60);
-/// Keeps a covered window's front tab visible. See `tandem_memstat::browser`.
-const OCCLUDED_SWITCH: &str = "--disable-backgrounding-occluded-windows";
+/// Switches every Chromium browser, tandem included, gets while its window is
+/// meant to be shown. The window is off screen, so it never covers the human's
+/// work. Chromium counts an off screen window as hidden, and would stop painting
+/// the front tab and throttle it. These keep it working as on screen. The
+/// occluded window switch is already there from the launcher.
+const SHOWN_SWITCHES: &[&str] = &[
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+];
+
 /// Processes kept per run, most energy first.
 const TOP: usize = 12;
 
@@ -102,6 +110,10 @@ pub(crate) fn run_once(
     let opened_at = DWELL * u32::try_from(tabs).unwrap_or(u32::MAX) + Duration::from_secs(5);
     let schedule = schedule(scenario, tabs, timing);
     let mut browser = browser.clone();
+    if browser.kind == Kind::Tandem {
+        // Off screen, as Chrome's window, never in front of the human's.
+        browser.env.push("TANDEM_BENCH_OFF_SCREEN=1".into());
+    }
     if browser.kind == Kind::Tandem && scenario.window == WindowState::Minimized {
         // tandem minimizes itself at the same point the benchmark minimizes the
         // others over DevTools.
@@ -112,18 +124,21 @@ pub(crate) fn run_once(
     }
     let name = browser.process_name()?;
     let mut launch = browser.launch(dir.path(), urls, &schedule, driver)?;
-    match (scenario.window, browser.kind) {
+    if scenario.window == WindowState::Minimized {
         // A person's minimized browser counts its window as hidden. The switch
-        // the shown scenarios pass would keep it painting.
-        (WindowState::Minimized, _) => launch.args.retain(|a| a != OCCLUDED_SWITCH),
-        // The window opens behind the human's, and Chromium hides the page of a
-        // covered window. Chromium browsers get a switch so the front tab stays
-        // visible, as with the browser in front. tandem runs Chromium too, so
-        // it gets the same switch.
-        (WindowState::Shown, Kind::Tandem) => launch
-            .env
-            .push(format!("TANDEM_CHROMIUM_SWITCHES={OCCLUDED_SWITCH}")),
-        (WindowState::Shown, _) => {}
+        // the shown scenarios pass every Chromium browser, tandem included,
+        // would keep it painting.
+        launch.let_windows_hide();
+    } else {
+        add_switches(&mut launch, browser.kind, SHOWN_SWITCHES);
+    }
+    if browser.kind == Kind::Chromium {
+        let (x, y) = open::OFF_SCREEN;
+        add_switches(
+            &mut launch,
+            browser.kind,
+            &[&format!("--window-position={x},{y}")],
+        );
     }
     fixtures::take_reports();
     let log = dir.path().join("browser.log");
@@ -205,7 +220,16 @@ fn drive(
         let gaps = vec![DWELL; rest.len()];
         // Never stopped: the run waits for every tab.
         let stop = Arc::new(AtomicBool::new(false));
-        std::thread::spawn(move || open::open_tabs(driver, &rest, &gaps, &stop))
+        std::thread::spawn(move || {
+            // Chrome may clamp `--window-position` on screen. Move it away first.
+            match open::keep_off_screen(driver, &stop) {
+                Ok(at) => tracing::info!(?at, "window kept off screen"),
+                Err(error) => tracing::warn!(error = format!("{error:#}"), "window not moved"),
+            }
+            // New tabs come to the front of the window without activating it,
+            // so the browser never comes in front of the human's work.
+            open::open_tabs(driver, &rest, &gaps, &stop, false)
+        })
     });
     wait(started + opened_at, pid, name)?;
     let mut opened = true;
@@ -243,6 +267,38 @@ fn drive(
         last = now;
     }
     Ok((window, opened))
+}
+
+/// Adds Chromium switches: arguments before the first URL for a Chromium browser,
+/// `TANDEM_CHROMIUM_SWITCHES` for tandem.
+fn add_switches(launch: &mut Launch, kind: Kind, switches: &[&str]) {
+    match kind {
+        Kind::Tandem => {
+            let added = switches.join(" ");
+            match launch
+                .env
+                .iter_mut()
+                .find(|v| v.starts_with("TANDEM_CHROMIUM_SWITCHES="))
+            {
+                Some(var) => {
+                    var.push(' ');
+                    var.push_str(&added);
+                }
+                None => launch.env.push(format!("TANDEM_CHROMIUM_SWITCHES={added}")),
+            }
+        }
+        Kind::Chromium => {
+            let at = launch
+                .args
+                .iter()
+                .position(|a| !a.starts_with("--"))
+                .unwrap_or(launch.args.len());
+            for (i, s) in switches.iter().enumerate() {
+                launch.args.insert(at + i, (*s).to_owned());
+            }
+        }
+        Kind::Gecko => {}
+    }
 }
 
 /// Sleeps until `when`, failing if the browser exits first.
@@ -320,6 +376,22 @@ mod tests {
             host: host.into(),
             state: state.into(),
         }
+    }
+
+    #[test]
+    fn switches_go_before_the_first_url_or_into_tandems_variable() {
+        let mut chrome = Launch {
+            env: Vec::new(),
+            args: vec!["--a".into(), "http://x/".into()],
+        };
+        add_switches(&mut chrome, Kind::Chromium, &["--b", "--c"]);
+        assert_eq!(chrome.args, ["--a", "--b", "--c", "http://x/"]);
+        let mut tandem = Launch {
+            env: vec!["TANDEM_CHROMIUM_SWITCHES=--a".into()],
+            args: Vec::new(),
+        };
+        add_switches(&mut tandem, Kind::Tandem, &["--b"]);
+        assert_eq!(tandem.env, ["TANDEM_CHROMIUM_SWITCHES=--a --b"]);
     }
 
     #[test]

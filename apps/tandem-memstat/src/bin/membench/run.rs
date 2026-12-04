@@ -132,7 +132,7 @@ pub(crate) fn run_once(
         let (rest, stop) = (urls[1..].to_vec(), Arc::clone(&stop));
         let gaps = gaps.clone();
         std::thread::spawn(move || {
-            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop);
+            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop, true);
             // Say so now: the run itself only fails once its schedule ends.
             if let Err(error) = &opened {
                 tracing::error!(error = format!("{error:#}"), "tabs stopped opening");

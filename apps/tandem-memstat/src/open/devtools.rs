@@ -25,24 +25,71 @@ pub(super) fn ready(port: u16) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Opens `url` in a new tab and brings it to the front.
-pub(super) fn open(port: u16, url: &str) -> anyhow::Result<()> {
+/// Opens `url` in a new tab, which comes to the front of its window. With
+/// `activate`, also activates it, which brings the window and the app in front
+/// of the human's. A run in the background leaves that out.
+pub(super) fn open(port: u16, url: &str, activate: bool) -> anyhow::Result<()> {
     let target: Target = serde_json::from_str(&request(port, "PUT", &format!("/json/new?{url}"))?)
         .context("reading the new tab")?;
-    request(port, "GET", &format!("/json/activate/{}", target.id))?;
+    if activate {
+        request(port, "GET", &format!("/json/activate/{}", target.id))?;
+    }
     Ok(())
 }
 
 /// Minimizes the window of the browser's first page, as a person sends the
-/// browser to the Dock. Uses the browser's own DevTools session, which attaches
-/// to no page.
+/// browser to the Dock.
 pub(super) fn minimize(port: u16) -> anyhow::Result<()> {
+    set_bounds(port, &serde_json::json!({ "windowState": "minimized" }))
+}
+
+/// Moves the window of the browser's first page to `left`, `top` unless it is
+/// there already. Chrome may clamp `--window-position` back on screen.
+/// Returns where the window was.
+pub(super) fn move_to(port: u16, left: i64, top: i64) -> anyhow::Result<(i64, i64)> {
+    let (mut socket, window_id) = browser_window(port)?;
+    let bounds = call(
+        &mut socket,
+        3,
+        "Browser.getWindowBounds",
+        serde_json::json!({ "windowId": window_id }),
+    )?;
+    let at = (
+        bounds["bounds"]["left"].as_i64().unwrap_or(0),
+        bounds["bounds"]["top"].as_i64().unwrap_or(0),
+    );
+    if at != (left, top) {
+        call(
+            &mut socket,
+            4,
+            "Browser.setWindowBounds",
+            serde_json::json!({ "windowId": window_id, "bounds": { "left": left, "top": top } }),
+        )?;
+    }
+    Ok(at)
+}
+
+/// Sets the bounds of the window of the browser's first page.
+fn set_bounds(port: u16, bounds: &serde_json::Value) -> anyhow::Result<()> {
+    let (mut socket, window_id) = browser_window(port)?;
+    call(
+        &mut socket,
+        2,
+        "Browser.setWindowBounds",
+        serde_json::json!({ "windowId": window_id, "bounds": bounds }),
+    )?;
+    Ok(())
+}
+
+/// The browser's own DevTools session, which attaches to no page, and the id of
+/// its first page's window.
+fn browser_window(port: u16) -> anyhow::Result<(super::ws::Socket, i64)> {
     let targets: Vec<Target> =
         serde_json::from_str(&request(port, "GET", "/json/list")?).context("reading targets")?;
     let page = targets
         .iter()
         .find(|t| t.kind == "page")
-        .context("no page to minimize")?;
+        .context("no page yet")?;
     let version: Version =
         serde_json::from_str(&request(port, "GET", "/json/version")?).context("reading version")?;
     let path = browser_path(&version.socket).context("no browser socket")?;
@@ -54,13 +101,7 @@ pub(super) fn minimize(port: u16) -> anyhow::Result<()> {
         serde_json::json!({ "targetId": page.id }),
     )?;
     let window_id = window["windowId"].as_i64().context("no window id")?;
-    call(
-        &mut socket,
-        2,
-        "Browser.setWindowBounds",
-        serde_json::json!({ "windowId": window_id, "bounds": { "windowState": "minimized" } }),
-    )?;
-    Ok(())
+    Ok((socket, window_id))
 }
 
 #[derive(Debug, Deserialize)]

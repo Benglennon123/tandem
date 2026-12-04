@@ -39,11 +39,12 @@ pub fn open_tabs(
     urls: &[String],
     gaps: &[Duration],
     stop: &Arc<AtomicBool>,
+    activate: bool,
 ) -> anyhow::Result<()> {
     let mut opener = match driver {
         Driver::Devtools(port) => {
             ready(stop, || devtools::ready(port))?;
-            Opener::Devtools(port)
+            Opener::Devtools(port, activate)
         }
         Driver::Bidi(port) => Opener::Bidi(ready(stop, || bidi::Session::connect(port))?),
     };
@@ -68,16 +69,32 @@ pub fn minimize(driver: Driver) -> anyhow::Result<()> {
     }
 }
 
+/// Where an off screen window goes, as `--window-position` puts it.
+pub const OFF_SCREEN: (i64, i64) = (-32000, -32000);
+
+/// Waits for a Chromium browser's remote control, then moves its window to
+/// [`OFF_SCREEN`] if the browser clamped it back on screen. Returns where it
+/// was. Firefox and Zen cannot be moved from outside.
+pub fn keep_off_screen(driver: Driver, stop: &AtomicBool) -> anyhow::Result<(i64, i64)> {
+    match driver {
+        Driver::Devtools(port) => {
+            ready(stop, || devtools::ready(port))?;
+            devtools::move_to(port, OFF_SCREEN.0, OFF_SCREEN.1)
+        }
+        Driver::Bidi(_) => bail!("Firefox and Zen cannot be moved from outside"),
+    }
+}
+
 /// A browser ready to take tabs.
 enum Opener {
-    Devtools(u16),
+    Devtools(u16, bool),
     Bidi(bidi::Session),
 }
 
 impl Opener {
     fn open(&mut self, url: &str) -> anyhow::Result<()> {
         match self {
-            Opener::Devtools(port) => devtools::open(*port, url),
+            Opener::Devtools(port, activate) => devtools::open(*port, url, *activate),
             Opener::Bidi(session) => session.open(url),
         }
     }

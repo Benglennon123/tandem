@@ -38,6 +38,15 @@ pub struct Browser {
     pub env: Vec<String>,
 }
 
+/// Keeps the front tab of a covered window visible. The benchmarks launch in the
+/// background, so a window can open behind the human's, and Chromium hides the
+/// page of a covered window. With the browser in front, as a person uses it, the
+/// front tab is visible. Every Chromium browser gets it, tandem included.
+pub const OCCLUDED_SWITCH: &str = "--disable-backgrounding-occluded-windows";
+
+/// The variable that passes Chromium switches to tandem.
+const SWITCHES_ENV: &str = "TANDEM_CHROMIUM_SWITCHES";
+
 /// What to start a browser with: its environment and its arguments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Launch {
@@ -45,6 +54,24 @@ pub struct Launch {
     pub env: Vec<String>,
     /// Command-line arguments.
     pub args: Vec<String>,
+}
+
+impl Launch {
+    /// Drops [`OCCLUDED_SWITCH`], so a minimized or covered window counts as
+    /// hidden, as each browser does by default.
+    pub fn let_windows_hide(&mut self) {
+        self.args.retain(|a| a != OCCLUDED_SWITCH);
+        for var in &mut self.env {
+            if let Some(switches) = var.strip_prefix(&format!("{SWITCHES_ENV}=")) {
+                let kept: Vec<&str> = switches
+                    .split_whitespace()
+                    .filter(|s| *s != OCCLUDED_SWITCH)
+                    .collect();
+                *var = format!("{SWITCHES_ENV}={}", kept.join(" "));
+            }
+        }
+        self.env.retain(|v| v != &format!("{SWITCHES_ENV}="));
+    }
 }
 
 /// Names the benchmark knows, with their bundle in /Applications.
@@ -185,12 +212,14 @@ impl Browser {
                     ),
                 ];
                 // Launch Services starts the app with a clean environment, so the
-                // switches are only there when a variant sets them.
-                if let Some(switches) = &self.switches {
-                    launch
-                        .env
-                        .push(format!("TANDEM_CHROMIUM_SWITCHES={switches}"));
-                }
+                // switches are only the ones set here and a variant's. tandem runs
+                // Chromium, so it gets the occluded window switch the other
+                // Chromium browsers get.
+                let switches = match &self.switches {
+                    Some(variant) => format!("{OCCLUDED_SWITCH} {variant}"),
+                    None => OCCLUDED_SWITCH.to_owned(),
+                };
+                launch.env.push(format!("{SWITCHES_ENV}={switches}"));
                 launch.env.extend(self.env.iter().cloned());
                 launch.args.extend(urls.iter().cloned());
             }
@@ -209,7 +238,7 @@ impl Browser {
                     // the GPU. A person browses with the browser in front, where
                     // only the front tab is visible. tandem always shows only its
                     // front tab to Chromium, so this makes the two alike.
-                    "--disable-backgrounding-occluded-windows".into(),
+                    OCCLUDED_SWITCH.into(),
                 ];
                 if let Some(Driver::Devtools(port)) = driver {
                     launch.args.push(format!("--remote-debugging-port={port}"));
@@ -412,13 +441,10 @@ mod tests {
             idle: vec![Duration::from_secs(600)],
             interval: Duration::from_secs(5),
         };
-        let plain = browser.launch(dir.path(), &urls, &schedule, None)?;
-        assert!(
-            !plain
-                .env
-                .iter()
-                .any(|e| e.starts_with("TANDEM_CHROMIUM_SWITCHES"))
-        );
+        let mut plain = browser.launch(dir.path(), &urls, &schedule, None)?;
+        assert!(plain.env.contains(
+            &"TANDEM_CHROMIUM_SWITCHES=--disable-backgrounding-occluded-windows".to_owned()
+        ));
         assert!(
             plain
                 .env
@@ -436,8 +462,22 @@ mod tests {
                 .contains(&"TANDEM_BENCH_FRONT_SECS=120".to_owned())
         );
         assert_eq!(plain.args, urls);
+        plain.let_windows_hide();
+        assert!(
+            !plain
+                .env
+                .iter()
+                .any(|e| e.starts_with("TANDEM_CHROMIUM_SWITCHES"))
+        );
         browser.switches = Some("--a --b=c".into());
-        let lean = browser.launch(dir.path(), &urls, &schedule, None)?;
+        let mut lean = browser.launch(dir.path(), &urls, &schedule, None)?;
+        assert!(
+            lean.env.contains(
+                &"TANDEM_CHROMIUM_SWITCHES=--disable-backgrounding-occluded-windows --a --b=c"
+                    .to_owned()
+            )
+        );
+        lean.let_windows_hide();
         assert!(
             lean.env
                 .contains(&"TANDEM_CHROMIUM_SWITCHES=--a --b=c".to_owned())

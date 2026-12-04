@@ -32,7 +32,11 @@ pub(crate) fn bring_to_front(
 ) {
     if background() {
         if let Some(window) = window {
-            window.orderFrontRegardless();
+            if off_screen() {
+                place_off_screen(window);
+            } else {
+                window.orderFrontRegardless();
+            }
         }
         tracing::info!("launched in the background, focus left alone");
     } else {
@@ -41,9 +45,41 @@ pub(crate) fn bring_to_front(
     }
 }
 
+/// Set by the energy benchmark with `1`: a background launch puts its window far
+/// off screen, never in front of the human's, as the benchmark does with Chrome.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+const OFF_SCREEN_VAR: &str = "TANDEM_BENCH_OFF_SCREEN";
+
+/// Where an off screen window goes, as Chrome's `--window-position=-32000,-32000`.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+const OFF_SCREEN_AT: f64 = -32000.0;
+
+/// Whether the benchmark asked for the window off screen.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+fn off_screen() -> bool {
+    is_on(std::env::var(OFF_SCREEN_VAR).ok().as_deref())
+}
+
+/// Moves the window off screen and orders it in without raising it above other
+/// apps. Ordering in can pull a window back on screen, so it moves again after.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+fn place_off_screen(window: &objc2_app_kit::NSWindow) {
+    let away = objc2_foundation::NSPoint::new(OFF_SCREEN_AT, OFF_SCREEN_AT);
+    window.setFrameOrigin(away);
+    window.orderFront(None);
+    window.setFrameOrigin(away);
+    let at = window.frame().origin;
+    tracing::info!(
+        x = at.x,
+        y = at.y,
+        "window placed off screen for the benchmark"
+    );
+}
+
 /// Set by the energy benchmark: this many seconds after launch, every window goes
 /// to the Dock, as a person leaves a browser in the background. The benchmark
 /// minimizes Chromium browsers at the same point over DevTools.
+#[cfg(all(feature = "cef", target_os = "macos"))]
 const MINIMIZE_VAR: &str = "TANDEM_BENCH_MINIMIZE_SECS";
 
 /// Minimizes every window once [`MINIMIZE_VAR`]'s seconds have passed, when set.
