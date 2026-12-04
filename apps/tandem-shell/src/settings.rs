@@ -96,6 +96,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         apply_shortcuts(mtm, &settings.shortcuts);
     });
     window.set_import_hook(crate::imports::apply_import);
+    window.set_open_hook(|url| crate::chrome::open_urls(&[url.to_owned()]));
     if window.welcome_pending() {
         resume_welcome(&window);
     }

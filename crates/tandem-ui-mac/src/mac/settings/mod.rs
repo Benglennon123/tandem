@@ -70,10 +70,15 @@ pub(super) struct Prefs {
     on_change: Box<dyn Fn(&Settings)>,
     /// Adds an import's Pinned folders and Essentials to the window in use.
     on_import: RefCell<Option<ImportHook>>,
+    /// Opens a page in a tab, such as the open source licenses.
+    on_open: RefCell<Option<OpenHook>>,
 }
 
 /// Adds an import's Pinned folders and Essentials to the window the human uses.
 type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
+
+/// Opens a page in a tab.
+type OpenHook = Box<dyn Fn(&str)>;
 
 impl Prefs {
     /// A copy of the current settings.
@@ -99,6 +104,13 @@ impl Prefs {
             .map(|f| f(setup))
             .unwrap_or_default()
     }
+
+    /// Opens `url` in a tab. Opens nothing before the app set a hook.
+    pub(super) fn open(&self, url: &str) {
+        if let Some(f) = self.on_open.borrow().as_ref() {
+            f(url);
+        }
+    }
 }
 
 /// What every section gets to build with.
@@ -115,6 +127,8 @@ pub(super) struct Cx {
     actions: RefCell<Vec<Bound>>,
     /// Lays the page out again. Set once the page exists.
     relayout: RefCell<Option<Box<dyn Fn()>>>,
+    /// Leaves the page, as Done does. Set once the page exists.
+    leave: RefCell<Option<Box<dyn Fn()>>>,
 }
 
 impl Cx {
@@ -127,7 +141,21 @@ impl Cx {
             profile,
             actions: RefCell::new(Vec::new()),
             relayout: RefCell::new(None),
+            leave: RefCell::new(None),
         })
+    }
+
+    /// Sets what [`Cx::open_page`] runs to leave the page first.
+    fn set_leave(&self, f: impl Fn() + 'static) {
+        *self.leave.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Leaves the page and opens `url` in a tab, so the tab shows.
+    pub(super) fn open_page(&self, url: &str) {
+        if let Some(f) = self.leave.borrow().as_ref() {
+            f();
+        }
+        self.prefs.open(url);
     }
 
     /// Sets what [`Cx::relayout`] runs.
@@ -344,6 +372,7 @@ impl SettingsUi {
             store: RefCell::new(store),
             on_change: Box::new(on_change),
             on_import: RefCell::new(None),
+            on_open: RefCell::new(None),
         });
         Self {
             cx: Cx::new(mtm, prefs, home, profile),
@@ -410,6 +439,11 @@ impl SettingsUi {
     /// Pinned folders and its favorites Essentials, when the human allows it.
     pub fn set_import_hook(&self, hook: impl Fn(&ImportSetup) -> ImportedCounts + 'static) {
         *self.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
+    }
+
+    /// Sets how settings open a page in a tab, such as the open source licenses.
+    pub fn set_open_hook(&self, hook: impl Fn(&str) + 'static) {
+        *self.cx.prefs.on_open.borrow_mut() = Some(Box::new(hook));
     }
 
     /// Changes the settings from outside the settings page, such as a web panel
