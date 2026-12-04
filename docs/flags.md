@@ -16,7 +16,7 @@ Audited 2026-12-04 at `eac615ed`. The list of variables lives in code, in `crate
 
 The tables below are written from `crates/tandem-core/src/flags.rs`, the source of truth. Don't edit them here. Change the list, then run `just flags-doc`. `cargo test` fails when the code or a script reads a `TANDEM_*` variable the list does not name, when the list names one nothing reads, or when these tables are out of date.
 
-On-off variables all read through `tandem_core::flags::Flag::is_on`: `1`, `true` and `on` turn one on, `0`, `false` and `off` turn it off, and anything else leaves it as it is unset.
+On-off variables all read through `tandem_core::flags::Flag::is_on`: `1` turns one on and `0` turns it off. Any other value is read as unset, and the app logs a warning naming it at launch.
 
 `TANDEM_PASSKEYS` is really a dev switch: the product gate is the entitlement, which only a signed build has. `TANDEM_APPROVALS` is a test switch that turns a safety feature off. Both are product flags here because they decide what the human sees.
 
@@ -38,7 +38,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_LOAD_AHEAD` | Warms and loads the command bar's top match. `lookup` and `warm` stop early, for measuring. | Off | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
-| `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
+| `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 
 ### Test switches
 
@@ -167,7 +167,7 @@ Routes 1 and 2 need the human. Route 3 needs only whatever wrote the agent's env
 
 | Switch | Effect on the human's profile |
 | --- | --- |
-| `TANDEM_APPROVALS=off` | Agents send, delete and buy without asking. ADR 0037's guard is gone |
+| `TANDEM_APPROVALS=0` | Agents send, delete and buy without asking. ADR 0037's guard is gone |
 | `TANDEM_CHROMIUM_SWITCHES` | `--remote-debugging-port` gives any local process full DevTools control of every tab, past the broker |
 | `TANDEM_UPLOAD_DIRS` | Widens the folders an agent may upload from |
 
@@ -214,7 +214,7 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 ## Findings
 
 1. There was no single list. Now `crates/tandem-core/src/flags.rs` is one, checked by `cargo test` against the code, the scripts and this doc.
-2. Values differed: `1` only for extensions, passkeys and background, `1`, `true` or `on` for recipes, tailors and panels, `off` only for approvals. They now all read through `Flag::is_on`. Load ahead keeps its own modes, and telemetry its own opt-out.
+2. Values differed: `1` only for extensions, passkeys and background, `1`, `true` or `on` for recipes, tailors and panels, `off` only for approvals. They now all take `1` or `0`, through `Flag::is_on`, and the app warns at launch about any other value. Load ahead keeps its own modes, and telemetry its own opt-out.
 3. Three switches would let something outside the human turn off a safety feature on the human's own profile, through `tandem-mcp`. See [reachable in a release](#reachable-in-a-release).
 4. The mock keychain ships in release builds, against its own comment and the README.
 5. A release can ship without telemetry by mistake.

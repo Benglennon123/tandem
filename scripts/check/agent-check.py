@@ -50,8 +50,8 @@ def launch(app, dir_, early, urls=()):
         "TANDEM_CEF_CACHE": f"{dir_}/cef",
         "TANDEM_LAUNCH_BACKGROUND": "1",
         "TANDEM_TELEMETRY": "off",
-        # No human answers approval cards here. TANDEM_APPROVALS=on checks them.
-        "TANDEM_APPROVALS": os.environ.get("TANDEM_APPROVALS", "off"),
+        # No human answers approval cards here. TANDEM_APPROVALS=1 checks them.
+        "TANDEM_APPROVALS": os.environ.get("TANDEM_APPROVALS", "0"),
         "NO_COLOR": "1",
         "RUST_LOG": os.environ.get("RUST_LOG", "info"),
     }

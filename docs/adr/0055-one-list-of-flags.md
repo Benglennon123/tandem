@@ -32,7 +32,7 @@ Every test launcher already uses a temp profile and CEF cache: `launch-test.sh`,
 
 It lives in `tandem-core` because every crate with a flag needs it, and it is plain data. `tandem-core/src/paths.rs` already reads the environment, so reading it here adds no new kind of dependency.
 
-One parser serves every on-off flag: `1`, `true` and `on` turn it on, `0`, `false` and `off` turn it off, anything else is the default. Crates keep their own `enabled()` functions, which call the registry, so no caller changes.
+One parser serves every on-off flag: `1` turns it on, `0` turns it off, anything else is read as unset and named in a warning at launch. Words such as `true` and `off` are not accepted, so there is one way to write a flag. Crates keep their own `enabled()` functions, which call the registry, so no caller changes.
 
 The registry lists build, release and dev script variables too, as their own kinds, so it names every `TANDEM_*` variable in the repo. It is the source of truth, and its tests hold everything else to it:
 
@@ -89,7 +89,7 @@ Steps 1 and 2 matter most. Step 2 should land before the first public release.
 ## Consequences
 
 - One place to read what is gated, and one shape for a new flag.
-- `TANDEM_EXTENSIONS=true` and `TANDEM_PASSKEYS=on` start to work, which they do not today. No default changes.
+- Every on-off flag takes `1` or `0`. `TANDEM_RECIPES=true`, which worked, now logs a warning and does nothing. Test runs write `TANDEM_APPROVALS=0` instead of `off`. No default changes.
 - A run that sets a test switch without a temp profile and cache stops working, with a warning. No launcher does that today. A human trying `TANDEM_CHROMIUM_SWITCHES` on their own profile has to set both paths.
 - Agents lose a way to turn off approvals on the human's tandem.
 - Labs adds a pane to Settings and a section to `settings.json`, and some features meet people sooner.

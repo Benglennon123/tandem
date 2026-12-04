@@ -18,7 +18,7 @@ pub use tandem_core::tailor::{ActiveTailor, RunAt, SitePattern, TailorSet};
 /// The environment variable that turns tailors on, for the prototype.
 pub const FLAG: &str = tandem_core::flags::TAILORS.name;
 
-/// Whether `TANDEM_TAILORS` asks for tailors: `1`, `true` or `on`.
+/// Whether `TANDEM_TAILORS` asks for tailors: `1`.
 #[must_use]
 pub fn enabled_by_env() -> bool {
     tandem_core::flags::TAILORS.is_on()

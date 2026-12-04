@@ -22,7 +22,7 @@ pub use trace::{Mode, Proven, Trace};
 /// The environment variable that turns recipes on, for the prototype.
 pub const FLAG: &str = tandem_core::flags::RECIPES.name;
 
-/// Whether `TANDEM_RECIPES` asks for recipes: `1`, `true` or `on`.
+/// Whether `TANDEM_RECIPES` asks for recipes: `1`.
 #[must_use]
 pub fn enabled_by_env() -> bool {
     tandem_core::flags::RECIPES.is_on()

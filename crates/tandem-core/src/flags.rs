@@ -7,8 +7,8 @@
 //! `just flags-doc` writes those tables again.
 //!
 //! On-off variables read through [`Flag::is_on`], so they all take the same
-//! values: `1`, `true` and `on` turn one on, `0`, `false` and `off` turn it off,
-//! and anything else leaves it as it is unset.
+//! values: `1` turns one on and `0` turns it off. Any other value leaves it as
+//! it is unset, and [`misread`] names it so the app can log a warning.
 
 /// What a variable is for, which decides where `docs/flags.md` lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,15 +99,31 @@ impl Flag {
     }
 }
 
-/// Reads an on-off value. `1`, `true` and `on` are on, `0`, `false` and `off`
-/// are off, in any case and with white space around. Anything else is `None`.
+/// Reads an on-off value: `1` is on and `0` is off, with white space around.
+/// Anything else is `None`.
 #[must_use]
 pub fn parse_switch(value: Option<&str>) -> Option<bool> {
-    match value?.trim().to_ascii_lowercase().as_str() {
-        "1" | "true" | "on" => Some(true),
-        "0" | "false" | "off" => Some(false),
+    match value?.trim() {
+        "1" => Some(true),
+        "0" => Some(false),
         _ => None,
     }
+}
+
+/// On-off variables set to something other than `1` or `0`, with their values.
+/// Each is read as unset. The app logs them at launch, so a typo such as
+/// `TANDEM_RECIPES=true` does not pass in silence.
+#[must_use]
+pub fn misread() -> Vec<(&'static str, String)> {
+    ALL.iter()
+        .filter(|f| matches!(f.unset, Unset::On | Unset::Off))
+        .filter_map(|f| {
+            let value = f.value()?;
+            parse_switch(Some(&value))
+                .is_none()
+                .then_some((f.name, value))
+        })
+        .collect()
 }
 
 /// The variable named `name`, if the list has it.
@@ -192,7 +208,7 @@ pub const PASSKEYS: Flag = flag(
 pub const APPROVALS: Flag = flag(
     "TANDEM_APPROVALS",
     Kind::Product,
-    "Agents ask before what cannot be undone. Test runs on fixture sites turn it off.",
+    "Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`.",
     Unset::On,
     "apps/tandem-shell/src/agents.rs",
     Some(37),
@@ -745,14 +761,13 @@ mod tests {
     }
 
     #[test]
-    fn switches_read_the_same_words() {
-        for on in ["1", "true", "on", " ON ", "True"] {
-            assert_eq!(parse_switch(Some(on)), Some(true), "{on}");
+    fn switches_read_one_and_zero_only() {
+        assert_eq!(parse_switch(Some("1")), Some(true));
+        assert_eq!(parse_switch(Some(" 1\n")), Some(true));
+        assert_eq!(parse_switch(Some("0")), Some(false));
+        for other in ["true", "on", "off", "false", "yes", ""] {
+            assert_eq!(parse_switch(Some(other)), None, "{other}");
         }
-        for off in ["0", "false", "off", "OFF"] {
-            assert_eq!(parse_switch(Some(off)), Some(false), "{off}");
-        }
-        assert_eq!(parse_switch(Some("yes please")), None);
         assert_eq!(parse_switch(None), None);
     }
 

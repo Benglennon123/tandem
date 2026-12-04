@@ -115,7 +115,7 @@ fn site_rules() -> anyhow::Result<Arc<tandem_site_rules::SiteRuleStore>> {
     Ok(Arc::new(store))
 }
 
-/// Approvals are on unless `TANDEM_APPROVALS=off`, which test runs on fixture sites
+/// Approvals are on unless `TANDEM_APPROVALS=0`, which test runs on fixture sites
 /// set with a temp profile. See ADR 0037.
 fn approvals_on() -> bool {
     let off = !tandem_core::flags::APPROVALS.is_on();
