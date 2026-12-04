@@ -1,8 +1,11 @@
 name: ci
 
-# Manual only, to keep GitHub Actions minutes down on this private repo.
-# Agents and humans run `just ci` locally before pushing. Run this from the Actions tab when needed.
+# Runs on pull requests and pushes to main. Standard runners are free once the repo is public.
+# Agents and humans still run `just ci` locally before pushing.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

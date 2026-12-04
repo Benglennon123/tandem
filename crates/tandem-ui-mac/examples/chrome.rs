@@ -27,7 +27,7 @@ mod agents_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
-
+#[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
 #[cfg(target_os = "macos")]
