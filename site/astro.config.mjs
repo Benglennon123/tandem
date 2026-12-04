@@ -13,9 +13,10 @@ export default defineConfig({
     schema: {
       PUBLIC_POSTHOG_KEY: envField.string({ context: 'client', access: 'public', optional: true }),
       POSTHOG_HOST: envField.string({ context: 'server', access: 'public', default: 'https://eu.i.posthog.com' }),
-      DOWNLOAD_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
-      // Where release archives and appcast.xml live. /appcast.xml and /updates/<file> redirect there.
-      UPDATES_BASE_URL: envField.string({ context: 'server', access: 'public', optional: true }),
+      // The GitHub releases page that holds every release, such as
+      // https://github.com/<owner>/<repo>/releases. /appcast.xml, /updates/<file> and
+      // /download redirect there. See docs/releasing.md, Hosting.
+      RELEASES_URL: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },
 });
