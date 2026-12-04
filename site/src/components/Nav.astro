@@ -1,5 +1,5 @@
 ---
-// The top bar: wordmark, a few section links and the download button. Stays in view as you scroll.
+// The top bar: wordmark, a few section links and a coming soon note. Stays in view as you scroll.
 import Mark from './Mark.astro';
 const links = [
   ['/#browser', 'Browser'],
@@ -15,7 +15,7 @@ const links = [
     <nav class="links" aria-label="Sections">
       {links.map(([href, text]) => <a href={href}>{text}</a>)}
     </nav>
-    <a class="button small" href="/download">Download for Mac</a>
+    <span class="soon small">Coming soon</span>
   </div>
 </header>
 
@@ -38,7 +38,7 @@ const links = [
     transition: color var(--fast) var(--ease-out), background-color var(--fast) var(--ease-out);
   }
   .links a:hover { color: var(--ink); background: var(--wash); }
-  .button { margin-left: 8px; }
+  .soon { margin-left: 8px; }
   @media (max-width: 760px) {
     .links { display: none; }
   }

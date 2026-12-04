@@ -89,6 +89,19 @@ a { color: inherit; }
 .button.quiet { background: var(--wash); color: var(--ink); }
 .button.small { height: 36px; padding: 0 16px; font-size: 14px; }
 
+/* Not out yet: shaped like a button so it sits in its place, but plainly not one. */
+.soon {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: 500 15px/1 var(--sans);
+}
+.soon.small { height: 36px; padding: 0 16px; font-size: 14px; }
+
 .actions {
   display: flex;
   justify-content: center;
