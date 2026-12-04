@@ -17,7 +17,7 @@ use super::*;
 use crate::model::agent_mark::{mark_for, title_for};
 use crate::model::layout::{Dock, PanelSide, dock};
 use crate::model::pill::{Part, Press, hit};
-use crate::tokens::agent_panel::{ACTION, PAD};
+use crate::tokens::agent_panel::{ACTION, PAD, WIDTH};
 
 /// The panel's views and what the pointer is doing to its controls.
 pub(super) struct PillViews {
@@ -30,6 +30,8 @@ pub(super) struct PillViews {
     name: Retained<NSTextField>,
     /// What it is doing, in the state's color.
     status: Retained<NSTextField>,
+    /// The agent's task in its own words, one line under the header.
+    task: Retained<NSTextField>,
     /// Folds the panel to a rail and opens it again.
     fold: Button,
     /// "Take over" or "Hand back", across the panel.
@@ -57,9 +59,38 @@ const MARK: f64 = 28.0;
 const ACTION_TOP: f64 = 80.0;
 
 /// Top of the steps in the open panel.
-pub(super) const STEPS_TOP: f64 = 172.0;
+const STEPS_TOP: f64 = 172.0;
+
+/// Width of the task in the open panel, across it inside its edges.
+const TASK_WIDTH: f64 = WIDTH - PAD * 2.0;
 
 impl State {
+    /// The active agent tab's task, when its agent said one.
+    fn agent_task(&self) -> Option<&str> {
+        let agent = self.browser.active_tab()?.agent.as_ref()?;
+        agent.task.as_deref()
+    }
+
+    /// How far the task pushes the action and the steps down: its lines, wrapped
+    /// across the open panel, and the gap after them. 0 with no task.
+    fn task_shift(&self) -> f64 {
+        let Some(task) = self.agent_task() else {
+            return 0.0;
+        };
+        let field = &self.ui.pill.task;
+        set_text(field, task);
+        let bounds = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(TASK_WIDTH, 1000.0));
+        let height = field.cell().map_or(text::SMALL.line, |c| {
+            c.cellSizeForBounds(bounds).height.ceil()
+        });
+        height + space::S8
+    }
+
+    /// Top of the steps in the open panel, under the task when there is one.
+    pub(super) fn steps_top(&self) -> f64 {
+        STEPS_TOP + self.task_shift()
+    }
+
     /// How the active tab wants its panel: `None` on a tab no agent owns.
     fn wanted_dock(&self) -> Option<Dock> {
         self.browser.active_tab()?.agent.as_ref()?;
@@ -195,6 +226,7 @@ impl State {
         };
         set_text(&pill.name, &title_for(&agent.name));
         set_text(&pill.status, &status);
+        let shift = self.task_shift();
         pill.status
             .setTextColor(Some(&color(tone.unwrap_or(Color::Ink3))));
         pill.action.set_word(action);
@@ -229,6 +261,7 @@ impl State {
         for view in [&pill.name, &pill.status, &pill.steps, &pill.count] {
             view.setHidden(!open);
         }
+        pill.task.setHidden(!open || agent.task.is_none());
         let acts = !agent.done;
         pill.action.body.setHidden(!open || !acts);
         pill.rule.setHidden(!open);
@@ -268,7 +301,13 @@ impl State {
                 text_x
             };
             place_at(&pill.status, status_x, status_y, w - status_x - PAD, 18.0);
-            let action = Rect::new(PAD, ACTION_TOP, w - PAD * 2.0, ACTION);
+            // The task, in the agent's own words, wrapped across the panel under
+            // the header, all of it.
+            let task_y = status_y + 18.0 + space::S8;
+            let task_h = (shift - space::S8).max(0.0);
+            pill.task
+                .setFrame(ns_rect(Rect::new(PAD, task_y, TASK_WIDTH, task_h)));
+            let action = Rect::new(PAD, ACTION_TOP + shift, w - PAD * 2.0, ACTION);
             let rule_y = action.max_y() + space::S16;
             pill.rule
                 .setFrame(ns_rect(Rect::new(0.0, rule_y, w, HAIRLINE)));
@@ -276,7 +315,7 @@ impl State {
                 PAD,
                 rule_y + HAIRLINE,
                 w - PAD * 2.0,
-                STEPS_TOP - rule_y - HAIRLINE,
+                STEPS_TOP + shift - rule_y - HAIRLINE,
             );
             let steps_w = text_width(&pill.steps);
             place_at(&pill.steps, row.x, row.y, steps_w, row.height);
@@ -369,6 +408,13 @@ pub(super) fn build_pill(
     body.addSubview(&name);
     let status = label(mtm, "", text::SMALL, Face::Ui, Color::Accent);
     body.addSubview(&status);
+    // The agent's words, so mono, the agent's voice. It wraps, never cut short.
+    let task = NSTextField::wrappingLabelWithString(&NSString::from_str(""), mtm);
+    task.setFont(Some(&font(mtm, text::SMALL, Face::Mono)));
+    task.setTextColor(Some(&color(Color::Ink2)));
+    task.setSelectable(false);
+    task.setLineBreakMode(objc2_app_kit::NSLineBreakMode::ByWordWrapping);
+    body.addSubview(&task);
     let fold = Button::new(mtm, &body, Kind::Icon, Some("sidebar.right"), "Fold");
     let action = Button::new(
         mtm,
@@ -400,6 +446,7 @@ pub(super) fn build_pill(
         mark,
         name,
         status,
+        task,
         fold,
         action,
         action_icon,

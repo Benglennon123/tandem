@@ -65,6 +65,10 @@ pub(crate) struct ExecuteArgs {
     /// A tab the code reads as `tab`, and calls that leave their tab out work in.
     #[serde(default)]
     pub tab: Option<TabId>,
+    /// What you are doing, in one short line the human sees beside your tab, such as
+    /// "Booking a table for two on Friday". Pass it on the first run and when it changes.
+    #[serde(default)]
+    pub task: Option<String>,
 }
 
 #[tool_router(router = code_router, vis = "pub(crate)")]
@@ -80,6 +84,9 @@ impl TandemServer {
         Parameters(args): Parameters<ExecuteArgs>,
     ) -> Result<CallToolResult, McpError> {
         let agent = self.agent();
+        if let Some(task) = &args.task {
+            self.broker().set_task(agent, task);
+        }
         let names: Vec<String> = args
             .params
             .as_ref()

@@ -35,6 +35,8 @@ pub struct AgentTab {
     /// The agent finished or disconnected. The tab is the human's now, still open,
     /// with its trail and replay. See ADR 0040.
     pub done: bool,
+    /// What the agent says it is doing, in one line. `None` until it says.
+    pub task: Option<String>,
 }
 
 impl AgentTab {
@@ -48,6 +50,7 @@ impl AgentTab {
             trail: Trail::default(),
             replay: Replay::default(),
             done: false,
+            task: None,
         }
     }
 
