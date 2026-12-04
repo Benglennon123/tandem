@@ -2,7 +2,7 @@
 //!
 //! An agent's answer or a failure can quote a path, such as a download under the
 //! driver's scratchpad. Results files are kept in the repo as baselines, so the home
-//! folder becomes `~`, and its dashed form in folder names becomes `-Users-me`.
+//! folder becomes `~`, in its plain form and in the dashed form folder names use.
 
 /// `text` with the current user's home folder replaced.
 pub fn home(text: &str) -> String {
@@ -19,10 +19,8 @@ fn with_home(text: &str, home: &str) -> String {
     if home.matches('/').count() < 2 {
         return text.to_owned();
     }
-    let dashed = home.replace('/', "-");
-    let user_root = home.rsplit_once('/').map_or("", |(root, _)| root);
     text.replace(home, "~")
-        .replace(&dashed, &format!("{}-me", user_root.replace('/', "-")))
+        .replace(&home.replace('/', "-"), "~")
 }
 
 #[cfg(test)]
@@ -43,7 +41,7 @@ mod tests {
         let text = "/private/tmp/claude-501/-Users-someone--code-x/file";
         assert_eq!(
             with_home(text, "/Users/someone/"),
-            "/private/tmp/claude-501/-Users-me--code-x/file"
+            "/private/tmp/claude-501/~--code-x/file"
         );
     }
 
