@@ -13,7 +13,9 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [ ] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
+- [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
 - [ ] Make the repo public, then set up hosting. See hosting below.
+- [ ] After the repo is public and the first CI run on a pull request passes, make its checks required on `main`. See required checks below.
 - [ ] Turn on private vulnerability reporting in the repo's Settings, Security. `CONTRIBUTING.md` sends security reports there, and GitHub only allows it once the repo is public.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
 - [ ] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
@@ -87,3 +89,22 @@ The appcast's download links still point at the site, so a local test of the dow
 The site is the Vercel project `tandem`, with root directory `site`. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
 
 Waits for the repo to go public. Then the plan is GitHub Releases, with `UPDATES_BASE_URL` and `DOWNLOAD_URL` set on Vercel. GitHub puts each release's files under its own tag, so `/updates/<file>` will need to map a file to its tag, or every release's files go on one release. Until then `UPDATES_BASE_URL` stays empty, `/appcast.xml` answers 503 and release builds quietly find nothing.
+
+## Required checks
+
+The `protect main` ruleset asks for a pull request with no approvals, so agents can merge their own. CI runs on every pull request but no check is required yet. Once the repo is public and a CI run on a pull request has passed, add the checks to the ruleset:
+
+```sh
+id=$(gh api repos/Benglennon123/tandem/rulesets --jq '.[] | select(.name == "protect main") | .id')
+gh api repos/Benglennon123/tandem/rulesets/$id --jq '.rules' \
+  | jq '. + [{"type": "required_status_checks", "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [
+        {"context": "fmt"},
+        {"context": "clippy (ubuntu-latest)"}, {"context": "clippy (macos-latest)"},
+        {"context": "test (ubuntu-latest)"}, {"context": "test (macos-latest)"}
+      ]}}] | {rules: .}' \
+  | gh api -X PUT repos/Benglennon123/tandem/rulesets/$id --input -
+```
+
+Check the context names against the run first. Matrix jobs report one check per runner.
