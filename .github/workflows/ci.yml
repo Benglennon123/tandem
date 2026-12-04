@@ -64,8 +64,37 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace
 
+  hakari:
+    # The same check as `just hakari-check`: crates/tandem-workspace-hack matches the tree.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-hakari@0.9.39
+      - run: scripts/check/check-hakari.sh
+
+  licenses:
+    # The same check as `just licenses-check`: every shipped crate's license is in about.toml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-about@0.9.3
+      - run: scripts/release/licenses.sh --check
+
   v8:
-    # The V8 feature pulls a large prebuilt static library. Kept separate so the main jobs stay fast.
+    # The same checks as `just check-v8`. The V8 feature pulls a large prebuilt static library,
+    # so it is kept out of `just ci` and runs as its own job.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -76,7 +105,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo clippy -p tandem-codemode --features v8 --all-targets -- -D warnings
+      - run: cargo clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets -- -D warnings
       - run: cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
       - run: cargo test -p tandem-codemode --features v8
       - run: cargo test -p tandem-mcp --features code-mode

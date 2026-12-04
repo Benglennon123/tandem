@@ -93,7 +93,8 @@ audit:
     @command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
     cargo deny check advisories
 
-# What CI runs.
+# What CI runs, job for job. CI also runs check-v8 as its own job, and check-site
+# when site/ changes (.github/workflows/site.yml).
 ci: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
