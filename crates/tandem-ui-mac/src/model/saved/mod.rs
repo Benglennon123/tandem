@@ -22,7 +22,7 @@ use tandem_core::{SessionId, TabId};
 
 use self::closed::SavedClosed;
 
-use super::browser::{Browser, EssentialsShape, Section, Space};
+use super::browser::{Browser, Section, Space};
 use super::sidebar::{Sidebar, SidebarMode};
 use super::windows::WindowKind;
 
@@ -331,9 +331,6 @@ impl SavedSession {
         for profile in &self.profiles {
             browser.restore_profile(profile.session, &profile.name);
         }
-        // The window's grid shape comes with the settings, after restore. Until
-        // then the largest grid holds them, and the shape sends any extra to Pinned.
-        browser.set_essentials_shape(EssentialsShape::ThreeByThree);
         let mut essentials = Vec::with_capacity(self.essentials.len());
         for tab in &self.essentials {
             if let Some(id) = browser.add_essential_page(tab.url.clone(), tab.title.clone()) {
@@ -342,7 +339,7 @@ impl SavedSession {
                 }
                 essentials.push(id);
             } else if let Some(first) = browser.spaces().first().map(Space::id) {
-                // Sessions from before the grid had a shape held up to twelve.
+                // A full grid sends the rest to Pinned, so none is lost.
                 let _ = browser.add_tab(
                     first,
                     Section::Pinned,

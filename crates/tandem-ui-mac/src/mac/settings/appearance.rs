@@ -1,5 +1,5 @@
-//! The appearance section: theme, sidebar side, Essentials grid, agent accent
-//! and agent activity. The options follow the Customization table in `docs/brand.md`.
+//! The appearance section: theme, sidebar side, agent accent and agent
+//! activity. The options follow the Customization table in `docs/brand.md`.
 //!
 //! Each is picked from tiles that show the window with that option applied, not
 //! from a menu of names. Every change applies at once.
@@ -8,9 +8,7 @@ use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::NSView;
-use tandem_settings::{
-    AgentAccent, AgentActivity, AppearanceSettings, EssentialsShape, SidebarSide, Theme,
-};
+use tandem_settings::{AgentAccent, AgentActivity, AppearanceSettings, SidebarSide, Theme};
 
 use super::preview::{Look, Picker};
 use super::rows::hint;
@@ -21,9 +19,6 @@ use crate::model::appearance::accent_token;
 use crate::model::layout::Rect;
 use crate::tokens::{Color, space, text};
 
-/// Under the Essentials grid tiles.
-const ESSENTIALS_HINT: &str = "The grid holds one full shape and no more.";
-
 /// Under the agent accent tiles.
 const ACCENT_HINT: &str = "Marks agent activity and nothing else.";
 
@@ -32,7 +27,6 @@ pub(super) struct AppearanceSection {
     view: Retained<Flipped>,
     theme: Picker<Theme>,
     side: Picker<SidebarSide>,
-    essentials: Picker<EssentialsShape>,
     accent: Picker<AgentAccent>,
     activity: Picker<AgentActivity>,
 }
@@ -62,13 +56,6 @@ fn theme_look(theme: Theme) -> Look {
 fn side_look(side: SidebarSide) -> Look {
     Look {
         side,
-        ..Look::PLAIN
-    }
-}
-
-fn essentials_look(shape: EssentialsShape) -> Look {
-    Look {
-        grid: Some(shape),
         ..Look::PLAIN
     }
 }
@@ -119,12 +106,6 @@ impl AppearanceSection {
             side_look,
             set(cx, |a, v| a.sidebar_side = v),
         );
-        let essentials = Picker::new(
-            cx,
-            BODY_WIDTH,
-            essentials_look,
-            set(cx, |a, v| a.essentials = v),
-        );
         let accent = Picker::new(cx, BODY_WIDTH, accent_look, set(cx, |a, v| a.accent = v));
         let activity = Picker::new(
             cx,
@@ -136,8 +117,6 @@ impl AppearanceSection {
         let mut y = 0.0;
         y += group(cx, &view, "Theme", theme.view(), y) + space::S32;
         y += group(cx, &view, "Sidebar", side.view(), y) + space::S32;
-        y += group(cx, &view, "Essentials", essentials.view(), y) + space::S12;
-        y += hint(cx, &view, ESSENTIALS_HINT, y + space::S4) + space::S32;
         y += group(cx, &view, "Agent accent", accent.view(), y) + space::S12;
         y += hint(cx, &view, ACCENT_HINT, y + space::S4) + space::S32;
         y += group(cx, &view, "Agent activity", activity.view(), y);
@@ -148,7 +127,6 @@ impl AppearanceSection {
             view,
             theme,
             side,
-            essentials,
             accent,
             activity,
         });
@@ -166,7 +144,6 @@ impl Section for AppearanceSection {
         let a = self.cx.prefs.get().appearance;
         self.theme.select(a.theme);
         self.side.select(a.sidebar_side);
-        self.essentials.select(a.essentials);
         self.accent.select(a.accent);
         self.activity.select(a.agent_activity);
     }

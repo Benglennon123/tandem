@@ -92,12 +92,7 @@ impl State {
             Some(bar) => {
                 layout::layout_strip(space, self.browser.essentials(), bar.tabs.width, bar.center)
             }
-            None => layout::layout_space(
-                space,
-                self.browser.essentials(),
-                self.browser.essentials_shape(),
-                width,
-            ),
+            None => layout::layout_space(space, self.browser.essentials(), width),
         }
     }
 

@@ -20,18 +20,12 @@ impl State {
             sidebar_side = ?s.sidebar_side,
             paper_grain = s.paper_grain,
             agent_activity = ?s.agent_activity,
-            essentials = ?s.essentials,
             "appearance"
         );
         self.appearance = appearance;
         set_accent(appearance.accent());
         let side = self.sidebar.set_side(s.sidebar_side);
-        // A smaller shape sends extra tiles to Pinned. Render saves the session.
-        let shape = self.browser.essentials_shape() != s.essentials;
-        if shape {
-            self.browser.set_essentials_shape(s.essentials);
-        }
-        if side || shape {
+        if side {
             self.render(COMPACT_DURATION);
         }
         // The theme may have switched: icons are fitted again with the rows.

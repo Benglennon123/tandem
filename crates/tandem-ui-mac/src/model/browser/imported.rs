@@ -195,6 +195,6 @@ mod tests {
             folders: Vec::new(),
             essentials,
         });
-        assert_eq!(counts.essentials, 8, "4 by 2");
+        assert_eq!(counts.essentials, crate::model::MAX_ESSENTIALS, "4 by 4");
     }
 }

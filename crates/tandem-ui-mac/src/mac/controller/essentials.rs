@@ -1,4 +1,4 @@
-//! The Essentials grid: square favicon tiles above every space.
+//! The Essentials grid: favicon tiles above every space.
 //!
 //! The model is `model::browser::essentials` and the geometry is
 //! `model::layout::essentials`. Tiles live in one view above the pages, so they
@@ -6,8 +6,10 @@
 //! yours, so it stays in ink: the active one gets an ink outline, and a tile
 //! that left its pinned page shows the return arrow in its corner.
 //!
-//! The grid always shows its whole shape, 4 by 2 or 3 by 3. Slots with no tile
-//! are a `rule` hairline with no fill, so the grid reads as complete.
+//! Slim tiles in even rows that span the sidebar edge to edge. Slots with no
+//! tile are a `rule` hairline with no fill, so the grid reads as complete.
+//! Tiles and slots are squircles: the corner radius follows the tile's size on
+//! the continuous corner curve.
 //!
 //! Every icon is made to read on its tile (see `model::icon_fit`), and tiles
 //! whose icons would look the same show letters instead.
@@ -17,7 +19,7 @@ use std::collections::HashMap;
 use super::*;
 use crate::model::MAX_ESSENTIALS;
 use crate::model::icon_fit::{Fitted, look_alikes};
-use crate::model::layout::{ESSENTIAL_ICON, SpaceLayout, tile_marker};
+use crate::model::layout::{ESSENTIAL_ICON, SpaceLayout, tile_icon, tile_marker, tile_radius};
 
 /// Views for one tile.
 pub(super) struct TileViews {
@@ -173,6 +175,7 @@ impl State {
             slot.setHidden(rect.is_none());
             if let Some(rect) = rect {
                 slot.setFrame(ns_rect(*rect));
+                slot.set_radius(tile_radius(*rect));
             }
         }
         for (id, tile) in &self.ui.tiles {
@@ -183,13 +186,17 @@ impl State {
             if Some(item) != dragged {
                 tile.root.setFrame(ns_rect(rect));
             }
-            let inset = ((rect.width - ESSENTIAL_ICON) / 2.0).round();
-            tile.badge.setFrame(ns_rect(Rect::new(
-                inset,
-                inset,
-                ESSENTIAL_ICON,
-                ESSENTIAL_ICON,
-            )));
+            tile.root.set_radius(tile_radius(rect));
+            let icon = tile_icon(rect);
+            let (x, y) = (
+                ((rect.width - icon) / 2.0).round(),
+                ((rect.height - icon) / 2.0).round(),
+            );
+            tile.badge.setFrame(ns_rect(Rect::new(x, y, icon, icon)));
+            tile.favicon
+                .0
+                .setFrame(ns_rect(Rect::new(0.0, 0.0, icon, icon)));
+            place_label(&tile.letter, 0.0, icon, icon);
             let local = Rect::new(0.0, 0.0, rect.width, rect.height);
             tile.marker.setFrame(ns_rect(tile_marker(local)));
         }
