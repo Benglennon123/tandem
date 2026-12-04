@@ -469,6 +469,19 @@ impl BrowserChrome {
             .unwrap_or(0)
     }
 
+    /// Under memory pressure: unloads up to `count` hidden tabs whose pages hold
+    /// the most memory. `sizes` is each process's footprint in bytes, by process ID.
+    /// Returns how many unloaded. See [`crate::model::unload`].
+    pub fn unload_largest_tabs(
+        &self,
+        sizes: &std::collections::HashMap<i32, u64>,
+        count: usize,
+    ) -> usize {
+        self.controller
+            .with_state(|s| s.unload_largest_tabs(sizes, count))
+            .unwrap_or(0)
+    }
+
     /// Open tabs and the page views the window holds, for the leak check.
     /// See [`crate::model::pages`].
     #[must_use]

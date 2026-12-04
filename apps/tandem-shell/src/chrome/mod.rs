@@ -12,6 +12,7 @@
 mod content;
 mod launch_tabs;
 mod live;
+mod pressure;
 mod relief;
 mod report;
 
@@ -195,7 +196,8 @@ pub(crate) fn flush_session() {
 const UNLOAD_CHECK: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Checks every window for idle tabs once a minute, for as long as the app runs,
-/// then checks the live counts. See [`live`]. Once tandem has been in the background
+/// and under memory pressure unloads the largest hidden ones. See [`pressure`].
+/// Then checks the live counts. See [`live`]. Once tandem has been in the background
 /// for a while, it frees Chromium's caches. See [`relief`]. Now and then it also sends a
 /// resource sample. See [`report`].
 /// The timer thread only reads memory for the sample, and posts the rest to the
@@ -208,10 +210,12 @@ pub(crate) fn start_unloader() {
                 std::thread::sleep(UNLOAD_CHECK);
                 let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
                     .then(report::memory);
+                let squeeze = pressure::read();
                 let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
                         let mut unloaded = 0;
                         windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
+                        unloaded += pressure::relieve(&windows, squeeze.as_ref());
                         live::after_unload(unloaded);
                         live::check(&windows);
                         relief::check(minute);
