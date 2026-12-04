@@ -10,7 +10,8 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Choose the final site domain for `TANDEM_SITE_URL`. It is `https://tandem-browser.com`. The feed URL is baked into every build, so it can't change once a release ships.
 - [x] Get a Developer ID Application certificate. It is `Developer ID Application: Silvercan limited (T48MUZ75F3)`.
 - [x] Store a notarytool profile. It is `tandem`, under the Account Holder's Apple ID.
-- [ ] Run `just update-keys`, commit `apps/tandem-shell/sparkle-public-key`, and back up the private key somewhere safe. Losing it strands every copy.
+- [x] Run `just update-keys` and commit `apps/tandem-shell/sparkle-public-key`. The key was made 2026-12-04.
+- [x] Back up the private key somewhere safe, with `generate_keys -x`. Losing it strands every copy. Backed up 2026-12-04.
 - [ ] Make a signed release and test it under the hardened runtime: camera, microphone, location, passkeys, and heavy JavaScript pages. CEF has not run signed this way yet.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [ ] Create the public repo `Benglennon123/tandem-releases` with only a README, and export `TANDEM_RELEASES_REPO`. See hosting below.
