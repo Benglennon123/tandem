@@ -157,7 +157,9 @@ fn run() -> anyhow::Result<()> {
             agents::start(mcp_socket, move |broker| attach.attach(broker));
         });
         launch::step("startup memory logger", || {
-            if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE) {
+            let history =
+                tandem_memory::history::dir_in(&tandem_core::paths::default_profile_dir());
+            if let Err(error) = tandem_memory::spawn_logger(MEMORY_SAMPLE, Some(history)) {
                 tracing::warn!(%error, "memory will not be logged");
             }
         });

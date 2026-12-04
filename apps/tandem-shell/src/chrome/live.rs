@@ -21,6 +21,7 @@ pub(super) fn check(windows: &BrowserWindows) {
     windows.each(|chrome| pages += chrome.page_counts());
     let browsers = tandem_engine_cef::live::browsers();
     let PageCounts { open, views } = pages;
+    tandem_memory::note_tabs(tandem_memory::Tabs { open, views });
     tracing::debug!(
         target: "tandem::perf",
         what = "live",
