@@ -13,6 +13,7 @@ tandem-core.workspace = true
 tandem-access.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+flate2.workspace = true
 tandem-settings.workspace = true
 tandem-tailors.workspace = true
 tandem-history.workspace = true

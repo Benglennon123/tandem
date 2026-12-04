@@ -3385,6 +3385,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "block2",
+ "flate2",
  "objc2",
  "objc2-app-kit",
  "objc2-av-foundation",

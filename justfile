@@ -90,6 +90,10 @@ ci: fmt-check hakari-check lint test
 adblock-lists:
     scripts/dev/adblock-lists.sh
 
+# Fetch DuckDuckGo's bang list again into crates/tandem-ui-mac/bangs/.
+bangs:
+    scripts/dev/bangs.sh
+
 # Serve the agent benchmark's fixture sites on 127.0.0.1:8740, with the task list at /.
 agentbench-serve *ARGS: seed
     cargo run -q -p tandem-agentbench -- serve {{ARGS}}
