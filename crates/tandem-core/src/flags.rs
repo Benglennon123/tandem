@@ -315,6 +315,43 @@ pub const MEMORY_SAMPLE_SECS: Flag = flag(
     None,
 );
 
+/// The responsiveness benchmark's scripted session.
+pub const RESPONSIVENESS_SESSION: Flag = flag(
+    "TANDEM_RESPONSIVENESS_SESSION",
+    Kind::Hook,
+    "Runs this many rounds of the responsiveness benchmark's scripted session inside the app.",
+    Unset::Means("No session"),
+    "apps/tandem-shell/src/responsiveness/session.rs",
+    None,
+);
+/// The file whose arrival starts the scripted session.
+pub const RESPONSIVENESS_START: Flag = flag(
+    "TANDEM_RESPONSIVENESS_START",
+    Kind::Hook,
+    "Starts the scripted session once this file exists.",
+    Unset::Means("Starts after the delay"),
+    "apps/tandem-shell/src/responsiveness/session.rs",
+    None,
+);
+/// How long the scripted session waits without a start file.
+pub const RESPONSIVENESS_DELAY_MS: Flag = flag(
+    "TANDEM_RESPONSIVENESS_DELAY_MS",
+    Kind::Hook,
+    "How long the scripted session waits before it starts, without a start file.",
+    Unset::Means("3000"),
+    "apps/tandem-shell/src/responsiveness/session.rs",
+    None,
+);
+/// The page new tabs in the scripted session open.
+pub const RESPONSIVENESS_URL: Flag = flag(
+    "TANDEM_RESPONSIVENESS_URL",
+    Kind::Hook,
+    "The page new tabs open during the scripted session.",
+    Unset::Means("`about:blank`"),
+    "apps/tandem-shell/src/responsiveness/session.rs",
+    None,
+);
+
 /// The profile folder.
 pub const PROFILE: Flag = flag(
     "TANDEM_PROFILE",
@@ -372,6 +409,10 @@ pub const ALL: &[Flag] = &[
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
     MEMORY_SAMPLE_SECS,
+    RESPONSIVENESS_SESSION,
+    RESPONSIVENESS_START,
+    RESPONSIVENESS_DELAY_MS,
+    RESPONSIVENESS_URL,
     PROFILE,
     CEF_CACHE,
     SOCKET,

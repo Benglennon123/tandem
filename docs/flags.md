@@ -7,7 +7,7 @@ Audited 2026-12-04 at `eac615ed`. The list of variables lives in code, in `crate
 ## At a glance
 
 - 7 product flags. All are off by default, apart from approvals, which are on. None has a Settings switch.
-- 5 test switches that change behaviour, 6 dev hooks and 4 path overrides, all read by the app at launch.
+- 5 test switches that change behaviour, 10 dev hooks and 4 path overrides, all read by the app at launch.
 - About 20 build and release inputs, read by `scripts/release/` and `option_env!`.
 - Every switch is an environment variable. Each crate reads its own, but all are listed in `tandem_core::flags`, and every on-off one takes the same values.
 - A shipped release honours every one of them when launched with them. `tandem-mcp` passes on every `TANDEM_*` variable it has when it starts the app. See [reachable in a release](#reachable-in-a-release).
@@ -60,6 +60,10 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BENCH_WINDOW` | Fixes the first window's size, such as `1280x820`, and keeps it out of the saved frame. | The saved frame | `crates/tandem-ui-mac/src/model/windows.rs` |  |
 | `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief.rs` |  |
 | `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |  |
+| `TANDEM_RESPONSIVENESS_SESSION` | Runs this many rounds of the responsiveness benchmark's scripted session inside the app. | No session | `apps/tandem-shell/src/responsiveness/session.rs` |  |
+| `TANDEM_RESPONSIVENESS_START` | Starts the scripted session once this file exists. | Starts after the delay | `apps/tandem-shell/src/responsiveness/session.rs` |  |
+| `TANDEM_RESPONSIVENESS_DELAY_MS` | How long the scripted session waits before it starts, without a start file. | 3000 | `apps/tandem-shell/src/responsiveness/session.rs` |  |
+| `TANDEM_RESPONSIVENESS_URL` | The page new tabs open during the scripted session. | `about:blank` | `apps/tandem-shell/src/responsiveness/session.rs` |  |
 
 ### Path overrides
 
