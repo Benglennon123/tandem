@@ -100,7 +100,6 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | --- | --- | --- | --- | --- |
 | `TANDEM_NOTARY_PROFILE` | The notarytool keychain profile. | Required | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
 | `TANDEM_RELEASES_DIR` | Where every release's archive is kept, for deltas. | `~/Library/Application Support/tandem-releases` | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
-| `TANDEM_RELEASES_REPO` | The GitHub repo `just publish` uploads to. | Required | `scripts/release/publish-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
 | `TANDEM_UPDATE_KEY_FILE` | A private key file to sign the feed with instead of the keychain's. | The login keychain | `scripts/release/release-macos.sh` | [0023](adr/0023-releases-update-themselves-through-sparkle.md) |
 | `TANDEM_SPARKLE_DIR` | Where Sparkle's tools are unpacked. | Under `~/Library/Caches/tandem` | `scripts/release/sparkle.sh` |  |
 | `TANDEM_DMG_TOOLS` | Where the disk image tools are installed. | Under `~/Library/Caches/tandem` | `scripts/release/make-dmg-macos.sh` | [0016](adr/0016-dev-build-icon-and-dmg-packaging.md) |
