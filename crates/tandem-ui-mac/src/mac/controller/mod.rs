@@ -56,6 +56,7 @@
 pub(crate) mod agent_center;
 mod agent_rows;
 mod agents_button;
+mod ahead;
 mod appearance;
 mod archive;
 mod audio;
@@ -87,6 +88,7 @@ mod quick;
 mod recent;
 mod replay;
 mod rows;
+mod scripted;
 mod session;
 mod sidebar;
 mod sidebar_input;
@@ -101,6 +103,7 @@ mod takeover;
 mod toast;
 mod toolbar;
 mod trail;
+mod type_probe;
 mod ui;
 mod unload;
 mod updates;
@@ -120,6 +123,7 @@ use self::sidebar::*;
 use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;
+pub(crate) use self::type_probe::schedule_from_env as schedule_type_probe;
 use self::ui::*;
 
 use std::cell::RefCell;
@@ -192,6 +196,8 @@ pub(crate) struct State {
     glance: glance::GlanceCard,
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
+    /// The command bar's top match, warmed and loaded ahead.
+    ahead: ahead::AheadRunner,
     downloads: downloads::DownloadsView,
     /// The Closed panel the bin opens over the tab list.
     closed: closed::ClosedPanelViews,
@@ -203,6 +209,8 @@ pub(crate) struct State {
     lights: lights::Lights,
     /// Whether the sidebar showed after the last render, to pick the curve.
     sidebar_shown: bool,
+    /// Times chrome actions from their input to the frame that shows them.
+    frames: crate::mac::frame_watch::FrameWatch,
     /// When loaded tabs left the screen, for idle unloading.
     idle: crate::model::IdleTabs,
     /// When tabs were last on screen, for auto-archive.
@@ -247,6 +255,9 @@ impl State {
         tracing::debug!(?command, "chrome command");
         if self.cover_takes(command) {
             return;
+        }
+        if let Some(action) = timed_action(command) {
+            self.frames.begin(&self.ui.root, action);
         }
         // From the key press to the bar on screen.
         let _timed = matches!(
@@ -397,6 +408,10 @@ impl State {
         );
         let active = self.browser.active_tab().map(|t| t.id);
         let switching = self.ui.mounted.as_ref().map(|m| m.0) != active;
+        if switching && !self.frames.started_now() {
+            self.frames
+                .begin(&self.ui.root, tandem_responsiveness::Action::TabSwitch);
+        }
         let _timed = Timed::start(if switching { "tab switch" } else { "render" });
         let reduce = style::reduce_motion();
         let space_changed = self.shown_space != self.browser.active_space_index();
@@ -480,5 +495,18 @@ impl State {
         ui.corners.set_radius(ring.radius);
         self.apply_sidebar_frames(chrome);
         self.apply_toolbar_frames(top);
+    }
+}
+
+/// The action a command is timed as, from its input to the frame that shows it.
+/// Tab switches are timed in `render`, whatever started them.
+fn timed_action(command: Command) -> Option<tandem_responsiveness::Action> {
+    use tandem_responsiveness::Action;
+    match command {
+        Command::NewTab | Command::EditUrl | Command::ShowHistory => Some(Action::CommandBarOpen),
+        Command::CloseTab => Some(Action::CloseTab),
+        Command::Split(crate::model::split::SplitCommand::Toggle) => Some(Action::SplitToggle),
+        Command::ToggleCompact => Some(Action::SidebarToggle),
+        _ => None,
     }
 }

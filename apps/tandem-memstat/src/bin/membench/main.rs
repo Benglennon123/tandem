@@ -14,7 +14,6 @@
 
 mod args;
 mod browser;
-mod fixtures;
 mod launch;
 mod open;
 mod run;
@@ -77,10 +76,13 @@ fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
     let plan = args.plan()?;
-    let pages = args::read_pages(&plan.pages)?;
+    let pages = tandem_memstat::pages::read_pages(&plan.pages)?;
     let fixtures = args::uses_fixtures(&pages);
     let pages = if fixtures {
-        args::with_port(&pages, fixtures::serve(fixtures::dir())?)
+        args::with_port(
+            &pages,
+            tandem_memstat::fixtures::serve(tandem_memstat::fixtures::dir())?,
+        )
     } else {
         pages
     };

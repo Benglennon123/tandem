@@ -23,6 +23,7 @@ pub mod site_rule;
 pub mod snapshot;
 pub mod tailor;
 pub mod trail;
+pub mod utc_day;
 pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};

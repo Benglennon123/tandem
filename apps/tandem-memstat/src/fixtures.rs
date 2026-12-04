@@ -1,5 +1,5 @@
 //! Serves the fixture pages in `bench/fixtures/` on a local port, so the quick
-//! benchmark loads the same bytes every run and needs no network.
+//! benchmarks load the same bytes every run and need no network.
 //!
 //! Pages go by `*.localhost` names, such as `news.localhost`. Browsers send every
 //! such name to the loopback address, and each is a site of its own, so pages get
@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use anyhow::Context as _;
 
 /// The placeholder for the server's port in a pages file.
-pub(crate) const PORT: &str = "{port}";
+pub const PORT: &str = "{port}";
 
 /// What pages reported at `/__viewport`: their width and height in CSS pixels.
 /// Each browser's own chrome takes some of the window, so the benchmark records
@@ -21,7 +21,7 @@ pub(crate) const PORT: &str = "{port}";
 static VIEWPORTS: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
 
 /// The viewports reported since the last call, emptying the list.
-pub(crate) fn take_viewports() -> Vec<(u32, u32)> {
+pub fn take_viewports() -> Vec<(u32, u32)> {
     VIEWPORTS
         .lock()
         .map(|mut v| std::mem::take(&mut *v))
@@ -44,13 +44,13 @@ fn viewport(path: &str) -> Option<(u32, u32)> {
 }
 
 /// The fixture pages directory.
-pub(crate) fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/fixtures")
 }
 
 /// Serves `root` on a free port, on IPv4 and IPv6 loopback, until the process
 /// exits. Returns the port.
-pub(crate) fn serve(root: PathBuf) -> anyhow::Result<u16> {
+pub fn serve(root: PathBuf) -> anyhow::Result<u16> {
     let v4 = TcpListener::bind("127.0.0.1:0").context("binding the fixture server")?;
     let port = v4.local_addr()?.port();
     let mut listeners = vec![v4];
@@ -170,7 +170,7 @@ mod tests {
     fn every_listed_fixture_page_exists() -> anyhow::Result<()> {
         let mut pages = Vec::new();
         for list in ["pages.txt", "session.txt"] {
-            pages.extend(crate::args::read_pages(&dir().join(list))?);
+            pages.extend(crate::pages::read_pages(&dir().join(list))?);
         }
         assert!(pages.len() >= 66);
         for page in pages {

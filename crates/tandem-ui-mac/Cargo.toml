@@ -23,6 +23,7 @@ tandem-site-rules.workspace = true
 tandem-favicons.workspace = true
 tandem-extensions.workspace = true
 tandem-telemetry.workspace = true
+tandem-responsiveness.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
@@ -51,7 +52,7 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 objc2-quartz-core = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAMediaTimingFunction",
-    "CAAnimation", "CAMediaTiming", "CAShapeLayer", "CATransaction", "CATransform3D",
+    "CAAnimation", "CADisplayLink", "CAMediaTiming", "CAShapeLayer", "CATransaction", "CATransform3D",
 ] }
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { workspace = true, features = [

@@ -7,7 +7,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::perf::{LastTool, Launch, LoadSummary, Resources};
+use crate::perf::{LastTool, Launch, LoadSummary, Resources, Responsiveness};
 
 /// Who did something: the human or one of their agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +93,9 @@ pub enum Event {
     PageLoads(LoadSummary),
     /// What tandem holds open and the memory it takes, now and then and on quit.
     ResourcesSampled(Resources),
+    /// How responsive tandem was since the last one, summed up. Sent with each
+    /// resource sample.
+    ResponsivenessSampled(Responsiveness),
     /// A visible tab failed to load. `code` is Chromium's net error number.
     PageLoadFailed {
         /// The net error number.
@@ -157,6 +160,7 @@ impl Event {
             Self::ControlChanged { .. } => "control_changed",
             Self::PageLoads(_) => "page_loads",
             Self::ResourcesSampled(_) => "resources_sampled",
+            Self::ResponsivenessSampled(_) => "responsiveness_sampled",
             Self::PageLoadFailed { .. } => "page_load_failed",
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive => "page_unresponsive",
@@ -228,6 +232,7 @@ impl Event {
                 "over_10s": s.over_10s,
             }),
             Self::ResourcesSampled(r) => resources(r),
+            Self::ResponsivenessSampled(r) => responsiveness(r),
             Self::PageLoadFailed { code } => json!({ "code": code }),
             Self::PageCrashed { status } => json!({ "status": status }),
             Self::PageUnresponsive => json!({}),
@@ -263,6 +268,26 @@ fn launch(l: &Launch) -> Value {
         "spaces": l.spaces,
         "slow": l.slow,
     })
+}
+
+fn responsiveness(r: &Responsiveness) -> Value {
+    let mut v = json!({
+        "interactions": r.interactions,
+        "instant_pct": r.instant_pct,
+        "input_events": r.input_events,
+        "slow_inputs": r.slow_inputs,
+        "input_lag_p95_ms": r.input_lag_p95_ms,
+        "actions": r.actions,
+        "action_p50_ms": r.action_p50_ms,
+        "action_p95_ms": r.action_p95_ms,
+        "hangs": r.hangs,
+        "hang_max_ms": r.hang_max_ms,
+        "page_views": r.page_views,
+    });
+    if let (Some(inp), Some(map)) = (r.inp_p75_ms, v.as_object_mut()) {
+        map.insert("inp_p75_ms".to_owned(), json!(inp));
+    }
+    v
 }
 
 fn resources(r: &Resources) -> Value {
@@ -457,6 +482,23 @@ mod tests {
         let e = Event::ResourcesSampled(r);
         assert_eq!(keys(&e), ["loaded_tabs", "reason", "tabs", "windows"]);
         assert_eq!(e.properties()["reason"], "quit");
+    }
+
+    #[test]
+    fn responsiveness_is_counts_and_times_only() {
+        let mut r = Responsiveness {
+            interactions: 40,
+            instant_pct: 95,
+            ..Responsiveness::default()
+        };
+        let e = Event::ResponsivenessSampled(r);
+        assert_eq!(e.name(), "responsiveness_sampled");
+        assert!(!keys(&e).contains(&"inp_p75_ms".to_owned()));
+        assert!(e.properties().values().all(Value::is_u64));
+        r.inp_p75_ms = Some(120);
+        let e = Event::ResponsivenessSampled(r);
+        assert_eq!(e.properties()["inp_p75_ms"], 120);
+        assert_eq!(keys(&e).len(), 12);
     }
 
     #[test]

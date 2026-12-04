@@ -56,7 +56,7 @@ fn request(port: u16, method: &str, path: &str) -> anyhow::Result<String> {
         response.extend_from_slice(&chunk[..n]);
     };
     let head = String::from_utf8_lossy(&response[..body_at]).into_owned();
-    super::expect_ok(&head, path)?;
+    tandem_memstat::ws::expect_ok(&head, path)?;
     let length = content_length(&head).context("no content length")?;
     while response.len() < body_at + length {
         let n = stream.read(&mut chunk).context("reading devtools")?;

@@ -30,6 +30,7 @@ tandem-favicons = { path = "crates/tandem-favicons" }
 tandem-extensions = { path = "crates/tandem-extensions" }
 tandem-telemetry = { path = "crates/tandem-telemetry" }
 tandem-memory = { path = "crates/tandem-memory" }
+tandem-responsiveness = { path = "crates/tandem-responsiveness" }
 tandem-v8 = { path = "crates/tandem-v8" }
 tandem-codemode = { path = "crates/tandem-codemode" }
 tandem-access = { path = "crates/tandem-access" }

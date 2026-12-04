@@ -37,7 +37,9 @@ pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
 pub use event::{Actor, Event};
 pub use exit::PreviousExit;
-pub use perf::{LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Resources, SampleReason};
+pub use perf::{
+    LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Resources, Responsiveness, SampleReason,
+};
 pub use wire::Record;
 
 use sender::Msg;
