@@ -11,10 +11,10 @@ importers:
       '@astrojs/vercel':
         specifier: ^11.0.22
         version: 11.0.22(astro@7.4.13(@vercel/functions@3.11.4)(yaml@2.9.1))
-      '@fontsource/google-sans-flex':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource/jetbrains-mono':
+      '@fontsource/geist':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/geist-mono':
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource/newsreader':
@@ -292,11 +292,11 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@fontsource/google-sans-flex@5.3.2':
-    resolution: {integrity: sha512-CpxNZIJgYXkIANJ8QBgJZktMA/OWkJ06A54y21lvlamOrpdbruUdJuOIw8UzGRppbJBki4ZMC0a+HukdiL49Uw==}
+  '@fontsource/geist-mono@5.3.0':
+    resolution: {integrity: sha512-UtJ1BBBCVpMYdIcW7nEB45UAoAw5M53ZXs2t0ciPW+IokuAAIc56M8+kW5tXbRJCTpDw4XTtU7proT6NdQAHTg==}
 
-  '@fontsource/jetbrains-mono@5.3.0':
-    resolution: {integrity: sha512-fqDfB5I9f1p1TV486aUgB9t8zP84P0O1FtQR5Ol9vjwPy+S+EIGlVYm1cvj2W5shcZMTg2nZFdVMoH5wFu8a1A==}
+  '@fontsource/geist@5.3.0':
+    resolution: {integrity: sha512-u03ftlfVwb05uijq2jGDJ03/HKGqMKaNFk7KOhkpBUex8+BhrAOfMs/XciJ2UUNUX9fEsZbZQld/RWMA2oFU7g==}
 
   '@fontsource/newsreader@5.3.0':
     resolution: {integrity: sha512-AFR6ZKY89GNL+9qBI2P2+66NhD5bhOj/v6fsLnFYLM4E0JnMB1yKb+Ro8cA64i1hwAWoBfTq5CHJGWH1toLDkw==}
@@ -2349,9 +2349,9 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@fontsource/google-sans-flex@5.3.2': {}
+  '@fontsource/geist-mono@5.3.0': {}
 
-  '@fontsource/jetbrains-mono@5.3.0': {}
+  '@fontsource/geist@5.3.0': {}
 
   '@fontsource/newsreader@5.3.0': {}
 

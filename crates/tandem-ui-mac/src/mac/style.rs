@@ -134,21 +134,17 @@ fn dynamic(token: Color) -> Retained<NSColor> {
     unsafe { NSColor::colorWithName_dynamicProvider(None, &provider) }
 }
 
-/// The interface typeface, in order of preference. The system font stands in
-/// when none is installed.
-const UI_FAMILIES: [&str; 3] = ["Google Sans Flex", "Google Sans", "Google Sans Text"];
+/// The interface typeface. The app bundles it under `Resources/Fonts`. The
+/// system font stands in when it is missing, as in an unbundled dev build.
+const UI_FAMILIES: [&str; 1] = ["Geist"];
 
 /// The display serif. When it is not installed, the system's own serif, New
 /// York, stands in, then Georgia.
 const DISPLAY_FAMILIES: [&str; 1] = ["Newsreader"];
 
-/// The agent's typeface, in order of preference. SF Mono stands in when none is
-/// installed. The Nerd Font builds share JetBrains Mono's metrics.
-const MONO_FAMILIES: [&str; 3] = [
-    "JetBrains Mono",
-    "JetBrainsMono Nerd Font",
-    "JetBrainsMono NF",
-];
+/// The agent's typeface, bundled beside the interface one. SF Mono stands in
+/// when it is missing.
+const MONO_FAMILIES: [&str; 1] = ["Geist Mono"];
 
 /// The AppKit system font weight.
 fn system_weight(weight: Weight) -> f64 {

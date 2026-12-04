@@ -91,6 +91,7 @@ mod session;
 mod sidebar;
 mod sidebar_input;
 mod site_icons;
+mod space_name;
 mod spaces;
 mod split;
 mod strip;

@@ -2,28 +2,35 @@
 //!
 //! Every sample logs at debug under `tandem::perf` as `what=memory`. Each time the
 //! total first passes another [`STEP`], it also logs at info, so growth shows in
-//! everyday logs.
+//! everyday logs. Given a history folder, each sample is also kept there, so
+//! `just mem-history` can read memory through days of use.
 
+use std::path::PathBuf;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::format::whole_megabytes;
+use crate::history::Sample;
 use crate::report::{MemoryReport, Role};
 
 /// The total logs at info each time it passes another multiple of this.
 const STEP: u64 = 256 << 20;
 
 /// Samples this process and its children every `every`, on a thread of its own,
-/// for as long as the process runs.
-pub fn spawn_logger(every: Duration) -> std::io::Result<JoinHandle<()>> {
+/// for as long as the process runs. Each sample is appended to `history` too.
+pub fn spawn_logger(every: Duration, history: Option<PathBuf>) -> std::io::Result<JoinHandle<()>> {
     std::thread::Builder::new()
         .name("tandem-memory".to_owned())
         .spawn(move || {
             let mut band = 0;
+            let mut history = history;
             loop {
                 std::thread::sleep(every);
                 match crate::measure_self() {
-                    Ok(report) => band = log(&report, band),
+                    Ok(report) => {
+                        band = log(&report, band);
+                        keep(&mut history, &report);
+                    }
                     Err(error) => {
                         tracing::warn!(%error, "memory sampling stopped");
                         return;
@@ -31,6 +38,19 @@ pub fn spawn_logger(every: Duration) -> std::io::Result<JoinHandle<()>> {
                 }
             }
         })
+}
+
+/// Appends the sample to the history folder. After a failure, stops keeping
+/// history for this run rather than warn every minute.
+fn keep(history: &mut Option<PathBuf>, report: &MemoryReport) {
+    let Some(dir) = history.as_deref() else {
+        return;
+    };
+    let sample = Sample::new(report, crate::history::now(), crate::history::tabs::noted());
+    if let Err(error) = crate::history::append(dir, &sample) {
+        tracing::warn!(%error, "memory history stopped");
+        *history = None;
+    }
 }
 
 /// Logs one sample and returns the highest band the total has reached.

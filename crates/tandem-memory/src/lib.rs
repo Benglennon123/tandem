@@ -5,6 +5,8 @@
 //! groups the processes by role: browser, renderer, GPU, utility. It works for
 //! tandem and for any other Chromium style browser, so the two can be compared.
 //!
+//! [`history`] keeps samples through time, one file per day.
+//!
 //! [`report`] is plain data with tests. The process list comes from the OS, which
 //! only macOS supports for now.
 
@@ -13,10 +15,12 @@
 #[cfg(target_os = "macos")]
 mod darwin;
 pub mod format;
+pub mod history;
 mod logger;
 pub mod report;
 mod unload;
 
+pub use history::{Tabs, note_tabs};
 pub use logger::spawn_logger;
 pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
 pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};

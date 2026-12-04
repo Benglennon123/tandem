@@ -18,6 +18,7 @@
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>ATSApplicationFontsPath</key><string>Fonts</string>
   <key>CFBundleIconFile</key><string>@ICON_NAME@</string>
   <key>CFBundleIconName</key><string>@ICON_NAME@</string>
 
