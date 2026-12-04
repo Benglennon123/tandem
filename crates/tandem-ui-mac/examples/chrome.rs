@@ -10,7 +10,8 @@
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
-//! `notice-more`, the protected media notice and its explanation. `--icons <dir>`
+//! `notice-more`, the protected media notice and its explanation, or `downloads`, one
+//! of your downloads running and one done, with a few closed tabs. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--dark` and `--light` force an appearance.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
@@ -103,7 +104,7 @@ fn main() -> anyhow::Result<()> {
     }
     if matches!(
         demo.as_deref(),
-        Some("closed" | "closed-row" | "closed-bar")
+        Some("closed" | "closed-row" | "closed-bar" | "downloads")
     ) {
         closed_demo(&mut browser, agent)?;
     }
@@ -168,6 +169,7 @@ fn main() -> anyhow::Result<()> {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
+        Some("downloads") => downloads_demo(&chrome),
         Some("replay") => {
             // Its own folder, never a running tandem's.
             chrome.set_replay_dir(std::env::temp_dir().join("tandem-replay-demo"));
@@ -235,6 +237,33 @@ fn main() -> anyhow::Result<()> {
     drop(notice);
     drop(chrome);
     return Ok(());
+
+    // One of your downloads part way, and one an agent finished.
+    fn downloads_demo(chrome: &BrowserChrome) {
+        use std::path::PathBuf;
+        use tandem_ui_mac::model::downloads::{DownloadId, DownloadStatus, DownloadUpdate};
+        const MB: u64 = 1024 * 1024;
+        let update = |id, name: &str, received, status| DownloadUpdate {
+            id: DownloadId(id),
+            path: PathBuf::from("/Users/me/Downloads").join(name),
+            received,
+            total: Some(10 * MB),
+            status,
+        };
+        chrome.download_changed(
+            None,
+            update(1, "invoice-2026-11.pdf", 10 * MB, DownloadStatus::Done),
+        );
+        chrome.download_changed(
+            None,
+            update(
+                2,
+                "quarterly-report.pdf",
+                4 * MB,
+                DownloadStatus::InProgress,
+            ),
+        );
+    }
 
     // Runs the main run loop for a while, so queued work and animations finish.
     fn settle(time: std::time::Duration) {

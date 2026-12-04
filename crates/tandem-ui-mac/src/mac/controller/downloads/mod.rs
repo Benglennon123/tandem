@@ -1,4 +1,5 @@
-//! The downloads shelf: a short list at the bottom of the sidebar.
+//! The downloads shelf: a short list at the bottom of the sidebar, and the
+//! ring that fills on the downloads button while files arrive.
 //!
 //! Each row shows the file name, a status line and, while bytes arrive, a thin
 //! progress bar. Your downloads stay in ink. An agent's download gets the 1 pt
@@ -8,6 +9,8 @@
 //!
 //! The model and geometry live in [`crate::model::downloads`]. This module draws
 //! them, and its `impl State` block applies engine reports and pointer presses.
+
+pub(super) mod ring;
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -25,7 +28,7 @@ use crate::mac::style::{color, font, label, ns_rect, place_label, set_text, symb
 use crate::mac::views::{EventView, Fill, Handler, Outline, Pointer, Source, Surface};
 use crate::model::downloads::{
     Change, Download, DownloadId, DownloadStatus, DownloadUpdate, Downloads, RowAction,
-    SHELF_ACTION, SHELF_ROW, ShelfHit, ShelfLayout, agent_for, shelf_layout,
+    SHELF_ACTION, SHELF_ROW, ShelfHit, ShelfLayout, agent_for, notice, shelf_layout,
 };
 use crate::model::layout::Rect;
 use crate::tokens::{Color, Face, HAIRLINE, TypeStyle, Weight, radius, space, text};
@@ -100,7 +103,13 @@ impl State {
         let tab = tab.and_then(|t| self.browser.tab(t));
         let agent = agent_for(tab).map(str::to_owned);
         let before = self.downloads.model.shown().len();
+        let id = update.id;
+        let was = self.downloads.model.get(id).map(|d| d.status);
         let change = self.downloads.model.apply(update, agent.as_deref());
+        // The shelf may be out of sight, so say when one of yours starts or ends.
+        if let Some(message) = self.downloads.model.get(id).and_then(|d| notice(was, d)) {
+            self.show_notice(&message);
+        }
         // In the strip the shelf hides behind its button. A new download opens it.
         let after = self.downloads.model.shown().len();
         if after > before {
@@ -113,6 +122,7 @@ impl State {
             Change::Progress => {
                 self.sync_shelf();
                 if self.on_top() {
+                    self.update_download_ring();
                     self.apply_strip_shelf(&self.chrome_now());
                 } else {
                     let (w, h) = self.sidebar_size();

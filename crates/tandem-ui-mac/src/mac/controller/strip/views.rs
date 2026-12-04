@@ -9,6 +9,7 @@
 use std::cell::Cell;
 
 use super::*;
+use crate::mac::controller::downloads::ring::ProgressRing;
 
 /// Size of the space button's chevron.
 const CHEVRON: f64 = 10.0;
@@ -31,6 +32,10 @@ pub(in crate::mac::controller) struct StripViews {
     profile: Retained<NSTextField>,
     chevron: Retained<NSImageView>,
     downloads: Retained<Surface>,
+    /// The downloads button's resting glyph, hidden while the ring shows.
+    downloads_icon: Retained<NSImageView>,
+    /// Fills as running downloads arrive, in place of the resting glyph.
+    pub(in crate::mac::controller) ring: ProgressRing,
     settings: Retained<Surface>,
     /// How wide the space button's words and chevron are, from the last update.
     pub(in crate::mac::controller) words: Cell<f64>,
@@ -40,8 +45,13 @@ pub(in crate::mac::controller) struct StripViews {
     hover: Cell<Option<StripButton>>,
 }
 
-/// A toolbar sized button holding one symbol.
-fn tool_button(mtm: MainThreadMarker, parent: &NSView, name: &str, tip: &str) -> Retained<Surface> {
+/// A toolbar sized button holding one symbol, and that symbol's view.
+fn tool_button(
+    mtm: MainThreadMarker,
+    parent: &NSView,
+    name: &str,
+    tip: &str,
+) -> (Retained<Surface>, Retained<NSImageView>) {
     let root = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
     let icon = symbol_view(mtm, name, text::BODY.size, Weight::Medium, Color::Ink2);
     icon.setFrame(ns_rect(Rect::new(
@@ -54,7 +64,7 @@ fn tool_button(mtm: MainThreadMarker, parent: &NSView, name: &str, tip: &str) ->
     root.setToolTip(Some(&NSString::from_str(tip)));
     root.setHidden(true);
     parent.addSubview(&root);
-    root
+    (root, icon)
 }
 
 /// Builds the strip's views into the sidebar view, hidden.
@@ -80,13 +90,19 @@ pub(in crate::mac::controller) fn build_strip(
     let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink2);
     space.addSubview(&chevron);
     parent.addSubview(&space);
+    let (downloads, downloads_icon) = tool_button(mtm, parent, "arrow.down.circle", "Downloads");
+    let ring = ProgressRing::new(mtm, &downloads);
+    ring.place(layout::TOOL_SIZE);
+    let (settings, _) = tool_button(mtm, parent, "gearshape", "Settings  \u{2318},");
     StripViews {
         space,
         name,
         profile,
         chevron,
-        downloads: tool_button(mtm, parent, "arrow.down.circle", "Downloads"),
-        settings: tool_button(mtm, parent, "gearshape", "Settings  \u{2318},"),
+        downloads,
+        downloads_icon,
+        ring,
+        settings,
         words: Cell::new(0.0),
         shelf_open: Cell::new(false),
         hover: Cell::new(None),
@@ -150,6 +166,7 @@ impl State {
             }
             None => strip.downloads.setHidden(true),
         }
+        self.update_download_ring();
         self.update_strip_fills();
     }
 
@@ -167,6 +184,15 @@ impl State {
         strip.settings.set_fill(Fill::Tool {
             hovered: on(StripButton::Settings) || self.cover_in_page(),
         });
+    }
+
+    /// Fills the downloads button's ring from the running downloads, or puts
+    /// back its resting glyph when none run.
+    pub(in crate::mac::controller) fn update_download_ring(&self) {
+        let strip = &self.ui.strip;
+        let ring = self.downloads.model().ring();
+        strip.ring.show(ring);
+        strip.downloads_icon.setHidden(strip.ring.is_shown());
     }
 
     /// The pointer moved onto or off one of the strip's buttons.

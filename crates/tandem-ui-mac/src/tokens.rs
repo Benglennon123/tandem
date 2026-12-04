@@ -398,6 +398,9 @@ pub mod trail {
     pub const MAX_ROWS: usize = 40;
 }
 
+/// The progress ring on the downloads button while downloads run.
+pub mod download_ring;
+
 /// The agent panel docked beside an agent's page.
 pub mod agent_panel {
     /// The open panel's width.
