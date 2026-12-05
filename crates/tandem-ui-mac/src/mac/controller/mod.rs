@@ -156,10 +156,10 @@ use super::timing::Timed;
 use super::views::{
     EventView, Fill, Handler, Outline, Pointer, ScrollPhase, Source, Surface, ViewEvent,
 };
-use crate::model::command::MAX_ITEMS;
 use crate::model::layout::{
-    self, ADDRESS_RADIUS, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD, COMMAND_ROW_HEIGHT, ChromeHit,
-    ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit, SidebarItem, ToolbarButton,
+    self, ADDRESS_RADIUS, COMMAND_FOOTER_HEIGHT, COMMAND_HEADER_HEIGHT, COMMAND_INPUT_HEIGHT,
+    ChromeHit, ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit, SidebarItem,
+    ToolbarButton,
 };
 use crate::model::sidebar::SidebarSide;
 use crate::model::{

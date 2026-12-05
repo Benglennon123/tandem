@@ -51,11 +51,8 @@ impl State {
             (Source::Results, ViewEvent::Pointer { kind, y, .. })
                 if !matches!(kind, Pointer::Secondary | Pointer::Middle) =>
             {
-                let row = ((y - COMMAND_LIST_PAD) / COMMAND_ROW_HEIGHT).floor();
-                if row >= 0.0 {
-                    // Bounded by the check above and the result count below.
-                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                    self.command.select(row as usize);
+                if let Some(row) = self.ui.command.layout.row_at(y) {
+                    self.command.select(row);
                 }
                 if kind == Pointer::Down
                     && let Some(outcome) = self.command.choose()

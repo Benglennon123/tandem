@@ -687,7 +687,7 @@ mod tests {
     fn an_open_command_bar_catches_every_click_in_the_window() {
         for mode in MODES {
             let (mut w, tab) = tab_window(mode, SidebarSide::Left);
-            let bar = command_bar_frame(w.chrome.content, 3);
+            let bar = command_bar_frame(w.chrome.content, 120.0, true);
             w.overlays.command = Some(bar);
             let (cx, cy) = bar.center();
             assert_eq!(w.target_at(cx, cy), part(ChromePart::CommandBar));
@@ -703,7 +703,7 @@ mod tests {
     #[test]
     fn the_command_bar_sits_above_a_glance() {
         let (mut w, _, _) = glance_window(Mode::Compact);
-        let bar = command_bar_frame(w.chrome.content, 0);
+        let bar = command_bar_frame(w.chrome.content, 0.0, true);
         w.overlays.command = Some(bar);
         let (cx, cy) = bar.center();
         assert_eq!(w.target_at(cx, cy), part(ChromePart::CommandBar));
@@ -838,7 +838,7 @@ mod tests {
         let (mut w, tab) = tab_window(Mode::Peek, SidebarSide::Left);
         w.overlays.window_cover = true;
         w.overlays.fullscreen = Some(tab);
-        w.overlays.command = Some(command_bar_frame(w.chrome.content, 0));
+        w.overlays.command = Some(command_bar_frame(w.chrome.content, 0.0, true));
         for (x, y) in [
             (0.0, 0.0),
             (100.0, 400.0),
