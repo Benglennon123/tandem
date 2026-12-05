@@ -1,7 +1,7 @@
 ---
 // Memory next to other browsers under the same load, from `just mem-bench`. Run
-// `pnpm bench:import` to update it. Renders nothing until src/data/membench.json
-// exists, so the site never shows made-up numbers.
+// `pnpm bench:import` to update it. Until src/data/membench.json exists it shows
+// only the method, so the site never shows made-up numbers.
 import LoadChart from './LoadChart.astro';
 
 import { repo } from '../lib/links';
@@ -55,10 +55,10 @@ const brave = rows.some((r) => r.browser === 'brave');
 const command = `just mem-bench ${rows.map((r) => `--browser ${r.browser}`).join(' ')}${hasIdle ? '' : ' --idle 0'}`;
 const results = `${repo}/tree/main/apps/tandem-memstat/bench/results`;
 ---
-{bench && ours && (
+{bench && ours ? (
 <section id="performance">
   <div class="wrap">
-    <p class="eyebrow">Performance</p>
+    <p class="eyebrow chapter">Memory</p>
     <h2>{less > 0 ? `${less}% less memory than Chrome, with ${middle} tabs open.` : 'Measured next to the browsers you know.'}</h2>
     <p class="intro">Every browser gets the same day. Tabs open one at a time, each on screen for {bench.dwellSecs} seconds, and memory is measured at {steps.join(', ')} tabs{hasIdle ? `, then again ${idle.join(' and ')} minutes after you leave it` : ''}. Mail, chat, documents, a video playing, and articles, feeds and threads. Lower is better.</p>
 
@@ -94,6 +94,21 @@ const results = `${repo}/tree/main/apps/tandem-memstat/bench/results`;
       <pre><code>just bundle-shell --release
 {command}</code></pre>
       <p><a href={results}>The results and how they were made</a></p>
+    </div>
+  </div>
+</section>
+) : (
+<section id="performance">
+  <div class="wrap">
+    <p class="eyebrow chapter">Memory</p>
+    <h2>The same day, in every browser.</h2>
+    <p class="intro">Each browser gets a fresh profile and the same load. Tabs open one at a time, with memory measured at 10, 30 and 60 tabs: mail, chat, documents, a video playing, articles, feeds and threads. Then it is measured again 15 and 45 minutes after you leave it. Lower is better. Memory is the physical footprint of the whole process tree, as Activity Monitor shows it.</p>
+    <div class="card yours">
+      <h3>Results</h3>
+      <p>The numbers go here after a full run on a quiet Mac. Until then, run it on yours. Two browsers take about five hours, so run it overnight. It uses fresh profiles and never touches the ones you use.</p>
+      <pre><code>just bundle-shell --release
+just mem-bench --browser tandem --browser chrome</code></pre>
+      <p><a href={`${repo}/tree/main/apps/tandem-memstat`}>The benchmark and how it works</a></p>
     </div>
   </div>
 </section>

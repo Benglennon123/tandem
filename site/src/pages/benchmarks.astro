@@ -1,0 +1,25 @@
+---
+// How tandem is measured: the agent benchmark and memory next to other browsers.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import AgentBench from '../components/AgentBench.astro';
+import Performance from '../components/Performance.astro';
+import Footer from '../components/Footer.astro';
+---
+<Base
+  title="tandem benchmarks"
+  description="How tandem is measured: cost per task for agents next to Playwright MCP, Chrome DevTools MCP and browser-use, and memory next to other browsers. Every benchmark is in the repo to rerun."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Benchmarks"
+      title="Measured, and yours to rerun."
+      intro="We measure what agents cost per task, and how much memory tandem takes next to the browsers you know. The tasks, the method and every kept result are in the repo, so you can check them on your own Mac."
+    />
+    <AgentBench />
+    <Performance />
+  </main>
+  <Footer />
+</Base>

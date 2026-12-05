@@ -1,0 +1,31 @@
+---
+// What agents get in tandem, how you stay in control, and how they connect.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Agents from '../components/Agents.astro';
+import GuardRails from '../components/GuardRails.astro';
+import Connect from '../components/Connect.astro';
+import Compare from '../components/Compare.astro';
+import Closing from '../components/Closing.astro';
+import Footer from '../components/Footer.astro';
+---
+<Base
+  title="Agents in tandem"
+  description="Your agents work in tabs beside yours, signed in as you and in plain view. They ask before they send, delete or pay, and you can take over any tab with one click."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="Agents"
+      title="Your agents browse beside you, signed in as you."
+      intro="Coding agents usually get a hidden browser that starts logged out and gets stuck where you can't see. In tandem they work in their own tabs in your browser, in plain view, and hand back to you when they need you."
+    />
+    <Agents />
+    <GuardRails />
+    <Connect />
+    <Compare />
+    <Closing />
+  </main>
+  <Footer />
+</Base>

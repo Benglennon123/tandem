@@ -27,7 +27,7 @@ Screenshots of the chrome come from `just snapshot`, which draws the real window
 
 ## Benchmark numbers
 
-The performance section shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. The section renders nothing until that file exists. See `docs/performance.md` at the repo root.
+The benchmarks page shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. Until that file exists the section shows only the method. The agent benchmark section states the method only, until a release run (`just bench-release`) gives numbers to publish. See `docs/performance.md` at the repo root.
 
 ## Analytics
 

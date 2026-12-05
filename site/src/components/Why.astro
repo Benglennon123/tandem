@@ -1,0 +1,70 @@
+---
+// Why use tandem, in four reasons. Each one leads to the page that explains it in depth.
+const reasons = [
+  {
+    title: 'Your agents are already signed in',
+    text: 'Agent tabs share your logins. No second profile, no copied cookies, no asking you to sign in again halfway through a task.',
+    href: '/agents',
+    link: 'What agents get',
+  },
+  {
+    title: 'You see everything, and can stop anything',
+    text: 'Agents work in plain view, in tabs below yours. Each says what it is doing. Before it sends, posts, deletes or pays, it asks you. One click and the tab is yours.',
+    href: '/agents#guard-rails',
+    link: 'The guard rails',
+  },
+  {
+    title: 'Built to spend fewer tokens',
+    text: 'Agents read pages as compact text, not screenshots, and do a whole task in one script instead of one turn per click. We measure cost per task against the tools agents use today.',
+    href: '/benchmarks',
+    link: 'How we measure',
+  },
+  {
+    title: 'A browser you would use anyway',
+    text: 'Spaces, a command bar that finds anything, and tabs that unload when you leave them. Native AppKit around Chromium, and all of it open source.',
+    href: '/how-it-works',
+    link: 'How it works',
+  },
+];
+---
+<section id="why">
+  <div class="wrap">
+    <p class="eyebrow chapter">Why tandem</p>
+    <h2>One browser for you and the agents you already use.</h2>
+    <p class="intro">Most agent browsers either put a chatbot in your browser, or put your agent in a browser you can't see. tandem lets Claude Code, Codex or Cursor work in the browser you live in.</p>
+    <ul class="why">
+      {reasons.map((r) => (
+        <li>
+          <h3>{r.title}</h3>
+          <p>{r.text}</p>
+          <a href={r.href}>{r.link}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .why {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .why li {
+    display: flex;
+    flex-direction: column;
+    padding: 28px;
+    background: var(--sheet);
+    border-radius: var(--r-sheet);
+  }
+  .why p { flex: 1; margin: 0 0 20px; color: var(--ink-2); font-size: 15px; }
+  .why a { font-size: 15px; font-weight: 500; text-decoration: none; }
+  .why a:hover { text-decoration: underline; }
+  @media (max-width: 860px) {
+    .why { grid-template-columns: 1fr; }
+    .why li { padding: 24px; }
+  }
+</style>
