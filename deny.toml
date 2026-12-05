@@ -11,8 +11,4 @@ all-features = true
 unmaintained = "workspace"
 yanked = "deny"
 # Each ignore needs the advisory id and a reason.
-ignore = [
-  # chrono is unmaintained, with no fixed version. It comes in through rmcp and
-  # schemars, and the workspace-hack only re-exports it. Drop this once they move off it.
-  { id = "RUSTSEC-2026-0543", reason = "transitive via rmcp and schemars, no fix" },
-]
+ignore = []
