@@ -83,6 +83,15 @@ pub fn assess(site: &Site, obs: &Observation) -> Assessment {
         (None, true) => broken.push("the feature check did not run".to_owned()),
         _ => {}
     }
+    if site.shallow {
+        if broken.is_empty() && probe.text_chars == 0 && probe.visuals == 0 && probe.frames == 0 {
+            broken.push("a blank page".to_owned());
+        }
+        if obs.console_from(Origin::Injected) > 0 {
+            degraded.push("console errors from script tandem injects".to_owned());
+        }
+        return finish(site, broken, degraded);
+    }
     let missing: Vec<&str> = probe
         .expect
         .iter()
@@ -204,6 +213,7 @@ pub(crate) mod tests {
             signin: false,
             known: None,
             step: None,
+            shallow: false,
         }
     }
 
@@ -415,5 +425,22 @@ pub(crate) mod tests {
             assess(&local, &obs).reasons,
             ["the feature failed: no WebGL 2 context"]
         );
+    }
+
+    #[test]
+    fn a_shallow_site_breaks_only_on_errors_and_blank_pages() {
+        let mut wide = site(None);
+        wide.shallow = true;
+        wide.expect.clear();
+        let mut obs = seen([true, true]);
+        obs.probe.as_mut().unwrap().expect.clear();
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Works);
+        let probe = obs.probe.as_mut().unwrap();
+        probe.text_chars = 0;
+        assert_eq!(assess(&wide, &obs).reasons, ["a blank page"]);
+        obs.probe.as_mut().unwrap().visuals = 1;
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Works);
+        obs.probe.as_mut().unwrap().problem = Some("ERR_NAME_NOT_RESOLVED".to_owned());
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Broken);
     }
 }

@@ -64,6 +64,10 @@ pub struct Site {
     /// What the runner does in the page before the probe reads it.
     #[serde(default)]
     pub step: Option<Step>,
+    /// Checked only for crashes, hangs, error pages, bot checks and blank pages, as
+    /// the wide pass over many sites is. Needs no `expect`.
+    #[serde(default)]
+    pub shallow: bool,
 }
 
 impl Site {
@@ -89,7 +93,7 @@ pub fn load(path: &Path) -> Result<Vec<Site>, AgentbenchError> {
 }
 
 /// Reads a list from TOML text. Names must be unique, URLs https or local fixture
-/// pages, and every site must expect something.
+/// pages, and every site but a shallow one must expect something.
 pub fn parse(text: &str) -> Result<Vec<Site>, String> {
     let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
     let mut names = HashSet::new();
@@ -103,7 +107,9 @@ pub fn parse(text: &str) -> Result<Vec<Site>, String> {
                 site.name
             ));
         }
-        if site.expect.is_empty() || site.expect.iter().any(|s| s.trim().is_empty()) {
+        if (site.expect.is_empty() && !site.shallow)
+            || site.expect.iter().any(|s| s.trim().is_empty())
+        {
             return Err(format!("{}: expect needs at least one selector", site.name));
         }
     }
@@ -178,6 +184,13 @@ known = "needs codecs"
     fn the_kept_list_reads() {
         let sites = load(&crate::bench_dir().join("sites/sites.toml")).unwrap();
         assert!(sites.len() >= 40, "{} sites", sites.len());
+    }
+
+    #[test]
+    fn the_wide_list_reads() {
+        let sites = load(&crate::bench_dir().join("sites/wide.toml")).unwrap();
+        assert!(sites.len() >= 300, "{} sites", sites.len());
+        assert!(sites.iter().all(|s| s.shallow && s.expect.is_empty()));
     }
 
     #[test]

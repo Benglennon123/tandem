@@ -1,0 +1,2175 @@
+# The wide pass: the Tranco top sites, checked only for crashes, hangs, error pages,
+# bot checks and blank pages, in tandem against Chrome. Written by wide.py. Do not
+# edit by hand. Run it with `just site-wide`. See docs/site-compat.md.
+
+[[site]]
+name = "cloudflare.com"
+kind = "wide"
+url = "https://cloudflare.com/"
+shallow = true
+
+[[site]]
+name = "amazonaws.com"
+kind = "wide"
+url = "https://amazonaws.com/"
+shallow = true
+
+[[site]]
+name = "fbcdn.net"
+kind = "wide"
+url = "https://fbcdn.net/"
+shallow = true
+
+[[site]]
+name = "ezviz7.com"
+kind = "wide"
+url = "https://ezviz7.com/"
+shallow = true
+
+[[site]]
+name = "gstatic.com"
+kind = "wide"
+url = "https://gstatic.com/"
+shallow = true
+
+[[site]]
+name = "googleapis.com"
+kind = "wide"
+url = "https://googleapis.com/"
+shallow = true
+
+[[site]]
+name = "akamai.net"
+kind = "wide"
+url = "https://akamai.net/"
+shallow = true
+
+[[site]]
+name = "hicloudcam.com"
+kind = "wide"
+url = "https://hicloudcam.com/"
+shallow = true
+
+[[site]]
+name = "akamaiedge.net"
+kind = "wide"
+url = "https://akamaiedge.net/"
+shallow = true
+
+[[site]]
+name = "azure.com"
+kind = "wide"
+url = "https://azure.com/"
+shallow = true
+
+[[site]]
+name = "twitter.com"
+kind = "wide"
+url = "https://twitter.com/"
+shallow = true
+
+[[site]]
+name = "appsflyersdk.com"
+kind = "wide"
+url = "https://appsflyersdk.com/"
+shallow = true
+
+[[site]]
+name = "akadns.net"
+kind = "wide"
+url = "https://akadns.net/"
+shallow = true
+
+[[site]]
+name = "mail.ru"
+kind = "wide"
+url = "https://mail.ru/"
+shallow = true
+
+[[site]]
+name = "googlevideo.com"
+kind = "wide"
+url = "https://googlevideo.com/"
+shallow = true
+
+[[site]]
+name = "googletagmanager.com"
+kind = "wide"
+url = "https://googletagmanager.com/"
+shallow = true
+
+[[site]]
+name = "cloudfront.net"
+kind = "wide"
+url = "https://cloudfront.net/"
+shallow = true
+
+[[site]]
+name = "office.com"
+kind = "wide"
+url = "https://office.com/"
+shallow = true
+
+[[site]]
+name = "domaincontrol.com"
+kind = "wide"
+url = "https://domaincontrol.com/"
+shallow = true
+
+[[site]]
+name = "sharepoint.com"
+kind = "wide"
+url = "https://sharepoint.com/"
+shallow = true
+
+[[site]]
+name = "aaplimg.com"
+kind = "wide"
+url = "https://aaplimg.com/"
+shallow = true
+
+[[site]]
+name = "cloud.microsoft"
+kind = "wide"
+url = "https://cloud.microsoft/"
+shallow = true
+
+[[site]]
+name = "gwfb.net"
+kind = "wide"
+url = "https://gwfb.net/"
+shallow = true
+
+[[site]]
+name = "dzen.ru"
+kind = "wide"
+url = "https://dzen.ru/"
+shallow = true
+
+[[site]]
+name = "gtld-servers.net"
+kind = "wide"
+url = "https://gtld-servers.net/"
+shallow = true
+
+[[site]]
+name = "trafficmanager.net"
+kind = "wide"
+url = "https://trafficmanager.net/"
+shallow = true
+
+[[site]]
+name = "wikipedia.org"
+kind = "wide"
+url = "https://wikipedia.org/"
+shallow = true
+
+[[site]]
+name = "triplinkintl.com"
+kind = "wide"
+url = "https://triplinkintl.com/"
+shallow = true
+
+[[site]]
+name = "office.net"
+kind = "wide"
+url = "https://office.net/"
+shallow = true
+
+[[site]]
+name = "apple-dns.net"
+kind = "wide"
+url = "https://apple-dns.net/"
+shallow = true
+
+[[site]]
+name = "fastly.net"
+kind = "wide"
+url = "https://fastly.net/"
+shallow = true
+
+[[site]]
+name = "centinel-analytica.com"
+kind = "wide"
+url = "https://centinel-analytica.com/"
+shallow = true
+
+[[site]]
+name = "whatsapp.net"
+kind = "wide"
+url = "https://whatsapp.net/"
+shallow = true
+
+[[site]]
+name = "pv-cdn.net"
+kind = "wide"
+url = "https://pv-cdn.net/"
+shallow = true
+
+[[site]]
+name = "doubleclick.net"
+kind = "wide"
+url = "https://doubleclick.net/"
+shallow = true
+
+[[site]]
+name = "googleusercontent.com"
+kind = "wide"
+url = "https://googleusercontent.com/"
+shallow = true
+
+[[site]]
+name = "youtu.be"
+kind = "wide"
+url = "https://youtu.be/"
+shallow = true
+
+[[site]]
+name = "windows.net"
+kind = "wide"
+url = "https://windows.net/"
+shallow = true
+
+[[site]]
+name = "googlesyndication.com"
+kind = "wide"
+url = "https://googlesyndication.com/"
+shallow = true
+
+[[site]]
+name = "pinterest.com"
+kind = "wide"
+url = "https://pinterest.com/"
+shallow = true
+
+[[site]]
+name = "microsoftonline.com"
+kind = "wide"
+url = "https://microsoftonline.com/"
+shallow = true
+
+[[site]]
+name = "cloudflare.net"
+kind = "wide"
+url = "https://cloudflare.net/"
+shallow = true
+
+[[site]]
+name = "zoom.us"
+kind = "wide"
+url = "https://zoom.us/"
+shallow = true
+
+[[site]]
+name = "icloud.com"
+kind = "wide"
+url = "https://icloud.com/"
+shallow = true
+
+[[site]]
+name = "goo.gl"
+kind = "wide"
+url = "https://goo.gl/"
+shallow = true
+
+[[site]]
+name = "skype.com"
+kind = "wide"
+url = "https://skype.com/"
+shallow = true
+
+[[site]]
+name = "adobe.com"
+kind = "wide"
+url = "https://adobe.com/"
+shallow = true
+
+[[site]]
+name = "wordpress.org"
+kind = "wide"
+url = "https://wordpress.org/"
+shallow = true
+
+[[site]]
+name = "tiktok.com"
+kind = "wide"
+url = "https://tiktok.com/"
+shallow = true
+
+[[site]]
+name = "wa.me"
+kind = "wide"
+url = "https://wa.me/"
+shallow = true
+
+[[site]]
+name = "windowsupdate.com"
+kind = "wide"
+url = "https://windowsupdate.com/"
+shallow = true
+
+[[site]]
+name = "digicert.com"
+kind = "wide"
+url = "https://digicert.com/"
+shallow = true
+
+[[site]]
+name = "gandi.net"
+kind = "wide"
+url = "https://gandi.net/"
+shallow = true
+
+[[site]]
+name = "gvt1.com"
+kind = "wide"
+url = "https://gvt1.com/"
+shallow = true
+
+[[site]]
+name = "myfritz.net"
+kind = "wide"
+url = "https://myfritz.net/"
+shallow = true
+
+[[site]]
+name = "googledomains.com"
+kind = "wide"
+url = "https://googledomains.com/"
+shallow = true
+
+[[site]]
+name = "yahoo.com"
+kind = "wide"
+url = "https://yahoo.com/"
+shallow = true
+
+[[site]]
+name = "h264.io"
+kind = "wide"
+url = "https://h264.io/"
+shallow = true
+
+[[site]]
+name = "a2z.com"
+kind = "wide"
+url = "https://a2z.com/"
+shallow = true
+
+[[site]]
+name = "tiktokcdn.com"
+kind = "wide"
+url = "https://tiktokcdn.com/"
+shallow = true
+
+[[site]]
+name = "edgekey.net"
+kind = "wide"
+url = "https://edgekey.net/"
+shallow = true
+
+[[site]]
+name = "lsrelayaccess.com"
+kind = "wide"
+url = "https://lsrelayaccess.com/"
+shallow = true
+
+[[site]]
+name = "amazonvideo.com"
+kind = "wide"
+url = "https://amazonvideo.com/"
+shallow = true
+
+[[site]]
+name = "opera.com"
+kind = "wide"
+url = "https://opera.com/"
+shallow = true
+
+[[site]]
+name = "b-cdn.net"
+kind = "wide"
+url = "https://b-cdn.net/"
+shallow = true
+
+[[site]]
+name = "roblox.com"
+kind = "wide"
+url = "https://roblox.com/"
+shallow = true
+
+[[site]]
+name = "aws.dev"
+kind = "wide"
+url = "https://aws.dev/"
+shallow = true
+
+[[site]]
+name = "epicgames.com"
+kind = "wide"
+url = "https://epicgames.com/"
+shallow = true
+
+[[site]]
+name = "baidu.com"
+kind = "wide"
+url = "https://baidu.com/"
+shallow = true
+
+[[site]]
+name = "ntp.org"
+kind = "wide"
+url = "https://ntp.org/"
+shallow = true
+
+[[site]]
+name = "qq.com"
+kind = "wide"
+url = "https://qq.com/"
+shallow = true
+
+[[site]]
+name = "3gppnetwork.org"
+kind = "wide"
+url = "https://3gppnetwork.org/"
+shallow = true
+
+[[site]]
+name = "tiktokv.com"
+kind = "wide"
+url = "https://tiktokv.com/"
+shallow = true
+
+[[site]]
+name = "workers.dev"
+kind = "wide"
+url = "https://workers.dev/"
+shallow = true
+
+[[site]]
+name = "nginx.org"
+kind = "wide"
+url = "https://nginx.org/"
+shallow = true
+
+[[site]]
+name = "cdninstagram.com"
+kind = "wide"
+url = "https://cdninstagram.com/"
+shallow = true
+
+[[site]]
+name = "intuit.com"
+kind = "wide"
+url = "https://intuit.com/"
+shallow = true
+
+[[site]]
+name = "cdn77.org"
+kind = "wide"
+url = "https://cdn77.org/"
+shallow = true
+
+[[site]]
+name = "f5.com"
+kind = "wide"
+url = "https://f5.com/"
+shallow = true
+
+[[site]]
+name = "blogspot.com"
+kind = "wide"
+url = "https://blogspot.com/"
+shallow = true
+
+[[site]]
+name = "t.me"
+kind = "wide"
+url = "https://t.me/"
+shallow = true
+
+[[site]]
+name = "wordpress.com"
+kind = "wide"
+url = "https://wordpress.com/"
+shallow = true
+
+[[site]]
+name = "msn.com"
+kind = "wide"
+url = "https://msn.com/"
+shallow = true
+
+[[site]]
+name = "nginx.com"
+kind = "wide"
+url = "https://nginx.com/"
+shallow = true
+
+[[site]]
+name = "edgesuite.net"
+kind = "wide"
+url = "https://edgesuite.net/"
+shallow = true
+
+[[site]]
+name = "sentry.io"
+kind = "wide"
+url = "https://sentry.io/"
+shallow = true
+
+[[site]]
+name = "yandex.ru"
+kind = "wide"
+url = "https://yandex.ru/"
+shallow = true
+
+[[site]]
+name = "2mdn.net"
+kind = "wide"
+url = "https://2mdn.net/"
+shallow = true
+
+[[site]]
+name = "europa.eu"
+kind = "wide"
+url = "https://europa.eu/"
+shallow = true
+
+[[site]]
+name = "t-online.de"
+kind = "wide"
+url = "https://t-online.de/"
+shallow = true
+
+[[site]]
+name = "ui.com"
+kind = "wide"
+url = "https://ui.com/"
+shallow = true
+
+[[site]]
+name = "root-servers.net"
+kind = "wide"
+url = "https://root-servers.net/"
+shallow = true
+
+[[site]]
+name = "azurefd.net"
+kind = "wide"
+url = "https://azurefd.net/"
+shallow = true
+
+[[site]]
+name = "akam.net"
+kind = "wide"
+url = "https://akam.net/"
+shallow = true
+
+[[site]]
+name = "gvt2.com"
+kind = "wide"
+url = "https://gvt2.com/"
+shallow = true
+
+[[site]]
+name = "bit.ly"
+kind = "wide"
+url = "https://bit.ly/"
+shallow = true
+
+[[site]]
+name = "aliyuncs.com"
+kind = "wide"
+url = "https://aliyuncs.com/"
+shallow = true
+
+[[site]]
+name = "webex.com"
+kind = "wide"
+url = "https://webex.com/"
+shallow = true
+
+[[site]]
+name = "fastly-edge.com"
+kind = "wide"
+url = "https://fastly-edge.com/"
+shallow = true
+
+[[site]]
+name = "amazon.dev"
+kind = "wide"
+url = "https://amazon.dev/"
+shallow = true
+
+[[site]]
+name = "samsung.com"
+kind = "wide"
+url = "https://samsung.com/"
+shallow = true
+
+[[site]]
+name = "openai.com"
+kind = "wide"
+url = "https://openai.com/"
+shallow = true
+
+[[site]]
+name = "yandex.net"
+kind = "wide"
+url = "https://yandex.net/"
+shallow = true
+
+[[site]]
+name = "lencr.org"
+kind = "wide"
+url = "https://lencr.org/"
+shallow = true
+
+[[site]]
+name = "adobe.io"
+kind = "wide"
+url = "https://adobe.io/"
+shallow = true
+
+[[site]]
+name = "github.io"
+kind = "wide"
+url = "https://github.io/"
+shallow = true
+
+[[site]]
+name = "nih.gov"
+kind = "wide"
+url = "https://nih.gov/"
+shallow = true
+
+[[site]]
+name = "dotaplabs.net"
+kind = "wide"
+url = "https://dotaplabs.net/"
+shallow = true
+
+[[site]]
+name = "windows.com"
+kind = "wide"
+url = "https://windows.com/"
+shallow = true
+
+[[site]]
+name = "office365.com"
+kind = "wide"
+url = "https://office365.com/"
+shallow = true
+
+[[site]]
+name = "static.microsoft"
+kind = "wide"
+url = "https://static.microsoft/"
+shallow = true
+
+[[site]]
+name = "ytimg.com"
+kind = "wide"
+url = "https://ytimg.com/"
+shallow = true
+
+[[site]]
+name = "outlook.com"
+kind = "wide"
+url = "https://outlook.com/"
+shallow = true
+
+[[site]]
+name = "registrar-servers.com"
+kind = "wide"
+url = "https://registrar-servers.com/"
+shallow = true
+
+[[site]]
+name = "android.com"
+kind = "wide"
+url = "https://android.com/"
+shallow = true
+
+[[site]]
+name = "duckdns.org"
+kind = "wide"
+url = "https://duckdns.org/"
+shallow = true
+
+[[site]]
+name = "apache.org"
+kind = "wide"
+url = "https://apache.org/"
+shallow = true
+
+[[site]]
+name = "nflxso.net"
+kind = "wide"
+url = "https://nflxso.net/"
+shallow = true
+
+[[site]]
+name = "cloudflare-dns.com"
+kind = "wide"
+url = "https://cloudflare-dns.com/"
+shallow = true
+
+[[site]]
+name = "tm-azurefd.net"
+kind = "wide"
+url = "https://tm-azurefd.net/"
+shallow = true
+
+[[site]]
+name = "nic.ru"
+kind = "wide"
+url = "https://nic.ru/"
+shallow = true
+
+[[site]]
+name = "archive.org"
+kind = "wide"
+url = "https://archive.org/"
+shallow = true
+
+[[site]]
+name = "spo-msedge.net"
+kind = "wide"
+url = "https://spo-msedge.net/"
+shallow = true
+
+[[site]]
+name = "akamaized.net"
+kind = "wide"
+url = "https://akamaized.net/"
+shallow = true
+
+[[site]]
+name = "dns-parking.com"
+kind = "wide"
+url = "https://dns-parking.com/"
+shallow = true
+
+[[site]]
+name = "azurewebsites.net"
+kind = "wide"
+url = "https://azurewebsites.net/"
+shallow = true
+
+[[site]]
+name = "virginm.net"
+kind = "wide"
+url = "https://virginm.net/"
+shallow = true
+
+[[site]]
+name = "supertms.com"
+kind = "wide"
+url = "https://supertms.com/"
+shallow = true
+
+[[site]]
+name = "shopify.com"
+kind = "wide"
+url = "https://shopify.com/"
+shallow = true
+
+[[site]]
+name = "forms.gle"
+kind = "wide"
+url = "https://forms.gle/"
+shallow = true
+
+[[site]]
+name = "okcdn.ru"
+kind = "wide"
+url = "https://okcdn.ru/"
+shallow = true
+
+[[site]]
+name = "jomodns.com"
+kind = "wide"
+url = "https://jomodns.com/"
+shallow = true
+
+[[site]]
+name = "trbcdn.net"
+kind = "wide"
+url = "https://trbcdn.net/"
+shallow = true
+
+[[site]]
+name = "crashlytics.com"
+kind = "wide"
+url = "https://crashlytics.com/"
+shallow = true
+
+[[site]]
+name = "tumblr.com"
+kind = "wide"
+url = "https://tumblr.com/"
+shallow = true
+
+[[site]]
+name = "meraki.com"
+kind = "wide"
+url = "https://meraki.com/"
+shallow = true
+
+[[site]]
+name = "ubuntu.com"
+kind = "wide"
+url = "https://ubuntu.com/"
+shallow = true
+
+[[site]]
+name = "discord.gg"
+kind = "wide"
+url = "https://discord.gg/"
+shallow = true
+
+[[site]]
+name = "astrumu.io"
+kind = "wide"
+url = "https://astrumu.io/"
+shallow = true
+
+[[site]]
+name = "vk.com"
+kind = "wide"
+url = "https://vk.com/"
+shallow = true
+
+[[site]]
+name = "telegram.org"
+kind = "wide"
+url = "https://telegram.org/"
+shallow = true
+
+[[site]]
+name = "forter.com"
+kind = "wide"
+url = "https://forter.com/"
+shallow = true
+
+[[site]]
+name = "ipify.org"
+kind = "wide"
+url = "https://ipify.org/"
+shallow = true
+
+[[site]]
+name = "creativecommons.org"
+kind = "wide"
+url = "https://creativecommons.org/"
+shallow = true
+
+[[site]]
+name = "samsungcloud.com"
+kind = "wide"
+url = "https://samsungcloud.com/"
+shallow = true
+
+[[site]]
+name = "gravatar.com"
+kind = "wide"
+url = "https://gravatar.com/"
+shallow = true
+
+[[site]]
+name = "pages.dev"
+kind = "wide"
+url = "https://pages.dev/"
+shallow = true
+
+[[site]]
+name = "amazon-adsystem.com"
+kind = "wide"
+url = "https://amazon-adsystem.com/"
+shallow = true
+
+[[site]]
+name = "w3.org"
+kind = "wide"
+url = "https://w3.org/"
+shallow = true
+
+[[site]]
+name = "ksyuncdn.com"
+kind = "wide"
+url = "https://ksyuncdn.com/"
+shallow = true
+
+[[site]]
+name = "firefox-portal-detection.com"
+kind = "wide"
+url = "https://firefox-portal-detection.com/"
+shallow = true
+
+[[site]]
+name = "telekom.net"
+kind = "wide"
+url = "https://telekom.net/"
+shallow = true
+
+[[site]]
+name = "reg.ru"
+kind = "wide"
+url = "https://reg.ru/"
+shallow = true
+
+[[site]]
+name = "google-analytics.com"
+kind = "wide"
+url = "https://google-analytics.com/"
+shallow = true
+
+[[site]]
+name = "dnsowl.com"
+kind = "wide"
+url = "https://dnsowl.com/"
+shallow = true
+
+[[site]]
+name = "snapchat.com"
+kind = "wide"
+url = "https://snapchat.com/"
+shallow = true
+
+[[site]]
+name = "flickr.com"
+kind = "wide"
+url = "https://flickr.com/"
+shallow = true
+
+[[site]]
+name = "macromedia.com"
+kind = "wide"
+url = "https://macromedia.com/"
+shallow = true
+
+[[site]]
+name = "example.com"
+kind = "wide"
+url = "https://example.com/"
+shallow = true
+
+[[site]]
+name = "pki.goog"
+kind = "wide"
+url = "https://pki.goog/"
+shallow = true
+
+[[site]]
+name = "ax-msedge.net"
+kind = "wide"
+url = "https://ax-msedge.net/"
+shallow = true
+
+[[site]]
+name = "hcaptcha.com"
+kind = "wide"
+url = "https://hcaptcha.com/"
+shallow = true
+
+[[site]]
+name = "doi.org"
+kind = "wide"
+url = "https://doi.org/"
+shallow = true
+
+[[site]]
+name = "omtrdc.net"
+kind = "wide"
+url = "https://omtrdc.net/"
+shallow = true
+
+[[site]]
+name = "youtube-nocookie.com"
+kind = "wide"
+url = "https://youtube-nocookie.com/"
+shallow = true
+
+[[site]]
+name = "mts.ru"
+kind = "wide"
+url = "https://mts.ru/"
+shallow = true
+
+[[site]]
+name = "nflximg.com"
+kind = "wide"
+url = "https://nflximg.com/"
+shallow = true
+
+[[site]]
+name = "awswaf.com"
+kind = "wide"
+url = "https://awswaf.com/"
+shallow = true
+
+[[site]]
+name = "kaspersky.com"
+kind = "wide"
+url = "https://kaspersky.com/"
+shallow = true
+
+[[site]]
+name = "scorecardresearch.com"
+kind = "wide"
+url = "https://scorecardresearch.com/"
+shallow = true
+
+[[site]]
+name = "tbcache.com"
+kind = "wide"
+url = "https://tbcache.com/"
+shallow = true
+
+[[site]]
+name = "msedge.net"
+kind = "wide"
+url = "https://msedge.net/"
+shallow = true
+
+[[site]]
+name = "brave.com"
+kind = "wide"
+url = "https://brave.com/"
+shallow = true
+
+[[site]]
+name = "medium.com"
+kind = "wide"
+url = "https://medium.com/"
+shallow = true
+
+[[site]]
+name = "unity3d.com"
+kind = "wide"
+url = "https://unity3d.com/"
+shallow = true
+
+[[site]]
+name = "playstation.net"
+kind = "wide"
+url = "https://playstation.net/"
+shallow = true
+
+[[site]]
+name = "skyhigh.cloud"
+kind = "wide"
+url = "https://skyhigh.cloud/"
+shallow = true
+
+[[site]]
+name = "wikimedia.org"
+kind = "wide"
+url = "https://wikimedia.org/"
+shallow = true
+
+[[site]]
+name = "roku.com"
+kind = "wide"
+url = "https://roku.com/"
+shallow = true
+
+[[site]]
+name = "godaddy.com"
+kind = "wide"
+url = "https://godaddy.com/"
+shallow = true
+
+[[site]]
+name = "azureedge.net"
+kind = "wide"
+url = "https://azureedge.net/"
+shallow = true
+
+[[site]]
+name = "withgoogle.com"
+kind = "wide"
+url = "https://withgoogle.com/"
+shallow = true
+
+[[site]]
+name = "ttdns2.com"
+kind = "wide"
+url = "https://ttdns2.com/"
+shallow = true
+
+[[site]]
+name = "iiko.it"
+kind = "wide"
+url = "https://iiko.it/"
+shallow = true
+
+[[site]]
+name = "vk.ru"
+kind = "wide"
+url = "https://vk.ru/"
+shallow = true
+
+[[site]]
+name = "avcdn.net"
+kind = "wide"
+url = "https://avcdn.net/"
+shallow = true
+
+[[site]]
+name = "publicnode.com"
+kind = "wide"
+url = "https://publicnode.com/"
+shallow = true
+
+[[site]]
+name = "quickconnect.to"
+kind = "wide"
+url = "https://quickconnect.to/"
+shallow = true
+
+[[site]]
+name = "app-measurement.com"
+kind = "wide"
+url = "https://app-measurement.com/"
+shallow = true
+
+[[site]]
+name = "comcast.net"
+kind = "wide"
+url = "https://comcast.net/"
+shallow = true
+
+[[site]]
+name = "crcdn.pro"
+kind = "wide"
+url = "https://crcdn.pro/"
+shallow = true
+
+[[site]]
+name = "namecheap.com"
+kind = "wide"
+url = "https://namecheap.com/"
+shallow = true
+
+[[site]]
+name = "sciencedirect.com"
+kind = "wide"
+url = "https://sciencedirect.com/"
+shallow = true
+
+[[site]]
+name = "criteo.com"
+kind = "wide"
+url = "https://criteo.com/"
+shallow = true
+
+[[site]]
+name = "oracle.com"
+kind = "wide"
+url = "https://oracle.com/"
+shallow = true
+
+[[site]]
+name = "googletagservices.com"
+kind = "wide"
+url = "https://googletagservices.com/"
+shallow = true
+
+[[site]]
+name = "hichina.com"
+kind = "wide"
+url = "https://hichina.com/"
+shallow = true
+
+[[site]]
+name = "nist.gov"
+kind = "wide"
+url = "https://nist.gov/"
+shallow = true
+
+[[site]]
+name = "wsdvs.com"
+kind = "wide"
+url = "https://wsdvs.com/"
+shallow = true
+
+[[site]]
+name = "weather.com"
+kind = "wide"
+url = "https://weather.com/"
+shallow = true
+
+[[site]]
+name = "mit.edu"
+kind = "wide"
+url = "https://mit.edu/"
+shallow = true
+
+[[site]]
+name = "cisco.com"
+kind = "wide"
+url = "https://cisco.com/"
+shallow = true
+
+[[site]]
+name = "xiaomi.com"
+kind = "wide"
+url = "https://xiaomi.com/"
+shallow = true
+
+[[site]]
+name = "cdngslb.com"
+kind = "wide"
+url = "https://cdngslb.com/"
+shallow = true
+
+[[site]]
+name = "adtrafficquality.google"
+kind = "wide"
+url = "https://adtrafficquality.google/"
+shallow = true
+
+[[site]]
+name = "mtgglobals.com"
+kind = "wide"
+url = "https://mtgglobals.com/"
+shallow = true
+
+[[site]]
+name = "amplitude.com"
+kind = "wide"
+url = "https://amplitude.com/"
+shallow = true
+
+[[site]]
+name = "xcal.tv"
+kind = "wide"
+url = "https://xcal.tv/"
+shallow = true
+
+[[site]]
+name = "app-analytics-services.com"
+kind = "wide"
+url = "https://app-analytics-services.com/"
+shallow = true
+
+[[site]]
+name = "bbc.co.uk"
+kind = "wide"
+url = "https://bbc.co.uk/"
+shallow = true
+
+[[site]]
+name = "akamaihd.net"
+kind = "wide"
+url = "https://akamaihd.net/"
+shallow = true
+
+[[site]]
+name = "researchgate.net"
+kind = "wide"
+url = "https://researchgate.net/"
+shallow = true
+
+[[site]]
+name = "demdex.net"
+kind = "wide"
+url = "https://demdex.net/"
+shallow = true
+
+[[site]]
+name = "mybluehost.me"
+kind = "wide"
+url = "https://mybluehost.me/"
+shallow = true
+
+[[site]]
+name = "sfx.ms"
+kind = "wide"
+url = "https://sfx.ms/"
+shallow = true
+
+[[site]]
+name = "shifen.com"
+kind = "wide"
+url = "https://shifen.com/"
+shallow = true
+
+[[site]]
+name = "msftconnecttest.com"
+kind = "wide"
+url = "https://msftconnecttest.com/"
+shallow = true
+
+[[site]]
+name = "sourceforge.net"
+kind = "wide"
+url = "https://sourceforge.net/"
+shallow = true
+
+[[site]]
+name = "applovin.com"
+kind = "wide"
+url = "https://applovin.com/"
+shallow = true
+
+[[site]]
+name = "shopifysvc.com"
+kind = "wide"
+url = "https://shopifysvc.com/"
+shallow = true
+
+[[site]]
+name = "ttvnw.net"
+kind = "wide"
+url = "https://ttvnw.net/"
+shallow = true
+
+[[site]]
+name = "googleblog.com"
+kind = "wide"
+url = "https://googleblog.com/"
+shallow = true
+
+[[site]]
+name = "t.co"
+kind = "wide"
+url = "https://t.co/"
+shallow = true
+
+[[site]]
+name = "salesforce.com"
+kind = "wide"
+url = "https://salesforce.com/"
+shallow = true
+
+[[site]]
+name = "bytefcdn-oversea.com"
+kind = "wide"
+url = "https://bytefcdn-oversea.com/"
+shallow = true
+
+[[site]]
+name = "aliyuncsslbintl.com"
+kind = "wide"
+url = "https://aliyuncsslbintl.com/"
+shallow = true
+
+[[site]]
+name = "rbxcdn.com"
+kind = "wide"
+url = "https://rbxcdn.com/"
+shallow = true
+
+[[site]]
+name = "dnsmadeeasy.com"
+kind = "wide"
+url = "https://dnsmadeeasy.com/"
+shallow = true
+
+[[site]]
+name = "ailawandorder.com"
+kind = "wide"
+url = "https://ailawandorder.com/"
+shallow = true
+
+[[site]]
+name = "yandexcloud.net"
+kind = "wide"
+url = "https://yandexcloud.net/"
+shallow = true
+
+[[site]]
+name = "canva.com"
+kind = "wide"
+url = "https://canva.com/"
+shallow = true
+
+[[site]]
+name = "alibabadns.com"
+kind = "wide"
+url = "https://alibabadns.com/"
+shallow = true
+
+[[site]]
+name = "archive.ph"
+kind = "wide"
+url = "https://archive.ph/"
+shallow = true
+
+[[site]]
+name = "who.int"
+kind = "wide"
+url = "https://who.int/"
+shallow = true
+
+[[site]]
+name = "onelink.me"
+kind = "wide"
+url = "https://onelink.me/"
+shallow = true
+
+[[site]]
+name = "cpanel.net"
+kind = "wide"
+url = "https://cpanel.net/"
+shallow = true
+
+[[site]]
+name = "cdn-apple.com"
+kind = "wide"
+url = "https://cdn-apple.com/"
+shallow = true
+
+[[site]]
+name = "hubspot.com"
+kind = "wide"
+url = "https://hubspot.com/"
+shallow = true
+
+[[site]]
+name = "imdb.com"
+kind = "wide"
+url = "https://imdb.com/"
+shallow = true
+
+[[site]]
+name = "ip-api.com"
+kind = "wide"
+url = "https://ip-api.com/"
+shallow = true
+
+[[site]]
+name = "linktr.ee"
+kind = "wide"
+url = "https://linktr.ee/"
+shallow = true
+
+[[site]]
+name = "wixsite.com"
+kind = "wide"
+url = "https://wixsite.com/"
+shallow = true
+
+[[site]]
+name = "alidns.com"
+kind = "wide"
+url = "https://alidns.com/"
+shallow = true
+
+[[site]]
+name = "telecid.ru"
+kind = "wide"
+url = "https://telecid.ru/"
+shallow = true
+
+[[site]]
+name = "datadoghq.com"
+kind = "wide"
+url = "https://datadoghq.com/"
+shallow = true
+
+[[site]]
+name = "yccdn.ru"
+kind = "wide"
+url = "https://yccdn.ru/"
+shallow = true
+
+[[site]]
+name = "googleadservices.com"
+kind = "wide"
+url = "https://googleadservices.com/"
+shallow = true
+
+[[site]]
+name = "online-metrix.net"
+kind = "wide"
+url = "https://online-metrix.net/"
+shallow = true
+
+[[site]]
+name = "zendesk.com"
+kind = "wide"
+url = "https://zendesk.com/"
+shallow = true
+
+[[site]]
+name = "ibm.com"
+kind = "wide"
+url = "https://ibm.com/"
+shallow = true
+
+[[site]]
+name = "manulife-sinochem.com"
+kind = "wide"
+url = "https://manulife-sinochem.com/"
+shallow = true
+
+[[site]]
+name = "archive.is"
+kind = "wide"
+url = "https://archive.is/"
+shallow = true
+
+[[site]]
+name = "chatgpt.site"
+kind = "wide"
+url = "https://chatgpt.site/"
+shallow = true
+
+[[site]]
+name = "hp.com"
+kind = "wide"
+url = "https://hp.com/"
+shallow = true
+
+[[site]]
+name = "reuters.com"
+kind = "wide"
+url = "https://reuters.com/"
+shallow = true
+
+[[site]]
+name = "nature.com"
+kind = "wide"
+url = "https://nature.com/"
+shallow = true
+
+[[site]]
+name = "www.gov.uk"
+kind = "wide"
+url = "https://www.gov.uk/"
+shallow = true
+
+[[site]]
+name = "ozon.ru"
+kind = "wide"
+url = "https://ozon.ru/"
+shallow = true
+
+[[site]]
+name = "launchdarkly.com"
+kind = "wide"
+url = "https://launchdarkly.com/"
+shallow = true
+
+[[site]]
+name = "spov-msedge.net"
+kind = "wide"
+url = "https://spov-msedge.net/"
+shallow = true
+
+[[site]]
+name = "anthropic.com"
+kind = "wide"
+url = "https://anthropic.com/"
+shallow = true
+
+[[site]]
+name = "myshopify.com"
+kind = "wide"
+url = "https://myshopify.com/"
+shallow = true
+
+[[site]]
+name = "wac-msedge.net"
+kind = "wide"
+url = "https://wac-msedge.net/"
+shallow = true
+
+[[site]]
+name = "charter.net"
+kind = "wide"
+url = "https://charter.net/"
+shallow = true
+
+[[site]]
+name = "telegram.me"
+kind = "wide"
+url = "https://telegram.me/"
+shallow = true
+
+[[site]]
+name = "steampowered.com"
+kind = "wide"
+url = "https://steampowered.com/"
+shallow = true
+
+[[site]]
+name = "ggpht.com"
+kind = "wide"
+url = "https://ggpht.com/"
+shallow = true
+
+[[site]]
+name = "tiktokcdn-us.com"
+kind = "wide"
+url = "https://tiktokcdn-us.com/"
+shallow = true
+
+[[site]]
+name = "jsdelivr.net"
+kind = "wide"
+url = "https://jsdelivr.net/"
+shallow = true
+
+[[site]]
+name = "booking.com"
+kind = "wide"
+url = "https://booking.com/"
+shallow = true
+
+[[site]]
+name = "media-amazon.com"
+kind = "wide"
+url = "https://media-amazon.com/"
+shallow = true
+
+[[site]]
+name = "vercel-dns-016.com"
+kind = "wide"
+url = "https://vercel-dns-016.com/"
+shallow = true
+
+[[site]]
+name = "imcmdb.net"
+kind = "wide"
+url = "https://imcmdb.net/"
+shallow = true
+
+[[site]]
+name = "tinyurl.com"
+kind = "wide"
+url = "https://tinyurl.com/"
+shallow = true
+
+[[site]]
+name = "grammarly.com"
+kind = "wide"
+url = "https://grammarly.com/"
+shallow = true
+
+[[site]]
+name = "springer.com"
+kind = "wide"
+url = "https://springer.com/"
+shallow = true
+
+[[site]]
+name = "casalemedia.com"
+kind = "wide"
+url = "https://casalemedia.com/"
+shallow = true
+
+[[site]]
+name = "avast.com"
+kind = "wide"
+url = "https://avast.com/"
+shallow = true
+
+[[site]]
+name = "wiley.com"
+kind = "wide"
+url = "https://wiley.com/"
+shallow = true
+
+[[site]]
+name = "launchpad.net"
+kind = "wide"
+url = "https://launchpad.net/"
+shallow = true
+
+[[site]]
+name = "miui.com"
+kind = "wide"
+url = "https://miui.com/"
+shallow = true
+
+[[site]]
+name = "gamepass.com"
+kind = "wide"
+url = "https://gamepass.com/"
+shallow = true
+
+[[site]]
+name = "cloudflareinsights.com"
+kind = "wide"
+url = "https://cloudflareinsights.com/"
+shallow = true
+
+[[site]]
+name = "wsj.com"
+kind = "wide"
+url = "https://wsj.com/"
+shallow = true
+
+[[site]]
+name = "msftncsi.com"
+kind = "wide"
+url = "https://msftncsi.com/"
+shallow = true
+
+[[site]]
+name = "vungle.com"
+kind = "wide"
+url = "https://vungle.com/"
+shallow = true
+
+[[site]]
+name = "afternic.com"
+kind = "wide"
+url = "https://afternic.com/"
+shallow = true
+
+[[site]]
+name = "byteoversea.net"
+kind = "wide"
+url = "https://byteoversea.net/"
+shallow = true
+
+[[site]]
+name = "vkuserphoto.ru"
+kind = "wide"
+url = "https://vkuserphoto.ru/"
+shallow = true
+
+[[site]]
+name = "douyincdn.com"
+kind = "wide"
+url = "https://douyincdn.com/"
+shallow = true
+
+[[site]]
+name = "debian.org"
+kind = "wide"
+url = "https://debian.org/"
+shallow = true
+
+[[site]]
+name = "appsflyer.com"
+kind = "wide"
+url = "https://appsflyer.com/"
+shallow = true
+
+[[site]]
+name = "heytapmobile.com"
+kind = "wide"
+url = "https://heytapmobile.com/"
+shallow = true
+
+[[site]]
+name = "php.net"
+kind = "wide"
+url = "https://php.net/"
+shallow = true
+
+[[site]]
+name = "vedcdnlb.com"
+kind = "wide"
+url = "https://vedcdnlb.com/"
+shallow = true
+
+[[site]]
+name = "trustpilot.com"
+kind = "wide"
+url = "https://trustpilot.com/"
+shallow = true
+
+[[site]]
+name = "name-services.com"
+kind = "wide"
+url = "https://name-services.com/"
+shallow = true
+
+[[site]]
+name = "alicdn.com"
+kind = "wide"
+url = "https://alicdn.com/"
+shallow = true
+
+[[site]]
+name = "amazon.co.uk"
+kind = "wide"
+url = "https://amazon.co.uk/"
+shallow = true
+
+[[site]]
+name = "rubiconproject.com"
+kind = "wide"
+url = "https://rubiconproject.com/"
+shallow = true
+
+[[site]]
+name = "mobile.de"
+kind = "wide"
+url = "https://mobile.de/"
+shallow = true
+
+[[site]]
+name = "weibo.com"
+kind = "wide"
+url = "https://weibo.com/"
+shallow = true
+
+[[site]]
+name = "volcfcdndvs.com"
+kind = "wide"
+url = "https://volcfcdndvs.com/"
+shallow = true
+
+[[site]]
+name = "espn.com"
+kind = "wide"
+url = "https://espn.com/"
+shallow = true
+
+[[site]]
+name = "harvard.edu"
+kind = "wide"
+url = "https://harvard.edu/"
+shallow = true
+
+[[site]]
+name = "dynatrace.com"
+kind = "wide"
+url = "https://dynatrace.com/"
+shallow = true
+
+[[site]]
+name = "paloaltonetworks.com"
+kind = "wide"
+url = "https://paloaltonetworks.com/"
+shallow = true
+
+[[site]]
+name = "autodesk.com"
+kind = "wide"
+url = "https://autodesk.com/"
+shallow = true
+
+[[site]]
+name = "okta.com"
+kind = "wide"
+url = "https://okta.com/"
+shallow = true
+
+[[site]]
+name = "clarity.ms"
+kind = "wide"
+url = "https://clarity.ms/"
+shallow = true
+
+[[site]]
+name = "on.aws"
+kind = "wide"
+url = "https://on.aws/"
+shallow = true
+
+[[site]]
+name = "plex.direct"
+kind = "wide"
+url = "https://plex.direct/"
+shallow = true
+
+[[site]]
+name = "smartadserver.com"
+kind = "wide"
+url = "https://smartadserver.com/"
+shallow = true
+
+[[site]]
+name = "nvidia.com"
+kind = "wide"
+url = "https://nvidia.com/"
+shallow = true
+
+[[site]]
+name = "grammarly.io"
+kind = "wide"
+url = "https://grammarly.io/"
+shallow = true
+
+[[site]]
+name = "tradingview.com"
+kind = "wide"
+url = "https://tradingview.com/"
+shallow = true
+
+[[site]]
+name = "steamserver.net"
+kind = "wide"
+url = "https://steamserver.net/"
+shallow = true
+
+[[site]]
+name = "ea.com"
+kind = "wide"
+url = "https://ea.com/"
+shallow = true
+
+[[site]]
+name = "cdc.gov"
+kind = "wide"
+url = "https://cdc.gov/"
+shallow = true
+
+[[site]]
+name = "naver.com"
+kind = "wide"
+url = "https://naver.com/"
+shallow = true
+
+[[site]]
+name = "gnu.org"
+kind = "wide"
+url = "https://gnu.org/"
+shallow = true
+
+[[site]]
+name = "branch.io"
+kind = "wide"
+url = "https://branch.io/"
+shallow = true
+
+[[site]]
+name = "bilibili.com"
+kind = "wide"
+url = "https://bilibili.com/"
+shallow = true
+
+[[site]]
+name = "ok.ru"
+kind = "wide"
+url = "https://ok.ru/"
+shallow = true
+
+[[site]]
+name = "elasticbeanstalk.com"
+kind = "wide"
+url = "https://elasticbeanstalk.com/"
+shallow = true
+
+[[site]]
+name = "tp-link.com"
+kind = "wide"
+url = "https://tp-link.com/"
+shallow = true
+
+[[site]]
+name = "dotomi.com"
+kind = "wide"
+url = "https://dotomi.com/"
+shallow = true
+
+[[site]]
+name = "twimg.com"
+kind = "wide"
+url = "https://twimg.com/"
+shallow = true
+
+[[site]]
+name = "xboxlive.com"
+kind = "wide"
+url = "https://xboxlive.com/"
+shallow = true
+
+[[site]]
+name = "dell.com"
+kind = "wide"
+url = "https://dell.com/"
+shallow = true
+
+[[site]]
+name = "netease.com"
+kind = "wide"
+url = "https://netease.com/"
+shallow = true
+
+[[site]]
+name = "awsglobalaccelerator.com"
+kind = "wide"
+url = "https://awsglobalaccelerator.com/"
+shallow = true
+
+[[site]]
+name = "un.org"
+kind = "wide"
+url = "https://un.org/"
+shallow = true
+
+[[site]]
+name = "checkpoint.com"
+kind = "wide"
+url = "https://checkpoint.com/"
+shallow = true
+
+[[site]]
+name = "cookiedatabase.org"
+kind = "wide"
+url = "https://cookiedatabase.org/"
+shallow = true
+
+[[site]]
+name = "live-video.net"
+kind = "wide"
+url = "https://live-video.net/"
+shallow = true
+
+[[site]]
+name = "netcraze.io"
+kind = "wide"
+url = "https://netcraze.io/"
+shallow = true
+
+[[site]]
+name = "cdnbuild.net"
+kind = "wide"
+url = "https://cdnbuild.net/"
+shallow = true
+
+[[site]]
+name = "browser-intake-datadoghq.com"
+kind = "wide"
+url = "https://browser-intake-datadoghq.com/"
+shallow = true
+
+[[site]]
+name = "aliyun.com"
+kind = "wide"
+url = "https://aliyun.com/"
+shallow = true
+
+[[site]]
+name = "google.cn"
+kind = "wide"
+url = "https://google.cn/"
+shallow = true
+
+[[site]]
+name = "weebly.com"
+kind = "wide"
+url = "https://weebly.com/"
+shallow = true
+
+[[site]]
+name = "userapi.com"
+kind = "wide"
+url = "https://userapi.com/"
+shallow = true
+
+[[site]]
+name = "amazon.de"
+kind = "wide"
+url = "https://amazon.de/"
+shallow = true
+
+[[site]]
+name = "myhuaweicloud.com"
+kind = "wide"
+url = "https://myhuaweicloud.com/"
+shallow = true
+
+[[site]]
+name = "allawnos.com"
+kind = "wide"
+url = "https://allawnos.com/"
+shallow = true
+
+[[site]]
+name = "stanford.edu"
+kind = "wide"
+url = "https://stanford.edu/"
+shallow = true
+
+[[site]]
+name = "dns.google"
+kind = "wide"
+url = "https://dns.google/"
+shallow = true
+
+[[site]]
+name = "wps.com"
+kind = "wide"
+url = "https://wps.com/"
+shallow = true
+
+[[site]]
+name = "globo.com"
+kind = "wide"
+url = "https://globo.com/"
+shallow = true
+
+[[site]]
+name = "amazontrust.com"
+kind = "wide"
+url = "https://amazontrust.com/"
+shallow = true
+
+[[site]]
+name = "nasa.gov"
+kind = "wide"
+url = "https://nasa.gov/"
+shallow = true
+
+[[site]]
+name = "arubanetworks.com"
+kind = "wide"
+url = "https://arubanetworks.com/"
+shallow = true
+
+[[site]]
+name = "plesk.com"
+kind = "wide"
+url = "https://plesk.com/"
+shallow = true
+
+[[site]]
+name = "worldnic.com"
+kind = "wide"
+url = "https://worldnic.com/"
+shallow = true
+
+[[site]]
+name = "adobe.net"
+kind = "wide"
+url = "https://adobe.net/"
+shallow = true
+
+[[site]]
+name = "samsungcloudsolution.com"
+kind = "wide"
+url = "https://samsungcloudsolution.com/"
+shallow = true
+
+[[site]]
+name = "issuu.com"
+kind = "wide"
+url = "https://issuu.com/"
+shallow = true
+
+[[site]]
+name = "spotifycdn.com"
+kind = "wide"
+url = "https://spotifycdn.com/"
+shallow = true
+
+[[site]]
+name = "alibaba.com"
+kind = "wide"
+url = "https://alibaba.com/"
+shallow = true
+
+[[site]]
+name = "taobao.com"
+kind = "wide"
+url = "https://taobao.com/"
+shallow = true
+
+[[site]]
+name = "bloomberg.com"
+kind = "wide"
+url = "https://bloomberg.com/"
+shallow = true

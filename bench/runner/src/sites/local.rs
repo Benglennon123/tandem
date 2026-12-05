@@ -71,6 +71,7 @@ mod tests {
             signin: false,
             known: None,
             step: None,
+            shallow: false,
         };
         let placed = server.place(&site);
         assert!(

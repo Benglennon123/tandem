@@ -70,6 +70,12 @@ Nothing in it asks for a person, so nothing shows on the screen. It never asks f
 
 `--tailor FILE` approves a tailor body in tandem's fresh profile and turns tailors on. The kept one, `bench/sites/tailors/feature-pages.json`, restyles every feature page and marks it, so each check's note ends "(tailored)" when it applied. `--env KEY=VALUE` passes a variable to tandem, such as `TANDEM_EXTENSIONS=1`. The extensions run has only tandem's helper extension: installing one from the Web Store needs the human.
 
+## The wide pass
+
+`just site-wide` opens about 360 of the most visited sites, the Tranco top 400 of 2026-12-04, in tandem and in Chrome. It checks each only for what breaks a site outright: a crash, a hang, a browser error page, a bot check or a blank page. A blank page shows no text, no image, drawing or player, and no frame. It takes about an hour per browser, so run it at most once a night. Many of the top sites are CDNs and APIs with no page for a person. Those fail in Chrome too, so only sites tandem fails and Chrome passes matter.
+
+`bench/sites/wide.py` writes the list, `bench/sites/wide.toml`, from `bench/sites/tranco-top1000.csv`. It skips adult sites, machine-made host names, and every site `sites.toml` visits, so the wide pass never adds visits to the sites that bot check. A site in the list is `shallow`: it needs no expected selectors.
+
 ## Repeats
 
 Sites change from one visit to the next: a slow ad, a consent dialog that comes and goes, a bot check after many visits. One visit is not enough to call a site broken. `--runs N` visits each site N times in each browser, each run on a fresh profile. A run visits every site in every browser before the next run starts, so visits to one site are spread out. A site's verdict is what most of its runs got, so it works only if more than half its runs work. A tie counts as the worse verdict. When the runs disagree, the report marks the site flaky and lists each run's verdict. Use `--runs 3` before you call a site broken, and keep the full suite to one run every couple of hours, so the suite does not trigger bot checks itself.
