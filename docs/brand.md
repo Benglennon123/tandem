@@ -108,6 +108,12 @@ Status colors appear as a dot or a short label. Never as a filled background.
 
 A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the agents button on the tool shelf. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list included. Never use the accent: agents never see private windows.
 
+### Website
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `bezel` | `#22201C` | `#131210` | The laptop frame the website's hero window sits in. Flat, with a `rule` hairline in dark mode |
+
 ## Type
 
 | Role | Typeface | Fallback |
