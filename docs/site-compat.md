@@ -88,6 +88,10 @@ tandem runs twice, once with `blocking.ads_and_trackers` on, as it ships, and on
 
 tandem's temp profile gets a copy of the Widevine CDM that `just media-test --suite drm` downloads, if there is one. An everyday profile has it after its first launch, and Chrome ships it inside its app. Without it, DRM sites report no Widevine.
 
+## Locale and languages
+
+Pages format dates and numbers in the default `Intl` locale, which Chromium takes from its own locale. tandem ships only English strings, and Chromium cannot pick a locale it has no folder for, so until 2026-12-05 every page formatted as `en-US`: a British user saw 1/31/2026, and `Intl` said `en-US` while `navigator.language` said `en-GB`, a mismatch bot checks look for. Now the bundle keeps each language's folder with a link to the English strings, and the engine sets the locale from the first macOS language, resolved as Chrome resolves it (`languages.rs`).
+
 ## Code
 
 The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure parts have unit tests that need no network or CEF:
