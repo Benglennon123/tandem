@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Camera and microphone API</title></head>
+<body><main><h1>Camera and microphone API</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// The API only. A real camera or microphone grant shows a macOS dialog, so the check
+// never asks for a device or lists them.
+window.check = async function () {
+  expect(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function', 'no getUserMedia');
+  expect(typeof navigator.mediaDevices.enumerateDevices === 'function', 'no enumerateDevices');
+  expect(typeof MediaRecorder === 'function', 'no MediaRecorder');
+  return 'API present';
+};
+</script></body></html>

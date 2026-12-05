@@ -11,11 +11,13 @@
 pub mod chrome;
 pub mod diff;
 pub mod list;
+pub mod local;
 pub mod logscan;
 pub mod observe;
 pub mod regress;
 pub mod report;
 pub mod runs;
+pub mod tailor;
 pub mod tandem;
 pub mod verdict;
 
@@ -52,6 +54,10 @@ pub struct Options {
     pub runs: u32,
     /// A kept results file to compare with, reporting only what changed.
     pub baseline: Option<PathBuf>,
+    /// Variables for tandem's environment, such as `TANDEM_EXTENSIONS=1`.
+    pub env: Vec<(String, String)>,
+    /// Tailor files to put in tandem's profile, so they apply to the pages visited.
+    pub tailors: Vec<PathBuf>,
 }
 
 /// What a run wrote.
@@ -75,7 +81,19 @@ pub async fn run(opts: &Options) -> Result<Written, AgentbenchError> {
     let stamp = crate::run::results::utc_stamp(secs);
     mkdir(&opts.out)?;
     let (when, observations) = if opts.from.is_empty() {
-        (stamp.clone(), visit(opts, &sites, &stamp).await?)
+        // Local feature pages are served here, on 127.0.0.1, while the run lasts.
+        let server = if sites.iter().any(list::Site::is_local) {
+            Some(local::Server::start().await?)
+        } else {
+            None
+        };
+        let visiting: Vec<list::Site> = match &server {
+            Some(server) => sites.iter().map(|s| server.place(s)).collect(),
+            None => sites.clone(),
+        };
+        let seen = visit(opts, &visiting, &stamp).await;
+        drop(server);
+        (stamp.clone(), seen?)
     } else {
         let mut when = String::new();
         let mut all = Vec::new();
@@ -164,6 +182,8 @@ async fn visit_leg(
                 app: &opts.app,
                 blocking: mode == Mode::On,
                 settle: opts.settle,
+                env: &opts.env,
+                tailors: &opts.tailors,
                 keep_log: opts.out.join(format!("{stamp}-{}{suffix}.log", name(mode))),
             };
             tandem::visit(&launch, sites).await?

@@ -3,7 +3,7 @@
 //
 //   node bench/sites/chrome.mjs --sites FILE --out FILE [--settle MS] [--chrome APP]
 //
-// FILE is a JSON array of { name, url, expect, media }. Writes a JSON array of
+// FILE is a JSON array of { name, url, expect, media, step, upload, want }. Writes a JSON array of
 // observations in the runner's shape, with mode "chrome". The runner's `sites`
 // command calls this with --chrome. It needs Node 22 or later, for fetch and WebSocket.
 //
@@ -119,7 +119,33 @@ async function session(browser, port) {
 
 const clip = (s) => String(s || '').split('\n')[0].slice(0, 240);
 
-async function visit(browser, port, site, probe, settle) {
+// A site's step, as tandem's runner takes it: click the download link and read the
+// saved file, or put the upload file in the file input. Downloads go to a temp folder.
+async function step(browser, s, site, downloads) {
+  if (site.step === 'download') {
+    await browser.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true });
+    let done;
+    const finished = new Promise((r) => { done = r; });
+    browser.on((m) => {
+      if (m.method === 'Browser.downloadProgress' && (m.params.state === 'completed' || m.params.state === 'canceled')) done(m.params);
+    });
+    await s.send('Runtime.evaluate', { expression: "document.getElementById('file').click()", userGesture: true });
+    const p = await timeout(finished, 10000, 'the download').catch((e) => ({ state: e.message }));
+    if (p.state !== 'completed') return { ok: false, detail: `download ${p.state}` };
+    const text = readFileSync(join(downloads, p.guid), 'utf8');
+    return { ok: text.includes(site.want), detail: text.slice(0, 40) };
+  }
+  if (site.step === 'upload') {
+    const root = (await s.send('DOM.getDocument')).result.root.nodeId;
+    const node = (await s.send('DOM.querySelector', { nodeId: root, selector: 'input[type=file]' })).result?.nodeId;
+    if (!node) return { ok: false, detail: 'no file input' };
+    const set = await s.send('DOM.setFileInputFiles', { files: [site.upload], nodeId: node });
+    return set.error ? { ok: false, detail: set.error.message } : { ok: true, detail: 'file set' };
+  }
+  return null;
+}
+
+async function visit(browser, port, site, probe, settle, downloads) {
   const obs = {
     site: site.name, mode: 'chrome', nav_error: null, load_ms: 0, probe: null, probe_error: null,
     snapshot_lines: null, console: [], blocked: [], crashed: false, hung: false,
@@ -154,6 +180,7 @@ async function visit(browser, port, site, probe, settle) {
     await timeout(load, 30000, 'load').catch((e) => { obs.nav_error = obs.nav_error || e.message; });
     obs.load_ms = Date.now() - started;
     await sleep(settle);
+    if (site.step) obs.step = await step(browser, s, site, downloads).catch((e) => ({ ok: false, detail: clip(e.message) }));
     const expression = `(${probe})(${JSON.stringify(site.expect)}, ${JSON.stringify({ media: site.media ?? null })})`;
     const r = await timeout(s.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), 15000, 'probe');
     if (r.result?.exceptionDetails) obs.probe_error = clip(r.result.exceptionDetails.exception?.description || 'the probe threw');
@@ -178,7 +205,7 @@ async function main() {
     browser = await connect(chrome.browserWs);
     await offscreen(browser);
     for (const [i, site] of sites.entries()) {
-      const obs = await visit(browser, chrome.port, site, probe, args.settle);
+      const obs = await visit(browser, chrome.port, site, probe, args.settle, join(dir, 'downloads'));
       out.push(obs);
       process.stderr.write(`chrome ${i + 1}/${sites.length} ${site.name} ${obs.load_ms} ms${obs.probe ? '' : ' (not read)'}\n`);
     }

@@ -18,6 +18,27 @@ pub enum Media {
     Drm,
 }
 
+/// Something the runner does in the page before the probe reads it, for features a
+/// page cannot check alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Step {
+    /// Click the link named "Download the file" and check the saved file's text.
+    Download,
+    /// Put `bench/files/cv-ada-lovelace.txt` in the file input named "Pick a file".
+    Upload,
+}
+
+/// The file the upload step puts in the page, in `bench/files/`.
+pub const UPLOAD_FILE: &str = "cv-ada-lovelace.txt";
+
+/// The text the download step's file holds, `bench/fixtures/features/download.txt`.
+pub const DOWNLOAD_TEXT: &str = "tandem feature download";
+
+/// Where a local list's addresses start. The runner serves the bench fixtures on
+/// 127.0.0.1 and puts that run's address in its place.
+pub const LOCAL: &str = "{{BASE}}";
+
 /// One site.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +61,16 @@ pub struct Site {
     /// A known limit, shown in the report instead of counted against tandem.
     #[serde(default)]
     pub known: Option<String>,
+    /// What the runner does in the page before the probe reads it.
+    #[serde(default)]
+    pub step: Option<Step>,
+}
+
+impl Site {
+    /// Whether it is a local fixture page, served by the runner.
+    pub fn is_local(&self) -> bool {
+        self.url.starts_with(LOCAL)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -57,8 +88,8 @@ pub fn load(path: &Path) -> Result<Vec<Site>, AgentbenchError> {
     parse(&text).map_err(|e| AgentbenchError::Runner(format!("{}: {e}", path.display())))
 }
 
-/// Reads a list from TOML text. Names must be unique, URLs https and every site must
-/// expect something.
+/// Reads a list from TOML text. Names must be unique, URLs https or local fixture
+/// pages, and every site must expect something.
 pub fn parse(text: &str) -> Result<Vec<Site>, String> {
     let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
     let mut names = HashSet::new();
@@ -66,8 +97,11 @@ pub fn parse(text: &str) -> Result<Vec<Site>, String> {
         if !names.insert(site.name.as_str()) {
             return Err(format!("{} is listed twice", site.name));
         }
-        if !site.url.starts_with("https://") {
-            return Err(format!("{}: the url must be https", site.name));
+        if !site.url.starts_with("https://") && !site.is_local() {
+            return Err(format!(
+                "{}: the url must be https or start {LOCAL}",
+                site.name
+            ));
         }
         if site.expect.is_empty() || site.expect.iter().any(|s| s.trim().is_empty()) {
             return Err(format!("{}: expect needs at least one selector", site.name));
@@ -144,5 +178,29 @@ known = "needs codecs"
     fn the_kept_list_reads() {
         let sites = load(&crate::bench_dir().join("sites/sites.toml")).unwrap();
         assert!(sites.len() >= 40, "{} sites", sites.len());
+    }
+
+    #[test]
+    fn the_feature_list_reads_and_its_pages_exist() {
+        let sites = load(&crate::bench_dir().join("sites/features.toml")).unwrap();
+        assert!(sites.len() >= 15, "{} features", sites.len());
+        for site in &sites {
+            assert!(site.is_local(), "{}", site.name);
+            let page = site.url.trim_start_matches(LOCAL).trim_start_matches('/');
+            let path = crate::bench_dir().join("fixtures").join(page);
+            assert!(
+                path.is_file(),
+                "{} has no page at {}",
+                site.name,
+                path.display()
+            );
+        }
+        assert!(sites.iter().any(|s| s.step == Some(Step::Download)));
+        assert!(sites.iter().any(|s| s.step == Some(Step::Upload)));
+        let text =
+            std::fs::read_to_string(crate::bench_dir().join("fixtures/features/download.txt"))
+                .unwrap();
+        assert_eq!(text.trim(), DOWNLOAD_TEXT);
+        assert!(crate::bench_dir().join("files").join(UPLOAD_FILE).is_file());
     }
 }

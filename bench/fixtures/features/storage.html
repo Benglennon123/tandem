@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Storage</title></head>
+<body><main><h1>Storage</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Cookies, local and session storage, the Cache API and the quota.
+window.check = async function () {
+  document.cookie = 'feature=1; path=/; SameSite=Lax';
+  expect(document.cookie.includes('feature=1'), 'the cookie did not stick');
+  localStorage.setItem('feature', 'a'); expect(localStorage.getItem('feature') === 'a', 'localStorage');
+  sessionStorage.setItem('feature', 'b'); expect(sessionStorage.getItem('feature') === 'b', 'sessionStorage');
+  const cache = await caches.open('feature');
+  await cache.put('{{BASE}}/features/cached', new Response('hello'));
+  const hit = await cache.match('{{BASE}}/features/cached');
+  expect(hit && (await hit.text()) === 'hello', 'the Cache API');
+  const est = await navigator.storage.estimate();
+  expect(est.quota > 50 * 1024 * 1024, 'quota only ' + est.quota);
+  return 'quota ' + Math.round(est.quota / 1048576) + ' MB';
+};
+</script></body></html>

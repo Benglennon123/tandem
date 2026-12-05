@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Workers</title></head>
+<body><main><h1>Workers</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// A dedicated worker, a shared worker and a broadcast channel.
+window.check = async function () {
+  const src = URL.createObjectURL(new Blob(['onmessage = (e) => postMessage(e.data * 2)'], { type: 'text/javascript' }));
+  const w = new Worker(src);
+  const doubled = await within(3000, new Promise((ok) => { w.onmessage = (e) => ok(e.data); w.postMessage(21); }), 'the worker');
+  expect(doubled === 42, 'the worker gave ' + doubled);
+  w.terminate();
+  expect(typeof SharedWorker === 'function', 'no SharedWorker');
+  const shared = URL.createObjectURL(new Blob(['onconnect = (e) => { const p = e.ports[0]; p.onmessage = (m) => p.postMessage(m.data + 1); }'], { type: 'text/javascript' }));
+  const sw = new SharedWorker(shared);
+  const plus = await within(3000, new Promise((ok) => { sw.port.onmessage = (e) => ok(e.data); sw.port.postMessage(1); }), 'the shared worker');
+  expect(plus === 2, 'the shared worker gave ' + plus);
+  const a = new BroadcastChannel('feature'), b = new BroadcastChannel('feature');
+  const heard = await within(2000, new Promise((ok) => { b.onmessage = (e) => ok(e.data); a.postMessage('hi'); }), 'the broadcast channel');
+  a.close(); b.close();
+  expect(heard === 'hi', 'heard ' + heard);
+  return 'all three';
+};
+</script></body></html>

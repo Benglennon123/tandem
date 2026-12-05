@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Media codecs</title></head>
+<body><main><h1>Media codecs</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// What MediaSource says it plays. Chrome plays all of these.
+window.check = async function () {
+  const want = {
+    h264: 'video/mp4; codecs="avc1.42E01E"', aac: 'audio/mp4; codecs="mp4a.40.2"',
+    vp9: 'video/webm; codecs="vp9"', av1: 'video/mp4; codecs="av01.0.05M.08"',
+    opus: 'audio/webm; codecs="opus"', hevc: 'video/mp4; codecs="hvc1.1.6.L93.B0"',
+  };
+  const no = Object.keys(want).filter((k) => !MediaSource.isTypeSupported(want[k]));
+  expect(no.length === 0, 'not played: ' + no.join(', '));
+  return Object.keys(want).join(', ');
+};
+</script></body></html>

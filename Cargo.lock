@@ -3015,6 +3015,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tandem-recipes",
+ "tandem-tailors",
  "tandem-workspace-hack",
  "tempfile",
  "thiserror 2.0.21",

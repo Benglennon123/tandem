@@ -135,6 +135,14 @@ enum Command {
         /// file, or `latest`, the newest in `bench/baselines/sites/`.
         #[arg(long, num_args = 0..=1, default_missing_value = "latest")]
         baseline: Option<PathBuf>,
+        /// A variable for tandem's environment, as KEY=VALUE, such as
+        /// TANDEM_EXTENSIONS=1. Repeat for several.
+        #[arg(long = "env", value_parser = key_value)]
+        env: Vec<(String, String)>,
+        /// A tailor to approve in tandem's profile, as a JSON body. Repeat for several.
+        /// `bench/sites/tailors/` holds the kept ones.
+        #[arg(long = "tailor")]
+        tailor: Vec<PathBuf>,
         /// Judge saved results again, with the current site list, without visiting.
         /// A results file or one leg's file. Repeat to merge legs run apart.
         #[arg(long)]
@@ -358,6 +366,8 @@ async fn main() -> anyhow::Result<()> {
             from,
             runs,
             baseline,
+            env,
+            tailor,
         } => {
             use tandem_agentbench::sites::{self, observe::Mode};
             let mut modes = vec![Mode::On, Mode::Off];
@@ -385,6 +395,8 @@ async fn main() -> anyhow::Result<()> {
                     ),
                     other => other,
                 },
+                env,
+                tailors: tailor,
             };
             let written = sites::run(&opts).await?;
             let mut stdout = std::io::stdout().lock();
@@ -469,4 +481,12 @@ pub(crate) fn git_build(root: &std::path::Path) -> String {
         .filter(|out| out.status.success())
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
         .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// Reads `KEY=VALUE`.
+fn key_value(text: &str) -> Result<(String, String), String> {
+    text.split_once('=')
+        .filter(|(k, _)| !k.is_empty())
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .ok_or_else(|| format!("`{text}` is not KEY=VALUE"))
 }

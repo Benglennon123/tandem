@@ -1,0 +1,7 @@
+{
+  "name": "Feature pages, restyled",
+  "sites": ["127.0.0.1", "localhost"],
+  "css": "body { font-family: Georgia, serif; max-width: 60rem; margin: 0 auto; } h1 { letter-spacing: 0.02em; } a { text-decoration-thickness: 2px; }",
+  "js": "document.documentElement.dataset.tailored = '1'; window.addEventListener('message', function () {});",
+  "run_at": "ready"
+}

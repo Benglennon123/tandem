@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fullscreen</title></head>
+<body><main><h1>Fullscreen</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Whether the page may ask. Asking would fill the human's screen, so the check never does.
+window.check = async function () {
+  expect(document.fullscreenEnabled, 'document.fullscreenEnabled is false');
+  expect(typeof document.documentElement.requestFullscreen === 'function', 'no requestFullscreen');
+  return 'enabled';
+};
+</script></body></html>

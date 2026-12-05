@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Popup reply</title></head>
+<body><main><h1>Popup reply</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// An OAuth-style popup: window.open, the popup answers its opener, then closes.
+window.check = async function () {
+  const got = new Promise((ok) => addEventListener('message', (e) => { if (e.data && e.data.from === 'popup') ok(e); }));
+  const w = window.open('{{BASE}}/features/popup-child.html', 'feature-popup', 'width=500,height=600');
+  expect(w, 'window.open returned null');
+  const e = await within(5000, got, 'the popup reply');
+  expect(e.source === w, 'the reply came from another window');
+  await within(3000, (async () => { while (!w.closed) await new Promise((r) => setTimeout(r, 100)); })(), 'the popup closing');
+  return 'replied and closed';
+};
+</script></body></html>

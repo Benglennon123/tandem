@@ -126,6 +126,11 @@ async (expect, opts) => {
     };
   }
 
+  // A local feature page's own check, `bench/fixtures/features/feature.js`.
+  if (typeof window.__feature === 'function') {
+    try { out.feature = await window.__feature(); } catch (e) { out.feature = { ok: false, detail: clip(String(e), 200) }; }
+  }
+
   // Media.
   if (opts && opts.media) {
     const media = {};

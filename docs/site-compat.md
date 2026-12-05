@@ -51,6 +51,25 @@ Console errors are sorted by who caused them:
 
 A site can carry a known limit in the list, such as Spotify's Widevine licence. The report shows it apart, so it does not hide a new problem.
 
+## The local feature suite
+
+`just site-features` checks the web platform features real sites lean on, on fixture pages the runner serves on 127.0.0.1. It needs no network and takes about a minute. tandem runs with blocking on, and Chrome runs with the same probe.
+
+```sh
+just site-features                                   # tandem and Chrome
+just site-features --mode on --tailor bench/sites/tailors/feature-pages.json   # with a tailor on every page
+just site-features --mode on --env TANDEM_EXTENSIONS=1                         # with extensions on
+just site-features --only popup --only download
+```
+
+The pages live in `bench/fixtures/features/`, the list in `bench/sites/features.toml`. Each page checks its feature itself in `window.__feature()`, which the probe calls in both browsers, and a page whose check fails is broken. Two need the runner first: `download` clicks a link and reads the saved file back, through `tandem.click` and `readDownload` in tandem and DevTools in Chrome, and `upload` puts `bench/files/cv-ada-lovelace.txt` in a file input for the page to read.
+
+It covers popups that answer their opener, same origin, cross origin and from a `target=_blank` link, downloads, uploads, the clipboard and notification permissions, the camera and microphone API, codecs, Web Audio, cookies and storage, IndexedDB, a service worker, the origin private file system, fullscreen, picture in picture, print, WebGL 2, WebGPU, WebAssembly with SIMD, workers and Web Crypto.
+
+Nothing in it asks for a person, so nothing shows on the screen. It never asks for a camera, microphone, location or notification, never goes fullscreen, opens picture in picture or prints, and never writes the clipboard. Those checks read only whether the page may ask. WebRTC between two peers in one page needs mDNS, which needs macOS's Local Network permission, and a browser without it may get a macOS prompt. So it has its own list, `bench/sites/features-webrtc.toml`, to run when the human is there.
+
+`--tailor FILE` approves a tailor body in tandem's fresh profile and turns tailors on. The kept one, `bench/sites/tailors/feature-pages.json`, restyles every feature page and marks it, so each check's note ends "(tailored)" when it applied. `--env KEY=VALUE` passes a variable to tandem, such as `TANDEM_EXTENSIONS=1`. The extensions run has only tandem's helper extension: installing one from the Web Store needs the human.
+
 ## Repeats
 
 Sites change from one visit to the next: a slow ad, a consent dialog that comes and goes, a bot check after many visits. One visit is not enough to call a site broken. `--runs N` visits each site N times in each browser, each run on a fresh profile. A run visits every site in every browser before the next run starts, so visits to one site are spread out. A site's verdict is what most of its runs got, so it works only if more than half its runs work. A tie counts as the worse verdict. When the runs disagree, the report marks the site flaky and lists each run's verdict. Use `--runs 3` before you call a site broken, and keep the full suite to one run every couple of hours, so the suite does not trigger bot checks itself.
@@ -81,6 +100,8 @@ The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure 
 - `report.rs`: the JSON and the summary.
 - `runs.rs`: repeats, the verdict most runs got, and flaky sites.
 - `regress.rs`: a run against a kept baseline.
+- `local.rs`: the fixture server for local feature pages.
+- `tailor.rs`: tailors approved in tandem's profile for a run.
 
 `tandem.rs` drives tandem and `chrome.rs` runs `bench/sites/chrome.mjs`, which drives Chrome over DevTools with Node 22.
 

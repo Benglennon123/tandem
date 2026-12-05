@@ -318,6 +318,14 @@ site-compat *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites {{ARGS}}
 
+# The local feature suite: popups, downloads, uploads, storage, workers, WebGL, Wasm and
+# more, on fixture pages served on 127.0.0.1, in tandem and in Chrome. No network, about
+# two minutes, all in the background. Pass --env TANDEM_EXTENSIONS=1 or
+# --tailor bench/sites/tailors/feature-pages.json for those layers. See docs/site-compat.md.
+site-features *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/features.toml --mode on --mode chrome --settle 1 --out target/site-features {{ARGS}}
+
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
 # the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.
 # A few minutes and well under $1. Pass --accept to keep this run as the accepted one,

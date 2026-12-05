@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WebAssembly</title></head>
+<body><main><h1>WebAssembly</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// A module that adds two numbers, and whether SIMD validates.
+window.check = async function () {
+  const add = new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);
+  const { instance } = await WebAssembly.instantiate(add);
+  expect(instance.exports.add(2, 3) === 5, 'add gave ' + instance.exports.add(2, 3));
+  const simd = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+  expect(WebAssembly.validate(simd), 'SIMD does not validate');
+  return 'add and SIMD';
+};
+</script></body></html>
