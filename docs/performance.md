@@ -956,7 +956,7 @@ Chromium throttles a hidden page's timers and stops it painting, so a browser's 
 - A minimized window: tandem's page goes `hidden`, through Chromium's own occlusion tracking. tandem tells Chromium nothing itself. With `--disable-backgrounding-occluded-windows`, which turns occlusion tracking off, tandem's minimized page stays `visible` and keeps painting. Chrome hides it either way. tandem as it ships is right, but only because of occlusion tracking. Telling Chromium on minimize and on restore would make it right in every case. Not done yet.
 - A covered window: Chromium hides tandem's page, as it does Chrome's. Chrome, though, leaves every tab opened into a covered window `visible`, the bug in [comparing browsers](#fairness). tandem does not.
 - A window far off screen: the page stays `visible`, and minimizing it changes nothing, in both browsers. The benchmark moves a window on screen behind other apps before minimizing it.
-- A tab opened into a window already minimized: an early run saw a page report `visible` there. Not checked further.
+- A tab opened into a window already minimized: its page reports `visible` and stays so, painting where nobody sees it. Seen in two benchmark runs whose last launch tab opened after the minimize. An agent opening a tab in a minimized tandem would do the same. The benchmark now waits 15 s after the last tab before it minimizes. Telling Chromium on minimize, as above, would fix both.
 - Hidden tab throttling: tandem passes no switch that changes it, so it gets Chromium's defaults, including intensive throttling after 5 minutes hidden.
 #### The request path, December 2026
 

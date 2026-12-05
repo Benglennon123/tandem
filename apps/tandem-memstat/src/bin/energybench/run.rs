@@ -32,6 +32,10 @@ const SHOWN_SWITCHES: &[&str] = &[
     "--disable-background-timer-throttling",
 ];
 
+/// Time after the last tab before the window minimizes. tandem paces its launch
+/// tabs from after its own start, which takes a few seconds, and a tab opened
+/// into a minimized tandem window stays visible.
+const LATE_TABS: Duration = Duration::from_secs(15);
 /// Processes kept per run, most energy first.
 const TOP: usize = 12;
 
@@ -109,9 +113,7 @@ pub(crate) fn run_once(
         bail!("Firefox and Zen cannot be minimized from outside, so they skip it");
     }
     let tabs = urls.len();
-    // A few seconds after the last tab, so a late tab never opens in a window
-    // already minimized.
-    let opened_at = DWELL * u32::try_from(tabs).unwrap_or(u32::MAX) + Duration::from_secs(5);
+    let opened_at = DWELL * u32::try_from(tabs).unwrap_or(u32::MAX) + LATE_TABS;
     let schedule = schedule(scenario, tabs, timing);
     let mut browser = browser.clone();
     if browser.kind == Kind::Tandem {
