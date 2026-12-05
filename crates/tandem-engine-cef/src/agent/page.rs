@@ -189,9 +189,14 @@ impl AgentPage {
             Started::Done => {}
             // Most likely a download. Its start event follows the reply.
             Started::Aborted => self.maybe_download = true,
-            Started::Document { frame, loader } => {
+            Started::Document { frame, mut loader } => {
                 let what = format!("{url} to load");
                 until(&mut events, &what, |method, params| {
+                    // The page's script may start another document before this one
+                    // loads, as YouTube does. Wait for that one instead.
+                    if let Some(next) = navigation::replaced_by(method, params, &frame) {
+                        loader = next;
+                    }
                     navigation::is_load(method, params, &frame, &loader)
                 })
                 .await?;
