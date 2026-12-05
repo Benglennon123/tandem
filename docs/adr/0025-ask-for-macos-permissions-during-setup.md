@@ -18,5 +18,5 @@ Granting tandem access does not grant it to sites. A site still asks through tan
 ## Consequences
 
 - Most humans answer every macOS prompt once, during setup.
-- Skipping the step changes nothing: each prompt still appears on first use, as before.
+- Skipping the step changes nothing: each prompt still appears on first use, as before. Bluetooth is the exception, since Chromium does not ask for it. ADR 0057 asks when a sign-in starts.
 - macOS cannot tell an unasked app from a refused one for screen recording. After a no in this run the row offers System Settings, and on a later launch it offers Allow again, which macOS ignores after the first time.

@@ -62,3 +62,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0054](0054-load-ahead-from-the-command-bar.md) | Load ahead from the command bar | Proposed |
 | [0055](0055-the-humans-stuff-survives-any-exit.md) | The human's stuff survives any exit | Accepted |
 | [0056](0056-one-list-of-flags.md) | One list of flags | Proposed |
+| [0057](0057-ask-for-bluetooth-when-a-sign-in-starts.md) | Ask for Bluetooth when a sign-in starts | Proposed |

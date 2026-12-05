@@ -28,7 +28,7 @@ use tandem_ui_mac::model::{
 };
 
 use crate::control::ControlReporter;
-use crate::{page_tools, passkeys, problems, protected_media};
+use crate::{nearby_sign_in, page_tools, passkeys, problems, protected_media};
 
 /// One Chromium browser per tab, across every window. A tab's entry exists from
 /// the moment its view is made. The browser itself arrives a moment later, and
@@ -91,6 +91,7 @@ impl CefContent {
         page_tools::detach(tab);
         problems::detach(tab);
         protected_media::detach(tab);
+        nearby_sign_in::detach(tab);
         crate::approvals::detach(tab);
         crate::tailor_review::detach(tab);
         passkeys::untrack(tab);
@@ -129,6 +130,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     page_tools::address_changed(tab, &url);
                     problems::address_changed(tab, &url);
                     protected_media::address_changed(tab, &url);
+                    nearby_sign_in::address_changed(tab, &url);
                 }
                 PageEvent::Favicon(png) => chrome.set_tab_favicon(tab, png),
                 PageEvent::FindResult { active, total } => {
@@ -167,6 +169,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
                 PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
+                PageEvent::NearbySignIn => {
+                    nearby_sign_in::started(tab, super::human_drives(chrome, tab));
+                }
                 PageEvent::TailorsMenu => {
                     post_to_ui(move || crate::tailor_menu::show(tab));
                 }
@@ -176,6 +181,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
+                    nearby_sign_in::load_started(tab, &url);
                     crate::tailor_review::load_started(tab);
                 }
                 PageEvent::Loading {
@@ -270,6 +276,7 @@ impl PageStart {
             page_tools::set_tools(id, live.tools());
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
+            nearby_sign_in::set_browser(id, live.clone());
             crate::approvals::set_browser(id, live.clone());
             crate::tailor_review::set_browser(id, live.clone());
             passkeys::track(live.id(), id);

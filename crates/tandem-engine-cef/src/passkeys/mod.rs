@@ -75,6 +75,11 @@ pub fn install(host: Rc<dyn PasskeyHost>) {
     HOST.with(|h| *h.borrow_mut() = Some(host));
 }
 
+/// True once the app turned passkeys on.
+pub(crate) fn installed() -> bool {
+    host().is_some()
+}
+
 fn host() -> Option<Rc<dyn PasskeyHost>> {
     HOST.with(|h| h.borrow().clone())
 }

@@ -57,7 +57,7 @@ pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
-pub use self::settings::{SettingsUi, set_tailor_store};
+pub use self::settings::{SettingsUi, open_system_settings, set_tailor_store};
 pub use self::updater::{
     app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
 };

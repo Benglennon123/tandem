@@ -58,6 +58,7 @@ pub(crate) mod media;
 pub(crate) mod menu_items;
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 mod mobile_agent;
+pub mod nearby_sign_in;
 #[cfg(feature = "cef")]
 mod notify;
 pub mod page_timing;
