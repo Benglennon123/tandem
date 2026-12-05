@@ -15,7 +15,7 @@ just site-compat --from <a>-on.json --from <b>-chrome.json   # merge legs run ap
 
 It builds the bundle, then writes `target/site-compat/<time>.json`, a summary beside it as `.md`, and each app's log. Each leg is also kept as `<time>-on.json`, `-off.json` or `-chrome.json` as soon as it finishes, so a leg that fails loses nothing before it. It needs the network. Sites change, so a result can move between runs with no change in tandem.
 
-Nothing comes in front of your work. tandem launches the way `scripts/dev/launch-test.sh` does: `open -g`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache, and SIGTERM to quit. Chrome launches through Launch Services hidden and without activating (`open -g -j`), its window placed off screen, on a temp profile, and each site opens in a background tab. It quits with SIGTERM.
+Nothing comes in front of your work. tandem launches the way `scripts/dev/launch-test.sh` does, and hidden as well: `open -g -j`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache, and SIGTERM to quit. Chrome launches through Launch Services hidden and without activating (`open -g -j`), its window placed off screen, on a temp profile, and each site opens in a background tab. It quits with SIGTERM.
 
 ## What it checks
 

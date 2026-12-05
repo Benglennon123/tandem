@@ -73,9 +73,9 @@ pub async fn visit(
         seed_widevine(profile);
         Ok(())
     };
-    // Hidden, so the window never shows over the human's work. Agent tabs still
-    // count as visible: the probe records `document.visibilityState` to show it.
-    let app = App::launch_with(launch.app, &env, true, seed).await?;
+    // Agent tabs count as visible in the hidden app: the probe records
+    // `document.visibilityState` to show it.
+    let app = App::launch_with(launch.app, &env, seed).await?;
     let mut client = Client::connect(launch.app, &app.socket()).await?;
     let probe = probe_code();
     let mut out = Vec::new();
