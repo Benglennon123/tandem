@@ -29,6 +29,9 @@ mod agents_demo;
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
 #[cfg(target_os = "macos")]
+#[path = "support/fonts.rs"]
+mod fonts;
+#[cfg(target_os = "macos")]
 #[path = "support/notice_demo.rs"]
 mod notice_demo;
 #[cfg(target_os = "macos")]
@@ -61,6 +64,7 @@ fn main() -> anyhow::Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
+    fonts::register();
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let demo = args

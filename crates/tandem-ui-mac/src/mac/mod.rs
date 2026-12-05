@@ -16,6 +16,7 @@ mod choice_menu;
 mod content;
 mod controller;
 mod frame_watch;
+mod input_field;
 mod latest;
 mod main_queue;
 mod menu;

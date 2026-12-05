@@ -81,6 +81,9 @@ tracing-subscriber.workspace = true
 objc2.workspace = true
 objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSView"] }
 objc2-foundation = { workspace = true, features = ["NSData", "NSDictionary", "NSGeometry"] }
+# Registers the app bundle's Geist for snapshots, as the bundle's ATSApplicationFontsPath does.
+objc2-core-foundation = { workspace = true, features = ["CFURL"] }
+objc2-core-text = { workspace = true, features = ["CTFontManager", "CTFontManagerErrors"] }
 
 [[example]]
 name = "chrome"

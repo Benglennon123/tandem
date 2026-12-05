@@ -10,13 +10,13 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSControl, NSControlTextEditingDelegate, NSFocusRingType, NSTextField, NSTextFieldDelegate,
-    NSTextView, NSView,
+    NSControl, NSControlTextEditingDelegate, NSTextField, NSTextFieldDelegate, NSTextView, NSView,
 };
-use objc2_foundation::{NSNotification, NSObject, NSRect, NSString};
+use objc2_foundation::{NSNotification, NSObject, NSString};
 
 use super::super::ROWS_DURATION;
 use super::super::{ChromeController, State};
+use crate::mac::input_field::{input_field, keep_one_line};
 use crate::mac::style::{color, font, ns_rect};
 use crate::mac::views::{Fill, Surface};
 use crate::model::closed_panel::SEARCH_PLACEHOLDER;
@@ -112,19 +112,8 @@ impl Search {
         // Your own search, on the address bar's well. Ink, never the accent.
         let well = Surface::new(mtm, Fill::Address { hovered: false }, radius::CONTROL);
         parent.addSubview(&well);
-        let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::ZERO);
-        field.setBezeled(false);
-        field.setBordered(false);
-        field.setDrawsBackground(false);
-        field.setFocusRingType(NSFocusRingType::None);
-        field.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
+        let field = input_field(mtm, &font(mtm, text::BODY, Face::Ui), SEARCH_PLACEHOLDER);
         field.setTextColor(Some(&color(Color::Ink)));
-        field.setPlaceholderString(Some(&NSString::from_str(SEARCH_PLACEHOLDER)));
-        field.setUsesSingleLineMode(true);
-        if let Some(cell) = field.cell() {
-            cell.setScrollable(true);
-            cell.setWraps(false);
-        }
         // SAFETY: the delegate lives as long as the field, in this struct.
         unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
         well.addSubview(&field);
@@ -175,6 +164,7 @@ impl Search {
 impl State {
     /// The search changed: narrow the list.
     fn closed_search_typed(&mut self) {
+        keep_one_line(&self.closed.search.field);
         let query = self.closed.search.text();
         if self.closed.model.set_query(&query) {
             self.render(0.0);
