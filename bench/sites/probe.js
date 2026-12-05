@@ -65,6 +65,8 @@ async (expect, opts) => {
   out.inputs = (all('input[type=email], input[type=password], input[type=text], input[type=tel], input:not([type])') || [])
     .filter(visible).length;
   out.frames = (all('iframe') || []).filter(visible).length;
+  // Pictures, drawings and players showing, so a page of only images is not blank.
+  out.visuals = (all('img, svg, canvas, video, picture, embed, object') || []).filter(visible).length;
 
   // What tandem's hiding stylesheet hides. It is the adopted sheet whose every rule is
   // `selector{display:none!important}`. Take it off for a moment, measure what it

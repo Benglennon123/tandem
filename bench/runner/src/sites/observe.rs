@@ -152,6 +152,8 @@ pub struct Probe {
     pub inputs: u32,
     /// Frames showing.
     pub frames: u32,
+    /// Images, drawings and players showing.
+    pub visuals: u32,
     /// What tandem's hiding stylesheet hid. None when the page had none.
     pub hidden: Option<Hidden>,
     /// Media, for sites that have it.
