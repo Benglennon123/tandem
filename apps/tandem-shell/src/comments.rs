@@ -41,7 +41,11 @@ pub(crate) fn start() {
     tandem_ui_mac::model::page_comments::set_enabled(true);
     store.subscribe(Arc::new(|change: &Change| {
         if let Change::Added(c) = change {
-            let by = if c.by == CommentAuthor::Human { "you" } else { "agent" };
+            let by = if c.by == CommentAuthor::Human {
+                "you"
+            } else {
+                "agent"
+            };
             tandem_telemetry::record(tandem_telemetry::Event::CommentAdded { by });
         }
         if let Change::Changed(c) = change
@@ -83,7 +87,9 @@ pub(crate) fn set_mode(tab: TabId, browser: Option<BrowserHandle>, on: bool) {
 /// What the page said, moved to the main thread.
 fn heard(tab: TabId, event: CommentEvent) {
     post_to_ui(move || {
-        let Some(windows) = crate::chrome::windows_handle() else { return };
+        let Some(windows) = crate::chrome::windows_handle() else {
+            return;
+        };
         match event {
             CommentEvent::Picked(picked) => {
                 let draft = Draft {
@@ -142,7 +148,9 @@ pub(crate) fn select(tab: TabId, id: &str) {
 
 /// The comments on the site of `url`.
 pub(crate) fn for_site(url: &str) -> Vec<tandem_core::Comment> {
-    let Some(store) = store() else { return Vec::new() };
+    let Some(store) = store() else {
+        return Vec::new();
+    };
     store.for_site(url).unwrap_or_else(|error| {
         tracing::warn!(%error, "could not read comments");
         Vec::new()

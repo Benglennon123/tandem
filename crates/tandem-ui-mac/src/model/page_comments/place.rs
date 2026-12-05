@@ -59,9 +59,19 @@ pub fn comment_box(content: Rect, at: Rect, list: Option<Rect>) -> Rect {
     let width = BOX_WIDTH.min(content.width - inset * 2.0).max(0.0);
     let below = at.y + at.height + GAP;
     let fits_below = below + BOX_HEIGHT <= content.y + content.height - inset;
-    let y = if fits_below { below } else { at.y - GAP - BOX_HEIGHT };
-    let y = y.clamp(content.y + inset, (content.y + content.height - inset - BOX_HEIGHT).max(content.y + inset));
-    let mut x = at.x.clamp(content.x + inset, (content.x + content.width - inset - width).max(content.x + inset));
+    let y = if fits_below {
+        below
+    } else {
+        at.y - GAP - BOX_HEIGHT
+    };
+    let y = y.clamp(
+        content.y + inset,
+        (content.y + content.height - inset - BOX_HEIGHT).max(content.y + inset),
+    );
+    let mut x = at.x.clamp(
+        content.x + inset,
+        (content.x + content.width - inset - width).max(content.x + inset),
+    );
     if let Some(l) = list {
         let overlaps = x + width > l.x && y < l.y + l.height && y + BOX_HEIGHT > l.y;
         if overlaps {
@@ -93,8 +103,16 @@ mod tests {
     fn css_pixels_scale_to_the_page() {
         let at = element(
             PAGE,
-            CssRect { x: 50.0, y: 100.0, width: 20.0, height: 10.0 },
-            Size { width: 500, height: 400 },
+            CssRect {
+                x: 50.0,
+                y: 100.0,
+                width: 20.0,
+                height: 10.0,
+            },
+            Size {
+                width: 500,
+                height: 400,
+            },
         );
         assert_eq!(at, Rect::new(200.0, 250.0, 40.0, 20.0));
     }
@@ -102,7 +120,10 @@ mod tests {
     #[test]
     fn the_box_goes_below_then_above_and_stays_inside() {
         let at = Rect::new(200.0, 100.0, 80.0, 30.0);
-        assert_eq!(comment_box(PAGE, at, None), Rect::new(200.0, 138.0, BOX_WIDTH, BOX_HEIGHT));
+        assert_eq!(
+            comment_box(PAGE, at, None),
+            Rect::new(200.0, 138.0, BOX_WIDTH, BOX_HEIGHT)
+        );
         let low = Rect::new(200.0, 800.0, 80.0, 30.0);
         let b = comment_box(PAGE, low, None);
         assert!((b.y - (800.0 - GAP - BOX_HEIGHT)).abs() < f64::EPSILON);

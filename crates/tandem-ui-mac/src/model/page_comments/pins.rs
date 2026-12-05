@@ -95,14 +95,30 @@ mod tests {
             ],
         );
         let p = pins(&m, false, Accent::InkBlue);
-        let labels: Vec<_> = p.iter().map(|p| (p.id.as_str(), p.label.as_str())).collect();
-        assert_eq!(labels, [("c1", "1"), ("c3", "3"), ("c4", "4")], "done has no pin");
-        assert_eq!((p[0].fill.as_str(), p[0].ring.as_str()), ("#22201C", "#FBFAF6"));
+        let labels: Vec<_> = p
+            .iter()
+            .map(|p| (p.id.as_str(), p.label.as_str()))
+            .collect();
+        assert_eq!(
+            labels,
+            [("c1", "1"), ("c3", "3"), ("c4", "4")],
+            "done has no pin"
+        );
+        assert_eq!(
+            (p[0].fill.as_str(), p[0].ring.as_str()),
+            ("#22201C", "#FBFAF6")
+        );
         assert_eq!(p[0].text, "#FBFAF6");
-        assert_eq!((p[1].fill.as_str(), p[1].ring.as_str()), ("#22201C", "#3A5BB8"));
+        assert_eq!(
+            (p[1].fill.as_str(), p[1].ring.as_str()),
+            ("#22201C", "#3A5BB8")
+        );
         assert_eq!(p[2].fill, "#3A5BB8");
         let dark = pins(&m, true, Accent::Moss);
-        assert_eq!((dark[0].fill.as_str(), dark[0].text.as_str()), ("#F2EEE6", "#2B2A26"));
+        assert_eq!(
+            (dark[0].fill.as_str(), dark[0].text.as_str()),
+            ("#F2EEE6", "#2B2A26")
+        );
         assert_eq!(dark[1].ring, "#A3D69B");
     }
 }

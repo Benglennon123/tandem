@@ -17,9 +17,9 @@
 //! Only one server may own a socket path. [`server_running`] tells a second process to
 //! stand down.
 
+mod channel;
 pub mod code;
 pub mod screenshot;
-mod channel;
 mod server;
 
 use std::os::unix::fs::PermissionsExt as _;

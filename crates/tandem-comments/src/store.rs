@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tandem_core::comment::{MAX_CONTEXT_BYTES, MAX_TEXT_CHARS, page_key};
-use tandem_core::{Comment, CommentAuthor, CommentState, NewComment};
+use tandem_core::{Comment, CommentState, NewComment};
 
 use crate::CommentsError;
 
@@ -43,17 +43,6 @@ pub enum Change {
         /// Its page.
         page: String,
     },
-}
-
-impl Change {
-    /// The page the change is on.
-    #[must_use]
-    pub fn page(&self) -> &str {
-        match self {
-            Self::Added(c) | Self::Changed(c) => &c.page,
-            Self::Removed { page, .. } => page,
-        }
-    }
 }
 
 /// Called after every change, on the thread that made it.
@@ -236,7 +225,11 @@ impl CommentStore {
             f.next = f.next.max(1) + 1;
             let screenshot = match (dir, &new.screenshot) {
                 (Some(dir), Some(png)) => {
-                    let ext = if png.starts_with(&[0xFF, 0xD8]) { "jpg" } else { "png" };
+                    let ext = if png.starts_with(&[0xFF, 0xD8]) {
+                        "jpg"
+                    } else {
+                        "png"
+                    };
                     let name = format!("{id}.{ext}");
                     let path = dir.join(&name);
                     write_bytes(dir, &path, png)?;
@@ -268,15 +261,6 @@ impl CommentStore {
         Ok(comment)
     }
 
-    /// Changes a comment's text. The human edits their own.
-    ///
-    /// # Errors
-    /// Bad text, an unknown ID or a failed write.
-    pub fn edit(&self, id: &str, new_text: &str) -> Result<Comment, CommentsError> {
-        let body = text(new_text)?;
-        self.update(id, |c| c.text = body)
-    }
-
     /// Marks a comment taken by `agent`.
     ///
     /// # Errors
@@ -292,11 +276,7 @@ impl CommentStore {
     ///
     /// # Errors
     /// Bad reply text, an unknown ID or a failed write.
-    pub fn resolve(
-        &self,
-        id: &str,
-        reply: Option<(&str, &str)>,
-    ) -> Result<Comment, CommentsError> {
+    pub fn resolve(&self, id: &str, reply: Option<(&str, &str)>) -> Result<Comment, CommentsError> {
         let reply = match reply {
             Some((agent, words)) => Some(tandem_core::comment::Reply {
                 agent: agent.to_owned(),
@@ -370,14 +350,6 @@ impl CommentStore {
         Ok(())
     }
 
-    /// Who wrote `id`, for the rules on who may change what.
-    ///
-    /// # Errors
-    /// [`CommentsError::Unknown`].
-    pub fn author(&self, id: &str) -> Result<CommentAuthor, CommentsError> {
-        Ok(self.get(id)?.by)
-    }
-
     fn update(&self, id: &str, f: impl FnOnce(&mut Comment)) -> Result<Comment, CommentsError> {
         let comment = self.change(|file, _| {
             let c = file
@@ -401,7 +373,10 @@ impl CommentStore {
     }
 
     /// Runs `f` on the loaded file.
-    fn with_file<T>(&self, f: impl FnOnce(&File) -> Result<T, CommentsError>) -> Result<T, CommentsError> {
+    fn with_file<T>(
+        &self,
+        f: impl FnOnce(&File) -> Result<T, CommentsError>,
+    ) -> Result<T, CommentsError> {
         let mut guard = lock(&self.file);
         let file = self.loaded(&mut guard)?;
         f(file)
@@ -438,7 +413,9 @@ impl CommentStore {
         if guard.is_none() {
             *guard = Some(self.read()?);
         }
-        guard.as_mut().ok_or_else(|| CommentsError::Unknown(String::new()))
+        guard
+            .as_mut()
+            .ok_or_else(|| CommentsError::Unknown(String::new()))
     }
 
     fn read(&self) -> Result<File, CommentsError> {
@@ -492,6 +469,7 @@ fn write_bytes(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), CommentsErro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tandem_core::CommentAuthor;
     use tandem_core::comment::{ElementTarget, Size};
 
     fn new(url: &str, text: &str) -> NewComment {
@@ -540,7 +518,9 @@ mod tests {
     fn pages_and_sites_pick_their_own() {
         let store = CommentStore::in_memory();
         store.add(new("http://localhost:3000/cart", "a")).unwrap();
-        store.add(new("http://localhost:3000/cart#pay", "b")).unwrap();
+        store
+            .add(new("http://localhost:3000/cart#pay", "b"))
+            .unwrap();
         store.add(new("http://localhost:3000/", "c")).unwrap();
         store.add(new("http://localhost:5173/cart", "d")).unwrap();
         let texts = |v: Vec<Comment>| v.into_iter().map(|c| c.text).collect::<Vec<_>>();
@@ -569,15 +549,15 @@ mod tests {
             .resolve(&c.id, Some(("claude", "Capped the width at 320px")))
             .unwrap();
         assert_eq!(done.state, CommentState::Done);
-        assert_eq!(done.reply.as_ref().unwrap().text, "Capped the width at 320px");
+        assert_eq!(
+            done.reply.as_ref().unwrap().text,
+            "Capped the width at 320px"
+        );
         let open = store.reopen(&c.id).unwrap();
         assert_eq!(open.state, CommentState::Open);
         assert!(open.reply.is_some(), "the reply stays to read");
         store.remove(&c.id).unwrap();
-        assert!(matches!(
-            store.get(&c.id),
-            Err(CommentsError::Unknown(_))
-        ));
+        assert!(matches!(store.get(&c.id), Err(CommentsError::Unknown(_))));
     }
 
     #[test]
@@ -590,7 +570,10 @@ mod tests {
         let back = store.release("claude").unwrap();
         assert_eq!(back.len(), 1);
         assert_eq!(store.get(&a.id).unwrap().state, CommentState::Open);
-        assert!(matches!(store.get(&b.id).unwrap().state, CommentState::Taken { .. }));
+        assert!(matches!(
+            store.get(&b.id).unwrap().state,
+            CommentState::Taken { .. }
+        ));
     }
 
     #[test]
@@ -648,6 +631,10 @@ mod tests {
         std::fs::write(dir.path().join(DIR).join(FILE), b"{ not json").unwrap();
         let again = CommentStore::open(dir.path());
         let texts: Vec<_> = again.list().unwrap().into_iter().map(|c| c.text).collect();
-        assert_eq!(texts, ["a"], "the backup holds the file before the last write");
+        assert_eq!(
+            texts,
+            ["a"],
+            "the backup holds the file before the last write"
+        );
     }
 }

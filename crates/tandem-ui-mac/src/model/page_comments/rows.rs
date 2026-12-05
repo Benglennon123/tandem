@@ -109,7 +109,10 @@ fn row(m: &PageComments, number: Option<usize>, c: &Comment) -> Row {
         place,
         status,
         voice,
-        reply: c.reply.as_ref().map(|r| format!("{} · {}", r.agent, r.text)),
+        reply: c
+            .reply
+            .as_ref()
+            .map(|r| format!("{} · {}", r.agent, r.text)),
         done: !c.state.is_open(),
         actions,
     }
@@ -130,7 +133,10 @@ fn status(c: &Comment, missing: bool) -> (String, Voice) {
             Some(r) => (format!("{} · resolved", r.agent), Voice::Agent),
             None => ("Done".to_owned(), Voice::Quiet),
         },
-        CommentState::Open if missing => ("Can't find this element on the page now".to_owned(), Voice::Missing),
+        CommentState::Open if missing => (
+            "Can't find this element on the page now".to_owned(),
+            Voice::Missing,
+        ),
         CommentState::Open => ("Open".to_owned(), Voice::Quiet),
     }
 }
@@ -184,7 +190,11 @@ mod tests {
 
     #[test]
     fn an_open_comment_is_quiet_and_can_be_handed_off() {
-        let m = mode(vec![comment("c1", "http://localhost:3000/cart", CommentState::Open)]);
+        let m = mode(vec![comment(
+            "c1",
+            "http://localhost:3000/cart",
+            CommentState::Open,
+        )]);
         let r = &rows(&m)[0];
         assert_eq!(r.number, Some(1));
         assert_eq!(r.place, "button \"Pay\"");
@@ -223,17 +233,30 @@ mod tests {
         };
         let m = mode(vec![taken, done, theirs]);
         let r = rows(&m);
-        assert_eq!((r[0].status.as_str(), r[0].voice), ("claude · picked this up", Voice::Agent));
-        assert_eq!((r[1].status.as_str(), r[1].voice), ("claude · resolved", Voice::Agent));
+        assert_eq!(
+            (r[0].status.as_str(), r[0].voice),
+            ("claude · picked this up", Voice::Agent)
+        );
+        assert_eq!(
+            (r[1].status.as_str(), r[1].voice),
+            ("claude · resolved", Voice::Agent)
+        );
         assert_eq!(r[1].reply.as_deref(), Some("claude · Capped the width"));
         assert_eq!(r[1].actions, [CommentAction::Reopen, CommentAction::Delete]);
         assert!(r[1].done);
-        assert_eq!((r[2].status.as_str(), r[2].voice), ("codex · left this", Voice::Agent));
+        assert_eq!(
+            (r[2].status.as_str(), r[2].voice),
+            ("codex · left this", Voice::Agent)
+        );
     }
 
     #[test]
     fn a_missing_element_says_so_and_cannot_be_shown() {
-        let mut m = mode(vec![comment("c1", "http://localhost:3000/cart", CommentState::Open)]);
+        let mut m = mode(vec![comment(
+            "c1",
+            "http://localhost:3000/cart",
+            CommentState::Open,
+        )]);
         m.set_found(vec![]);
         let r = &rows(&m)[0];
         assert_eq!(r.status, "Can't find this element on the page now");
@@ -243,7 +266,11 @@ mod tests {
 
     #[test]
     fn other_pages_come_under_a_header_with_their_path() {
-        let m = mode(vec![comment("c1", "http://localhost:3000/settings?a", CommentState::Open)]);
+        let m = mode(vec![comment(
+            "c1",
+            "http://localhost:3000/settings?a",
+            CommentState::Open,
+        )]);
         let l = lines(&m);
         assert_eq!(l[0], Line::Header("Elsewhere on this site".into()));
         let Line::Comment(r) = &l[1] else { panic!() };

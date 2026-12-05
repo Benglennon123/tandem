@@ -97,23 +97,37 @@ impl CommentList {
     }
 
     /// Rebuilds the rows from `m` and returns the card's height.
-    pub(super) fn fill(&mut self, mtm: MainThreadMarker, delegate: &CommentsDelegate, m: &PageComments, width: f64) -> f64 {
+    pub(super) fn fill(
+        &mut self,
+        mtm: MainThreadMarker,
+        delegate: &CommentsDelegate,
+        m: &PageComments,
+        width: f64,
+    ) -> f64 {
         for view in self.rows.drain(..) {
             view.removeFromSuperview();
         }
         self.actions.clear();
         crate::mac::style::set_text(&self.title, &rows::title(m));
         let inner = width - PAD * 2.0;
-        self.title.setFrame(ns_rect(Rect::new(PAD, PAD, inner - 24.0, LINE)));
-        self.close.setFrame(ns_rect(Rect::new(width - PAD - 20.0, PAD - 2.0, 20.0, 20.0)));
-        self.hint.setFrame(ns_rect(Rect::new(PAD, PAD + LINE + 2.0, inner, LINE)));
+        self.title
+            .setFrame(ns_rect(Rect::new(PAD, PAD, inner - 24.0, LINE)));
+        self.close.setFrame(ns_rect(Rect::new(
+            width - PAD - 20.0,
+            PAD - 2.0,
+            20.0,
+            20.0,
+        )));
+        self.hint
+            .setFrame(ns_rect(Rect::new(PAD, PAD + LINE + 2.0, inner, LINE)));
         let mut y = PAD + LINE * 2.0 + space::S12;
         let lines = rows::lines(m);
         if lines.is_empty() {
             let empty = label(mtm, rows::EMPTY, text::SMALL, Face::Ui, Color::Ink3);
             empty.setFrame(ns_rect(Rect::new(PAD, y, inner, LINE)));
             self.host.addSubview(&empty);
-            self.rows.push(Retained::into_super(Retained::into_super(empty)));
+            self.rows
+                .push(Retained::into_super(Retained::into_super(empty)));
             return y + LINE + PAD;
         }
         let total = lines.len();
@@ -127,7 +141,8 @@ impl CommentList {
                 let rest = label(mtm, &more, text::SMALL, Face::Ui, Color::Ink3);
                 rest.setFrame(ns_rect(Rect::new(PAD, y, inner, LINE)));
                 self.host.addSubview(&rest);
-                self.rows.push(Retained::into_super(Retained::into_super(rest)));
+                self.rows
+                    .push(Retained::into_super(Retained::into_super(rest)));
                 y += LINE;
                 break;
             }
@@ -136,7 +151,8 @@ impl CommentList {
                     let header = label(mtm, &words, text::CAPTION, Face::Ui, Color::Ink3);
                     header.setFrame(ns_rect(Rect::new(PAD, y, inner, LINE)));
                     self.host.addSubview(&header);
-                    self.rows.push(Retained::into_super(Retained::into_super(header)));
+                    self.rows
+                        .push(Retained::into_super(Retained::into_super(header)));
                 }
                 Line::Comment(r) => self.add_row(mtm, delegate, &r, y, inner),
             }
@@ -145,7 +161,14 @@ impl CommentList {
         y + PAD - GAP
     }
 
-    fn add_row(&mut self, mtm: MainThreadMarker, delegate: &CommentsDelegate, r: &Row, top: f64, inner: f64) {
+    fn add_row(
+        &mut self,
+        mtm: MainThreadMarker,
+        delegate: &CommentsDelegate,
+        r: &Row,
+        top: f64,
+        inner: f64,
+    ) {
         let mut put = |view: Retained<NSView>| {
             self.host.addSubview(&view);
             self.rows.push(view);

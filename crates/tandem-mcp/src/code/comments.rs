@@ -12,7 +12,9 @@ use tandem_core::{AgentId, Comment, CommentState, NodeRef, TabId};
 /// A page as a script reads it: host and path, with no scheme.
 fn place(comment: &Comment) -> String {
     let url = &comment.page;
-    url.split_once("://").map_or(url.as_str(), |(_, rest)| rest).to_owned()
+    url.split_once("://")
+        .map_or(url.as_str(), |(_, rest)| rest)
+        .to_owned()
 }
 
 /// One comment in a list.
@@ -91,7 +93,9 @@ pub async fn dispatch(
             let all = match o.get("state").and_then(Value::as_str) {
                 None | Some("open") => false,
                 Some("all") => true,
-                Some(other) => return Err(format!("{op}: state is \"open\" or \"all\", not {other:?}")),
+                Some(other) => {
+                    return Err(format!("{op}: state is \"open\" or \"all\", not {other:?}"));
+                }
             };
             let list = broker.list_comments(agent, site, all).map_err(err)?;
             Ok(Value::Array(list.iter().map(line).collect()))
@@ -113,7 +117,10 @@ pub async fn dispatch(
                 .map_err(|e| format!("{op}: bad tab: {e}"))?;
             let node = NodeRef::from(text(1, "element's ref")?.as_str());
             let words = text(2, "comment")?;
-            let c = broker.add_comment(agent, tab, node, &words).await.map_err(err)?;
+            let c = broker
+                .add_comment(agent, tab, node, &words)
+                .await
+                .map_err(err)?;
             Ok(json!({ "id": c.id }))
         }
         other => Err(format!("unknown op `{other}`")),
@@ -146,7 +153,10 @@ mod tests {
                     ..ElementTarget::default()
                 },
                 context: String::new(),
-                viewport: Size { width: 1280, height: 800 },
+                viewport: Size {
+                    width: 1280,
+                    height: 800,
+                },
                 screenshot: None,
             })
             .unwrap();
@@ -167,11 +177,22 @@ mod tests {
                 "state": "open",
             }])
         );
-        let none = dispatch(&b, AgentId::new(), "comments", &[json!({ "site": "shop.example" })])
-            .await
-            .unwrap();
+        let none = dispatch(
+            &b,
+            AgentId::new(),
+            "comments",
+            &[json!({ "site": "shop.example" })],
+        )
+        .await
+        .unwrap();
         assert_eq!(none, json!([]));
-        let bad = dispatch(&b, AgentId::new(), "comments", &[json!({ "state": "closed" })]).await;
+        let bad = dispatch(
+            &b,
+            AgentId::new(),
+            "comments",
+            &[json!({ "state": "closed" })],
+        )
+        .await;
         assert!(bad.unwrap_err().contains("\"open\" or \"all\""));
     }
 
@@ -181,11 +202,18 @@ mod tests {
         let agent = AgentId::new();
         let missing = dispatch(&b, agent, "resolveComment", &[json!("c1")]).await;
         assert!(missing.unwrap_err().contains("reply"));
-        dispatch(&b, agent, "resolveComment", &[json!("c1"), json!("Fixed the sum")])
+        dispatch(
+            &b,
+            agent,
+            "resolveComment",
+            &[json!("c1"), json!("Fixed the sum")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(store.get("c1").unwrap().state, CommentState::Done);
+        let list = dispatch(&b, agent, "comments", &[json!({ "state": "all" })])
             .await
             .unwrap();
-        assert_eq!(store.get("c1").unwrap().state, CommentState::Done);
-        let list = dispatch(&b, agent, "comments", &[json!({ "state": "all" })]).await.unwrap();
         assert_eq!(list[0]["reply"], "Fixed the sum");
     }
 }

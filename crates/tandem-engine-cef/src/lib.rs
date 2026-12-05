@@ -34,14 +34,14 @@ mod browser_slot;
 #[cfg(feature = "cef")]
 mod browsers;
 mod cdp;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub mod comments;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod context_menu;
 pub mod download;
 pub(crate) mod drm;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod embed;
-#[cfg_attr(not(feature = "cef"), allow(dead_code))]
-pub mod comments;
 pub(crate) mod favicon;
 pub(crate) mod file_name;
 pub mod filter;

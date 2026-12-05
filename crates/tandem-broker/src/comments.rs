@@ -401,14 +401,24 @@ mod tests {
         store.resolve(&done.id, None).unwrap();
         store.add(human("https://shop.example/", "c")).unwrap();
         let agent = AgentId::new();
-        let texts = |v: Vec<tandem_core::Comment>| v.into_iter().map(|c| c.text).collect::<Vec<_>>();
-        assert_eq!(texts(b.list_comments(agent, None, false).unwrap()), ["a", "c"]);
+        let texts =
+            |v: Vec<tandem_core::Comment>| v.into_iter().map(|c| c.text).collect::<Vec<_>>();
         assert_eq!(
-            texts(b.list_comments(agent, Some("localhost:3000"), true).unwrap()),
+            texts(b.list_comments(agent, None, false).unwrap()),
+            ["a", "c"]
+        );
+        assert_eq!(
+            texts(
+                b.list_comments(agent, Some("localhost:3000"), true)
+                    .unwrap()
+            ),
             ["a", "b"]
         );
         assert_eq!(
-            texts(b.list_comments(agent, Some("http://localhost:3000/x"), false).unwrap()),
+            texts(
+                b.list_comments(agent, Some("http://localhost:3000/x"), false)
+                    .unwrap()
+            ),
             ["a"]
         );
         assert_eq!(
@@ -420,9 +430,14 @@ mod tests {
     #[tokio::test]
     async fn opening_a_comment_takes_the_humans_tab_on_its_page() {
         let (b, engine, calls_, store) = broker();
-        let c = store.add(human("http://localhost:3000/cart?x", "wrong total")).unwrap();
+        let c = store
+            .add(human("http://localhost:3000/cart?x", "wrong total"))
+            .unwrap();
         let tab = TabId::new();
-        engine.set_human_tab_urls(&[(TabId::new(), "http://localhost:3000/"), (tab, "http://localhost:3000/cart")]);
+        engine.set_human_tab_urls(&[
+            (TabId::new(), "http://localhost:3000/"),
+            (tab, "http://localhost:3000/cart"),
+        ]);
         let agent = AgentId::new();
         b.set_agent_name(agent, "claude");
         let opened = b.open_comment(agent, &c.id).await.unwrap();
@@ -455,7 +470,10 @@ mod tests {
         let again = b.open_comment(agent, &c.id).await.unwrap();
         assert_eq!(again.tab, opened.tab);
         assert_eq!(
-            calls(&calls_).iter().filter(|c| c.starts_with("open ")).count(),
+            calls(&calls_)
+                .iter()
+                .filter(|c| c.starts_with("open "))
+                .count(),
             1
         );
     }
@@ -500,7 +518,12 @@ mod tests {
             .add_comment(agent, tab, NodeRef::from("e7"), "Can't reproduce at 320px")
             .await
             .unwrap();
-        assert_eq!(c.by, CommentAuthor::Agent { name: "claude".into() });
+        assert_eq!(
+            c.by,
+            CommentAuthor::Agent {
+                name: "claude".into()
+            }
+        );
         assert_eq!(c.target.css, "#e7");
         assert_eq!(store.list().unwrap().len(), 1);
         let seen = calls(&calls_);
@@ -513,7 +536,9 @@ mod tests {
         let mut news = b.comment_news().unwrap();
         store.add(human("http://localhost:3000/", "mine")).unwrap();
         let mut theirs = human("http://localhost:3000/", "theirs");
-        theirs.by = CommentAuthor::Agent { name: "claude".into() };
+        theirs.by = CommentAuthor::Agent {
+            name: "claude".into(),
+        };
         store.add(theirs).unwrap();
         assert_eq!(news.try_recv().unwrap().text, "mine");
         assert!(news.try_recv().is_err());

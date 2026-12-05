@@ -96,7 +96,11 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::OpenSettings, "Settings", Needs::Nothing),
     (Command::OpenAgents, "Agents", Needs::Nothing),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
-    (Command::Comments, "Comment on this page", Needs::Commentable),
+    (
+        Command::Comments,
+        "Comment on this page",
+        Needs::Commentable,
+    ),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
@@ -211,9 +215,9 @@ pub(super) fn match_actions(
             Needs::WebPage => browser.active_tab().is_some_and(|t| {
                 t.agent.is_none() && super::super::web_panel::menu::can_be_panel(&t.url)
             }),
-            Needs::Commentable => browser
-                .active_tab()
-                .is_some_and(|t| t.agent.is_none() && super::super::page_comments::can_comment(&t.url)),
+            Needs::Commentable => browser.active_tab().is_some_and(|t| {
+                t.agent.is_none() && super::super::page_comments::can_comment(&t.url)
+            }),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;

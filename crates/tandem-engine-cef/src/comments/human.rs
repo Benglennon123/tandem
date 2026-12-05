@@ -118,7 +118,9 @@ impl World {
                 Err(other) => return Err(other),
             }
         }
-        Err(EngineError::Script("the page has no world for pins".to_owned()))
+        Err(EngineError::Script(
+            "the page has no world for pins".to_owned(),
+        ))
     }
 
     async fn make(&mut self) -> Result<i64, EngineError> {
@@ -148,7 +150,11 @@ impl World {
     }
 }
 
-async fn run(browser: BrowserHandle, mut rx: mpsc::UnboundedReceiver<Command>, events: CommentEvents) {
+async fn run(
+    browser: BrowserHandle,
+    mut rx: mpsc::UnboundedReceiver<Command>,
+    events: CommentEvents,
+) {
     let devtools = match DevTools::attach(browser.clone()).await {
         Ok(d) => d,
         Err(error) => {
@@ -242,7 +248,9 @@ async fn run(browser: BrowserHandle, mut rx: mpsc::UnboundedReceiver<Command>, e
             }
         }
     }
-    let _ = world.eval("globalThis.__tandemPins && __tandemPins.clear()").await;
+    let _ = world
+        .eval("globalThis.__tandemPins && __tandemPins.clear()")
+        .await;
     stop(&browser, &devtools).await;
     tracing::info!("comment mode off");
 }
@@ -260,13 +268,20 @@ async fn pick(devtools: &DevTools, on: bool) {
     if !on {
         let _ = devtools.call("Overlay.hideHighlight", Value::Null).await;
     }
-    if let Err(error) = devtools.call("Overlay.setInspectMode", super::inspect(on)).await {
+    if let Err(error) = devtools
+        .call("Overlay.setInspectMode", super::inspect(on))
+        .await
+    {
         tracing::debug!(%error, on, "inspect mode not changed");
     }
 }
 
 /// Everything a comment keeps of the element the human picked.
-async fn picked(devtools: &DevTools, world: &mut World, backend: i64) -> Result<Picked, EngineError> {
+async fn picked(
+    devtools: &DevTools,
+    world: &mut World,
+    backend: i64,
+) -> Result<Picked, EngineError> {
     let script = |m: &str| EngineError::Script(m.to_owned());
     let node = devtools
         .call("DOM.resolveNode", json!({ "backendNodeId": backend }))
@@ -291,7 +306,9 @@ async fn picked(devtools: &DevTools, world: &mut World, backend: i64) -> Result<
     let (target, view, viewport) =
         super::described(&value, &role, &name).ok_or_else(|| script("the element has no box"))?;
     let context = super::context(&ax, backend);
-    let _ = world.eval("globalThis.__tandemPins && __tandemPins.hide(true)").await;
+    let _ = world
+        .eval("globalThis.__tandemPins && __tandemPins.hide(true)")
+        .await;
     let screenshot = devtools
         .call("Page.captureScreenshot", super::shot(&target.rect))
         .await
@@ -300,11 +317,18 @@ async fn picked(devtools: &DevTools, world: &mut World, backend: i64) -> Result<
             let data = r.get("data")?.as_str()?;
             base64::engine::general_purpose::STANDARD.decode(data).ok()
         });
-    let _ = world.eval("globalThis.__tandemPins && __tandemPins.hide(false)").await;
+    let _ = world
+        .eval("globalThis.__tandemPins && __tandemPins.hide(false)")
+        .await;
     let (page, _) = world
         .eval("({ url: location.href, title: document.title })")
         .await?;
-    let text = |k: &str| page.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let text = |k: &str| {
+        page.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     Ok(Picked {
         url: text("url"),
         title: text("title"),

@@ -137,7 +137,10 @@ pub(crate) fn set_pins(pins: &[Pin]) -> String {
             })
         })
         .collect();
-    format!("globalThis.__tandemPins ? __tandemPins.set({}) : null", Value::Array(list))
+    format!(
+        "globalThis.__tandemPins ? __tandemPins.set({}) : null",
+        Value::Array(list)
+    )
 }
 
 /// The expression that outlines one pin's element and scrolls to it.
@@ -171,7 +174,11 @@ fn rect(v: &Value) -> Option<Rect> {
 
 /// What `tandemDescribe` returned, with the role and name the accessibility tree
 /// gave: the target, where it is in the viewport, and the viewport.
-pub(crate) fn described(value: &Value, role: &str, name: &str) -> Option<(ElementTarget, Rect, Size)> {
+pub(crate) fn described(
+    value: &Value,
+    role: &str,
+    name: &str,
+) -> Option<(ElementTarget, Rect, Size)> {
     let text = |k: &str| value.get(k).and_then(Value::as_str).unwrap_or_default();
     let size = |k: &str| {
         value
@@ -211,7 +218,13 @@ pub(crate) fn shot(doc: &Rect) -> Value {
 }
 
 /// Roles that only wrap, which the outline leaves out unless they have a name.
-const WRAPPERS: &[&str] = &["generic", "none", "presentation", "InlineTextBox", "LineBreak"];
+const WRAPPERS: &[&str] = &[
+    "generic",
+    "none",
+    "presentation",
+    "InlineTextBox",
+    "LineBreak",
+];
 
 /// A short outline of the element with `backend` and what is around it, from an
 /// `Accessibility.getPartialAXTree` result fetched with its relatives: its nearest
@@ -239,7 +252,11 @@ pub(crate) fn context(reply: &Value, backend: i64) -> String {
     };
     let line = |n: &Value| {
         let role = field(n, "role");
-        let role = if role == "StaticText" { "text".to_owned() } else { role };
+        let role = if role == "StaticText" {
+            "text".to_owned()
+        } else {
+            role
+        };
         let name = tandem_core::comment::clip(&field(n, "name"), 80);
         if name.is_empty() {
             role
@@ -254,7 +271,10 @@ pub(crate) fn context(reply: &Value, backend: i64) -> String {
         return String::new();
     };
     let mut ancestors = Vec::new();
-    let mut up = target.get("parentId").and_then(Value::as_str).and_then(by_id);
+    let mut up = target
+        .get("parentId")
+        .and_then(Value::as_str)
+        .and_then(by_id);
     while let Some(n) = up {
         if ancestors.len() >= 32 {
             break;
@@ -263,7 +283,12 @@ pub(crate) fn context(reply: &Value, backend: i64) -> String {
         up = n.get("parentId").and_then(Value::as_str).and_then(by_id);
     }
     let parent = ancestors.first().copied();
-    let kept: Vec<&Value> = ancestors.iter().rev().copied().filter(|n| shown(n)).collect();
+    let kept: Vec<&Value> = ancestors
+        .iter()
+        .rev()
+        .copied()
+        .filter(|n| shown(n))
+        .collect();
     let kept = &kept[kept.len().saturating_sub(3)..];
     let mut out = Vec::new();
     for (depth, n) in kept.iter().enumerate() {
@@ -328,7 +353,10 @@ mod tests {
             ..ElementTarget::default()
         };
         let f = find(&t);
-        assert!(f.contains(r#"return tandemLocate({"css":"main > button","tag":"button""#), "{f}");
+        assert!(
+            f.contains(r#"return tandemLocate({"css":"main > button","tag":"button""#),
+            "{f}"
+        );
         assert!(select("c\"1").contains(r#"select("c\"1")"#));
     }
 
@@ -343,9 +371,15 @@ mod tests {
             ring: "#FBFAF6".into(),
         }];
         let e = set_pins(&pins);
-        assert!(e.starts_with("globalThis.__tandemPins ? __tandemPins.set([{"), "{e}");
+        assert!(
+            e.starts_with("globalThis.__tandemPins ? __tandemPins.set([{"),
+            "{e}"
+        );
         assert!(e.contains(r##""fill":"#22201C""##));
-        assert_eq!(found_ids(&json!(["c1", 2, "c3"])), Some(vec!["c1".into(), "c3".into()]));
+        assert_eq!(
+            found_ids(&json!(["c1", 2, "c3"])),
+            Some(vec!["c1".into(), "c3".into()])
+        );
         assert_eq!(found_ids(&Value::Null), None);
     }
 
@@ -362,7 +396,13 @@ mod tests {
         assert_eq!(t.role, "button");
         assert!((t.rect.y - 900.0).abs() < f64::EPSILON);
         assert!((view.y - 100.0).abs() < f64::EPSILON);
-        assert_eq!(size, Size { width: 1280, height: 800 });
+        assert_eq!(
+            size,
+            Size {
+                width: 1280,
+                height: 800
+            }
+        );
         assert!(described(&json!({}), "", "").is_none());
     }
 
@@ -388,7 +428,12 @@ mod tests {
 
     #[test]
     fn the_context_shows_ancestors_siblings_and_children() {
-        let node = |id: &str, role: &str, name: &str, parent: Option<&str>, kids: &[&str], backend: i64| {
+        let node = |id: &str,
+                    role: &str,
+                    name: &str,
+                    parent: Option<&str>,
+                    kids: &[&str],
+                    backend: i64| {
             json!({
                 "nodeId": id, "ignored": false,
                 "role": { "value": role }, "name": { "value": name },

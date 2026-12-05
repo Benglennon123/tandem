@@ -96,7 +96,12 @@ mod tests {
         };
         let e = event(&c);
         let content = e["content"].as_str().unwrap();
-        assert!(content.starts_with("New tandem comment c3 on localhost:3000/cart, on cell \"$42\": wrong total"), "{content}");
+        assert!(
+            content.starts_with(
+                "New tandem comment c3 on localhost:3000/cart, on cell \"$42\": wrong total"
+            ),
+            "{content}"
+        );
         assert!(content.contains("tandem.openComment(\"c3\")"));
         assert_eq!(e["meta"]["comment_id"], "c3");
         let keys_ok = e["meta"]

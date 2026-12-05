@@ -100,16 +100,6 @@ pub struct Rect {
     pub height: f64,
 }
 
-impl Rect {
-    /// The distance between the centres of two boxes.
-    #[must_use]
-    pub fn distance(&self, other: &Self) -> f64 {
-        let (ax, ay) = (self.x + self.width / 2.0, self.y + self.height / 2.0);
-        let (bx, by) = (other.x + other.width / 2.0, other.y + other.height / 2.0);
-        (ax - bx).hypot(ay - by)
-    }
-}
-
 /// A size in CSS pixels.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Size {
@@ -332,7 +322,10 @@ mod tests {
             updated_at: 2,
         };
         let json = serde_json::to_string(&c).unwrap();
-        assert!(json.contains(r#""state":{"kind":"taken","agent":"claude"}"#), "{json}");
+        assert!(
+            json.contains(r#""state":{"kind":"taken","agent":"claude"}"#),
+            "{json}"
+        );
         let back: Comment = serde_json::from_str(&json).unwrap();
         assert_eq!(back, c);
         assert_eq!(back.site(), "http://localhost:3000");

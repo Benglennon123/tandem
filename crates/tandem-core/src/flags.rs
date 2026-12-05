@@ -812,6 +812,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (52, "0052-tailors-fit-a-site-to-you.md"),
     (53, "0053-hardened-runtime-entitlements-per-process.md"),
     (54, "0054-load-ahead-from-the-command-bar.md"),
+    (58, "0058-page-comments-for-coding-agents.md"),
 ];
 
 #[cfg(test)]

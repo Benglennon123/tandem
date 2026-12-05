@@ -57,7 +57,12 @@ mod tests {
     fn the_prompt_names_the_comment_and_the_calls() {
         let c = comment("c7", "http://localhost:3000/cart?x", CommentState::Open);
         let p = prompt(&c);
-        assert!(p.starts_with("Fix my tandem comment c7 on localhost:3000/cart, on button \"Pay\": \"text of c7\""), "{p}");
+        assert!(
+            p.starts_with(
+                "Fix my tandem comment c7 on localhost:3000/cart, on button \"Pay\": \"text of c7\""
+            ),
+            "{p}"
+        );
         assert!(p.contains("tandem.openComment(\"c7\")"));
         assert!(p.contains("tandem.resolveComment(\"c7\""));
     }
@@ -66,7 +71,10 @@ mod tests {
     fn the_link_is_claude_codes_with_an_encoded_prompt() {
         let c = comment("c7", "http://localhost:3000/", CommentState::Open);
         let link = claude_link(&c);
-        assert!(link.starts_with("claude-cli://open?q=Fix%20my%20tandem%20comment%20c7"), "{link}");
+        assert!(
+            link.starts_with("claude-cli://open?q=Fix%20my%20tandem%20comment%20c7"),
+            "{link}"
+        );
         assert!(!link[20..].contains(' '));
         assert!(link.contains("%0A"), "the newline is kept");
         assert_eq!(encode("a b/é"), "a%20b%2F%C3%A9");

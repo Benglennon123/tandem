@@ -138,16 +138,26 @@ impl CommentBox {
     fn layout(&self) {
         let pad = space::S12;
         let width = BOX_WIDTH - pad * 2.0;
-        self.element.setFrame(ns_rect(Rect::new(pad, pad, width, 16.0)));
+        self.element
+            .setFrame(ns_rect(Rect::new(pad, pad, width, 16.0)));
         self.well
             .setFrame(ns_rect(Rect::new(pad, pad + 20.0, width, 28.0)));
-        self.field
-            .setFrame(ns_rect(Rect::new(pad + 8.0, pad + 23.0, width - 16.0, 22.0)));
+        self.field.setFrame(ns_rect(Rect::new(
+            pad + 8.0,
+            pad + 23.0,
+            width - 16.0,
+            22.0,
+        )));
         self.problem
             .setFrame(ns_rect(Rect::new(pad, pad + 50.0, width, 16.0)));
         let y = BOX_HEIGHT - pad - 22.0;
-        self.save.setFrame(ns_rect(Rect::new(BOX_WIDTH - pad - 48.0, y, 48.0, 22.0)));
-        self.cancel
-            .setFrame(ns_rect(Rect::new(BOX_WIDTH - pad - 48.0 - space::S8 - 56.0, y, 56.0, 22.0)));
+        self.save
+            .setFrame(ns_rect(Rect::new(BOX_WIDTH - pad - 48.0, y, 48.0, 22.0)));
+        self.cancel.setFrame(ns_rect(Rect::new(
+            BOX_WIDTH - pad - 48.0 - space::S8 - 56.0,
+            y,
+            56.0,
+            22.0,
+        )));
     }
 }

@@ -15,8 +15,8 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSButton, NSControl, NSControlTextEditingDelegate, NSTextFieldDelegate, NSTextView, NSView,
-    NSWorkspace,
+    NSAppearanceCustomization, NSButton, NSControl, NSControlTextEditingDelegate,
+    NSTextFieldDelegate, NSTextView, NSView, NSWorkspace,
 };
 use objc2_foundation::{NSObject, NSString, NSURL};
 use tandem_core::TabId;
@@ -187,8 +187,7 @@ impl State {
     /// Whether Escape, the find bar's key, should leave comment mode: the mode is on
     /// and no find bar is open to close first.
     pub(super) fn escape_leaves_comments(&self) -> bool {
-        self.comments_enabled(Command::CloseComments)
-            && !self.find_enabled(Command::CloseFind)
+        self.comments_enabled(Command::CloseComments) && !self.find_enabled(Command::CloseFind)
     }
 
     /// Comment mode from the tab menu: shows the tab, then turns the mode on.
@@ -198,7 +197,12 @@ impl State {
     }
 
     fn start_comments(&mut self, tab: TabId) {
-        let Some(url) = self.browser.tab(tab).filter(|t| t.agent.is_none()).map(|t| t.url.clone()) else {
+        let Some(url) = self
+            .browser
+            .tab(tab)
+            .filter(|t| t.agent.is_none())
+            .map(|t| t.url.clone())
+        else {
             return;
         };
         if !page_comments::can_comment(&url) {
@@ -232,7 +236,11 @@ impl State {
         let Some(tab) = self.comments.mode.tab() else {
             return;
         };
-        let url = self.browser.tab(tab).map(|t| t.url.clone()).unwrap_or_default();
+        let url = self
+            .browser
+            .tab(tab)
+            .map(|t| t.url.clone())
+            .unwrap_or_default();
         let list = self.content.comments_for(&url);
         self.comments.mode.set_comments(&url, list);
         self.comments.url = url;
@@ -278,10 +286,14 @@ impl State {
     }
 
     fn comment_save(&mut self) {
-        let Some(tab) = self.comments.mode.tab() else { return };
+        let Some(tab) = self.comments.mode.tab() else {
+            return;
+        };
         let words = self.comments.card.field.stringValue().to_string();
         if words.trim().is_empty() {
-            self.comments.card.say("Write what should change, or press Escape.");
+            self.comments
+                .card
+                .say("Write what should change, or press Escape.");
             return;
         }
         match self.content.save_comment(tab, &words) {
@@ -299,7 +311,9 @@ impl State {
     }
 
     fn comment_cancel(&mut self) {
-        let Some(tab) = self.comments.mode.tab() else { return };
+        let Some(tab) = self.comments.mode.tab() else {
+            return;
+        };
         if self.comments.mode.close_draft().is_some() {
             self.comments.card.hide();
             self.ui.window.makeFirstResponder(None);
@@ -310,7 +324,9 @@ impl State {
 
     /// A row's button.
     fn comment_row(&mut self, tag: isize) {
-        let Some(tab) = self.comments.mode.tab() else { return };
+        let Some(tab) = self.comments.mode.tab() else {
+            return;
+        };
         let Some((id, action)) = usize::try_from(tag)
             .ok()
             .and_then(|i| self.comments.list.actions.get(i).cloned())
@@ -376,7 +392,9 @@ impl State {
                 let frame = place::comment_box(content, at, Some(frame));
                 if std::mem::take(&mut self.comments.open_box) {
                     self.comments.card.show(frame, &draft.label);
-                    self.ui.window.makeFirstResponder(Some(&self.comments.card.field));
+                    self.ui
+                        .window
+                        .makeFirstResponder(Some(&self.comments.card.field));
                 } else {
                     self.comments.card.host.setFrame(ns_rect(frame));
                 }

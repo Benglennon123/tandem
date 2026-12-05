@@ -144,7 +144,10 @@ fn main() -> anyhow::Result<()> {
     let browsers = content.browsers();
     if matches!(demo.as_deref(), Some("comments" | "comments-list")) {
         tandem_ui_mac::model::page_comments::set_enabled(true);
-        let url = browser.active_tab().map(|t| t.url.clone()).unwrap_or_default();
+        let url = browser
+            .active_tab()
+            .map(|t| t.url.clone())
+            .unwrap_or_default();
         *content.comments().borrow_mut() = comments_demo::comments(&url);
     }
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));

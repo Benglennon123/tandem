@@ -34,7 +34,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | --- | --- | --- | --- | --- |
 | `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
-| `TANDEM_COMMENTS` | Page comments: comment mode, the comment list and the agent's comment tools. | Off | `crates/tandem-comments/src/lib.rs` | [0058](adr/) |
+| `TANDEM_COMMENTS` | Page comments: comment mode, the comment list and the agent's comment tools. | Off | `crates/tandem-comments/src/lib.rs` | [0058](adr/0058-page-comments-for-coding-agents.md) |
 | `TANDEM_EXTENSIONS` | Chrome extensions from the Web Store, the helper extension and "Add extension to tandem". | Off | `crates/tandem-extensions/src/lib.rs` | [0047](adr/0047-extensions-run-in-alloy-tabs.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_LOAD_AHEAD` | Warms and loads the command bar's top match. `lookup` and `warm` stop early, for measuring. | Off | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |

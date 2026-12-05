@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use tandem_core::trail::{Frame, MarkShape};
 use tandem_core::wait::{WAIT_POLL, WaitFor};
 use tandem_core::{
-    Action, ActionResult, DialogAnswer, Evaluate, NodeRef, Screenshot, ScreenshotOptions,
-    Snapshot, SnapshotMode, SnapshotOptions,
+    Action, ActionResult, DialogAnswer, Evaluate, NodeRef, Screenshot, ScreenshotOptions, Snapshot,
+    SnapshotMode, SnapshotOptions,
 };
 use tandem_engine::{EngineError, Page, PageOwner};
 use tokio::sync::broadcast;
@@ -469,7 +469,10 @@ impl Page for AgentPage {
         self.preview(tailor).await
     }
 
-    async fn describe(&mut self, node: &NodeRef) -> Result<tandem_core::ElementTarget, EngineError> {
+    async fn describe(
+        &mut self,
+        node: &NodeRef,
+    ) -> Result<tandem_core::ElementTarget, EngineError> {
         self.blocked().await?;
         self.describe_for_comment(node).await
     }

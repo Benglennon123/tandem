@@ -167,12 +167,6 @@ impl PageComments {
         self.selected = id;
     }
 
-    /// The comment whose element is outlined.
-    #[must_use]
-    pub fn selected(&self) -> Option<&str> {
-        self.selected.as_deref()
-    }
-
     /// One of the site's comments.
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&Comment> {
