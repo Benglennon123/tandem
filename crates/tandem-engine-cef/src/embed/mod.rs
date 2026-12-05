@@ -266,6 +266,8 @@ impl EmbeddedBrowser {
         crate::tailors::add_extra_info(&mut extra);
         // The human's pages are timed for responsiveness. See `page_timing`.
         crate::page_timing::add_extra_info(&mut extra);
+        // Every frame gets the media watcher as its script context is made. See `media`.
+        crate::media::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.
         let settings = BrowserSettings {
             background_color: background,

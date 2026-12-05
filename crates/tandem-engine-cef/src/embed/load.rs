@@ -54,7 +54,6 @@ wrap_load_handler! {
             _http_status_code: i32,
         ) {
             if let Some(frame) = frame.as_deref() {
-                watch_media(frame);
                 process_sites::ask(frame);
             }
             let Some(frame) = frame.filter(|f| f.is_main() != 0) else {
