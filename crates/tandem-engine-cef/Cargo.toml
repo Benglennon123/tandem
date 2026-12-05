@@ -42,6 +42,7 @@ objc2-foundation = { workspace = true, optional = true, features = [
 ] }
 
 [dev-dependencies]
+tempfile.workspace = true
 tokio.workspace = true
 
 [lints]

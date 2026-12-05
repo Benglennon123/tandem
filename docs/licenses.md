@@ -111,18 +111,17 @@ What changes with the codec build (`docs/cef-codecs.md`):
 
 ### Widevine
 
-Open. To work through before going live, in [releasing](releasing.md).
+Decided 2026-12-05: Widevine is off for now. tandem neither downloads nor runs the CDM.
 
 tandem does not ship the Widevine CDM. Chromium's component updater downloads it from Google at run time, so tandem does not distribute it, and there is nothing to put in the bundle or NOTICE. But using it is the question. The `LICENSE` file that comes with the downloaded CDM says: "You may not use, modify, sell, or otherwise distribute the Software without a separate license agreement with Google. The Software is not open source software." It points to [widevine.com](https://www.widevine.com/) for a license.
 
 So a public tandem that fetches and runs the CDM, with no agreement, is using it against those terms. Brave, Vivaldi, Opera and Microsoft Edge hold Widevine agreements. The same agreement also brings the VMP certificate that Spotify and Netflix need ([media](media.md)).
 
-Today tandem does what Zen does. Zen is a Firefox fork with no VMP signature of its own, and fetches the CDM through Firefox's setup. Its DRM half works, with the same Spotify failures as tandem. So today:
+Until 2026-12-05 tandem did what Zen does: it kept Chromium's download on with no agreement. DRM played where a license server accepted an unverified browser, and failed where it did not. Without VMP that gained little. Netflix refused all playback, and Spotify refused many tracks.
 
-- Builds keep Chromium's CDM download on.
-- DRM plays where the license server accepts an unverified browser, and fails where it does not.
+So tandem keeps the CDM out instead. `crates/tandem-engine-cef/src/widevine.rs` puts a link to nowhere where Chromium would keep it, so Chromium never registers the component. A copy an earlier build downloaded is removed at launch. The rest of the component updater stays on, so certificate revocation and Certificate Transparency lists stay fresh. Sites that need Widevine say their own "not supported" message. `TANDEM_WIDEVINE=1` lets the download back in, for `just media-test --suite drm`.
 
-This is where things stand, not a decision to accept the risk. Still to work through before going live: whether to keep this, apply to Google for a Widevine agreement, which also brings VMP, or make the download opt in, so the CDM is fetched only when the human agrees the first time a site asks. If Google ever raises it, turn the download off in release builds.
+We will look at bringing Widevine back if enough people use tandem and ask for it. That means applying to Google for an agreement, which also brings VMP, so Spotify and Netflix would play. Then delete `widevine.rs` and sign the CDM in the release script. See [media](media.md).
 
 ### EasyList and EasyPrivacy
 

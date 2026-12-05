@@ -26,7 +26,7 @@ Send this with the disk image, so a trialist is not surprised:
 - macOS blocks the first open, since the build is not notarized. Choose "Open Anyway" in System Settings, Privacy and Security.
 - macOS may ask again for the camera, microphone, location and keychain after each new build.
 - Passkeys work from your phone: choose to use a phone, then scan the QR code. Signing in with Touch ID comes in an update, once Apple approves it.
-- Spotify, Netflix and other Widevine sites do not play. Licenses need a Google agreement, not code.
+- Spotify, Netflix and other sites with protected music and video do not play. tandem leaves out Google's Widevine for now.
 - Chromium's own text, such as its error pages, is in English only.
 - Usage and crash reports are on by default. Settings, Privacy turns them off, and "Show what was sent" shows every event.
 - New builds come by hand. Reinstall the public release once it is out, to get updates.

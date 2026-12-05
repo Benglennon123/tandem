@@ -56,7 +56,7 @@ The fix is our own CEF build with `proprietary_codecs=true ffmpeg_branding=Chrom
 
 ## DRM: Spotify and Netflix
 
-Widevine works, and so do the codecs, in a build on our codec CEF. What is left is signing, which code cannot fix.
+Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays. See Widevine in [licenses](licenses.md). We will look at bringing it back if enough people use tandem and ask for it. `TANDEM_WIDEVINE=1` lets it back in for testing. The rest of this section is what we found while it was on, kept for when it comes back.
 
 ### What works
 
@@ -82,6 +82,8 @@ Either way the release must be Developer ID signed and notarized, and a debug bu
 `just media-test --suite drm` prints whether the bundle has a VMP signature.
 
 ### What you see
+
+With Widevine off, sites show their own "not supported" message and this card does not appear. It is kept for when Widevine comes back.
 
 When a site refuses tandem a license, a card appears near the top of the page: "open.spotify.com won't play here yet". It is the permission prompt's card. It does not block the page or take the keyboard. "More information" swaps it for a short explanation, and "Dismiss" closes it.
 
@@ -120,7 +122,7 @@ Chromium itself does not pause audible media in a hidden tab or an occluded wind
 `just media-test` checks which formats the visible tabs play. It launches the app bundle in the background on a temp profile, muted, with Chromium's DevTools port on localhost, then plays each case and prints pass, fail or known gap. Build the bundle first with `just bundle-shell`. A window shows while it runs.
 
 - `--suite local` (the default) plays small checked-in files from a local server: VP9, AV1, MP3, FLAC, H.264, AAC, and H.264 through Media Source. It needs no network, so it can run in CI.
-- `--suite drm` checks Widevine and plays Google's Widevine-encrypted Shaka demo stream. It needs the network. The first run waits about a minute for the CDM to download, then keeps it in `~/Library/Caches/tandem-media-test`.
+- `--suite drm` turns Widevine on with `TANDEM_WIDEVINE=1`, then checks it and plays Google's Widevine-encrypted Shaka demo stream. It needs the network. The first run waits about a minute for the CDM to download, then keeps it in `~/Library/Caches/tandem-media-test`.
 - `--suite sites` opens real sites, logged out, and passes a site when its video decodes with no error. Sites change, so a failure here can be the site. Each one gets a second try.
 - `--suite all` runs all three.
 

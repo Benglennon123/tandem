@@ -99,6 +99,9 @@ pub fn run_browser(
 ) -> Result<(), CefError> {
     let _framework = startup::timed("cef load framework", || load_framework(false))?;
     crate::profile::set_root(root_cache_path);
+    if let Err(error) = crate::widevine::apply(root_cache_path) {
+        tracing::warn!(%error, "could not keep the widevine cdm out");
+    }
 
     #[cfg(target_os = "macos")]
     startup::timed("cef app init", crate::mac::init_application);
