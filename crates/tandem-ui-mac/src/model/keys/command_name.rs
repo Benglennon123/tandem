@@ -27,7 +27,6 @@ impl Command {
             Self::PreviousSpace => "previous_space",
             Self::NewSpace => "new_space",
             Self::RenameSpace => "rename_space",
-            Self::SpaceProfile => "space_profile",
             Self::ToggleCompact => "toggle_compact",
             Self::Back => "back",
             Self::Forward => "forward",

@@ -182,24 +182,8 @@ pub(crate) fn act(b: &mut Browser, sidebar: &mut Sidebar, rng: &mut Rng, urls: &
             }
         }
         17 => {
-            if rng.chance(50) || b.profiles().list().is_empty() {
-                let name = ["Work", "Side", "Café"][rng.below(3)];
-                let profile = b.add_profile(name);
-                if rng.chance(70) {
-                    let space = b.new_space(name);
-                    let _ = b.set_space_profile(space, profile);
-                }
-            } else {
-                let space = b.active_space().id();
-                let profiles: Vec<_> = b
-                    .profiles()
-                    .list()
-                    .iter()
-                    .map(|p| Some(p.session()))
-                    .collect();
-                let profile = rng.pick(&profiles).flatten();
-                let _ = b.set_space_profile(space, if rng.chance(25) { None } else { profile });
-            }
+            // A new space is its own profile.
+            b.new_space(["Work", "Side", "Café"][rng.below(3)]);
         }
         18 => {
             if rng.chance(50) {

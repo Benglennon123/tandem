@@ -46,6 +46,7 @@ impl Browser {
         }
         let order: Vec<TabId> = self
             .essentials
+            .of(space.profile)
             .iter()
             .copied()
             .chain(space.ordered())

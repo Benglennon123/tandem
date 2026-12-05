@@ -36,8 +36,8 @@ impl Browser {
     /// Expands the section so the tab stays in view. Agent tabs live only in the
     /// agent group and human tabs never do; other moves are ignored.
     ///
-    /// Moving to Essentials adds the tab to the window's grid, if it has room. An
-    /// Essential moved to a section joins the active space. A tab moved to a spot
+    /// Moving to Essentials adds the tab to its profile's grid, if it has room. An
+    /// Essential moved to a section joins the space that shows it. A tab moved to a spot
     /// in the Pinned section lands loose, in no folder, see [`Browser::move_to_folder`].
     pub fn move_to(
         &mut self,
@@ -59,9 +59,9 @@ impl Browser {
         let space_index = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
-        if let Some(slot) = self.essentials.iter().position(|t| *t == tab) {
+        if self.essentials.contains(tab) {
             self.release(tab, Some(space_index));
-            self.essentials.remove(slot);
+            self.essentials.remove(tab);
         } else {
             let split = self.spaces[space_index].split_of(tab);
             self.spaces[space_index].remove(tab);
@@ -89,11 +89,11 @@ impl Browser {
     /// Moves a tab to the end of the same section in another space. The tab keeps
     /// its section, so a pinned tab stays pinned and an agent tab stays with the
     /// agents. This space shows its next tab, as on close. Moving to its own space
-    /// does nothing, and neither does moving an Essential, which every space shows.
+    /// does nothing, and neither does moving an Essential, which every space of its profile shows.
     /// A tab leaves its folder.
     pub fn move_to_space(&mut self, tab: TabId, to: SpaceId) -> Result<(), UiMacError> {
         let target = self.space_index(to)?;
-        if self.essentials.contains(&tab) {
+        if self.essentials.contains(tab) {
             return Ok(());
         }
         let from = self
@@ -150,27 +150,36 @@ impl Browser {
         true
     }
 
-    /// Adds a space at the end and shows it. A blank name becomes "Space N".
+    /// Adds a space at the end, with a fresh profile of its own, and shows it.
+    /// A blank name becomes "Space N".
     pub fn new_space(&mut self, name: &str) -> SpaceId {
         let name = match name.trim() {
             "" => format!("Space {}", self.spaces.len() + 1),
             n => n.to_owned(),
         };
+        let profile = self.profiles.add_fresh(&name);
         let id = self.add_space(name);
         self.active_space = self.spaces.len() - 1;
+        self.spaces[self.active_space].profile = Some(profile);
+        tracing::info!(%profile, "space made with its own profile");
         id
     }
 
-    /// Renames a space. A blank or unchanged name changes nothing and returns false.
+    /// Renames a space, and its profile with it. A blank or unchanged name
+    /// changes nothing and returns false.
     pub fn rename_space(&mut self, id: SpaceId, name: &str) -> bool {
         let name = name.trim();
-        match self.spaces.iter_mut().find(|s| s.id == id) {
+        let profile = match self.spaces.iter_mut().find(|s| s.id == id) {
             Some(space) if !name.is_empty() && space.name != name => {
                 space.name = name.to_owned();
-                true
+                space.profile
             }
-            _ => false,
+            _ => return false,
+        };
+        if let Some(profile) = profile {
+            self.profiles.rename(profile, name);
         }
+        true
     }
 
     /// Switches to the next or previous space without wrapping.
@@ -264,5 +273,33 @@ mod tests {
         assert!(!b.rename_space(work, "Side"), "same name changes nothing");
         assert!(!b.rename_space(work, " "));
         assert_eq!(b.space(work).unwrap().name(), "Side");
+    }
+
+    #[test]
+    fn every_new_space_is_its_own_profile() {
+        let mut b = Browser::default();
+        assert_eq!(
+            b.active_space().profile(),
+            None,
+            "the first space is Default"
+        );
+        let work = b.new_space("Work");
+        let play = b.new_space("Work");
+        let (w, p) = (
+            b.space(work).unwrap().profile(),
+            b.space(play).unwrap().profile(),
+        );
+        assert!(w.is_some() && p.is_some());
+        assert_ne!(w, p, "a space never shares a profile");
+        assert_eq!(b.profiles().get(w.unwrap()).unwrap().name(), "Work");
+        assert!(b.rename_space(play, "Play"));
+        assert_eq!(b.profiles().get(p.unwrap()).unwrap().name(), "Play");
+        let mail = b.open_tab("https://mail.test/", "");
+        b.add_essential(mail, 0).unwrap();
+        b.switch_space(1);
+        assert!(
+            b.essentials().is_empty(),
+            "each space has its own Essentials"
+        );
     }
 }

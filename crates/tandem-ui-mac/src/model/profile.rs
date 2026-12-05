@@ -5,12 +5,15 @@
 //! such as Work or Personal, each have their own [`SessionId`]: their own cookie
 //! jar and their own Chromium request context, kept on disk under that ID.
 //!
-//! A space names its profile by session, or by nothing for Default. Essentials
-//! belong to the window, so they always use Default.
+//! A space and its profile are one thing to the human: every new space gets a
+//! fresh profile named after it, and renaming the space renames the profile.
+//! The first space of a new browser uses Default. A space names its profile by
+//! session, or by nothing for Default. Each profile has its own Essentials,
+//! which load in that profile.
 
 use tandem_core::SessionId;
 
-/// Name the human sees for the browser's own profile.
+/// Name of the browser's own profile, which no named profile may take.
 pub const DEFAULT_PROFILE: &str = "Default";
 
 /// One named profile.
@@ -35,7 +38,7 @@ impl Profile {
 }
 
 /// The window's named profiles, in the order they were made. Default is not
-/// in the list: it always exists and always comes first in menus.
+/// in the list: it always exists, and the first space uses it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Profiles {
     list: Vec<Profile>,
@@ -60,41 +63,47 @@ impl Profiles {
         profile.is_none_or(|s| self.get(s).is_some())
     }
 
-    /// Display name of a space's profile. Unknown sessions read as Default.
-    #[must_use]
-    pub fn name_of(&self, profile: Option<SessionId>) -> &str {
-        profile
-            .and_then(|s| self.get(s))
-            .map_or(DEFAULT_PROFILE, Profile::name)
+    /// Makes a new profile for a new space, always a fresh one. Its name is
+    /// `name`, or `name 2`, `name 3` and on when that is taken or means Default.
+    pub fn add_fresh(&mut self, name: &str) -> SessionId {
+        let name = self.free_name(name, None);
+        self.insert(SessionId::new(), name)
     }
 
-    /// Every profile a space can use, Default first, as (profile, name).
-    #[must_use]
-    pub fn choices(&self) -> Vec<(Option<SessionId>, &str)> {
-        std::iter::once((None, DEFAULT_PROFILE))
-            .chain(self.list.iter().map(|p| (Some(p.session), p.name())))
-            .collect()
+    /// Renames a profile, as renaming its space does. A taken name gets a
+    /// number, as in [`Profiles::add_fresh`]. Returns false for an unknown one.
+    pub fn rename(&mut self, session: SessionId, name: &str) -> bool {
+        let name = self.free_name(name, Some(session));
+        match self.list.iter_mut().find(|p| p.session == session) {
+            Some(profile) => {
+                profile.name = name;
+                true
+            }
+            None => false,
+        }
     }
 
-    /// Makes a named profile and returns its session. A blank name becomes
-    /// "Profile N". A name already taken, ignoring case, returns that profile
-    /// instead of making a second one. "Default" names the Default profile.
-    pub fn add(&mut self, name: &str) -> Option<SessionId> {
-        let name = match name.trim() {
-            "" => format!("Profile {}", self.list.len() + 1),
-            n => n.to_owned(),
+    /// `name` trimmed, or with the first free number after it when another
+    /// profile than `own` has it, or it means Default.
+    fn free_name(&self, name: &str, own: Option<SessionId>) -> String {
+        let base = match name.trim() {
+            "" => "Profile",
+            n => n,
         };
-        if name.eq_ignore_ascii_case(DEFAULT_PROFILE) {
-            return None;
+        let taken = |n: &str| {
+            n.eq_ignore_ascii_case(DEFAULT_PROFILE)
+                || self
+                    .list
+                    .iter()
+                    .any(|p| Some(p.session) != own && p.name.eq_ignore_ascii_case(n))
+        };
+        if !taken(base) {
+            return base.to_owned();
         }
-        if let Some(existing) = self
-            .list
-            .iter()
-            .find(|p| p.name.eq_ignore_ascii_case(&name))
-        {
-            return Some(existing.session);
-        }
-        Some(self.insert(SessionId::new(), name))
+        (2..)
+            .map(|i| format!("{base} {i}"))
+            .find(|n| !taken(n))
+            .unwrap_or_else(|| base.to_owned())
     }
 
     /// Adds a profile with a known session, as a saved session restores it.
@@ -115,30 +124,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_comes_first_and_is_not_listed() {
+    fn fresh_profiles_never_share_a_name_or_a_session() {
         let mut profiles = Profiles::default();
-        let work = profiles.add("Work").unwrap();
-        let choices = profiles.choices();
-        assert_eq!(choices[0], (None, DEFAULT_PROFILE));
-        assert_eq!(choices[1], (Some(work), "Work"));
-        assert_eq!(profiles.list().len(), 1);
+        let work = profiles.add_fresh(" Work ");
+        let again = profiles.add_fresh("work");
+        assert_ne!(work, again);
+        assert_eq!(profiles.get(work).unwrap().name(), "Work");
+        assert_eq!(profiles.get(again).unwrap().name(), "work 2");
+        let default = profiles.add_fresh("Default");
+        assert_eq!(profiles.get(default).unwrap().name(), "Default 2");
+        assert!(profiles.rename(again, "Side"));
+        assert_eq!(profiles.get(again).unwrap().name(), "Side");
+        assert!(profiles.rename(again, "Side"), "its own name is free");
+        assert_eq!(profiles.get(again).unwrap().name(), "Side");
+        assert!(!profiles.rename(SessionId::new(), "Gone"));
     }
 
     #[test]
-    fn names_are_trimmed_unique_and_never_default() {
-        let mut profiles = Profiles::default();
-        let work = profiles.add("  Work ").unwrap();
-        assert_eq!(profiles.add("work"), Some(work));
-        assert_eq!(profiles.add("default"), None);
-        let blank = profiles.add("   ").unwrap();
-        assert_eq!(profiles.name_of(Some(blank)), "Profile 2");
-        assert_eq!(profiles.list().len(), 2);
-    }
-
-    #[test]
-    fn unknown_sessions_read_as_default() {
+    fn only_default_and_listed_profiles_are_known() {
         let profiles = Profiles::default();
-        assert_eq!(profiles.name_of(Some(SessionId::new())), DEFAULT_PROFILE);
         assert!(profiles.contains(None));
         assert!(!profiles.contains(Some(SessionId::new())));
     }
@@ -149,6 +153,6 @@ mod tests {
         let session = SessionId::new();
         assert_eq!(profiles.insert(session, "Work"), session);
         profiles.insert(session, "Renamed");
-        assert_eq!(profiles.name_of(Some(session)), "Work");
+        assert_eq!(profiles.get(session).unwrap().name(), "Work");
     }
 }

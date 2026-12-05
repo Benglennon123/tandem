@@ -95,10 +95,9 @@ pub fn to_keep(browser: &Browser) -> Vec<(&str, &Arc<[u8]>)> {
 fn kept_tabs(browser: &Browser) -> impl Iterator<Item = &Tab> {
     let pinned = browser.spaces().iter().flat_map(|s| s.pinned());
     browser
-        .essentials()
-        .iter()
-        .chain(pinned)
-        .filter_map(|id| browser.tab(*id))
+        .all_essentials()
+        .chain(pinned.copied())
+        .filter_map(|id| browser.tab(id))
         .filter(|t| origin_key(&t.url).is_some())
 }
 

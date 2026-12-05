@@ -20,7 +20,7 @@ pub struct SpaceId(pub(super) u64);
 /// The groups a space sorts its tabs into, top to bottom in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
-    /// The window's grid of tiles above every space. Same in every space.
+    /// The grid of tiles above every space. Same in every space of one profile.
     Essentials,
     /// Tabs kept within reach: mail, calendar, docs.
     Pinned,

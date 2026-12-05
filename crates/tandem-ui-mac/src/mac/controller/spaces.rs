@@ -1,7 +1,7 @@
 //! Making and naming spaces, for the controller: the name sheet.
 //!
 //! The model is `Browser::new_space` and `Browser::rename_space`. A new space
-//! also picks its profile here, see `profiles`. The sheet
+//! gets a profile of its own, named after it. The sheet
 //! hangs off the window, like the folder rename sheet, so pages keep running.
 
 use block2::RcBlock;
@@ -18,15 +18,13 @@ impl ChromeController {
     pub(super) fn prompt_space_name(&self, command: Command) {
         let renaming = command == Command::RenameSpace;
         let mtm = self.mtm();
-        let Some((window, space, current, count, menu)) = self.with_state(|s| {
+        let Some((window, space, current, count)) = self.with_state(|s| {
             let active = s.browser.active_space();
             (
                 s.window(),
                 active.id(),
                 active.name().to_owned(),
                 s.browser.spaces().len(),
-                // A new space picks its profile under its name. Default unless changed.
-                (!renaming).then(|| profiles::profile_menu(mtm, &s.browser, None)),
             )
         }) else {
             return;
@@ -43,25 +41,7 @@ impl ChromeController {
             NSPoint::new(0.0, 0.0),
             NSSize::new(FIELD_WIDTH, field.fittingSize().height),
         ));
-        match &menu {
-            Some(menu) => {
-                let field_height = field.frame().size.height;
-                let menu_height = menu.frame().size.height;
-                let gap = crate::tokens::space::S8;
-                let stack = NSView::initWithFrame(
-                    NSView::alloc(mtm),
-                    NSRect::new(
-                        NSPoint::new(0.0, 0.0),
-                        NSSize::new(FIELD_WIDTH, field_height + gap + menu_height),
-                    ),
-                );
-                field.setFrameOrigin(NSPoint::new(0.0, menu_height + gap));
-                stack.addSubview(&field);
-                stack.addSubview(menu);
-                alert.setAccessoryView(Some(&stack));
-            }
-            None => alert.setAccessoryView(Some(&field)),
-        }
+        alert.setAccessoryView(Some(&field));
         alert.addButtonWithTitle(&NSString::from_str(button));
         alert.addButtonWithTitle(&NSString::from_str("Cancel"));
         alert.layout();
@@ -74,7 +54,6 @@ impl ChromeController {
                 return;
             }
             let name = typed.stringValue().to_string();
-            let profile = menu.as_deref().map(profiles::picked);
             let Some(controller) = weak.load() else {
                 return;
             };
@@ -86,9 +65,6 @@ impl ChromeController {
                     s.render(0.0);
                 } else {
                     let id = s.browser.new_space(&name);
-                    if let Some(index) = profile {
-                        let _ = s.browser.pick_profile(id, index);
-                    }
                     tracing::info!(?id, "space created");
                     s.render(SPACE_DURATION);
                 }

@@ -241,7 +241,7 @@ impl CoverHost {
         self.with_state(|s| s.close_cover(view));
     }
 
-    /// The URLs of the window's Essentials, so the welcome does not suggest them.
+    /// The URLs of the Essentials shown now, so the welcome does not suggest them.
     pub(crate) fn essential_urls(&self) -> Vec<String> {
         self.with_state(|s| {
             let browser = s.browser();
@@ -254,7 +254,7 @@ impl CoverHost {
         .unwrap_or_default()
     }
 
-    /// Adds pages, as URL and title, to the window's Essentials. Returns how many.
+    /// Adds pages, as URL and title, to the Essentials shown now. Returns how many.
     pub(crate) fn add_essential_pages(&self, pages: &[(String, String)]) -> usize {
         self.with_state(|s| s.add_essential_pages(pages))
             .unwrap_or(0)

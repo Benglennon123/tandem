@@ -32,7 +32,7 @@ pub enum TabAction {
     Close,
     /// Unpin and close a pinned tab, so it leaves the sidebar.
     Remove,
-    /// Add the tab to the window's Essentials.
+    /// Add the tab to its profile's Essentials.
     AddEssential,
     /// Take the tab out of the Essentials, to the top of the space's tabs.
     RemoveEssential,
@@ -79,16 +79,10 @@ pub enum TabAction {
     PanelUnload,
     /// Panel menu: remove the panel.
     PanelRemove,
-    /// Space menu: load the space in the profile at this index of
-    /// [`crate::model::Profiles::choices`]. One past the end makes a new one.
-    UseProfile(usize),
 }
 
 /// Lowest tag of a "Move to space" entry. The space index is added to it.
 const SPACE_TAG: isize = 100;
-
-/// Lowest tag of a profile entry in the space menu. The profile index is added to it.
-const PROFILE_TAG: isize = 1_000_000;
 
 impl TabAction {
     /// The action's name for usage telemetry, such as `add_essential`. Never the
@@ -122,7 +116,6 @@ impl TabAction {
             Self::UnpinFolder => "unpin_folder",
             Self::RenameSpace => "rename_space",
             Self::NewSpace => "new_space",
-            Self::UseProfile(_) => "use_profile",
             Self::AddPanel => "add_panel",
             Self::PanelReload => "panel_reload",
             Self::PanelMobile => "panel_mobile",
@@ -171,9 +164,6 @@ impl TabAction {
             Self::PanelRemove => 47,
             Self::RenameSpace => 30,
             Self::NewSpace => 31,
-            Self::UseProfile(i) => {
-                PROFILE_TAG + isize::try_from(i).unwrap_or(isize::MAX - PROFILE_TAG)
-            }
             Self::MoveToSpace(i) => {
                 SPACE_TAG + isize::try_from(i).unwrap_or(isize::MAX - SPACE_TAG)
             }
@@ -217,7 +207,6 @@ impl TabAction {
             47 => Self::PanelRemove,
             30 => Self::RenameSpace,
             31 => Self::NewSpace,
-            t if t >= PROFILE_TAG => Self::UseProfile(usize::try_from(t - PROFILE_TAG).ok()?),
             t if t >= SPACE_TAG => Self::MoveToSpace(usize::try_from(t - SPACE_TAG).ok()?),
             _ => return None,
         })
@@ -475,10 +464,6 @@ mod tests {
         assert_eq!(
             TabAction::MoveToSpace(0).name(),
             TabAction::MoveToSpace(7).name()
-        );
-        assert_eq!(
-            TabAction::UseProfile(1).name(),
-            TabAction::UseProfile(2).name()
         );
         assert_eq!(TabAction::from_tag(0), None);
         assert_eq!(TabAction::from_tag(-3), None);

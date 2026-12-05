@@ -12,7 +12,8 @@
 //! saved, with wall-clock times, unless they are kept only until you quit. See
 //! [`closed`].
 //!
-//! Essentials belong to the window, so they sit at the top level. Folders belong
+//! Default's Essentials sit at the top level and each named profile keeps its
+//! own grid in its profile entry. Folders belong
 //! to a space's Pinned section or tab list. See ADR 0013 and ADR 0045.
 
 pub mod closed;
@@ -37,7 +38,9 @@ use super::windows::WindowKind;
 /// - 5: folders in the tab list too. A tab there names its folder by index.
 /// - 6: closed tabs, so the Closed list survives a relaunch.
 /// - 7: every normal window, not only the first, in `windows`.
-pub const VERSION: u32 = 7;
+/// - 8: each named profile's own Essentials, in its profile. The top-level
+///   `essentials` are Default's.
+pub const VERSION: u32 = 8;
 
 /// Oldest version [`SavedSession::migrate`] still reads.
 pub const OLDEST_VERSION: u32 = 1;
@@ -102,8 +105,8 @@ pub struct SavedSpace {
     /// Index of the active tab, counting pinned tabs first, then tabs.
     #[serde(default)]
     pub active: Option<usize>,
-    /// Index of the active tab in the window's Essentials, when the space shows
-    /// one. Wins over `active`. Missing before version 3.
+    /// Index of the active tab in the Essentials of the space's profile, when
+    /// the space shows one. Wins over `active`. Missing before version 3.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_essential: Option<usize>,
     /// Folded sections.
@@ -127,6 +130,9 @@ pub struct SavedProfile {
     pub session: SessionId,
     /// Display name.
     pub name: String,
+    /// The profile's own Essentials in grid order. Missing before version 8.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub essentials: Vec<SavedTab>,
 }
 
 /// Sidebar state worth keeping: compact or expanded, and width. Not the peek.
@@ -156,7 +162,8 @@ pub struct SavedSession {
     pub version: u32,
     /// Spaces in order.
     pub spaces: Vec<SavedSpace>,
-    /// The window's Essentials in grid order. Missing before version 3.
+    /// The Default profile's Essentials in grid order. Before version 8, the
+    /// one grid every space showed. Missing before version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub essentials: Vec<SavedTab>,
     /// Named profiles in order. Missing before version 4.
@@ -198,7 +205,9 @@ impl SavedSession {
     /// every space reads as Default; the step to 4 drops space profiles that
     /// name no saved profile. Version 4 has no folders in the tab list, so its
     /// tabs read as loose. Version 5 has no closed tabs, so its list reads empty.
-    /// Version 6 saves only the first window, so it reads as one.
+    /// Version 6 saves only the first window, so it reads as one. Version 7 has
+    /// one grid of Essentials, which stays Default's, so named profiles' grids
+    /// read empty.
     #[must_use]
     pub fn migrate(mut self) -> Self {
         let from = self.version;
@@ -249,7 +258,6 @@ impl SavedSession {
                 })
                 .collect()
         };
-        let essentials = browser.essentials();
         let spaces = browser
             .spaces()
             .iter()
@@ -265,7 +273,7 @@ impl SavedSession {
                     pinned: saved_tabs(space.pinned(), Some(space)),
                     tabs: saved_tabs(space.tabs(), Some(space)),
                     active: find(&kept),
-                    active_essential: find(essentials),
+                    active_essential: find(browser.essentials_of(space.profile())),
                     collapsed: SavedCollapsed {
                         pinned: space.is_collapsed(Section::Pinned),
                         tabs: space.is_collapsed(Section::Tabs),
@@ -286,7 +294,7 @@ impl SavedSession {
         Self {
             version: VERSION,
             spaces,
-            essentials: saved_tabs(essentials, None),
+            essentials: saved_tabs(browser.essentials_of(None), None),
             profiles: browser
                 .profiles()
                 .list()
@@ -294,6 +302,7 @@ impl SavedSession {
                 .map(|p| SavedProfile {
                     session: p.session(),
                     name: p.name().to_owned(),
+                    essentials: saved_tabs(browser.essentials_of(Some(p.session())), None),
                 })
                 .collect(),
             active_space: browser.active_space_index(),
@@ -347,24 +356,20 @@ impl SavedSession {
         for profile in &self.profiles {
             browser.restore_profile(profile.session, &profile.name);
         }
-        let mut essentials = Vec::with_capacity(self.essentials.len());
-        for tab in &self.essentials {
-            if let Some(id) = browser.add_essential_page(tab.url.clone(), tab.title.clone()) {
-                if let Some(pinned) = &tab.pinned_url {
-                    let _ = browser.set_pinned_url(id, pinned.clone());
-                }
-                essentials.push(id);
-            } else if let Some(first) = browser.spaces().first().map(Space::id) {
-                // A full grid sends the rest to Pinned, so none is lost.
-                let _ = browser.add_tab(
-                    first,
-                    Section::Pinned,
-                    tab.url.clone(),
-                    tab.title.clone(),
-                    false,
-                );
-            }
-        }
+        let grids = std::iter::once((None, &self.essentials)).chain(
+            self.profiles
+                .iter()
+                .map(|p| (Some(p.session), &p.essentials)),
+        );
+        let essentials: Vec<(Option<SessionId>, Vec<TabId>)> = grids
+            .map(|(profile, tabs)| (profile, restore_grid(&mut browser, self, profile, tabs)))
+            .collect();
+        let grid_of = |profile: Option<SessionId>| {
+            essentials
+                .iter()
+                .find(|(p, _)| *p == profile)
+                .map_or(&[][..], |(_, ids)| ids.as_slice())
+        };
 
         for (index, saved) in self.spaces.iter().enumerate() {
             let Some(space_id) = browser.spaces().get(index).map(|s| s.id()) else {
@@ -392,12 +397,12 @@ impl SavedSession {
                     }
                 }
             }
-            let _ = browser.set_space_profile(space_id, saved.profile);
+            browser.restore_space_profile(space_id, saved.profile);
             restore_folders(&mut browser, saved, &ids);
             browser.switch_space(index);
             let active = saved
                 .active_essential
-                .and_then(|i| essentials.get(i))
+                .and_then(|i| grid_of(saved.profile).get(i))
                 .or_else(|| saved.active.and_then(|i| ids.get(i)));
             if let Some(id) = active {
                 let _ = browser.activate(*id);
@@ -444,12 +449,54 @@ impl SavedSession {
     pub fn tab_count(&self) -> usize {
         self.essentials.len()
             + self
+                .profiles
+                .iter()
+                .map(|p| p.essentials.len())
+                .sum::<usize>()
+            + self
                 .spaces
                 .iter()
                 .map(|s| s.pinned.len() + s.tabs.len())
                 .sum::<usize>()
             + self.windows.iter().map(Self::tab_count).sum::<usize>()
     }
+}
+
+/// Opens a profile's saved Essentials and returns their new IDs in grid order.
+/// A full grid sends the rest to Pinned in the first space of that profile, or
+/// the first space, so none is lost.
+fn restore_grid(
+    browser: &mut Browser,
+    saved: &SavedSession,
+    profile: Option<SessionId>,
+    tabs: &[SavedTab],
+) -> Vec<TabId> {
+    let mut ids = Vec::with_capacity(tabs.len());
+    for tab in tabs {
+        if let Some(id) = browser.add_essential_page_to(profile, tab.url.clone(), tab.title.clone())
+        {
+            if let Some(pinned) = &tab.pinned_url {
+                let _ = browser.set_pinned_url(id, pinned.clone());
+            }
+            ids.push(id);
+            continue;
+        }
+        let home = saved
+            .spaces
+            .iter()
+            .position(|s| s.profile == profile)
+            .unwrap_or(0);
+        if let Some(space) = browser.spaces().get(home).map(Space::id) {
+            let _ = browser.add_tab(
+                space,
+                Section::Pinned,
+                tab.url.clone(),
+                tab.title.clone(),
+                false,
+            );
+        }
+    }
+    ids
 }
 
 /// Makes a space's saved folders again from its restored tabs, pinned tabs
@@ -820,10 +867,10 @@ mod tests {
     #[test]
     fn space_profiles_survive_a_round_trip() {
         let mut b = Browser::new("Personal");
-        let work = b.add_profile("Work").unwrap();
-        b.add_profile("Side project").unwrap();
         let space = b.new_space("Work");
-        b.set_space_profile(space, Some(work)).unwrap();
+        b.new_space("Side project");
+        let work = b.space(space).unwrap().profile().unwrap();
+        b.switch_space(1);
         b.open_tab("https://work.test/", "Work");
         let saved = SavedSession::capture(&b, &Sidebar::default());
         let json = serde_json::to_string(&saved).unwrap();
