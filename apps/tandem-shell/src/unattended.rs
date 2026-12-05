@@ -102,6 +102,11 @@ pub(crate) fn minimize_from_env() {
                 let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
                 for window in app.windows().iter() {
                     if window.isVisible() {
+                        // Minimizing a window far off screen hides no page, so
+                        // it first comes on screen behind every other app's
+                        // windows, never in front of the human's.
+                        window.setFrameOrigin(objc2_foundation::NSPoint::new(0.0, 0.0));
+                        window.orderBack(None);
                         window.miniaturize(None);
                     }
                 }

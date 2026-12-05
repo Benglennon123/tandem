@@ -78,6 +78,8 @@ pub(crate) struct Summary {
     pub(crate) front: Vec<Option<String>>,
     /// The scrolling page's frame rate, in each run that reported one.
     pub(crate) fps: Vec<u32>,
+    /// Pages visible at the end, in each run.
+    pub(crate) visible_pages: Vec<usize>,
 }
 
 /// Summaries for every scenario and browser that has runs, in the order given.
@@ -125,6 +127,7 @@ pub(crate) fn summarize(
                 roles,
                 front: of.iter().map(|r| r.front.clone()).collect(),
                 fps: of.iter().filter_map(|r| r.fps).collect(),
+                visible_pages: of.iter().map(|r| r.visible_pages).collect(),
             });
         }
     }
@@ -179,7 +182,13 @@ pub(crate) fn table(summaries: &[Summary]) -> String {
             .iter()
             .map(|f| f.as_deref().unwrap_or("?"))
             .collect();
-        let _ = write!(out, "    front page {}", shown.join(", "));
+        let visible: Vec<String> = s.visible_pages.iter().map(usize::to_string).collect();
+        let _ = write!(
+            out,
+            "    front page {}, pages visible {}",
+            shown.join(", "),
+            visible.join(", ")
+        );
         if !s.fps.is_empty() {
             let fps: Vec<String> = s.fps.iter().map(u32::to_string).collect();
             let _ = write!(out, ", scrolled at {} fps", fps.join(", "));
@@ -233,6 +242,7 @@ mod tests {
             top: Vec::new(),
             front: Some("visible".into()),
             front_states: Vec::new(),
+            visible_pages: 1,
             fps: None,
             hosts: Vec::new(),
         }
@@ -262,6 +272,6 @@ mod tests {
             text.contains("2.73x tandem's energy, every run above every tandem run"),
             "{text}"
         );
-        assert!(text.contains("front page visible, visible"));
+        assert!(text.contains("front page visible, visible, pages visible 1, 1"));
     }
 }

@@ -67,6 +67,10 @@ pub(crate) struct RunResult {
     pub(crate) front: Option<String>,
     /// Every state the front page reported, in order.
     pub(crate) front_states: Vec<String>,
+    /// Pages whose last report was `visible` when the window closed. One in a
+    /// shown window, none in a minimized one. More means a browser painted tabs
+    /// nobody could see.
+    pub(crate) visible_pages: usize,
     /// The median frame rate a scrolling page reported.
     pub(crate) fps: Option<u32>,
     /// Every host that reported, so a blocked frame shows.
@@ -184,6 +188,7 @@ pub(crate) fn run_once(
         top: window.top(TOP),
         front: front_state(&reports, front_host),
         front_states: front_states(&reports, front_host),
+        visible_pages: visible_pages(&reports),
         fps: median_fps(&reports),
         hosts: hosts(&reports, opened),
     })
@@ -327,6 +332,17 @@ fn front_state(reports: &[PageReport], front: Option<&str>) -> Option<String> {
     })
 }
 
+/// How many pages last said they were visible.
+fn visible_pages(reports: &[PageReport]) -> usize {
+    let mut last: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    for r in reports {
+        if let PageReport::Visibility { host, state } = r {
+            last.insert(host, state);
+        }
+    }
+    last.values().filter(|s| **s == "visible").count()
+}
+
 /// Every state the front page reported, in order.
 fn front_states(reports: &[PageReport], front: Option<&str>) -> Vec<String> {
     reports
@@ -410,6 +426,7 @@ mod tests {
             Some("hidden")
         );
         assert_eq!(front_state(&reports, Some("c:1")), None);
+        assert_eq!(visible_pages(&reports), 1);
     }
 
     #[test]

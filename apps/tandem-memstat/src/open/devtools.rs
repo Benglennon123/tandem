@@ -39,7 +39,10 @@ pub(super) fn open(port: u16, url: &str, activate: bool) -> anyhow::Result<()> {
 
 /// Minimizes the window of the browser's first page, as a person sends the
 /// browser to the Dock.
+/// Minimizing a window far off screen hides no page, so it first comes on
+/// screen. Chrome is never activated, so the window stays behind the human's.
 pub(super) fn minimize(port: u16) -> anyhow::Result<()> {
+    set_bounds(port, &serde_json::json!({ "left": 0, "top": 40 }))?;
     set_bounds(port, &serde_json::json!({ "windowState": "minimized" }))
 }
 
