@@ -186,12 +186,12 @@ pub const WEB_PANELS: Flag = flag(
     "crates/tandem-settings/src/panels.rs",
     Some(49),
 );
-/// Loading the command bar's top match ahead.
+/// Turns loading the command bar's top match ahead off, or down, for measuring.
 pub const LOAD_AHEAD: Flag = flag(
     "TANDEM_LOAD_AHEAD",
-    Kind::Product,
-    "Warms and loads the command bar's top match. `lookup` and `warm` stop early, for measuring.",
-    Unset::Off,
+    Kind::Test,
+    "`0` stops the command bar loading its top match ahead. `lookup` and `warm` stop early, for measuring.",
+    Unset::On,
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );

@@ -25,7 +25,7 @@ Every test launcher already uses a temp profile and CEF cache: `launch-test.sh`,
 
 | Kind | What it is | Release build |
 | --- | --- | --- |
-| `Product` | A feature waiting to ship, such as `TANDEM_LOAD_AHEAD` | Honoured |
+| `Product` | A feature waiting to ship, such as `TANDEM_WEB_PANELS` | Honoured |
 | `Test` | Changes behaviour for a run, such as `TANDEM_APPROVALS` and `TANDEM_CHROMIUM_SWITCHES` | Only on an isolated launch |
 | `Hook` | Measures or drives a run, such as `TANDEM_PROBE_DIR` and `TANDEM_TYPE_SCRIPT` | Only on an isolated launch |
 | `Path` | `TANDEM_PROFILE`, `TANDEM_CEF_CACHE`, `TANDEM_SOCKET` | Honoured |

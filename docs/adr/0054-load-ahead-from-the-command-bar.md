@@ -1,6 +1,6 @@
 # 0054. Load ahead from the command bar
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
 
 ## Context
@@ -11,7 +11,7 @@ While the human types, the bar's top match usually says where they are going wel
 
 ## Decision
 
-The command bar works ahead on its top match, behind `TANDEM_LOAD_AHEAD=1` while it is proven. The policy is plain data in `tandem_ui_mac::model::ahead`. The chrome runs it in `mac/controller/ahead.rs`.
+The command bar works ahead on its top match. It was behind `TANDEM_LOAD_AHEAD=1` while it was proven, and since 2026-12-05 it is on by default. `TANDEM_LOAD_AHEAD` stays as a test switch: `0` turns it off for comparisons. The policy is plain data in `tandem_ui_mac::model::ahead`. The chrome runs it in `mac/controller/ahead.rs`.
 
 - **Warm.** Once the top match holds still for 80 ms, its site is warmed in the active space's profile. CEF has no preconnect call. `tandem_engine_cef::preconnect` looks the host up with `resolve_host`, then, for a site the human visited before, sends a `HEAD` for its root with the profile's cookies. That leaves an open, TLS-ready socket in the pool the navigation uses. A request without cookies would open its socket in another pool and help nothing. The request reads no body and follows no redirect. A site warmed in the last minute is not warmed again.
 - **Load ahead.** When the top match is a sure pick, it loads in a hidden, muted page 250 ms after it became the top match. A sure pick means all of these:

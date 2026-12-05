@@ -36,7 +36,6 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_EXTENSIONS` | Chrome extensions from the Web Store, the helper extension and "Add extension to tandem". | Off | `crates/tandem-extensions/src/lib.rs` | [0047](adr/0047-extensions-run-in-alloy-tabs.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
-| `TANDEM_LOAD_AHEAD` | Warms and loads the command bar's top match. `lookup` and `warm` stop early, for measuring. | Off | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 
@@ -44,6 +43,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
+| `TANDEM_LOAD_AHEAD` | `0` stops the command bar loading its top match ahead. `lookup` and `warm` stop early, for measuring. | On | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
 | `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
 | `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure. | The kernel's level | `crates/tandem-memory/src/pressure.rs` |  |
 | `TANDEM_WIDEVINE` | Lets Chromium download and run Google's Widevine CDM, for `just media-test --suite drm`. Off, tandem keeps it out. | Off | `crates/tandem-engine-cef/src/widevine.rs` |  |
