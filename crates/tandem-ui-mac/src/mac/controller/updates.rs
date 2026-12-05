@@ -70,6 +70,7 @@ impl State {
             .tab(tab)
             .is_some_and(|t| t.favicon.as_deref() == Some(png.as_slice()));
         if !same && self.browser.set_favicon(tab, Some(png.into())).is_ok() {
+            self.keep_favicons();
             self.refresh();
         }
     }

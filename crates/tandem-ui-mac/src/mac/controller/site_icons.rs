@@ -4,8 +4,10 @@
 //! `tandem-favicons`. One hub on the main thread serves every window: it starts
 //! the icon service on first use, keeps the icons that arrived, and redraws each
 //! window's rows and tiles when one comes in or the appearance switches between
-//! light and dark. Private windows never ask, so they leave nothing in the
-//! profile.
+//! light and dark. It also keeps the favicon each Essential and pinned tab's
+//! page shows, on disk by origin, so tiles keep their icons after the page
+//! unloads or tandem relaunches. Private windows never ask or keep, so they
+//! leave nothing in the profile.
 //!
 //! What a tile shows is picked in `model::icon_fit`, so every icon reads on its
 //! tile in the current appearance.
@@ -14,14 +16,14 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use objc2_app_kit::NSAppearanceCustomization;
-use tandem_favicons::{IconService, SiteIcon};
+use tandem_favicons::{Arrived, IconService, origin_key};
 
 use super::*;
 use crate::mac::main_queue::on_main;
 use crate::mac::style::is_dark;
 use crate::model::Tab;
-use crate::model::icon_fit::{Fitted, IconFits, candidates, tiles};
-use crate::model::site_icons::{SiteIcons, wanted};
+use crate::model::icon_fit::{Fitted, IconFits, tiles};
+use crate::model::site_icons::{SiteIcons, to_keep, wanted};
 
 /// The icon service, the icons it delivered, how each fits its tile, and the
 /// windows to redraw.
@@ -53,12 +55,14 @@ impl SiteIconLink {
 }
 
 impl State {
-    /// Asks for the site icons of Essentials and pinned tabs that have none.
-    /// Cheap when nothing is new: each origin is asked once per run.
+    /// Asks for the site icons of Essentials and pinned tabs, and keeps the
+    /// favicons their pages showed. Cheap when nothing is new: each origin is
+    /// asked once per run and each favicon kept once.
     pub(super) fn ask_site_icons(&self) {
         if self.kind().is_private() {
             return;
         }
+        self.keep_favicons();
         let mut pages = wanted(&self.browser);
         if self.has_panels() {
             pages.extend(self.panels.model.items().iter().map(|p| p.url.as_str()));
@@ -78,28 +82,48 @@ impl State {
         }
         HUB.with(|hub| {
             let mut hub = hub.borrow_mut();
-            let controller = &self.site_icons.controller;
-            if let Some(this) = controller.load() {
-                let known = hub
-                    .windows
-                    .iter()
-                    .any(|w| w.load().is_some_and(|c| std::ptr::eq(&*c, &*this)));
-                if !known {
-                    hub.windows.push(controller.clone());
-                }
-            }
-            let service = hub.service.get_or_insert_with(|| {
-                let profile = tandem_core::paths::default_profile_dir();
-                IconService::start(
-                    &profile,
-                    tiles(),
-                    Arc::new(|key, icon| on_main(move || arrived(key, icon))),
-                )
-            });
+            self.join_hub(&mut hub);
+            let service = hub.service();
             for page in pages {
                 service.request(page);
             }
         });
+    }
+
+    /// Keeps on disk the favicons of Essentials and pinned tabs that changed
+    /// since they were last kept, so their tiles show them after an unload or a
+    /// relaunch. Never in a private window.
+    pub(super) fn keep_favicons(&self) {
+        if self.kind().is_private() {
+            return;
+        }
+        let icons = to_keep(&self.browser);
+        if icons.is_empty() {
+            return;
+        }
+        HUB.with(|hub| {
+            let mut hub = hub.borrow_mut();
+            for (url, icon) in icons {
+                let Some(key) = origin_key(url) else { continue };
+                if hub.icons.set_seen(key, Arc::clone(icon)) {
+                    hub.service().remember(url, Arc::clone(icon));
+                }
+            }
+        });
+    }
+
+    /// Adds this window to those the hub redraws, once.
+    fn join_hub(&self, hub: &mut Hub) {
+        let controller = &self.site_icons.controller;
+        if let Some(this) = controller.load() {
+            let known = hub
+                .windows
+                .iter()
+                .any(|w| w.load().is_some_and(|c| std::ptr::eq(&*c, &*this)));
+            if !known {
+                hub.windows.push(controller.clone());
+            }
+        }
     }
 
     /// True while the window draws in Ink, the dark appearance.
@@ -125,7 +149,7 @@ impl State {
         let dark = self.dark();
         HUB.with(|hub| {
             let mut hub = hub.borrow_mut();
-            let candidates = candidates(None, hub.icons.for_url(url), dark);
+            let candidates = hub.icons.page_candidates(url, dark);
             hub.fits.fit(&candidates, dark).image
         })
     }
@@ -147,12 +171,30 @@ impl State {
     }
 }
 
+impl Hub {
+    /// The icon service, started on first use.
+    fn service(&mut self) -> &IconService {
+        self.service.get_or_insert_with(|| {
+            let profile = tandem_core::paths::default_profile_dir();
+            IconService::start(
+                &profile,
+                tiles(),
+                Arc::new(|key, icon| on_main(move || arrived(key, icon))),
+            )
+        })
+    }
+}
+
 /// Icons came in from the service. Stores them and redraws every window.
-fn arrived(key: String, icon: SiteIcon) {
+fn arrived(key: String, icon: Arrived) {
     let windows = HUB.with(|hub| {
         let mut hub = hub.borrow_mut();
         hub.windows.retain(|w| w.load().is_some());
-        if hub.icons.set(key, icon) {
+        let changed = match icon {
+            Arrived::Site(icon) => hub.icons.set(key, icon),
+            Arrived::Seen(icon) => hub.icons.set_seen(key, icon),
+        };
+        if changed {
             hub.windows.clone()
         } else {
             Vec::new()

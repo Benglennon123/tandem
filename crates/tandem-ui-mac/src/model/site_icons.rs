@@ -4,8 +4,13 @@
 //! `tandem-favicons` fetches its site's icon in the background and caches it by
 //! origin, with a second icon for dark tiles when the site has one. This holds
 //! the icons that arrived, says which tabs want one, and lists what a tile or
-//! row may show, best first: the page's own favicon, then its site's icons.
-//! `model::icon_fit` picks the one that reads.
+//! row may show, best first: the page's own favicon, then the favicon a page of
+//! its site last showed, then its site's icons. `model::icon_fit` picks the one
+//! that reads.
+//!
+//! The favicon an Essential or pinned tab's page shows is kept on disk by
+//! origin, so its tile keeps it after the page unloads or tandem relaunches,
+//! even for sites that hide their icon behind a sign in.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,6 +25,7 @@ use super::tab::Tab;
 #[derive(Debug, Default, Clone)]
 pub struct SiteIcons {
     icons: HashMap<String, SiteIcon>,
+    seen: HashMap<String, Arc<[u8]>>,
 }
 
 impl SiteIcons {
@@ -32,6 +38,31 @@ impl SiteIcons {
         true
     }
 
+    /// Stores the favicon a page of an origin last showed. Returns true when it
+    /// changed, so the caller keeps it on disk or redraws.
+    pub fn set_seen(&mut self, key: String, icon: Arc<[u8]>) -> bool {
+        if self.seen.get(&key).is_some_and(|old| *old == icon) {
+            return false;
+        }
+        self.seen.insert(key, icon);
+        true
+    }
+
+    /// The favicon a page of `url`'s site last showed, if one is kept.
+    #[must_use]
+    pub fn seen_for(&self, url: &str) -> Option<&Arc<[u8]>> {
+        if self.seen.is_empty() {
+            return None;
+        }
+        self.seen.get(&origin_key(url)?)
+    }
+
+    /// What a row for a page at `url` with no open tab may show, best first.
+    #[must_use]
+    pub fn page_candidates(&self, url: &str, dark: bool) -> Vec<Arc<[u8]>> {
+        candidates(self.seen_for(url), self.for_url(url), dark)
+    }
+
     /// The icons of `url`'s site, if they arrived.
     #[must_use]
     pub fn for_url(&self, url: &str) -> Option<&SiteIcon> {
@@ -42,12 +73,33 @@ impl SiteIcons {
     }
 
     /// What a tile or row for `tab` may show in the dark or light appearance,
-    /// best first: its page's favicon, then its site's icons. Empty leaves the
-    /// letter.
+    /// best first: its page's favicon, else the one its site last showed, then
+    /// its site's icons. Empty leaves the letter.
     #[must_use]
     pub fn candidates(&self, tab: &Tab, dark: bool) -> Vec<Arc<[u8]>> {
-        candidates(tab.favicon.as_ref(), self.for_url(&tab.url), dark)
+        let page = tab.favicon.as_ref().or_else(|| self.seen_for(&tab.url));
+        candidates(page, self.for_url(&tab.url), dark)
     }
+}
+
+/// Favicons worth keeping: those of `browser`'s Essentials and pinned tabs whose
+/// page reported one, as the tab's URL and the icon.
+#[must_use]
+pub fn to_keep(browser: &Browser) -> Vec<(&str, &Arc<[u8]>)> {
+    kept_tabs(browser)
+        .filter_map(|t| Some((t.url.as_str(), t.favicon.as_ref()?)))
+        .collect()
+}
+
+/// Essentials and pinned tabs on a site with an origin.
+fn kept_tabs(browser: &Browser) -> impl Iterator<Item = &Tab> {
+    let pinned = browser.spaces().iter().flat_map(|s| s.pinned());
+    browser
+        .essentials()
+        .iter()
+        .chain(pinned)
+        .filter_map(|id| browser.tab(*id))
+        .filter(|t| origin_key(&t.url).is_some())
 }
 
 /// Pages whose site icons a window wants: its Essentials and pinned tabs, the
@@ -56,15 +108,7 @@ impl SiteIcons {
 /// appearance. Other tabs get theirs from the page as it loads.
 #[must_use]
 pub fn wanted(browser: &Browser) -> Vec<&str> {
-    let pinned = browser.spaces().iter().flat_map(|s| s.pinned());
-    browser
-        .essentials()
-        .iter()
-        .chain(pinned)
-        .filter_map(|id| browser.tab(*id))
-        .filter(|t| origin_key(&t.url).is_some())
-        .map(|t| t.url.as_str())
-        .collect()
+    kept_tabs(browser).map(|t| t.url.as_str()).collect()
 }
 
 #[cfg(test)]
@@ -95,6 +139,44 @@ mod tests {
             site.candidates(&tab, false),
             [icon(b"page"), icon(b"light"), icon(b"dark")]
         );
+    }
+
+    #[test]
+    fn a_kept_favicon_stands_in_for_an_unloaded_page() {
+        let mut site = SiteIcons::default();
+        let mut tab = Tab::new("https://calendar.test/r/week", "Calendar");
+        assert!(site.set_seen("https_calendar.test".into(), icon(b"seen")));
+        assert!(!site.set_seen("https_calendar.test".into(), icon(b"seen")));
+        site.set("https_calendar.test".into(), site_icon(b"site"));
+        assert_eq!(site.candidates(&tab, true), [icon(b"seen"), icon(b"site")]);
+        tab.favicon = Some(icon(b"page"));
+        assert_eq!(site.candidates(&tab, true), [icon(b"page"), icon(b"site")]);
+        assert_eq!(
+            site.page_candidates("https://calendar.test/", false),
+            [icon(b"seen"), icon(b"site")]
+        );
+        assert!(
+            site.page_candidates("https://other.test/", false)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn only_essentials_and_pinned_favicons_are_kept() {
+        let mut b = Browser::new("Personal");
+        let essential = b.add_essential_page("https://essential.test/", "E");
+        let pinned = b.open_tab("https://pinned.test/x", "P");
+        b.set_pinned(pinned, true).ok();
+        let plain = b.open_tab("https://plain-tab.test/", "T");
+        for id in [pinned, plain] {
+            b.set_favicon(id, Some(icon(b"x"))).ok();
+        }
+        let got: Vec<&str> = to_keep(&b).into_iter().map(|(url, _)| url).collect();
+        assert_eq!(got, ["https://pinned.test/x"]);
+        if let Some(e) = essential {
+            b.set_favicon(e, Some(icon(b"e"))).ok();
+        }
+        assert_eq!(to_keep(&b).len(), 2);
     }
 
     #[test]
