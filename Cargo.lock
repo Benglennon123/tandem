@@ -3500,7 +3500,7 @@ dependencies = [
  "litemap",
  "log",
  "memchr",
- "miniz_oxide 0.8.9",
+ "miniz_oxide 0.9.1",
  "num-traits",
  "objc2",
  "objc2-app-kit",
