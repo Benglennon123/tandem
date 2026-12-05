@@ -21,7 +21,7 @@ pub(super) fn check(windows: &BrowserWindows) {
     windows.each(|chrome| pages += chrome.page_counts());
     let browsers = tandem_engine_cef::live::browsers();
     let PageCounts { open, views } = pages;
-    tandem_memory::note_tabs(tandem_memory::Tabs { open, views });
+    tandem_memory::note_tabs(open, views);
     tracing::debug!(
         target: "tandem::perf",
         what = "live",
@@ -47,8 +47,9 @@ pub(super) fn check(windows: &BrowserWindows) {
 }
 
 /// Logs memory around an unload, so the human can see what idle tabs cost.
-pub(super) fn after_unload(unloaded: usize) {
-    if unloaded == 0 {
+/// `unloaded` counts tabs that unloaded idle, then under pressure.
+pub(super) fn after_unload(unloaded: [usize; 2]) {
+    if unloaded == [0, 0] {
         return;
     }
     if let Err(error) = tandem_memory::log_unload(unloaded, tandem_memory::UNLOAD_SETTLE) {

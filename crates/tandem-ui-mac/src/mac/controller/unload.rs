@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use crate::model::{UnloadPolicy, shares};
+use crate::model::{UnloadPolicy, UnloadReason, shares};
 
 use super::*;
 
@@ -29,7 +29,9 @@ impl State {
         let due = self
             .idle
             .due(&self.browser, |id| views.contains(id), Instant::now());
-        self.unload(due, |tab| tracing::info!(%tab, "idle tab unloaded"))
+        self.unload(due, UnloadReason::Idle, |tab| {
+            tracing::info!(%tab, "idle tab unloaded");
+        })
     }
 
     /// Under memory pressure: unloads up to `count` hidden tabs, those whose pages
@@ -51,15 +53,15 @@ impl State {
             Instant::now(),
             count,
         );
-        self.unload(picked, |tab| {
+        self.unload(picked, UnloadReason::Pressure, |tab| {
             let mb = bytes.get(&tab).map_or(0, |b| b >> 20);
             tracing::info!(target: "tandem::perf", what = "memory pressure", %tab, mb, "tab unloaded under memory pressure");
         })
     }
 
-    /// Unloads `tabs`, except the one mounted, a split's other half and a tab in
-    /// picture in picture. Calls `log` for each. Returns how many unloaded.
-    fn unload(&mut self, tabs: Vec<TabId>, log: impl Fn(TabId)) -> usize {
+    /// Unloads `tabs` for `reason`, except the one mounted, a split's other half and
+    /// a tab in picture in picture. Calls `log` for each. Returns how many unloaded.
+    fn unload(&mut self, tabs: Vec<TabId>, reason: UnloadReason, log: impl Fn(TabId)) -> usize {
         let mounted = self.ui.mounted.as_ref().map(|m| m.0);
         let mut unloaded = 0;
         for tab in tabs {
@@ -68,7 +70,7 @@ impl State {
             }
             self.tab_views.release(tab);
             self.idle.forget(tab);
-            self.content.tab_unloaded(tab);
+            self.content.tab_unloaded(tab, reason);
             unloaded += 1;
             log(tab);
         }

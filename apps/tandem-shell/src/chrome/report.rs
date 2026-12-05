@@ -134,6 +134,9 @@ fn counts(windows: &BrowserWindows, reason: SampleReason) -> Option<Resources> {
     if let Some(loads) = TIMES.with(|t| t.borrow_mut().take()) {
         tandem_telemetry::record(loads);
     }
+    if let Some(reloads) = super::reloads::event() {
+        tandem_telemetry::record(reloads);
+    }
     let mut pages = PageCounts::default();
     let mut window_count = 0;
     windows.each(|chrome| {

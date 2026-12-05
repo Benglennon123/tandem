@@ -147,6 +147,56 @@ pub struct Responsiveness {
     pub inp_p75_ms: Option<u64>,
 }
 
+/// What tandem's memory savings cost the human since the last `tab_reloads`
+/// event: tabs that unloaded and loaded again when the human came back, back and
+/// forward steps the back/forward cache missed, and how often the Mac itself was
+/// short of memory. Counts, megabytes and milliseconds only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reloads {
+    /// Tabs unloaded after their time off screen.
+    pub unloads_idle: u64,
+    /// Tabs unloaded under memory pressure.
+    pub unloads_pressure: u64,
+    /// Megabytes idle unloads freed. Negative if the total grew meanwhile.
+    pub freed_mb_idle: i64,
+    /// Megabytes pressure unloads freed.
+    pub freed_mb_pressure: i64,
+    /// Returns to a tab that had unloaded after its time off screen.
+    pub returns_idle: u64,
+    /// Returns to a tab that had unloaded under pressure.
+    pub returns_pressure: u64,
+    /// The median wait on a return, until the page finished loading.
+    pub return_p50_ms: u64,
+    /// The 90th percentile wait on a return.
+    pub return_p90_ms: u64,
+    /// Switches to a tab shown before.
+    pub switches: u64,
+    /// Back and forward steps.
+    pub steps: u64,
+    /// Steps the back/forward cache missed, so the page loaded again.
+    pub step_misses: u64,
+    /// The median wait on a missed step.
+    pub step_miss_p50_ms: u64,
+    /// Minutes macOS reported warning memory pressure.
+    pub warn_minutes: u64,
+    /// Minutes macOS reported critical memory pressure.
+    pub critical_minutes: u64,
+    /// Megabytes the Mac swapped out to disk.
+    pub swapped_out_mb: u64,
+}
+
+impl Reloads {
+    /// The median and 90th percentile of `ms`, 0 when empty.
+    #[must_use]
+    pub fn percentiles(mut ms: Vec<u64>) -> (u64, u64) {
+        if ms.is_empty() {
+            return (0, 0);
+        }
+        ms.sort_unstable();
+        (percentile(&ms, 50), percentile(&ms, 90))
+    }
+}
+
 /// Most loads kept for the percentiles between two summaries. Buckets count all.
 const KEEP: usize = 2000;
 

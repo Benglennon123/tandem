@@ -305,6 +305,60 @@ pub const BENCH_FRONT_SECS: Flag = flag(
     "apps/tandem-shell/src/chrome/relief.rs",
     None,
 );
+/// The day benchmark's script.
+pub const BENCH_DAY: Flag = flag(
+    "TANDEM_BENCH_DAY",
+    Kind::Hook,
+    "Runs a day of browsing from this script file. `just mem-day` writes it.",
+    Unset::Means("No script runs"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
+/// How many times faster than real time the day benchmark runs.
+pub const BENCH_TIME_SCALE: Flag = flag(
+    "TANDEM_BENCH_TIME_SCALE",
+    Kind::Hook,
+    "Speeds the day script, the unload times and the unload check up this many times.",
+    Unset::Means("1"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
+/// Day-time seconds before a hidden tab unloads, over the setting.
+pub const BENCH_UNLOAD_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_UNLOAD_AFTER_SECS",
+    Kind::Hook,
+    "Seconds off screen before a tab unloads, for one benchmark variant. 0 never unloads.",
+    Unset::Means("The setting"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
+/// Day-time seconds off screen before a tab can unload under pressure.
+pub const BENCH_PRESSURE_AFTER_SECS: Flag = flag(
+    "TANDEM_BENCH_PRESSURE_AFTER_SECS",
+    Kind::Hook,
+    "Seconds off screen before a tab can unload under memory pressure.",
+    Unset::Means("60"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
+/// The least a tab must hold to unload under pressure.
+pub const BENCH_PRESSURE_MIN_MB: Flag = flag(
+    "TANDEM_BENCH_PRESSURE_MIN_MB",
+    Kind::Hook,
+    "Megabytes a tab must hold to unload under memory pressure.",
+    Unset::Means("32"),
+    "apps/tandem-shell/src/chrome/bench_day.rs",
+    None,
+);
+/// Keeps a benchmark run's windows invisible.
+pub const BENCH_BEHIND: Flag = flag(
+    "TANDEM_BENCH_BEHIND",
+    Kind::Hook,
+    "`1` makes every window transparent and click-through, and orders the first behind other apps.",
+    Unset::Means("Windows show"),
+    "crates/tandem-ui-mac/src/model/windows.rs",
+    None,
+);
 /// How often memory is logged.
 pub const MEMORY_SAMPLE_SECS: Flag = flag(
     "TANDEM_MEMORY_SAMPLE_SECS",
@@ -408,6 +462,12 @@ pub const ALL: &[Flag] = &[
     TYPE_SCRIPT,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
+    BENCH_DAY,
+    BENCH_TIME_SCALE,
+    BENCH_UNLOAD_AFTER_SECS,
+    BENCH_PRESSURE_AFTER_SECS,
+    BENCH_PRESSURE_MIN_MB,
+    BENCH_BEHIND,
     MEMORY_SAMPLE_SECS,
     RESPONSIVENESS_SESSION,
     RESPONSIVENESS_START,

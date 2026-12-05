@@ -38,7 +38,8 @@ pub use errors::ErrorLayer;
 pub use event::{Actor, Event};
 pub use exit::PreviousExit;
 pub use perf::{
-    LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Resources, Responsiveness, SampleReason,
+    LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Reloads, Resources, Responsiveness,
+    SampleReason,
 };
 pub use wire::Record;
 

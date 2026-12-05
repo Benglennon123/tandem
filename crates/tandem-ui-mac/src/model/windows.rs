@@ -50,6 +50,18 @@ pub fn first_frame(saved: Option<Rect>, visible: Rect) -> Rect {
 /// memory benchmark sets it, so every browser it compares gets the same window.
 pub const BENCH_WINDOW_ENV: &str = "TANDEM_BENCH_WINDOW";
 
+/// Set to `1` by the day benchmark, whose runs last minutes. Every window is then
+/// fully transparent and lets clicks through, so it never shows over the human's
+/// work, however it is ordered or resized. tandem tells Chromium which tab is in
+/// front itself, so pages still count as visible.
+pub const BENCH_BEHIND_ENV: &str = "TANDEM_BENCH_BEHIND";
+
+/// Whether `value` of [`BENCH_BEHIND_ENV`] turns it on. Only `1` does.
+#[must_use]
+pub fn bench_behind(value: Option<&str>) -> bool {
+    value.is_some_and(|v| v.trim() == "1")
+}
+
 /// The size in a `1280x820` value, or `None` if it is not two positive numbers.
 #[must_use]
 pub fn parse_size(value: &str) -> Option<(f64, f64)> {
@@ -192,6 +204,13 @@ impl WindowList {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_keeps_bench_windows_behind() {
+        assert!(bench_behind(Some("1")));
+        assert!(!bench_behind(Some("0")));
+        assert!(!bench_behind(None));
+    }
 
     #[test]
     fn a_benchmark_window_has_its_size_at_the_top_left() {

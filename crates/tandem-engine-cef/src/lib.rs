@@ -45,6 +45,7 @@ pub(crate) mod file_name;
 pub mod filter;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
+pub mod history_step;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod input_watch;
 #[cfg(any(test, feature = "cef"))]

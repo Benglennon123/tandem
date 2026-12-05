@@ -19,11 +19,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::feel::Note;
 use crate::format::whole_megabytes;
 use crate::report::{MemoryReport, Role};
+use crate::system::System;
 
 pub use sites::{Hosted, Sites, set_site_source};
-pub use tabs::{Tabs, note_tabs};
+pub use tabs::{Tabs, note_switch, note_tabs};
 
 /// Days of samples kept. Older files are deleted when a new day's file starts.
 pub const KEEP_DAYS: u64 = 30;
@@ -49,6 +51,9 @@ pub struct Sample {
     /// Open tabs and loaded pages, when the browser itself took the sample.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tabs: Option<Tabs>,
+    /// The whole Mac's memory, when the browser itself took the sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<System>,
     /// The largest processes, largest first.
     pub top: Vec<TopProcess>,
 }
@@ -137,6 +142,7 @@ impl Sample {
             total_mb: whole_megabytes(report.total()),
             roles,
             tabs,
+            system: None,
             top,
         }
     }
@@ -162,12 +168,22 @@ pub fn dir_in(profile: &Path) -> PathBuf {
 /// Appends `sample` to its day's file in `dir`. Starting a new day's file deletes
 /// files older than [`KEEP_DAYS`].
 pub fn append(dir: &Path, sample: &Sample) -> std::io::Result<()> {
+    append_line(dir, sample.at, sample)
+}
+
+/// Appends a [`Note`] to its day's file in `dir`, next to the samples. Readers of
+/// samples skip it, since it does not parse as one.
+pub fn append_note(dir: &Path, note: &Note) -> std::io::Result<()> {
+    append_line(dir, note.at(), note)
+}
+
+fn append_line(dir: &Path, at: u64, value: &impl Serialize) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    let path = dir.join(file_name(sample.at / DAY));
+    let path = dir.join(file_name(at / DAY));
     if !path.exists() {
-        prune(dir, sample.at / DAY)?;
+        prune(dir, at / DAY)?;
     }
-    let mut line = serde_json::to_vec(sample).map_err(std::io::Error::other)?;
+    let mut line = serde_json::to_vec(value).map_err(std::io::Error::other)?;
     line.push(b'\n');
     // One write per line, so a reader never sees half of one.
     OpenOptions::new()
@@ -180,25 +196,43 @@ pub fn append(dir: &Path, sample: &Sample) -> std::io::Result<()> {
 /// Every sample in `dir` taken at or after `since`, oldest first. Lines that do not
 /// parse, such as one cut short by a crash, are skipped.
 pub fn read(dir: &Path, since: u64) -> std::io::Result<Vec<Sample>> {
+    let mut samples: Vec<Sample> = read_lines(dir, since, |s: &Sample| s.at)?;
+    samples.sort_by_key(|s| s.at);
+    Ok(samples)
+}
+
+/// Every [`Note`] in `dir` from `since` on, oldest first.
+pub fn read_notes(dir: &Path, since: u64) -> std::io::Result<Vec<Note>> {
+    let mut notes: Vec<Note> = read_lines(dir, since, Note::at)?;
+    notes.sort_by_key(Note::at);
+    Ok(notes)
+}
+
+/// Every line in the day files from `since` on that parses as a `T` at or after
+/// `since`, by `at`.
+fn read_lines<T: serde::de::DeserializeOwned>(
+    dir: &Path,
+    since: u64,
+    at: impl Fn(&T) -> u64,
+) -> std::io::Result<Vec<T>> {
     let first = file_name(since / DAY);
     let mut names: Vec<String> = day_files(dir)?
         .into_iter()
         .filter(|name| *name >= first)
         .collect();
     names.sort();
-    let mut samples = Vec::new();
+    let mut values = Vec::new();
     for name in names {
         let file = BufReader::new(File::open(dir.join(name))?);
         for line in file.lines() {
-            if let Ok(sample) = serde_json::from_str::<Sample>(&line?)
-                && sample.at >= since
+            if let Ok(value) = serde_json::from_str::<T>(&line?)
+                && at(&value) >= since
             {
-                samples.push(sample);
+                values.push(value);
             }
         }
     }
-    samples.sort_by_key(|s| s.at);
-    Ok(samples)
+    Ok(values)
 }
 
 fn prune(dir: &Path, today: u64) -> std::io::Result<()> {
@@ -295,7 +329,11 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir()?;
         let report = report(10, &[(Role::Browser, 100)]);
         let old = Sample::new(&report, 0, None, &Sites::new());
-        let tabs = Some(Tabs { open: 3, views: 2 });
+        let tabs = Some(Tabs {
+            open: 3,
+            views: 2,
+            switches: 7,
+        });
         let today = 40 * DAY;
         let recent = Sample::new(&report, today - DAY, tabs, &Sites::new());
         let now = Sample::new(&report, today + 60, tabs, &Sites::new());
@@ -307,9 +345,19 @@ pub(crate) mod tests {
         let mut file = OpenOptions::new().append(true).open(torn)?;
         file.write_all(b"{\"at\":")?;
         append(dir.path(), &now)?;
+        let note = Note::Step {
+            at: today + 30,
+            pid: 10,
+            cached: false,
+            commit_ms: 100,
+            done_ms: 400,
+        };
+        append_note(dir.path(), &note)?;
 
         assert_eq!(read(dir.path(), 0)?, [recent.clone(), now.clone()]);
         assert_eq!(read(dir.path(), today)?, [now]);
+        // Notes share the day files, and each reader sees only its own lines.
+        assert_eq!(read_notes(dir.path(), 0)?, [note]);
         assert!(dir.path().join("notes.txt").exists());
         Ok(())
     }

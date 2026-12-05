@@ -7,7 +7,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::perf::{LastTool, Launch, LoadSummary, Resources, Responsiveness};
+use crate::perf::{LastTool, Launch, LoadSummary, Reloads, Resources, Responsiveness};
 
 /// Who did something: the human or one of their agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +96,10 @@ pub enum Event {
     /// How responsive tandem was since the last one, summed up. Sent with each
     /// resource sample.
     ResponsivenessSampled(Responsiveness),
+    /// What memory savings cost since the last one: reloads on coming back to an
+    /// unloaded tab, back steps the cache missed, and the Mac's memory pressure.
+    /// Sent with each resource sample, when anything happened.
+    TabReloads(Reloads),
     /// A visible tab failed to load. `code` is Chromium's net error number.
     PageLoadFailed {
         /// The net error number.
@@ -161,6 +165,7 @@ impl Event {
             Self::PageLoads(_) => "page_loads",
             Self::ResourcesSampled(_) => "resources_sampled",
             Self::ResponsivenessSampled(_) => "responsiveness_sampled",
+            Self::TabReloads(_) => "tab_reloads",
             Self::PageLoadFailed { .. } => "page_load_failed",
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive => "page_unresponsive",
@@ -233,6 +238,23 @@ impl Event {
             }),
             Self::ResourcesSampled(r) => resources(r),
             Self::ResponsivenessSampled(r) => responsiveness(r),
+            Self::TabReloads(r) => json!({
+                "unloads_idle": r.unloads_idle,
+                "unloads_pressure": r.unloads_pressure,
+                "freed_mb_idle": r.freed_mb_idle,
+                "freed_mb_pressure": r.freed_mb_pressure,
+                "returns_idle": r.returns_idle,
+                "returns_pressure": r.returns_pressure,
+                "return_p50_ms": r.return_p50_ms,
+                "return_p90_ms": r.return_p90_ms,
+                "switches": r.switches,
+                "steps": r.steps,
+                "step_misses": r.step_misses,
+                "step_miss_p50_ms": r.step_miss_p50_ms,
+                "warn_minutes": r.warn_minutes,
+                "critical_minutes": r.critical_minutes,
+                "swapped_out_mb": r.swapped_out_mb,
+            }),
             Self::PageLoadFailed { code } => json!({ "code": code }),
             Self::PageCrashed { status } => json!({ "status": status }),
             Self::PageUnresponsive => json!({}),
@@ -499,6 +521,22 @@ mod tests {
         let e = Event::ResponsivenessSampled(r);
         assert_eq!(e.properties()["inp_p75_ms"], 120);
         assert_eq!(keys(&e).len(), 12);
+    }
+
+    #[test]
+    fn tab_reloads_are_counts_and_times_only() {
+        let e = Event::TabReloads(Reloads {
+            unloads_idle: 4,
+            freed_mb_idle: -3,
+            returns_idle: 1,
+            return_p50_ms: 900,
+            ..Reloads::default()
+        });
+        assert_eq!(e.name(), "tab_reloads");
+        assert_eq!(keys(&e).len(), 15);
+        assert!(e.properties().values().all(|v| v.is_u64() || v.is_i64()));
+        assert_eq!(Reloads::percentiles(vec![300, 100, 200]), (200, 300));
+        assert_eq!(Reloads::percentiles(Vec::new()), (0, 0));
     }
 
     #[test]

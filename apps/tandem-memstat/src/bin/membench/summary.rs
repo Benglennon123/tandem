@@ -271,6 +271,7 @@ mod tests {
                     },
                 }],
             },
+            day: None,
         }
     }
 

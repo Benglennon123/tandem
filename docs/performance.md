@@ -432,6 +432,49 @@ Keep in mind:
 
 Record what you see in the findings below.
 
+### What savings cost
+
+People do not feel megabytes. They feel a tab loading again when they come back to it, a wait after going back, and the Mac slowing down. tandem counts all three, so memory and responsiveness can be weighed with numbers. `tandem_memory::feel` holds the logic, with tests.
+
+- A return is the human selecting a tab that unloaded. `feel::Returns` follows the tab from leaving the screen, through its unload, to the new page committing and finishing its load. Each logs at debug as `what=tab return` with `reason` (`idle` or `pressure`), `away_s`, the time off screen, `unloaded_s`, `commit_ms` and `done_ms`, both counted from the selection.
+- A step is a back or forward navigation. A page restored from the back/forward cache makes no request, so the engine tells the two apart by whether `on_before_browse` saw a back or forward request (`tandem_engine_cef::history_step`). Each logs at debug as `what=history step` with `cached`, `commit_ms` and `done_ms`, counted from asking. Steps a page takes itself, such as `history.back()`, count only when they miss.
+- A switch is selecting a tab shown before. Opening a tab is not one.
+- An unload's saving is the memory of the renderers that exited in the 5 seconds after it. The total moves with everything else the browser does meanwhile, so it is not used. GPU memory the tab held is left out, so the saving reads low.
+- Each minute's sample also reads the whole Mac (`tandem_memory::system`): the kernel's pressure level, never the pretend one, the share of memory it counts as free, swap in use, memory compressed, and pages swapped in and out. Swapping out is when a Mac slows down.
+
+Returns, steps and unloads go to the memory history as lines of their own, tagged `kind`, in the same day files as the samples. The sample carries the switch count since launch and the Mac's reading. Private windows are left out. `just mem-history` ends each app's summary with what the savings cost:
+
+- For each reason, idle and pressure: tabs unloaded, the memory that freed, returns, unloads nobody came back to in the span, and the median commit and load wait on a return, with the 90th percentile and the median time away.
+- Reloads per hour tandem ran, and per active hour, an hour with at least one tab switch.
+- The share of tab switches that came back to an unloaded tab.
+- Back and forward steps, the share the cache missed and the wait on those.
+- The Mac: the share of minutes under warning and critical pressure, the least free memory, swap in use and swapped out, memory compressed, and tandem's median total while the Mac was under pressure.
+
+Unloads nobody came back to are savings that cost nothing. The `tab_reloads` event sends the same totals, see [telemetry](telemetry.md).
+
+### The day benchmark
+
+`just mem-day` replays a day of browsing in tandem and its variants, and puts memory next to what it cost. It launches in the background, never takes focus, and with `TANDEM_BENCH_BEHIND=1` keeps each run's window behind the human's windows for its 12 minutes, so agents may run it without asking.
+
+```sh
+just bundle-shell --release
+just mem-day                                          # tandem alone, 2 runs, about 25 min
+just mem-day --variant unload20= --variant-env unload20=TANDEM_BENCH_UNLOAD_AFTER_SECS=1200
+just mem-day --variant bf4="--enable-features=BackForwardCacheSize:cache_size/4"
+just mem-day --day-squeeze 60 --variant late= --variant-env late=TANDEM_BENCH_PRESSURE_AFTER_SECS=300
+```
+
+- The day is a script written from a seed (`membench/day/script.rs`), so every variant gets the same one. Eight tabs open in the first hour, more through the day up to 25, from the session fixtures. Most switches go back to the last few tabs and some to tabs left hours ago, one over the rank of how recently each was shown. A tab reads one to three pages on and often goes back one to four. Old tabs close now and then, and breaks run from five minutes to an hour.
+- `TANDEM_BENCH_DAY` names the script and `chrome::bench_day` runs it inside tandem, switching tabs as clicking a row does. `TANDEM_BENCH_TIME_SCALE` speeds the day up, 30 times by default: script waits, the unload time, the wait under pressure and the unload check all divide by it.
+- `TANDEM_BENCH_UNLOAD_AFTER_SECS`, `TANDEM_BENCH_PRESSURE_AFTER_SECS` and `TANDEM_BENCH_PRESSURE_MIN_MB` tune unloading for a variant, in day time. `--day-squeeze MIN` pretends warning pressure for that long from the middle of the day.
+- The table shows the mean and 95th percentile of the total over the day, unloads, the memory they freed, returns per run and per day hour, the wait on each, back steps and how many the cache missed. Results go to `target/membench/day/`.
+
+Keep in mind:
+
+- Fixtures load from a local server in about 100 ms. Real pages take seconds, so read the waits as a floor and the counts as the result. The history from real use has the real waits.
+- Chromium's own timers do not speed up. The back/forward cache keeps a page for ten minutes of real time, which is five hours of a day at 30 times. It rarely matters with two pages kept per tab.
+- One seed is one day. Try two or three before trusting a difference in returns.
+
 ### Comparing browsers
 
 `just mem-bench` measures tandem next to other browsers under the same load, the way a person uses a browser through a day. It opens visible windows, so the human runs it. Agents ask first.
@@ -941,6 +984,42 @@ At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `s
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
 - Under memory pressure, the largest hidden tabs unload without waiting. See [architecture](architecture.md#idle-tabs). Each unload logs `what=memory pressure` with the tab's `mb`. Measured on December 4 2026 with `just mem-quick --hold 200 --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn`, 2 runs: 727 MB (722 to 732) against 1011 MB (977 to 1044), -284 MB, -28%. The app and article tabs, the two largest, unloaded at the second and third minute checks, and renderers fell from 324 to 121 MB. Real pressure was not tried. The cost is the same as an idle unload, sooner: the tab loads again when the human opens it.
 - Since December 2026 an unloaded tab loads again at the scroll position it was left at. Checked on December 4 2026 in a background run: a Wikipedia article scrolled to 3000 px, hidden, unloaded under pretend pressure and loaded again came back at 3000 px of 6253. Reading the place is one process message as the tab hides, so switching tabs costs nothing more.
+
+#### What unloading costs, December 2026
+
+Measured on December 5 2026 with `just mem-day` on a release bundle: a 6 hour day, seed 1, at 40 times, 2 runs each. The day opens 14 tabs, switches 41 times and goes back 17 pages. Fixture waits are about 150 ms where real pages take seconds, so read the counts, not the waits.
+
+| Setting | Mean total | Returns to an unloaded tab | Back steps missed |
+| --- | --- | --- | --- |
+| Unload after 10 minutes, 2 pages cached, as shipped | 790 MB | 21.5, 3.6 an hour | 1 of 15 |
+| Unload after 5 minutes | 703 MB, -11% | 29.5, +37% | 1 of 15 |
+| Unload after 30 minutes | 987 MB, +25% | 18.5, -14% | 1.5 of 15 |
+| Never unload | 1483 MB, +88% | 0 | 3.5 of 17 |
+| 6 pages cached | 797 MB, noise | 22 | 0 of 15 |
+
+What it shows:
+
+- About half of all switches in this day come back to an unloaded tab. That is the price of the memory unloading saves, and it is high. Real use will say whether people switch back to old tabs as often as the script does.
+- 10 minutes sits at the knee. 30 minutes costs a quarter more memory to spare one reload in seven. 5 minutes saves another tenth for a third more reloads.
+- Unloading also loses history. The same day had 17 back steps with unloading off and 15 with it on, as a tab that loaded again has no pages to go back to.
+- Two cached pages miss about one back step a day. Six miss none, at no memory cost the day shows. The navigation walk above measured six at 279 MB more, so that number decides it, not this one.
+- With unloading off, more back steps missed, 3.5 against 1. Not explained yet.
+
+With 90 minutes of pretend warning pressure in the middle of the day, 1 run each:
+
+| Setting | Mean total | Unloads, idle and pressure | Returns |
+| --- | --- | --- | --- |
+| A minute off screen and 32 MB, as shipped | 749 MB | 23 and 9 | 21 |
+| 10 minutes off screen under pressure | 797 MB | 32 and 0 | 22 |
+| At least 100 MB | 777 MB | 27 and 5 | 22 |
+
+Pressure unloads mostly take tabs a few minutes before the idle rule would. They lowered the mean by about 50 MB for no more returns. One run each, so this is a direction, not a number.
+
+Recommendations, none applied:
+
+- Keep 10 minutes and the pressure rules.
+- Keep two cached pages until real use shows how often people go back three pages or more. The `tab_reloads` event and `just mem-history` now count it.
+- Revisit once a week of real history exists. If returns per active hour are high, try keeping the tabs switched to most often loaded longer, rather than raising the time for every tab.
 
 Smoothness, checked the same day on a release bundle with the ten live pages: 40 tab switches in the chrome took 2.6 ms at the median and 10.7 ms at worst, with no `slow frame` line. A `gpuBenchmarking.smoothScrollBy` scroll of the front tab ran 319 frames at 8.3 ms, 120 Hz, with none dropped. Hidden tab heaps were 150 MB of 875 MB of renderers. `Memory.forciblyPurgeJavaScriptMemory` on every hidden tab freed 12 MB, so a per-tab purge is not worth it. What renderers hold is DOM, layout and images, which only an unload frees.
 

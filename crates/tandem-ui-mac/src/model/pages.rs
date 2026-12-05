@@ -517,9 +517,7 @@ mod tests {
         let mut w = Window::new();
         let tabs = w.open(50);
         let mut idle = IdleTabs::default();
-        idle.set_policy(UnloadPolicy {
-            after: Some(Duration::from_secs(60)),
-        });
+        idle.set_policy(UnloadPolicy::after(Some(Duration::from_secs(60))));
         let then = Instant::now();
         for tab in &tabs {
             idle.hidden(*tab, then);

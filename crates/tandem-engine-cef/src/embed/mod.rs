@@ -147,6 +147,9 @@ pub enum PageEvent {
     /// Where the page was scrolled to as its tab was hidden, after
     /// [`LiveBrowser::ask_place`]. None for a page at its top.
     Place(Option<crate::place::Place>),
+    /// A back or forward step finished: shown from the back/forward cache, or
+    /// loaded again. See [`crate::history_step`].
+    HistoryStep(crate::history_step::HistoryStep),
 }
 
 /// Receives [`PageEvent`]s. Most come on the CEF UI thread, and

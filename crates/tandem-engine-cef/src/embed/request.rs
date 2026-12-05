@@ -67,8 +67,12 @@ wrap_request_handler! {
             };
             let url = CefString::from(&request.url()).to_string();
             let main_frame = frame.is_some_and(|f| f.is_main() != 0);
+            let transition = transition_of(request);
+            if main_frame {
+                super::load::main_frame_requested(browser.identifier(), transition);
+            }
             let click = crate::start_page::is_link_click(
-                transition_of(request),
+                transition,
                 user_gesture != 0,
                 is_redirect != 0,
                 main_frame,

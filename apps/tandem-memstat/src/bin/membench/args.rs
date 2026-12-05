@@ -79,6 +79,24 @@ pub(crate) struct Args {
     /// Start without asking first. On with --quick when only tandem runs.
     #[arg(long, short)]
     yes: bool,
+    /// The day benchmark: tandem and its variants replay the same day of
+    /// browsing, sped up, in the background. Reports memory next to reloads and
+    /// waits. Results go to target/membench/day/.
+    #[arg(long)]
+    pub(crate) day: bool,
+    /// With --day, hours of the day to replay.
+    #[arg(long, default_value_t = 6.0, requires = "day")]
+    pub(crate) day_hours: f64,
+    /// With --day, how many times faster than real time the day runs.
+    #[arg(long, default_value_t = 30.0, requires = "day")]
+    pub(crate) day_scale: f64,
+    /// With --day, the seed the day's choices come from.
+    #[arg(long, default_value_t = 1, requires = "day")]
+    pub(crate) day_seed: u64,
+    /// With --day, minutes of pretend warning memory pressure from the middle of
+    /// the day. 0 for none.
+    #[arg(long, default_value_t = 0, requires = "day")]
+    pub(crate) day_squeeze: u64,
 }
 
 /// What the benchmark will do.
@@ -103,7 +121,8 @@ pub(crate) struct Plan {
 impl Args {
     /// Resolves browsers and variants and fills in the mode's defaults.
     pub(crate) fn plan(&self) -> anyhow::Result<Plan> {
-        let quick = self.quick;
+        // The day benchmark runs in the background, with the quick loop's timings.
+        let quick = self.quick || self.day;
         let pick = |given: Option<u64>, full: u64, fast: u64| {
             given.unwrap_or(if quick { fast } else { full })
         };
@@ -156,7 +175,7 @@ impl Args {
 
     /// The schedule for `count` pages, with the mode's defaults.
     fn schedule(&self, count: usize) -> Schedule {
-        let quick = self.quick;
+        let quick = self.quick || self.day;
         let pick = |given: Option<u64>, full: u64, fast: u64| {
             given.unwrap_or(if quick { fast } else { full })
         };
@@ -184,7 +203,7 @@ impl Args {
     fn default_browsers(&self) -> Vec<String> {
         if !self.browsers.is_empty() {
             self.browsers.clone()
-        } else if self.quick || !self.variants.is_empty() {
+        } else if self.quick || self.day || !self.variants.is_empty() {
             vec!["tandem".into()]
         } else {
             vec!["tandem".into(), "chrome".into()]

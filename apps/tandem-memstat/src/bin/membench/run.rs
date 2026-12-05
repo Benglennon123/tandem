@@ -70,6 +70,9 @@ pub(crate) struct RunResult {
     /// tandem's largest renderers in the last sample it kept, with their sites.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) sites: Vec<TopProcess>,
+    /// What tandem kept of its unloads, returns and back steps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) day: Option<crate::day::DayFeel>,
 }
 
 impl RunResult {
@@ -167,6 +170,9 @@ pub(crate) fn run_once(
     if let Ok(result) = &mut result {
         result.viewport = typical(&tandem_memstat::fixtures::take_viewports());
         result.sites = renderer_sites(&dir.path().join("profile"));
+        if browser.kind == Kind::Tandem {
+            result.day = crate::day::read(&dir.path().join("profile"));
+        }
         print_sites(out, &result.sites)?;
     }
     // The profile dir goes once the browser is gone.
@@ -238,6 +244,7 @@ fn sample(
         last,
         viewport: None,
         sites: Vec::new(),
+        day: None,
     })
 }
 

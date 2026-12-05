@@ -5,11 +5,45 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use super::*;
+use crate::history_step::Steps;
 use crate::load_timing::LoadClock;
 
 thread_local! {
     /// Each browser's load clock, by browser ID. UI thread only.
     static CLOCKS: RefCell<HashMap<i32, LoadClock>> = RefCell::new(HashMap::new());
+    /// Each browser's back or forward step in progress, by browser ID. UI thread only.
+    static STEPS: RefCell<HashMap<i32, Steps>> = RefCell::new(HashMap::new());
+}
+
+fn steps<R>(id: i32, f: impl FnOnce(&mut Steps) -> R) -> R {
+    STEPS.with(|s| f(s.borrow_mut().entry(id).or_default()))
+}
+
+/// The app asked the browser to go back or forward.
+pub(super) fn step_asked(id: i32) {
+    steps(id, |s| s.asked(Instant::now()));
+}
+
+/// A main frame request went out with `transition`. See [`crate::history_step`].
+pub(super) fn main_frame_requested(id: i32, transition: u32) {
+    steps(id, |s| s.requested(transition, Instant::now()));
+}
+
+/// Reports a finished back or forward step.
+fn step_done(events: &PageEvents, step: Option<crate::history_step::HistoryStep>) {
+    let Some(step) = step else {
+        return;
+    };
+    let ms = |d: std::time::Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+    tracing::debug!(
+        target: "tandem::perf",
+        what = "history step",
+        cached = step.cached,
+        commit_ms = ms(step.commit),
+        done_ms = ms(step.done),
+        "back or forward"
+    );
+    events(PageEvent::HistoryStep(step));
 }
 
 fn clock<R>(id: i32, f: impl FnOnce(&mut LoadClock) -> R) -> R {
@@ -19,6 +53,7 @@ fn clock<R>(id: i32, f: impl FnOnce(&mut LoadClock) -> R) -> R {
 /// Forgets a closed browser's load clock.
 pub(super) fn forget(id: i32) {
     CLOCKS.with(|c| c.borrow_mut().remove(&id));
+    STEPS.with(|s| s.borrow_mut().remove(&id));
 }
 
 /// Logs a finished load under `tandem::perf` as `what=page load`.
@@ -97,6 +132,8 @@ wrap_load_handler! {
                 process_sites::forget(browser.identifier());
                 place::committed(browser.identifier(), frame);
                 clock(browser.identifier(), |c| c.committed(Instant::now()));
+                let step = steps(browser.identifier(), |s| s.committed(Instant::now()));
+                step_done(&self.events, step);
             }
             // A new document: the last one's sound stopped with it. Load start comes
             // only for a new document, never for a same-page URL change such as
@@ -147,6 +184,7 @@ wrap_load_handler! {
                     clock(id, |c| c.started(Instant::now()));
                 } else {
                     ended(id);
+                    step_done(&self.events, steps(id, |s| s.ended(Instant::now())));
                 }
             }
             (self.events)(PageEvent::Loading {

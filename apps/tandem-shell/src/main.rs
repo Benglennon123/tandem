@@ -200,6 +200,7 @@ fn run() -> anyhow::Result<()> {
         // From the message loop's first task, so its start is not counted as a hang.
         tandem_engine_cef::embed::post_to_ui(responsiveness::start_watcher);
         responsiveness::start_session_from_env();
+        chrome::bench_day::start();
     });
 
     agents::cleanup(&socket);
