@@ -2,9 +2,11 @@
 //!
 //! The space row says where you are: the space's name on the row's text
 //! column, then the space dots and the "+". Under it, the tool shelf holds what
-//! you do: settings, downloads and agents on the left, on the favicon column,
-//! and the web panel icons on the right. Every control in the shelf is a
-//! toolbar button, the same size and step as the toolbar at the top.
+//! you do: settings and downloads on the left, on the favicon column, and the
+//! agents button alone at the right end, under the "+". Your tools on one side,
+//! the agent on the other. Web panel icons, when there are any, sit between
+//! downloads and agents. Every control in the shelf is a toolbar button, the
+//! same size and step as the toolbar at the top.
 
 use super::{DOT_TARGET, ROW_HEIGHT, Rect, SIDEBAR_PAD, TOOL_GAP, TOOL_SIZE};
 use crate::model::web_panel::layout::{PanelBar, shelf_bar};
@@ -22,11 +24,13 @@ const SHELF_EDGE: f64 = FAVICON_CENTER - TOOL_SIZE / 2.0;
 const FAVICON_CENTER: f64 = SIDEBAR_PAD + space::S8 + 9.0;
 /// Where text starts in a row with no favicon, such as the Closed row.
 const TEXT_X: f64 = SIDEBAR_PAD + space::S8;
-/// Height of the tag slot after the agents button. A private window says
+/// Height of the tag slot after the downloads button. A private window says
 /// "Private" there.
 pub const BAR_TAG_HEIGHT: f64 = 20.0;
 /// Width of the tag slot.
 const BAR_TAG_WIDTH: f64 = 64.0;
+/// Room the tag needs to show.
+const BAR_TAG_MIN: f64 = 56.0;
 
 /// Where everything in the sidebar's foot sits, in sidebar coordinates.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,9 +47,9 @@ pub struct Foot {
     pub settings: Rect,
     /// The Downloads button, after Settings.
     pub downloads: Rect,
-    /// The Agents button, after Downloads.
+    /// The Agents button, alone at the shelf's right end.
     pub agents: Rect,
-    /// The tag slot after Agents.
+    /// The tag slot after Downloads.
     pub tag: Rect,
     /// The web panel icons' frame. The bar's rectangles are inside it.
     pub panels: Rect,
@@ -75,15 +79,16 @@ impl Foot {
         )
     }
 
-    /// True when the tag has room to show before the panel icons.
+    /// True when the tag has room to show before the panel icons, or before
+    /// the agents button when there are none.
     #[must_use]
     pub fn tag_fits(&self) -> bool {
         let end = if self.panel_bar.icons.is_empty() {
-            self.space_row.max_x()
+            self.agents.x - space::S4
         } else {
             self.panels.x
         };
-        end - self.tag.x >= 56.0
+        end - self.tag.x >= BAR_TAG_MIN
     }
 }
 
@@ -91,19 +96,22 @@ impl Foot {
 /// `panels` web panel icons.
 #[must_use]
 pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
-    // The shelf: tools on the left, a toolbar step apart.
+    // The shelf: your tools on the left, a toolbar step apart, and the agents
+    // button alone at the right end, mirroring the gear.
     let step = TOOL_SIZE + TOOL_GAP;
-    let tools_end = SHELF_EDGE + 3.0 * step - TOOL_GAP;
+    let tools_end = SHELF_EDGE + 2.0 * step - TOOL_GAP;
     let right = width - SHELF_EDGE;
-    let room = (right - tools_end - space::S8).max(0.0);
-    let panel_bar = shelf_bar(panels, room);
-    let shelf = SHELF_HEIGHT.max(panel_bar.height + 2.0 * SHELF_PAD);
     // The tools sit level with the bottom row of panel icons.
     let tool_y = height - SHELF_PAD - TOOL_SIZE;
     let tool = |i: f64| Rect::new(SHELF_EDGE + i * step, tool_y, TOOL_SIZE, TOOL_SIZE);
-    let agents = tool(2.0);
+    let agents = Rect::new(right - TOOL_SIZE, tool_y, TOOL_SIZE, TOOL_SIZE);
+    // Web panel icons fill the room between downloads and agents, from the right.
+    let start = tools_end + space::S4;
+    let room = (agents.x - space::S4 - start).max(0.0);
+    let panel_bar = shelf_bar(panels, room);
+    let shelf = SHELF_HEIGHT.max(panel_bar.height + 2.0 * SHELF_PAD);
     let panels_frame = Rect::new(
-        right - room,
+        start,
         height - SHELF_PAD - panel_bar.height,
         room,
         panel_bar.height,
@@ -117,7 +125,8 @@ pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
         ROW_HEIGHT,
     );
     let target_y = row_y + (ROW_HEIGHT - DOT_TARGET) / 2.0;
-    // The "+" sits over the shelf's last control, so the two line up.
+    // The "+" sits over the agents button, the shelf's last control, so the two
+    // line up.
     let new_space = Rect::new(
         right - (TOOL_SIZE + DOT_TARGET) / 2.0,
         target_y,
@@ -142,7 +151,7 @@ pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
         downloads: tool(1.0),
         agents,
         tag: Rect::new(
-            agents.max_x() + space::S8,
+            tool(1.0).max_x() + space::S8,
             tool_y + (TOOL_SIZE - BAR_TAG_HEIGHT) / 2.0,
             BAR_TAG_WIDTH,
             BAR_TAG_HEIGHT,
@@ -176,13 +185,35 @@ mod tests {
     }
 
     #[test]
-    fn tools_start_on_the_favicon_column_a_toolbar_step_apart() {
+    fn your_tools_start_on_the_favicon_column_a_toolbar_step_apart() {
         let f = foot(240.0, 800.0, 3, 0);
         assert!(close(f.settings.center().0, FAVICON_CENTER));
         assert!(close(f.downloads.x - f.settings.max_x(), TOOL_GAP));
-        assert!(close(f.agents.x - f.downloads.max_x(), TOOL_GAP));
-        assert!(f.tag.x >= f.agents.max_x() + space::S8);
+        assert!(f.tag.x >= f.downloads.max_x() + space::S8);
         assert!(f.tag_fits());
+    }
+
+    #[test]
+    fn agents_end_the_shelf_under_the_plus() {
+        for width in [MIN_WIDTH, 240.0, 400.0] {
+            let f = foot(width, 800.0, 3, 0);
+            assert!(
+                close(f.agents.center().0, width - FAVICON_CENTER),
+                "mirrors the gear"
+            );
+            assert!(
+                close(f.agents.center().0, f.new_space.center().0),
+                "lines up with the +"
+            );
+            assert!(f.agents.x > f.downloads.max_x() + space::S8);
+        }
+    }
+
+    #[test]
+    fn the_private_tag_fits_between_downloads_and_agents() {
+        let f = foot(MIN_WIDTH, 800.0, 3, 0);
+        assert!(f.tag_fits());
+        assert!(f.tag.x + BAR_TAG_MIN <= f.agents.x);
     }
 
     #[test]
@@ -211,19 +242,20 @@ mod tests {
     }
 
     #[test]
-    fn panels_take_the_shelf_right_and_wrap_upward() {
+    fn panels_sit_between_downloads_and_agents_and_wrap_upward() {
         let f = foot(240.0, 800.0, 3, 2);
         let add = f.panel_bar.add.unwrap().offset(f.panels.x, f.panels.y);
         assert!(
-            close(add.max_x(), 240.0 - SHELF_EDGE),
-            "the plus ends the shelf"
+            close(add.max_x() + space::S4, f.agents.x),
+            "the panels' plus ends just before agents"
         );
         assert!(close(add.center().1, f.settings.center().1));
+        assert!(f.panels.x >= f.downloads.max_x());
+        assert!(f.panels.max_x() <= f.agents.x);
         assert!(
-            close(add.center().0, f.new_space.center().0),
-            "the two pluses line up"
+            close(f.agents.center().0, f.new_space.center().0),
+            "agents stay under the space row's plus"
         );
-        assert!(f.panels.x >= f.agents.max_x() + space::S8);
         assert!(
             close(f.top, 800.0 - SHELF_HEIGHT - ROW_HEIGHT),
             "one row, no growth"
@@ -234,7 +266,7 @@ mod tests {
             "a second row of icons lifts the space row"
         );
         assert!(
-            close(many.settings.y, f.settings.y),
+            close(many.settings.y, f.settings.y) && close(many.agents.y, f.agents.y),
             "the tools stay on the bottom row"
         );
         let last = many
@@ -244,6 +276,10 @@ mod tests {
             .offset(many.panels.x, many.panels.y);
         assert!(close(last.center().1, many.settings.center().1));
         assert!(many.panels.y >= many.space_row.max_y());
+        for icon in &many.panel_bar.icons {
+            let icon = icon.offset(many.panels.x, many.panels.y);
+            assert!(icon.x >= many.downloads.max_x() && icon.max_x() <= many.agents.x);
+        }
         assert!(!many.tag_fits() || many.tag.max_x() <= many.panels.x);
     }
 
@@ -252,6 +288,7 @@ mod tests {
         let f = foot(MIN_WIDTH, 800.0, 3, 1);
         assert_eq!(f.panel_bar.icons.len(), 1);
         assert!(close(f.panel_bar.icons[0].y, f.panel_bar.add.unwrap().y));
-        assert!(f.panels.x >= f.agents.max_x());
+        assert!(f.panels.x >= f.downloads.max_x());
+        assert!(f.panels.max_x() <= f.agents.x);
     }
 }
