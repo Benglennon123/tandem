@@ -185,6 +185,42 @@ fn in_chrome(site: &SiteResult, verdict: Verdict) -> String {
     }
 }
 
+/// The sites tandem, as it ships, did worse on than Chrome: the list to work from.
+/// Empty when Chrome did not run.
+fn worse_than_chrome(results: &Results) -> String {
+    let rows: Vec<(&SiteResult, &Visit, &Visit)> = results
+        .sites
+        .iter()
+        .filter_map(|s| Some((s, s.visit(Mode::On)?, s.visit(Mode::Chrome)?)))
+        .filter(|(_, t, c)| t.assessment.verdict > c.assessment.verdict)
+        .collect();
+    if !results
+        .sites
+        .iter()
+        .any(|s| s.visit(Mode::Chrome).is_some())
+    {
+        return String::new();
+    }
+    let mut out = String::from("## Worse than Chrome\n\n");
+    if rows.is_empty() {
+        out.push_str("tandem did as well as Chrome on every site.\n\n");
+        return out;
+    }
+    for (s, t, c) in rows {
+        let flaky = if t.flaky() { " Flaky." } else { "" };
+        let _ = writeln!(
+            out,
+            "- **{}**: {} in tandem, {} in Chrome. {}.{flaky}",
+            s.site.name,
+            t.assessment.verdict.label(),
+            c.assessment.verdict.label(),
+            t.assessment.reasons.join("; ")
+        );
+    }
+    out.push('\n');
+    out
+}
+
 /// The summary a human reads.
 pub fn markdown(results: &Results) -> String {
     let mut out = String::new();
@@ -210,6 +246,8 @@ pub fn markdown(results: &Results) -> String {
         }
     }
     out.push('\n');
+
+    out.push_str(&worse_than_chrome(results));
 
     for (verdict, heading) in [(Verdict::Broken, "Broken"), (Verdict::Degraded, "Degraded")] {
         let rows: Vec<&SiteResult> = results
@@ -414,6 +452,29 @@ mod tests {
                 obs(Mode::Chrome, [false, false]),
             ],
         );
-        assert!(markdown(&results).contains("The same in Chrome, so it is the site's."));
+        let md = markdown(&results);
+        assert!(md.contains("The same in Chrome, so it is the site's."));
+        assert!(
+            md.contains("tandem did as well as Chrome on every site."),
+            "{md}"
+        );
+    }
+
+    #[test]
+    fn sites_worse_than_in_chrome_come_first() {
+        let sites = vec![site(None)];
+        let results = assemble(
+            "t",
+            &sites,
+            vec![
+                obs(Mode::On, [true, false]),
+                obs(Mode::Chrome, [true, true]),
+            ],
+        );
+        let md = markdown(&results);
+        assert!(
+            md.contains("- **news**: degraded in tandem, works in Chrome. missing: h1."),
+            "{md}"
+        );
     }
 }
