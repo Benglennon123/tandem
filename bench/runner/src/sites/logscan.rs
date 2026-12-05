@@ -87,9 +87,7 @@ pub fn origin(source: &str, text: &str, blocked: &[String]) -> Origin {
             .iter()
             .any(|b| !s.is_empty() && s.contains(b.as_str()))
     };
-    if text.starts_with("Blocked script execution in 'about:") {
-        Origin::Refused
-    } else if chromium_report(text) {
+    if chromium_report(text) {
         // Chromium's own report on the page's policies. It has no source.
         Origin::Site
     } else if text.contains("ERR_BLOCKED_BY_CLIENT")
@@ -233,13 +231,15 @@ x DEBUG tandem::console: console error browser=7 source="" line=0 text="Permissi
     }
 
     #[test]
-    fn a_sandboxed_frame_refusing_tandems_watcher_is_its_own_kind() {
+    fn a_sites_script_refused_by_its_sandboxed_frame_is_the_sites() {
         let text = "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.";
-        assert_eq!(origin("about:blank", text, &[]), Origin::Refused);
+        assert_eq!(origin("about:blank", text, &[]), Origin::Site);
         assert_eq!(
             origin("https://www.youtube.com/s/a.js", text, &[]),
-            Origin::Refused
+            Origin::Site
         );
+        let old: Origin = serde_json::from_str("\"refused\"").unwrap();
+        assert_eq!(old, Origin::Site);
     }
 
     #[test]

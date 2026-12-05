@@ -40,7 +40,6 @@ Console errors are sorted by who caused them:
 
 - **Blocking**: a request the blocker cancelled, or an error naming one.
 - **Injected**: script tandem put in the page, which has no source address.
-- **Refused**: tandem's media watcher, which goes into every frame, refused by a sandboxed frame. See below.
 - **Site**: everything else. These do not count against tandem. Most big sites log some.
 
 ## Verdicts
@@ -157,4 +156,6 @@ What does not work, and why:
 
 ## Known noise from tandem
 
-Until 2026-12-05, on 12 sites a sandboxed frame refused tandem's media watcher and logged "Blocked script execution in 'about:blank'". The browser ran the watcher in every frame when it loaded, and could not tell which frames were sandboxed. Now the renderer runs it as each frame's script context is made, as the passkey shim and page timing do, and a frame that may not run script makes no context, so nothing asks it. The watcher also no longer adds `window.__tandemMedia` and `window.__tandemPip` to every page, and what it replaces, such as `HTMLMediaElement.prototype.play`, still reads as native code.
+Until 2026-12-05 the browser ran tandem's media watcher in every frame when it loaded, so a sandboxed frame that may not run script refused it and logged "Blocked script execution in 'about:blank'". On a test page with one sandboxed frame, that was 3 lines. The renderer now runs the watcher as each frame's script context is made, as the passkey shim and page timing do, and a frame that may not run script makes no context, so nothing asks it. The watcher also no longer adds `window.__tandemMedia` and `window.__tandemPip` to every page, and what it replaces, such as `HTMLMediaElement.prototype.play`, still reads as native code.
+
+The first baseline put "Blocked script execution" on 12 sites down to the watcher. Most of those lines name the site's own script as their source, such as YouTube's player or Cloudflare's challenge, which writes to a sandboxed frame of its own. They are the site's, and the suite now counts them so.
