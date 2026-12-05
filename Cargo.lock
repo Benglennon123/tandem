@@ -423,16 +423,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chrono"
-version = "0.4.45"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
-dependencies = [
- "num-traits",
- "serde",
-]
-
-[[package]]
 name = "clang-sys"
 version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2630,7 +2620,6 @@ version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
 dependencies = [
- "chrono",
  "dyn-clone",
  "ref-cast",
  "schemars_derive",
@@ -3486,7 +3475,6 @@ dependencies = [
  "bitflags",
  "block2",
  "cc",
- "chrono",
  "crc32fast",
  "either",
  "errno",
@@ -3532,7 +3520,6 @@ dependencies = [
  "rustix 1.1.6",
  "rustls",
  "rustls-webpki",
- "schemars",
  "serde",
  "serde_core",
  "serde_derive",
@@ -3550,7 +3537,6 @@ dependencies = [
  "tracing",
  "tracing-core",
  "url",
- "uuid",
  "writeable",
  "yoke",
  "zerofrom",
