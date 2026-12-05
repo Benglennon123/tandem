@@ -245,7 +245,7 @@ struct Icon {
     favicon: (Retained<NSImageView>, ShownFavicon),
 }
 
-/// The bar of panel icons above the sidebar's bottom bar, or in the tab strip's
+/// The bar of panel icons on the sidebar's tool shelf, or in the tab strip's
 /// toolbar row.
 pub(super) struct Bar {
     /// Takes the bar's clicks, hovers and right clicks.

@@ -1,4 +1,4 @@
-//! Downloads in the chrome: the downloads button in the sidebar's bottom bar,
+//! Downloads in the chrome: the downloads button in the sidebar's tool shelf,
 //! between settings and agents, or at the toolbar row's end with the tabs on
 //! top, and the card it opens with every download this session. The button's
 //! ring fills while files arrive.
@@ -33,13 +33,13 @@ use crate::model::downloads::{
     Change, DownloadStatus, DownloadUpdate, Downloads, RowAction, agent_for, notice,
 };
 
-/// The downloads this session, the bottom bar's button and the card.
+/// The downloads this session, the tool shelf's button and the card.
 pub(super) struct DownloadsView {
     model: Downloads,
     card: DownloadsCard,
     list: ListViews,
     button: BarButton,
-    /// The pointer is over the bottom bar's button.
+    /// The pointer is over the tool shelf's button.
     hovered: Cell<bool>,
 }
 
@@ -59,7 +59,7 @@ impl DownloadsView {
         self.card.is_open()
     }
 
-    /// Builds the button in `sidebar`'s bottom bar and the list in `card`.
+    /// Builds the button on `sidebar`'s tool shelf and the list in `card`.
     pub(super) fn new(
         mtm: MainThreadMarker,
         controller: &ChromeController,
@@ -135,7 +135,7 @@ impl State {
         0.0
     }
 
-    /// Frames the downloads button in the sidebar's bottom bar.
+    /// Frames the downloads button on the sidebar's tool shelf.
     pub(super) fn place_downloads_button(&self, rect: Option<Rect>) {
         self.downloads.button.place(rect);
     }

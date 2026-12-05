@@ -1,4 +1,4 @@
-//! The downloads button in the sidebar's bottom bar, between settings and
+//! The downloads button on the sidebar's tool shelf, between settings and
 //! agents. A quiet down arrow at rest. While downloads run, the progress ring
 //! takes its place and fills. It stays lit while its card is open.
 
@@ -21,15 +21,15 @@ impl BarButton {
     /// clicks, so it only draws.
     pub(super) fn new(mtm: MainThreadMarker, parent: &NSView) -> Self {
         let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
-        // As the "+" and the agents button: a small ink-2 symbol.
+        // As settings and the agents button: a toolbar button in ink-2.
         let icon = symbol_view(
             mtm,
             "arrow.down.circle",
-            ICON_TINY + 2.0,
+            text::BODY.size,
             Weight::Medium,
             Color::Ink2,
         );
-        let size = layout::DOT_TARGET;
+        let size = layout::TOOL_SIZE;
         icon.setFrame(ns_rect(Rect::new(0.0, 0.0, size, size)));
         button.addSubview(&icon);
         let ring = ProgressRing::new(mtm, &button);

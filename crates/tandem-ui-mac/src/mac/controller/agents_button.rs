@@ -1,12 +1,12 @@
-//! The brain in the bottom bar: a small still `needs-you` dot at its top right
+//! The brain on the tool shelf: a small still `needs-you` dot at its top right
 //! while any agent, in any window, waits on the human. The button stays ink;
 //! the dot is a status color, so it is a dot and never a fill. See docs/brand.md.
 
 use super::*;
 
-/// How far past the 20 pt button's top right corner the dot sits, so it clears
-/// the glyph.
-const DOT_OUT: f64 = 1.0;
+/// How far inside the button's top right corner the dot sits: clear of the
+/// glyph, and inside the button so it never touches what is around it.
+const DOT_IN: f64 = 3.0;
 
 /// Tooltip while nothing waits.
 const TIP: &str = "Agents and site rules  \u{21e7}\u{2318}A";
@@ -24,8 +24,8 @@ pub(super) fn build_needs_you_dot(mtm: MainThreadMarker, parent: &NSView) -> Ret
 /// Where the dot goes for the agents button at `button`.
 fn dot_frame(button: Rect) -> Rect {
     Rect::new(
-        button.max_x() - STATUS_DOT + DOT_OUT,
-        button.y - DOT_OUT,
+        button.max_x() - STATUS_DOT - DOT_IN,
+        button.y + DOT_IN,
         STATUS_DOT,
         STATUS_DOT,
     )

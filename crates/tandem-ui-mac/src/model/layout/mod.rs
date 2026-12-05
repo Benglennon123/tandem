@@ -10,6 +10,7 @@ mod chrome;
 mod corners;
 mod dock;
 mod essentials;
+mod foot;
 mod hold;
 mod listed;
 mod page;
@@ -22,6 +23,7 @@ pub use self::dock::{Dock, Docked, PanelSide, dock};
 pub use self::essentials::{
     ESSENTIAL_GAP, ESSENTIAL_ICON, EssentialsGrid, TILE_MARKER, tile_icon, tile_marker, tile_radius,
 };
+pub use self::foot::{BAR_TAG_HEIGHT, Foot, SHELF_HEIGHT, foot};
 pub use self::hold::{HOLD_SECS, Hold, HoldTarget};
 pub use self::listed::FOLDER_INDENT;
 pub use self::page::{
@@ -66,14 +68,8 @@ pub const ROW_HEIGHT: f64 = 36.0;
 pub const ROW_GAP: f64 = space::S4;
 /// Width of the close target at the right end of a tab row.
 pub const CLOSE_SIZE: f64 = 26.0;
-/// Height of the space switcher at the bottom of the sidebar.
-pub const BOTTOM_BAR_HEIGHT: f64 = 40.0;
 /// Size of one space dot's click target.
 pub const DOT_TARGET: f64 = 20.0;
-/// Side of the Settings button in the sidebar's bottom bar: a toolbar button.
-pub const SETTINGS_GEAR: f64 = TOOL_SIZE;
-/// Gap between space dot targets.
-pub const DOT_GAP: f64 = space::S4;
 /// Inset around page content when the sidebar is expanded.
 pub const CONTENT_INSET: f64 = space::S8;
 /// Corner radius of the page sheet when inset.
@@ -261,120 +257,14 @@ impl SidebarChrome {
     }
 }
 
-/// Click targets of the space dots, at the right of the sidebar's bottom bar.
-#[must_use]
-pub fn space_dots(width: f64, height: f64, count: usize) -> Vec<Rect> {
-    #[allow(clippy::cast_precision_loss)]
-    let n = count as f64;
-    let total = n * DOT_TARGET + (n - 1.0).max(0.0) * DOT_GAP;
-    // The new space button takes the far right, one gap past the last dot.
-    let x0 = new_space_button(width, height).x - DOT_GAP - total;
-    let y = height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0;
-    (0..count)
-        .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
-            let i = i as f64;
-            Rect::new(x0 + i * (DOT_TARGET + DOT_GAP), y, DOT_TARGET, DOT_TARGET)
-        })
-        .collect()
-}
-
-/// Frame of the name of the space you are in, in the sidebar's bottom bar. It
-/// ends just before the space dots, `text` points wide, and is cut to the room
-/// left after the agents button.
-#[must_use]
-pub fn space_name_frame(width: f64, height: f64, count: usize, text: f64) -> Rect {
-    let end = space_dots(width, height, count)
-        .first()
-        .map_or_else(|| new_space_button(width, height).x, |d| d.x)
-        - space::S4;
-    let start = agents_button(height).max_x() + space::S4;
-    let w = text.min(end - start).max(0.0);
-    Rect::new(
-        end - w,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
-        w,
-        BAR_TAG_HEIGHT,
-    )
-}
-
-/// Frame of the "New space" button at the right end of the sidebar's bottom bar.
-#[must_use]
-pub fn new_space_button(width: f64, height: f64) -> Rect {
-    Rect::new(
-        width - SIDEBAR_PAD - DOT_TARGET,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
-        DOT_TARGET,
-        DOT_TARGET,
-    )
-}
-
-/// Frame of the Settings button at the left end of the sidebar's bottom bar.
-#[must_use]
-pub fn settings_button(height: f64) -> Rect {
-    // Centred where a dot-sized button would sit, so it mirrors the "+".
-    Rect::new(
-        SIDEBAR_PAD - (SETTINGS_GEAR - DOT_TARGET) / 2.0,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - SETTINGS_GEAR) / 2.0,
-        SETTINGS_GEAR,
-        SETTINGS_GEAR,
-    )
-}
-
-/// Frame of the Downloads button, after Settings in the sidebar's bottom bar.
-/// It opens the Downloads card above it. A dot-sized target, like the "+". It
-/// meets the gear's wider target, so the symbols sit as far apart as the
-/// downloads and agents symbols do, and the space dots keep their room.
-#[must_use]
-pub fn downloads_button(height: f64) -> Rect {
-    Rect::new(
-        settings_button(height).max_x(),
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
-        DOT_TARGET,
-        DOT_TARGET,
-    )
-}
-
-/// Frame of the Agents button, after Downloads in the sidebar's bottom bar. It
-/// opens the agents page, with every agent and the site rules. A dot-sized
-/// target, like the "+".
-#[must_use]
-pub fn agents_button(height: f64) -> Rect {
-    Rect::new(
-        downloads_button(height).max_x() + space::S4,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - DOT_TARGET) / 2.0,
-        DOT_TARGET,
-        DOT_TARGET,
-    )
-}
-
-/// Height of the tag slot in the sidebar's bottom bar.
-pub const BAR_TAG_HEIGHT: f64 = 20.0;
-
-/// Frame of the tag slot after the Agents button in the sidebar's bottom bar.
-/// A private window says "Private" here. A normal window leaves it empty.
-#[must_use]
-pub fn bar_tag_frame(height: f64) -> Rect {
-    Rect::new(
-        agents_button(height).max_x() + space::S8,
-        height - BOTTOM_BAR_HEIGHT + (BOTTOM_BAR_HEIGHT - BAR_TAG_HEIGHT) / 2.0,
-        64.0,
-        BAR_TAG_HEIGHT,
-    )
-}
-
-/// Frame of a space's page. Pages sit side by side, the active one at x = 0.
-/// `drag` shifts all pages while a swipe is in progress.
+/// Frame of a space's page, `height` tall: the tab list down to the foot.
+/// Pages sit side by side, the active one at x = 0. `drag` shifts all pages
+/// while a swipe is in progress.
 #[must_use]
 pub fn page_frame(index: usize, active: usize, width: f64, height: f64, drag: f64) -> Rect {
     #[allow(clippy::cast_precision_loss)]
     let slot = index as f64 - active as f64;
-    Rect::new(
-        slot * width + drag,
-        0.0,
-        width,
-        (height - BOTTOM_BAR_HEIGHT).max(0.0),
-    )
+    Rect::new(slot * width + drag, 0.0, width, height.max(0.0))
 }
 
 /// Frame of the command bar over the content, for a number of result rows.
@@ -432,50 +322,6 @@ mod tests {
         s.toggle_compact();
         s.set_peeking(true);
         assert!(!chrome_layout(1200.0, 800.0, &s, true).traffic_lights);
-    }
-
-    #[test]
-    fn dots_sit_right_of_the_tag() {
-        let dots = space_dots(240.0, 800.0, 3);
-        assert_eq!(dots.len(), 3);
-        let plus = new_space_button(240.0, 800.0);
-        assert!((240.0 - plus.max_x() - SIDEBAR_PAD).abs() < 1e-9);
-        assert!((plus.x - dots[2].max_x() - DOT_GAP).abs() < 1e-9);
-        assert!(
-            (plus.y - dots[0].y).abs() < 1e-9,
-            "the button sits in the dots' row"
-        );
-        assert!(dots[0].max_y() <= 800.0 && dots[0].y >= 800.0 - BOTTOM_BAR_HEIGHT);
-        let tag = bar_tag_frame(800.0);
-        assert!(tag.y >= 800.0 - BOTTOM_BAR_HEIGHT);
-        let gear = settings_button(800.0);
-        assert!(
-            (gear.center().1 - dots[0].center().1).abs() < 1e-9,
-            "settings sit in the dots' row"
-        );
-        assert!(
-            gear.width >= TOOL_SIZE && gear.height >= TOOL_SIZE,
-            "the gear is a full toolbar button"
-        );
-        assert!(gear.y >= 800.0 - BOTTOM_BAR_HEIGHT && gear.max_y() <= 800.0);
-        assert!(
-            (gear.center().0 - SIDEBAR_PAD - DOT_TARGET / 2.0).abs() < 1e-9,
-            "the gear's centre mirrors the plus's"
-        );
-        assert!(gear.x >= 0.0);
-        let downloads = downloads_button(800.0);
-        assert!(gear.max_x() <= downloads.x, "downloads follow settings");
-        assert!((downloads.center().1 - dots[0].center().1).abs() < 1e-9);
-        let agents = agents_button(800.0);
-        assert!(downloads.max_x() < agents.x, "agents follow downloads");
-        assert!((agents.center().1 - dots[0].center().1).abs() < 1e-9);
-        assert!(
-            agents.max_x() + space::S8 <= tag.x,
-            "the tag follows agents"
-        );
-        // The tag fades in a narrow sidebar, but the dots never reach agents.
-        assert!(space_dots(240.0, 800.0, 3)[0].x >= tag.x + 56.0);
-        assert!(space_dots(MIN_SIDEBAR, 800.0, 3)[0].x >= agents.max_x() + DOT_GAP);
     }
 
     const MIN_SIDEBAR: f64 = crate::model::sidebar::MIN_WIDTH;
@@ -545,21 +391,5 @@ mod tests {
         assert!(r.height > command_bar_frame(content, 0).height);
         let narrow = command_bar_frame(Rect::new(0.0, 0.0, 400.0, 600.0), 0);
         assert!(narrow.width <= 400.0);
-    }
-
-    #[test]
-    fn the_space_name_sits_before_the_dots_and_fits_the_bar() {
-        let (w, h) = (240.0, 800.0);
-        let dots = space_dots(w, h, 3);
-        // About "Personal", the first space's name, fits whole.
-        let name = space_name_frame(w, h, 3, 56.0);
-        assert!((name.max_x() + space::S4 - dots[0].x).abs() < 1e-9);
-        assert!((name.width - 56.0).abs() < 1e-9);
-        assert!(name.y >= h - BOTTOM_BAR_HEIGHT);
-        let long = space_name_frame(w, h, 3, 900.0);
-        assert!(
-            long.x >= agents_button(h).max_x(),
-            "a long name is cut short"
-        );
     }
 }

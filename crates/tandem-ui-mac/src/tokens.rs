@@ -439,8 +439,6 @@ pub mod web_panel {
     pub const ICON: f64 = 28.0;
     /// The favicon inside a panel's icon: the row favicon.
     pub const FAVICON: f64 = 18.0;
-    /// Between two panel icons.
-    pub const ICON_GAP: f64 = 4.0;
 }
 
 /// The replay: a short video of an agent's steps, one frame each. See ADR 0034.

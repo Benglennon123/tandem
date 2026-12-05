@@ -111,12 +111,10 @@ impl State {
     /// The space dots' targets, in sidebar coordinates. The strip has none:
     /// its space button switches spaces.
     pub(super) fn dot_targets(&self) -> Vec<Rect> {
-        let count = self.browser.spaces().len();
         if self.on_top() {
             return Vec::new();
         }
-        let (width, height) = self.sidebar_size();
-        layout::space_dots(width, height, count)
+        self.foot().dots
     }
 
     /// Frames of the strip, its pages, the bar buttons and the space dots.
@@ -162,7 +160,7 @@ impl State {
             }
         }
 
-        // The space button stands in for the sidebar's bottom bar.
+        // The space button stands in for the sidebar's space row.
         ui.settings.setHidden(true);
         ui.agents.setHidden(true);
         self.place_downloads_button(None);

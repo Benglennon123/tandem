@@ -176,7 +176,7 @@ Visible tabs download through CEF. `tandem-engine-cef::embed::download` handles 
 1. Every download goes to `~/Downloads` with no dialog, except an agent's. A download from a page an agent drives goes to the profile's agent downloads folder, `tandem_core::paths::agent_downloads_dir`. `download::safe_file_name` cleans the name, and `download::unique_path` adds `-2`, `-3` before the extension if the name is taken on disk or by a running download.
 2. Progress reaches the chrome as `PageEvent::Download`. The shell turns it into a `DownloadUpdate` for the chrome model in `tandem-ui-mac::model::downloads`.
 3. A finished file gets the macOS quarantine attribute through Launch Services' quarantine properties, with the file and page URLs, as Safari does.
-4. The downloads button in the sidebar's bottom bar, between settings and agents, opens a card above it with every download this session: progress, cancel, show in Finder and open (`model::downloads::list`, drawn by `mac/controller/downloads/`). With the tabs on top the same card hangs under the toolbar's downloads button. ⌥⌘L (`Command::ShowDownloads`) opens either.
+4. The downloads button on the sidebar's tool shelf, between settings and agents, opens a card above it with every download this session: progress, cancel, show in Finder and open (`model::downloads::list`, drawn by `mac/controller/downloads/`). With the tabs on top the same card hangs under the toolbar's downloads button. ⌥⌘L (`Command::ShowDownloads`) opens either.
 5. A download starts as an agent's when its tab is owned by that agent and the agent has control. Its row's line is in mono, in the accent. Yours stay in ink.
 6. An agent's download also reaches the broker, through the page's `PageOwner` as a `PageReport::Download`. The broker gives it an ID, such as `d1`, that the action's `downloads` names. `tandem.readDownload` reads it as text, up to 64 KB, and waits up to 10 s for one still running. The action that starts a download waits for it to begin, so its result names it.
 
@@ -260,7 +260,7 @@ The first launch opens a welcome that fills the browser window. `model::welcome`
 
 Settings show on the page sheet, where a web page would be, with the sidebar beside them. See [ADR 0020](adr/0020-settings-open-in-the-page.md). `model::settings_page` holds the panes, their copy and the layout. The view is `mac/settings/page.rs`, and `mac::controller::cover` hosts it.
 
-- The gear at the left of the sidebar's bottom bar, Cmd+Comma, the app menu's "Settings…" and "Settings" in the command bar open them in the window the human used last, private or not. With no window open, a normal window opens for them.
+- The gear at the left of the sidebar's tool shelf, Cmd+Comma, the app menu's "Settings…" and "Settings" in the command bar open them in the window the human used last, private or not. With no window open, a normal window opens for them.
 - A list of panes runs down the left: Appearance, Search, Tabs, Default browser, Import. The pane you pick shows on the right, under its title and one quiet line, and scrolls when the sheet is short. The arrow keys walk the list.
 - They act like a page. The address bar reads "Settings" and the gear stays lit. Showing another tab or space leaves them. Cmd+W, Done and Escape close them. They open again on the pane shown last.
 - `cover` places a page in one of two ways: over the whole window for the welcome, or on the sheet for settings. Only one shows at a time. The sidebar and chrome commands keep working on the sheet.

@@ -16,7 +16,7 @@ use crate::model::layout::{
 use crate::model::sidebar::SidebarSide;
 use crate::tokens::agent_panel::MIN_PAGE;
 use crate::tokens::space;
-use crate::tokens::web_panel::{FLOAT_INSET, GAP, GRIP, HEADER, ICON, ICON_GAP, REVEAL};
+use crate::tokens::web_panel::{FLOAT_INSET, GAP, GRIP, HEADER, ICON, REVEAL};
 
 /// The side of the page a panel takes: across from the sidebar.
 #[must_use]
@@ -257,30 +257,41 @@ impl PanelBar {
     }
 }
 
-/// The bar above the sidebar's bottom bar for `count` panels, in a sidebar
-/// `width` wide. Icons run left to right and wrap. With no panels there is no
-/// bar: the first panel is added from the tab menu or the command bar.
+/// The icons in the sidebar's tool shelf for `count` panels, in a room
+/// `width` wide right of the tools. Icons run left to right, each row ending at
+/// the room's right edge, and wrap into more rows when they run out of room.
+/// The tool step matches the toolbar's. With no panels there is no bar: the
+/// first panel is added from the tab menu or the command bar.
 #[must_use]
-pub fn sidebar_bar(count: usize, width: f64) -> PanelBar {
+pub fn shelf_bar(count: usize, width: f64) -> PanelBar {
     if count == 0 {
         return PanelBar::default();
     }
-    let step = ICON + ICON_GAP;
-    let inner = (width - 2.0 * SIDEBAR_PAD + ICON_GAP).max(step);
-    // Whole icons per row, at least one. Small, so the cast is exact.
+    let step = ICON + TOOL_GAP;
+    let slots = count + 1;
+    // Whole icons per row, at least one. Small, so the casts are exact.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let per_row = ((inner / step).floor() as usize).max(1);
+    let per_row = (((width + TOOL_GAP) / step).floor() as usize).max(1);
+    let rows = slots.div_ceil(per_row);
     let at = |i: usize| {
         let (row, col) = (i / per_row, i % per_row);
+        // The last row may be short. It still ends at the right edge.
+        let in_row = if row + 1 == rows {
+            slots - row * per_row
+        } else {
+            per_row
+        };
         #[allow(clippy::cast_precision_loss)]
-        let (row, col) = (row as f64, col as f64);
-        Rect::new(SIDEBAR_PAD + col * step, space::S4 + row * step, ICON, ICON)
+        let (row, col, in_row) = (row as f64, col as f64, in_row as f64);
+        let left = width - in_row * step + TOOL_GAP;
+        Rect::new(left + col * step, row * (ICON + space::S4), ICON, ICON)
     };
-    let icons = (0..count).map(at).collect();
     let add = at(count);
+    #[allow(clippy::cast_precision_loss)]
+    let height = rows as f64 * (ICON + space::S4) - space::S4;
     PanelBar {
-        height: add.max_y() + space::S4,
-        icons,
+        height,
+        icons: (0..count).map(at).collect(),
         add: Some(add),
     }
 }
@@ -484,27 +495,36 @@ mod tests {
 
     #[test]
     fn no_panels_no_bar() {
-        assert_eq!(sidebar_bar(0, 240.0), PanelBar::default());
+        assert_eq!(shelf_bar(0, 240.0), PanelBar::default());
         assert_eq!(strip_bar(0, 900.0, 57.0), PanelBar::default());
         assert_eq!(strip_width(0), 0.0);
     }
 
     #[test]
-    fn sidebar_icons_wrap_and_end_in_a_plus() {
-        let bar = sidebar_bar(8, 240.0);
-        // 224 pt inside the pads, 32 pt a step: 7 a row.
-        assert_eq!(bar.icons[6].y, bar.icons[0].y);
-        assert!(bar.icons[7].y > bar.icons[0].y);
+    fn shelf_icons_end_at_the_right_and_wrap() {
+        // 122 pt of room, 30 pt a step: 4 slots a row.
+        let bar = shelf_bar(2, 122.0);
         let add = bar.add.unwrap();
-        assert_eq!(add.y, bar.icons[7].y);
-        assert_eq!(bar.height, add.max_y() + space::S4);
-        let (x, y) = bar.icons[2].center();
-        assert_eq!(bar.hit(x, y), Some(BarHit::Icon(2)));
-        let (x, y) = add.center();
-        assert_eq!(bar.hit(x, y), Some(BarHit::Add));
-        assert_eq!(bar.hit(1.0, 1.0), None);
-        let one = sidebar_bar(1, 240.0);
-        assert_eq!(one.height, ICON + 2.0 * space::S4);
+        assert_eq!(add.max_x(), 122.0, "the plus ends the row");
+        assert_eq!(bar.icons[0].y, add.y);
+        assert_eq!(bar.height, ICON);
+        let wide = shelf_bar(5, 122.0);
+        assert!(wide.icons[4].y > wide.icons[0].y, "the fifth wraps");
+        assert_eq!(wide.icons[3].max_x(), 122.0);
+        assert_eq!(
+            wide.add.unwrap().max_x(),
+            122.0,
+            "a short row still ends right"
+        );
+        assert_eq!(wide.height, 2.0 * ICON + space::S4);
+        let (x, y) = wide.icons[2].center();
+        assert_eq!(wide.hit(x, y), Some(BarHit::Icon(2)));
+        let (x, y) = wide.add.unwrap().center();
+        assert_eq!(wide.hit(x, y), Some(BarHit::Add));
+        assert_eq!(wide.hit(1.0, 60.0), None);
+        // Too narrow for two: one a row.
+        let thin = shelf_bar(1, 20.0);
+        assert!(thin.add.unwrap().y > thin.icons[0].y);
     }
 
     #[test]
