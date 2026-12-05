@@ -15,7 +15,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Make a signed, notarized build and test it under the hardened runtime in a background run: Chromium, heavy JavaScript pages, code mode, Widevine, downloads, ad blocking and extensions. Done 2026-12-04 with `just release 0.0.0 --try`. See trying a signed build below.
 - [x] Open the signed disk image as a download. Gatekeeper showed only its "checked for malicious software" note. Done 2026-12-04.
 - [x] Check the signed build by hand: camera, microphone, location and picture in picture. Done 2026-12-04.
-- [ ] Check Bluetooth, a USB security key and saving a password to the Passwords app on the signed build.
+- [x] Check Bluetooth on the signed build: a passkey from a phone by QR code on `https://webauthn.io`. Done 2026-12-05. macOS did not ask for Bluetooth by itself. It worked once Bluetooth was turned on for tandem in System Settings.
 - [ ] Once Apple grants the passkey entitlement, test passkeys on a signed build and ship them in an update. The first release does not wait for it: Apple is slow to answer, may want a released app to look at, and passkeys from a phone by QR code work without it. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
@@ -34,6 +34,7 @@ Do these right after the repo turns public. Dependabot alerts and the repo homep
 
 - [ ] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo.
 - [ ] Turn on secret scanning with push protection in Settings, Security.
+- [ ] Fill and save passwords from Apple Passwords, through Apple's iCloud Passwords extension. It needs native messaging and a pull request that adds tandem to Apple's allow list, which wants a public release to check. Decide ADR 0046 first. Until then, people copy from the Passwords app.
 - [ ] Once a CI run on a pull request has passed, make its checks required in the `protect main` ruleset. See required checks below.
 
 ## How updates work
@@ -115,7 +116,7 @@ codesign -d --entitlements - <app> # and each helper under Contents/Frameworks
 just media-test --app <app> --suite all
 ```
 
-Then run it in the background, as `scripts/check/agent-check.py --app <app>` does, and look for `Library Validation failed` or `CODE SIGNING` in `log show` for its processes. The checks that need a person are in the smoke test: passkeys (4), media and picture in picture (5 to 5b), camera and microphone (6), location (7), notifications (8), upload (10), download (12) and print (14). Add the first launch from the disk image as a download, and saving a password to the Passwords app.
+Then run it in the background, as `scripts/check/agent-check.py --app <app>` does, and look for `Library Validation failed` or `CODE SIGNING` in `log show` for its processes. The checks that need a person are in the smoke test: passkeys (4), media and picture in picture (5 to 5b), camera and microphone (6), location (7), notifications (8), upload (10), download (12) and print (14). Add the first launch from the disk image as a download, and a passkey from a phone by QR code, which uses Bluetooth.
 
 ## Trying an update on this Mac
 

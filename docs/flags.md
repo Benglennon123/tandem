@@ -133,7 +133,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 Set in code for every build, release included:
 
 - `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`. Its comment says "until the app is signed", and the README says dev builds. In fact it is unconditional, so signed releases store Chromium's cookie key in the mock keychain too. See [not ready yet](#not-ready-yet).
-- `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation`, in `switches.rs`.
+- `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation,FedCm`, in `switches.rs`.
 - `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
 - `--load-extension` with the helper and installed extensions, only with `TANDEM_EXTENSIONS=1`.
 

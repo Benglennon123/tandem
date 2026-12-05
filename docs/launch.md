@@ -131,8 +131,8 @@ Done over Christmas 2026, before the repo goes public.
 | Passkey entitlement | Applied for on the macOS Browsers Passkeys request form, then granted, and in a provisioning profile. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) | Applied for 2026-12-04 from the App ID's Capability Requests tab. Still Submitted on 2026-12-05. Not a release blocker: passkeys from a phone by QR code work without it, and Apple may want a released app to look at. Touch ID passkeys ship in an update once it is granted |
 | Passkeys in agent tabs | Every passkey use shows the macOS sheet, so the human approves it. Apple may ask | Not checked |
 | Sparkle keys | `just update-keys`, public key committed, private key backed up | Key made 2026-12-04 and its public half committed. The private key is in the release Mac's login keychain. Private key backed up 2026-12-04 |
-| Hardened runtime | Camera, microphone, location, passkeys and heavy JavaScript pages work on the signed build | First notarized build 2026-12-04, from `just release 0.0.0 --try`. Chromium, JIT in pages and code mode, WebAssembly, WebGL, Widevine, downloads, ad blocking and extensions pass in a background run. The disk image opens with only Gatekeeper's "checked" note. Entitlements narrowed per process, see [ADR 0053](adr/0053-hardened-runtime-entitlements-per-process.md). Checked by hand on the signed build: camera, microphone, location and picture in picture. The camera crash it found is fixed, see `crates/tandem-engine-cef/src/switches.rs`. Bluetooth and passwords not checked yet |
-| Updates | A full update on this Mac with a local feed, then from the real feed | Not run |
+| Hardened runtime | Camera, microphone, location, passkeys and heavy JavaScript pages work on the signed build | First notarized build 2026-12-04, from `just release 0.0.0 --try`. Chromium, JIT in pages and code mode, WebAssembly, WebGL, Widevine, downloads, ad blocking and extensions pass in a background run. The disk image opens with only Gatekeeper's "checked" note. Entitlements narrowed per process, see [ADR 0053](adr/0053-hardened-runtime-entitlements-per-process.md). Checked by hand on the signed build: camera, microphone, location and picture in picture. The camera crash it found is fixed, see `crates/tandem-engine-cef/src/switches.rs`. Bluetooth checked 2026-12-05 with a phone passkey. A startup crash on claude.ai's Google sign-in, from FedCM on CEF 158, fixed the same day. Saved passwords wait for ADR 0046 |
+| Updates | A full update on this Mac with a local feed, then from the real feed | Local feed done 2026-12-04 with `--unsigned`. Real feed not run |
 | First launch after an update | `app_launched` `window_ms` on the first launch of a signed build, under 2 s | Not measured |
 
 ### Browser
@@ -142,7 +142,7 @@ Done over Christmas 2026, before the repo goes public.
 | Memory | `just mem-bench`, tandem and Chrome, 3 runs, quiet Mac. The human runs it | No more than Chrome's at 10, 30 and 60 tabs and after the idle phase | Not measured |
 | Scrolling | `--show-fps-counter` on the same long page as Chrome and Zen | No more dropped frames than Chrome | Not measured |
 | Smoke test | On the launch build | 22 of 22 | |
-| Release checklist | [releasing](releasing.md#before-the-first-public-release) | Every item done | Not started |
+| Release checklist | [releasing](releasing.md#before-the-first-public-release) | Every item done | In progress. Open: release benchmark, Widevine, repo public, first publish |
 
 ## Changing the bar
 
