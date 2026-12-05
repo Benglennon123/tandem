@@ -1,0 +1,34 @@
+---
+// A quiet link to the repo with its star count, read at build time. Before the repo is
+// public there is no count, so it reads "Star on GitHub".
+import { repo } from '../lib/links';
+import { stars } from '../lib/github';
+import { formatStars } from '../lib/stars';
+
+const count = await stars();
+const shown = count === null ? null : formatStars(count);
+const label = shown ? `Star tandem on GitHub, ${shown} stars` : 'Star tandem on GitHub';
+---
+<a class="stars" href={repo} aria-label={label}>
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.27L12 17.15l-5.62 2.97 1.07-6.27L2.9 9.4l6.3-.9z"/></svg>
+  {shown ? <span><strong>{shown}</strong> GitHub stars</span> : <span>Star on GitHub</span>}
+</a>
+
+<style>
+  .stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: var(--r-row);
+    color: var(--ink-2);
+    font-size: 14px;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: color var(--fast) var(--ease-out), background-color var(--fast) var(--ease-out);
+  }
+  .stars:hover { color: var(--ink); background: var(--wash); }
+  strong { color: var(--ink); font-weight: 500; }
+  svg { flex-shrink: 0; }
+</style>

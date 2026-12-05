@@ -4,7 +4,7 @@
 // exists, so the site never shows made-up numbers.
 import LoadChart from './LoadChart.astro';
 
-const repo = 'https://github.com/Benglennon123/tandem';
+import { repo } from '../lib/links';
 const found = Object.values(import.meta.glob('../data/membench.json', { eager: true, import: 'default' }));
 
 type Point = { tabs: number; mb: number; minMb: number; maxMb: number };

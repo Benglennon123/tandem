@@ -1,20 +1,28 @@
 ---
-// The closing sheet: tandem is coming soon, and will be open source.
+// The closing sheet: tandem is coming soon, open source, and where to follow along.
 import Mark from './Mark.astro';
+import GitHubIcon from './GitHubIcon.astro';
+import { repo } from '../lib/links';
 ---
 <section id="download" class="closing">
   <div class="wrap">
     <div class="card end">
-      <Mark size={40} />
+      <span class="mark"><Mark size={40} /></span>
       <h2>Coming soon.</h2>
-      <p class="intro">tandem is still in development. When it is ready, it will be open source, for macOS.</p>
+      <p class="intro">tandem is still in development. It ships for macOS, open source under Apache 2.0.</p>
+      <div class="actions">
+        <a class="button" href={repo}><GitHubIcon />Star on GitHub</a>
+        <a class="button quiet" href="#browser">Take another look</a>
+      </div>
     </div>
   </div>
 </section>
 
 <style>
-  .end { padding: 64px 24px; text-align: center; }
-  .end :global(svg) { margin-bottom: 24px; }
+  .end { padding: 72px 24px; text-align: center; }
+  .mark { display: inline-flex; margin-bottom: 24px; }
   h2, .intro { margin-left: auto; margin-right: auto; }
-  .intro { margin-bottom: 0; }
+  .intro { margin-bottom: 32px; }
+  /* The card is sheet, so the quiet button takes paper with a hairline to stand off it. */
+  .quiet { background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
 </style>

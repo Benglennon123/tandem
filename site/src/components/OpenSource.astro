@@ -1,0 +1,71 @@
+---
+// Open source: the whole browser is one public repo under Apache 2.0, and what that lets you check.
+// Every claim here is in the repo: LICENSE, docs/telemetry.md, apps/tandem-memstat and bench/.
+import GitHubIcon from './GitHubIcon.astro';
+import { repo } from '../lib/links';
+import { stars } from '../lib/github';
+import { formatStars } from '../lib/stars';
+
+const count = await stars();
+
+const points = [
+  ['Read every line', 'The browser, the tools your agents use and this site live in one repo.'],
+  ['Build it yourself', 'A build from source, without our key, sends no usage reports at all.'],
+  ['See what is sent', 'Every usage event is listed in the repo, with what it carries.', `${repo}/blob/main/docs/telemetry.md`],
+  ['Check our numbers', 'The memory and agent benchmarks are in the repo, so you can run them on your Mac.'],
+];
+---
+<section id="open-source">
+  <div class="wrap">
+    <p class="eyebrow chapter"><span>03</span>Open source</p>
+    <div class="split">
+      <div>
+        <h2>All of it, in the open.</h2>
+        <p class="intro">Every part of tandem is open source. The repo opens to everyone when tandem ships.</p>
+        <p class="meta">Apache 2.0{count !== null && <><span aria-hidden="true">·</span>{formatStars(count)} stars</>}</p>
+        <div class="buttons">
+          <a class="button" href={repo}><GitHubIcon />Star on GitHub</a>
+          <a class="button quiet" href={`${repo}/tree/main`}>Browse source</a>
+        </div>
+      </div>
+      <ul class="points">
+        {points.map(([title, text, href]) => (
+          <li>
+            <h3>{href ? <a href={href}>{title}</a> : title}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .split { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: start; }
+  .intro { margin-bottom: 24px; }
+  .meta { display: flex; gap: 8px; margin: 0 0 16px; color: var(--ink-3); font-size: 14px; font-weight: 500; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .points {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .points li {
+    padding: 24px;
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sheet);
+  }
+  .points h3 { font-size: 16px; }
+  .points h3 a { text-underline-offset: 3px; }
+  .points p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .points { grid-template-columns: 1fr; }
+  }
+</style>

@@ -1,15 +1,17 @@
 ---
 // The page footer.
+import { repo } from '../lib/links';
 ---
 <footer>
   <div class="wrap">
     <span>tandem</span>
     <span>Made for people who run agents all day.</span>
-    <a href="/privacy">Privacy</a>
+    <span class="links"><a href={repo}>GitHub</a><a href="/privacy">Privacy</a></span>
   </div>
 </footer>
 
 <style>
   footer { padding: 32px 0 48px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 13px; }
+  .links { display: flex; gap: 20px; }
   .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 </style>
