@@ -13,6 +13,11 @@
 //! the end of a scroll, or a page that says it is loading. When that is likely, the
 //! driver calls [`Settle::expect_change`] once, and the settle waits up to [`LATE`]
 //! for a first change before it counts the page as settled.
+//!
+//! A click, a choice or a scroll shows its effect at once, if it has one. After such
+//! an input, set with [`Settle::quick`], a page that shows no change at all for
+//! [`STILL`] and then through its next frame has settled, without the whole quiet
+//! window. Once anything changes, the usual window applies.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -30,6 +35,16 @@ pub(crate) const QUIET: Duration = Duration::from_millis(150);
 /// loaded are already counted, and a page that says it is loading waits for a late
 /// change, so a short window is enough.
 pub(crate) const LOAD_QUIET: Duration = Duration::from_millis(50);
+
+/// How long a page that shows no change after a quick input is watched before its
+/// next frame is checked.
+pub(crate) const STILL: Duration = Duration::from_millis(50);
+
+/// Runs in the page and resolves once its next frame is drawn and a task after it has
+/// run, so style, layout and timers of zero the input queued have all run. A hidden
+/// page draws no frames, so it resolves after 100 ms at most.
+pub(crate) const FRAME_FN: &str =
+    "new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); })";
 
 /// The longest a settle waits, however busy the page is.
 pub(crate) const CAP: Duration = Duration::from_millis(2_000);
@@ -66,6 +81,9 @@ pub(crate) enum Poll {
     Wait(Duration),
     /// Settled: quiet for the whole window.
     Settled,
+    /// Nothing has changed since a quick input. Check the page's next frame with
+    /// [`FRAME_FN`], then call [`Settle::frame_drawn`].
+    Frame,
     /// The cap ran out first. The result returns anyway, with the page as it is.
     Capped,
 }
@@ -83,6 +101,12 @@ pub(crate) struct Settle {
     /// From when a late change is expected, and until when.
     expect: Option<(Instant, Instant)>,
     quiet: Duration,
+    /// Whether the input was quick, as in [`Settle::quick`].
+    quick: bool,
+    /// Whether anything changed since the wait started.
+    stirred: bool,
+    /// Whether a frame was drawn after [`STILL`].
+    drawn: bool,
 }
 
 impl Settle {
@@ -97,12 +121,34 @@ impl Settle {
             layout: None,
             expect: None,
             quiet: QUIET,
+            quick: false,
+            stirred: false,
+            drawn: false,
         }
     }
 
     /// Uses [`LOAD_QUIET`], for a settle after a document's `load`.
     pub(crate) fn after_load(&mut self) {
         self.quiet = LOAD_QUIET;
+    }
+
+    /// Says the input was a click, a choice or a scroll, whose effects start at once.
+    /// If nothing changes for [`STILL`] and through the next frame, the page has
+    /// settled. Typing and hovering are not quick, since pages debounce them.
+    pub(crate) fn quick(&mut self) {
+        self.quick = true;
+    }
+
+    /// The frame [`Poll::Frame`] asked for was drawn. Changes it brought are fed in
+    /// before the next poll.
+    pub(crate) fn frame_drawn(&mut self) {
+        self.drawn = true;
+    }
+
+    /// Something changed at `now`.
+    fn touch(&mut self, now: Instant) {
+        self.last_change = now;
+        self.stirred = true;
     }
 
     /// Expects a change from `now`, as on a page that loads more late. Until one comes
@@ -122,25 +168,27 @@ impl Settle {
     pub(crate) fn restart(&mut self, now: Instant) {
         self.started = now;
         self.last_change = now;
+        self.stirred = false;
+        self.drawn = false;
     }
 
     /// A request started. Its ID is the DevTools `requestId`.
     pub(crate) fn request_started(&mut self, id: impl Into<String>, now: Instant) {
         self.requests.insert(id.into(), now);
-        self.last_change = now;
+        self.touch(now);
     }
 
     /// A request finished or failed.
     pub(crate) fn request_finished(&mut self, id: &str, now: Instant) {
         self.senders.remove(id);
         if self.requests.remove(id).is_some() {
-            self.last_change = now;
+            self.touch(now);
         }
     }
 
     /// The DOM or layout changed, or a frame navigated.
     pub(crate) fn changed(&mut self, now: Instant) {
-        self.last_change = now;
+        self.touch(now);
     }
 
     /// A frame started or stopped loading.
@@ -150,14 +198,14 @@ impl Settle {
         } else {
             self.loading.remove(frame);
         }
-        self.last_change = now;
+        self.touch(now);
     }
 
     /// A layout sample: Chromium's `LayoutCount` and `Nodes` from
     /// `Performance.getMetrics`. A change from the last sample counts as a change.
     pub(crate) fn layout(&mut self, sample: (u64, u64), now: Instant) {
         if self.layout.is_some_and(|last| last != sample) {
-            self.last_change = now;
+            self.touch(now);
         }
         self.layout = Some(sample);
     }
@@ -233,6 +281,16 @@ impl Settle {
         if let Some(until) = busy_until {
             return Poll::Wait((until - now).min(cap_left));
         }
+        if self.quick && !self.stirred && self.expect.is_none() {
+            if self.drawn {
+                return Poll::Settled;
+            }
+            let still_at = self.last_change + STILL;
+            if now >= still_at {
+                return Poll::Frame;
+            }
+            return Poll::Wait((still_at - now).min(cap_left));
+        }
         let quiet_at = self.last_change + self.quiet;
         if now >= quiet_at {
             return Poll::Settled;
@@ -270,6 +328,59 @@ mod tests {
         assert_eq!(s.poll(t0), Poll::Wait(QUIET));
         assert_eq!(s.poll(t0 + ms(100)), Poll::Wait(ms(50)));
         assert_eq!(s.poll(t0 + QUIET), Poll::Settled);
+    }
+
+    #[test]
+    fn a_quick_input_that_changes_nothing_settles_after_a_still_frame() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.quick();
+        assert_eq!(s.poll(t0), Poll::Wait(STILL));
+        assert_eq!(s.poll(t0 + STILL), Poll::Frame);
+        s.frame_drawn();
+        assert_eq!(s.poll(t0 + ms(60)), Poll::Settled);
+    }
+
+    #[test]
+    fn a_quick_input_that_changes_the_page_waits_the_whole_window() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.quick();
+        s.layout((1, 10), t0);
+        s.layout((2, 10), t0 + ms(30));
+        assert_eq!(s.poll(t0 + STILL), Poll::Wait(ms(130)));
+        assert_eq!(s.poll(t0 + ms(180)), Poll::Settled);
+    }
+
+    #[test]
+    fn a_change_in_the_checked_frame_waits_the_whole_window() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.quick();
+        assert_eq!(s.poll(t0 + STILL), Poll::Frame);
+        s.changed(t0 + ms(58));
+        s.frame_drawn();
+        assert_eq!(s.poll(t0 + ms(60)), Poll::Wait(ms(148)));
+        assert_eq!(s.poll(t0 + ms(208)), Poll::Settled);
+    }
+
+    #[test]
+    fn a_quick_input_still_waits_for_its_requests() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.quick();
+        s.request_started("1", t0 + ms(5));
+        assert_eq!(s.poll(t0 + STILL), Poll::Wait(ms(755)));
+    }
+
+    #[test]
+    fn a_quick_wait_starts_afresh_at_the_input() {
+        let t0 = Instant::now();
+        let mut s = Settle::new(t0);
+        s.quick();
+        s.changed(t0 + ms(5));
+        s.restart(t0 + ms(10));
+        assert_eq!(s.poll(t0 + ms(10) + STILL), Poll::Frame);
     }
 
     #[test]

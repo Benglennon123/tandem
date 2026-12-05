@@ -65,6 +65,14 @@ impl ScrollMetrics {
     }
 }
 
+/// Whether a scroll from `start` to `after` reached the end where a feed loads more,
+/// so a late change is likely. A box already at its end that did not move fires no
+/// scroll event, so nothing loads late. The scroll that reached the end waited already.
+pub(crate) fn reached_end(to: ScrollTo, start: ScrollMetrics, after: ScrollMetrics) -> bool {
+    let moved = (after.top - start.top).abs() >= 1.0;
+    at_end(to, after) && (moved || after.range() < 1.0)
+}
+
 /// Whether a scroll ended where a feed loads more: at the bottom of its box, on a
 /// scroll down, to the bottom, or to a percent. A box that cannot scroll counts, since
 /// its first rows may not have come yet.
@@ -195,6 +203,23 @@ mod tests {
         };
         assert!(
             at_end(ScrollTo::Bottom, short),
+            "a box that cannot scroll yet"
+        );
+    }
+
+    #[test]
+    fn a_scroll_already_at_the_end_expects_nothing_late() {
+        let end = ScrollMetrics { top: 2000.0, ..MID };
+        assert!(reached_end(ScrollTo::Bottom, MID, end));
+        assert!(!reached_end(ScrollTo::Bottom, end, end));
+        assert!(!reached_end(ScrollTo::Down, MID, MID));
+        let short = ScrollMetrics {
+            top: 0.0,
+            height: 400.0,
+            ..MID
+        };
+        assert!(
+            reached_end(ScrollTo::Down, short, short),
             "a box that cannot scroll yet"
         );
     }

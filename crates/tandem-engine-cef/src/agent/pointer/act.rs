@@ -119,7 +119,8 @@ impl AgentPage {
         let drop = self.aim(to, false).await?;
         self.aimed_at(&drop.located, MarkShape::Ring);
         let devtools = self.devtools().await?;
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        watch.quick();
         let mut events = devtools.events()?;
         let mut drag = Drag::new(source.point, drop.point);
         let mut data = Value::Null;
@@ -292,7 +293,10 @@ impl AgentPage {
         devtools: &DevTools,
         events: Vec<MouseEvent>,
     ) -> Result<(), EngineError> {
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        if mouse::presses(&events) {
+            watch.quick();
+        }
         for event in events {
             devtools
                 .call("Input.dispatchMouseEvent", event.params())

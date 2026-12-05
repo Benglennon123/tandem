@@ -104,7 +104,8 @@ impl AgentPage {
 
     /// Lets the page settle after a dialog was answered.
     pub(super) async fn after_dialog(&mut self) -> Result<ActionResult, EngineError> {
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        watch.quick();
         self.settled(watch).await?;
         self.result().await
     }
