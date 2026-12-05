@@ -29,12 +29,17 @@ fi
 out_dir="${1:-target/bundle}"
 
 : "${CEF_PATH:?set CEF_PATH, for example to \$HOME/.local/share/cef-codecs}"
-# cef-dll-sys downloads the official CEF into an empty CEF_PATH, and that build has no
-# H.264 or AAC. Our build carries tandem-codecs.txt. Only the official path,
-# ~/.local/share/cef, may hold a build without it.
+# The CEF version the binaries are built against, from the cef-dll-sys version.
+cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
+
+# cef-dll-sys downloads the official CEF into CEF_PATH when it holds no build of this
+# version, and that build has no H.264 or AAC. Our build carries tandem-codecs.txt.
+# Only the official path, ~/.local/share/cef, may hold a build without it. A codec
+# build of an older version does not count: after a CEF bump it sits beside the
+# official download, which would ship without codecs.
 if [[ "$CEF_PATH" != "$HOME/.local/share/cef" ]] \
-  && [[ -z "$(find "$CEF_PATH" -maxdepth 3 -name tandem-codecs.txt 2>/dev/null)" ]]; then
-  echo "no CEF build in $CEF_PATH. Run just build-cef-codecs (about 3 hours, see" >&2
+  && [[ -z "$(find "$CEF_PATH/$cef_version" -maxdepth 2 -name tandem-codecs.txt 2>/dev/null)" ]]; then
+  echo "no CEF $cef_version build in $CEF_PATH. Run just build-cef-codecs (about 3 hours, see" >&2
   echo "docs/cef-codecs.md), or set CEF_PATH=\$HOME/.local/share/cef for the official" >&2
   echo "download without H.264 and AAC." >&2
   exit 1
@@ -73,7 +78,6 @@ bin_dir="$target_dir/$profile"
 # $CEF_PATH directly if it already holds one. Take the version the binaries were built
 # against: after a CEF bump both versions sit side by side, and a framework of the other
 # version would not match the binaries.
-cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
 framework="$(find "$CEF_PATH/$cef_version" "$CEF_PATH" -maxdepth 2 -type d -name 'Chromium Embedded Framework.framework' 2>/dev/null | head -n 1)"
 if [[ -z "$cef_version" || -z "$framework" ]]; then
   echo "no CEF $cef_version framework under $CEF_PATH. Build once with --features cef to download it." >&2

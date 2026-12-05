@@ -47,7 +47,7 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## What it builds
 
-- CEF 156.0.31, branch 8078, commit `e603d97`, the release cef-rs `=156.7.0` pins.
+- CEF 158.0.6, branch 8127, commit `23f1736`, the release cef-rs `=158.0.0` pins.
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome`, with ThinLTO and PGO as Chrome ships.
 - `symbol_level=0` and no dSYMs, to save hours and disk.
@@ -84,7 +84,7 @@ just build-cef-codecs --work /Volumes/cef-build
 ## Needs
 
 - An arm64 Mac.
-- Xcode. CEF branch 8078 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
+- Xcode. CEF branch 8127 asks for Xcode 27.0 with the 27.0 SDK on macOS 26.6 or newer. Xcode 27.2 works. Chromium's pinned 26.5 SDK applies only to Google's internal Xcode, so the system Xcode is used.
 - Python 3, git and curl. The script fetches depot_tools itself.
 
 ## Rebuild for a new CEF release

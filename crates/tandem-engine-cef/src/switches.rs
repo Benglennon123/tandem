@@ -100,17 +100,33 @@ fn merge_features(list: &mut Vec<String>, value: Option<String>) {
     }
 }
 
-/// The switches for the browser process: [`DISABLED_FEATURES`] and
-/// [`ENABLED_FEATURES`], then `extra`.
+/// The switches whose features [`for_browser`] merges, so the caller reads their
+/// values from the command line first and passes them as `present`.
+pub(crate) const FEATURE_SWITCHES: [&str; 2] = [DISABLE_FEATURES, ENABLE_FEATURES];
+
+/// The switches for the browser process: the features in `present`, then
+/// [`DISABLED_FEATURES`] and [`ENABLED_FEATURES`], then `extra`.
 ///
-/// Chromium keeps only the last `--disable-features` and `--enable-features`, so
-/// those in `extra` are merged into tandem's lists instead of replacing them. A
-/// feature given in `extra` takes the place of tandem's own of the same name, and
-/// one it turns off is no longer turned on.
+/// A command line keeps one value per switch, and setting it again replaces the
+/// last. So every list is merged into one instead. `present` holds the feature
+/// switches already on the command line: CEF turns features off there before
+/// tandem adds its own, such as `AperitifHelpers` since CEF 158, whose helper apps
+/// the bundle does not have. Dropping CEF's list made every helper fail to launch.
+/// A later feature takes the place of an earlier one of the same name, and one
+/// turned off is no longer turned on. Only feature switches in `present` count.
 #[must_use]
-pub(crate) fn for_browser(extra: Vec<Switch>) -> Vec<Switch> {
-    let mut disabled: Vec<String> = DISABLED_FEATURES.iter().map(|&f| f.to_owned()).collect();
-    let mut enabled: Vec<String> = ENABLED_FEATURES.iter().map(|&f| f.to_owned()).collect();
+pub(crate) fn for_browser(present: Vec<Switch>, extra: Vec<Switch>) -> Vec<Switch> {
+    let mut disabled: Vec<String> = Vec::new();
+    let mut enabled: Vec<String> = Vec::new();
+    for switch in present {
+        match switch.name.as_str() {
+            DISABLE_FEATURES => merge_features(&mut disabled, switch.value),
+            ENABLE_FEATURES => merge_features(&mut enabled, switch.value),
+            _ => {}
+        }
+    }
+    merge_features(&mut disabled, Some(DISABLED_FEATURES.join(",")));
+    merge_features(&mut enabled, Some(ENABLED_FEATURES.join(",")));
     let mut rest = Vec::with_capacity(extra.len());
     for switch in extra {
         match switch.name.as_str() {
@@ -209,7 +225,7 @@ mod tests {
 
     #[test]
     fn browser_turns_off_the_code_sign_clone_and_caps_the_back_forward_cache() {
-        let s = for_browser(Vec::new());
+        let s = for_browser(Vec::new(), Vec::new());
         assert_eq!(
             s,
             vec![
@@ -226,10 +242,38 @@ mod tests {
     }
 
     #[test]
+    fn features_cef_already_turned_off_stay_off() {
+        let present =
+            parse("--disable-features=AperitifHelpers,MacAppCodeSignClone --enable-features=Cef");
+        let s = for_browser(present, parse("--disable-features=Foo"));
+        assert_eq!(
+            s[0].value.as_deref(),
+            Some(
+                format!(
+                    "AperitifHelpers,MacAppCodeSignClone,{},Foo",
+                    DISABLED_FEATURES[1..].join(",")
+                )
+                .as_str()
+            )
+        );
+        assert_eq!(
+            s[1].value.as_deref(),
+            Some("Cef,BackForwardCacheSize:cache_size/2")
+        );
+    }
+
+    #[test]
+    fn only_feature_switches_count_as_present() {
+        let s = for_browser(parse("--show-fps-counter"), Vec::new());
+        assert_eq!(s, for_browser(Vec::new(), Vec::new()));
+    }
+
+    #[test]
     fn enabled_features_from_the_environment_merge_by_name() {
-        let s = for_browser(parse(
-            "--enable-features=Foo,BackForwardCacheSize:cache_size/1,,Bar<Trial",
-        ));
+        let s = for_browser(
+            Vec::new(),
+            parse("--enable-features=Foo,BackForwardCacheSize:cache_size/1,,Bar<Trial"),
+        );
         assert_eq!(
             s[1].value.as_deref(),
             Some("BackForwardCacheSize:cache_size/1,Foo,Bar<Trial")
@@ -238,7 +282,7 @@ mod tests {
 
     #[test]
     fn a_feature_turned_off_is_not_turned_on() {
-        let s = for_browser(parse("--disable-features=BackForwardCacheSize"));
+        let s = for_browser(Vec::new(), parse("--disable-features=BackForwardCacheSize"));
         assert_eq!(
             s,
             vec![Switch {
@@ -253,9 +297,10 @@ mod tests {
 
     #[test]
     fn browser_merges_disabled_features_from_the_environment() {
-        let s = for_browser(parse(
-            "--show-fps-counter --disable-features=Foo,MacAppCodeSignClone,,Bar",
-        ));
+        let s = for_browser(
+            Vec::new(),
+            parse("--show-fps-counter --disable-features=Foo,MacAppCodeSignClone,,Bar"),
+        );
         assert_eq!(
             s,
             vec![
@@ -277,14 +322,17 @@ mod tests {
 
     #[test]
     fn no_extensions_change_nothing() {
-        let s = for_browser(Vec::new());
+        let s = for_browser(Vec::new(), Vec::new());
         assert_eq!(with_extensions(s.clone(), &[]), s);
     }
 
     #[test]
     fn extensions_load_unpacked_past_chromiums_gate() {
         let s = with_extensions(
-            for_browser(parse("--load-extension=/tmp/mine --show-fps-counter")),
+            for_browser(
+                Vec::new(),
+                parse("--load-extension=/tmp/mine --show-fps-counter"),
+            ),
             &["/p/helper".to_owned()],
         );
         assert_eq!(
@@ -316,9 +364,10 @@ mod tests {
     #[test]
     fn the_gate_is_turned_off_once() {
         let s = with_extensions(
-            for_browser(parse(
-                "--disable-features=DisableLoadExtensionCommandLineSwitch",
-            )),
+            for_browser(
+                Vec::new(),
+                parse("--disable-features=DisableLoadExtensionCommandLineSwitch"),
+            ),
             &["/p/helper".to_owned()],
         );
         assert_eq!(
