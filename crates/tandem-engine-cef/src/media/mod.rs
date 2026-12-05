@@ -6,10 +6,19 @@
 //! changes through a console message carrying a per-process marker. The display
 //! handler picks those up and hides them from the page's console.
 //!
+//! The renderer runs the script when a frame's script context is made, before the
+//! page's own scripts (`renderer`). A sandboxed frame that may not run script makes no
+//! context, so it is never asked to run the watcher and logs nothing. The script adds
+//! no names to the page: what it replaces still reads as native code, and picture in
+//! picture's hooks hang off a symbol named by the marker.
+//!
 //! Known gaps: Web Audio API sound is not seen, nor media inside closed shadow roots.
 //! A page that replaces `console.debug` before load ends hides its audio from us.
 //! A page can fake its own state, which only changes its own tab's indicator.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
+
+#[cfg(feature = "cef")]
+pub(crate) mod renderer;
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher as _, Hasher as _};
@@ -30,6 +39,31 @@ pub(crate) fn marker() -> &'static str {
     &MARKER
 }
 
+/// Extra info key holding the marker, which flags a browser for the watcher.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const EXTRA_KEY: &str = "tandem.media";
+
+/// Flags a new browser for the watcher, with this process's marker.
+#[cfg(feature = "cef")]
+pub(crate) fn add_extra_info(extra: &mut Option<cef::DictionaryValue>) {
+    use cef::{CefString, ImplDictionaryValue as _};
+    if extra.is_none() {
+        *extra = cef::dictionary_value_create();
+    }
+    if let Some(extra) = extra.as_ref() {
+        extra.set_string(
+            Some(&CefString::from(EXTRA_KEY)),
+            Some(&CefString::from(marker())),
+        );
+    }
+}
+
+/// The symbol name picture in picture's hooks hang off, in a page's `Symbol.for`.
+#[must_use]
+pub(crate) fn pip_key(marker: &str) -> String {
+    format!("{marker}pip")
+}
+
 /// True for a frame ID that is safe to paste into the watcher script.
 fn safe_id(id: &str) -> bool {
     !id.is_empty()
@@ -42,8 +76,9 @@ fn safe_id(id: &str) -> bool {
 ///
 /// It records every media element that plays, including ones never added to the
 /// DOM such as `new Audio()`, and reports `1` when any of them is audible and `0`
-/// when none is. Running it twice in one document only reports again. It also
-/// reports DRM events, through [`crate::drm::WATCHER_PART`].
+/// when none is. It runs once per script context. It also reports DRM events,
+/// through [`crate::drm::WATCHER_PART`]. A function it replaces is wrapped by
+/// `native`, a proxy of the original, so it still reads as native code.
 #[must_use]
 pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
     if !safe_id(frame_id) || !safe_id(marker.trim_end_matches(':')) {
@@ -51,9 +86,10 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
     }
     Some(format!(
         r"(() => {{
-  if (window.__tandemMedia) {{ window.__tandemMedia(); return; }}
   const log = console.debug.bind(console);
+  const key = '{marker}';
   const tag = '{marker}{frame_id}:';
+  const native = (orig, impl) => new Proxy(orig, {{ apply: (_, self, args) => impl.apply(self, args) }});
 {drm}
   const kinds = ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied'];
   const seen = new Set();
@@ -71,15 +107,14 @@ pub(crate) fn watcher_script(frame_id: &str, marker: &str) -> Option<String> {
     for (const k of kinds) m.addEventListener(k, report);
   }};
   const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function (...args) {{
+  HTMLMediaElement.prototype.play = native(play, function (...args) {{
     watch(this);
     const done = play.apply(this, args);
     report();
     return done;
-  }};
+  }});
   for (const k of kinds) document.addEventListener(k, (e) => {{ watch(e.target); report(); }}, true);
   document.querySelectorAll('audio, video').forEach(watch);
-  window.__tandemMedia = report;
   report();
 {pip}
 }})();",
@@ -144,6 +179,14 @@ mod tests {
     fn script_embeds_the_frame_and_marker() {
         let script = watcher_script("4-ABC", "tandem-media-00ff:").unwrap_or_default();
         assert!(script.contains("'tandem-media-00ff:4-ABC:'"));
+    }
+
+    #[test]
+    fn script_adds_no_names_to_the_page() {
+        let script = watcher_script("4-ABC", "tandem-media-00ff:").unwrap_or_default();
+        assert!(!script.contains("window.__"), "{script}");
+        assert!(!script.contains(".__tandem"), "{script}");
+        assert!(script.contains("native(play,"));
     }
 
     #[test]

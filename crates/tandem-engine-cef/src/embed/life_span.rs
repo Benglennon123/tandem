@@ -35,11 +35,17 @@ wrap_life_span_handler! {
                 return 1;
             }
             // Popups are tailored like any page.
+            let agent = crate::prompts::owner_of(&self.owner);
             if let Some(extra) = extra_info {
                 crate::tailors::add_extra_info(extra);
+                // A human's popup shows in a tab and is watched for media like one.
+                // An agent's has no display handler to read the watcher.
+                if agent.is_none() {
+                    crate::media::add_extra_info(extra);
+                }
             }
             // An agent's new pages, links and popups alike, become the agent's tabs.
-            if let Some(owner) = crate::prompts::owner_of(&self.owner) {
+            if let Some(owner) = agent {
                 return agent_popup::on_before_popup(
                     &owner,
                     &self.events,

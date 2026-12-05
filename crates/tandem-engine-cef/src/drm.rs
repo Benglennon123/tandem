@@ -30,10 +30,9 @@ pub(crate) const WATCHER_PART: &str = r"
     if (drmLeft-- > 0) log(tag + 'drm:' + kind + ':' + String(detail ?? '').slice(0, 80));
   };
   const errName = (e) => (e && e.name) || 'Error';
-  if (window.MediaKeys && !MediaKeys.prototype.__tandemDrm) {
-    MediaKeys.prototype.__tandemDrm = true;
+  if (window.MediaKeys) {
     const createSession = MediaKeys.prototype.createSession;
-    MediaKeys.prototype.createSession = function (...args) {
+    MediaKeys.prototype.createSession = native(createSession, function (...args) {
       const s = createSession.apply(this, args);
       drm('session', args[0] || 'temporary');
       s.addEventListener('message', (e) => drm('message', e.messageType));
@@ -43,14 +42,14 @@ pub(crate) const WATCHER_PART: &str = r"
         drm('keys', [...statuses].sort().join(' ') || 'none');
       });
       const update = s.update;
-      s.update = function (...u) {
+      s.update = native(update, function (...u) {
         return update.apply(this, u).then(
           (r) => { drm('update', 'ok'); return r; },
           (e) => { drm('update', errName(e)); throw e; });
-      };
+      });
       s.closed.then((reason) => drm('closed', reason || 'closed'), () => {});
       return s;
-    };
+    });
   }
   const near = (m) => Math.round(m.currentTime) + 's of ' + (isFinite(m.duration) ? Math.round(m.duration) + 's' : 'live');
   const drmSeen = new WeakSet();

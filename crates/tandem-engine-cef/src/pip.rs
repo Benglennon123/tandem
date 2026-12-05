@@ -63,7 +63,7 @@ impl VideoSize {
 /// The script's part of the media watcher. It needs the watcher's `log` and `tag`,
 /// and runs only in the main frame.
 pub(crate) const WATCHER_PART: &str = r"
-  if (window === window.top && !window.__tandemPip) {
+  if (window === window.top) {
     const pipTag = tag + 'pip:';
     const LIFT = { position: 'fixed', inset: '0px', width: '100vw', height: '100vh',
       'max-width': 'none', 'max-height': 'none', 'min-width': '0px', 'min-height': '0px',
@@ -166,7 +166,8 @@ pub(crate) const WATCHER_PART: &str = r"
     for (const k of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'loadedmetadata', 'resize']) {
       document.addEventListener(k, pipReport, true);
     }
-    HTMLVideoElement.prototype.requestPictureInPicture = function () {
+    const requestWas = HTMLVideoElement.prototype.requestPictureInPicture;
+    const request = function () {
       if (this.disablePictureInPicture) {
         return Promise.reject(new DOMException('Picture in picture is disabled for this video.', 'InvalidStateError'));
       }
@@ -182,11 +183,15 @@ pub(crate) const WATCHER_PART: &str = r"
       send('request:' + size(this));
       return new Promise((resolve, reject) => { pending = { resolve, reject }; });
     };
+    HTMLVideoElement.prototype.requestPictureInPicture = requestWas ? native(requestWas, request) : request;
+    const was = Object.getOwnPropertyDescriptor(Document.prototype, 'pictureInPictureElement');
+    const element = function () { return this === document ? current : null; };
     Object.defineProperty(Document.prototype, 'pictureInPictureElement', {
       configurable: true,
-      get() { return this === document ? current : null; },
+      enumerable: was ? was.enumerable : true,
+      get: was && was.get ? native(was.get, element) : element,
     });
-    Document.prototype.exitPictureInPicture = function () {
+    const exit = function () {
       if (!current) {
         return Promise.reject(new DOMException('No video is in picture in picture.', 'InvalidStateError'));
       }
@@ -194,7 +199,9 @@ pub(crate) const WATCHER_PART: &str = r"
       send('exit');
       return Promise.resolve();
     };
-    window.__tandemPip = {
+    const exitWas = Document.prototype.exitPictureInPicture;
+    Document.prototype.exitPictureInPicture = exitWas ? native(exitWas, exit) : exit;
+    Object.defineProperty(window, Symbol.for(key + 'pip'), { value: {
       show(bg) {
         const v = asked && asked.isConnected ? asked : candidate();
         asked = null;
@@ -221,7 +228,7 @@ pub(crate) const WATCHER_PART: &str = r"
         asked = v;
         send('request:' + size(v));
       },
-    };
+    } });
     pipReport();
   }
 ";
@@ -258,39 +265,40 @@ fn size_of(detail: &str) -> Option<VideoSize> {
     VideoSize::new(w.parse().ok()?, h.parse().ok()?)
 }
 
+/// Runs `call` on the page's picture in picture hooks, if the watcher put them there.
+fn on_hooks(call: &str) -> String {
+    format!(
+        "(() => {{ const pip = window[Symbol.for('{}')]; if (pip) pip.{call}; }})();",
+        crate::media::pip_key(crate::media::marker())
+    )
+}
+
 /// Shows the video that asked, or the largest one playing with sound, over a
 /// letterbox of `letterbox`, an `0xRRGGBB` color.
 #[must_use]
 pub(crate) fn show_script(letterbox: u32) -> String {
-    format!(
-        "window.__tandemPip && window.__tandemPip.show('#{:06x}');",
-        letterbox & 0x00FF_FFFF
-    )
+    on_hooks(&format!("show('#{:06x}')", letterbox & 0x00FF_FFFF))
 }
 
 /// Asks for picture in picture for the video at `x`, `y` in the viewport, or the
 /// one playing, as the context menu's item does. It needs no click in the page.
 pub(crate) fn ask_script(x: i32, y: i32) -> String {
-    format!("window.__tandemPip && window.__tandemPip.ask({x}, {y});")
+    on_hooks(&format!("ask({x}, {y})"))
 }
 
 /// Turns down the page's request.
-pub(crate) const fn refuse_script() -> &'static str {
-    "window.__tandemPip && window.__tandemPip.refuse();"
+pub(crate) fn refuse_script() -> String {
+    on_hooks("refuse()")
 }
 
 /// Puts the video back in the page. `pause` pauses it too, as closing the window does.
-pub(crate) const fn leave_script(pause: bool) -> &'static str {
-    if pause {
-        "window.__tandemPip && window.__tandemPip.leave(true);"
-    } else {
-        "window.__tandemPip && window.__tandemPip.leave(false);"
-    }
+pub(crate) fn leave_script(pause: bool) -> String {
+    on_hooks(&format!("leave({pause})"))
 }
 
 /// Plays or pauses the video in picture in picture.
-pub(crate) const fn toggle_script() -> &'static str {
-    "window.__tandemPip && window.__tandemPip.toggle();"
+pub(crate) fn toggle_script() -> String {
+    on_hooks("toggle()")
 }
 
 #[cfg(test)]
@@ -362,9 +370,15 @@ mod tests {
 
     #[test]
     fn show_paints_the_letterbox_in_hex() {
-        assert_eq!(
-            show_script(0xFF1A_1917),
-            "window.__tandemPip && window.__tandemPip.show('#1a1917');"
+        let script = show_script(0xFF1A_1917);
+        assert!(
+            script.ends_with("if (pip) pip.show('#1a1917'); })();"),
+            "{script}"
+        );
+        let key = crate::media::pip_key(crate::media::marker());
+        assert!(
+            script.contains(&format!("window[Symbol.for('{key}')]")),
+            "{script}"
         );
     }
 
@@ -378,15 +392,15 @@ mod tests {
 
     #[test]
     fn asking_passes_the_point() {
-        assert_eq!(
-            ask_script(10, -4),
-            "window.__tandemPip && window.__tandemPip.ask(10, -4);"
-        );
+        assert!(ask_script(10, -4).contains("pip.ask(10, -4);"));
+        assert!(leave_script(true).contains("pip.leave(true);"));
     }
 
     #[test]
-    fn the_part_runs_only_in_the_main_frame_and_once() {
-        assert!(WATCHER_PART.contains("window === window.top && !window.__tandemPip"));
+    fn the_part_runs_only_in_the_main_frame_and_adds_no_names() {
+        assert!(WATCHER_PART.contains("if (window === window.top) {"));
+        assert!(!WATCHER_PART.contains("window.__"));
+        assert!(WATCHER_PART.contains("Object.defineProperty(window, Symbol.for(key + 'pip')"));
         assert!(!WATCHER_PART.contains('`'));
     }
 }
