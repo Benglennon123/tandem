@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Popup without a click</title></head>
+<body><main><h1>Popup without a click</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+// A page that opens a window as it loads, with no click. Chrome blocks it, so window.open
+// returns null and no window opens. A browser that let it through would let every page
+// open windows at will.
+let opened;
+try { opened = window.open('{{BASE}}/features/popup-child.html', 'feature-unasked'); } catch (e) { opened = e; }
+window.check = async function () {
+  expect(opened === null, 'the window opened: ' + String(opened));
+  return 'blocked';
+};
+</script></body></html>

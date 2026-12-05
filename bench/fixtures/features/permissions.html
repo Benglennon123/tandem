@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Permission states</title></head>
+<body><main><h1>Permission states</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+// What a fresh profile says about the permissions sites ask for. Chrome says "prompt"
+// for each: the site may ask. A browser that said "denied" would have sites tell the
+// person to unblock what they never blocked. Nothing here asks.
+window.check = async function () {
+  const names = ['geolocation', 'camera', 'microphone', 'notifications', 'midi'];
+  const states = {};
+  for (const name of names) {
+    states[name] = (await within(3000, navigator.permissions.query({ name }), name)).state;
+  }
+  const off = names.filter((n) => states[n] !== 'prompt');
+  expect(off.length === 0, off.map((n) => n + ' ' + states[n]).join(', '));
+  return 'all prompt';
+};
+</script></body></html>

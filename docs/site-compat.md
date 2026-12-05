@@ -65,7 +65,7 @@ just site-features --only popup --only download
 
 The pages live in `bench/fixtures/features/`, the list in `bench/sites/features.toml`. Each page checks its feature itself in `window.__feature()`, which the probe calls in both browsers, and a page whose check fails is broken. Two need the runner first: `download` clicks a link and reads the saved file back, through `tandem.click` and `readDownload` in tandem and DevTools in Chrome, and `upload` puts `bench/files/cv-ada-lovelace.txt` in a file input for the page to read.
 
-It covers popups that answer their opener, same origin, cross origin and from a `target=_blank` link, downloads, uploads, the clipboard and notification permissions, the camera and microphone API, codecs, Web Audio, cookies and storage, IndexedDB, a service worker, the origin private file system, fullscreen, picture in picture, print, WebGL 2, WebGPU, WebAssembly with SIMD, workers and Web Crypto.
+It covers popups that answer their opener, same origin, cross origin and from a `target=_blank` link, a popup with no click, which must be blocked as Chrome blocks it, the permission states a fresh profile reports, which must all be `prompt` as in Chrome, downloads, uploads, the clipboard and notification permissions, the camera and microphone API, codecs, Web Audio, cookies and storage, IndexedDB, a service worker, the origin private file system, fullscreen, picture in picture, print, WebGL 2, WebGPU, WebAssembly with SIMD, workers and Web Crypto.
 
 Nothing in it asks for a person, so nothing shows on the screen. It never asks for a camera, microphone, location or notification, never goes fullscreen, opens picture in picture or prints, and never writes the clipboard. Those checks read only whether the page may ask. WebRTC between two peers in one page needs mDNS, which needs macOS's Local Network permission, and a browser without it may get a macOS prompt. So it has its own list, `bench/sites/features-webrtc.toml`, to run when the human is there.
 
@@ -166,6 +166,7 @@ In short: tandem now does as well as Chrome on every suite, except three sites o
 | Main list, 61 sites | 60 work, 1 degraded, 0 broken | 58 work, 1 degraded, 2 broken |
 | Main list, blocking off | 60 work, 1 degraded, 0 broken | |
 | Local features, 22 cases | 22 work | 22 work |
+| Two cases added later: a popup with no click, permission states | 2 work | 2 work |
 | The same, with a tailor on every page | 22 work | |
 | The same, with extensions on | 22 work | |
 | Journeys, 15 sites | 15 work | 15 work |

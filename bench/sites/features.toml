@@ -27,6 +27,18 @@ url = "{{BASE}}/features/target-blank.html"
 expect = ["h1"]
 
 [[site]]
+name = "popup-without-click"
+kind = "popups"
+url = "{{BASE}}/features/popup-without-click.html"
+expect = ["h1"]
+
+[[site]]
+name = "permissions"
+kind = "permissions"
+url = "{{BASE}}/features/permissions.html"
+expect = ["h1"]
+
+[[site]]
 name = "download"
 kind = "files"
 url = "{{BASE}}/features/download.html"
