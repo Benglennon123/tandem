@@ -55,12 +55,19 @@ pub(crate) fn parse(text: &str) -> Vec<Switch> {
 /// prompt, a second grant follows, and a CHECK in `PermissionRequest::PermissionGranted`
 /// ends the app. Google Meet hit it on every camera grant. Without the elements,
 /// pages fall back to `getUserMedia` and the Geolocation API.
+///
+/// `FedCm` turns off the browser's own "Sign in with Google" prompt. CEF 158 has
+/// no FedCM dialog in Alloy style, and the browser process reads a null pointer
+/// when a page asks for one. claude.ai's sign-in page did, with Google signed in,
+/// and tandem crashed on every launch that restored it. Without FedCM, Google's
+/// sign-in script falls back to its own iframe and popup.
 pub(crate) const DISABLED_FEATURES: &[&str] = &[
     "MacAppCodeSignClone",
     "UserMediaElement",
     "UserMediaElementLegacy",
     "GeolocationElement",
     "WebAppInstallation",
+    "FedCm",
 ];
 
 /// Chromium features the browser process always turns on, with their parameters.
@@ -221,6 +228,17 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn browser_turns_off_fedcm_which_crashes_alloy() {
+        let s = for_browser(Vec::new(), Vec::new());
+        let disabled = s
+            .iter()
+            .find(|s| s.name == "disable-features")
+            .and_then(|s| s.value.as_deref())
+            .unwrap_or_default();
+        assert!(disabled.split(',').any(|f| f == "FedCm"));
     }
 
     #[test]
