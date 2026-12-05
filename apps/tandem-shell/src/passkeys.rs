@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::MainThreadMarker;
-use tandem_core::{Control, TabId};
+use tandem_core::TabId;
 use tandem_engine_cef::passkeys::{self, PasskeyHost, PasskeyKey, PasskeyRequest};
 use tandem_passkeys::system::{self, Handle};
 use tandem_passkeys::{Ceremony, Kind, PasskeysError};
@@ -63,13 +63,7 @@ pub(crate) fn untrack(tab: TabId) {
 /// agent, or one the human controls now. Agents ask for the human with
 /// `tandem.requestHuman` instead.
 fn human_may_sign_in(tab: TabId) -> bool {
-    chrome::with_tab(tab, |chrome| {
-        chrome
-            .browser()
-            .and_then(|b| b.tab(tab).cloned())
-            .is_some_and(|tab| tab.agent.is_none_or(|a| a.control != Control::Agent))
-    })
-    .unwrap_or(false)
+    chrome::with_tab(tab, |chrome| chrome::human_drives(chrome, tab)).unwrap_or(false)
 }
 
 fn fail(key: &PasskeyKey, error: &PasskeysError) {
