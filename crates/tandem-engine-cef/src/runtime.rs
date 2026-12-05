@@ -254,9 +254,20 @@ pub fn chromium_version() -> String {
 }
 
 /// Adds tandem's browser switches, then those from [`crate::switches::ENV`], then
-/// the extensions to load.
+/// the extensions to load. Features CEF already set on `command_line` are kept.
 fn append_browser_switches(command_line: &mut CommandLine) {
-    let switches = crate::switches::for_browser(crate::switches::from_env());
+    let present = crate::switches::FEATURE_SWITCHES
+        .iter()
+        .filter_map(|&name| {
+            let value = CefString::from(&command_line.switch_value(Some(&CefString::from(name))))
+                .to_string();
+            (!value.is_empty()).then(|| crate::switches::Switch {
+                name: name.to_owned(),
+                value: Some(value),
+            })
+        })
+        .collect();
+    let switches = crate::switches::for_browser(present, crate::switches::from_env());
     let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();
     for switch in crate::switches::with_extensions(switches, extensions) {
         tracing::info!(name = %switch.name, value = ?switch.value, "chromium switch");

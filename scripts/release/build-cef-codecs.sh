@@ -24,10 +24,10 @@
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
 set -euo pipefail
 
-# The CEF release cef-rs pins (cef-dll-sys 156.7.0+156.0.31). Bump all three together.
-cef_version="${CEF_CODECS_VERSION:-156.0.31}"
-cef_branch="${CEF_CODECS_BRANCH:-8078}"
-cef_commit="${CEF_CODECS_COMMIT:-e603d97dd5cb8b0e37d8f1daa2bc5c7eab1aa7a5}"
+# The CEF release cef-rs pins (cef-dll-sys 158.0.0+158.0.6). Bump all three together.
+cef_version="${CEF_CODECS_VERSION:-158.0.6}"
+cef_branch="${CEF_CODECS_BRANCH:-8127}"
+cef_commit="${CEF_CODECS_COMMIT:-23f1736e2d5e65155607a588e09ab3efd254dd38}"
 
 work="${CEF_BUILD_DIR:-/Volumes/External-ssd/cef-build}"
 # 8 of 12 cores keeps a 24 GB Mac out of swap and leaves room for the human.
@@ -107,7 +107,7 @@ check_host() {
   command -v python3 >/dev/null || die "needs python3"
   command -v git >/dev/null || die "needs git"
   command -v xcodebuild >/dev/null || die "needs Xcode, not just the command line tools"
-  # CEF branch 8078 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
+  # CEF branch 8127 lists Xcode 27.0 with the 27.0 SDK (chromiumembedded.github.io/cef).
   local xcode sdk
   xcode="$(xcodebuild -version | awk 'NR==1 {print $2}')"
   sdk="$(xcrun --sdk macosx --show-sdk-version)"

@@ -9,7 +9,7 @@
 use serde_json::{Value, json};
 
 /// The Chromium major version CEF ships, as the user agent names it.
-pub(crate) const CHROME_MAJOR: &str = "156";
+pub(crate) const CHROME_MAJOR: &str = "158";
 
 /// The DevTools method that sets or clears the user agent.
 pub(crate) const METHOD: &str = "Emulation.setUserAgentOverride";
