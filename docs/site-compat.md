@@ -70,6 +70,12 @@ Nothing in it asks for a person, so nothing shows on the screen. It never asks f
 
 `--tailor FILE` approves a tailor body in tandem's fresh profile and turns tailors on. The kept one, `bench/sites/tailors/feature-pages.json`, restyles every feature page and marks it, so each check's note ends "(tailored)" when it applied. `--env KEY=VALUE` passes a variable to tandem, such as `TANDEM_EXTENSIONS=1`. The extensions run has only tandem's helper extension: installing one from the Web Store needs the human.
 
+## Journeys
+
+`just site-journeys` takes a few steps on 15 key sites, logged out, in tandem and in Chrome: open a search's results and then a result, open a news article and scroll, play a video, pan a map with the keyboard, open a product from a search, open a repository's issues, a question, a guide and a story. The list is `bench/sites/journeys.toml`. Each step is a `click`, `scroll`, `press`, `expect` or `play`, run in the page by `bench/sites/journey.js`, the same code in both browsers. A step marked `navigates` must change the page's address. The journey stops at the first step that fails, and `expect` is checked on the page it ends on. A journey never signs in, submits a form or adds to a cart. Searches open by their results address. It takes about 5 minutes.
+
+YouTube's player stops a video a script starts, in Chrome too, so its journey checks only that the player and title show. Vimeo's plays one.
+
 ## The wide pass
 
 `just site-wide` opens about 360 of the most visited sites, the Tranco top 400 of 2026-12-04, in tandem and in Chrome. It checks each only for what breaks a site outright: a crash, a hang, a browser error page, a bot check or a blank page. A blank page shows no text, no image, drawing or player, and no frame. It takes about an hour per browser, so run it at most once a night. Many of the top sites are CDNs and APIs with no page for a person. Those fail in Chrome too, so only sites tandem fails and Chrome passes matter.
@@ -112,6 +118,8 @@ The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure 
 - `regress.rs`: a run against a kept baseline.
 - `local.rs`: the fixture server for local feature pages.
 - `tailor.rs`: tailors approved in tandem's profile for a run.
+
+`tandem.rs` and `chrome.mjs` each take a site's step and journey, then run the probe.
 
 `tandem.rs` drives tandem and `chrome.rs` runs `bench/sites/chrome.mjs`, which drives Chrome over DevTools with Node 22.
 

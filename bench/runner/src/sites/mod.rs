@@ -30,6 +30,9 @@ use observe::{Mode, Observation};
 /// The in-page probe, `bench/sites/probe.js`.
 pub const PROBE: &str = include_str!("../../../sites/probe.js");
 
+/// One journey step, run in the page, `bench/sites/journey.js`.
+pub const JOURNEY: &str = include_str!("../../../sites/journey.js");
+
 /// What a run does.
 #[derive(Debug, Clone)]
 pub struct Options {

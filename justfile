@@ -326,6 +326,13 @@ site-features *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites --sites bench/sites/features.toml --mode on --mode chrome --settle 1 --out target/site-features {{ARGS}}
 
+# Short logged-out journeys on about 15 key sites, in tandem and in Chrome: search and
+# open a result, read an article, play a video, pan a map, open a product. Needs the
+# network, about 10 minutes. See docs/site-compat.md.
+site-journeys *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/journeys.toml --mode on --mode chrome --settle 3 --out target/site-journeys {{ARGS}}
+
 # The wide pass: about 400 of the Tranco top sites, checked only for crashes, hangs,
 # error pages, bot checks and blank pages, in tandem and in Chrome. Needs the network,
 # about two hours. Run it at most once a night. See docs/site-compat.md.

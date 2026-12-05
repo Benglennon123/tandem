@@ -60,6 +60,23 @@ try {
 } catch (e) { return { ok: false, detail: String((e && e.message) || e) }; }
 "#;
 
+/// Takes one journey step in the page.
+fn journey_code() -> String {
+    format!(
+        r"
+const step = ({});
+try {{ return tandem.evaluate(params.tab, step, params.action); }}
+catch (e) {{ return {{ ok: false, detail: String((e && e.message) || e), url: null }}; }}
+",
+        super::JOURNEY.trim().trim_end_matches(';')
+    )
+}
+
+/// The page's address, or null while it cannot answer.
+const WHERE: &str = r"
+try { return tandem.evaluate(params.tab, () => location.href); } catch (e) { return null; }
+";
+
 /// How the app is set up for one mode.
 pub struct Launch<'a> {
     /// The app bundle.
@@ -188,6 +205,9 @@ async fn visit_one(
             detail: format!("the step's answer: {e}"),
         }));
     }
+    if !site.journey.is_empty() {
+        obs.journey = journey(client, site, tab, settle).await?;
+    }
     let opts = json!({ "media": site.media });
     let read = result(
         client
@@ -208,6 +228,52 @@ async fn visit_one(
         obs.probe = Some(probe);
     }
     Ok(obs)
+}
+
+/// Takes the site's journey, step by step, until one fails.
+async fn journey(
+    client: &mut Client,
+    site: &Site,
+    tab: &str,
+    settle: Duration,
+) -> Result<Vec<Check>, AgentbenchError> {
+    let code = journey_code();
+    let mut done = Vec::new();
+    for action in &site.journey {
+        let before = result(client.execute(WHERE, params(json!({ "tab": tab }))).await?)?;
+        let answer = result(
+            client
+                .execute(&code, params(json!({ "tab": tab, "action": action })))
+                .await?,
+        )?;
+        let mut check: Check = serde_json::from_value(answer).unwrap_or_else(|e| Check {
+            ok: false,
+            detail: format!("the step's answer: {e}"),
+        });
+        if action.click.is_some() || action.press.is_some() {
+            tokio::time::sleep(settle).await;
+        }
+        if action.navigates && check.ok {
+            let mut after = Value::Null;
+            for _ in 0..5 {
+                after = result(client.execute(WHERE, params(json!({ "tab": tab }))).await?)?;
+                if !after.is_null() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            if after == before {
+                check.ok = false;
+                check.detail.push_str(", and the address stayed the same");
+            }
+        }
+        let ok = check.ok;
+        done.push(check);
+        if !ok {
+            break;
+        }
+    }
+    Ok(done)
 }
 
 /// Where `just media-test` keeps the Widevine CDM it downloaded.
@@ -296,6 +362,13 @@ mod tests {
             is_error: true,
         };
         assert!(result(bad).unwrap_err().to_string().contains("timed out"));
+    }
+
+    #[test]
+    fn the_journey_step_is_one_expression() {
+        let code = journey_code();
+        assert!(code.contains("const step = (// One step of a site journey"));
+        assert!(code.contains("async (action) =>"));
     }
 
     #[test]

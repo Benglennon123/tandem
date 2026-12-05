@@ -32,6 +32,7 @@ pub async fn visit(
             json!({
                 "name": s.name, "url": s.url, "expect": s.expect, "media": s.media,
                 "step": s.step,
+                "journey": s.journey,
                 "upload": crate::bench_dir().join("files").join(super::list::UPLOAD_FILE),
                 "want": super::list::DOWNLOAD_TEXT,
             })

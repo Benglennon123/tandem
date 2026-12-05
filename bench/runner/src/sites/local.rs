@@ -72,6 +72,7 @@ mod tests {
             known: None,
             step: None,
             shallow: false,
+            journey: Vec::new(),
         };
         let placed = server.place(&site);
         assert!(

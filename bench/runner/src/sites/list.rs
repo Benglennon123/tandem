@@ -29,6 +29,71 @@ pub enum Step {
     Upload,
 }
 
+/// One step of a journey, run in the page by `bench/sites/journey.js`. Exactly one of
+/// `click`, `scroll`, `press`, `expect` and `play` is set.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Action {
+    /// Click the first visible element this selector matches, with the page's `click()`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub click: Option<String>,
+    /// Scroll down this many screens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll: Option<u32>,
+    /// Press this key, such as `ArrowRight`, on `on`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub press: Option<String>,
+    /// Where to press: a selector, or the focused element.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
+    /// How many times to press.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times: Option<u32>,
+    /// These selectors must each match a visible element.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expect: Option<Vec<String>>,
+    /// Play the largest visible element this selector matches, muted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub play: Option<String>,
+    /// The page's address must change after this step, as a click to a new page or a
+    /// map that pans does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub navigates: bool,
+}
+
+impl Action {
+    /// How many kinds of step it sets. A valid step sets one.
+    fn kinds(&self) -> usize {
+        [
+            self.click.is_some(),
+            self.scroll.is_some(),
+            self.press.is_some(),
+            self.expect.is_some(),
+            self.play.is_some(),
+        ]
+        .iter()
+        .filter(|k| **k)
+        .count()
+    }
+
+    /// A short name for reports.
+    pub fn label(&self) -> String {
+        if let Some(c) = &self.click {
+            format!("click {c}")
+        } else if let Some(n) = self.scroll {
+            format!("scroll {n}")
+        } else if let Some(k) = &self.press {
+            format!("press {k}")
+        } else if let Some(e) = &self.expect {
+            format!("expect {}", e.join(", "))
+        } else if let Some(p) = &self.play {
+            format!("play {p}")
+        } else {
+            "nothing".to_owned()
+        }
+    }
+}
+
 /// The file the upload step puts in the page, in `bench/files/`.
 pub const UPLOAD_FILE: &str = "cv-ada-lovelace.txt";
 
@@ -68,6 +133,10 @@ pub struct Site {
     /// the wide pass over many sites is. Needs no `expect`.
     #[serde(default)]
     pub shallow: bool,
+    /// Steps a person takes after the page opens, in order. `expect` is then checked
+    /// on the page the journey ends on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub journey: Vec<Action>,
 }
 
 impl Site {
@@ -111,6 +180,13 @@ pub fn parse(text: &str) -> Result<Vec<Site>, String> {
             || site.expect.iter().any(|s| s.trim().is_empty())
         {
             return Err(format!("{}: expect needs at least one selector", site.name));
+        }
+        if let Some(i) = site.journey.iter().position(|a| a.kinds() != 1) {
+            return Err(format!(
+                "{}: journey step {} needs exactly one of click, scroll, press, expect or play",
+                site.name,
+                i + 1
+            ));
         }
     }
     Ok(file.site)
@@ -184,6 +260,18 @@ known = "needs codecs"
     fn the_kept_list_reads() {
         let sites = load(&crate::bench_dir().join("sites/sites.toml")).unwrap();
         assert!(sites.len() >= 40, "{} sites", sites.len());
+    }
+
+    #[test]
+    fn the_journeys_read_and_each_step_does_one_thing() {
+        let sites = load(&crate::bench_dir().join("sites/journeys.toml")).unwrap();
+        assert!(sites.len() >= 12, "{} journeys", sites.len());
+        assert!(sites.iter().all(|s| !s.journey.is_empty()));
+        let two = LIST.replace(
+            "media = \"video\"",
+            "media = \"video\"\njourney = [{ click = \"a\", scroll = 2 }]",
+        );
+        assert!(parse(&two).unwrap_err().contains("exactly one"));
     }
 
     #[test]

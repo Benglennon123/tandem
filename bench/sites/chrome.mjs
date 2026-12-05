@@ -148,6 +148,32 @@ async function step(browser, s, site, downloads) {
   return null;
 }
 
+// A site's journey, as tandem's runner takes it: each step runs journey.js in the page,
+// then the page settles after a click or key press. Stops at the first failed step.
+async function journey(s, site, settle) {
+  const code = readFileSync(join(here, 'journey.js'), 'utf8').trim().replace(/;$/, '');
+  const where = async () => (await s.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true })).result?.result?.value ?? null;
+  const done = [];
+  for (const action of site.journey) {
+    const before = await where();
+    const r = await timeout(s.send('Runtime.evaluate', {
+      expression: `(${code})(${JSON.stringify(action)})`, awaitPromise: true, returnByValue: true, userGesture: true,
+    }), 20000, 'journey step').catch((e) => ({ result: { exceptionDetails: { text: e.message } } }));
+    const check = r.result?.exceptionDetails
+      ? { ok: false, detail: clip(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text) }
+      : { ok: !!r.result?.result?.value?.ok, detail: String(r.result?.result?.value?.detail ?? 'no answer') };
+    if (action.click || action.press) await sleep(settle);
+    if (action.navigates && check.ok) {
+      let after = null;
+      for (let i = 0; i < 5 && after === null; i++) { after = await where().catch(() => null); if (after === null) await sleep(1000); }
+      if (after === before) { check.ok = false; check.detail += ', and the address stayed the same'; }
+    }
+    done.push(check);
+    if (!check.ok) break;
+  }
+  return done;
+}
+
 async function visit(browser, port, site, probe, settle, downloads) {
   const obs = {
     site: site.name, mode: 'chrome', nav_error: null, load_ms: 0, probe: null, probe_error: null,
@@ -184,6 +210,7 @@ async function visit(browser, port, site, probe, settle, downloads) {
     obs.load_ms = Date.now() - started;
     await sleep(settle);
     if (site.step) obs.step = await step(browser, s, site, downloads).catch((e) => ({ ok: false, detail: clip(e.message) }));
+    if (site.journey && site.journey.length) obs.journey = await journey(s, site, settle);
     const expression = `(${probe})(${JSON.stringify(site.expect)}, ${JSON.stringify({ media: site.media ?? null })})`;
     const r = await timeout(s.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), 15000, 'probe');
     if (r.result?.exceptionDetails) obs.probe_error = clip(r.result.exceptionDetails.exception?.description || 'the probe threw');
