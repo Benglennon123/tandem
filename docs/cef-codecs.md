@@ -104,7 +104,7 @@ H.264 and AAC are covered by patents. The official CEF build leaves them out for
 
 ## Follow-ups
 
-- Decode AAC, and maybe H.264, through Apple's AudioToolbox and VideoToolbox instead of FFmpeg. macOS holds the licenses for those, so tandem would not ship patented decoders.
+- Decode AAC, and maybe H.264, through Apple's AudioToolbox and VideoToolbox instead of FFmpeg. macOS holds the licenses for those, so tandem would not ship patented decoders. [Apple decoders](research/apple-decoders.md) has the findings: doable with a small Chromium patch, pending a legal answer.
 - Run the build on a CI Mac for each cef-rs bump, and publish the archive with its SHA-256 for release builds to download.
 - Host the archive, so other Macs and CI download it instead of building it.
 - Ship it in releases once the licensing question is answered, and drop the official path from `scripts/release/release-macos.sh`.
