@@ -25,6 +25,8 @@
 //! - `toolbar`: toolbar buttons and the address bar.
 //! - `pill`: the control pill over an agent's page.
 //! - `trail`: the card under the pill that shows what the agent did in the tab.
+//! - `approval`: the agent's ask in the panel's steps, or in a card over the page
+//!   while the panel is folded. The model is `model::approval`.
 //! - `replay`: the card over the page that plays a video of the agent's steps.
 //! - `command`: the command bar. `command_feed`: its history rows, suggestions
 //!   and inline completion, which arrive from other threads.
@@ -58,6 +60,7 @@ mod agent_rows;
 mod agents_button;
 mod ahead;
 mod appearance;
+mod approval;
 mod archive;
 mod audio;
 mod class;
@@ -475,6 +478,7 @@ impl State {
         self.sync_lights(&chrome, duration);
         self.sync_pill(&chrome);
         self.sync_trail(&chrome);
+        self.sync_approval();
         self.sync_replay(&chrome);
         self.sync_split(&chrome);
         self.sync_web_panel();

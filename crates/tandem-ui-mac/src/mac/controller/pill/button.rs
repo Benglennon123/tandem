@@ -14,6 +14,8 @@ pub(in crate::mac::controller) enum Kind {
     Ghost,
     /// An icon in a circle, as a ghost.
     Icon,
+    /// On `wash` at rest, its word in `ink`.
+    Wash,
     /// Filled with `ink`, its icon and word in `sheet`.
     Primary,
     /// An icon in a circle, as the primary.
@@ -21,10 +23,6 @@ pub(in crate::mac::controller) enum Kind {
 }
 
 impl Kind {
-    fn primary(self) -> bool {
-        matches!(self, Self::Primary | Self::PrimaryIcon)
-    }
-
     fn icon_only(self) -> bool {
         matches!(self, Self::Icon | Self::PrimaryIcon)
     }
@@ -59,10 +57,10 @@ impl Button {
         let body = Surface::new(mtm, rest(kind), BUTTON / 2.0);
         body.set_passive(true);
         parent.addSubview(&body);
-        let tint = if kind.primary() {
-            Color::Sheet
-        } else {
-            Color::Ink2
+        let tint = match kind {
+            Kind::Primary | Kind::PrimaryIcon => Color::Sheet,
+            Kind::Wash => Color::Ink,
+            Kind::Ghost | Kind::Icon => Color::Ink2,
         };
         let icon = icon.map(|name| {
             let view = symbol_view(mtm, name, ICON, Weight::Medium, tint);
@@ -153,17 +151,17 @@ impl Button {
         let hovered = press.hovered() == Some(part);
         let pressed = press.is_pressed(part);
         let on = self.on.get();
-        let fill = if self.kind.primary() {
-            Fill::Primary { hovered, pressed }
-        } else {
-            Fill::Ghost {
+        let fill = match self.kind {
+            Kind::Primary | Kind::PrimaryIcon => Fill::Primary { hovered, pressed },
+            Kind::Wash => Fill::Wash { hovered, pressed },
+            Kind::Ghost | Kind::Icon => Fill::Ghost {
                 hovered,
                 pressed,
                 on,
-            }
+            },
         };
         self.body.set_fill(fill);
-        if !self.kind.primary() {
+        if matches!(self.kind, Kind::Ghost | Kind::Icon) {
             let tint = color(if hovered || on {
                 Color::Ink
             } else {
@@ -179,16 +177,14 @@ impl Button {
 
 /// The fill at rest.
 fn rest(kind: Kind) -> Fill {
-    if kind.primary() {
-        Fill::Primary {
-            hovered: false,
-            pressed: false,
-        }
-    } else {
-        Fill::Ghost {
-            hovered: false,
-            pressed: false,
+    let (hovered, pressed) = (false, false);
+    match kind {
+        Kind::Primary | Kind::PrimaryIcon => Fill::Primary { hovered, pressed },
+        Kind::Wash => Fill::Wash { hovered, pressed },
+        Kind::Ghost | Kind::Icon => Fill::Ghost {
+            hovered,
+            pressed,
             on: false,
-        }
+        },
     }
 }

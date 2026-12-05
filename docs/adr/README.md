@@ -64,3 +64,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0056](0056-one-list-of-flags.md) | One list of flags | Proposed |
 | [0057](0057-ask-for-bluetooth-when-a-sign-in-starts.md) | Ask for Bluetooth when a sign-in starts | Proposed |
 | [0058](0058-agents-read-a-tabs-console-and-requests.md) | Agents read a tab's console and requests | Proposed |
+| [0059](0059-approvals-ask-in-the-agent-panel.md) | Approvals ask in the agent panel | Proposed |

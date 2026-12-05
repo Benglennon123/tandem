@@ -43,7 +43,7 @@ mod usage;
 use std::collections::HashMap;
 
 use tandem_core::trail::Step;
-use tandem_core::{Control, TabId};
+use tandem_core::{Answer, Control, TabId};
 
 use super::trail::Entry;
 use crate::UiMacError;
@@ -360,11 +360,35 @@ impl Browser {
     pub fn set_control(&mut self, tab: TabId, control: Control) -> Result<(), UiMacError> {
         let t = self.tab_mut(tab)?;
         let agent = t.agent.as_mut().ok_or(UiMacError::NotAgentTab(tab))?;
-        if let Some(entry) = Entry::for_control(&agent.control, &control) {
+        // The human's answer already said what happened, so going back to the agent
+        // after it adds nothing.
+        let answered = matches!(agent.control, Control::AwaitingApproval { .. })
+            && control == Control::Agent
+            && matches!(agent.trail.last(), Some(Entry::Answered { .. }));
+        if let Some(entry) = Entry::for_control(&agent.control, &control)
+            && !answered
+        {
             agent.trail.push(entry);
         }
         agent.control = control;
         Ok(())
+    }
+
+    /// The human answered the approval `tab` waits on. Adds the answer to its trail,
+    /// which closes the ask, and returns true. False when the tab has no open ask
+    /// or the ask does not offer `answer`.
+    pub fn answer_approval(&mut self, tab: TabId, answer: Answer) -> bool {
+        let Some(agent) = self.tab_mut(tab).ok().and_then(|t| t.agent.as_mut()) else {
+            return false;
+        };
+        let Some(ask) = agent.open_ask().cloned() else {
+            return false;
+        };
+        if !ask.answers().contains(&answer) {
+            return false;
+        }
+        agent.trail.push(Entry::Answered { ask, answer });
+        true
     }
 
     /// Adds a step to an agent tab's trail. Fails for tabs no agent owns.

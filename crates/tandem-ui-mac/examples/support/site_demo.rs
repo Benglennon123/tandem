@@ -4,7 +4,7 @@
 //! - `--demo site-you`: you are on the tandem website, Claude works in the tray.
 //! - `--demo site-news`: you have moved on to Hacker News.
 //! - `--demo site-asks`: Claude's tab waits on you to approve the booking.
-//! - `--demo site-card`: you opened Claude's tab, and the approval card asks.
+//! - `--demo site-card`: you opened Claude's tab, and it asks in its panel.
 //! - `--demo site-working`: you allowed it, and Claude carries on in its tab.
 //!
 //! `--icons <dir>` gives each tab the icon in `<dir>/<host>.png`, so tiles and rows
@@ -150,41 +150,6 @@ pub(crate) fn browser(icons: Option<&Path>, step: &str) -> anyhow::Result<Browse
         }
     }
     Ok(b)
-}
-
-/// Shows the approval card over the page on screen, as the shell does for an ask.
-pub(crate) fn card(
-    mtm: objc2::MainThreadMarker,
-    window: &objc2_app_kit::NSWindow,
-    browsers: &tandem_ui_mac::mac::PlaceholderBrowsers,
-) -> anyhow::Result<tandem_ui_mac::mac::TabPrompt> {
-    use anyhow::Context as _;
-    use tandem_ui_mac::mac::{PromptSpec, TabPrompt};
-    use tandem_ui_mac::model::approval;
-
-    if let Some(root) = window.contentView() {
-        root.layoutSubtreeIfNeeded();
-    }
-    let over = browsers
-        .borrow()
-        .iter()
-        .find(|v| v.window().is_some() && !v.isHiddenOrHasHiddenAncestor())
-        .cloned()
-        .context("no placeholder page on screen")?;
-    let copy = approval::copy(&ask());
-    let spec = PromptSpec {
-        code: None,
-        agent: Some("Claude".to_owned()),
-        title: copy.title,
-        message: copy.message,
-        fields: Vec::new(),
-        accept: copy.accept.to_owned(),
-        decline: Some(copy.decline.to_owned()),
-        also: copy.also.map(str::to_owned),
-        modal: false,
-        takes_focus: false,
-    };
-    Ok(TabPrompt::show(mtm, &over, &spec, Box::new(|_, _| {})))
 }
 
 /// The host of a URL, without a scheme, port or path.

@@ -72,7 +72,6 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
                 // The chrome shows what the broker enforces, whoever changed it.
                 post_to_ui(move || {
                     crate::agent_center::control(tab, &control);
-                    crate::approvals::control_changed(tab, &control);
                     crate::chrome::set_control(tab, control);
                 });
             }))
