@@ -1,5 +1,5 @@
 //! The Downloads card: the list the downloads button opens, above it in the
-//! sidebar's bottom bar or under it in the tab strip. It holds every download
+//! sidebar's tool shelf or under it in the tab strip. It holds every download
 //! this session, newest first, under a line with "Open folder" and "Clear".
 //!
 //! Each row is the file's name, then a quiet line with its progress, size or

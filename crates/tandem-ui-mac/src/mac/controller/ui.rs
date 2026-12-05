@@ -34,9 +34,9 @@ pub(super) struct Ui {
     pub(super) bar_tag: Retained<Surface>,
     /// The name of the space you are in, just before the space dots.
     pub(super) space_name: Retained<NSTextField>,
-    /// The "+" at the right of the bottom bar that makes a new space.
+    /// The "+" at the right of the space row that makes a new space.
     pub(super) new_space: Retained<Surface>,
-    /// The gear at the left of the bottom bar that opens settings.
+    /// The gear at the left of the tool shelf that opens settings.
     pub(super) settings: Retained<Surface>,
     /// The brain after the gear that opens the agents page.
     pub(super) agents: Retained<Surface>,
@@ -58,14 +58,13 @@ pub(super) fn fill_mask() -> NSAutoresizingMaskOptions {
     NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable
 }
 
-/// A small icon button in the sidebar's bottom bar. Yours, so in ink.
-/// How a button in the sidebar's bottom bar looks.
+/// How a button in the sidebar's foot looks. Yours, so in ink.
 #[derive(Clone, Copy)]
 enum BarButton {
-    /// The "+": a small `ink-2` symbol on a dot-sized target.
+    /// The "+" on the space row: a small `ink-2` symbol on a dot-sized target.
     Quiet,
-    /// The gear: `settings-gear` in `ink`.
-    Settings,
+    /// A tool on the shelf: a toolbar button, as at the top of the sidebar.
+    Tool,
 }
 
 fn build_bar_button(
@@ -76,11 +75,11 @@ fn build_bar_button(
     look: BarButton,
 ) -> Retained<Surface> {
     let button = Surface::new(mtm, Fill::Tool { hovered: false }, radius::CONTROL);
-    let (size, point, color) = match look {
-        BarButton::Quiet => (layout::DOT_TARGET, ICON_TINY + 2.0, Color::Ink2),
-        // The one way into settings with the mouse: a toolbar button in ink.
-        BarButton::Settings => (layout::SETTINGS_GEAR, text::BODY.size, Color::Ink),
+    let (size, point) = match look {
+        BarButton::Quiet => (layout::DOT_TARGET, ICON_TINY + 2.0),
+        BarButton::Tool => (layout::TOOL_SIZE, text::BODY.size),
     };
+    let color = Color::Ink2;
     let icon = symbol_view(mtm, symbol, point, Weight::Medium, color);
     icon.setFrame(ns_rect(Rect::new(0.0, 0.0, size, size)));
     button.addSubview(&icon);
@@ -89,7 +88,7 @@ fn build_bar_button(
     button
 }
 
-/// The empty slot after the agents button in the bottom bar. A private window puts "Private" in it.
+/// The empty slot after the agents button on the tool shelf. A private window puts "Private" in it.
 fn build_bar_tag(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
     let tag = Surface::new(mtm, Fill::Clear, 0.0);
     parent.addSubview(&tag);
@@ -193,14 +192,14 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         &sidebar,
         "gearshape",
         "Settings  \u{2318},",
-        BarButton::Settings,
+        BarButton::Tool,
     );
     let agents = build_bar_button(
         mtm,
         &sidebar,
         "brain",
         super::agents_button::agents_tip(),
-        BarButton::Quiet,
+        BarButton::Tool,
     );
     let agents_dot = super::agents_button::build_needs_you_dot(mtm, &sidebar);
     let strip = strip::build_strip(mtm, &sidebar);

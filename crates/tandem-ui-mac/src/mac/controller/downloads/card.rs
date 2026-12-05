@@ -1,5 +1,5 @@
 //! The Downloads card: a `paper` card with the one shadow, a sidebar wide. In
-//! the sidebar it pops up above the downloads button in the bottom bar, inset
+//! the sidebar it pops up above the downloads button on the tool shelf, inset
 //! from the sidebar's edge. With the tabs on top it hangs under the downloads
 //! button, its right edge in line with the button's. It shows while it is open
 //! and the sidebar shows.
@@ -48,7 +48,7 @@ impl State {
         }
         // Above the button, inside the sidebar's edges, so it never runs into
         // the page's sheet.
-        let button = layout::downloads_button(sb.height);
+        let button = self.foot().downloads;
         let bottom = sb.y + button.y - space::S4;
         let width = (sb.width - 2.0 * space::S8).max(0.0);
         let height = downloads_height(model, width, bottom - sb.y);

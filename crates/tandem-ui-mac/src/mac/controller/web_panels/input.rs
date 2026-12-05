@@ -10,8 +10,7 @@ use super::views::IconLook;
 use crate::mac::views::Pointer;
 use crate::model::layout::Rect;
 use crate::model::web_panel::layout::{
-    BarHit, PanelBar, PanelPart, header, header_hit, header_wanted, sidebar_bar, strip_bar,
-    width_at,
+    BarHit, PanelBar, PanelPart, header, header_hit, header_wanted, strip_bar, width_at,
 };
 
 /// What the pointer is over.
@@ -155,7 +154,7 @@ impl State {
             let room = self.panels.bar.host.frame().size;
             return strip_bar(count, room.width, room.height / 2.0);
         }
-        sidebar_bar(count, self.sidebar.width())
+        self.foot().panel_bar
     }
 
     /// How many icons the bar shows: none in a private window.
@@ -167,13 +166,9 @@ impl State {
         }
     }
 
-    /// Frames the bar above the bottom bar, at the foot of a sidebar
-    /// `width` wide whose tab list ends at `bottom`. Returns the room it took.
-    pub(in super::super) fn apply_panel_bar_frames(&self, width: f64, bottom: f64) -> f64 {
-        let bar = sidebar_bar(self.panel_count(), width);
-        let frame = Rect::new(0.0, bottom - bar.height, width, bar.height);
-        self.panels.bar.layout(frame, &bar);
-        bar.height
+    /// Frames the panel icons in the sidebar's tool shelf, where `foot` puts them.
+    pub(in super::super) fn apply_panel_bar_frames(&self, foot: &crate::model::layout::Foot) {
+        self.panels.bar.layout(foot.panels, &foot.panel_bar);
     }
 
     /// Frames the bar in the tab strip's toolbar row, at `room`.

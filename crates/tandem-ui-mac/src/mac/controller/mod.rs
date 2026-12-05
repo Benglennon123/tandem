@@ -31,7 +31,7 @@
 //! - `toast`: brief confirmations, such as a copied link.
 //! - `link_hover`: the pill that shows the link under the pointer.
 //! - `updates`: what pages and the broker report back.
-//! - `downloads`: the downloads button in the bottom bar and the card it opens.
+//! - `downloads`: the downloads button on the tool shelf and the card it opens.
 //! - `closed`: the Closed panel and list, and reopening a closed tab.
 //! - `multi`: what a window does for the multi-window coordinator in `mac::windows`.
 //! - `pages`: closing tabs and letting go of their page views, and the leak check.
@@ -158,9 +158,8 @@ use super::views::{
 };
 use crate::model::command::MAX_ITEMS;
 use crate::model::layout::{
-    self, ADDRESS_RADIUS, BOTTOM_BAR_HEIGHT, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD,
-    COMMAND_ROW_HEIGHT, ChromeHit, ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit,
-    SidebarItem, ToolbarButton,
+    self, ADDRESS_RADIUS, COMMAND_INPUT_HEIGHT, COMMAND_LIST_PAD, COMMAND_ROW_HEIGHT, ChromeHit,
+    ChromeLayout, Rect, SPACE_TOP, SidebarChrome, SidebarHit, SidebarItem, ToolbarButton,
 };
 use crate::model::sidebar::SidebarSide;
 use crate::model::{

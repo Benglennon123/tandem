@@ -106,7 +106,7 @@ Status colors appear as a dot or a short label. Never as a filled background.
 | --- | --- | --- | --- |
 | `private-paper` | `#E6E1D6` | `#121110` | Window and sidebar background of a private window |
 
-A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the bottom bar's agents button. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list included. Never use the accent: agents never see private windows.
+A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the agents button on the tool shelf. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list included. Never use the accent: agents never see private windows.
 
 ## Type
 
@@ -227,7 +227,7 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ### Downloads
 
-- With the sidebar, downloads live in the bottom bar, between the gear and the agents button: a 20 pt `ink-2` `arrow.down.circle` on the `control` radius, `wash` on hover and while its card is open, tooltip "Downloads  ⌥⌘L". It always shows, so the bar never shifts. While downloads run, a `download-ring` takes the arrow's place and fills.
+- With the sidebar, downloads live on the tool shelf, between the gear and the agents button: a `shelf-tool` `arrow.down.circle`, `wash` on hover and while its card is open, tooltip "Downloads  ⌥⌘L". It always shows, so the shelf never shifts. While downloads run, a `download-ring` takes the arrow's place and fills.
 - Pressing it, or ⌥⌘L, opens the Downloads card above it: a `sheet` card with the 14 pt radius and the one shadow, inset 8 pt from the sidebar's edges, so it never runs into the page. It grows to fit, up to 60 percent of the room above the button, then scrolls. Pressing again closes it. In compact mode ⌥⌘L peeks the sidebar with the card open. A private window's card is `private-paper`.
 - At the card's top, "Open folder" and "Clear" in `caption` `ink-2`, turning `ink` on hover. "Clear" shows only while a download is finished. Then a row per download this session, newest first. With none it says "No downloads yet" in the serif.
 - A row is `agent-row` high, as a closed tab's: the file's own Finder icon at 16 pt, as a favicon, then the name in `ink-2`, turning `ink` on hover, over a `small` line in `ink-3` with progress, size or outcome. The slot at its right holds a `download-ring` while it runs and how long ago it finished after ("now", "5m", "3h"). On hover the row takes the hover fill and its button takes the slot: cancel while running, show in Finder when done, remove when it failed. A click on a finished row opens the file.
@@ -240,14 +240,29 @@ The Top sidebar setting lays your tabs across the top of the window, in a strip,
 
 ### Spaces
 
-- The bottom bar ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It is yours, so never the accent.
-- The bottom bar holds only places to go: settings, downloads, agents and spaces. Tab actions stay with the tabs.
-- The name of the space you are in sits just before the space dots, in `small` medium and `ink`, so the dots read as places. The space you are in is never a hint. A long name truncates to the room after the agents button, and in a private window "Private" gives way to it. Its secondary click opens the space's menu.
+- The space row ends in a "+" after the space dots: a 20 pt `ink-2` plus on the `control` radius, `wash` on hover, tooltip "New space". It sits over the shelf's last control, so the two line up. It is yours, so never the accent.
+- The name of the space you are in starts the space row, on its text column, in `body` medium and `ink`, so the dots read as places. The space you are in is never a hint. A long name truncates before the dots. Its secondary click opens the space's menu.
 - Closed tabs end the tab list, like a settled list: a "Closed" row in `body` medium `ink-2`, the count in `caption` `ink-3`, as a folder header's, and a `chevron.up` at its right, `wash` on hover, tooltip "Closed tabs  ⇧⌘Y". It shows only while a tab is closed. Pressing it unfolds the list upward from the row, on `paper`, under a `rule` hairline inset as the tab list's own. It slides up out of the row over `layout` (240 ms) with `ease-out`, and the tabs above give it room in the same motion. Folding slides it back down into the row with `ease-in`. With Reduce Motion it fades in and out over `fast` and nothing slides. It grows to fit, up to 60 percent of the tab list, then scrolls. The row is its header, lit with its chevron turned down until it folds again. At the list's top, a search field on the address bar's well, "Search closed tabs", narrows the list by title, site or space as you type. Opening it, by the row or ⇧⌘Y, puts the keys in the search. Up and Down move a highlight through the rows, and the highlight follows the pointer. While a search finds anything and nothing else is lit, the first match is. Return reopens the highlighted tab, or the first one when none is. Escape clears the search, then closes the panel. With nothing found it says "No closed tabs match". Closed tabs sit under their space's name in `caption` `ink-3`, the space showing first, newest first. A row is `agent-row` high: the title in `ink-2`, turning `ink` on hover, then a `small` line in `ink-3` with the site, "archived · site" for auto-archive, and how long ago at the right ("now", "5m", "3h"). The highlighted row takes the hover fill, its title turns `ink`, and its age gives way to a reopen button. A tab an agent closed has its line in mono, in the accent, "claude · closed · site". With nothing closed it says "Nothing closed yet" in the serif.
-- The agents button follows the downloads button: a 20 pt `ink-2` `brain` symbol on the `control` radius, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
-- While any agent, in any window, waits on you, a still 6 pt `needs-you` dot sits just past the brain's top right corner, and the tooltip says "An agent needs you  ⇧⌘A". It is a status dot, never a fill, and it never breathes. The glyph stays `ink-2`. It goes the moment nothing waits.
+- The agents button follows the downloads button: a `shelf-tool` `brain`, `wash` on hover and while the agents page shows, tooltip "Agents and site rules  ⇧⌘A". It opens the agents page. It is yours, so never the accent, even while agents work.
+- While any agent, in any window, waits on you, a still 6 pt `needs-you` dot sits 3 pt inside the button's top right corner, clear of what is around it, and the tooltip says "An agent needs you  ⇧⌘A". It is a status dot, never a fill, and it never breathes. The glyph stays `ink-2`. It goes the moment nothing waits.
 - "New space…" (the "+", Control Shift N, or the command bar) asks for a name in a sheet on the window, then shows the new space. A blank name becomes "Space N".
-- Double-click the space name in the bottom bar, or choose "Rename space" in the command bar, to rename the space you are in.
+- Double-click the space name on the space row, or choose "Rename space" in the command bar, to rename the space you are in.
+
+### The foot
+
+The sidebar ends in two shelves, sorted by job. The space row says where you are. The tool shelf holds what you do. Nothing mixes words and controls in one strip.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `space-row` | `row-height`, 36 pt | The space name, the space dots and the "+", as a tab row |
+| `shelf` | 40 pt: a `shelf-tool` with 6 pt above and below | Settings, downloads and agents on the left, the web panel icons on the right |
+| `shelf-tool` | 28 pt target, 13 pt symbol, medium, `ink-2`, `control` radius | Every control on the shelf. The toolbar's button, so top and bottom match |
+
+- The first tool is centred on the favicon column of the rows above, and the shelf's last control mirrors it at the right. Tools sit a toolbar step apart, as back, forward and reload do.
+- The Closed row ends the tab list, just above the space row.
+- Web panel icons fill the shelf from the right, ending in their "+". When they run out of room they wrap into rows above, each ending at the right, and the space row rises to make room. The tools stay level with the bottom row.
+- No hairline parts the foot from the list. The tone of the rows is enough.
+- The foot holds only places to go and tools: spaces, settings, downloads, agents and panels. Tab actions stay with the tabs.
 
 ### Essentials
 
@@ -369,7 +384,7 @@ Every agent in one place, on the page sheet like settings. See [ADR 0050](adr/00
 - An empty section shows one quiet `small` line in `ink-3` on a `wash` panel.
 - The history is a timeline, as in the agent panel: times in mono `caption` down the left, a hairline through the markers, a square for a page and a dot for a step. The latest step is the accent, breathing while the agent works. Each run is headed by a "Run 2" tag on `wash`, then how it went in mono, in the accent while it runs.
 - With no agents yet, the page says "No agents yet" in the display serif, as an empty state.
-- While it shows, the address bar reads "Agents" with the `brain`, the symbol on the bottom bar's agents button.
+- While it shows, the address bar reads "Agents" with the `brain`, the symbol on the tool shelf's agents button.
 
 ## Prompts
 
@@ -459,12 +474,11 @@ Small pages beside the page, such as a chat, music or notes, opened from icons i
 | `panel-grip` | 8 pt | The strip on the panel's inner edge that drags its width |
 | `panel-icon` | 28 pt | One panel's icon in the bar |
 | `panel-favicon` | 18 pt | The site icon inside it |
-| `panel-icon-gap` | 4 pt | Between icons in the bar |
 
 - The panel is a `sheet` with the 14 pt radius. Docked, it sits beside the page sheet like a second sheet, with no shadow. Floating, it is a card over the page with the one shadow.
 - It sits across the page from the sidebar, so the selected tab still runs into its page. Its top, bottom and outer edge line up with the page sheet's. An agent's panel keeps the window's edge, and the web panel sits between it and the page.
 - The page fills the whole panel. The header stays away until the pointer reaches the panel's top edge, then fades in over the page's top and fades out once the pointer leaves it. It holds back, forward and reload, then the site in `ink` and the page title in `ink-2`, as Glance does, then the dock or float button and close. It is `sheet` with a `rule` hairline under it.
-- The icons sit at the sidebar's foot, above the bottom bar and under the Closed row, ending with a "+". With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
+- The icons sit at the right of the sidebar's tool shelf, ending with a "+". See [The foot](#the-foot). With tabs on top they sit in the toolbar row. An open panel's icon is lit like a selected tile, with an `ink` hairline outline, as the active Essential has.
 - Panels are yours, so they are paper and ink. No accent.
 - Fade the panel in over `fast`. Nothing moves. Reduce Motion skips the fade.
 
@@ -496,12 +510,12 @@ Settings show on the page sheet, where a web page would be, with the sidebar bes
 | `settings-nav` | 176 pt | The width of the list of panes on the left |
 | `settings-row` | 32 pt | The height of one row in that list |
 | `settings-body` | 496 pt | The width of a pane's body. The list, a 48 pt gap and the body sit centred on the sheet, 48 pt from its left edge at least. A narrow sheet tightens both to 24 pt |
-| `settings-gear` | 28 pt target, 13 pt symbol, medium | The gear in the sidebar's bottom bar. The toolbar's button size, so it reads as the way in |
+| `settings-gear` | `shelf-tool` | The gear, first on the sidebar's tool shelf. The toolbar's button size, so it reads as the way in |
 
 - The page sits on `sheet`, like any page. "Settings" heads the list and the pane's title sits level with it, both `heading` in `ink`. The line under the title is `body` in `ink-2`.
 - List rows are `body`. The pane showing has a `wash` row with the 6 pt radius and `ink` words. The others are `ink-2` on nothing.
 - "Done" is a quiet button in `ink-2` at the top right, its words on the body's right edge, `welcome-button` high. Escape does the same. Never the accent.
-- The sidebar's bottom bar has a gear at its left, `settings-gear` in `ink`, so it is found at a glance. It is the one way into settings with the mouse, so it outranks the `ink-2` "+". The bar carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
+- The sidebar's tool shelf starts with the gear, `settings-gear` in `ink-2` like the other tools, so the shelf reads as one family. It is first, on the favicon column, so it is found at a glance. The foot carries no logo or wordmark: the window is already tandem. It has a `wash` fill on hover and while settings show.
 - While settings show, the address bar reads "Settings" with a gear.
 - Settings fade in over `fast`, and so does each new pane. Nothing slides.
 - The Updates pane ends with "Open source licenses", a native button under one `small` `ink-2` line. It leaves settings and opens the licenses in a tab.

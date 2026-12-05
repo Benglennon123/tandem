@@ -294,8 +294,7 @@ impl State {
             }
         }
         if !self.on_top() {
-            let (width, height) = self.sidebar_size();
-            self.place_space_name(width, height);
+            self.place_space_name(&self.foot());
         }
         let active = self.browser.active_space_index();
         for (i, dot) in self.ui.dots.iter().enumerate() {
@@ -306,7 +305,7 @@ impl State {
         self.update_tile_fills();
     }
 
-    /// Frames of the sidebar, its pages and the bottom bar.
+    /// Frames of the sidebar, its pages and its foot.
     pub(super) fn apply_sidebar_frames(&self, chrome: &ChromeLayout) {
         if self.on_top() {
             self.apply_strip_frames(chrome);
@@ -334,13 +333,13 @@ impl State {
         ui.sidebar_bg.set_clips(chrome.sidebar_radius > 0.0);
         ui.sidebar.setFrame(ns_rect(local));
         self.apply_downloads_card(chrome);
-        // The web panel icons take their room from the bottom of the tab list.
-        let foot = sb.height - BOTTOM_BAR_HEIGHT;
-        let panels = self.apply_panel_bar_frames(sb.width, foot);
-        // The Closed row ends the tab list, above the panel icons.
-        let closed = self.apply_closed_row_frames(sb.width, foot - panels);
+        // The foot's two shelves: the space row, then the tools and panels.
+        let foot = self.foot();
+        self.apply_panel_bar_frames(&foot);
+        // The Closed row ends the tab list, just above the foot.
+        let closed = self.apply_closed_row_frames(sb.width, foot.top);
         // Open, the Closed list unfolds up from its row, and the tabs give it room.
-        let bottom = (foot - panels - closed).max(0.0);
+        let bottom = (foot.top - closed).max(0.0);
         let unfolded = self.closed_list_height(sb.width, (bottom - SPACE_TOP).max(0.0));
         let pages = Rect::new(0.0, 0.0, sb.width, (bottom - unfolded).max(0.0));
         ui.pages_clip.setFrame(ns_rect(pages));
@@ -355,7 +354,7 @@ impl State {
                 continue;
             };
             page.view.setFrame(ns_rect(layout::page_frame(
-                index, active, sb.width, sb.height, offset,
+                index, active, sb.width, foot.top, offset,
             )));
             let layout = self.space_layout(space, sb.width, None);
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
@@ -372,30 +371,23 @@ impl State {
             }
         }
 
-        ui.settings
-            .setFrame(ns_rect(layout::settings_button(sb.height)));
+        ui.settings.setFrame(ns_rect(foot.settings));
         // The gear stays lit while settings show in the page.
         ui.settings.set_fill(Fill::Tool {
             hovered: self.settings_in_page(),
         });
-        self.place_downloads_button(Some(layout::downloads_button(sb.height)));
-        self.place_agents_button(layout::agents_button(sb.height));
+        self.place_downloads_button(Some(foot.downloads));
+        self.place_agents_button(foot.agents);
         // The agents button stays lit while the agents page shows.
         ui.agents.set_fill(Fill::Tool {
             hovered: self.agents_in_page(),
         });
+        ui.bar_tag.setFrame(ns_rect(foot.tag));
         ui.bar_tag
-            .setFrame(ns_rect(layout::bar_tag_frame(sb.height)));
-        ui.new_space
-            .setFrame(ns_rect(layout::new_space_button(sb.width, sb.height)));
-        self.place_space_name(sb.width, sb.height);
-        // "Private" gives way to the space name in a narrow sidebar.
-        let dots = layout::space_dots(sb.width, sb.height, ui.dots.len());
-        let tag_room =
-            self.space_name_frame(sb.width, sb.height).x - layout::bar_tag_frame(sb.height).x;
-        ui.bar_tag
-            .setAlphaValue(if tag_room >= 56.0 { 1.0 } else { 0.0 });
-        for (dot, target) in ui.dots.iter().zip(dots) {
+            .setAlphaValue(if foot.tag_fits() { 1.0 } else { 0.0 });
+        ui.new_space.setFrame(ns_rect(foot.new_space));
+        self.place_space_name(&foot);
+        for (dot, target) in ui.dots.iter().zip(&foot.dots) {
             let (cx, cy) = target.center();
             let size = 7.0;
             dot.setFrame(ns_rect(Rect::new(
@@ -405,5 +397,16 @@ impl State {
                 size,
             )));
         }
+    }
+
+    /// Where everything in the sidebar's foot sits, for its frames and clicks.
+    pub(super) fn foot(&self) -> layout::Foot {
+        let (width, height) = self.sidebar_size();
+        layout::foot(
+            width,
+            height,
+            self.browser.spaces().len(),
+            self.panel_count(),
+        )
     }
 }

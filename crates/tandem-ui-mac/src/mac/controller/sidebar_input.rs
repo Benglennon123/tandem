@@ -17,7 +17,7 @@ impl State {
         if self.on_top() {
             return self.strip_pointer(kind, x, y);
         }
-        let (width, height) = self.sidebar_size();
+        let (width, _) = self.sidebar_size();
         let layout = self.space_layout(self.browser.active_space(), width, None);
         // A drag keeps going wherever the pointer goes.
         if self.drag.is_some() && matches!(kind, Pointer::Dragged | Pointer::Up) {
@@ -31,14 +31,13 @@ impl State {
             return self.chrome_pointer(kind, hit);
         }
         self.leave_chrome();
-        let plus = layout::new_space_button(width, height);
-        let gear = layout::settings_button(height);
-        let agents = layout::agents_button(height);
-        let downloads = layout::downloads_button(height);
+        let foot = self.foot();
+        let (plus, gear, agents, downloads) =
+            (foot.new_space, foot.settings, foot.agents, foot.downloads);
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
         self.downloads_hover(kind, downloads.contains(x, y));
         self.agents_hover(kind, agents.contains(x, y));
-        let in_bar = y >= height - BOTTOM_BAR_HEIGHT;
+        let in_bar = foot.contains(y);
         if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
             // The name sheet needs the state free, so it runs after this event.
             self.deferred.push(Command::RenameSpace);
@@ -55,8 +54,9 @@ impl State {
                 self.deferred.push(Command::OpenAgents);
                 return true;
             }
-            let dots = layout::space_dots(width, height, self.browser.spaces().len());
-            return self.bar_press(x, y, gear, plus, &dots).unwrap_or(false);
+            return self
+                .bar_press(x, y, gear, plus, &foot.dots)
+                .unwrap_or(false);
         }
         self.page_pointer(kind, &layout, x, y, !in_bar)
     }
