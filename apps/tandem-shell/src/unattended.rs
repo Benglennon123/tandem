@@ -35,7 +35,9 @@ pub(crate) fn bring_to_front(
                 .as_deref(),
         );
         if let Some(window) = window {
-            if behind {
+            if off_screen() {
+                place_off_screen(window);
+            } else if behind {
                 window.orderBack(None);
             } else {
                 window.orderFrontRegardless();
@@ -45,5 +47,70 @@ pub(crate) fn bring_to_front(
     } else {
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
+    }
+}
+
+/// Where an off screen window goes, as Chrome's `--window-position=-32000,-32000`.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+const OFF_SCREEN_AT: f64 = -32000.0;
+
+/// Whether the benchmark asked for the window off screen, with
+/// `TANDEM_BENCH_OFF_SCREEN=1`.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+fn off_screen() -> bool {
+    tandem_core::flags::BENCH_OFF_SCREEN.is_on()
+}
+
+/// Moves the window off screen and orders it in without raising it above other
+/// apps. Ordering in can pull a window back on screen, so it moves again after.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+fn place_off_screen(window: &objc2_app_kit::NSWindow) {
+    let away = objc2_foundation::NSPoint::new(OFF_SCREEN_AT, OFF_SCREEN_AT);
+    window.setFrameOrigin(away);
+    window.orderFront(None);
+    window.setFrameOrigin(away);
+    let at = window.frame().origin;
+    tracing::info!(
+        x = at.x,
+        y = at.y,
+        "window placed off screen for the benchmark"
+    );
+}
+
+/// Minimizes every window once `TANDEM_BENCH_MINIMIZE_SECS` seconds have passed,
+/// when set. The energy benchmark minimizes Chromium browsers at the same point
+/// over DevTools.
+#[cfg(all(feature = "cef", target_os = "macos"))]
+pub(crate) fn minimize_from_env() {
+    let Some(secs) = tandem_core::flags::BENCH_MINIMIZE_SECS
+        .value()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+    else {
+        return;
+    };
+    let spawned = std::thread::Builder::new()
+        .name("tandem-bench-minimize".to_owned())
+        .spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(secs));
+            tandem_engine_cef::embed::post_to_ui(|| {
+                let Some(mtm) = objc2::MainThreadMarker::new() else {
+                    return;
+                };
+                let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+                for window in app.windows().iter() {
+                    if window.isVisible() {
+                        // Minimizing a window far off screen hides no page, so
+                        // it first comes on screen behind every other app's
+                        // windows, never in front of the human's.
+                        window.setFrameOrigin(objc2_foundation::NSPoint::new(0.0, 0.0));
+                        window.orderBack(None);
+                        window.miniaturize(None);
+                    }
+                }
+                tracing::info!("minimized for the benchmark");
+            });
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "the benchmark window will not minimize");
     }
 }

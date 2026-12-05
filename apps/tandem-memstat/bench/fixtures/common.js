@@ -95,6 +95,42 @@ function whileVisible(step, every = 250) {
   update();
 }
 
+// Options for the energy benchmark, off unless the URL asks:
+// `still=1` leaves the page alone on screen, as a page left open is.
+// `scroll=smooth` scrolls it without pause, 600 px a second, back to the top at
+// the end, and reports its frame rate every 10 s at `/__frames`.
+const OPTIONS = new URLSearchParams(location.search);
+
+// Tells the benchmark whether the page is on screen, each time that changes,
+// so it can check that every browser shows its front tab alike.
+function reportVisibility() {
+  fetch(`/__visible?state=${document.visibilityState}`).catch(() => {});
+}
+document.addEventListener('visibilitychange', reportVisibility);
+
+// Scrolls by time, not by frame, so a 120 Hz display scrolls as far as a
+// 60 Hz one.
+function scrollSmoothly() {
+  const el = () => scrollTarget || document.scrollingElement;
+  let last = performance.now();
+  let frames = 0;
+  let since = last;
+  const frame = (now) => {
+    const e = el();
+    if (e.scrollTop + e.clientHeight >= e.scrollHeight - 1) e.scrollTop = 0;
+    else e.scrollTop += ((now - last) * 600) / 1000;
+    last = now;
+    frames++;
+    if (now - since >= 10000) {
+      fetch(`/__frames?fps=${Math.round((frames * 1000) / (now - since))}`).catch(() => {});
+      frames = 0;
+      since = now;
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
 // By default a page reads down: it scrolls a little at a time while on screen.
 // A page that scrolls inside an element sets `scrollTarget` to it.
 let scrollTarget = null;
@@ -102,6 +138,8 @@ let ownUse = false;
 addEventListener('load', () => {
   // Tells the benchmark how much of the window the browser leaves to pages.
   fetch(`/__viewport?w=${innerWidth}&h=${innerHeight}`).catch(() => {});
-  if (ownUse) return;
+  reportVisibility();
+  if (OPTIONS.get('scroll') === 'smooth') return scrollSmoothly();
+  if (ownUse || OPTIONS.get('still') === '1') return;
   whileVisible(() => (scrollTarget || document.scrollingElement).scrollBy(0, 160));
 });

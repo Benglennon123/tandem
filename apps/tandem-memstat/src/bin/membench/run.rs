@@ -3,7 +3,7 @@
 //! started is gone.
 
 use std::path::Path;
-use std::process::Command;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -17,8 +17,6 @@ use crate::browser::{Browser, Kind};
 use crate::open::Driver;
 use crate::schedule::{Mark, Schedule};
 
-/// How long a browser gets to quit before it is killed.
-const QUIT_WAIT: Duration = Duration::from_secs(15);
 /// Samples averaged at each mark, the last ones before it.
 const MARK_SAMPLES: usize = 3;
 /// How often to print progress between marks.
@@ -137,7 +135,7 @@ pub(crate) fn run_once(
         let (rest, stop) = (urls[1..].to_vec(), Arc::clone(&stop));
         let gaps = gaps.clone();
         std::thread::spawn(move || {
-            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop);
+            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop, true);
             // Say so now: the run itself only fails once its schedule ends.
             if let Err(error) = &opened {
                 tracing::error!(error = format!("{error:#}"), "tabs stopped opening");
@@ -166,7 +164,7 @@ pub(crate) fn run_once(
                 .collect()
         })
         .unwrap_or_default();
-    quit(pid, &name, &tree);
+    crate::launch::quit(pid, &name, &tree);
     if let Ok(result) = &mut result {
         result.viewport = typical(&tandem_memstat::fixtures::take_viewports());
         result.sites = renderer_sites(&dir.path().join("profile"));
@@ -285,61 +283,6 @@ fn typical(sizes: &[(u32, u32)]) -> Option<(u32, u32)> {
 /// `m:ss` since the start.
 fn clock(secs: u64) -> String {
     format!("{}:{:02}", secs / 60, secs % 60)
-}
-
-/// Asks the browser to quit, kills it if it does not, then waits for its helpers.
-/// `tree` holds each helper's pid and name, so a pid reused by another process
-/// is never touched.
-fn quit(pid: i32, name: &str, tree: &[(i32, String)]) {
-    signal("-TERM", &[pid]);
-    if !wait_gone(&[(pid, name.to_owned())]) {
-        tracing::warn!(pid, "browser did not quit, killing it");
-        signal("-KILL", &[pid]);
-    }
-    // Helpers exit soon after their browser. Kill any that linger, so they do not
-    // count against the next run.
-    if !wait_gone(tree) {
-        let alive = lingering(tree);
-        tracing::warn!(?alive, "helpers lingered, killing them");
-        signal("-KILL", &alive);
-    }
-}
-
-/// Waits up to [`QUIT_WAIT`] for every process in `tree` to exit. False if some
-/// are still running.
-fn wait_gone(tree: &[(i32, String)]) -> bool {
-    let deadline = Instant::now() + QUIT_WAIT;
-    loop {
-        if lingering(tree).is_empty() {
-            return true;
-        }
-        if Instant::now() >= deadline {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-}
-
-/// The pids in `tree` still running under the same executable name.
-fn lingering(tree: &[(i32, String)]) -> Vec<i32> {
-    let Ok(all) = tandem_memory::processes() else {
-        return Vec::new();
-    };
-    tree.iter()
-        .filter(|(pid, name)| all.iter().any(|p| p.pid == *pid && p.name == *name))
-        .map(|(pid, _)| *pid)
-        .collect()
-}
-
-fn signal(sig: &str, pids: &[i32]) {
-    let status = Command::new("kill")
-        .arg(sig)
-        .args(pids.iter().map(i32::to_string))
-        .stderr(std::process::Stdio::null())
-        .status();
-    if let Err(error) = status {
-        tracing::warn!(%error, sig, "could not signal");
-    }
 }
 
 #[cfg(test)]

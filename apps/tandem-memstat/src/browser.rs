@@ -10,7 +10,7 @@ use crate::schedule::Schedule;
 
 /// How a browser is started, which decides its profile and first-run flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     /// A tandem bundle.
     Tandem,
     /// Chrome, Brave, Edge, Vivaldi and other Chromium browsers.
@@ -21,30 +21,57 @@ pub(crate) enum Kind {
 
 /// One browser to measure.
 #[derive(Debug, Clone)]
-pub(crate) struct Browser {
+pub struct Browser {
     /// The name given on the command line, such as `chrome`.
-    pub(crate) name: String,
+    pub name: String,
     /// How it starts.
-    pub(crate) kind: Kind,
+    pub kind: Kind,
     /// The `.app` bundle.
-    pub(crate) app: PathBuf,
+    pub app: PathBuf,
     /// Its version from the bundle, or `?`.
-    pub(crate) version: String,
+    pub version: String,
     /// Extra Chromium switches for a tandem variant, passed as
     /// `TANDEM_CHROMIUM_SWITCHES`. `None` runs tandem as it ships.
-    pub(crate) switches: Option<String>,
+    pub switches: Option<String>,
     /// Extra environment for a tandem variant, as `NAME=value`, such as
     /// `TANDEM_MEMORY_PRESSURE=warn`.
-    pub(crate) env: Vec<String>,
+    pub env: Vec<String>,
 }
+
+/// Keeps the front tab of a covered window visible. The benchmarks launch in the
+/// background, so a window can open behind the human's, and Chromium hides the
+/// page of a covered window. With the browser in front, as a person uses it, the
+/// front tab is visible. Every Chromium browser gets it, tandem included.
+pub const OCCLUDED_SWITCH: &str = "--disable-backgrounding-occluded-windows";
+
+/// The variable that passes Chromium switches to tandem.
+const SWITCHES_ENV: &str = "TANDEM_CHROMIUM_SWITCHES";
 
 /// What to start a browser with: its environment and its arguments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Launch {
+pub struct Launch {
     /// Environment variables, as `NAME=value`.
-    pub(crate) env: Vec<String>,
+    pub env: Vec<String>,
     /// Command-line arguments.
-    pub(crate) args: Vec<String>,
+    pub args: Vec<String>,
+}
+
+impl Launch {
+    /// Drops [`OCCLUDED_SWITCH`], so a minimized or covered window counts as
+    /// hidden, as each browser does by default.
+    pub fn let_windows_hide(&mut self) {
+        self.args.retain(|a| a != OCCLUDED_SWITCH);
+        for var in &mut self.env {
+            if let Some(switches) = var.strip_prefix(&format!("{SWITCHES_ENV}=")) {
+                let kept: Vec<&str> = switches
+                    .split_whitespace()
+                    .filter(|s| *s != OCCLUDED_SWITCH)
+                    .collect();
+                *var = format!("{SWITCHES_ENV}={}", kept.join(" "));
+            }
+        }
+        self.env.retain(|v| v != &format!("{SWITCHES_ENV}="));
+    }
 }
 
 /// Names the benchmark knows, with their bundle in /Applications.
@@ -76,7 +103,7 @@ const UNSUPPORTED: [(&str, &str); 3] = [
 
 impl Browser {
     /// Finds a browser by preset name, `tandem`, or a path to an `.app` bundle.
-    pub(crate) fn resolve(spec: &str, tandem_app: &Path) -> anyhow::Result<Browser> {
+    pub fn resolve(spec: &str, tandem_app: &Path) -> anyhow::Result<Browser> {
         let lower = spec.to_lowercase();
         if let Some((_, why)) = UNSUPPORTED.iter().find(|(n, _)| *n == lower) {
             bail!("{spec} is not supported: {why}");
@@ -122,14 +149,14 @@ impl Browser {
     }
 
     /// The executable inside the bundle.
-    pub(crate) fn executable(&self) -> anyhow::Result<PathBuf> {
+    pub fn executable(&self) -> anyhow::Result<PathBuf> {
         let name = plist_value(&self.app, "CFBundleExecutable")
             .with_context(|| format!("no executable in {}", self.app.display()))?;
         Ok(self.app.join("Contents/MacOS").join(name))
     }
 
     /// The main process's name, as the process list shows it.
-    pub(crate) fn process_name(&self) -> anyhow::Result<String> {
+    pub fn process_name(&self) -> anyhow::Result<String> {
         let exe = self.executable()?;
         exe.file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -140,7 +167,7 @@ impl Browser {
     /// URL and paces the tabs after the first by the schedule itself. Other browsers get
     /// the first URL and their remote control on `driver`'s port, and
     /// [`crate::open`] opens the rest.
-    pub(crate) fn launch(
+    pub fn launch(
         &self,
         dir: &Path,
         urls: &[String],
@@ -152,12 +179,13 @@ impl Browser {
             Kind::Tandem => {
                 let profile = dir.join("profile");
                 std::fs::create_dir_all(&profile).context("creating the tandem profile")?;
-                // Skip the first-run welcome, which would cover the window.
-                std::fs::write(
-                    profile.join("settings.json"),
-                    r#"{"version":1,"welcome":{"shown":true}}"#,
-                )
-                .context("writing tandem settings")?;
+                // Skip the first-run welcome, which would cover the window. On
+                // fixture pages, ad blocking is off: their ads are local frames on
+                // `ads.localhost` and `tracker.localhost`, which tandem's lists
+                // block and no other browser does by default, so tandem would
+                // load less than the rest.
+                std::fs::write(profile.join("settings.json"), tandem_settings(urls))
+                    .context("writing tandem settings")?;
                 let gaps: Vec<String> = schedule
                     .gaps()
                     .iter()
@@ -184,12 +212,14 @@ impl Browser {
                     ),
                 ];
                 // Launch Services starts the app with a clean environment, so the
-                // switches are only there when a variant sets them.
-                if let Some(switches) = &self.switches {
-                    launch
-                        .env
-                        .push(format!("TANDEM_CHROMIUM_SWITCHES={switches}"));
-                }
+                // switches are only the ones set here and a variant's. tandem runs
+                // Chromium, so it gets the occluded window switch the other
+                // Chromium browsers get.
+                let switches = match &self.switches {
+                    Some(variant) => format!("{OCCLUDED_SWITCH} {variant}"),
+                    None => OCCLUDED_SWITCH.to_owned(),
+                };
+                launch.env.push(format!("{SWITCHES_ENV}={switches}"));
                 launch.env.extend(self.env.iter().cloned());
                 launch.args.extend(urls.iter().cloned());
             }
@@ -208,7 +238,7 @@ impl Browser {
                     // the GPU. A person browses with the browser in front, where
                     // only the front tab is visible. tandem always shows only its
                     // front tab to Chromium, so this makes the two alike.
-                    "--disable-backgrounding-occluded-windows".into(),
+                    OCCLUDED_SWITCH.into(),
                 ];
                 if let Some(Driver::Devtools(port)) = driver {
                     launch.args.push(format!("--remote-debugging-port={port}"));
@@ -234,11 +264,22 @@ impl Browser {
     }
 }
 
+/// tandem's first settings: the welcome shown, and ad blocking off when every
+/// page is a local fixture.
+fn tandem_settings(urls: &[String]) -> &'static str {
+    let fixtures = !urls.is_empty() && urls.iter().all(|u| u.contains(".localhost:"));
+    if fixtures {
+        r#"{"version":1,"welcome":{"shown":true},"blocking":{"ads_and_trackers":false}}"#
+    } else {
+        r#"{"version":1,"welcome":{"shown":true}}"#
+    }
+}
+
 /// Every browser's window, in points. tandem gets it as `TANDEM_BENCH_WINDOW`,
 /// Chromium browsers as `--window-size`, Firefox and Zen through
 /// `xulstore.json`. Window size sets how much each page paints, so all get the
 /// same. It fits the smallest MacBook screen.
-pub(crate) const WINDOW: (u32, u32) = (1280, 820);
+pub const WINDOW: (u32, u32) = (1280, 820);
 
 /// The main window's saved size, which Firefox and Zen read on start.
 fn gecko_window() -> String {
@@ -400,13 +441,10 @@ mod tests {
             idle: vec![Duration::from_secs(600)],
             interval: Duration::from_secs(5),
         };
-        let plain = browser.launch(dir.path(), &urls, &schedule, None)?;
-        assert!(
-            !plain
-                .env
-                .iter()
-                .any(|e| e.starts_with("TANDEM_CHROMIUM_SWITCHES"))
-        );
+        let mut plain = browser.launch(dir.path(), &urls, &schedule, None)?;
+        assert!(plain.env.contains(
+            &"TANDEM_CHROMIUM_SWITCHES=--disable-backgrounding-occluded-windows".to_owned()
+        ));
         assert!(
             plain
                 .env
@@ -424,8 +462,22 @@ mod tests {
                 .contains(&"TANDEM_BENCH_FRONT_SECS=120".to_owned())
         );
         assert_eq!(plain.args, urls);
+        plain.let_windows_hide();
+        assert!(
+            !plain
+                .env
+                .iter()
+                .any(|e| e.starts_with("TANDEM_CHROMIUM_SWITCHES"))
+        );
         browser.switches = Some("--a --b=c".into());
-        let lean = browser.launch(dir.path(), &urls, &schedule, None)?;
+        let mut lean = browser.launch(dir.path(), &urls, &schedule, None)?;
+        assert!(
+            lean.env.contains(
+                &"TANDEM_CHROMIUM_SWITCHES=--disable-backgrounding-occluded-windows --a --b=c"
+                    .to_owned()
+            )
+        );
+        lean.let_windows_hide();
         assert!(
             lean.env
                 .contains(&"TANDEM_CHROMIUM_SWITCHES=--a --b=c".to_owned())
@@ -438,6 +490,14 @@ mod tests {
                 .contains(&"TANDEM_MEMORY_PRESSURE=warn".to_owned())
         );
         Ok(())
+    }
+
+    #[test]
+    fn tandem_blocks_no_fixture_ads_but_keeps_blocking_on_live_sites() {
+        let fixture = ["http://news.localhost:81/feed.html".to_owned()];
+        let live = ["https://example.com/".to_owned()];
+        assert!(tandem_settings(&fixture).contains(r#""ads_and_trackers":false"#));
+        assert!(!tandem_settings(&live).contains("blocking"));
     }
 
     #[test]

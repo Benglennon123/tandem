@@ -175,7 +175,7 @@ pub(crate) fn run(args: &Args) -> anyhow::Result<()> {
     let port = tandem_memstat::fixtures::serve(tandem_memstat::fixtures::dir())?;
     let pages =
         tandem_memstat::pages::read_pages(&tandem_memstat::fixtures::dir().join("session.txt"))?;
-    let pages = crate::args::with_port(&pages, port);
+    let pages = crate::fixtures::with_port(&pages, port);
     let squeeze = Duration::from_secs(args.day_squeeze * 60);
     let day = script::generate(&pages, args.day_hours, args.day_seed, squeeze);
     let scripts = tempfile::Builder::new()
@@ -213,14 +213,14 @@ pub(crate) fn run(args: &Args) -> anyhow::Result<()> {
             .join(", "),
         plan.runs,
     )?;
-    let _awake = crate::keep_awake();
+    let _awake = crate::host::keep_awake();
     let started = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let mut results = Vec::new();
     let mut failures = Vec::new();
     for run in 1..=plan.runs {
-        for subject in crate::rotated(&plan.subjects, run - 1) {
+        for subject in crate::host::rotated(&plan.subjects, run - 1) {
             let mut browser = subject.clone();
             browser
                 .env

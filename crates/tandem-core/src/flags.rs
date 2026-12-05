@@ -305,6 +305,24 @@ pub const BENCH_FRONT_SECS: Flag = flag(
     "apps/tandem-shell/src/chrome/relief.rs",
     None,
 );
+/// The energy benchmark puts the window off screen.
+pub const BENCH_OFF_SCREEN: Flag = flag(
+    "TANDEM_BENCH_OFF_SCREEN",
+    Kind::Hook,
+    "With a background launch, puts the first window far off screen instead of in front of other apps.",
+    Unset::Means("Off"),
+    "apps/tandem-shell/src/unattended.rs",
+    None,
+);
+/// Seconds after launch the energy benchmark minimizes every window.
+pub const BENCH_MINIMIZE_SECS: Flag = flag(
+    "TANDEM_BENCH_MINIMIZE_SECS",
+    Kind::Hook,
+    "Minimizes every window this many seconds after launch, behind other apps first.",
+    Unset::Means("Never"),
+    "apps/tandem-shell/src/unattended.rs",
+    None,
+);
 /// The day benchmark's script.
 pub const BENCH_DAY: Flag = flag(
     "TANDEM_BENCH_DAY",
@@ -462,6 +480,8 @@ pub const ALL: &[Flag] = &[
     TYPE_SCRIPT,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
+    BENCH_OFF_SCREEN,
+    BENCH_MINIMIZE_SECS,
     BENCH_DAY,
     BENCH_TIME_SCALE,
     BENCH_UNLOAD_AFTER_SECS,

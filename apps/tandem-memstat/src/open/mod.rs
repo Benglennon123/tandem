@@ -11,14 +11,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 
 /// How long a browser gets to start its remote control.
 const READY_WAIT: Duration = Duration::from_secs(30);
 
 /// How the benchmark reaches a browser's tabs.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum Driver {
+pub enum Driver {
     /// Chromium's DevTools HTTP endpoints on this port.
     Devtools(u16),
     /// WebDriver BiDi on this port, for Firefox and Zen.
@@ -26,23 +26,24 @@ pub(crate) enum Driver {
 }
 
 /// A free local port for a browser's remote control.
-pub(crate) fn free_port() -> anyhow::Result<u16> {
+pub fn free_port() -> anyhow::Result<u16> {
     let listener = TcpListener::bind("127.0.0.1:0").context("finding a free port")?;
     Ok(listener.local_addr()?.port())
 }
 
 /// Opens `urls` in order, waiting `gaps[i]` before the `i`th, timed from when the
 /// browser answers. Stops early when `stop` is set.
-pub(crate) fn open_tabs(
+pub fn open_tabs(
     driver: Driver,
     urls: &[String],
     gaps: &[Duration],
     stop: &Arc<AtomicBool>,
+    activate: bool,
 ) -> anyhow::Result<()> {
     let mut opener = match driver {
         Driver::Devtools(port) => {
             ready(stop, || devtools::ready(port))?;
-            Opener::Devtools(port)
+            Opener::Devtools(port, activate)
         }
         Driver::Bidi(port) => Opener::Bidi(ready(stop, || bidi::Session::connect(port))?),
     };
@@ -58,16 +59,41 @@ pub(crate) fn open_tabs(
     Ok(())
 }
 
+/// Minimizes the browser's window, as a person sends it to the Dock. Only
+/// Chromium browsers can be asked to from outside.
+pub fn minimize(driver: Driver) -> anyhow::Result<()> {
+    match driver {
+        Driver::Devtools(port) => devtools::minimize(port),
+        Driver::Bidi(_) => bail!("Firefox and Zen cannot be minimized from outside"),
+    }
+}
+
+/// Where an off screen window goes, as `--window-position` puts it.
+pub const OFF_SCREEN: (i64, i64) = (-32000, -32000);
+
+/// Waits for a Chromium browser's remote control, then moves its window to
+/// [`OFF_SCREEN`] if the browser clamped it back on screen. Returns where it
+/// was. Firefox and Zen cannot be moved from outside.
+pub fn keep_off_screen(driver: Driver, stop: &AtomicBool) -> anyhow::Result<(i64, i64)> {
+    match driver {
+        Driver::Devtools(port) => {
+            ready(stop, || devtools::ready(port))?;
+            devtools::move_to(port, OFF_SCREEN.0, OFF_SCREEN.1)
+        }
+        Driver::Bidi(_) => bail!("Firefox and Zen cannot be moved from outside"),
+    }
+}
+
 /// A browser ready to take tabs.
 enum Opener {
-    Devtools(u16),
+    Devtools(u16, bool),
     Bidi(bidi::Session),
 }
 
 impl Opener {
     fn open(&mut self, url: &str) -> anyhow::Result<()> {
         match self {
-            Opener::Devtools(port) => devtools::open(*port, url),
+            Opener::Devtools(port, activate) => devtools::open(*port, url, *activate),
             Opener::Bidi(session) => session.open(url),
         }
     }

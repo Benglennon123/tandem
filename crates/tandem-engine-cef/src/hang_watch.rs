@@ -13,6 +13,12 @@ use std::time::{Duration, Instant};
 /// How often a visible page is pinged.
 pub(crate) const TICK: Duration = Duration::from_secs(1);
 
+/// How often the watch looks again while pages count as visible but no window of
+/// theirs is on screen: minimized, covered, or on a sleeping display. Nothing is
+/// pinged then, so the renderers sleep, and a window coming back is seen within
+/// this.
+pub(crate) const OFF_SCREEN_TICK: Duration = Duration::from_secs(5);
+
 /// How long a visible page's renderer may go without answering before the page
 /// counts as hung. Long enough that a heavy page finishing a load is not caught.
 pub(crate) const BUDGET: Duration = Duration::from_secs(8);
@@ -78,6 +84,11 @@ impl HangWatch {
         if !visible {
             self.waiting = None;
         }
+    }
+
+    /// Whether the page needs ticks: it has a document and is the visible tab.
+    pub(crate) fn wants_ticks(&self) -> bool {
+        self.armed && self.visible
     }
 
     /// Runs once per [`TICK`]. `held` is true while something outside the page
@@ -151,9 +162,49 @@ impl HangWatch {
     }
 }
 
+/// How long until the next tick, given how many pages want ticks and how many of
+/// those are on screen. `None` stops the ticker until a page wants ticks again, so
+/// a tandem with nothing to watch never wakes for it.
+pub(crate) fn cadence(watching: usize, on_screen: usize) -> Option<Duration> {
+    if watching == 0 {
+        None
+    } else if on_screen == 0 {
+        Some(OFF_SCREEN_TICK)
+    } else {
+        Some(TICK)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ticker_stops_with_nothing_to_watch_and_slows_off_screen() {
+        assert_eq!(cadence(0, 0), None);
+        assert_eq!(cadence(3, 0), Some(OFF_SCREEN_TICK));
+        assert_eq!(cadence(3, 1), Some(TICK));
+    }
+
+    #[test]
+    fn the_ticker_never_wakes_more_than_once_a_second() {
+        // Energy guard: each tick wakes the browser and pings a renderer.
+        assert!(TICK >= Duration::from_secs(1));
+        assert!(OFF_SCREEN_TICK >= Duration::from_secs(5));
+        assert!(BUDGET > OFF_SCREEN_TICK);
+    }
+
+    #[test]
+    fn only_armed_visible_pages_want_ticks() {
+        let mut w = HangWatch::default();
+        assert!(!w.wants_ticks());
+        w.committed();
+        assert!(!w.wants_ticks());
+        w.set_visible(true);
+        assert!(w.wants_ticks());
+        w.ended();
+        assert!(!w.wants_ticks());
+    }
 
     fn watched(now: Instant) -> HangWatch {
         let mut w = HangWatch::default();

@@ -99,6 +99,8 @@ fi
 reports=()
 if [[ "${TANDEM_LICENSES_RUST:-1}" != 0 ]]; then
   rust_reports
-  reports=("$work"/*.json)
+  # Only cargo-about's reports, one per shipped binary. `source.json` sits in the
+  # same folder and is passed on its own.
+  reports=("$work"/tandem-*.json)
 fi
 python3 -I "$here/licenses_page.py" "$out" --source "$work/source.json" ${reports[@]+"${reports[@]}"}

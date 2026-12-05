@@ -1,7 +1,9 @@
 //! The hang watch, browser side: is each visible page's renderer still answering?
 //!
-//! Every [`TICK`] each visible page gets a ping, which `renderer_ping` answers from
-//! the page's main thread. A page silent past [`crate::hang_watch::BUDGET`] reports
+//! Every [`TICK`] each visible page whose window is on screen gets a ping, which
+//! `renderer_ping` answers from the page's main thread. While no watched page's
+//! window is on screen the watch only looks every [`crate::hang_watch::OFF_SCREEN_TICK`], and with no
+//! visible page at all its thread stops, so an idle tandem does not wake for it. A page silent past [`crate::hang_watch::BUDGET`] reports
 //! [`PageEvent::Unresponsive`], and its next answer [`PageEvent::Responsive`]. Both
 //! log under `tandem::perf` as `what=hang`.
 //!
@@ -11,11 +13,13 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Once;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use objc2_app_kit::{NSView, NSWindowOcclusionState};
 
 use super::*;
-use crate::hang_watch::{Answer, HangWatch, Step, TICK};
+use crate::hang_watch::{Answer, HangWatch, Step, TICK, cadence};
 use crate::renderer_ping::{PING_MESSAGE, PONG_MESSAGE};
 
 struct Watched {
@@ -37,8 +41,6 @@ fn with<R>(id: i32, f: impl FnOnce(&mut Watched) -> R) -> Option<R> {
 /// Starts watching a new embedded browser. It counts once a page commits and the
 /// app says it is on screen.
 pub(super) fn track(browser: &Browser, events: PageEvents) {
-    static TICKER: Once = Once::new();
-    TICKER.call_once(start_ticker);
     let watched = Watched {
         browser: browser.clone(),
         events,
@@ -57,6 +59,7 @@ pub(super) fn untrack(id: i32) {
 /// A document committed in the browser's main frame.
 pub(super) fn committed(id: i32) {
     with(id, |w| w.watch.committed());
+    wake_if_wanted(id);
 }
 
 /// The browser's renderer process ended. Any Chromium callback is spent.
@@ -70,6 +73,33 @@ pub(super) fn ended(id: i32) {
 /// The app showed or hid the browser.
 pub(super) fn set_visible(id: i32, visible: bool) {
     with(id, |w| w.watch.set_visible(visible));
+    wake_if_wanted(id);
+}
+
+/// Starts the ticker if the page now wants ticks.
+fn wake_if_wanted(id: i32) {
+    if with(id, |w| w.watch.wants_ticks()) == Some(true) {
+        start_ticker();
+    }
+}
+
+/// Whether the page's window is at least partly on screen: not minimized, not
+/// fully covered, and on an awake display.
+fn on_screen(browser: &Browser) -> bool {
+    let Some(host) = browser.host() else {
+        return false;
+    };
+    let view = host.window_handle().cast::<NSView>();
+    // SAFETY: on macOS CEF's window handle is the browser's `NSView`, alive while
+    // the browser is, and this runs on the main thread that owns it.
+    let Some(view) = (unsafe { view.as_ref() }) else {
+        return false;
+    };
+    view.window().is_some_and(|window| {
+        window
+            .occlusionState()
+            .contains(NSWindowOcclusionState::Visible)
+    })
 }
 
 /// Handles a renderer's answer. Returns true if the message was one.
@@ -163,13 +193,21 @@ pub(super) fn wait_more(id: i32) {
     }
 }
 
-/// Pings every visible page, and reports the ones that went silent.
+/// Pings every visible page on screen, reports the ones that went silent, and
+/// sets when the ticker comes next.
 fn tick_all() {
     let now = Instant::now();
     let mut hung = Vec::new();
+    let (mut watching, mut shown) = (0, 0);
     WATCHED.with(|w| {
         for (&id, watched) in w.borrow_mut().iter_mut() {
-            let held = crate::prompts::has_dialog(id)
+            let wants = watched.watch.wants_ticks();
+            let visible = wants && on_screen(&watched.browser);
+            watching += usize::from(wants);
+            shown += usize::from(visible);
+            // Off screen, the page is not pinged and its wait does not count.
+            let held = !visible
+                || crate::prompts::has_dialog(id)
                 || watched
                     .browser
                     .host()
@@ -181,6 +219,7 @@ fn tick_all() {
             }
         }
     });
+    set_cadence(cadence(watching, shown));
     // Outside the borrow: the app's handler may call back in.
     for (id, events, after) in hung {
         let waited_ms = millis(after);
@@ -202,19 +241,46 @@ fn ping(browser: &Browser, seq: i32) {
     frame.send_process_message(ProcessId::RENDERER, Some(&mut message));
 }
 
-/// Posts [`tick_all`] to the UI thread every [`TICK`] while CEF runs.
+/// Whether a ticker thread runs.
+static TICKING: AtomicBool = AtomicBool::new(false);
+/// Which ticker thread is the live one. A thread from before a stop and a start
+/// sees a newer number and ends.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// The ticker's wait, in milliseconds, which the last tick set.
+static NEXT_TICK_MS: AtomicU64 = AtomicU64::new(1000);
+
+/// Records when the ticker comes next, or stops it.
+fn set_cadence(next: Option<Duration>) {
+    match next {
+        Some(wait) => NEXT_TICK_MS.store(millis(wait), Ordering::Relaxed),
+        None => TICKING.store(false, Ordering::Relaxed),
+    }
+}
+
+/// Starts a thread that posts [`tick_all`] to the UI thread, at the cadence the
+/// last tick set, until a tick finds nothing to watch. Does nothing if one runs.
+/// Runs on the UI thread, as does every tick, so a tick that stops the ticker and
+/// a page that starts it again never race.
 fn start_ticker() {
+    if TICKING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    NEXT_TICK_MS.store(millis(TICK), Ordering::Relaxed);
+    let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let spawned = std::thread::Builder::new()
         .name("tandem-hang-watch".to_owned())
-        .spawn(|| {
+        .spawn(move || {
             loop {
-                std::thread::sleep(TICK);
-                if is_quitting() || !post_to_ui(tick_all) {
+                std::thread::sleep(Duration::from_millis(NEXT_TICK_MS.load(Ordering::Relaxed)));
+                let live = TICKING.load(Ordering::Relaxed)
+                    && GENERATION.load(Ordering::Relaxed) == generation;
+                if !live || is_quitting() || !post_to_ui(tick_all) {
                     return;
                 }
             }
         });
     if let Err(error) = spawned {
+        TICKING.store(false, Ordering::Relaxed);
         tracing::warn!(%error, "hung pages will not be noticed");
     }
 }

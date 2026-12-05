@@ -225,6 +225,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_sender_wakes_at_most_once_a_minute() {
+        // Energy guard: the thread runs for as long as tandem does, so it must not
+        // wake an idle Mac often. See docs/performance.md, energy.
+        assert!(INTERVAL >= Duration::from_secs(60));
+    }
+
+    #[test]
     fn reads_the_product_version() {
         let plist = "<dict><key>ProductName</key><string>macOS</string>\
                      <key>ProductVersion</key>\n\t<string>15.2</string></dict>";

@@ -14,22 +14,19 @@
 //! memory next to the reloads it cost. See docs/performance.md.
 
 mod args;
-mod browser;
 mod day;
-mod launch;
-mod open;
 mod run;
-mod schedule;
 mod summary;
 
 use std::io::{BufRead as _, Write as _};
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, bail};
 use clap::Parser as _;
 use serde::Serialize;
+use tandem_memstat::host::{self, Machine};
+use tandem_memstat::{browser, fixtures, launch, open, schedule};
 use tracing_subscriber::EnvFilter;
 
 use crate::args::Args;
@@ -62,15 +59,6 @@ struct Results<'a> {
     failures: &'a [String],
 }
 
-/// The Mac the benchmark ran on.
-#[derive(Debug, Serialize)]
-struct Machine {
-    model: String,
-    chip: String,
-    memory_gb: u64,
-    macos: String,
-}
-
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
@@ -82,12 +70,9 @@ fn main() -> anyhow::Result<()> {
     }
     let plan = args.plan()?;
     let pages = tandem_memstat::pages::read_pages(&plan.pages)?;
-    let fixtures = args::uses_fixtures(&pages);
+    let fixtures = fixtures::uses_fixtures(&pages);
     let pages = if fixtures {
-        args::with_port(
-            &pages,
-            tandem_memstat::fixtures::serve(tandem_memstat::fixtures::dir())?,
-        )
+        fixtures::with_port(&pages, fixtures::serve(fixtures::dir())?)
     } else {
         pages
     };
@@ -127,7 +112,7 @@ fn main() -> anyhow::Result<()> {
         out.flush()?;
         std::io::stdin().lock().read_line(&mut String::new())?;
     }
-    let _awake = keep_awake();
+    let _awake = host::keep_awake();
 
     let started = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -137,7 +122,7 @@ fn main() -> anyhow::Result<()> {
     for run in 1..=plan.runs {
         // Each round starts with a different browser, so none always runs first,
         // straight after the rest, or last, on a Mac warm from the others.
-        for browser in rotated(&plan.subjects, run - 1) {
+        for browser in host::rotated(&plan.subjects, run - 1) {
             match run::run_once(browser, run, pages, &plan.schedule, &mut out) {
                 Ok(result) => results.push(result),
                 Err(error) => {
@@ -176,7 +161,7 @@ fn main() -> anyhow::Result<()> {
     let results = Results {
         started,
         mode: if plan.quick { "quick" } else { "session" },
-        machine: machine(),
+        machine: host::machine(),
         pages,
         fixtures,
         dwell_ms: u64::try_from(plan.schedule.dwell.as_millis()).unwrap_or(u64::MAX),
@@ -199,75 +184,4 @@ fn main() -> anyhow::Result<()> {
         bail!("no run finished");
     }
     Ok(())
-}
-
-/// `items` starting at `by`, wrapping around.
-fn rotated<T>(items: &[T], by: usize) -> impl Iterator<Item = &T> {
-    let by = if items.is_empty() {
-        0
-    } else {
-        by % items.len()
-    };
-    items[by..].iter().chain(&items[..by])
-}
-
-/// Keeps the display awake while the benchmark runs. A sleeping display hides the
-/// pages, which throttles them and skews the numbers. Stops when dropped.
-struct Awake(Option<std::process::Child>);
-
-impl Drop for Awake {
-    fn drop(&mut self) {
-        if let Some(child) = &mut self.0 {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
-}
-
-fn keep_awake() -> Awake {
-    let child = Command::new("caffeinate")
-        .args(["-d", "-i", "-w"])
-        .arg(std::process::id().to_string())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-    if let Err(error) = &child {
-        tracing::warn!(%error, "the display may sleep during the benchmark");
-    }
-    Awake(child.ok())
-}
-
-fn machine() -> Machine {
-    let sysctl = |key: &str| command_output("sysctl", &["-n", key]);
-    Machine {
-        model: sysctl("hw.model"),
-        chip: sysctl("machdep.cpu.brand_string"),
-        memory_gb: sysctl("hw.memsize").parse::<u64>().map_or(0, |b| b >> 30),
-        macos: command_output("sw_vers", &["-productVersion"]),
-    }
-}
-
-fn command_output(program: &str, args: &[&str]) -> String {
-    Command::new(program)
-        .args(args)
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_owned())
-        .unwrap_or_default()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_round_starts_with_the_next_browser() {
-        let all = ["tandem", "chrome", "firefox"];
-        let round = |by| rotated(&all, by).copied().collect::<Vec<_>>();
-        assert_eq!(round(0), ["tandem", "chrome", "firefox"]);
-        assert_eq!(round(1), ["chrome", "firefox", "tandem"]);
-        assert_eq!(round(3), ["tandem", "chrome", "firefox"]);
-        assert!(rotated::<u8>(&[], 2).next().is_none());
-    }
 }

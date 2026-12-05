@@ -246,24 +246,10 @@ fn live_pages() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/pages.txt")
 }
 
-/// Whether pages need the fixture server.
-pub(crate) fn uses_fixtures(pages: &[String]) -> bool {
-    pages
-        .iter()
-        .any(|p| p.contains(tandem_memstat::fixtures::PORT))
-}
-
-/// `pages` with `{port}` filled in.
-pub(crate) fn with_port(pages: &[String], port: u16) -> Vec<String> {
-    pages
-        .iter()
-        .map(|p| p.replace(tandem_memstat::fixtures::PORT, &port.to_string()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::{uses_fixtures, with_port};
 
     #[test]
     fn fixture_pages_get_the_port() -> anyhow::Result<()> {

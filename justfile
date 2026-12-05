@@ -183,6 +183,18 @@ mem-bench *ARGS:
 mem-quick *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
 
+# Compare the energy tandem and Chrome use: 20 tabs idle, minimized, a video, a page
+# scrolling and a news page with ads, each measured for 3 minutes on a fresh profile,
+# 3 runs each, about 2.5 hours. Launches in the background, so agents may run it.
+# Build first with `just bundle-shell --release`. Pass --scenario idle, --runs 1,
+# --minutes 1, --browser PATH.app for another build. See docs/performance.md.
+energy *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-energybench -- {{ARGS}}
+
+# Read the energy, CPU and wakeups of every running tandem for 30 s, by role, with its
+# busiest processes. Read only. Pass a number of seconds, or --app "Google Chrome".
+energy-now SECS="30" *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-energybench -- --now {{SECS}} {{ARGS}}
 # Sum up how responsive tandem was: the headline, input lag and chrome actions by percentile,
 # hangs and page INP by site. Read only. --since 168 for a week, --dir for a dev build's
 # profile/responsiveness, --json for the summary itself. See docs/performance.md.
