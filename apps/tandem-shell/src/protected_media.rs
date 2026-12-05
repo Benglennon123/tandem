@@ -15,7 +15,8 @@ use objc2::MainThreadMarker;
 use tandem_core::TabId;
 use tandem_engine_cef::embed::LiveBrowser;
 use tandem_ui_mac::mac::{Choice, PromptSpec, TabPrompt};
-use tandem_ui_mac::model::protected_media::{self, NoticeCopy, Notices};
+use tandem_ui_mac::model::protected_media;
+use tandem_ui_mac::model::site_notices::{self, NoticeCopy, Notices};
 
 #[derive(Default)]
 struct State {
@@ -47,7 +48,7 @@ pub(crate) fn load_started(tab: TabId, url: &str) {
     let card = STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.urls.insert(tab, url.to_owned());
-        let site = protected_media::site_of(url);
+        let site = site_notices::site_of(url);
         if s.notices.page_loaded(tab, site.as_deref()) {
             s.cards.remove(&tab)
         } else {
@@ -77,8 +78,8 @@ pub(crate) fn detach(tab: TabId) {
 pub(crate) fn refused(tab: TabId) {
     let due = STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let site = s.urls.get(&tab).and_then(|u| protected_media::site_of(u))?;
-        let shows = s.notices.refused(tab, &site);
+        let site = s.urls.get(&tab).and_then(|u| site_notices::site_of(u))?;
+        let shows = s.notices.due(tab, &site);
         tracing::info!(%tab, shows, "protected media refused");
         shows.then_some(site)
     });

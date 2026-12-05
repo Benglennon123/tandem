@@ -40,6 +40,8 @@ mod imports;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod launch;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod nearby_sign_in;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod notifications;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page_tools;

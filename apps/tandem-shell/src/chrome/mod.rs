@@ -536,3 +536,15 @@ pub(crate) fn on_panels_changed(f: impl Fn(tandem_settings::PanelSettings) + 'st
 pub(crate) fn with_tab<R>(tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
     windows()?.with_tab(tab, f)
 }
+
+/// True when the human drives `tab` in `chrome`: it has no agent, or the human
+/// controls it now.
+pub(crate) fn human_drives(chrome: &BrowserChrome, tab: TabId) -> bool {
+    chrome
+        .browser()
+        .and_then(|b| b.tab(tab).cloned())
+        .is_some_and(|tab| {
+            tab.agent
+                .is_none_or(|a| a.control != tandem_core::Control::Agent)
+        })
+}

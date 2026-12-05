@@ -141,6 +141,9 @@ pub enum PageEvent {
     /// browser, or the CDM would not use a key. Sent each time, so the app decides
     /// how often to say so. See [`crate::drm`].
     ProtectedMediaRefused,
+    /// A frame started a WebAuthn request that may reach a phone or a security key
+    /// nearby, over Bluetooth. Sent each time. See [`crate::nearby_sign_in`].
+    NearbySignIn,
     /// The page asked for picture in picture or left it, or the video an automatic
     /// picture in picture would show changed. See [`crate::pip`].
     PictureInPicture(crate::pip::PipReport),
@@ -269,6 +272,8 @@ impl EmbeddedBrowser {
         crate::tailors::add_extra_info(&mut extra);
         // The human's pages are timed for responsiveness. See `page_timing`.
         crate::page_timing::add_extra_info(&mut extra);
+        // The human's sign-ins may ask macOS for Bluetooth. See `nearby_sign_in`.
+        crate::nearby_sign_in::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.
         let settings = BrowserSettings {
             background_color: background,
