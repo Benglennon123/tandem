@@ -1,0 +1,148 @@
+//! The site list, `bench/sites/sites.toml`: which pages the suite opens and what each
+//! must show.
+
+use std::collections::HashSet;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::AgentbenchError;
+
+/// What a site's media should do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Media {
+    /// A `<video>` should play, muted.
+    Video,
+    /// The site needs Widevine. Only whether a key system is offered is checked.
+    Drm,
+}
+
+/// One site.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    /// Short id, used in reports.
+    pub name: String,
+    /// Search, mail, office and so on.
+    pub kind: String,
+    /// The page to open.
+    pub url: String,
+    /// CSS selectors. Each must match a visible element.
+    #[serde(default)]
+    pub expect: Vec<String>,
+    /// What its media should do, if it has any.
+    #[serde(default)]
+    pub media: Option<Media>,
+    /// True when the page is a sign-in page whose form must render.
+    #[serde(default)]
+    pub signin: bool,
+    /// A known limit, shown in the report instead of counted against tandem.
+    #[serde(default)]
+    pub known: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    site: Vec<Site>,
+}
+
+/// Reads the list at `path`.
+pub fn load(path: &Path) -> Result<Vec<Site>, AgentbenchError> {
+    let text = std::fs::read_to_string(path).map_err(|source| AgentbenchError::Io {
+        path: path.to_owned(),
+        source,
+    })?;
+    parse(&text).map_err(|e| AgentbenchError::Runner(format!("{}: {e}", path.display())))
+}
+
+/// Reads a list from TOML text. Names must be unique, URLs https and every site must
+/// expect something.
+pub fn parse(text: &str) -> Result<Vec<Site>, String> {
+    let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
+    let mut names = HashSet::new();
+    for site in &file.site {
+        if !names.insert(site.name.as_str()) {
+            return Err(format!("{} is listed twice", site.name));
+        }
+        if !site.url.starts_with("https://") {
+            return Err(format!("{}: the url must be https", site.name));
+        }
+        if site.expect.is_empty() || site.expect.iter().any(|s| s.trim().is_empty()) {
+            return Err(format!("{}: expect needs at least one selector", site.name));
+        }
+    }
+    Ok(file.site)
+}
+
+/// The sites whose names are in `only`, or all of them when it is empty.
+pub fn only(sites: Vec<Site>, only: &[String]) -> Result<Vec<Site>, String> {
+    if let Some(missing) = only.iter().find(|n| !sites.iter().any(|s| &s.name == *n)) {
+        return Err(format!("no site named {missing}"));
+    }
+    Ok(sites
+        .into_iter()
+        .filter(|s| only.is_empty() || only.contains(&s.name))
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIST: &str = r#"
+[[site]]
+name = "search"
+kind = "search"
+url = "https://search.example/"
+expect = ["input[name=q]"]
+
+[[site]]
+name = "tube"
+kind = "video"
+url = "https://tube.example/watch"
+media = "video"
+expect = ["video"]
+known = "needs codecs"
+"#;
+
+    #[test]
+    fn a_list_reads() {
+        let sites = parse(LIST).unwrap();
+        assert_eq!(sites.len(), 2);
+        assert_eq!(sites[1].media, Some(Media::Video));
+        assert!(!sites[0].signin);
+        assert_eq!(sites[1].known.as_deref(), Some("needs codecs"));
+    }
+
+    #[test]
+    fn bad_lists_are_refused() {
+        let twice = format!(
+            "{LIST}{}",
+            &LIST[..LIST.find("[[site]]\nname = \"tube\"").unwrap()]
+        );
+        assert!(parse(&twice).unwrap_err().contains("twice"));
+        let http = LIST.replace("https://search", "http://search");
+        assert!(parse(&http).unwrap_err().contains("https"));
+        let empty = LIST.replace(r#"expect = ["video"]"#, "expect = []");
+        assert!(parse(&empty).unwrap_err().contains("expect"));
+        let typo = LIST.replace("signin", "x").replace("known", "knwn");
+        assert!(parse(&typo).is_err());
+    }
+
+    #[test]
+    fn only_picks_by_name() {
+        let sites = parse(LIST).unwrap();
+        assert_eq!(only(sites.clone(), &[]).unwrap().len(), 2);
+        let tube = only(sites.clone(), &["tube".to_owned()]).unwrap();
+        assert_eq!(tube[0].name, "tube");
+        assert!(only(sites, &["nope".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn the_kept_list_reads() {
+        let sites = load(&crate::bench_dir().join("sites/sites.toml")).unwrap();
+        assert!(sites.len() >= 40, "{} sites", sites.len());
+    }
+}

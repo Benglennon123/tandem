@@ -1,0 +1,168 @@
+// The site suite's in-page probe. One function, run in the page's main frame: in
+// tandem through `tandem.evaluate`, in Chrome through `Runtime.evaluate`. Both browsers
+// are read by the same code, so neither gets a check the other does not.
+//
+// `expect` is the site's CSS selectors. `opts.media` is "video", "drm" or null.
+// It returns plain JSON. The runner's `sites::probe` module reads it.
+async (expect, opts) => {
+  const clip = (s, n) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    return el.checkVisibility
+      ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      : getComputedStyle(el).visibility !== 'hidden';
+  };
+  const all = (sel) => {
+    try { return [...document.querySelectorAll(sel)]; } catch (e) { return null; }
+  };
+  const readExpect = () => expect.map((selector) => {
+    const els = all(selector);
+    if (!els) return { selector, found: 0, visible: false, invalid: true };
+    return { selector, found: els.length, visible: els.some(visible) };
+  });
+
+  const out = {
+    url: location.href,
+    title: clip(document.title, 120),
+    ready: document.readyState,
+    visibility: document.visibilityState,
+    ua: navigator.userAgent,
+    text_chars: (document.body && document.body.innerText || '').length,
+    expect: readExpect(),
+  };
+
+  // A browser error page, rather than the site.
+  const html = document.documentElement;
+  if (location.protocol === 'chrome-error:' || (document.body && document.body.classList.contains('neterror'))
+      || document.getElementById('main-frame-error')) {
+    out.problem = clip(document.body && document.body.innerText, 160) || 'browser error page';
+  }
+
+  // A bot check or block page the site showed instead of itself.
+  const head = clip(document.title + ' ' + (document.body && document.body.innerText || '').slice(0, 3000), 3000);
+  const wallText = /just a moment|attention required|access denied|verify (that )?you are (a )?human|prove your humanity|unusual traffic|are you a robot|enable javascript and cookies|request blocked|pardon our interruption|press (&|and) hold|checking your browser/i;
+  const wallEls = 'form[action*=validateCaptcha], #captcha-form, form[action*=sorry], #challenge-form, #px-captcha, iframe[src*="challenges.cloudflare.com"], iframe[src*="captcha-delivery.com"], #cf-challenge-running';
+  const wallEl = (all(wallEls) || []).find(visible);
+  const wallMatch = head.match(wallText);
+  if (wallEl || (wallMatch && out.text_chars < 4000)) {
+    out.wall = wallEl ? wallEl.tagName.toLowerCase() + (wallEl.id ? '#' + wallEl.id : '') : wallMatch[0];
+  } else if (out.text_chars === 0 && document.title === location.hostname.replace(/^www\./, '')) {
+    // DataDome and similar serve a blank page titled with the host, with the check in a
+    // frame or script.
+    out.wall = 'a blank page titled ' + document.title;
+  }
+
+  // A cookie or consent dialog. Noted only: the suite never answers one.
+  const consent = all('#onetrust-banner-sdk, [id^=sp_message_container], .fc-consent-root, form[action*="consent."], #CybotCookiebotDialog, [aria-label*=cookie i][role=dialog], [class*=cookie-banner], #didomi-host, .qc-cmp2-container, #usercentrics-root') || [];
+  out.consent = consent.some(visible);
+
+  // Spinners still showing when the page should be done.
+  out.loaders = (all('[aria-busy=true], [role=progressbar], [class*=spinner i], [class*=loading-indicator i]') || [])
+    .filter(visible).length;
+
+  // Sign-in fields that render.
+  out.inputs = (all('input[type=email], input[type=password], input[type=text], input[type=tel], input:not([type])') || [])
+    .filter(visible).length;
+  out.frames = (all('iframe') || []).filter(visible).length;
+
+  // What tandem's hiding stylesheet hides. It is the adopted sheet whose every rule is
+  // `selector{display:none!important}`. Take it off for a moment, measure what it
+  // matched, check the expectations again, and put it back.
+  const sheets = document.adoptedStyleSheets || [];
+  const ours = sheets.find((s) => {
+    try {
+      const rules = [...s.cssRules];
+      return rules.length > 0 && rules.every((r) => r.style && r.style.length === 1
+        && r.style.display === 'none' && r.style.getPropertyPriority('display') === 'important');
+    } catch (e) { return false; }
+  });
+  if (ours) {
+    const selectors = [...ours.cssRules].map((r) => r.selectorText);
+    const matched = new Map();
+    for (let i = 0; i < selectors.length; i += 200) {
+      const chunk = selectors.slice(i, i + 200);
+      let els = all(chunk.join(','));
+      if (els === null) els = chunk.flatMap((s) => all(s) || []);
+      for (const el of els) {
+        if (matched.has(el)) continue;
+        matched.set(el, chunk.find((s) => { try { return el.matches(s); } catch (e) { return false; } }) || '?');
+      }
+    }
+    const top = [...matched.keys()].filter((el) => {
+      for (let p = el.parentElement; p; p = p.parentElement) if (matched.has(p)) return false;
+      return true;
+    });
+    document.adoptedStyleSheets = sheets.filter((s) => s !== ours);
+    const area = innerWidth * innerHeight || 1;
+    // Ads often hold articles, forms, videos and even their own h1 ("Ads" on Google), so
+    // only page-level landmarks count, and a heading only if it is every h1 the page has.
+    const landmark = 'main, [role=main], [role=search], input[type=search], input[type=email], input[type=password]';
+    const h1s = all('h1') || [];
+    const holdsHeading = (el) => h1s.length > 0 && h1s.every((h) => el.contains(h));
+    const items = top.map((el) => {
+      const r = el.getBoundingClientRect();
+      const shown = visible(el);
+      return {
+        selector: clip(matched.get(el), 120),
+        tag: el.tagName.toLowerCase() + (el.id ? '#' + clip(el.id, 40) : ''),
+        area_pct: shown ? Math.round((r.width * r.height * 100) / area) : 0,
+        text_chars: shown ? (el.innerText || '').length : 0,
+        landmark: shown && (el.matches(landmark) || !!el.querySelector(landmark) || holdsHeading(el)),
+        expected: shown && expect.some((sel) => { try { return el.matches(sel) || !!el.querySelector(sel); } catch (e) { return false; } }),
+        shown,
+      };
+    });
+    const withoutSheet = readExpect();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, ours];
+    const flagged = items.filter((it) => it.landmark || it.expected || it.text_chars >= 400 || it.area_pct >= 40);
+    out.hidden = {
+      rules: selectors.length,
+      elements: top.length,
+      shown_without: items.filter((it) => it.shown).length,
+      text_chars: items.reduce((n, it) => n + it.text_chars, 0),
+      flagged: flagged.slice(0, 8),
+      expect_without: withoutSheet.filter((e, i) => e.visible && !out.expect[i].visible).map((e) => e.selector),
+    };
+  }
+
+  // Media.
+  if (opts && opts.media) {
+    const media = {};
+    try {
+      media.h264 = MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"');
+    } catch (e) { media.h264 = false; }
+    if (opts.media === 'drm') {
+      try {
+        await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+          initDataTypes: ['cenc'],
+          videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"', robustness: 'SW_SECURE_CRYPTO' }],
+        }]);
+        media.widevine = 'available';
+      } catch (e) { media.widevine = clip(e && (e.name + ': ' + e.message), 120); }
+    }
+    const videos = (all('video') || []);
+    media.videos = videos.length;
+    const v = videos.filter(visible).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0] || videos[0];
+    if (v && opts.media === 'video') {
+      // A player that autoplays is left alone: some pause again when play() is called.
+      const before = v.currentTime;
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const start = v.currentTime > before ? before : v.currentTime;
+      if (v.paused || v.currentTime <= before) {
+        v.muted = true;
+        try {
+          await Promise.race([v.play(), new Promise((_, no) => setTimeout(() => no(new Error('play() did not settle in 4 s')), 4000))]);
+        } catch (e) { media.play_error = clip(e && (e.name + ': ' + e.message), 160); }
+      }
+      await new Promise((ok) => setTimeout(ok, 2500));
+      media.advanced = v.currentTime > start + 0.2;
+      media.time_ms = Math.round(v.currentTime * 1000);
+      media.paused = v.paused;
+      media.ready_state = v.readyState;
+      if (v.error) media.error = clip(v.error.code + ' ' + (v.error.message || ''), 160);
+    }
+    out.media = media;
+  }
+  return out;
+}

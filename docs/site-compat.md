@@ -1,0 +1,104 @@
+# Site compatibility
+
+"Sites just work" is the top reason people stay with a browser or leave it. Chromium covers most of it. tandem adds layers that can still break a site: ad and tracker blocking and its hiding stylesheet (ADR 0048), tailors (ADR 0052), Chromium features tandem turns off (`crates/tandem-engine-cef/src/switches.rs`), scripts tandem injects, and gaps in CEF. The site compatibility suite checks real sites against those layers, so we hear about a broken site before a user does.
+
+## Run it
+
+```sh
+just site-compat                     # every site, blocking on then off, about 20 minutes
+just site-compat --chrome            # and stock Chrome as a baseline, about 30 minutes
+just site-compat --only youtube --only cnn --mode on
+just site-compat --mode chrome       # one leg alone: on, off or chrome
+just site-compat --from target/site-compat/<time>.json   # judge a run again, no network
+just site-compat --from <a>-on.json --from <b>-chrome.json   # merge legs run apart
+```
+
+It builds the bundle, then writes `target/site-compat/<time>.json`, a summary beside it as `.md`, and each app's log. Each leg is also kept as `<time>-on.json`, `-off.json` or `-chrome.json` as soon as it finishes, so a leg that fails loses nothing before it. It needs the network. Sites change, so a result can move between runs with no change in tandem.
+
+Nothing comes in front of your work. tandem launches the way `scripts/dev/launch-test.sh` does: `open -g`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache, and SIGTERM to quit. Chrome launches through Launch Services hidden and without activating (`open -g -j`), its window placed off screen, on a temp profile, and each site opens in a background tab. It quits with SIGTERM.
+
+## What it checks
+
+The sites live in `bench/sites/sites.toml`: about 60 across search, mail, office, chat, social, video, news, shopping, checkout, banking style sign-in, maps, developer tools, AI chat and media players. Each lists CSS selectors that must show, such as a search box, a heading or a player. Checks are logged out only. The suite never signs in, types, submits a form or buys anything.
+
+For each site, tandem opens an agent tab over MCP `execute`, loads the page, waits 5 seconds and runs one probe in the page (`bench/sites/probe.js`). The same probe runs in Chrome, so both browsers are read by the same code. It reads:
+
+- whether the page loaded, or showed a browser error page
+- whether the site showed a bot check or block page instead of itself
+- each expected selector, found and visible
+- for sign-in pages, whether a form field or sign-in frame shows
+- what tandem's hiding stylesheet hid: it takes the stylesheet off for a moment, measures what it matched, checks the expected selectors again, and puts it back
+- for video sites, whether a muted `<video>` plays. For DRM sites, whether Widevine is offered
+- spinners still showing, and whether a consent dialog shows
+
+The app's log adds what the page cannot see. The suite runs tandem with `RUST_LOG=info,tandem::console=debug,tandem::adblock=trace`, so the engine logs each console error and each blocked request. Both are off by default. It also logs a renderer that ended and a page that stopped responding.
+
+Console errors are sorted by who caused them:
+
+- **Blocking**: a request the blocker cancelled, or an error naming one.
+- **Injected**: script tandem put in the page, which has no source address.
+- **Refused**: tandem's media watcher, which goes into every frame, refused by a sandboxed frame. See below.
+- **Site**: everything else. These do not count against tandem. Most big sites log some.
+
+## Verdicts
+
+- **Works**: everything expected showed.
+- **Degraded**: the page loaded but something was missing, a video did not play, Widevine was not offered, the hiding stylesheet hid main content, tandem's injected script threw, or the load never finished in 30 seconds.
+- **Broken**: an error page, a crash, a hang, a bot check, no expected content at all, or a sign-in page with no form.
+
+A site can carry a known limit in the list, such as Spotify's Widevine licence. The report shows it apart, so it does not hide a new problem.
+
+## Blocking on against off
+
+tandem runs twice, once with `blocking.ads_and_trackers` on, as it ships, and once off, each on a fresh profile. A site that is worse with blocking on is marked a likely false positive: it got a worse verdict, an expected element shows only with blocking off, its text fell by 40% or more, a video plays only with blocking off, or its form fields disappeared. Script errors that appear only with blocking on, and the requests blocked, are listed too, but do not mark a site on their own.
+
+## The Chrome baseline
+
+`--chrome` visits each site in stock Chrome with the same probe, the same wait and the same three kinds of console error. To stay fair, Chrome runs with no extensions and no blocker, headed rather than headless, so its user agent and bot checks are a real Chrome's. It gets the same focus emulation tandem's agent tabs have. Hidden and off screen, macOS would count its window hidden, so Chrome runs with `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`. tandem's agent tabs draw off screen and are not throttled either, and the probe records `document.visibilityState` to show both pages counted as visible. A problem Chrome has too is the site's, and the report says so. tandem with blocking off is the closest match to Chrome. Compare those two for tandem's own problems.
+
+tandem's temp profile gets a copy of the Widevine CDM that `just media-test --suite drm` downloads, if there is one. An everyday profile has it after its first launch, and Chrome ships it inside its app. Without it, DRM sites report no Widevine.
+
+## Code
+
+The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure parts have unit tests that need no network or CEF:
+
+- `list.rs`: the site list.
+- `observe.rs`: what a visit saw.
+- `logscan.rs`: reading the app's log and sorting console errors.
+- `verdict.rs`: works, degraded or broken.
+- `diff.rs`: blocking on against off.
+- `report.rs`: the JSON and the summary.
+
+`tandem.rs` drives tandem and `chrome.rs` runs `bench/sites/chrome.mjs`, which drives Chrome over DevTools with Node 22.
+
+To add a site, add it to `sites.toml` with selectors that show logged out, run `just site-compat --only <name> --chrome`, and check Chrome passes it. If Chrome fails it, the selectors are wrong.
+
+## Results
+
+Kept runs live in `bench/baselines/sites/`. The first is `2026-12-04.md`, 61 sites in all three browsers. Six sites were visited again after a check was fixed, and those visits replace the first ones: `x` in all three, and `google-results`, `bing`, `duckduckgo`, `amazon` and `amazon-cart` in tandem.
+
+| | Works | Degraded | Broken |
+|---|---:|---:|---:|
+| tandem, blocking on | 55 | 1 | 5 |
+| tandem, blocking off | 55 | 1 | 5 |
+| Chrome | 53 | 1 | 7 |
+
+What works: search, mail, office, chat, social, video, most news, shopping and checkout pages, sign-in pages, maps, developer tools and AI chat apps all show what they should, in tandem as in Chrome. No renderer crashed and no page hung.
+
+Blocking found no false positive. With blocking on, no site lost content, media or a form. What the hiding stylesheet hides on these sites is ads: Google's sponsored results (`#tads`), Bing's ad rows, DuckDuckGo's ad and product rows, and the sponsored rows in Amazon's cart. So no exception was needed. If one is, add it the way ADR 0048 sets out: a site turns blocking off for itself with `SitePermission::Ads`.
+
+What does not work, and why:
+
+- **NYT, Forbes, Etsy and PayPal sign-in**: a bot check page, DataDome or similar, in tandem and in Chrome alike in the kept run. Earlier the same evening, tandem got these checks while Chrome passed, and so did a human tab in tandem. Later, after the suite had visited them many times, Chrome got them too. So the network may have been rate limited by the suite itself. Check again from a fresh network: `just site-compat --chrome --only nytimes --only forbes --only etsy --only paypal-login`. If tandem still fails alone, compare its fingerprint with Chrome's. tandem's client hints name only Chromium 156, with no Google Chrome brand, against Chrome 158, and its `navigator.languages` is `en-GB, en` against Chrome's `en-GB, en-US, en`.
+- **Bank of America**: its sign-in fields did not show in either tandem run, but did in Chrome. Run again alone, it works in tandem. Treat it as flaky until it fails twice.
+- **YouTube**: the player loads, but a muted video did not move in 4 seconds, in tandem or in Chrome. The probe cannot start YouTube's player, so this is the probe's limit, not tandem's.
+- **Spotify and Netflix**: Widevine is offered once the CDM is in the profile. Spotify's licence still fails (its known limit), which a logged out check cannot reach.
+
+## Fixed along the way
+
+- **Agent navigation on YouTube took 30 seconds and timed out.** YouTube's script starts a second document (`&themeRefresh=1`) before the first one loads. An agent's `navigate` waited for the first document's `load`, which never comes. It now follows a document the page starts in its place (`agent/navigation.rs`, `replaced_by`). YouTube went from a 30 second timeout to about 3 seconds. Any site that replaces its document before load gains the same. This was agents only. The human's tabs never waited on it.
+- **The engine can log console errors and blocked requests.** `tandem::console` at debug logs each console error with its source. `tandem::adblock` at trace now logs the blocked address. Both are off by default.
+
+## Known noise from tandem
+
+On 12 sites, a sandboxed frame refuses tandem's media watcher and logs "Blocked script execution in 'about:blank'". The watcher goes into every frame when it loads, and the browser cannot tell which frames are sandboxed. It is harmless: the watcher cannot see media in a frame that runs no script anyway. A developer may see it in DevTools, and Chrome shows no such line. To remove it, run the watcher from the render process when a script context is made, as the passkey shim does. Script contexts exist only where script may run.

@@ -17,19 +17,24 @@ wrap_display_handler! {
 
         fn on_console_message(
             &self,
-            _browser: Option<&mut Browser>,
-            _level: LogSeverity,
+            browser: Option<&mut Browser>,
+            level: LogSeverity,
             message: Option<&CefString>,
-            _source: Option<&CefString>,
-            _line: i32,
+            source: Option<&CefString>,
+            line: i32,
         ) -> i32 {
             let message = message.map(CefString::to_string).unwrap_or_default();
             // 1 keeps the watcher's own messages out of the page's console.
-            i32::from(
-                audio_message(&self.audible, &self.events, &message)
-                    || drm_message(&self.events, &message)
-                    || pip_message(&self.events, &message),
-            )
+            let ours = audio_message(&self.audible, &self.events, &message)
+                || drm_message(&self.events, &message)
+                || pip_message(&self.events, &message);
+            if !ours && level == LogSeverity::ERROR {
+                // Off unless asked for: the site compatibility suite reads these.
+                let source = source.map(CefString::to_string).unwrap_or_default();
+                let browser = browser.map_or(0, |b| b.identifier());
+                tracing::debug!(target: "tandem::console", browser, ?source, line, text = ?message, "console error");
+            }
+            i32::from(ours)
         }
 
         fn on_favicon_urlchange(

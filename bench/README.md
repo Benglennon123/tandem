@@ -70,6 +70,7 @@ tandem-only today:
 - `fixtures/`: the fixture sites.
 - `files/`: files a task asks the agent to upload.
 - `size/`: tier 1 scripts and their budgets, for tandem.
+- `sites/`: the site compatibility suite's site list, in-page probe and Chrome driver. Not an agent benchmark: it checks that real sites work in tandem. See [site compatibility](../docs/site-compat.md).
 - `probe/`: scripts `just bench-size --probe` runs with no budgets. `probe/signals/` checks how automated an agent's input looks to a page.
 - `baselines/`: kept results, with a Markdown summary of each. `baselines/gap/` holds the gap check's references.
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.

@@ -45,7 +45,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `apps/tandem-shell`: the visible browser app, plus the broker and MCP server on a background thread.
 - `apps/tandem-mcp-stdio`: builds `tandem-mcp`, the stdio-to-socket bridge and client setup CLI.
 - `apps/tandem-memstat`: `just mem` reads a running tandem. `just mem-bench` compares browsers and opens windows, so the human runs it. `just mem-quick` compares tandem with variants of itself on local fixture pages, in the background, so agents may run it. `just responsiveness` reads the kept responsiveness, and `just responsiveness-bench` measures it in background launches, so agents may run it too. Its Chrome runs are for the human.
-- `bench/`: the agent benchmark, kept apart so it can stand alone. `bench/runner` is its Rust crate, `tandem-agentbench`: the fixture server on 127.0.0.1, checks and the runner. `bench/tasks`, `bench/fixtures`, `bench/files` and `bench/size` hold its data, and `bench/baselines` the kept results. Start at `bench/README.md`. The method is in `bench/docs/methodology.md`.
+- `bench/`: the agent benchmark, kept apart so it can stand alone. `bench/runner` is its Rust crate, `tandem-agentbench`: the fixture server on 127.0.0.1, checks and the runner. `bench/tasks`, `bench/fixtures`, `bench/files` and `bench/size` hold its data, and `bench/baselines` the kept results. Start at `bench/README.md`. The method is in `bench/docs/methodology.md`. `bench/sites` holds the site compatibility suite, `just site-compat`. See `docs/site-compat.md`.
 - `site/`: the public website, in Astro. It has its own `AGENTS.md`.
 - `docs/adr/`: one record per significant decision.
 
