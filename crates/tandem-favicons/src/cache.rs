@@ -4,6 +4,11 @@
 //! found, `<key>.icon`, the icon's bytes, and `<key>.dark.icon` when the site
 //! has a different icon for dark tiles. Writes go through a temporary file
 //! and a rename, so a crash never leaves half an entry.
+//!
+//! `<key>.seen.icon` is apart from all that: the favicon a page of the origin
+//! last showed in an Essential or pinned tab. Fetches never touch it and it
+//! never goes stale, so a tile keeps its icon across relaunches even when the
+//! site hides its icon behind a sign in.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -166,6 +171,26 @@ impl DiskCache {
         write_atomic(&self.meta_path(key), &serde_json::to_vec(&entry.meta)?)
     }
 
+    /// The favicon a page of `key`'s origin last showed, if one was kept.
+    #[must_use]
+    pub fn load_seen(&self, key: &str) -> Option<Arc<[u8]>> {
+        std::fs::read(self.seen_path(key)).ok().map(Arc::from)
+    }
+
+    /// Keeps `icon` as the favicon a page of `key`'s origin showed.
+    ///
+    /// # Errors
+    ///
+    /// When the directory or the file cannot be written.
+    pub fn store_seen(&self, key: &str, icon: &[u8]) -> Result<(), FaviconsError> {
+        std::fs::create_dir_all(&self.dir)?;
+        write_atomic(&self.seen_path(key), icon)
+    }
+
+    fn seen_path(&self, key: &str) -> PathBuf {
+        self.dir.join(format!("{key}.seen.icon"))
+    }
+
     fn dark_path(&self, key: &str) -> PathBuf {
         self.dir.join(format!("{key}.dark.icon"))
     }
@@ -269,6 +294,21 @@ mod tests {
         let missing = next_entry(None, Outcome::Missing, 9).unwrap();
         assert!(!missing.meta.found);
         assert_eq!(missing.icon, None);
+    }
+
+    #[test]
+    fn a_seen_icon_outlives_fetched_entries() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cache = DiskCache::new(dir.path());
+        assert_eq!(cache.load_seen("k"), None);
+        cache.store_seen("k", b"page")?;
+        let missing = next_entry(None, Outcome::Missing, 9).unwrap();
+        cache.store("k", &missing)?;
+        assert_eq!(cache.load_seen("k").as_deref(), Some(&b"page"[..]));
+        assert_eq!(cache.load("k").and_then(|e| e.icon), None);
+        cache.store_seen("k", b"newer")?;
+        assert_eq!(cache.load_seen("k").as_deref(), Some(&b"newer"[..]));
+        Ok(())
     }
 
     #[test]
