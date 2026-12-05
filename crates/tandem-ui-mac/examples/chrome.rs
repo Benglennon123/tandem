@@ -9,7 +9,8 @@
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
-//! `panel-float`, web panels beside or over the page, `agents`, the agents page, or `notice` and
+//! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
+//! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
@@ -133,6 +134,8 @@ fn main() -> anyhow::Result<()> {
                 )
         })
     });
+    // The tab a `glance` demo opens its preview over.
+    let opener = browser.active_tab().map(|t| t.id);
     let content = PlaceholderContent::new();
     let browsers = content.browsers();
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
@@ -216,6 +219,14 @@ fn main() -> anyhow::Result<()> {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
+        Some("glance") => {
+            if let Some(opener) = opener {
+                chrome.open_glance(
+                    opener,
+                    "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+                );
+            }
+        }
         Some("downloads") => downloads_demo::add(&chrome),
         Some("downloads-list") => {
             downloads_demo::add(&chrome);

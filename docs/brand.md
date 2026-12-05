@@ -414,8 +414,8 @@ Shift-click a link to preview it in a Glance: a card over the page that opened i
 | `glance-max-width` | 1040 pt | The widest the card grows |
 | `glance-header` | 40 pt | The header row above the previewed page |
 
-- The card is a `sheet` with the 14 pt radius and the one shadow, centered on the page sheet. Behind it, the page gets the flat `prompt-scrim`.
-- The header names the site in `ink`, then the page title in `ink-2`, then "Open as tab" and a close button, both `ink-2`. A `rule` hairline sits under it.
+- The card is a `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, centered on the page sheet. The edge keeps it crisp in dark mode, where there is no shadow. Behind it, the page gets the flat `prompt-scrim`.
+- The header is a `wash` bar, so the card reads as its own small window. It names the site in `ink`, then the page title in `ink-2`, then "Open as tab" and a close button, both `ink-2`. A `rule` hairline sits under it.
 - Glance is yours, so it is paper and ink. No accent.
 - Escape, the close button or a click on the scrim dismisses it. "Open as tab" or Command Return makes it a tab just below the one that opened it, keeping the page.
 - Switching tabs dismisses it. A link Shift-clicked inside a Glance replaces it.
