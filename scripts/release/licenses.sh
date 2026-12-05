@@ -99,6 +99,9 @@ fi
 reports=()
 if [[ "${TANDEM_LICENSES_RUST:-1}" != 0 ]]; then
   rust_reports
-  reports=("$work"/*.json)
+  # Every cargo-about report, not source.json beside them.
+  for report in "$work"/*.json; do
+    [[ "$report" == "$work/source.json" ]] || reports+=("$report")
+  done
 fi
 python3 -I "$here/licenses_page.py" "$out" --source "$work/source.json" ${reports[@]+"${reports[@]}"}
