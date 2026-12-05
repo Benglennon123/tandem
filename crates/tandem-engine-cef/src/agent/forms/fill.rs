@@ -33,7 +33,7 @@ impl AgentPage {
                 .map_err(|e| script(format!("{}: {e}", field.target)))?;
             plan.push((located, input));
         }
-        let devtools = self.input_devtools().await?;
+        let devtools = self.devtools().await?;
         let watch = self.watch().await?;
         let mut notes = Vec::new();
         for (located, input) in &plan {

@@ -102,19 +102,6 @@ pub(super) async fn enter_text(
 }
 
 impl AgentPage {
-    /// The page's DevTools, with focus emulated so key and text input reach a page
-    /// whose window is in the background.
-    pub(super) async fn input_devtools(&mut self) -> Result<DevTools, EngineError> {
-        let devtools = self.devtools().await?;
-        devtools
-            .call(
-                "Emulation.setFocusEmulationEnabled",
-                json!({ "enabled": true }),
-            )
-            .await?;
-        Ok(devtools)
-    }
-
     /// Types `text` into the field `target`, then presses Enter if `submit`.
     pub(in crate::agent) async fn type_text(
         &mut self,
@@ -125,7 +112,7 @@ impl AgentPage {
     ) -> Result<ActionResult, EngineError> {
         let located = self.locate(target).await?;
         self.aimed_at(&located, MarkShape::Box);
-        let devtools = self.input_devtools().await?.at(located.session.clone());
+        let devtools = self.devtools().await?.at(located.session.clone());
         let backend = json!({ "backendNodeId": located.backend });
         if let Err(error) = devtools.call("DOM.scrollIntoViewIfNeeded", backend).await {
             tracing::debug!(%error, "scroll into view failed");
@@ -150,7 +137,7 @@ impl AgentPage {
             Some(t) => Some(self.locate(t).await?),
             None => None,
         };
-        let devtools = self.input_devtools().await?;
+        let devtools = self.devtools().await?;
         if let Some(l) = &located {
             self.aimed_at(l, MarkShape::Box);
             focus(&devtools.at(l.session.clone()), l.backend).await?;
@@ -172,7 +159,7 @@ impl AgentPage {
         }
         let located = self.locate(target).await?;
         self.aimed_at(&located, MarkShape::Box);
-        let devtools = self.input_devtools().await?.at(located.session.clone());
+        let devtools = self.devtools().await?.at(located.session.clone());
         let watch = self.watch().await?;
         let note = self.choose(&devtools, &located, values).await?;
         self.settled(watch).await?;
@@ -186,7 +173,7 @@ impl AgentPage {
         target: &NodeRef,
     ) -> Result<Option<Option<String>>, EngineError> {
         let located = self.locate(target).await?;
-        let devtools = self.input_devtools().await?.at(located.session.clone());
+        let devtools = self.devtools().await?.at(located.session.clone());
         let object = resolve(&devtools, located.backend).await?;
         let watch = self.watch().await?;
         let chosen = call_on(&devtools, select::click_option(&object)).await?;

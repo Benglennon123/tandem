@@ -144,12 +144,21 @@ impl AgentPage {
         page
     }
 
-    /// The page's DevTools, attached on first use.
+    /// The page's DevTools, attached on first use. Focus is emulated from then on, so
+    /// the page counts as focused, as a page a person uses does, though its window is
+    /// in the background: `document.hasFocus()` is true, and key and text input reach
+    /// it. Handing a tab back turns it off.
     pub(crate) async fn devtools(&mut self) -> Result<DevTools, EngineError> {
         if let Some(devtools) = &self.devtools {
             return Ok(devtools.clone());
         }
         let devtools = DevTools::attach(self.browser.clone()).await?;
+        devtools
+            .call(
+                "Emulation.setFocusEmulationEnabled",
+                json!({ "enabled": true }),
+            )
+            .await?;
         self.devtools = Some(devtools.clone());
         Ok(devtools)
     }
