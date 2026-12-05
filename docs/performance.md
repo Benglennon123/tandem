@@ -910,6 +910,11 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 
 ### Energy findings
 
+**Pre-release.** These numbers are for finding waste, not for claims. Nothing about tandem's energy or battery goes on the website, in release notes or anywhere public until both are done:
+
+- GPU and display energy are measured, for the whole machine, not only the CPU's share per process. `powermetrics`, or battery drain over an hour on the same pages in each browser.
+- The scenarios have run on real sites: real pages, a real video service with the codec each browser got, and a real news site, with tandem's ad blocking both on and off.
+
 First baseline on December 5 2026, kept in `apps/tandem-memstat/bench/results/energy/`. M4 Pro, on power, other agents working on the same Mac. CPU energy of the whole tree, median of 3 runs, in milliwatts:
 
 | Scenario | tandem | Chrome 158 | Chrome / tandem | Every tandem run below every Chrome run |

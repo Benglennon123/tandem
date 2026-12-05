@@ -4,6 +4,8 @@ Each file is the full output of one `just energy` run: the machine, the scenario
 
 Keep a run only if it used release bundles, 3 runs per browser, on power, and every run passed its visibility check: the front page `visible` and 1 page visible in a shown window, the front page `hidden` and 0 pages visible when minimized.
 
+**Pre-release.** These results are not for public claims. Before any claim, GPU and display energy must be measured for the whole machine, and the scenarios must run on real sites with ad blocking on and off. See [the findings](../../../../../docs/performance.md#energy-findings).
+
 ## Results
 
 CPU energy of the whole process tree, median of 3 runs, in milliwatts, with the range. Fixture pages, 2 minutes measured after 45 s to settle. `tandem` is the build with the hang watch fix, `before` the same code without it.
