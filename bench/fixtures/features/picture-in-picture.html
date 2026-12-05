@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Picture in picture</title></head>
+<body><main><h1>Picture in picture</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Whether the page may ask. Asking opens a floating window, so the check never does.
+window.check = async function () {
+  expect('pictureInPictureEnabled' in document, 'no picture in picture API');
+  expect(document.pictureInPictureEnabled, 'document.pictureInPictureEnabled is false');
+  return 'enabled';
+};
+</script></body></html>

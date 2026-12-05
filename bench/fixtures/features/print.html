@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Print</title></head>
+<body><main><h1>Print</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Whether print styles apply. Printing opens a dialog, so the check never calls print().
+window.check = async function () {
+  expect(typeof window.print === 'function', 'no window.print');
+  expect(matchMedia('print').media === 'print', 'matchMedia(print) refused');
+  expect(typeof onbeforeprint !== 'undefined', 'no beforeprint event');
+  return 'print media and events';
+};
+</script></body></html>

@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::list::Site;
 use super::logscan;
-use super::observe::{Mode, Observation, Probe};
+use super::observe::{Check, Mode, Observation, Probe};
 use crate::error::AgentbenchError;
 use crate::run::app::App;
 use crate::size::mcp::{Answer, Client};
@@ -44,6 +44,22 @@ return {{ page, error, lines }};
     )
 }
 
+/// Takes a site's step: clicks the download link and reads the file, or puts the
+/// upload file in the file input.
+const STEP: &str = r#"
+try {
+  if (params.step === "download") {
+    const r = tandem.click(params.tab, { role: "link", name: "Download the file" });
+    const d = (r.downloads || [])[0];
+    if (!d) return { ok: false, detail: "no download reported" + (r.note ? ": " + r.note : "") };
+    const text = tandem.readDownload(d.id).text;
+    return { ok: text.includes(params.want), detail: d.name + ": " + text.slice(0, 40) };
+  }
+  tandem.uploadFile(params.tab, { name: "Pick a file" }, params.path);
+  return { ok: true, detail: "file set" };
+} catch (e) { return { ok: false, detail: String((e && e.message) || e) }; }
+"#;
+
 /// How the app is set up for one mode.
 pub struct Launch<'a> {
     /// The app bundle.
@@ -54,6 +70,10 @@ pub struct Launch<'a> {
     pub settle: Duration,
     /// Where to keep the app's log.
     pub keep_log: PathBuf,
+    /// More variables for the app's environment.
+    pub env: &'a [(String, String)],
+    /// Tailor files to approve in the fresh profile.
+    pub tailors: &'a [PathBuf],
 }
 
 /// Visits every site in `sites` with tandem, blocking on or off.
@@ -63,15 +83,26 @@ pub async fn visit(
 ) -> Result<Vec<Observation>, AgentbenchError> {
     let mode = if launch.blocking { Mode::On } else { Mode::Off };
     let settings = json!({ "blocking": { "ads_and_trackers": launch.blocking } }).to_string();
-    let env = [(
-        "RUST_LOG".to_owned(),
-        "info,tandem::console=debug,tandem::adblock=trace".to_owned(),
-    )];
+    let mut env = vec![
+        (
+            "RUST_LOG".to_owned(),
+            "info,tandem::console=debug,tandem::adblock=trace".to_owned(),
+        ),
+        (
+            "TANDEM_UPLOAD_DIRS".to_owned(),
+            crate::bench_dir().join("files").display().to_string(),
+        ),
+    ];
+    if !launch.tailors.is_empty() {
+        // Tailors are behind their flag for now.
+        env.push(("TANDEM_TAILORS".to_owned(), "1".to_owned()));
+    }
+    env.extend(launch.env.iter().cloned());
     let seed = |profile: &Path| {
         let path = profile.join("settings.json");
         std::fs::write(&path, &settings).map_err(|source| AgentbenchError::Io { path, source })?;
         seed_widevine(profile);
-        Ok(())
+        super::tailor::seed(profile, launch.tailors)
     };
     // Agent tabs count as visible in the hidden app: the probe records
     // `document.visibilityState` to show it.
@@ -135,6 +166,28 @@ async fn visit_one(
         return Err(AgentbenchError::Runner("no tab opened".to_owned()));
     };
     tokio::time::sleep(settle).await;
+    if let Some(step) = site.step {
+        let path = crate::bench_dir()
+            .join("files")
+            .join(super::list::UPLOAD_FILE);
+        let done = result(
+            client
+                .execute(
+                    STEP,
+                    params(json!({
+                        "tab": tab,
+                        "step": step,
+                        "path": path,
+                        "want": super::list::DOWNLOAD_TEXT,
+                    })),
+                )
+                .await?,
+        )?;
+        obs.step = Some(serde_json::from_value(done).unwrap_or_else(|e| Check {
+            ok: false,
+            detail: format!("the step's answer: {e}"),
+        }));
+    }
     let opts = json!({ "media": site.media });
     let read = result(
         client

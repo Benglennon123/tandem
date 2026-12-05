@@ -1,0 +1,11 @@
+# WebRTC between two peers in one page. Kept apart from features.toml: it needs mDNS,
+# which needs macOS's Local Network permission, and a browser without one may show a
+# macOS prompt. Run it only when the human is there:
+#   cargo run -p tandem-agentbench -- sites --sites bench/sites/features-webrtc.toml \
+#     --mode on --mode chrome --settle 1 --out target/site-features
+
+[[site]]
+name = "webrtc"
+kind = "media"
+url = "{{BASE}}/features/webrtc.html"
+expect = ["h1"]

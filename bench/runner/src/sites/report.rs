@@ -189,10 +189,12 @@ fn in_chrome(site: &SiteResult, verdict: Verdict) -> String {
 pub fn markdown(results: &Results) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "# Site compatibility, {}\n", results.when);
+    let off = results.sites.iter().any(|s| s.visit(Mode::Off).is_some());
     let _ = writeln!(
         out,
-        "{} sites, logged out. tandem runs with blocking on as it ships, then off.\n",
-        results.sites.len()
+        "{} sites, logged out. tandem runs with blocking on as it ships{}.\n",
+        results.sites.len(),
+        if off { ", then off" } else { "" }
     );
     let most = runs::most(results);
     if most > 1 {

@@ -112,6 +112,16 @@ pub struct MediaSeen {
     pub error: Option<String>,
 }
 
+/// A local feature page's own check, or a step the runner took, and how it went.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Check {
+    /// Whether it worked.
+    pub ok: bool,
+    /// A short note, or why it failed.
+    pub detail: String,
+}
+
 /// The probe's answer, `bench/sites/probe.js`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -146,6 +156,8 @@ pub struct Probe {
     pub hidden: Option<Hidden>,
     /// Media, for sites that have it.
     pub media: Option<MediaSeen>,
+    /// A feature page's own check, `window.__feature()`.
+    pub feature: Option<Check>,
 }
 
 /// Who a console error is down to.
@@ -211,6 +223,9 @@ pub struct Observation {
     /// Whether the page stopped responding.
     #[serde(default)]
     pub hung: bool,
+    /// The site's step, when it has one.
+    #[serde(default)]
+    pub step: Option<Check>,
 }
 
 impl Observation {
@@ -229,6 +244,7 @@ impl Observation {
             blocked: Vec::new(),
             crashed: false,
             hung: false,
+            step: None,
         }
     }
 

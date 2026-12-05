@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Web Audio</title></head>
+<body><main><h1>Web Audio</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Starts an audio context and renders a tone offline.
+window.check = async function () {
+  const ctx = new AudioContext();
+  await within(3000, ctx.resume(), 'resume');
+  expect(ctx.state === 'running', 'the context is ' + ctx.state);
+  await ctx.close();
+  const off = new OfflineAudioContext(1, 4410, 44100);
+  const osc = off.createOscillator(); osc.connect(off.destination); osc.start();
+  const buf = await off.startRendering();
+  const peak = buf.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  expect(peak > 0.5, 'the tone peaked at ' + peak);
+  return 'running, tone rendered';
+};
+</script></body></html>
