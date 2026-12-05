@@ -166,15 +166,15 @@ pub struct Probe {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Origin {
-    /// The site's own code.
+    /// The site's own code. Runs from before 2026-12-05 called a sandboxed frame's
+    /// refusal to run script `refused`, put down to tandem's media watcher. The watcher
+    /// no longer runs there, and the rest were the site's own, so those read as this.
+    #[serde(alias = "refused")]
     Site,
     /// A request the blocker cancelled.
     Blocking,
     /// Script tandem put in the page, which runs with no source address.
     Injected,
-    /// Script tandem tried to put in a sandboxed frame that may not run script. The
-    /// frame refuses it and logs an error. Harmless, so not held against a site.
-    Refused,
 }
 
 /// One console error.

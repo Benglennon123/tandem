@@ -363,21 +363,6 @@ pub fn markdown(results: &Results) -> String {
             on.map_or(0, |o| o.load_ms)
         );
     }
-    let refused = results
-        .sites
-        .iter()
-        .filter(|s| {
-            s.visit(Mode::On)
-                .is_some_and(|v| v.observation.console_from(Origin::Refused) > 0)
-        })
-        .count();
-    if refused > 0 {
-        let _ = writeln!(
-            out,
-            "\nOn {refused} sites a sandboxed frame refused tandem's media watcher and logged \
-             \"Blocked script execution\". Harmless, and not counted above."
-        );
-    }
     for (mode, ua) in &results.user_agents {
         let _ = write!(out, "\n{} sent `{ua}`.", mode.label());
     }
