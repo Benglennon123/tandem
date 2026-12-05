@@ -90,7 +90,7 @@ tandem's temp profile gets a copy of the Widevine CDM that `just media-test --su
 
 ## Locale and languages
 
-Pages format dates and numbers in the default `Intl` locale, which Chromium takes from its own locale. tandem ships only English strings, and Chromium cannot pick a locale it has no folder for, so until 2026-12-05 every page formatted as `en-US`: a British user saw 1/31/2026, and `Intl` said `en-US` while `navigator.language` said `en-GB`, a mismatch bot checks look for. Now the bundle keeps each language's folder with a link to the English strings, and the engine sets the locale from the first macOS language, resolved as Chrome resolves it (`languages.rs`).
+Pages format dates and numbers in the default `Intl` locale, which Chromium takes from its own locale. tandem ships only English strings, and Chromium cannot pick a locale it has no folder for, so until 2026-12-05 every page formatted as `en-US`: a British user saw 1/31/2026, and `Intl` said `en-US` while `navigator.language` said `en-GB`, a mismatch bot checks look for. Now the bundle keeps each language's folder with a link to the English strings, and the engine sets the locale from the first macOS language, resolved as Chrome resolves it (`languages.rs`). The languages pages see end with `en-US,en`, as Chrome's do, so an en-GB Mac sends `en-GB,en-US,en`, as Chrome does, where tandem sent `en-GB,en`.
 
 ## Code
 
