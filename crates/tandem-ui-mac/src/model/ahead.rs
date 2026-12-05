@@ -24,7 +24,7 @@ use url::Url;
 
 use super::command::CommandMode;
 
-/// The variable that turns loading ahead on while it is proven.
+/// The variable that turns loading ahead off, or stops it early for measuring.
 pub const FLAG: &str = "TANDEM_LOAD_AHEAD";
 
 /// How long the top match holds still before its connection is warmed.
@@ -48,13 +48,13 @@ const WARMED_KEPT: usize = 8;
 /// How far ahead the command bar goes, from `TANDEM_LOAD_AHEAD`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AheadMode {
-    /// Nothing ahead. The default while it is proven.
+    /// Nothing ahead: `0`, `false` or `off`.
     Off,
     /// Look hosts up only: `lookup`. For measuring.
     Lookup,
     /// Look hosts up and open connections: `warm`. For measuring.
     Warm,
-    /// All of it, pages loaded ahead too: `1`, `true` or `on`.
+    /// All of it, pages loaded ahead too. The default.
     Load,
 }
 
@@ -63,10 +63,10 @@ impl AheadMode {
     #[must_use]
     pub fn from_flag(value: Option<&str>) -> Self {
         match value.map(str::trim) {
-            Some("1" | "true" | "on") => Self::Load,
+            Some("0" | "false" | "off") => Self::Off,
             Some("warm") => Self::Warm,
             Some("lookup") => Self::Lookup,
-            _ => Self::Off,
+            _ => Self::Load,
         }
     }
 
@@ -710,7 +710,8 @@ mod tests {
         assert_eq!(AheadMode::from_flag(Some("warm")), AheadMode::Warm);
         assert_eq!(AheadMode::from_flag(Some("lookup")), AheadMode::Lookup);
         assert_eq!(AheadMode::from_flag(Some("0")), AheadMode::Off);
-        assert_eq!(AheadMode::from_flag(None), AheadMode::Off);
+        assert_eq!(AheadMode::from_flag(Some("off")), AheadMode::Off);
+        assert_eq!(AheadMode::from_flag(None), AheadMode::Load);
         let t = || Some(sure("https://a.test/"));
         assert_eq!(AheadMode::Off.limit(t()), None);
         assert_eq!(AheadMode::Load.limit(t()), t());

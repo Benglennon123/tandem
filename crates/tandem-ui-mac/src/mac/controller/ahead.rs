@@ -52,7 +52,7 @@ pub(super) struct AheadRunner {
 }
 
 impl AheadRunner {
-    /// Off unless `TANDEM_LOAD_AHEAD` turns it on. Reports to `controller`.
+    /// On unless `TANDEM_LOAD_AHEAD` turns it off or down. Reports to `controller`.
     pub(super) fn new(controller: &ChromeController) -> Self {
         let mode = AheadMode::from_flag(std::env::var(FLAG).ok().as_deref());
         if mode != AheadMode::Off {
