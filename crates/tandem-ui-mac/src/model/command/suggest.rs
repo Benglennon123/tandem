@@ -4,7 +4,7 @@ use serde_json::Value;
 use tandem_settings::SearchEngine;
 
 use super::bang;
-use super::{Browser, CommandAction, CommandBar, CommandItem, InputKind, interpret_with};
+use super::{Browser, CommandAction, CommandBar, CommandItem, InputKind, RowKind, interpret_with};
 
 /// Most suggestions shown at once.
 pub(super) const MAX_SUGGESTIONS: usize = 4;
@@ -127,6 +127,7 @@ pub(super) fn suggestion_items(
             subtitle: String::new(),
             hint: "Search",
             agent: false,
+            kind: RowKind::Suggestion,
         });
         if out.len() == MAX_SUGGESTIONS {
             break;

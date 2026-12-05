@@ -128,8 +128,8 @@ A private window is told apart by tone, not color. It sits on `private-paper`, a
 | `caption` | 11 / 14 | 500 | Group headers, badges, shortcuts |
 | `small` | 12 / 16 | 400 | Secondary labels, hints |
 | `body` | 13 / 18 | 400 | Tab titles, menus, most UI text |
-| `title` | 15 / 20 | 500 | Panel titles, command bar input |
-| `heading` | 20 / 26 | 500 | Settings sections |
+| `title` | 15 / 20 | 500 | Panel titles |
+| `heading` | 20 / 26 | 500 | Settings sections, and the command bar input at 400 |
 | `name` | 22 / 28 | 400 | An agent's name at the top of its panel, serif |
 | `display` | 32 / 38 | 400 | Onboarding and empty states, serif |
 | `hero` | 56 / 64 | 400 | The first-run welcome's titles, serif. Only there |
@@ -403,6 +403,21 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
 - An approval card asks before an agent does what cannot be undone: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037.
 - Fade in with `fast`. Nothing moves.
+
+## Command bar
+
+- A floating card on `sheet`, 14 radius, with the one shadow, or a `rule` hairline in dark mode. Behind it, the page gets the flat `prompt-scrim`, so the card stands clear of whatever the page shows. The sidebar stays as it is.
+- It opens by dropping 8 pt into place as it fades in, over `base` with `ease-out`, while the scrim fades in over `fast`. With Reduce Motion it only fades.
+- The input is `heading` at 400 weight, 56 pt high. Its icon shows where Return goes: the `magnifyingglass` in `ink-3` until something is typed, then the highlighted row's favicon or symbol. A row with only a letter keeps the magnifier.
+- When the input completes a host inline, what Return does follows it in `ink-3`, after a dash, such as "Switch to tab".
+- Once something is typed, the first row is the top hit, 52 pt high: a 24 pt icon, the title in `title`, and its address under it in `small` `ink-3`. It has no header.
+- The other results are one line each, 36 pt high: an icon, the title in `body` `ink`, then quiet detail in `small` `ink-3`. Letters that match what was typed turn medium.
+- Rows have the 6 pt radius, concentric with the card: its 14 less the 8 they sit in from its edge.
+- The icon tells the kind at a glance: a site's favicon or its letter for tabs and pages, `magnifyingglass` for searches, `command` for actions, `globe` for a typed address.
+- Rows of one kind sit together under a `caption` `ink-3` header: "Open tabs", "Pages", "Actions", "Search". Before anything is typed they read "This space" and "Recent". The history and closed lists have none.
+- The highlighted row takes the `wash` fill and says what Return does at its right, such as "Switch to tab". Holding Command shows its second action there instead, which Command Return runs: "Open in background" from a new tab, "Open in new tab" from Command L. Other rows keep that place for a quiet note: a tab's space when it is in another one, an action's shortcut, or an agent tab's status in mono, in the accent or `needs-you`.
+- For the first five opens of a launch, a `rule` hairline and a 32 pt foot of key hints close the card: the key in `caption` `ink-2`, what it does in `ink-3`, such as "↵ open  ↑↓ move  esc close". After that the card ends with the list.
+- VoiceOver hears the highlighted row as it changes: its title, detail and note.
 
 ## Glance
 

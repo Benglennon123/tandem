@@ -10,6 +10,7 @@ mod autofill;
 pub mod bang;
 mod lookup;
 mod results;
+mod rows;
 mod suggest;
 
 use std::sync::Arc;
@@ -26,6 +27,10 @@ use tandem_settings::SearchEngine;
 pub use self::actions::{shortcut_label, tool_tip};
 pub use self::autofill::host_completion;
 pub use self::lookup::{HistoryAnswer, HistoryQuery, LookupKind};
+pub use self::rows::{
+    KEY_HINT_OPENS, ListLayout, RowKind, alternate, detail, has_lead, headers, key_hints,
+    lead_detail, marks, shows_key_hints,
+};
 pub use self::suggest::parse_suggestions;
 
 /// Most results shown at once.
@@ -84,6 +89,8 @@ pub struct CommandItem {
     /// The row tells of an agent's doing, such as a tab an agent closed. Its
     /// second line is the agent's voice: mono, in the accent.
     pub agent: bool,
+    /// What the row is: picks its icon, its group and its second text.
+    pub kind: RowKind,
 }
 
 /// The result of choosing an item. The caller applies it to the browser.
@@ -104,6 +111,8 @@ pub enum CommandOutcome {
     Run(Command),
     /// Reopen this closed tab where it was.
     Reopen(TabId),
+    /// Open this URL in a new tab behind the one showing.
+    OpenBackground(String),
 }
 
 /// Command bar state.
@@ -400,6 +409,22 @@ impl CommandBar {
             (CommandAction::Open(url), CommandMode::EditUrl(tab)) => {
                 CommandOutcome::Navigate { tab, url }
             }
+        })
+    }
+
+    /// Runs the highlighted row's second action, as Command Return does, and
+    /// closes the bar. `None` when the row has none, and the bar stays open.
+    pub fn choose_alternate(&mut self) -> Option<CommandOutcome> {
+        let mode = self.mode?;
+        let item = self.items.get(self.selected)?;
+        alternate(item, mode)?;
+        let CommandAction::Open(url) = item.action.clone() else {
+            return None;
+        };
+        self.close();
+        Some(match mode {
+            CommandMode::EditUrl(_) => CommandOutcome::OpenNewTab(url),
+            _ => CommandOutcome::OpenBackground(url),
         })
     }
 

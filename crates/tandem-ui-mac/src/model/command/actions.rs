@@ -8,7 +8,7 @@ use super::super::fuzzy::fuzzy_match;
 use super::super::keys::{Command, active};
 use super::super::split::SplitCommand;
 use super::super::tab_menu::site_blocking_title;
-use super::{CommandAction, CommandItem};
+use super::{CommandAction, CommandItem, RowKind};
 
 /// Points an action gives up next to a tab or page with the same match.
 const ACTION_PENALTY: i64 = 12;
@@ -224,6 +224,7 @@ pub(super) fn match_actions(
                     subtitle: shortcut_label(command).unwrap_or_default(),
                     hint: "Run",
                     agent: false,
+                    kind: RowKind::Action,
                 },
             })
         })

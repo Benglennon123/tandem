@@ -36,12 +36,12 @@ reqwest = { workspace = true, features = ["blocking"] }
 block2.workspace = true
 objc2.workspace = true
 objc2-foundation = { workspace = true, features = [
-    "NSArray", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSURL", "NSValue",
+    "NSArray", "NSAttributedString", "NSData", "NSGeometry", "NSNotification", "NSObject", "NSString", "NSURL", "NSValue",
     "NSBundle", "NSDictionary", "NSEnumerator", "NSError", "NSOperation", "NSRange", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSTimer", "block2",
 ] }
 objc2-app-kit = { workspace = true, features = [
     "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "block2",
-    "NSAccessibility", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
+    "NSAccessibility", "NSAccessibilityConstants", "NSAttributedString", "NSActionCell", "NSAlert", "NSAnimation", "NSAnimationContext", "NSAppearance",
     "NSApplication", "NSButton", "NSCell", "NSColor", "NSColorList", "NSControl", "NSEvent", "NSFont",
     "NSFontDescriptor", "NSFontManager", "NSGraphics", "NSBitmapImageRep", "NSImageRep", "NSImage", "NSImageView",
     "NSProgressIndicator", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPasteboard",

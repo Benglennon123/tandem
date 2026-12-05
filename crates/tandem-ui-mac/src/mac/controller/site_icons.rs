@@ -20,7 +20,7 @@ use super::*;
 use crate::mac::main_queue::on_main;
 use crate::mac::style::is_dark;
 use crate::model::Tab;
-use crate::model::icon_fit::{Fitted, IconFits, tiles};
+use crate::model::icon_fit::{Fitted, IconFits, candidates, tiles};
 use crate::model::site_icons::{SiteIcons, wanted};
 
 /// The icon service, the icons it delivered, how each fits its tile, and the
@@ -63,7 +63,17 @@ impl State {
         if self.has_panels() {
             pages.extend(self.panels.model.items().iter().map(|p| p.url.as_str()));
         }
-        if pages.is_empty() {
+        self.request_icons(pages);
+    }
+
+    /// Asks the service for the icons of `pages`' sites. Never in a private
+    /// window, so it leaves nothing in the profile.
+    pub(super) fn request_icons<'a>(&self, pages: impl IntoIterator<Item = &'a str>) {
+        if self.kind().is_private() {
+            return;
+        }
+        let mut pages = pages.into_iter().peekable();
+        if pages.peek().is_none() {
             return;
         }
         HUB.with(|hub| {
@@ -109,6 +119,17 @@ impl State {
         })
     }
 
+    /// The icon a row for a page at `url` shows, from its site's icons, or
+    /// `None` for the letter. For pages with no open tab, such as history.
+    pub(super) fn page_icon(&self, url: &str) -> Option<Arc<[u8]>> {
+        let dark = self.dark();
+        HUB.with(|hub| {
+            let mut hub = hub.borrow_mut();
+            let candidates = candidates(None, hub.icons.for_url(url), dark);
+            hub.fits.fit(&candidates, dark).image
+        })
+    }
+
     /// The icon a row for `tab` shows, or `None` for the letter.
     pub(super) fn shown_icon(&self, tab: &Tab) -> Option<Arc<[u8]>> {
         self.fitted_icon(tab).image
@@ -120,6 +141,9 @@ impl State {
         self.update_rows();
         self.update_tile_content();
         self.update_panel_bar();
+        if self.command.is_open() {
+            self.render(0.0);
+        }
     }
 }
 
