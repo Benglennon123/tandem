@@ -181,6 +181,9 @@ pub struct Observation {
     pub site: String,
     /// The browser.
     pub mode: Mode,
+    /// Which run this was, from 0, when the suite ran more than once.
+    #[serde(default)]
+    pub run: u32,
     /// Why opening the page failed, if it did.
     #[serde(default)]
     pub nav_error: Option<String>,
@@ -216,6 +219,7 @@ impl Observation {
         Self {
             site: site.to_owned(),
             mode,
+            run: 0,
             nav_error: None,
             load_ms: 0,
             probe: None,
