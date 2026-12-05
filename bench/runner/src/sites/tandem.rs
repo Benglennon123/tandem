@@ -70,7 +70,6 @@ pub async fn visit(
     let seed = |profile: &Path| {
         let path = profile.join("settings.json");
         std::fs::write(&path, &settings).map_err(|source| AgentbenchError::Io { path, source })?;
-        seed_widevine(profile);
         Ok(())
     };
     // Hidden, so the window never shows over the human's work. Agent tabs still
@@ -155,35 +154,6 @@ async fn visit_one(
         obs.probe = Some(probe);
     }
     Ok(obs)
-}
-
-/// Where `just media-test` keeps the Widevine CDM it downloaded.
-const CDM_CACHE: &str = "Library/Caches/tandem-media-test/WidevineCdm";
-
-/// Copies a downloaded Widevine CDM into the app's CEF cache, beside `profile`, as
-/// `scripts/check/media-test.sh` does. A fresh profile otherwise has none until
-/// Chromium downloads it, which an everyday profile has long done, and which Chrome
-/// ships inside its app. Best effort: without it, DRM sites report no Widevine.
-fn seed_widevine(profile: &Path) {
-    let Some(home) = std::env::var_os("HOME") else {
-        return;
-    };
-    let cdm = Path::new(&home).join(CDM_CACHE);
-    let Some(cef) = profile.parent().map(|dir| dir.join("cef")) else {
-        return;
-    };
-    if !cdm.is_dir() || std::fs::create_dir_all(&cef).is_err() {
-        tracing::info!("no Widevine CDM to seed. Run `just media-test --suite drm` once");
-        return;
-    }
-    let copied = std::process::Command::new("cp")
-        .arg("-R")
-        .arg(&cdm)
-        .arg(cef.join("WidevineCdm"))
-        .status();
-    if !copied.is_ok_and(|s| s.success()) {
-        tracing::warn!("could not seed the Widevine CDM");
-    }
 }
 
 fn params(value: Value) -> Map<String, Value> {

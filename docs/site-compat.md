@@ -56,7 +56,7 @@ tandem runs twice, once with `blocking.ads_and_trackers` on, as it ships, and on
 
 `--chrome` visits each site in stock Chrome with the same probe, the same wait and the same three kinds of console error. To stay fair, Chrome runs with no extensions and no blocker, headed rather than headless, so its user agent and bot checks are a real Chrome's. It gets the same focus emulation tandem's agent tabs have. Hidden and off screen, macOS would count its window hidden, so Chrome runs with `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`. tandem's agent tabs draw off screen and are not throttled either, and the probe records `document.visibilityState` to show both pages counted as visible. A problem Chrome has too is the site's, and the report says so. tandem with blocking off is the closest match to Chrome. Compare those two for tandem's own problems.
 
-tandem's temp profile gets a copy of the Widevine CDM that `just media-test --suite drm` downloads, if there is one. An everyday profile has it after its first launch, and Chrome ships it inside its app. Without it, DRM sites report no Widevine.
+tandem keeps Widevine off for now, so DRM sites report no Widevine in tandem. Chrome ships the CDM inside its app, so it offers Widevine there.
 
 ## Code
 
@@ -92,7 +92,7 @@ What does not work, and why:
 - **NYT, Forbes, Etsy and PayPal sign-in**: a bot check page, DataDome or similar, in tandem and in Chrome alike in the kept run. Earlier the same evening, tandem got these checks while Chrome passed, and so did a human tab in tandem. Later, after the suite had visited them many times, Chrome got them too. So the network may have been rate limited by the suite itself. Check again from a fresh network: `just site-compat --chrome --only nytimes --only forbes --only etsy --only paypal-login`. If tandem still fails alone, compare its fingerprint with Chrome's. tandem's client hints name only Chromium 156, with no Google Chrome brand, against Chrome 158, and its `navigator.languages` is `en-GB, en` against Chrome's `en-GB, en-US, en`.
 - **Bank of America**: its sign-in fields did not show in either tandem run, but did in Chrome. Run again alone, it works in tandem. Treat it as flaky until it fails twice.
 - **YouTube**: the player loads, but a muted video did not move in 4 seconds, in tandem or in Chrome. The probe cannot start YouTube's player, so this is the probe's limit, not tandem's.
-- **Spotify and Netflix**: Widevine is offered once the CDM is in the profile. Spotify's licence still fails (its known limit), which a logged out check cannot reach.
+- **Spotify and Netflix**: no Widevine, since tandem keeps it off for now. Both carry it as a known limit. See Widevine in [licenses](licenses.md).
 
 ## Fixed along the way
 

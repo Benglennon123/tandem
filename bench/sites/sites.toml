@@ -11,7 +11,7 @@
 #   expect  CSS selectors. Each must match a visible element. A comma inside one
 #           selector means any of them, as in CSS
 #   media   "video" when a <video> should play muted, "drm" when the site needs
-#           Widevine, which tandem cannot license yet (Spotify, Netflix)
+#           Widevine, which tandem keeps off for now (Spotify, Netflix)
 #   signin  true when the page is a sign-in page whose form must render
 #   known   a known limit, shown in the report instead of counted against tandem
 
@@ -193,6 +193,7 @@ name = "netflix"
 kind = "video"
 url = "https://www.netflix.com/"
 media = "drm"
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
 expect = ["h1", "a[href*='login'], input[type=email]"]
 
 [[site]]
@@ -200,7 +201,7 @@ name = "spotify"
 kind = "media"
 url = "https://open.spotify.com/"
 media = "drm"
-known = "Widevine VMP: every license request 403s, so songs do not play. Needs a Google agreement or castLabs, not code."
+known = "Widevine is off for now. See Widevine in docs/licenses.md."
 expect = ["[data-testid=root], #main, main"]
 
 [[site]]

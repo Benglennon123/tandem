@@ -109,4 +109,4 @@ H.264 and AAC are covered by patents. The official CEF build leaves them out for
 - Host the archive, so other Macs and CI download it instead of building it.
 - Ship it in releases once the licensing question is answered, and drop the official path from `scripts/release/release-macos.sh`.
 
-DRM is separate. Widevine works with either build, and some licenses need Verified Media Path signing. See `docs/media.md`.
+DRM is separate. Widevine is off for now (see Widevine in `docs/licenses.md`). With `TANDEM_WIDEVINE=1` it works with either build, and some licenses need Verified Media Path signing. See `docs/media.md`.

@@ -46,6 +46,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | --- | --- | --- | --- | --- |
 | `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
 | `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure. | The kernel's level | `crates/tandem-memory/src/pressure.rs` |  |
+| `TANDEM_WIDEVINE` | Lets Chromium download and run Google's Widevine CDM, for `just media-test --suite drm`. Off, tandem keeps it out. | Off | `crates/tandem-engine-cef/src/widevine.rs` |  |
 | `TANDEM_UPLOAD_DIRS` | Adds folders an agent's `uploadFile` may read from. | Downloads and settings only | `crates/tandem-core/src/paths.rs` |  |
 | `TANDEM_TELEMETRY` | `off` sends no usage or crash reports, as `DO_NOT_TRACK` does. A human may use it too. | Settings decide | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_LAUNCH_TAB_GAP_MS` | Waits between the tabs a launch opens, such as `5000,5000,65000`. | All at once | `apps/tandem-shell/src/chrome/launch_tabs.rs` |  |

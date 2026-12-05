@@ -232,6 +232,15 @@ pub const MEMORY_PRESSURE: Flag = flag(
     "crates/tandem-memory/src/pressure.rs",
     None,
 );
+/// Lets Chromium download and run the Widevine CDM.
+pub const WIDEVINE: Flag = flag(
+    "TANDEM_WIDEVINE",
+    Kind::Test,
+    "Lets Chromium download and run Google's Widevine CDM, for `just media-test --suite drm`. Off, tandem keeps it out.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/widevine.rs",
+    None,
+);
 /// Extra folders an agent may upload from.
 pub const UPLOAD_DIRS: Flag = flag(
     "TANDEM_UPLOAD_DIRS",
@@ -472,6 +481,7 @@ pub const ALL: &[Flag] = &[
     APPROVALS,
     CHROMIUM_SWITCHES,
     MEMORY_PRESSURE,
+    WIDEVINE,
     UPLOAD_DIRS,
     TELEMETRY,
     LAUNCH_TAB_GAP_MS,

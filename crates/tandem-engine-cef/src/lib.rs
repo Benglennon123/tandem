@@ -100,6 +100,7 @@ pub mod tailors;
 pub(crate) mod targets;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub mod tools;
+pub(crate) mod widevine;
 
 /// Errors from starting or running the CEF runtime.
 #[derive(Debug, thiserror::Error)]

@@ -10,7 +10,8 @@
 # known gap per case. Cases live in scripts/check/media-test/cases.mjs.
 #
 # Suites: local (default) plays checked-in files and needs no network. drm checks
-# Widevine and needs the network. sites opens real sites and needs the network.
+# Widevine, which tandem keeps out unless TANDEM_WIDEVINE=1, and needs the network.
+# sites opens real sites and needs the network.
 #
 # Cases that need H.264 and AAC are known gaps on a CEF build without proprietary
 # codecs. --require codecs makes them failures, to check a codec build.
@@ -27,7 +28,7 @@ while [[ $# -gt 0 ]]; do
     --app) app="$2"; shift 2 ;;
     --keep) keep=1; shift ;;
     --suite|--only|--require|--json) pass+=("$1" "$2"); shift 2 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -52,6 +53,12 @@ env_vars=(
   TANDEM_LAUNCH_BACKGROUND=1 TANDEM_TELEMETRY=off NO_COLOR=1 RUST_LOG=info
   "TANDEM_CHROMIUM_SWITCHES=$switches"
 )
+# tandem keeps Widevine out (docs/licenses.md). The drm suite lets it back in.
+suite=local
+for ((i = 0; i < ${#pass[@]}; i++)); do
+  [[ ${pass[i]} == --suite ]] && suite=${pass[i + 1]}
+done
+[[ $suite == drm || $suite == all ]] && env_vars+=(TANDEM_WIDEVINE=1)
 
 pid=""
 stop() {
