@@ -12,8 +12,10 @@
 //! strings, so tandem's few Chromium strings stay English.
 
 /// Turns macOS preferred languages, such as `fr-FR` or `zh-Hans-CN`, into the comma
-/// list Chromium takes. Each tag is followed by its bare language, as Chrome does, so
-/// `fr-FR` gives `fr-FR,fr`. An empty result leaves Chromium's own default.
+/// list Chromium takes, as Chrome builds its own: each tag is followed by its bare
+/// language, and `en-US` and `en` close the list. So `fr-FR` gives
+/// `fr-FR,fr,en-US,en` and `en-GB` gives `en-GB,en-US,en`, as in Chrome. An empty
+/// result leaves Chromium's own default.
 pub(crate) fn accept_list<S: AsRef<str>>(preferred: &[S]) -> String {
     let mut out: Vec<String> = Vec::new();
     for tag in preferred {
@@ -21,10 +23,24 @@ pub(crate) fn accept_list<S: AsRef<str>>(preferred: &[S]) -> String {
             continue;
         };
         let base = tag.split('-').next().unwrap_or_default().to_string();
-        for code in [tag, base] {
+        // Bare English waits for the end, after en-US, as in Chrome's lists.
+        let codes = if base == "en" {
+            vec![tag]
+        } else {
+            vec![tag, base]
+        };
+        for code in codes {
             if !out.contains(&code) {
                 out.push(code);
             }
+        }
+    }
+    if out.is_empty() {
+        return String::new();
+    }
+    for code in ["en-US", "en"] {
+        if !out.iter().any(|c| c == code) {
+            out.push(code.to_owned());
         }
     }
     out.join(",")
@@ -125,30 +141,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn english_ends_the_list_as_in_chrome() {
+        assert_eq!(accept_list(&["en-GB"]), "en-GB,en-US,en");
+        assert_eq!(accept_list(&["en-US"]), "en-US,en");
+        assert_eq!(accept_list(&["en"]), "en,en-US");
+        assert_eq!(accept_list(&["de-DE"]), "de-DE,de,en-US,en");
+    }
+
+    #[test]
     fn region_tags_are_followed_by_their_language() {
-        assert_eq!(accept_list(&["fr-FR", "en-GB"]), "fr-FR,fr,en-GB,en");
+        assert_eq!(accept_list(&["fr-FR", "en-GB"]), "fr-FR,fr,en-GB,en-US,en");
     }
 
     #[test]
     fn repeated_languages_appear_once() {
-        assert_eq!(accept_list(&["en-GB", "en-US", "en"]), "en-GB,en,en-US");
+        assert_eq!(accept_list(&["en-GB", "en-US", "en"]), "en-GB,en-US,en");
     }
 
     #[test]
     fn script_subtags_drop_and_chinese_gets_a_region() {
-        assert_eq!(accept_list(&["zh-Hans-CN"]), "zh-CN,zh");
-        assert_eq!(accept_list(&["zh-Hant"]), "zh-TW,zh");
-        assert_eq!(accept_list(&["sr-Latn"]), "sr");
+        assert_eq!(accept_list(&["zh-Hans-CN"]), "zh-CN,zh,en-US,en");
+        assert_eq!(accept_list(&["zh-Hant"]), "zh-TW,zh,en-US,en");
+        assert_eq!(accept_list(&["sr-Latn"]), "sr,en-US,en");
     }
 
     #[test]
     fn underscores_and_case_are_normalized() {
-        assert_eq!(accept_list(&["pt_br"]), "pt-BR,pt");
+        assert_eq!(accept_list(&["pt_br"]), "pt-BR,pt,en-US,en");
     }
 
     #[test]
     fn numeric_regions_are_dropped() {
-        assert_eq!(accept_list(&["es-419"]), "es");
+        assert_eq!(accept_list(&["es-419"]), "es,en-US,en");
     }
 
     #[test]
