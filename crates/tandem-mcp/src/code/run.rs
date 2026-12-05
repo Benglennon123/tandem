@@ -42,8 +42,8 @@ impl Globals {
     }
 }
 
-/// Runs `code` as `agent` and returns how it ended, what it did and what each call
-/// returned, for [`super::bytes`].
+/// Runs `code` as `agent` and returns how it ended, what it did, what each call
+/// returned, for [`super::bytes`], and its calls by op, for usage telemetry.
 ///
 /// # Errors
 /// An internal error when the run cannot start or its thread ends early. Errors in the
@@ -54,7 +54,7 @@ pub(crate) async fn run(
     code: &str,
     globals: Globals,
     mode: Mode,
-) -> Result<(Outcome, Trace, CallBytes), McpError> {
+) -> Result<(Outcome, Trace, CallBytes, Vec<(&'static str, u32)>), McpError> {
     let url = globals.tab.and_then(|tab| {
         let info = broker.tabs(agent).into_iter().find(|t| t.id == tab)?;
         info.url.map(String::from)
@@ -111,7 +111,7 @@ pub(crate) async fn run(
                     outcome.map_err(|e| McpError::internal_error(e.to_string(), None))?;
                 // A failed run says what it did first, since none of its work comes back.
                 outcome.result = outcome.result.map_err(|e| progress.after(&e));
-                return Ok((outcome, trace, bytes));
+                return Ok((outcome, trace, bytes, progress.by_op()));
             }
         }
     }

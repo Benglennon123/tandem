@@ -91,6 +91,11 @@ impl ControlReporter {
                 }),
             _ => None,
         };
+        // Read before the hand back, which ends the agent's request for the human.
+        let waited = match control {
+            Control::Agent => broker.human_request_age(tab),
+            _ => None,
+        };
         let result = match control {
             Control::Human => broker.human_takeover(tab),
             Control::Agent => broker.hand_back(tab),
@@ -105,6 +110,12 @@ impl ControlReporter {
                     _ => tandem_telemetry::Actor::Human,
                 };
                 tandem_telemetry::record(tandem_telemetry::Event::ControlChanged { to, last_tool });
+                if let Some(waited) = waited {
+                    tandem_telemetry::record(tandem_telemetry::Event::HumanRequestResolved {
+                        by: tandem_telemetry::Actor::Human,
+                        wait_ms: u64::try_from(waited.as_millis()).unwrap_or(u64::MAX),
+                    });
+                }
             }
             Err(BrokerError::UnknownTab(_)) => {
                 tracing::debug!(%tab, "tab is not a broker tab. control change stays local");

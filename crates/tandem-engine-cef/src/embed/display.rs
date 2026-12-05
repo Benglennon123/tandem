@@ -2,6 +2,7 @@
 //! and the link under the pointer.
 
 use super::*;
+use crate::agent::journal::{Console, Level};
 
 wrap_display_handler! {
     pub(super) struct EmbedDisplayHandler {
@@ -28,11 +29,17 @@ wrap_display_handler! {
             let ours = audio_message(&self.audible, &self.events, &message)
                 || drm_message(&self.events, &message)
                 || pip_message(&self.events, &message);
-            if !ours && level == LogSeverity::ERROR {
-                // Off unless asked for: the site compatibility suite reads these.
+            if !ours {
                 let source = source.map(CefString::to_string).unwrap_or_default();
                 let browser = browser.map_or(0, |b| b.identifier());
-                tracing::debug!(target: "tandem::console", browser, ?source, line, text = ?message, "console error");
+                if level == LogSeverity::ERROR {
+                    // Off unless asked for: the site compatibility suite reads these.
+                    tracing::debug!(target: "tandem::console", browser, ?source, line, text = ?message, "console error");
+                }
+                // Kept only for a page an agent drives. See `agent::journal`.
+                let level = console_level(level);
+                let line = u32::try_from(line).unwrap_or(0);
+                super::devtools::console(browser, Console::new(level, message, source, line));
             }
             i32::from(ours)
         }
@@ -78,5 +85,18 @@ wrap_display_handler! {
                 (self.events)(PageEvent::Address(url.to_string()));
             }
         }
+    }
+}
+
+/// A console message's level, from CEF's severity.
+fn console_level(level: LogSeverity) -> Level {
+    if level == LogSeverity::ERROR || level == LogSeverity::FATAL {
+        Level::Error
+    } else if level == LogSeverity::WARNING {
+        Level::Warning
+    } else if level == LogSeverity::INFO || level == LogSeverity::DEFAULT {
+        Level::Info
+    } else {
+        Level::Debug
     }
 }

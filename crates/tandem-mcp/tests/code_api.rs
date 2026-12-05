@@ -257,3 +257,32 @@ async fn a_tab_left_out_is_the_current_one() {
         .unwrap();
     assert!(args.is_empty());
 }
+
+#[tokio::test]
+async fn logs_take_their_options_and_come_back_as_lines() {
+    let (broker, _) = support::broker(support::sign_in());
+    let agent = AgentId::new();
+    let tab = dispatch(&broker, agent, "openTab", &[]).await.unwrap();
+    let options = json!({ "since": "last", "match": "api", "all": true, "limit": 5 });
+    let log = dispatch(&broker, agent, "logs", &[tab.clone(), options])
+        .await
+        .unwrap();
+    let query = log["console"][0].as_str().unwrap();
+    assert!(
+        query.contains("all: true") && query.contains("Last"),
+        "{query}"
+    );
+    assert_eq!(log["network"][0], "404 GET /api/user (fetch, 12 ms)");
+    assert!(log.get("note").is_none(), "{log}");
+    let err = dispatch(
+        &broker,
+        agent,
+        "logs",
+        &[tab.clone(), json!({ "since": "never" })],
+    )
+    .await
+    .unwrap_err();
+    assert!(err.starts_with("logs: bad options"), "{err}");
+    let other = dispatch(&broker, AgentId::new(), "logs", &[tab]).await;
+    assert!(other.is_err());
+}

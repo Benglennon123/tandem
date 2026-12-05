@@ -5,7 +5,7 @@
 //! The latest step is in ink with the accent dot, which breathes while the agent
 //! works. A long line wraps, never cut short. An ask the agent waits on has a
 //! still `needs-you` dot, and the ask itself sits under it (`approval`). The model
-//! is [`crate::model::trail`]. See ADR 0033 and ADR 0058.
+//! is [`crate::model::trail`]. See ADR 0033 and ADR 0059.
 
 use std::cell::{Cell, RefCell};
 

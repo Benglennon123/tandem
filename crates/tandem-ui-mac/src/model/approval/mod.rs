@@ -1,5 +1,5 @@
 //! What an approval ask says, what each button answers, and how the answer reads
-//! in the steps afterwards. See ADR 0037 and ADR 0058.
+//! in the steps afterwards. See ADR 0037 and ADR 0059.
 //!
 //! When an agent tries something that cannot be undone, or page JavaScript on a new
 //! site, its tab waits in `AwaitingApproval`. The agent panel asks the human in its

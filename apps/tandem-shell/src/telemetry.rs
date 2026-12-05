@@ -82,6 +82,11 @@ pub(crate) fn settings_changed(now: &Settings) {
     }
 }
 
+/// The settings as last seen, for the daily usage summary. Main thread only.
+pub(crate) fn last_settings() -> Option<Settings> {
+    LAST.with(|l| l.borrow().clone())
+}
+
 /// Sends what waits. Call once the browser has closed.
 pub(crate) fn shutdown() {
     tandem_telemetry::shutdown(QUIT_WAIT);

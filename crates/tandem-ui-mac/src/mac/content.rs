@@ -132,7 +132,7 @@ pub trait ContentSource {
     fn control_changed(&mut self, _tab: TabId, _control: &Control) {}
 
     /// The human answered the approval an agent's tab waits on, in the agent panel
-    /// or on the card over the page. The app passes it to the broker. See ADR 0058.
+    /// or on the card over the page. The app passes it to the broker. See ADR 0059.
     fn answer_approval(&mut self, _tab: TabId, _answer: Answer) {}
 
     /// The human muted or unmuted the tab.

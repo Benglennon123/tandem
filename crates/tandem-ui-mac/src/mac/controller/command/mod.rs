@@ -62,7 +62,9 @@ impl State {
                 }
             }
             // Runs once the state is free, the same way the menu item does.
-            CommandOutcome::Run(command) => self.deferred.push(command),
+            CommandOutcome::Run(command) => self
+                .deferred
+                .push((command, tandem_telemetry::Via::CommandBar)),
             CommandOutcome::Reopen(tab) => self.reopen_picked(tab),
             CommandOutcome::OpenBackground(url) => {
                 self.browser.record_typed(url.clone());

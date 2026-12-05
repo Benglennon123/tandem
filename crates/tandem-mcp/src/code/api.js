@@ -69,6 +69,7 @@
         const [tab, script, ...args] = withTab(a);
         return call('evaluate', tab, typeof script === 'function' ? { function: String(script) } : { expression: script }, args);
       },
+      logs: (...a) => page('logs', ...a),
       previewTailor: (...a) => page('previewTailor', ...a),
       proposeTailor: (...a) => page('proposeTailor', ...a),
       listTailors: (...a) => page('listTailors', ...a),

@@ -30,8 +30,12 @@ impl State {
         tracing::info!(?space, ?action, "space action");
         match action {
             // The name sheet needs the state free, so it runs after this event.
-            TabAction::RenameSpace => self.deferred.push(Command::RenameSpace),
-            TabAction::NewSpace => self.deferred.push(Command::NewSpace),
+            TabAction::RenameSpace => self
+                .deferred
+                .push((Command::RenameSpace, tandem_telemetry::Via::TabMenu)),
+            TabAction::NewSpace => self
+                .deferred
+                .push((Command::NewSpace, tandem_telemetry::Via::TabMenu)),
             // From the strip's space button: show that space.
             TabAction::MoveToSpace(index) => {
                 self.browser.switch_space(index);

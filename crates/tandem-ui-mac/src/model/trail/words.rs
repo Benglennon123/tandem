@@ -91,6 +91,7 @@ pub fn words(step: &Step) -> String {
             cut(&one_line(text), MAX_QUOTE * 3)
         ),
         Step::TriedTailor => "tried a tailor on the page".to_owned(),
+        Step::ReadLogs => "read the console and requests".to_owned(),
         Step::ProposedTailor { name } => {
             format!(
                 "made a tailor, \"{}\", waiting for you",

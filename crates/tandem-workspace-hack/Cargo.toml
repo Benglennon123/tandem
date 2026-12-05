@@ -45,7 +45,6 @@ regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 rustc-hash = { version = "2" }
-schemars = { version = "1", features = ["chrono04", "url2", "uuid1"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["alloc", "raw_value"] }
@@ -58,7 +57,6 @@ tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing-core = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
-uuid = { version = "1", features = ["serde", "v4"] }
 writeable = { version = "0.6" }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
@@ -97,7 +95,6 @@ regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 rustc-hash = { version = "2" }
-schemars = { version = "1", features = ["chrono04", "url2", "uuid1"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_derive = { version = "1" }
@@ -113,7 +110,6 @@ tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing-core = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
-uuid = { version = "1", features = ["serde", "v4"] }
 writeable = { version = "0.6" }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
@@ -123,7 +119,6 @@ zerovec = { version = "0.11", default-features = false, features = ["alloc", "de
 [target.aarch64-apple-darwin.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
-chrono = { version = "0.4", default-features = false, features = ["now", "serde"] }
 errno = { version = "0.3" }
 futures-channel = { version = "0.3" }
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
@@ -150,7 +145,6 @@ tracing = { version = "0.1" }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
 cc = { version = "1", default-features = false, features = ["parallel"] }
-chrono = { version = "0.4", default-features = false, features = ["now", "serde"] }
 errno = { version = "0.3" }
 futures-channel = { version = "0.3" }
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }

@@ -22,8 +22,12 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
 - [x] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, FFmpeg under the LGPL, and the codecs in the CEF build. Each release uploads the source of FFmpeg, CEF and adblock-rust.
 - [x] Figure out Widevine. Decided 2026-12-05: off for now. tandem keeps Chromium's CDM out, so no DRM plays. We will look at a Google agreement if enough people use tandem and ask for it. See Widevine in [licenses](licenses.md).
-- [ ] Optional: ask a lawyer whether Chromium's own source must be hosted with each release, or a written offer added. See FFmpeg under LGPL 2.1 in [licenses](licenses.md).
+- [x] Decide whether Chromium's own source must be hosted with each release. Decided 2026-12-05, without a lawyer: no. tandem points to Google's tag, as Brave and Helium point to upstream Chromium. See FFmpeg under LGPL 2.1 in [licenses](licenses.md).
 - [x] Set the repo's homepage on GitHub to `https://tandem-browser.com`.
+- [x] Scan the history GitHub holds for secrets: every branch and pull request head, with `gitleaks git --log-opts=--remotes`. Done 2026-12-05. No keys of ours. Its only hits are third-party tracker tokens inside blocked request URLs in `bench/baselines/sites/`, which those sites send to every visitor. The profile fixtures in `crates/tandem-ui-mac/tests/fixtures/profiles/` hold only `.example` sites.
+- [x] Scan the history for personal details. Done 2026-12-05. No colleague names. The owner's home path survives only in old commits and old branches of `tandem-chore-bulk.jsonl`, fixed on main on 2026-12-04.
+- [ ] Decide on the owner's personal email. About 230 commits, before the noreply address was set, carry it as author. Keeping it is common. Removing it means rewriting history, and GitHub keeps every pull request's head, so a clean history needs a fresh repo.
+- [ ] Delete merged and abandoned branches, and close stale pull requests. Closed pull requests stay visible once public.
 - [ ] Make this repo public. Releases are downloaded from its GitHub Releases, which a private repo does not allow.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel to `https://github.com/Benglennon123/tandem/releases`, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
 - [ ] Work through the list below once the repo is public.

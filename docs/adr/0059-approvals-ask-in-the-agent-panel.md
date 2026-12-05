@@ -1,4 +1,4 @@
-# 0058. Approvals ask in the agent panel
+# 0059. Approvals ask in the agent panel
 
 - Status: proposed
 - Date: 2026-12-05

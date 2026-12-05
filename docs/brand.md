@@ -108,6 +108,12 @@ Status colors appear as a dot or a short label. Never as a filled background.
 
 A private window is told apart by tone, not color. It sits on `private-paper`, a shade deeper than `paper`, and shows "Private" in `ink-2` after the agents button on the tool shelf. Everything that paints the sidebar's paper paints `private-paper` there, the unfolded Closed list included. Never use the accent: agents never see private windows.
 
+### Website
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `bezel` | `#22201C` | `#131210` | The laptop frame the website's hero window sits in. Flat, with a `rule` hairline in dark mode |
+
 ## Type
 
 | Role | Typeface | Fallback |
@@ -358,7 +364,7 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 - A known agent shows its maker's mark in the maker's own color, and its maker's name: `gemini-cli-mcp-client` reads "Gemini". A maker's color too dark to read on charcoal (under 3:1) is drawn in `ink` instead. This is the one place a color other than ours appears in the chrome. It names the agent, so it never means activity.
 - Any other agent gets tandem's open ring, the agent half of the logo, with its initial in the serif. Its name drops the words clients add, such as "mcp" and "client".
 - Steps in the panel use the interface face. The status line and the sidebar rows keep mono.
-- When the agent asks you to approve something, the ask sits in the steps, right under the line "asked you to approve: click "Complete booking"". That line's marker is a still `needs-you` dot and its text is `ink`. Under it, in `small` `ink-2`, the reason, such as "On opentable.co.uk. This can't be undone.", then the buttons: Allow filled with `ink`, then "Allow on this site" and "Don't allow" on `wash`. They flow onto a second row when the panel is too narrow. A payment has no "Allow on this site". The buttons never take keyboard focus. Nothing covers the page. See [ADR 0058](adr/0058-approvals-ask-in-the-agent-panel.md).
+- When the agent asks you to approve something, the ask sits in the steps, right under the line "asked you to approve: click "Complete booking"". That line's marker is a still `needs-you` dot and its text is `ink`. Under it, in `small` `ink-2`, the reason, such as "On opentable.co.uk. This can't be undone.", then the buttons: Allow filled with `ink`, then "Allow on this site" and "Don't allow" on `wash`. They flow onto a second row when the panel is too narrow. A payment has no "Allow on this site". The buttons never take keyboard focus. Nothing covers the page. See [ADR 0059](adr/0059-approvals-ask-in-the-agent-panel.md).
 - Once you answer, the ask goes and the steps say what you chose: "you allowed: click "Complete booking"", "you allowed it on this site" or "you didn't allow it".
 - Folded, the panel becomes a rail: the mark, the dot, then fold, take over and replay.
 - The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
@@ -404,7 +410,7 @@ Site permission requests and page dialogs (alert, confirm, prompt, "Leave site?"
 - The title names the site and what it wants: "meet.google.com wants to use your camera". Pages speak as "example.com says".
 - Buttons are yours, so they are ink: the accepting one filled with `ink`, the other on `wash`. Return accepts, Escape declines.
 - When an agent's tab asks, one mono line in the accent names it: "Claude is asking". The human always decides.
-- An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037 and ADR 0058.
+- An agent asks before it does what cannot be undone in its panel's steps (see "The agent panel"). Only while the panel is folded to its rail, or not showing, a card over the page asks instead: `Click "Send"?`, then "On mail.google.com. This can't be undone." Its quieter third button, such as "Allow on this site", sits on `wash` between the two. It never takes keyboard focus, so Return in the page never allows anything. See ADR 0037 and ADR 0059.
 - Fade in with `fast`. Nothing moves.
 
 ## Command bar

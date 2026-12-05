@@ -54,6 +54,9 @@ impl State {
 
     /// Runs an action picked from a context menu.
     pub(super) fn menu_action(&mut self, action: TabAction) {
+        tandem_telemetry::record(tandem_telemetry::Event::TabMenuUsed {
+            action: action.name(),
+        });
         match self.menu.target.take() {
             Some(MenuTarget::Tab(tab)) => self.tab_action(tab, action),
             Some(MenuTarget::Folder(folder)) => self.folder_action(folder, action),

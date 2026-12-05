@@ -145,4 +145,16 @@ impl Page for ScriptedPage {
     async fn clear_secrets(&mut self) -> Result<(), EngineError> {
         Ok(())
     }
+
+    /// Echoes the query back, so a test sees what reached the engine.
+    async fn dev_log(
+        &mut self,
+        query: tandem_core::DevLogQuery,
+    ) -> Result<tandem_core::DevLog, EngineError> {
+        Ok(tandem_core::DevLog {
+            console: vec![format!("{query:?}")],
+            network: vec!["404 GET /api/user (fetch, 12 ms)".to_owned()],
+            note: None,
+        })
+    }
 }

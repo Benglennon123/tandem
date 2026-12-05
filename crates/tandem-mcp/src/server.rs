@@ -94,6 +94,12 @@ impl TandemServer {
         &self.broker
     }
 
+    /// This connection's random ID for telemetry, as `agent_session`.
+    #[cfg(feature = "code-mode")]
+    pub(crate) fn session(&self) -> &str {
+        &self.session
+    }
+
     /// The agent this connection represents.
     #[must_use]
     pub fn agent(&self) -> AgentId {
@@ -138,6 +144,12 @@ impl ServerHandler for TandemServer {
                 }
                 result
             }
+        };
+        // An agent can name any tool. Only ours are sent by name.
+        let tool = if self.tool_router.has_route(&tool) {
+            tool
+        } else {
+            "unknown".to_owned()
         };
         let error = match &result {
             Ok(rmcp::model::CallToolResponse::Complete(r)) if r.is_error == Some(true) => {

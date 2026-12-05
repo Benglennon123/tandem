@@ -11,8 +11,8 @@ use tandem_broker::Broker;
 use super::fields;
 use tandem_core::wait::WaitFor;
 use tandem_core::{
-    Action, AgentId, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode, SnapshotNode,
-    SnapshotOptions, TabId,
+    Action, AgentId, DevLogQuery, Evaluate, HistoryStep, NodeRef, ScreenshotOptions, SnapshotMode,
+    SnapshotNode, SnapshotOptions, TabId,
 };
 
 /// Every op `api.js` sends.
@@ -44,6 +44,7 @@ pub const OPS: &[&str] = &[
     "handleDialog",
     "screenshot",
     "evaluate",
+    "logs",
     "previewTailor",
     "proposeTailor",
     "listTailors",
@@ -341,7 +342,15 @@ pub async fn dispatch(
             Ok(Value::Null)
         }
         "handBack" => {
-            broker.agent_hand_back(agent, tab()?).map_err(err)?;
+            let tab = tab()?;
+            let waited = broker.human_request_age(tab);
+            broker.agent_hand_back(agent, tab).map_err(err)?;
+            if let Some(waited) = waited {
+                tandem_telemetry::record(tandem_telemetry::Event::HumanRequestResolved {
+                    by: tandem_telemetry::Actor::Agent,
+                    wait_ms: u64::try_from(waited.as_millis()).unwrap_or(u64::MAX),
+                });
+            }
             Ok(Value::Null)
         }
         "waitFor" => act(wait(op, options(args, 1))?).await,
@@ -363,6 +372,12 @@ pub async fn dispatch(
             let rest = arg::<Option<Vec<Value>>>(op, args, 2, "args")?.unwrap_or_default();
             let script = Evaluate::new(script, rest).map_err(|e| format!("{op}: {e}"))?;
             broker.evaluate(agent, tab()?, script).await.map_err(err)
+        }
+        "logs" => {
+            let query = serde_json::from_value::<DevLogQuery>(options(args, 1))
+                .map_err(|e| format!("{op}: bad options: {e}"))?;
+            let log = broker.dev_log(agent, tab()?, query).await.map_err(err)?;
+            Ok(json!(log))
         }
         "previewTailor" | "proposeTailor" | "listTailors" => {
             super::tailors::dispatch(broker, agent, op, args).await
@@ -410,12 +425,13 @@ mod tests {
             let bound = [format!("call('{op}'"), format!("page('{op}'")];
             assert!(bound.iter().any(|b| bindings.contains(b)), "{op} not bound");
             assert!(
-                declarations.contains(&format!("  {op}(")),
+                declarations.contains(&format!("\n{op}("))
+                    || declarations.contains(&format!("  {op}(")),
                 "{op} not declared"
             );
         }
         // `find` runs in the sandbox, with no op behind it.
-        assert!(declarations.contains("  find("));
+        assert!(declarations.contains("\nfind("));
         let bound = bindings.matches("call('").count() + bindings.matches("page('").count();
         assert_eq!(bound, OPS.len());
     }

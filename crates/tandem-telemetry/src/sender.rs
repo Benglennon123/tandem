@@ -147,6 +147,7 @@ impl Worker {
                 session: self.session.clone(),
                 version: self.version.clone(),
                 os_version: os_version(),
+                install_week: self.folder.install_week(),
             });
         }
         self.context.as_ref()

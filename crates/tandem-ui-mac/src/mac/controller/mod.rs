@@ -225,7 +225,7 @@ pub(crate) struct State {
     /// Requests for the coordinator, handed over once the state is free.
     requests: Vec<super::windows::WindowRequest>,
     /// Commands chosen in the command bar, run once the state is free.
-    deferred: Vec<Command>,
+    deferred: Vec<(Command, tandem_telemetry::Via)>,
     toast: toast::Toast,
     /// The link under the pointer, at the bottom left of the page.
     hover_pill: link_hover::HoverPill,
@@ -286,6 +286,11 @@ impl State {
                 ROWS_DURATION
             }
             Command::ReopenClosedTab => {
+                if let Some(ago) = self.browser.last_closed_ago() {
+                    tandem_telemetry::record(tandem_telemetry::Event::TabReopened {
+                        since_close_ms: u64::try_from(ago.as_millis()).unwrap_or(u64::MAX),
+                    });
+                }
                 self.browser.reopen_closed();
                 SPACE_DURATION
             }

@@ -7,14 +7,14 @@
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
 //! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
-//! playing, `site`, the website's hero, `quick`, a link from another app in a quick
+//! playing, `site-you`, `site-news`, `site-asks`, `site-card` and `site-working`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
-//! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
+//! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
@@ -95,8 +95,8 @@ fn main() -> anyhow::Result<()> {
         .position(|a| a == "--icons")
         .and_then(|i| args.get(i + 1))
         .map(std::path::PathBuf::from);
-    let mut browser = if demo.as_deref() == Some("site") {
-        site_demo::browser(icons.as_deref()).context("could not build the site tabs")?
+    let mut browser = if let Some(step) = demo.as_deref().filter(|d| site_demo::STEPS.contains(d)) {
+        site_demo::browser(icons.as_deref(), step).context("could not build the site tabs")?
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
@@ -215,8 +215,9 @@ fn main() -> anyhow::Result<()> {
             chrome.perform(Command::ShowClosedTabs);
         }
         Some(
-            "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
-            | "updates" | "site-rules" | "agents" | "approval" | "approval-answered",
+            "agent" | "trail" | "site-you" | "site-news" | "site-asks" | "site-card"
+            | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
+            | "site-rules" | "agents" | "approval" | "approval-answered",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");

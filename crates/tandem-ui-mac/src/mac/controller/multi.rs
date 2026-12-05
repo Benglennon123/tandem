@@ -186,8 +186,8 @@ impl ChromeController {
     pub(crate) fn flush_requests(&self) {
         self.send_requests();
         let commands = self.with_state(|s| std::mem::take(&mut s.deferred));
-        for command in commands.unwrap_or_default() {
-            self.perform(command);
+        for (command, via) in commands.unwrap_or_default() {
+            self.perform_via(command, via);
         }
         self.feed_command();
         self.show_rename_prompt();

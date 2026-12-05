@@ -1,4 +1,6 @@
-# Draws the made-up site icons the hero's tabs use. Needs Pillow. Usage: icons.py <out dir>
+# Puts the icons the hero's tabs use in <out dir>, named <host>.png: the made-up sites'
+# drawn here, tandem's mark, and the real sites' favicons kept in favicons/. Needs Pillow.
+# Usage: icons.py <out dir>
 import sys
 from PIL import Image, ImageDraw, ImageFont
 out=sys.argv[1]; N=128
@@ -15,9 +17,15 @@ im,d=base('#E2456B'); d.ellipse((30,72,62,100),fill=W); d.ellipse((70,62,102,90)
 im,d=base('#F2A33A'); d.ellipse((70,24,100,54),fill='#FFE7A8'); d.polygon([(0,110),(40,62),(70,96),(92,74),(128,110),(128,128),(0,128)],fill='#8A4B1F'); 
 m=Image.new('L',(N,N),0); ImageDraw.Draw(m).rounded_rectangle((0,0,N-1,N-1),28,fill=255); im.putalpha(m); save(im,'photos.example.com')
 im,d=base('#2F5D4A'); d.rounded_rectangle((26,30,62,98),6,fill=W); d.rounded_rectangle((66,30,102,98),6,fill=W); save(im,'reader.example.com')
-im,d=base('#E7733A'); d.pieslice((24,30,104,110),0,180,fill=W); d.line((50,28,58,52),fill=W,width=6); d.line((70,24,74,52),fill=W,width=6); save(im,'kitchen.example.com')
-im,d=base('#22201C'); f=ImageFont.truetype('/System/Library/Fonts/Supplemental/Georgia Bold.ttf',86); d.text((N/2,N/2+4),'F',font=f,fill='#F4F1EA',anchor='mm'); save(im,'fieldnotes.blog')
-im,d=base('#5AA9E6'); d.ellipse((24,24,64,64),fill='#FFD45A'); d.ellipse((40,54,80,94),fill=W); d.ellipse((62,46,104,88),fill=W); d.rounded_rectangle((36,70,108,96),13,fill=W); save(im,'weather.example.com')
-im,d=base('#3E9B5F'); d.ellipse((40,22,88,70),fill=W); d.polygon([(44,56),(84,56),(64,104)],fill=W); d.ellipse((56,38,72,54),fill='#3E9B5F'); save(im,'maps.example.com')
-im,d=base('#2C8C8C'); d.polygon([(64,24),(108,62),(20,62)],fill=W); d.rectangle((32,60,96,104),fill=W); d.rectangle((56,78,72,104),fill='#2C8C8C'); save(im,'stays.example.com')
-im,d=base('#4A4FB8'); d.rounded_rectangle((34,22,94,94),14,fill=W); d.rectangle((42,32,86,58),fill='#4A4FB8'); d.ellipse((42,70,54,82),fill='#4A4FB8'); d.ellipse((74,70,86,82),fill='#4A4FB8'); d.line((44,96,34,112),fill=W,width=6); d.line((84,96,94,112),fill=W,width=6); save(im,'rail.example.com')
+# tandem's mark, from site/public/mark.svg: the solid circle and the ring, even-odd.
+from PIL import ImageChops
+S=4*N; k=S/1024
+def disk(cx,r):
+    m=Image.new('1',(S,S),0); ImageDraw.Draw(m).ellipse((cx*k-r*k,512*k-r*k,cx*k+r*k,512*k+r*k),fill=1); return m
+mark=ImageChops.logical_xor(disk(379.4,204),ImageChops.logical_xor(disk(644.6,204),disk(644.6,160.8)))
+im,d=base('#F4F1EA'); d.rounded_rectangle((0,0,N-1,N-1),28,outline='#E2DDD2',width=3)
+ink=Image.new('RGBA',(N,N),'#22201C'); im.paste(ink,(0,0),mark.convert('L').resize((N,N),Image.LANCZOS)); save(im,'tandem-browser.com')
+# The real sites' own favicons.
+import os, shutil
+here=os.path.dirname(os.path.abspath(__file__))
+for f in os.listdir(os.path.join(here,'favicons')): shutil.copy(os.path.join(here,'favicons',f),os.path.join(out,f))

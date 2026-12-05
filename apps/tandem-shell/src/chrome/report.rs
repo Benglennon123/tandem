@@ -100,6 +100,7 @@ pub(super) fn memory() -> Option<MemoryMb> {
 pub(super) fn sample(windows: &BrowserWindows, memory: Option<MemoryMb>) {
     if let Some(counts) = counts(windows, SampleReason::Periodic) {
         tandem_telemetry::record(Event::ResourcesSampled(Resources { memory, ..counts }));
+        super::daily::send_if_due(windows);
     }
 }
 

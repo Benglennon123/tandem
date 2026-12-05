@@ -132,6 +132,13 @@ impl Page for ChromeAgentPage {
         self.page.frame().await
     }
 
+    async fn dev_log(
+        &mut self,
+        query: tandem_core::DevLogQuery,
+    ) -> Result<tandem_core::DevLog, EngineError> {
+        self.page.dev_log(query).await
+    }
+
     async fn preview_tailor(
         &mut self,
         tailor: Option<tandem_core::ActiveTailor>,

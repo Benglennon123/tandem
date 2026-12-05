@@ -77,6 +77,8 @@ There is no public macOS API for a third-party browser to save a password into i
 
 Until step 2 is approved, the passkey path is built and unit tested but cannot run against iCloud Keychain.
 
+Where it stands: applied for on 2026-12-04, from the App ID's Capability Requests tab, as Silvercan limited. Still Submitted on 2026-12-05. Releases do not wait for it. Passkeys from a phone, by QR code over Bluetooth, work without the entitlement, checked on the signed build on 2026-12-05. Passkeys from the Mac with Touch ID ship in an update once Apple grants it.
+
 ## Consequences
 
 Easier:
