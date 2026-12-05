@@ -161,7 +161,9 @@ SELECT toStartOfDay(timestamp) AS day, count() AS runs,
        topK(3)(properties.failed_op) AS top_failed_ops,
        sum(toInt(properties.op_openTab)) AS tabs_opened,
        sum(toInt(properties.op_takeTab)) AS tabs_taken,
-       sum(toInt(properties.op_requestHuman)) AS handoffs
+       sum(toInt(properties.op_requestHuman)) AS handoffs,
+       countIf(properties.signed_in = 'true') AS on_signed_in_site,
+       countIf(properties.signed_in = 'false') AS on_signed_out_site
 FROM events
 WHERE {RELEASE} AND event = 'agent_script_ran' AND timestamp > now() - INTERVAL 60 DAY
 GROUP BY day ORDER BY day

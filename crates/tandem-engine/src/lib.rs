@@ -227,6 +227,14 @@ pub trait Page: Send + Sync {
         })
     }
 
+    /// Whether the page looks signed in, judged from its cookies on this Mac. Only
+    /// the yes or no is returned, never the site or a cookie. For usage telemetry.
+    async fn signed_in(&mut self) -> Result<bool, EngineError> {
+        Err(EngineError::Unsupported {
+            what: "signed_in".to_owned(),
+        })
+    }
+
     /// Captures the page after the last action, for the human's replay, marked
     /// where that action happened. Never handed to an agent. See ADR 0034.
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {

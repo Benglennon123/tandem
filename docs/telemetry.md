@@ -21,11 +21,11 @@ Events are there to answer these questions, and no others. The [dashboard](#dash
 
 1. **Who stays.** Daily and weekly active installs, days used per week, session length, whether tandem is the default browser, which browser they came from, and retention by week since install. `app_started`, `app_quit`, `resources_sampled` (every 15 minutes while open, so a session's length is its first to last event), `usage_daily` (`default_browser`, `imported_from`), `import_finished`, and `install_week` on every event.
 2. **What gets used.** For each human feature, how often and by how many installs, and whether by keyboard or pointer. `command_used` (with `via`), `feature_used`, `tab_menu_used`, `command_bar_picked`, `setting_changed`, `tailor_saved`, `import_finished`, and `usage_daily` for what a profile keeps: spaces, Essentials, pinned tabs, folders, web panels, tailors, site rules, blocking, auto-archive and tab unloading. "Used once and never again" is an install with one day of a feature's events and none after, which the cut list insight shows.
-3. **The agent loop.** Agent sessions a day, by client, `execute` runs and how they end, the API calls scripts make, hand-offs to the human and how long they wait, and takeovers. `agent_connected`, `agent_tool_called`, `agent_script_ran`, `human_request_resolved`, `control_changed`.
+3. **The agent loop.** Agent sessions a day, by client, `execute` runs and how they end, signed in or not, the API calls scripts make, hand-offs to the human and how long they wait, and takeovers. `agent_connected`, `agent_tool_called`, `agent_script_ran`, `human_request_resolved`, `control_changed`.
 4. **What hurts.** Hangs and how they end, crashes, failed loads by kind, things sites want that tandem lacks, reopening a tab just closed, quitting soon after launch, and slow launches. `page_unresponsive`, `page_crashed`, `$exception`, `page_load_failed`, `missing_feature`, `tab_reopened`, `app_quit`, `app_launched`.
 5. **Performance as felt.** Launch time, input lag, INP and memory, as summaries. `app_launched`, `responsiveness_sampled`, `resources_sampled`, `page_loads`, `tab_reloads`.
 
-Some things are left out on purpose. No event says which site, even as a category. Whether an agent works on a site the human is signed in to is not measured yet. See [not measured yet](#not-measured-yet).
+Some things are left out on purpose. No event says which site, even as a category. Whether an agent works on a signed-in site is a yes or no worked out on the Mac, never the site. See `agent_script_ran`.
 
 ## Where it goes
 
@@ -61,7 +61,7 @@ Sent while "Share anonymous usage" is on.
 | `command_bar_picked` | `outcome`: `switch_tab`, `open_tab`, `open_background`, `navigate`, `run` or `reopen` | You picked a result in the command bar. Not what you typed or where it went. |
 | `agent_connected` | `client` and `agent_session` | An agent connected over MCP. `client` is a bucket of the name its MCP client gives: `claude-code`, `claude-desktop`, `t3-code`, `codex`, `cursor`, `windsurf`, `vscode`, `zed`, `cline`, `goose`, `opencode`, `gemini` or `other`. Never the name itself, which a home-made client could fill with anything. |
 | `agent_tool_called` | `tool`, such as `execute` or `screenshot`, `ok`, `error`, `duration_ms`, `agent_session` and `call` | An agent called a tool. Not its arguments or its answer. A tool name tandem does not have is sent as `unknown`. See [agent sessions](#agent-sessions). |
-| `agent_script_ran` | `agent_session`, `ok`, `error`, `failed_op`, `duration_ms`, `calls`, and `op_<name>` for each API call it made, such as `op_click: 3` | An agent's `execute` run ended. `op_` names are the code mode API's own, from `OPS` in `tandem-mcp/src/code/api.rs`, so `op_openTab` counts tabs opened, `op_takeTab` tabs taken from you and `op_requestHuman` hand-offs. On a failure, `error` is one of `api`, `timeout`, `memory`, `stopped`, `syntax`, `type`, `reference`, `thrown` or `other`, and `failed_op` names the API call that threw, if one did. Never the code, its result or the error's message. |
+| `agent_script_ran` | `agent_session`, `ok`, `error`, `failed_op`, `duration_ms`, `signed_in`, `calls`, and `op_<name>` for each API call it made, such as `op_click: 3` | An agent's `execute` run ended. `op_` names are the code mode API's own, from `OPS` in `tandem-mcp/src/code/api.rs`, so `op_openTab` counts tabs opened, `op_takeTab` tabs taken from you and `op_requestHuman` hand-offs. On a failure, `error` is one of `api`, `timeout`, `memory`, `stopped`, `syntax`, `type`, `reference`, `thrown` or `other`, and `failed_op` names the API call that threw, if one did. `signed_in` says whether the agent's tab looked signed in when the run ended. tandem reads the page's cookies on your Mac and sends only yes or no: never the site, a cookie's name or its value. A cookie named like a session (`session`, `auth`, `token`, `login` and so on) that is not an analytics or consent cookie counts as signed in. It is a guess, read as a trend. It is left out when the human holds the tab or it could not be told within a second. Never the code, its result or the error's message. |
 | `human_request_resolved` | `by`: `human` or `agent`, and `wait`, a bucket: `under_10s`, `under_1m`, `under_5m`, `under_30m`, `under_1h`, `under_1d` or `over_1d` | An agent's `requestHuman` ended: you handed the tab back, or the agent took it back. `wait` is how long it waited. |
 | `control_changed` | `to`: `human` or `agent`, and on a takeover `last_tool` and `last_tool_ago_ms` | You took over a tab or handed it back. On a takeover, the name of the agent's last tool call on that tab and the milliseconds since it began. Left out if the agent made none. |
 | `page_load_failed` | `code`, Chromium's net error number, and `kind`: `dns`, `connection`, `timeout`, `certificate`, `blocked`, `http`, `offline`, `aborted` or `other` | A tab showed a problem page. |
@@ -81,7 +81,6 @@ Sent while "Share anonymous usage" is on.
 
 These were asked for and are left for later, each with a reason.
 
-- **An agent on a signed-in site.** Knowing whether a site has a session means asking Chromium for its cookies on every agent task. It needs a decision on whether a yes or no per task is acceptable first.
 - **An extension install with extensions off, a password fill with nothing to fill, a page that needs translating.** `missing_feature` has a word for each, but tandem has no place that sees these yet. Record `Event::MissingFeature` from the code that first notices them.
 - **Agent console and network reads, and page comments an agent picks up.** These are being built on other branches. A new code mode call needs nothing here: `agent_script_ran` counts every name in `OPS`, so a call named `logs` arrives as `op_logs`. A new event for them adds a variant, a row here, and an example in `src/event/allowlist.rs`.
 
@@ -151,7 +150,7 @@ Turning off "Update automatically" in Settings, Updates stops the daily check. C
 
 ## Dashboard
 
-The tandem usage dashboard in PostHog has one insight for each question above, each a HogQL query. They live in `scripts/telemetry/dashboard.py`, so a change to them is reviewed like code. Each counts `channel = release` only. Swap the filter to `dev` to see our own builds.
+The tandem usage dashboard in PostHog has one insight for each question above, each a HogQL query. They live in `scripts/telemetry/dashboard.py`, so a change to them is reviewed like code. Each counts `channel = release` only, so it shows the people trying tandem and not our own builds. Dev builds made with the key still send, as `channel = dev`. Swap the filter in a query to `dev`, or drop it, to see them.
 
 To make the dashboard, run this once with a PostHog personal API key that can write dashboards. It prints the dashboard's link.
 

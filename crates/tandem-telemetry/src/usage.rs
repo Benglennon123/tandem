@@ -56,6 +56,9 @@ pub struct Script {
     pub duration_ms: u64,
     /// The API calls it made, by name from the code mode API, with counts.
     pub ops: Vec<(&'static str, u32)>,
+    /// Whether the agent's tab looked signed in when the run ended, judged from its
+    /// cookies on the Mac. None when it could not be told. Never the site.
+    pub signed_in: Option<bool>,
 }
 
 /// The ways a script can fail.

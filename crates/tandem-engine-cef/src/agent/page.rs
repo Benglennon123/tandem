@@ -458,6 +458,10 @@ impl Page for AgentPage {
         self.clear_password_fields().await
     }
 
+    async fn signed_in(&mut self) -> Result<bool, EngineError> {
+        self.looks_signed_in().await
+    }
+
     async fn frame(&mut self) -> Result<Frame, EngineError> {
         self.replay_frame().await
     }

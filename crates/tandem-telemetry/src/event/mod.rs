@@ -420,6 +420,7 @@ fn script(s: &Script) -> Value {
         "error": s.error,
         "failed_op": s.failed_op,
         "duration_ms": s.duration_ms,
+        "signed_in": s.signed_in,
         "calls": s.ops.iter().map(|(_, n)| u64::from(*n)).sum::<u64>(),
     });
     if let Value::Object(map) = &mut v {

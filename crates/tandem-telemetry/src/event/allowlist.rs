@@ -213,6 +213,7 @@ mod tests {
                 failed_op: Some("click"),
                 duration_ms: 900,
                 ops: vec![("openTab", 1), ("click", 2)],
+                signed_in: Some(true),
             }),
             Event::HumanRequestResolved {
                 by: Actor::Human,

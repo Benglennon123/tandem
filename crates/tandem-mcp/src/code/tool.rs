@@ -102,7 +102,13 @@ impl TandemServer {
             run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
         let calls = trace.calls();
         let ok = outcome.result.is_ok();
-        self.record_script(&outcome, ops, began.elapsed());
+        let took = began.elapsed();
+        let signed_in = if tandem_telemetry::usage_allowed() {
+            self.broker().signed_in(agent).await
+        } else {
+            None
+        };
+        self.record_script(&outcome, ops, took, signed_in);
         tracing::info!(%agent, calls, ok, "code mode run");
         // A run that worked is what save_recipe keeps.
         if ok && self.broker().recipes().is_some() {
@@ -128,6 +134,7 @@ impl TandemServer {
         outcome: &Outcome,
         ops: Vec<(&'static str, u32)>,
         took: std::time::Duration,
+        signed_in: Option<bool>,
     ) {
         let (error, failed_op) = match &outcome.result {
             Ok(_) => (None, None),
@@ -144,6 +151,7 @@ impl TandemServer {
                 failed_op,
                 duration_ms: u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
                 ops,
+                signed_in,
             },
         ));
     }
