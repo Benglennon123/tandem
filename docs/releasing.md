@@ -16,7 +16,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Open the signed disk image as a download. Gatekeeper showed only its "checked for malicious software" note. Done 2026-12-04.
 - [x] Check the signed build by hand: camera, microphone, location and picture in picture. Done 2026-12-04.
 - [ ] Check Bluetooth, a USB security key and saving a password to the Passwords app on the signed build.
-- [ ] Test passkeys on a signed build once Apple grants the entitlement. See ADR 0011.
+- [ ] Once Apple grants the passkey entitlement, test passkeys on a signed build and ship them in an update. The first release does not wait for it: Apple is slow to answer, may want a released app to look at, and passkeys from a phone by QR code work without it. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
 - [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.

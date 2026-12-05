@@ -16,7 +16,7 @@ Agents never run this. They build, then ask the human to run it, or the items a 
 1. **Google sign-in.** Go to `https://accounts.google.com` and sign in. Correct: the account page loads signed in, and it is still signed in after a reload.
 2. **OAuth popup.** Go to `https://www.figma.com/login` and choose Continue with Google. Correct: a small native window opens above the tab ([ADR 0006](adr/0006-script-popups-in-native-windows.md)). Pick the account. The popup closes on its own and the tab is signed in. No blank tab is left behind.
 3. **Sign in with Apple.** Go to `https://www.dropbox.com/login` and choose Continue with Apple. Correct: Apple's sign-in opens in a popup or the tab, accepts your Apple Account and returns to Dropbox signed in. Sign out after.
-4. **Passkey.** Go to `https://webauthn.io`, enter a test name, register, then authenticate. Correct: the macOS passkey sheet appears both times, and the page reports success. In a build without the passkey entitlement, the page reports that passkeys are not available, with no hang.
+4. **Passkey.** Go to `https://webauthn.io`, enter a test name, register, then authenticate. Correct: the macOS passkey sheet appears both times, and the page reports success. In a build without the passkey entitlement, the page reports that passkeys are not available, with no hang. Signing in with a passkey from a phone, by scanning the QR code, works in either build.
 
 ## Media
 
