@@ -16,7 +16,7 @@ result. Example:
     scripts/check/agent-check.py 'js:tandem.navigate(tab, "http://127.0.0.1:8765/read/table.html");
         return tandem.snapshot(tab).text' 'screenshot:{"tab":"$tab"}'
 
-The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
+The app runs on a temp profile, socket and CEF cache, launched hidden with `open -g -j` and
 TANDEM_LAUNCH_BACKGROUND=1 as scripts/dev/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
 benchmark runner does. A CALL written `!js:` or `!tool` must fail, and the run fails if
@@ -57,7 +57,7 @@ def launch(app, dir_, early, urls=()):
     }
     if os.environ.get("TANDEM_UPLOAD_DIRS"):
         env["TANDEM_UPLOAD_DIRS"] = os.environ["TANDEM_UPLOAD_DIRS"]
-    args = ["open", "-g", "-n", "-a", app, "--stdout", log, "--stderr", log]
+    args = ["open", "-g", "-j", "-n", "-a", app, "--stdout", log, "--stderr", log]
     for k, v in env.items():
         args += ["--env", f"{k}={v}"]
     if urls:
