@@ -101,7 +101,7 @@ impl From<Line> for HistoryLine {
     fn from(line: Line) -> Self {
         let kind = match line.kind {
             LineKind::Page => HistoryKind::Page,
-            LineKind::Control | LineKind::Earlier => HistoryKind::Control,
+            LineKind::Control | LineKind::Waiting | LineKind::Earlier => HistoryKind::Control,
             LineKind::Step | LineKind::Latest => HistoryKind::Step,
         };
         Self::new(kind, line.text)

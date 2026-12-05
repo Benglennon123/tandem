@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `--demo` starts in a given state, for screenshots: `compact`, `peek`,
-//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `replay`, its replay
+//! `command`, `edit`, `space`, `closed`, the Closed panel, `closed-row`, the Closed row under the tabs, `closed-bar`, the closed list in the command bar, `agent`, `trail`, an agent tab with its steps, `rail`, its panel folded, `approval`, an agent asking in its panel before it completes a booking, `approval-rail`, the same asking on a card while the panel is folded, `approval-answered`, the same once allowed, `replay`, its replay
 //! playing, `site`, the website's hero, `quick`, a link from another app in a quick
 //! window, `shortcuts`, a Settings pane with sample data, `updates`, the Updates pane with the licenses button, `site-rules`, the agents page's rules, `panel` and
 //! `panel-float`, web panels beside or over the page, `agents`, the agents page, `glance`, a
@@ -15,7 +15,7 @@
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
-//! agent in `trail` and `rail`, as its MCP client would. `--query <text>` types
+//! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
@@ -108,6 +108,9 @@ fn main() -> anyhow::Result<()> {
         .map_or("claude", String::as_str);
     if matches!(demo.as_deref(), Some("trail" | "rail")) {
         tabs_demo::trail(&mut browser, agent)?;
+    }
+    if let Some(which @ ("approval" | "approval-rail" | "approval-answered")) = demo.as_deref() {
+        tabs_demo::approval(&mut browser, agent, which == "approval-answered")?;
     }
     if demo.as_deref() == Some("replay") {
         replay_demo::replay_tab(&mut browser)?;
@@ -213,12 +216,12 @@ fn main() -> anyhow::Result<()> {
         }
         Some(
             "agent" | "trail" | "site" | "quick" | "notice" | "notice-more" | "shortcuts"
-            | "updates" | "site-rules" | "agents",
+            | "updates" | "site-rules" | "agents" | "approval" | "approval-answered",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
         }
-        Some("rail") => chrome.toggle_agent_panel(),
+        Some("rail" | "approval-rail") => chrome.toggle_agent_panel(),
         Some("glance") => {
             if let Some(opener) = opener {
                 chrome.open_glance(

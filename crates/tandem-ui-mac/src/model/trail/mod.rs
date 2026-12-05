@@ -10,10 +10,10 @@ mod words;
 
 use std::collections::VecDeque;
 
-use tandem_core::Control;
 use tandem_core::trail::Step;
+use tandem_core::{Answer, Ask, Control};
 
-pub use view::{TrailView, rows_that_fit};
+pub use view::TrailView;
 pub use words::{MAX_QUOTE, words};
 
 /// The most entries a tab keeps. Older ones are dropped and counted.
@@ -32,6 +32,13 @@ pub enum Entry {
     Asked(String),
     /// The agent waits for the human to approve something, in a few words.
     Approval(String),
+    /// The human answered an approval ask.
+    Answered {
+        /// What was asked.
+        ask: Ask,
+        /// What the human chose.
+        answer: Answer,
+    },
     /// The human took over.
     YouTookOver,
     /// Control went back to the agent.
@@ -70,6 +77,10 @@ impl Entry {
             }
             Self::Asked(reason) => (format!("asked for you: {reason}"), LineKind::Control),
             Self::Approval(what) => (format!("asked you to approve: {what}"), LineKind::Control),
+            Self::Answered { ask, answer } => (
+                crate::model::approval::answered(ask, *answer),
+                LineKind::Control,
+            ),
             Self::YouTookOver => ("you took over".to_owned(), LineKind::Control),
             Self::BackToAgent => (format!("back to {agent}"), LineKind::Control),
             Self::Done => (format!("{agent} is done"), LineKind::Control),
@@ -91,6 +102,9 @@ pub enum LineKind {
     Latest,
     /// A change of control or the tab arriving, in the interface face, `ink-2`.
     Control,
+    /// The ask the agent waits on the human to answer, in `ink` with a still
+    /// `needs-you` marker. The ask's reason and buttons sit under it.
+    Waiting,
 }
 
 /// One line of the trail card.
@@ -128,6 +142,12 @@ impl Trail {
             self.entries.pop_front();
             self.earlier += 1;
         }
+    }
+
+    /// The newest entry.
+    #[must_use]
+    pub fn last(&self) -> Option<&Entry> {
+        self.entries.back()
     }
 
     /// The latest step the agent took on the page, not counting where it landed.
@@ -316,6 +336,72 @@ mod tests {
             text,
             ["asked for you", "asked for you: sign in", "back to codex"]
         );
+    }
+
+    #[test]
+    fn an_answer_replaces_back_to_the_agent() {
+        let ask = tandem_core::Ask {
+            kind: tandem_core::AskKind::Commit,
+            what: "click \"Complete booking\"".into(),
+            site: "opentable.co.uk".into(),
+            payment: false,
+        };
+        let waits = Control::AwaitingApproval { ask: ask.clone() };
+        let mut b = crate::model::Browser::default();
+        let tab = b.open_agent_tab("claude", "https://example.com/", "Example");
+        // Nothing to answer yet.
+        assert!(!b.answer_approval(tab, Answer::Once));
+        b.set_control(tab, waits.clone()).unwrap();
+        let agent = b.tab(tab).unwrap().agent.clone().unwrap();
+        assert_eq!(agent.open_ask(), Some(&ask));
+        let lines = agent.lines(false);
+        let last = lines.last().unwrap();
+        assert_eq!(
+            last.text,
+            "asked you to approve: click \"Complete booking\""
+        );
+        assert_eq!(last.kind, LineKind::Waiting);
+
+        // The ask goes as soon as the human answers, before the broker moves on.
+        assert!(b.answer_approval(tab, Answer::Once));
+        assert!(!b.answer_approval(tab, Answer::Deny));
+        let agent = b.tab(tab).unwrap().agent.clone().unwrap();
+        assert_eq!(agent.open_ask(), None);
+        b.set_control(tab, Control::Agent).unwrap();
+        // The next ask is open again, and taking over is still said plainly.
+        b.set_control(tab, waits).unwrap();
+        assert!(b.answer_approval(tab, Answer::Deny));
+        b.set_control(tab, Control::Agent).unwrap();
+        b.set_control(tab, Control::Human).unwrap();
+        let agent = b.tab(tab).unwrap().agent.clone().unwrap();
+        let text: Vec<String> = agent.lines(false).into_iter().map(|l| l.text).collect();
+        assert_eq!(
+            text[1..],
+            [
+                "asked you to approve: click \"Complete booking\"",
+                "you allowed: click \"Complete booking\"",
+                "asked you to approve: click \"Complete booking\"",
+                "you didn't allow it",
+                "you took over",
+            ]
+        );
+        assert!(text.iter().all(|t| t != "back to claude"));
+    }
+
+    #[test]
+    fn a_done_tab_has_no_open_ask() {
+        let mut agent = crate::model::AgentTab::new("claude", false);
+        agent.control = Control::AwaitingApproval {
+            ask: tandem_core::Ask {
+                kind: tandem_core::AskKind::Commit,
+                what: "click \"Pay\"".into(),
+                site: "shop.example".into(),
+                payment: true,
+            },
+        };
+        assert!(agent.open_ask().is_some());
+        agent.done = true;
+        assert_eq!(agent.open_ask(), None);
     }
 
     #[test]

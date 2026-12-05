@@ -86,6 +86,13 @@ pub(crate) enum Fill {
         /// What it opens is open.
         on: bool,
     },
+    /// A quieter button that still reads as a button: on `wash` at rest.
+    Wash {
+        /// The pointer is over it.
+        hovered: bool,
+        /// It is held down.
+        pressed: bool,
+    },
     /// The one strong button on a surface, filled with ink.
     Primary {
         /// The pointer is over it.
@@ -151,6 +158,9 @@ impl Fill {
             Self::Ghost { pressed: true, .. } | Self::Track => Some((Color::Rule, 1.0)),
             Self::Ghost { on: true, .. } => Some((Color::Wash, 1.0)),
             Self::Ghost { .. } => Some((Color::Wash, HOVER_WASH)),
+            Self::Wash { pressed: true, .. } => Some((Color::Rule, 1.0)),
+            Self::Wash { hovered: true, .. } => Some((Color::Rule, HOVER_WASH)),
+            Self::Wash { .. } => Some((Color::Wash, 1.0)),
             Self::Primary { pressed: true, .. } => Some((Color::Ink, PRIMARY_PRESSED)),
             Self::Primary { hovered: true, .. } => Some((Color::Ink, PRIMARY_HOVER)),
             Self::Primary { .. } => Some((Color::Ink, 1.0)),

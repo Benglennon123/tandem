@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use tandem_core::{Control, TabId};
+use tandem_core::{Ask, Control, TabId};
 
 use super::replay::Replay;
-use super::trail::Trail;
+use super::trail::{Entry, Line, LineKind, Trail};
 
 /// Loading and history state, as the page reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -67,6 +67,30 @@ impl AgentTab {
             Control::Agent | Control::AwaitingApproval { .. } => Control::Human,
             Control::AwaitingHuman { .. } | Control::Human => Control::Agent,
         })
+    }
+
+    /// The ask the human has yet to answer, if the tab waits on one. Answered, it
+    /// closes at once, though the tab waits until the broker says the action ran.
+    #[must_use]
+    pub fn open_ask(&self) -> Option<&Ask> {
+        let Control::AwaitingApproval { ask } = &self.control else {
+            return None;
+        };
+        let answered = matches!(self.trail.last(), Some(Entry::Answered { .. }));
+        (!self.done && !answered).then_some(ask)
+    }
+
+    /// The trail's lines for the panel, oldest first. `working` marks the latest
+    /// step in the accent. An open ask marks its line as waiting.
+    #[must_use]
+    pub fn lines(&self, working: bool) -> Vec<Line> {
+        let mut lines = self.trail.lines(&self.name, working);
+        let asking =
+            self.open_ask().is_some() && matches!(self.trail.last(), Some(Entry::Approval(_)));
+        if asking && let Some(last) = lines.last_mut() {
+            last.kind = LineKind::Waiting;
+        }
+        lines
     }
 }
 

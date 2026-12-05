@@ -5,7 +5,7 @@
 //! window opens, so the reporter holds it in a slot that fills once it exists.
 //!
 //! Agent tabs in the chrome use the broker's tab IDs. A tab the broker does not know
-//! is logged and skipped. The human's answers to approval cards go the same way.
+//! is logged and skipped. The human's answers to approvals go the same way.
 
 use std::sync::{Arc, OnceLock};
 
@@ -32,14 +32,8 @@ impl ControlReporter {
         }
     }
 
-    /// The name of the agent that holds `tab`, for the approval card.
-    pub(crate) fn agent_name(&self, tab: TabId) -> Option<String> {
-        let broker = self.broker.get()?;
-        let owner = broker.all_tabs().into_iter().find(|t| t.id == tab)?.owner;
-        Some(broker.agent_name(owner))
-    }
-
-    /// Passes the human's answer on an approval card to the broker. An allowed
+    /// Passes the human's answer to an approval, from the agent panel or the card,
+    /// to the broker. An allowed
     /// action runs on the broker's runtime, never on the main thread.
     pub(crate) fn answer(&self, tab: TabId, answer: Answer) {
         let (Some(broker), Some(runtime)) = (self.broker.get(), self.runtime.get()) else {

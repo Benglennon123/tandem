@@ -14,7 +14,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tandem_core::{Control, SessionId, TabId};
+use tandem_core::{Answer, Control, SessionId, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
@@ -130,6 +130,10 @@ pub trait ContentSource {
     /// the control pill, or handed it back from the pill. The app reports this to the
     /// broker.
     fn control_changed(&mut self, _tab: TabId, _control: &Control) {}
+
+    /// The human answered the approval an agent's tab waits on, in the agent panel
+    /// or on the card over the page. The app passes it to the broker. See ADR 0058.
+    fn answer_approval(&mut self, _tab: TabId, _answer: Answer) {}
 
     /// The human muted or unmuted the tab.
     fn set_muted(&mut self, _tab: TabId, _muted: bool) {}

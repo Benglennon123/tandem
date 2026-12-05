@@ -68,7 +68,7 @@ impl State {
             (Source::Pill, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
             (Source::Trail, ViewEvent::Scroll { dy, .. }) => self.scroll_trail(dy),
             // The card takes its own clicks, so they never reach the page.
-            (Source::Trail, ViewEvent::Pointer { .. }) => true,
+            (Source::Trail, ViewEvent::Pointer { kind, x, y, .. }) => self.ask_pointer(kind, x, y),
             (Source::Replay, ViewEvent::Pointer { kind, x, y, .. }) => {
                 self.replay_pointer(kind, x, y)
             }

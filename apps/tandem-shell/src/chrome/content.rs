@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use objc2::{MainThreadMarker, MainThreadOnly as _, rc::Retained};
 use objc2_app_kit::NSView;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tandem_core::{Control, SessionId, TabId};
+use tandem_core::{Answer, Control, SessionId, TabId};
 use tandem_engine_cef::download::{DownloadReport, DownloadState};
 use tandem_engine_cef::embed::{
     EmbeddedBrowser, LiveBrowser, PageEvent, PageEvents, cancel_download, post_to_ui,
@@ -92,7 +92,6 @@ impl CefContent {
         problems::detach(tab);
         protected_media::detach(tab);
         nearby_sign_in::detach(tab);
-        crate::approvals::detach(tab);
         crate::tailor_review::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
@@ -277,7 +276,6 @@ impl PageStart {
             problems::set_browser(id, live.clone());
             protected_media::set_browser(id, live.clone());
             nearby_sign_in::set_browser(id, live.clone());
-            crate::approvals::set_browser(id, live.clone());
             crate::tailor_review::set_browser(id, live.clone());
             passkeys::track(live.id(), id);
         });
@@ -525,6 +523,10 @@ impl ContentSource for CefContent {
 
     fn control_changed(&mut self, tab: TabId, control: &Control) {
         self.reporter.report(tab, control);
+    }
+
+    fn answer_approval(&mut self, tab: TabId, answer: Answer) {
+        self.reporter.answer(tab, answer);
     }
 
     fn cancel_download(&mut self, id: DownloadId) {

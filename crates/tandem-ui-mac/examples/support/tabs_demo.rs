@@ -42,6 +42,59 @@ pub(super) fn trail(b: &mut Browser, agent: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+// An agent books a table and asks before it completes the booking. With
+// `answered`, the human allowed it and the agent clicked.
+pub(super) fn approval(b: &mut Browser, agent: &str, answered: bool) -> anyhow::Result<()> {
+    use tandem_core::trail::{Step, Target};
+    use tandem_core::{Answer, Ask, AskKind, Control};
+
+    let tab = b.open_agent_tab(
+        agent,
+        "https://www.opentable.co.uk/booking/details",
+        "OpenTable - Complete your booking",
+    );
+    let booking = "www.opentable.co.uk/booking";
+    for step in [
+        Step::Went {
+            to: "www.opentable.co.uk/s".into(),
+        },
+        Step::Typed {
+            into: Some(Target::new("textbox", "Location, Restaurant or Cuisine")),
+            text: Some("italian soho".into()),
+            submitted: true,
+        },
+        Step::Clicked {
+            target: Some(Target::new("link", "19:30")),
+        },
+        Step::Landed {
+            title: "OpenTable - Complete your booking".into(),
+            place: format!("{booking}/details"),
+        },
+        Step::Read,
+    ] {
+        b.push_step(tab, step)?;
+    }
+    let ask = Ask {
+        kind: AskKind::Commit,
+        what: "click \"Complete booking\"".into(),
+        site: "opentable.co.uk".into(),
+        payment: false,
+    };
+    b.set_control(tab, Control::AwaitingApproval { ask })?;
+    if answered {
+        b.answer_approval(tab, Answer::Once);
+        b.set_control(tab, Control::Agent)?;
+        b.push_step(
+            tab,
+            Step::Clicked {
+                target: Some(Target::new("button", "Complete booking")),
+            },
+        )?;
+    }
+    b.activate(tab)?;
+    Ok(())
+}
+
 // Closes a few tabs: two of yours, one an agent closed, two archived and one
 // in another space, so the recently closed list shows every kind.
 pub(super) fn closed(b: &mut Browser, agent: &str) -> anyhow::Result<()> {

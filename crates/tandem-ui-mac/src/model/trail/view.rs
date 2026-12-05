@@ -75,50 +75,66 @@ impl TrailView {
         self.back != before
     }
 
-    /// The lines in view, of `total`, with `fits` rows of room.
+    /// The lines in view, of `total`, in `room` points, when line `i` is
+    /// `height(i)` points tall: the newest, less those scrolled back, then older
+    /// ones while they fit, at most [`trail::MAX_ROWS`]. A line taller than the
+    /// room still shows, alone.
     #[must_use]
-    pub fn range(&self, total: usize, fits: usize) -> Range<usize> {
-        let shown = total.min(fits);
-        let back = self.back.min(total - shown);
-        let end = total - back;
-        end - shown..end
+    pub fn range(
+        &self,
+        total: usize,
+        room: f64,
+        mut height: impl FnMut(usize) -> f64,
+    ) -> Range<usize> {
+        let end = total - self.back.min(total);
+        let mut start = end;
+        let mut used = 0.0;
+        while start > 0 && end - start < trail::MAX_ROWS {
+            let h = height(start - 1);
+            if start < end && used + h > room {
+                break;
+            }
+            used += h;
+            start -= 1;
+        }
+        start..end
     }
-}
-
-/// How many rows fit in `height` points, at most [`trail::MAX_ROWS`].
-#[must_use]
-pub fn rows_that_fit(height: f64) -> usize {
-    let room = (height / trail::ROW).floor();
-    if room <= 0.0 {
-        return 0;
-    }
-    // Bounded by the check above and the cap below.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let rows = room as usize;
-    rows.min(trail::MAX_ROWS)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Every line one row tall.
+    fn rows(_: usize) -> f64 {
+        trail::ROW
+    }
+
+    /// Room for `n` rows.
+    fn room(n: usize) -> f64 {
+        // Small test numbers, so the cast is exact.
+        #[allow(clippy::cast_precision_loss)]
+        let n = n as f64;
+        n * trail::ROW
+    }
+
     #[test]
     fn the_newest_lines_show_first_and_scroll_goes_back() {
         let mut view = TrailView::default();
         assert!(view.is_open());
-        assert_eq!(view.range(30, 14), 16..30);
-        assert_eq!(view.range(5, 14), 0..5);
+        assert_eq!(view.range(30, room(14), rows), 16..30);
+        assert_eq!(view.range(5, room(14), rows), 0..5);
 
         // Half a row does nothing yet. The rest of it moves one row.
         assert!(!view.scroll(trail::ROW / 2.0, 30, 14));
         assert!(view.scroll(trail::ROW / 2.0, 30, 14));
-        assert_eq!(view.range(30, 14), 15..29);
+        assert_eq!(view.range(30, room(14), rows), 15..29);
 
         // Far past the top stops at the first line.
         view.scroll(trail::ROW * 100.0, 30, 14);
-        assert_eq!(view.range(30, 14), 0..14);
+        assert_eq!(view.range(30, room(14), rows), 0..14);
         view.scroll(-trail::ROW * 100.0, 30, 14);
-        assert_eq!(view.range(30, 14), 16..30);
+        assert_eq!(view.range(30, room(14), rows), 16..30);
     }
 
     #[test]
@@ -128,19 +144,30 @@ mod tests {
         view.show_tab(a);
         view.scroll(trail::ROW * 3.0, 30, 14);
         view.show_tab(a);
-        assert_eq!(view.range(30, 14), 13..27);
+        assert_eq!(view.range(30, room(14), rows), 13..27);
         view.show_tab(b);
-        assert_eq!(view.range(30, 14), 16..30);
+        assert_eq!(view.range(30, room(14), rows), 16..30);
         view.scroll(trail::ROW * 3.0, 30, 14);
         view.toggle();
         assert!(!view.is_open());
-        assert_eq!(view.range(30, 14), 16..30);
+        assert_eq!(view.range(30, room(14), rows), 16..30);
     }
 
     #[test]
-    fn rows_fit_the_room_and_the_cap() {
-        assert_eq!(rows_that_fit(0.0), 0);
-        assert_eq!(rows_that_fit(3.0 * trail::ROW), 3);
-        assert_eq!(rows_that_fit(10_000.0), trail::MAX_ROWS);
+    fn wrapped_lines_take_more_room() {
+        let view = TrailView::default();
+        // The newest line wraps onto three rows, so two fewer older ones show.
+        let tall = |i: usize| if i == 29 { room(3) } else { trail::ROW };
+        assert_eq!(view.range(30, room(14), tall), 18..30);
+        // A line taller than the room still shows, alone.
+        assert_eq!(view.range(30, room(2), tall), 29..30);
+        assert_eq!(view.range(0, room(2), tall), 0..0);
+        assert_eq!(view.range(30, 0.0, rows), 29..30);
+    }
+
+    #[test]
+    fn rows_fit_the_cap() {
+        let view = TrailView::default();
+        assert_eq!(view.range(100, 10_000.0, rows).len(), trail::MAX_ROWS);
     }
 }

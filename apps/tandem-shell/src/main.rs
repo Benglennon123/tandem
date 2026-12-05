@@ -26,7 +26,6 @@ mod agent_tabs;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod agents;
 #[cfg(all(feature = "cef", target_os = "macos"))]
-mod approvals;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod blocking;
 #[cfg(all(feature = "cef", target_os = "macos"))]
@@ -162,7 +161,6 @@ fn run() -> anyhow::Result<()> {
             );
         });
         let reporter = control::ControlReporter::default();
-        approvals::install(reporter.clone());
         let attach = reporter.clone();
         launch::step("startup agents", || {
             agents::start(mcp_socket, move |broker| attach.attach(broker));

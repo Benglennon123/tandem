@@ -19,6 +19,8 @@ pub enum Part {
     Close,
     /// Plays or pauses the replay.
     Play,
+    /// One of the approval ask's buttons in the panel's steps.
+    Ask(crate::model::approval::Choice),
 }
 
 /// Where a control sits across its row, from the row's left edge.

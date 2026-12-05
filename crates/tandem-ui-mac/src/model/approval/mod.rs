@@ -1,13 +1,18 @@
-//! What the approval card says, and what each button answers. See ADR 0037.
+//! What an approval ask says, what each button answers, and how the answer reads
+//! in the steps afterwards. See ADR 0037 and ADR 0058.
 //!
 //! When an agent tries something that cannot be undone, or page JavaScript on a new
-//! site, its tab waits in `AwaitingApproval`. A card over the page asks the human.
-//! The default button allows it only this once, and a payment gets no other way to
-//! allow it.
+//! site, its tab waits in `AwaitingApproval`. The agent panel asks the human in its
+//! steps, or a card over the page does while the panel is folded. The default button
+//! allows it only this once, and a payment gets no other way to allow it.
+
+mod flow;
+
+pub use flow::{Placed, flow};
 
 use tandem_core::{Answer, Ask, AskKind};
 
-/// The approval card's words.
+/// What an ask says, in the agent panel or on the card over the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApprovalCopy {
     /// The question, such as `Click "Send"?`.
@@ -51,13 +56,55 @@ pub fn copy(ask: &Ask) -> ApprovalCopy {
 }
 
 /// The answer each button gives: the default, the quieter one, then decline.
-#[must_use]
-pub fn answer(ask: &Ask, accept: bool, also: bool) -> Answer {
+fn answer(ask: &Ask, accept: bool, also: bool) -> Answer {
     match (accept, also, ask.kind) {
         (true, _, _) => Answer::Once,
         (false, true, AskKind::Commit) => Answer::Site,
         (false, true, AskKind::Script) => Answer::Always,
         (false, false, _) => Answer::Deny,
+    }
+}
+
+/// The buttons in the order the panel shows them, with the choice each makes:
+/// the default first, then the quieter allow, then decline.
+#[must_use]
+pub fn panel_buttons(copy: &ApprovalCopy) -> Vec<(&'static str, Choice)> {
+    let mut out = vec![(copy.accept, Choice::Accept)];
+    if let Some(also) = copy.also {
+        out.push((also, Choice::Also));
+    }
+    out.push((copy.decline, Choice::Decline));
+    out
+}
+
+/// Which button the human pressed, wherever the ask showed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Choice {
+    /// The default, which allows it once.
+    Accept,
+    /// The quieter, wider allow.
+    Also,
+    /// Don't allow.
+    Decline,
+}
+
+impl Choice {
+    /// The answer this choice gives `ask`.
+    #[must_use]
+    pub fn answer(self, ask: &Ask) -> Answer {
+        answer(ask, self == Self::Accept, self == Self::Also)
+    }
+}
+
+/// The step that says what the human chose, in their words, such as
+/// `you allowed: click "Send"`.
+#[must_use]
+pub fn answered(ask: &Ask, answer: Answer) -> String {
+    match answer {
+        Answer::Once => format!("you allowed: {}", ask.what),
+        Answer::Site => "you allowed it on this site".to_owned(),
+        Answer::Always => format!("you always allow scripts on {}", ask.site),
+        Answer::Deny => "you didn't allow it".to_owned(),
     }
 }
 
@@ -113,6 +160,47 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_panel_offers_the_default_first_and_a_payment_no_site_allow() {
+        let words = |ask: &Ask| -> Vec<&str> {
+            panel_buttons(&copy(ask))
+                .into_iter()
+                .map(|(w, _)| w)
+                .collect()
+        };
+        assert_eq!(
+            words(&ask(AskKind::Commit, false)),
+            ["Allow", "Allow on this site", "Don't allow"]
+        );
+        assert_eq!(words(&ask(AskKind::Commit, true)), ["Allow", "Don't allow"]);
+        for kind in [AskKind::Commit, AskKind::Script] {
+            for payment in [false, true] {
+                let ask = ask(kind, payment);
+                for (_, choice) in panel_buttons(&copy(&ask)) {
+                    assert!(ask.answers().contains(&choice.answer(&ask)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_reads_in_the_humans_words() {
+        let commit = ask(AskKind::Commit, false);
+        assert_eq!(
+            answered(&commit, Answer::Once),
+            "you allowed: click \"Send\""
+        );
+        assert_eq!(
+            answered(&commit, Answer::Site),
+            "you allowed it on this site"
+        );
+        assert_eq!(answered(&commit, Answer::Deny), "you didn't allow it");
+        assert_eq!(
+            answered(&ask(AskKind::Script, false), Answer::Always),
+            "you always allow scripts on mail.example"
+        );
     }
 
     #[test]
