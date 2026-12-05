@@ -126,6 +126,7 @@ pub fn run_browser(
         log_severity: LogSeverity::WARNING,
         root_cache_path: CefString::from(root_cache_path.to_string_lossy().as_ref()),
         accept_language_list: CefString::from(accept_languages().as_str()),
+        locale: CefString::from(locale().as_str()),
         ..Default::default()
     };
     // On macOS `on_context_initialized` runs inside `initialize`, before the message
@@ -177,6 +178,21 @@ pub fn run_browser(
 fn accept_languages() -> String {
     #[cfg(target_os = "macos")]
     return crate::languages::system_accept_list();
+    #[cfg(not(target_os = "macos"))]
+    String::new()
+}
+
+/// The locale pages format dates and numbers in, from macOS. Empty leaves `en-US`.
+fn locale() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let resources = framework_path(false)
+            .ok()
+            .and_then(|binary| binary.parent().map(|dir| dir.join("Resources")));
+        let locale = resources.and_then(|dir| crate::languages::system_locale(&dir));
+        tracing::info!(locale = locale.as_deref().unwrap_or("en-US"), "page locale");
+        locale.unwrap_or_default()
+    }
     #[cfg(not(target_os = "macos"))]
     String::new()
 }

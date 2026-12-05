@@ -172,10 +172,18 @@ clone apps/tandem-shell/bundle/Fonts/*.ttf apps/tandem-shell/bundle/Fonts/OFL-ge
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 clone -R "$framework" "$app/Contents/Frameworks/"
-# tandem is in English only, so the other 200 or so locale folders are 50 MB of nothing.
-# The engine takes the languages pages see from macOS instead (languages.rs).
-find "$app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources" \
-  -maxdepth 1 -type d -name '*.lproj' ! -name 'en.lproj' -exec rm -rf {} +
+# tandem is in English only, so the other 200 or so locale files are 50 MB of nothing.
+# Each language's folder stays, holding a link to the English strings, so Chromium can
+# take the macOS language as its locale and pages format dates and numbers in it. The
+# gendered variants go. The engine picks the locale and languages (languages.rs).
+resources="$app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources"
+rm -rf "$resources"/*_FEMININE.lproj "$resources"/*_MASCULINE.lproj "$resources"/*_NEUTER.lproj
+for dir in "$resources"/*.lproj; do
+  [[ "$dir" == "$resources/en.lproj" ]] && continue
+  rm -rf "$dir"
+  mkdir "$dir"
+  ln -s ../en.lproj/locale.pak "$dir/locale.pak"
+done
 if [[ -n "$sparkle_dir" ]]; then
   # ditto keeps the framework's symlinks, which its signature covers.
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
