@@ -516,6 +516,14 @@ pub const ALL: &[Flag] = &[
         Some(21),
     ),
     flag(
+        "TANDEM_TELEMETRY_CHANNEL",
+        Kind::Build,
+        "`release` marks every event from a build made for people to use. `just release` sets it.",
+        Unset::Means("Events say `dev`"),
+        "crates/tandem-telemetry/src/consent.rs",
+        Some(21),
+    ),
+    flag(
         "TANDEM_TELEMETRY_HOST",
         Kind::Build,
         "The PostHog host.",

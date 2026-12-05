@@ -34,6 +34,8 @@ pub(crate) struct Context {
     pub(crate) version: String,
     /// The macOS version, such as `15.2`.
     pub(crate) os_version: String,
+    /// Whole weeks since this install began, for retention by install week.
+    pub(crate) install_week: u64,
 }
 
 impl Context {
@@ -46,6 +48,8 @@ impl Context {
             ("$os_version", Value::from(self.os_version.clone())),
             ("$session_id", Value::from(self.session.clone())),
             ("arch", Value::from(std::env::consts::ARCH)),
+            ("channel", Value::from(crate::consent::channel())),
+            ("install_week", Value::from(self.install_week)),
             ("$process_person_profile", Value::from(false)),
             ("$geoip_disable", Value::from(true)),
         ];
@@ -107,6 +111,7 @@ mod tests {
             session: "s".into(),
             version: "0.0.0".into(),
             os_version: "15.2".into(),
+            install_week: 3,
         }
     }
 
@@ -126,6 +131,9 @@ mod tests {
         assert_eq!(r.properties["$process_person_profile"], false);
         assert_eq!(r.properties["$geoip_disable"], true);
         assert_eq!(r.properties["$session_id"], "s");
+        assert_eq!(r.properties["install_week"], 3);
+        // Tests are debug builds, which never send, so they read as dev.
+        assert_eq!(r.properties["channel"], "dev");
     }
 
     #[test]

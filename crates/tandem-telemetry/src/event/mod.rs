@@ -5,9 +5,18 @@
 //! path or anything a page showed. `docs/telemetry.md` lists the same events for
 //! people reading the source. Keep the two in step.
 
+#[cfg(test)]
+mod allowlist;
+mod names;
+
 use serde_json::{Map, Value, json};
 
+pub use names::{
+    CLIENTS, Feature, Missing, NET_KINDS, Via, WAIT_BUCKETS, client_kind, net_kind, wait_bucket,
+};
+
 use crate::perf::{LastTool, Launch, LoadSummary, Reloads, Resources, Responsiveness};
+use crate::usage::{Daily, Script};
 
 /// Who did something: the human or one of their agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,7 +28,9 @@ pub enum Actor {
 }
 
 impl Actor {
-    fn as_str(self) -> &'static str {
+    /// The word sent.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Human => "human",
             Self::Agent => "agent",
@@ -51,17 +62,33 @@ pub enum Event {
     CommandUsed {
         /// The command's name.
         command: &'static str,
+        /// How the human asked for it.
+        via: Via,
     },
+    /// The human used a feature that is not a chrome command, such as Glance.
+    FeatureUsed {
+        /// Which feature.
+        feature: Feature,
+        /// How the human asked for it.
+        via: Via,
+    },
+    /// The human picked an item in a tab, folder, space or panel menu.
+    TabMenuUsed {
+        /// The item's name, such as `add_essential`, from `TabAction::name`.
+        action: &'static str,
+    },
+    /// What the profile holds and how it is set, at most once a day.
+    UsageDaily(Daily),
     /// The human picked a result in the command bar. `outcome` is `switch_tab`,
     /// `open_tab`, `navigate`, `run` or `reopen`.
     CommandBarPicked {
         /// What the pick did.
         outcome: &'static str,
     },
-    /// An agent connected over MCP. `client` is the name its MCP client gives,
-    /// such as `claude-code`, cut to a short word.
+    /// An agent connected over MCP. `client` is the name its MCP client gives.
+    /// Only its bucket from [`CLIENTS`] is sent, never the name.
     AgentConnected {
-        /// The MCP client's own name.
+        /// The MCP client's own name. Sent as its bucket.
         client: String,
         /// A random ID for this connection, new each time an agent connects.
         session: String,
@@ -80,6 +107,25 @@ pub enum Event {
         session: String,
         /// This call's place in the connection: 1 for the first call.
         call: u64,
+    },
+    /// An agent's `execute` run ended: the API calls it made and how it ended.
+    AgentScriptRan(Script),
+    /// An agent's request for the human ended.
+    HumanRequestResolved {
+        /// Who ended it: the human handing back, or the agent taking back.
+        by: Actor,
+        /// How long the request waited, in milliseconds. Sent as a bucket.
+        wait_ms: u64,
+    },
+    /// A site wanted something tandem cannot do yet.
+    MissingFeature {
+        /// What it wanted.
+        feature: Missing,
+    },
+    /// The human reopened a closed tab.
+    TabReopened {
+        /// How long after it closed, in milliseconds. Sent as a bucket.
+        since_close_ms: u64,
     },
     /// Control of a tab moved between the human and an agent.
     ControlChanged {
@@ -111,8 +157,13 @@ pub enum Event {
         /// CEF's termination status number.
         status: i32,
     },
-    /// A visible tab's page stopped responding.
-    PageUnresponsive,
+    /// A visible tab's page stopped responding, sent once the hang ends.
+    PageUnresponsive {
+        /// How it ended, from [`HANG_ENDS`].
+        ended: &'static str,
+        /// How long the page was hung, in milliseconds. Sent as a bucket.
+        wait_ms: u64,
+    },
     /// The human changed a setting. `section` is the settings section, such as
     /// `appearance`. The new value is not sent.
     SettingChanged {
@@ -149,6 +200,42 @@ pub enum Event {
     },
 }
 
+/// How a page hang can end: the page answered again, the human reloaded it,
+/// chose to wait, or closed the tab.
+pub const HANG_ENDS: [&str; 4] = ["recovered", "reloaded", "waited", "closed"];
+
+/// Every event name, in the order of [`Event`]. A test checks each one has an
+/// example in the allowlist tests and a row in `docs/telemetry.md`.
+pub const NAMES: [&str; 27] = [
+    "app_started",
+    "app_launched",
+    "app_quit",
+    "command_used",
+    "feature_used",
+    "tab_menu_used",
+    "usage_daily",
+    "command_bar_picked",
+    "agent_connected",
+    "agent_tool_called",
+    "agent_script_ran",
+    "human_request_resolved",
+    "missing_feature",
+    "tab_reopened",
+    "control_changed",
+    "page_loads",
+    "resources_sampled",
+    "responsiveness_sampled",
+    "tab_reloads",
+    "page_load_failed",
+    "page_crashed",
+    "page_unresponsive",
+    "setting_changed",
+    "tailor_saved",
+    "import_finished",
+    "store_recovered",
+    "error_logged",
+];
+
 impl Event {
     /// The event name PostHog files it under.
     #[must_use]
@@ -159,6 +246,13 @@ impl Event {
             Self::AppQuit { .. } => "app_quit",
             Self::CommandUsed { .. } => "command_used",
             Self::CommandBarPicked { .. } => "command_bar_picked",
+            Self::FeatureUsed { .. } => "feature_used",
+            Self::TabMenuUsed { .. } => "tab_menu_used",
+            Self::UsageDaily(_) => "usage_daily",
+            Self::AgentScriptRan(_) => "agent_script_ran",
+            Self::HumanRequestResolved { .. } => "human_request_resolved",
+            Self::MissingFeature { .. } => "missing_feature",
+            Self::TabReopened { .. } => "tab_reopened",
             Self::AgentConnected { .. } => "agent_connected",
             Self::AgentToolCalled { .. } => "agent_tool_called",
             Self::ControlChanged { .. } => "control_changed",
@@ -168,7 +262,7 @@ impl Event {
             Self::TabReloads(_) => "tab_reloads",
             Self::PageLoadFailed { .. } => "page_load_failed",
             Self::PageCrashed { .. } => "page_crashed",
-            Self::PageUnresponsive => "page_unresponsive",
+            Self::PageUnresponsive { .. } => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
             Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
@@ -197,10 +291,25 @@ impl Event {
             }
             Self::AppLaunched(l) => launch(l),
             Self::AppQuit { minutes } => json!({ "minutes": minutes }),
-            Self::CommandUsed { command } => json!({ "command": command }),
+            Self::CommandUsed { command, via } => {
+                json!({ "command": command, "via": via.as_str() })
+            }
+            Self::FeatureUsed { feature, via } => {
+                json!({ "feature": feature.as_str(), "via": via.as_str() })
+            }
+            Self::TabMenuUsed { action } => json!({ "action": action }),
+            Self::UsageDaily(d) => daily(d),
+            Self::AgentScriptRan(s) => script(s),
+            Self::HumanRequestResolved { by, wait_ms } => {
+                json!({ "by": by.as_str(), "wait": wait_bucket(*wait_ms) })
+            }
+            Self::MissingFeature { feature } => json!({ "feature": feature.as_str() }),
+            Self::TabReopened { since_close_ms } => {
+                json!({ "since_close": wait_bucket(*since_close_ms) })
+            }
             Self::CommandBarPicked { outcome } => json!({ "outcome": outcome }),
             Self::AgentConnected { client, session } => json!({
-                "client": short_word(client),
+                "client": client_kind(client),
                 "agent_session": short_word(session),
             }),
             Self::AgentToolCalled {
@@ -255,18 +364,70 @@ impl Event {
                 "critical_minutes": r.critical_minutes,
                 "swapped_out_mb": r.swapped_out_mb,
             }),
-            Self::PageLoadFailed { code } => json!({ "code": code }),
+            Self::PageLoadFailed { code } => json!({ "code": code, "kind": net_kind(*code) }),
             Self::PageCrashed { status } => json!({ "status": status }),
-            Self::PageUnresponsive => json!({}),
+            Self::PageUnresponsive { ended, wait_ms } => {
+                json!({ "ended": ended, "wait": wait_bucket(*wait_ms) })
+            }
             Self::SettingChanged { section } => json!({ "section": section }),
             Self::TailorSaved { made_by, has_js } => {
                 json!({ "made_by": made_by, "has_js": has_js })
             }
             Self::ImportFinished { browser } => json!({ "browser": browser }),
-            Self::ErrorLogged { target, at } => json!({ "target": target, "at": at }),
+            Self::ErrorLogged { target, at } => {
+                json!({ "target": target, "at": at, "crate": crate_of(target) })
+            }
         };
         object(value)
     }
+}
+
+/// The crate a `tracing` target names, such as `tandem_shell` for
+/// `tandem_shell::agents`.
+fn crate_of(target: &str) -> &str {
+    target.split("::").next().unwrap_or(target)
+}
+
+fn daily(d: &Daily) -> Value {
+    let imported: Vec<&str> = d
+        .imported_from
+        .iter()
+        .copied()
+        .filter(|b| crate::usage::BROWSERS.contains(b))
+        .collect();
+    json!({
+        "windows": d.windows,
+        "tabs": d.tabs,
+        "spaces": d.spaces,
+        "essentials": d.essentials,
+        "pinned": d.pinned,
+        "folders": d.folders,
+        "web_panels": d.web_panels,
+        "tailors": d.tailors,
+        "site_rules": d.site_rules,
+        "default_browser": d.default_browser,
+        "blocking": d.blocking,
+        "archive_after_hours": d.archive_after_hours,
+        "unload_idle": d.unload_idle,
+        "imported_from": imported,
+    })
+}
+
+fn script(s: &Script) -> Value {
+    let mut v = json!({
+        "agent_session": short_word(&s.session),
+        "ok": s.ok,
+        "error": s.error,
+        "failed_op": s.failed_op,
+        "duration_ms": s.duration_ms,
+        "calls": s.ops.iter().map(|(_, n)| u64::from(*n)).sum::<u64>(),
+    });
+    if let Value::Object(map) = &mut v {
+        for (op, n) in &s.ops {
+            map.insert(format!("op_{op}"), json!(n));
+        }
+    }
+    v
 }
 
 /// The map inside a JSON object, with null values left out.
@@ -379,7 +540,7 @@ mod tests {
             client: "Claude Code / me@example.com".into(),
             session: "s".into(),
         };
-        assert_eq!(e.properties()["client"], "claude-code---me-example.com");
+        assert_eq!(e.properties()["client"], "claude-code");
         let e = Event::AgentToolCalled {
             tool: "x".repeat(100),
             ok: true,
@@ -575,7 +736,13 @@ mod tests {
             at: "b".into(),
         };
         assert!(error.is_diagnostic());
-        assert!(!Event::PageUnresponsive.is_diagnostic());
+        assert!(
+            !Event::PageUnresponsive {
+                ended: "recovered",
+                wait_ms: 1
+            }
+            .is_diagnostic()
+        );
         assert!(!tool_call(false, Some("engine_script")).is_diagnostic());
     }
 

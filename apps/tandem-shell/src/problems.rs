@@ -34,6 +34,8 @@ struct TabState {
     /// The human chose to reload a hung page and its renderer is being ended. The
     /// next crash report is that, so the page loads again instead of explaining it.
     ending_hung: Option<String>,
+    /// When the page last stopped responding, until the hang ends.
+    hung_since: Option<std::time::Instant>,
 }
 
 thread_local! {
@@ -57,6 +59,7 @@ pub(crate) fn attach(tab: TabId, view: &NSView, restart: Restart) {
                 problem: None,
                 restart,
                 ending_hung: None,
+                hung_since: None,
             },
         );
     });
@@ -69,6 +72,7 @@ pub(crate) fn set_browser(tab: TabId, browser: LiveBrowser) {
 
 /// Forgets a closed or unloaded tab, and removes its problem view.
 pub(crate) fn detach(tab: TabId) {
+    hang_ended(tab, "closed");
     let gone = TABS.with(|t| t.borrow_mut().remove(&tab));
     drop(gone);
 }
@@ -130,9 +134,23 @@ pub(crate) fn unresponsive(tab: TabId) {
         return;
     };
     if !busy {
-        tandem_telemetry::record(tandem_telemetry::Event::PageUnresponsive);
+        with_tab(tab, |t| {
+            t.hung_since.get_or_insert_with(std::time::Instant::now);
+        });
         show(tab, PageProblem::unresponsive(&url));
     }
+}
+
+/// Records how a hang ended and how long it lasted, if the tab was hung.
+/// `ended` is one of `tandem_telemetry::HANG_ENDS`.
+fn hang_ended(tab: TabId, ended: &'static str) {
+    let Some(since) = with_tab(tab, |t| t.hung_since.take()).flatten() else {
+        return;
+    };
+    tandem_telemetry::record(tandem_telemetry::Event::PageUnresponsive {
+        ended,
+        wait_ms: u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX),
+    });
 }
 
 /// The tab's hung page answers again. Uncovers it if it still shows the hang.
@@ -145,6 +163,7 @@ pub(crate) fn responsive(tab: TabId) {
         if hung { t.problem.take() } else { None }
     })
     .flatten();
+    hang_ended(tab, "recovered");
     if cleared.is_some() {
         tracing::info!(%tab, "hung page answers again");
     }
@@ -192,8 +211,12 @@ fn act(tab: TabId, action: ProblemAction) {
         ProblemAction::TryAgain => browser.load(&url),
         ProblemAction::GoBack => browser.back(),
         ProblemAction::VisitAnyway => browser.trust_certificate_and_load(&url),
-        ProblemAction::Reload => reload_hung(tab, &browser, url),
+        ProblemAction::Reload => {
+            hang_ended(tab, "reloaded");
+            reload_hung(tab, &browser, url);
+        }
         ProblemAction::Wait => {
+            hang_ended(tab, "waited");
             browser.wait_unresponsive();
             let dismissed = with_tab(tab, |t| t.problem.take()).flatten();
             drop(dismissed);

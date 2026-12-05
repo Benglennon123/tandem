@@ -91,6 +91,49 @@ const SPACE_TAG: isize = 100;
 const PROFILE_TAG: isize = 1_000_000;
 
 impl TabAction {
+    /// The action's name for usage telemetry, such as `add_essential`. Never the
+    /// space or profile it names, only the kind.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Duplicate => "duplicate",
+            Self::MoveToSpace(_) => "move_to_space",
+            Self::Pin => "pin",
+            Self::Unpin => "unpin",
+            Self::BackToPinned => "back_to_pinned",
+            Self::ReplacePinned => "replace_pinned",
+            Self::CloseBelow => "close_below",
+            Self::CloseOthers => "close_others",
+            Self::Close => "close",
+            Self::Remove => "remove",
+            Self::AddEssential => "add_essential",
+            Self::RemoveEssential => "remove_essential",
+            Self::NewFolder => "new_folder",
+            Self::LeaveFolder => "leave_folder",
+            Self::Split => "split",
+            Self::SiteBlocking(true) => "site_blocking_on",
+            Self::SiteBlocking(false) => "site_blocking_off",
+            Self::SwapSplit => "swap_split",
+            Self::Unsplit => "unsplit",
+            Self::RenameFolder => "rename_folder",
+            Self::DeleteFolderKeepTabs => "delete_folder_keep_tabs",
+            Self::DeleteFolderCloseTabs => "delete_folder_close_tabs",
+            Self::PinFolder => "pin_folder",
+            Self::UnpinFolder => "unpin_folder",
+            Self::RenameSpace => "rename_space",
+            Self::NewSpace => "new_space",
+            Self::UseProfile(_) => "use_profile",
+            Self::AddPanel => "add_panel",
+            Self::PanelReload => "panel_reload",
+            Self::PanelMobile => "panel_mobile",
+            Self::PanelMute => "panel_mute",
+            Self::PanelMode => "panel_mode",
+            Self::PanelOpenTab => "panel_open_tab",
+            Self::PanelUnload => "panel_unload",
+            Self::PanelRemove => "panel_remove",
+        }
+    }
+
     /// Encodes the action as a menu item tag. Never zero, AppKit's default tag.
     #[must_use]
     pub fn tag(self) -> isize {
@@ -421,7 +464,22 @@ mod tests {
         for action in all {
             assert_ne!(action.tag(), 0);
             assert_eq!(TabAction::from_tag(action.tag()), Some(action));
+            // Usage telemetry sends the name: a short snake_case word, never the
+            // space or profile the action names.
+            let name = action.name();
+            assert!(
+                name.len() <= 40 && name.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+                "{name}"
+            );
         }
+        assert_eq!(
+            TabAction::MoveToSpace(0).name(),
+            TabAction::MoveToSpace(7).name()
+        );
+        assert_eq!(
+            TabAction::UseProfile(1).name(),
+            TabAction::UseProfile(2).name()
+        );
         assert_eq!(TabAction::from_tag(0), None);
         assert_eq!(TabAction::from_tag(-3), None);
     }

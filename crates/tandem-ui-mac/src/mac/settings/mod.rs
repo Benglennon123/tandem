@@ -28,6 +28,7 @@ mod tailors;
 mod updates;
 mod welcome;
 
+pub use self::default_browser::is_default_browser;
 pub use self::permissions::open_system_settings;
 pub use self::tailors::set_tailor_store;
 

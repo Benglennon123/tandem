@@ -87,6 +87,10 @@ impl State {
         self.quick.closing.clear();
         let frame = quick_frame(self.mtm, self.quick.links.len());
         let tab = self.quick.links.open(url, space_id, profile);
+        crate::mac::usage::feature_via(
+            tandem_telemetry::Feature::QuickWindowOpened,
+            tandem_telemetry::Via::Other,
+        );
         let link = self.quick.links.get(tab)?.clone();
 
         let quick = window::QuickWindow::new(self.mtm, &controller, tab, frame, &label);

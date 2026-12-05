@@ -78,6 +78,10 @@ impl State {
                     self.content.refuse_pip(tab);
                 }
                 Answer::Show { replaces } => {
+                    crate::mac::usage::feature_via(
+                        tandem_telemetry::Feature::PipOpened,
+                        tandem_telemetry::Via::Other,
+                    );
                     if let Some(old) = replaces {
                         self.pip_finish(old.tab, End::Replaced);
                     }

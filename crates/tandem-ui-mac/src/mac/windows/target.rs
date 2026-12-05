@@ -67,19 +67,28 @@ define_class!(
             let Some(shared) = self.ivars().shared.upgrade() else {
                 return;
             };
+            let via = crate::mac::usage::via_menu(self.mtm());
             match command {
-                Command::NewWindow => {
-                    open_window(&shared, WindowKind::Normal, None, true);
-                }
-                Command::NewPrivateWindow => {
-                    open_window(&shared, WindowKind::Private, None, true);
+                Command::NewWindow | Command::NewPrivateWindow => {
+                    // These never reach a window's controller, so they are
+                    // counted here.
+                    tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
+                        command: command.name(),
+                        via,
+                    });
+                    let kind = if command == Command::NewWindow {
+                        WindowKind::Normal
+                    } else {
+                        WindowKind::Private
+                    };
+                    open_window(&shared, kind, None, true);
                 }
                 other => {
                     if run_in_quick_window(&shared, other) {
                         return;
                     }
                     if let Some(chrome) = most_recent(&shared) {
-                        chrome.perform(other);
+                        chrome.perform_via(other, via);
                     }
                 }
             }

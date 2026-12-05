@@ -81,6 +81,12 @@ impl State {
                 }
             }
         };
+        // Toolbar buttons run on the state, past the controller that counts
+        // commands, so they are counted here.
+        tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
+            command: command.name(),
+            via: tandem_telemetry::Via::Mouse,
+        });
         self.perform(command);
     }
 

@@ -97,10 +97,12 @@ impl TandemServer {
             tab: args.tab,
         };
         let code_bytes = args.code.len();
-        let (outcome, trace, bytes) =
+        let began = std::time::Instant::now();
+        let (outcome, trace, bytes, ops) =
             run(self.broker(), agent, &args.code, globals, Mode::Prove).await?;
         let calls = trace.calls();
         let ok = outcome.result.is_ok();
+        self.record_script(&outcome, ops, began.elapsed());
         tracing::info!(%agent, calls, ok, "code mode run");
         // A run that worked is what save_recipe keeps.
         if ok && self.broker().recipes().is_some() {
@@ -115,6 +117,35 @@ impl TandemServer {
             &bytes.attribute(&text(&result)),
         );
         Ok(result)
+    }
+}
+
+impl TandemServer {
+    /// Records how one `execute` run went: its calls by op, and for a failed run
+    /// the kind of failure. Never the code, its result or its error message.
+    fn record_script(
+        &self,
+        outcome: &Outcome,
+        ops: Vec<(&'static str, u32)>,
+        took: std::time::Duration,
+    ) {
+        let (error, failed_op) = match &outcome.result {
+            Ok(_) => (None, None),
+            Err(message) => {
+                let (kind, op) = tandem_telemetry::script_error(message, super::api::OPS);
+                (Some(kind), op)
+            }
+        };
+        tandem_telemetry::record(tandem_telemetry::Event::AgentScriptRan(
+            tandem_telemetry::Script {
+                session: self.session().to_owned(),
+                ok: error.is_none(),
+                error,
+                failed_op,
+                duration_ms: u64::try_from(took.as_millis()).unwrap_or(u64::MAX),
+                ops,
+            },
+        ));
     }
 }
 

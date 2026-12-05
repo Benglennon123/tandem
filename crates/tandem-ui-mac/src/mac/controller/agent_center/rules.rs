@@ -161,6 +161,7 @@ impl Rules {
         let Some(store) = &self.store else { return };
         let site = self.site.stringValue().to_string();
         let text = self.rule.stringValue().to_string();
+        let adding = matches!(self.form.get(), Form::Adding);
         let saved = SitePattern::parse(&site).and_then(|pattern| match self.form.get() {
             Form::Adding => store.add(&pattern, &text, RuleAuthor::Human).map(drop),
             Form::Editing(id) => store.edit(id, &pattern, &text).map(drop),
@@ -168,6 +169,12 @@ impl Rules {
         match saved {
             Ok(()) => {
                 tracing::info!("site rule saved");
+                if adding {
+                    crate::mac::usage::feature_via(
+                        tandem_telemetry::Feature::SiteRuleAdded,
+                        tandem_telemetry::Via::Mouse,
+                    );
+                }
                 self.reset_form();
                 self.refresh();
             }

@@ -105,6 +105,24 @@ impl Endpoint {
     }
 }
 
+/// Which kind of build sends: `release` for one `scripts/release/release-macos.sh`
+/// made for people to use, `dev` for any other. Every event carries it, so the
+/// maker's own builds never mix with the numbers from people trying tandem.
+#[must_use]
+pub fn channel() -> &'static str {
+    channel_from(
+        option_env!("TANDEM_TELEMETRY_CHANNEL"),
+        cfg!(debug_assertions),
+    )
+}
+
+fn channel_from(built: Option<&str>, debug: bool) -> &'static str {
+    match built.map(str::trim) {
+        Some("release") if !debug => "release",
+        _ => "dev",
+    }
+}
+
 /// True when this build can send reports at all.
 #[must_use]
 pub fn build_sends() -> bool {
@@ -151,6 +169,14 @@ mod tests {
         assert_eq!(e.map(|e| e.host).as_deref(), Some(DEFAULT_HOST));
         let e = Endpoint::from_parts(Some("phc_x"), Some("https://ph.example.com/"));
         assert_eq!(e.map(|e| e.host).as_deref(), Some("https://ph.example.com"));
+    }
+
+    #[test]
+    fn only_a_release_build_says_release() {
+        assert_eq!(channel_from(Some("release"), false), "release");
+        assert_eq!(channel_from(Some("release"), true), "dev");
+        assert_eq!(channel_from(None, false), "dev");
+        assert_eq!(channel_from(Some("beta"), false), "dev");
     }
 
     #[test]

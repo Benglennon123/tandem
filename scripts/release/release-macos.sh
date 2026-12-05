@@ -21,6 +21,9 @@
 #   TANDEM_RELEASES_DIR     where every release's archive is kept, for deltas. Optional.
 #   TANDEM_UPDATE_KEY_FILE  a private EdDSA key file to sign with instead of the
 #                           keychain's. Optional, for trying updates with a throwaway key.
+#   TANDEM_TELEMETRY_KEY    the PostHog project key. A real release refuses to build
+#                           without it, since a release that sends nothing tells us
+#                           nothing. See docs/telemetry.md.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned | --try]}"
@@ -48,6 +51,14 @@ if [[ "$unsigned" == 0 ]]; then
     echo "v$version is already tagged" >&2
     exit 1
   fi
+fi
+
+# Only a real release counts as one in telemetry. --try and --unsigned builds say dev.
+if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
+  : "${TANDEM_TELEMETRY_KEY:?set TANDEM_TELEMETRY_KEY to the PostHog project key. See docs/telemetry.md.}"
+  export TANDEM_TELEMETRY_CHANNEL=release
+else
+  export TANDEM_TELEMETRY_CHANNEL=dev
 fi
 
 # An unsigned try never lands among real releases, so it can't reach their appcast.

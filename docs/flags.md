@@ -88,6 +88,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send. | Sends nothing | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
+| `TANDEM_TELEMETRY_CHANNEL` | `release` marks every event from a build made for people to use. `just release` sets it. | Events say `dev` | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_TELEMETRY_HOST` | The PostHog host. | The EU host | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_VERSION` | `CFBundleShortVersionString` and the disk image's name. | `0.0.0` | `scripts/release/bundle-shell-macos.sh` |  |
 | `TANDEM_BUILD` | `CFBundleVersion`. | The commit count | `scripts/release/bundle-shell-macos.sh` |  |

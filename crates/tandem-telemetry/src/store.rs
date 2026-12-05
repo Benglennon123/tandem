@@ -83,6 +83,33 @@ impl Folder {
         Ok(id)
     }
 
+    /// Whole weeks since the install ID was made, from its file's age. Zero for
+    /// a fresh install or when the file cannot be read.
+    pub(crate) fn install_week(&self) -> u64 {
+        let modified = fs::metadata(self.id_path()).and_then(|m| m.modified());
+        let age = modified
+            .ok()
+            .and_then(|t| std::time::SystemTime::now().duration_since(t).ok());
+        age.map_or(0, |a| a.as_secs() / (7 * 86_400))
+    }
+
+    /// True the first time it is asked on each UTC day, for daily summaries.
+    /// The day is kept in `daily`, so a relaunch the same day says false.
+    pub(crate) fn take_daily(&self, today: u64) -> bool {
+        let path = self.dir.join("daily");
+        let last = fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok());
+        if last == Some(today) {
+            return false;
+        }
+        if fs::create_dir_all(&self.dir).is_err() || fs::write(&path, today.to_string()).is_err() {
+            // Without the stamp every launch would send one. Send none instead.
+            return false;
+        }
+        true
+    }
+
     /// Forgets the install ID, events waiting to be sent and crash reports.
     /// The log stays, so the human can still see what was sent.
     pub(crate) fn forget(&self) {
@@ -184,6 +211,18 @@ mod tests {
         assert_eq!(folder.install_id()?, id);
         folder.forget();
         assert_ne!(folder.install_id()?, id);
+        Ok(())
+    }
+
+    #[test]
+    fn a_daily_summary_is_due_once_a_day() -> Result<(), TelemetryError> {
+        let dir = tempfile::tempdir().map_err(io(Path::new(".")))?;
+        let folder = Folder::new(dir.path());
+        assert!(folder.take_daily(20_000));
+        assert!(!folder.take_daily(20_000));
+        assert!(folder.take_daily(20_001));
+        let _ = folder.install_id()?;
+        assert_eq!(folder.install_week(), 0);
         Ok(())
     }
 

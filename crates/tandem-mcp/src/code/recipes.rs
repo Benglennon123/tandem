@@ -271,7 +271,7 @@ impl TandemServer {
             params: Some(args.params),
             tab: Some(args.tab),
         };
-        let (outcome, trace, bytes) =
+        let (outcome, trace, bytes, _) =
             run(self.broker(), agent, &recipe.code, globals, mode).await?;
         let calls = trace.calls();
         let stop = outcome.result.as_ref().err().cloned();

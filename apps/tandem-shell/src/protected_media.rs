@@ -84,6 +84,10 @@ pub(crate) fn refused(tab: TabId) {
         shows.then_some(site)
     });
     if let Some(site) = due {
+        // Once per notice shown, not per refusal: a player retries many times.
+        tandem_telemetry::record(tandem_telemetry::Event::MissingFeature {
+            feature: tandem_telemetry::Missing::Drm,
+        });
         show(tab, &protected_media::notice(&site), true);
     }
 }

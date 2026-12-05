@@ -149,6 +149,10 @@ impl State {
         if !drag.active {
             if let SidebarItem::Folder(folder) = drag.item {
                 self.browser.toggle_folder(folder);
+                crate::mac::usage::feature_via(
+                    tandem_telemetry::Feature::FolderToggled,
+                    tandem_telemetry::Via::Mouse,
+                );
                 self.render(ROWS_DURATION);
             }
             return;
