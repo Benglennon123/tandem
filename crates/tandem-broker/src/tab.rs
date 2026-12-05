@@ -22,6 +22,8 @@ pub(crate) struct TabEntry {
     pub(crate) paused_by_page: bool,
     /// The owner's last tool call on this tab, and when it began.
     pub(crate) last_call: Option<(String, Instant)>,
+    /// When the agent last asked for the human here, until the tab is handed back.
+    pub(crate) asked_at: Option<Instant>,
     /// The tab whose page opened this one, such as a popup's.
     pub(crate) opener: Option<TabId>,
     /// Tabs this page opened that no action result has named yet.
@@ -58,6 +60,7 @@ impl TabEntry {
             page_holds: 0,
             paused_by_page: false,
             last_call: None,
+            asked_at: None,
             opener: None,
             new_tabs: Vec::new(),
             downloads: Vec::new(),

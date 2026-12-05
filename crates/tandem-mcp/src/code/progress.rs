@@ -21,6 +21,18 @@ impl Progress {
         }
     }
 
+    /// The calls by op for usage telemetry, each op named from the API's own
+    /// list, so nothing the script wrote is sent. Ops not on it are left out.
+    pub(crate) fn by_op(&self) -> Vec<(&'static str, u32)> {
+        self.ops
+            .iter()
+            .filter_map(|(op, n)| {
+                let known = super::api::OPS.iter().find(|o| **o == op.as_str())?;
+                Some((*known, u32::try_from(*n).unwrap_or(u32::MAX)))
+            })
+            .collect()
+    }
+
     /// `message` with [`Progress::summary`] after it, for a run that failed.
     pub(crate) fn after(&self, message: &str) -> String {
         let ran = self.summary();

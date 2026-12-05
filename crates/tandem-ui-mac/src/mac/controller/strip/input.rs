@@ -55,7 +55,9 @@ impl State {
                 self.render(duration);
             }
             // The page needs the state free, so it opens after this event.
-            StripButton::Settings => self.deferred.push(Command::OpenSettings),
+            StripButton::Settings => self
+                .deferred
+                .push((Command::OpenSettings, tandem_telemetry::Via::Mouse)),
         }
     }
 }

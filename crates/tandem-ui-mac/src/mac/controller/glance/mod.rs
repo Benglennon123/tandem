@@ -66,6 +66,7 @@ impl State {
             return;
         }
         let opened = self.glance.glances.open(opener, url);
+        crate::mac::usage::feature(self.mtm, tandem_telemetry::Feature::GlanceOpened);
         if let Some(old) = opened.replaced {
             self.drop_glance_page(old);
         }
@@ -89,6 +90,7 @@ impl State {
             return;
         };
         let id = promotion.tab.id;
+        crate::mac::usage::feature(self.mtm, tandem_telemetry::Feature::GlanceKept);
         match self.tab_views.promote_glance(id) {
             Some(Ok(view)) => view.removeFromSuperview(),
             Some(Err((tab, view))) => {

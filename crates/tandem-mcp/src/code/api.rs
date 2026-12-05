@@ -342,7 +342,15 @@ pub async fn dispatch(
             Ok(Value::Null)
         }
         "handBack" => {
-            broker.agent_hand_back(agent, tab()?).map_err(err)?;
+            let tab = tab()?;
+            let waited = broker.human_request_age(tab);
+            broker.agent_hand_back(agent, tab).map_err(err)?;
+            if let Some(waited) = waited {
+                tandem_telemetry::record(tandem_telemetry::Event::HumanRequestResolved {
+                    by: tandem_telemetry::Actor::Agent,
+                    wait_ms: u64::try_from(waited.as_millis()).unwrap_or(u64::MAX),
+                });
+            }
             Ok(Value::Null)
         }
         "waitFor" => act(wait(op, options(args, 1))?).await,

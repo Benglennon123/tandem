@@ -20,7 +20,7 @@ define_class!(
         #[unsafe(method(performChromeCommand:))]
         fn perform_command(&self, sender: Option<&NSMenuItem>) {
             if let Some(command) = sender.and_then(|s| Command::from_tag(s.tag())) {
-                self.perform(command);
+                self.perform_via(command, crate::mac::usage::via_menu(self.mtm()));
             }
         }
 
@@ -219,13 +219,20 @@ impl ChromeController {
         }
     }
 
-    /// Applies a command, as a menu item or shortcut would.
+    /// Applies a command, as a menu item or shortcut would. Usage telemetry
+    /// reads how it was asked for from the event being handled.
     pub(crate) fn perform(&self, command: Command) {
+        self.perform_via(command, crate::mac::usage::via_now(self.mtm()));
+    }
+
+    /// Applies a command the human asked for by `via`.
+    pub(crate) fn perform_via(&self, command: Command, via: tandem_telemetry::Via) {
         if self.with_state(|s| s.cover_blocks(command)) == Some(true) {
             return;
         }
         tandem_telemetry::record(tandem_telemetry::Event::CommandUsed {
             command: command.name(),
+            via,
         });
         if command == Command::ClearBrowsingData {
             self.confirm_clear_history();

@@ -49,6 +49,7 @@ impl Broker {
         entry.control = Control::AwaitingHuman {
             reason: reason.clone(),
         };
+        entry.asked_at = Some(std::time::Instant::now());
         notify(&state, tab);
         drop(state);
         self.log.append(
@@ -60,6 +61,13 @@ impl Broker {
         );
         tracing::info!(%agent, %tab, %reason, "human requested");
         Ok(())
+    }
+
+    /// How long the agent's request for the human on `tab` has waited, while one
+    /// is open. Read it before the hand back that ends the request.
+    #[must_use]
+    pub fn human_request_age(&self, tab: TabId) -> Option<std::time::Duration> {
+        Some(self.state().tabs.get(&tab)?.asked_at?.elapsed())
     }
 
     /// The human clicked into a tab. The owning agent is paused.
@@ -100,7 +108,10 @@ impl Broker {
         match entry.control {
             Control::Agent => return Ok(()),
             Control::Human => return Err(BrokerError::Paused { tab }),
-            Control::AwaitingHuman { .. } => entry.control = Control::Agent,
+            Control::AwaitingHuman { .. } => {
+                entry.control = Control::Agent;
+                entry.asked_at = None;
+            }
             // The agent takes back what it asked to do. Nothing runs.
             Control::AwaitingApproval { .. } => {
                 entry.held = None;
@@ -127,6 +138,7 @@ impl Broker {
             .ok_or(BrokerError::UnknownTab(tab))?;
         crate::guard::drop_held(entry);
         entry.control = Control::Agent;
+        entry.asked_at = None;
         entry.scrub = true;
         tracing::info!(%tab, owner = %entry.owner, "handed back to agent");
         notify(&state, tab);
@@ -228,14 +240,19 @@ mod tests {
         let agent = AgentId::new();
         let tab = b.open_tab(agent).await.unwrap();
 
+        assert_eq!(b.human_request_age(tab), None);
         b.request_human(agent, tab, "captcha").unwrap();
+        assert!(b.human_request_age(tab).is_some());
         b.human_takeover(tab).unwrap();
         assert_eq!(control(&b, tab), Control::Human);
+        // The request stays open until the tab is handed back.
+        assert!(b.human_request_age(tab).is_some());
 
         // The agent could undo its own request, but not a takeover.
         assert!(is_paused(b.agent_hand_back(agent, tab), tab));
 
         b.hand_back(tab).unwrap();
+        assert_eq!(b.human_request_age(tab), None);
         assert!(
             b.snapshot(agent, tab, SnapshotOptions::default())
                 .await

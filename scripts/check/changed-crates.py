@@ -48,6 +48,8 @@ EXTRA = {
     ],
     # bundle_plist.rs reads the release scripts.
     "tandem-shell": ["scripts/release/*"],
+    # The allowlist test checks every event has a row in docs/telemetry.md.
+    "tandem-telemetry": ["docs/telemetry.md"],
     # The benchmark reads its tasks, fixtures and budgets from bench/.
     "tandem-agentbench": ["bench/*"],
 }

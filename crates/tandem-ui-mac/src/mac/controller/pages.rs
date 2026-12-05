@@ -92,6 +92,11 @@ impl State {
         }
     }
 
+    /// What the sidebar holds and how many web panels, for the daily usage summary.
+    pub(crate) fn usage_counts(&self) -> (crate::model::browser::UsageCounts, usize) {
+        (self.browser.usage_counts(), self.panels.model.items().len())
+    }
+
     /// Open tabs and the page views held, for the leak check.
     pub(crate) fn page_counts(&self) -> crate::model::PageCounts {
         self.tab_views.counts(&self.browser, &self.outside_tabs())

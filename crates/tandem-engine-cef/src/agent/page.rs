@@ -458,6 +458,10 @@ impl Page for AgentPage {
         self.clear_password_fields().await
     }
 
+    async fn signed_in(&mut self) -> Result<bool, EngineError> {
+        self.looks_signed_in().await
+    }
+
     async fn dev_log(
         &mut self,
         query: tandem_core::DevLogQuery,

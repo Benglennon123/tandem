@@ -182,6 +182,9 @@ impl State {
     /// Opens panel `id`, or closes it when it is open.
     pub(super) fn toggle_panel(&mut self, id: PanelId) {
         self.panels.model.toggle(id);
+        if self.panels.model.open_id() == Some(id) {
+            crate::mac::usage::feature(self.mtm, tandem_telemetry::Feature::WebPanelOpened);
+        }
         self.render(ROWS_DURATION);
     }
 

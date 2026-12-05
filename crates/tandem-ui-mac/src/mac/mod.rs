@@ -32,6 +32,7 @@ mod settings;
 mod style;
 mod timing;
 mod updater;
+mod usage;
 mod views;
 mod window_frame;
 mod windows;
@@ -57,7 +58,7 @@ pub use self::page_veil::PageVeil;
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
-pub use self::settings::{SettingsUi, open_system_settings, set_tailor_store};
+pub use self::settings::{SettingsUi, is_default_browser, open_system_settings, set_tailor_store};
 pub use self::updater::{
     app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
 };
@@ -150,6 +151,11 @@ impl BrowserChrome {
     /// Runs a command, exactly as its shortcut would.
     pub fn perform(&self, command: Command) {
         self.controller.perform(command);
+    }
+
+    /// Runs a command the human asked for by `via`, for usage telemetry.
+    pub(crate) fn perform_via(&self, command: Command, via: tandem_telemetry::Via) {
+        self.controller.perform_via(command, via);
     }
 
     /// Runs one step of the responsiveness benchmark's scripted session.
@@ -513,6 +519,14 @@ impl BrowserChrome {
         self.controller
             .with_state(|s| s.unload_largest_tabs(sizes, count))
             .unwrap_or(0)
+    }
+
+    /// What the window's sidebar and panels hold, for the daily usage summary.
+    #[must_use]
+    pub fn usage_counts(&self) -> (crate::model::browser::UsageCounts, usize) {
+        self.controller
+            .with_state(|s| s.usage_counts())
+            .unwrap_or_default()
     }
 
     /// Open tabs and the page views the window holds, for the leak check.

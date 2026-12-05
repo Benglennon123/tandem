@@ -24,6 +24,7 @@ mod perf;
 mod scrub;
 mod sender;
 mod store;
+mod usage;
 mod wire;
 
 use std::path::{Path, PathBuf};
@@ -32,15 +33,19 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-pub use consent::{Consent, Endpoint, build_sends};
+pub use consent::{Consent, Endpoint, build_sends, channel};
 pub use crash::install_panic_hook;
 pub use errors::ErrorLayer;
-pub use event::{Actor, Event};
+pub use event::{
+    Actor, CLIENTS, Event, Feature, HANG_ENDS, Missing, NAMES, NET_KINDS, Via, WAIT_BUCKETS,
+    client_kind, net_kind, wait_bucket,
+};
 pub use exit::PreviousExit;
 pub use perf::{
     LastTool, Launch, LoadSummary, LoadTimes, MemoryMb, Reloads, Resources, Responsiveness,
     SampleReason,
 };
+pub use usage::{BROWSERS, Daily, SCRIPT_ERRORS, Script, script_error};
 pub use wire::Record;
 
 use sender::Msg;
@@ -172,6 +177,22 @@ pub fn random_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// True the first time it is asked on each UTC day while usage is on, so a
+/// daily summary goes out once a day however often tandem launches.
+#[must_use]
+pub fn daily_due() -> bool {
+    let Some(running) = RUNNING.get() else {
+        return false;
+    };
+    if !usage_allowed() {
+        return false;
+    }
+    let today = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400);
+    running.folder.take_daily(today)
+}
+
 /// Applies a change to the switches at once. Turning both off drops what waits
 /// to be sent and forgets the install ID.
 pub fn set_consent(consent: Consent) {
@@ -223,7 +244,10 @@ mod tests {
     #[test]
     fn nothing_is_recorded_before_start() {
         assert!(!usage_allowed());
-        record(Event::PageUnresponsive);
+        record(Event::PageUnresponsive {
+            ended: "recovered",
+            wait_ms: 1,
+        });
         shutdown(Duration::from_millis(1));
     }
 }

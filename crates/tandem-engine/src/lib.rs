@@ -227,6 +227,14 @@ pub trait Page: Send + Sync {
         })
     }
 
+    /// Whether the page looks signed in, judged from its cookies on this Mac. Only
+    /// the yes or no is returned, never the site or a cookie. For usage telemetry.
+    async fn signed_in(&mut self) -> Result<bool, EngineError> {
+        Err(EngineError::Unsupported {
+            what: "signed_in".to_owned(),
+        })
+    }
+
     /// The page's console messages and requests, as `query` asks. The engine keeps
     /// them from the first time an agent drives the page. See ADR 0058.
     async fn dev_log(

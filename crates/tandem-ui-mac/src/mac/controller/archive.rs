@@ -27,6 +27,10 @@ impl State {
             return;
         }
         tracing::info!(count = due.len(), "stale tabs archived");
+        crate::mac::usage::feature_via(
+            tandem_telemetry::Feature::AutoArchive,
+            tandem_telemetry::Via::Auto,
+        );
         self.close_many(&due);
         self.note_archived(&due);
         self.render(ROWS_DURATION);

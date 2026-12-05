@@ -82,6 +82,17 @@ fn status() -> Status {
     Status::Other(name)
 }
 
+/// Whether tandem opens links, for the daily usage summary. None when tandem is
+/// not running from an app bundle, so macOS cannot pick it.
+#[must_use]
+pub fn is_default_browser() -> Option<bool> {
+    match status() {
+        Status::Tandem => Some(true),
+        Status::Other(_) => Some(false),
+        Status::NoBundle => None,
+    }
+}
+
 /// Asks macOS to make tandem the handler for `schemes`, one at a time, then runs `done`
 /// on the main thread.
 fn set_default(app: Retained<NSURL>, schemes: &'static [&'static str], done: Rc<dyn Fn()>) {

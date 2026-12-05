@@ -38,6 +38,7 @@ mod replay;
 mod split;
 mod taken;
 mod task;
+mod usage;
 
 use std::collections::HashMap;
 
@@ -52,6 +53,7 @@ pub use self::closed_records::ClosedRecord;
 pub use self::closing::CloseOutcome;
 pub use self::essentials::MAX_ESSENTIALS;
 pub use self::imported::ImportedCounts;
+pub use self::usage::UsageCounts;
 pub use super::folder::{Folder, FolderId, SectionEntry};
 pub use super::space::{Section, Space, SpaceId};
 pub use super::tab::{AgentTab, NavState, Tab, TabAudio};
@@ -417,7 +419,9 @@ mod tests {
     #[test]
     fn reopen_restores_position_and_id() {
         let (mut b, ids) = browser_with(3);
+        assert_eq!(b.last_closed_ago(), None);
         b.close(ids[1]).unwrap();
+        assert!(b.last_closed_ago().is_some_and(|ago| ago.as_secs() < 60));
         b.close(ids[0]).unwrap();
         assert_eq!(b.reopen_closed(), Some(ids[0]));
         assert_eq!(b.reopen_closed(), Some(ids[1]));

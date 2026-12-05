@@ -40,7 +40,8 @@ impl State {
         let in_bar = foot.contains(y);
         if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
             // The name sheet needs the state free, so it runs after this event.
-            self.deferred.push(Command::RenameSpace);
+            self.deferred
+                .push((Command::RenameSpace, tandem_telemetry::Via::Mouse));
             return true;
         }
         if in_bar && kind == Pointer::Down {
@@ -51,7 +52,8 @@ impl State {
             }
             if agents.contains(x, y) {
                 // The page needs the state free, so it opens after this event.
-                self.deferred.push(Command::OpenAgents);
+                self.deferred
+                    .push((Command::OpenAgents, tandem_telemetry::Via::Mouse));
                 return true;
             }
             return self
@@ -123,15 +125,21 @@ impl State {
     ) -> Option<bool> {
         // The sheets these open need the state free, so they run after this event.
         if settings.contains(x, y) {
-            self.deferred.push(Command::OpenSettings);
+            self.deferred
+                .push((Command::OpenSettings, tandem_telemetry::Via::Mouse));
             return Some(true);
         }
         if new_space.contains(x, y) {
-            self.deferred.push(Command::NewSpace);
+            self.deferred
+                .push((Command::NewSpace, tandem_telemetry::Via::Mouse));
             return Some(true);
         }
         let i = dots.iter().position(|r| r.contains(x, y))?;
         self.browser.switch_space(i);
+        crate::mac::usage::feature_via(
+            tandem_telemetry::Feature::SpaceSwitched,
+            tandem_telemetry::Via::Mouse,
+        );
         self.render(SPACE_DURATION);
         Some(true)
     }
@@ -207,6 +215,7 @@ impl State {
                     }
                     Some(SidebarHit::Item(item)) => {
                         if let (Some(tab), Some(rect)) = (item.tab(), layout.rect_of(item)) {
+                            self.note_sidebar_open(item, tab);
                             let _ = self.browser.activate(tab);
                             self.drag = Some(Drag::new(item, rect, x, y));
                             self.render(0.0);
@@ -279,12 +288,12 @@ impl State {
                     return false;
                 };
                 let threshold = (self.sidebar.width() * SWIPE_FRACTION).max(40.0);
-                if phase == ScrollPhase::Ended {
-                    if total <= -threshold {
-                        self.browser.cycle_space(true);
-                    } else if total >= threshold {
-                        self.browser.cycle_space(false);
-                    }
+                if phase == ScrollPhase::Ended && total.abs() >= threshold {
+                    self.browser.cycle_space(total < 0.0);
+                    crate::mac::usage::feature_via(
+                        tandem_telemetry::Feature::SpaceSwitched,
+                        tandem_telemetry::Via::Swipe,
+                    );
                 }
                 self.render(SPACE_DURATION);
                 true
@@ -303,5 +312,23 @@ impl State {
         } else {
             total
         }
+    }
+}
+
+impl State {
+    /// Records what kind of sidebar item the human clicked to open.
+    fn note_sidebar_open(&self, item: SidebarItem, tab: TabId) {
+        let feature = match item {
+            SidebarItem::Essential(_) => tandem_telemetry::Feature::EssentialOpened,
+            _ if self
+                .browser
+                .tab(tab)
+                .is_some_and(|t| t.pinned_url.is_some()) =>
+            {
+                tandem_telemetry::Feature::PinnedOpened
+            }
+            _ => tandem_telemetry::Feature::TabSelected,
+        };
+        crate::mac::usage::feature_via(feature, tandem_telemetry::Via::Mouse);
     }
 }

@@ -265,6 +265,13 @@ impl Browser {
         self.closed.len()
     }
 
+    /// How long ago the most recent close that can be undone happened.
+    #[must_use]
+    pub fn last_closed_ago(&self) -> Option<std::time::Duration> {
+        let at = self.closed.last()?.iter().map(|c| c.at).max()?;
+        SystemTime::now().duration_since(at).ok()
+    }
+
     /// Reopens the most recent close where its tabs were, and shows the first tab
     /// it closed. Returns that tab.
     pub fn reopen_closed(&mut self) -> Option<TabId> {
