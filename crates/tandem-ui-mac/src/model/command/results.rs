@@ -23,7 +23,7 @@ use super::actions::match_actions;
 use super::autofill::{host_completion, origin};
 use super::lookup::Found;
 use super::suggest::{MAX_SUGGESTIONS, suggestion_items};
-use super::{CommandAction, CommandItem, CommandMode, MAX_ITEMS};
+use super::{CommandAction, CommandItem, CommandMode, MAX_ITEMS, RowKind};
 
 /// Rows kept for history pages when the bar opens empty, so many open tabs do
 /// not crowd them out.
@@ -111,6 +111,7 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
                     subtitle: String::new(),
                     hint: "Open",
                     agent: false,
+                    kind: RowKind::Page,
                 }
             }
         });
@@ -132,9 +133,10 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
     }
     let mut out = Vec::with_capacity(MAX_ITEMS);
     out.push(lead.unwrap_or_else(|| typed_item.clone()));
-    if out[0] != typed_item && !typed_last {
-        // A completed host leads. What was typed follows it.
-        out.push(typed_item.clone());
+    if out[0] != typed_item {
+        // A completed host leads. What was typed waits with the searches, so
+        // each kind stays together under its header.
+        typed_last = true;
     }
 
     let suggestions = if search_typed {
@@ -144,7 +146,10 @@ pub(super) fn results(input: &Inputs<'_>) -> Output {
     };
     let tail = usize::from(typed_last) + suggestions.len().min(SUGGESTION_SLOTS);
     let room = MAX_ITEMS.saturating_sub(out.len() + tail);
-    out.extend(scored.into_iter().map(|s| s.item).take(room));
+    // The best matches, then each kind together under its header, best first.
+    let mut middle: Vec<CommandItem> = scored.into_iter().map(|s| s.item).take(room).collect();
+    middle.sort_by_key(|item| item.kind.rank());
+    out.extend(middle);
     if typed_last {
         out.push(typed_item);
     }
@@ -170,6 +175,7 @@ fn typed_item(q: &str, url: &str, kind: InputKind, search: &SearchEngine) -> Com
             },
             hint: "Open",
             agent: false,
+            kind: RowKind::Typed,
         },
         InputKind::Search => CommandItem {
             action: CommandAction::Open(url.to_owned()),
@@ -180,6 +186,7 @@ fn typed_item(q: &str, url: &str, kind: InputKind, search: &SearchEngine) -> Com
             },
             hint: "Search",
             agent: false,
+            kind: RowKind::Search,
         },
     }
 }
@@ -201,6 +208,7 @@ fn bang_item(q: &super::bang::BangQuery) -> CommandItem {
         },
         hint: q.bang.badge,
         agent: false,
+        kind: RowKind::Search,
     }
 }
 
@@ -270,6 +278,7 @@ fn scored(
                     subtitle: String::new(),
                     hint: "Open",
                     agent: false,
+                    kind: RowKind::Page,
                 },
             });
         }
@@ -328,6 +337,7 @@ fn switch_item(id: TabId, title: String, url: String) -> CommandItem {
         subtitle: url,
         hint: "Switch to tab",
         agent: false,
+        kind: RowKind::Tab,
     }
 }
 
@@ -423,12 +433,13 @@ mod tests {
         bar.set_query("do", &b);
         assert_eq!(bar.autofill(), Some("cs.rs"));
         assert_eq!(bar.items()[0].title, "docs.rs");
-        assert_eq!(bar.items()[1].hint, "Search");
-        assert!(
-            bar.all_items()
-                .iter()
-                .any(|i| i.action == CommandAction::Open("https://docs.rs/serde/latest".into()))
+        // The page follows its root, and what was typed waits with the searches.
+        assert_eq!(
+            bar.items()[1].action,
+            CommandAction::Open("https://docs.rs/serde/latest".into())
         );
+        let search = bar.items().iter().position(|i| i.kind == RowKind::Search);
+        assert!(search.is_some_and(|i| i > 1));
         // Backspace removes the selected completion: same text, no completion.
         bar.note_deletion();
         bar.set_query("do", &b);

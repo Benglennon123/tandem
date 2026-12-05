@@ -1,0 +1,135 @@
+---
+// How tandem works, part by part, for the reader who wants to know before trusting it.
+// Each part is in docs/architecture.md or an ADR: 0026 Chromium only, 0005 one app hosts
+// the MCP server, 0031 code mode, 0027 actions and snapshots, 0028 taking tabs,
+// 0048 ad blocking, 0055 profile files that survive any exit, docs/telemetry.md.
+import { repo } from '../lib/links';
+
+const path = [
+  ['Your agent', 'Claude Code, Codex, Cursor or any MCP client'],
+  ['tandem-mcp', 'A small command your agent runs'],
+  ['A local socket', 'On your Mac, never the network'],
+  ['The broker', 'Owns every tab and checks every action'],
+  ['Chromium', 'The same engine for your tabs and theirs'],
+];
+
+const parts = [
+  {
+    id: 'engine',
+    title: 'One engine for everyone',
+    body: [
+      'Every tab, yours and your agents’, runs in Chromium, the engine inside Chrome, Arc and Edge. So a site that works for you works for them, and they share one set of logins.',
+      'Around it, the window, sidebar and command bar are native AppKit, so tandem feels like a Mac app. Ads and trackers are blocked with EasyList and EasyPrivacy, built in. Tabs you haven’t looked at in 10 minutes unload and wake when you come back.',
+    ],
+  },
+  {
+    id: 'connection',
+    title: 'How an agent connects',
+    body: [
+      'Your agent runs `tandem-mcp`, which pipes its requests to the tandem app over a Unix socket on your Mac. If tandem isn’t open, it starts it. Each connection is one agent, so three Claude Code sessions and a Codex each get their own tabs, with no profile locks.',
+    ],
+  },
+  {
+    id: 'scripts',
+    title: 'One script per task, not one turn per click',
+    body: [
+      'Most browser tools give the agent one tool per action: click, type, scroll, and dozens more, each described to the model on every turn. tandem gives it two. `execute` runs a short JavaScript program against the `tandem` API, and `screenshot` returns an image for the rare time it needs one.',
+      'So an agent can open a page, fill a form, check the result and loop over a list in a single call. Each script runs in a fresh V8 isolate with limits on time and memory, and reaches the browser only through the API.',
+    ],
+  },
+  {
+    id: 'pages',
+    title: 'Pages as text, not pixels',
+    body: [
+      'An agent reads a page as a compact outline of its controls and text, built from Chromium’s accessibility tree, far smaller than a screenshot. After an action it gets back only what changed. Agents find things by role and name, such as the button called Send, so their scripts survive a redesign.',
+    ],
+  },
+  {
+    id: 'control',
+    title: 'The broker decides who drives',
+    body: [
+      'One part of tandem, the broker, owns every tab and knows who controls it: an agent, you, or an agent waiting on you. Click into an agent’s tab and the broker hands it to you, and the agent waits. When an agent needs a sign-in or a code, it asks, and carries on when you hand back.',
+      'An agent can also take a tab you already have open, with your place in it, when you ask it to help there. It shows the same pill as an agent tab, and when the agent lets go the tab is yours again, still open. Private windows are never shown to agents.',
+      'Every action passes through the broker first. Anything that sends, posts, deletes or pays is held until you allow it.',
+    ],
+    more: ['/agents#guard-rails', 'The guard rails in full'],
+  },
+  {
+    id: 'your-data',
+    title: 'Your data stays on your Mac',
+    body: [
+      'History, cookies, settings and your site rules live in your profile on your Mac. They are written so that a crash, a forced quit or a power cut never loses them.',
+      'tandem sends anonymous usage and crash reports by default, never with a URL, a title or anything you type. Every event is listed in the repo, and you can turn them off in Settings.',
+    ],
+    more: ['/privacy', 'The privacy policy'],
+  },
+];
+
+// Inline code in body text, written between backticks.
+const code = (text: string) => text.split('`').map((part, i) => ({ part, code: i % 2 === 1 }));
+---
+<section id="path">
+  <div class="wrap">
+    <p class="eyebrow chapter">The path of a request</p>
+    <ol class="path">
+      {path.map(([name, note]) => <li><strong>{name}</strong><span>{note}</span></li>)}
+    </ol>
+  </div>
+</section>
+
+{parts.map((p) => (
+  <section id={p.id}>
+    <div class="wrap part">
+      <h2>{p.title}</h2>
+      <div class="body">
+        {p.body.map((para) => <p>{code(para).map((c) => (c.code ? <code>{c.part}</code> : c.part))}</p>)}
+        {p.more && <p><a href={p.more[0]}>{p.more[1]}</a></p>}
+      </div>
+    </div>
+  </section>
+))}
+
+<section id="read-more">
+  <div class="wrap part">
+    <h2>Read the design</h2>
+    <div class="body">
+      <p>Every significant decision has a short record in the repo: what we chose, why, and what it costs. Start with the architecture.</p>
+      <p><a href={`${repo}/blob/main/docs/architecture.md`}>The architecture</a></p>
+      <p><a href={`${repo}/tree/main/docs/adr`}>The decision records</a></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .path {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .path li {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    background: var(--sheet);
+    border-radius: var(--r-sheet);
+  }
+  .path li:last-child { background: var(--wash); }
+  .path strong { font-weight: 500; }
+  .path span { color: var(--ink-2); font-size: 14px; }
+
+  .part { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; }
+  .part h2 { margin: 0; font-size: clamp(28px, 3.4vw, 36px); }
+  .body p { margin: 0 0 16px; color: var(--ink-2); }
+  .body p:last-child { margin-bottom: 0; }
+  .body a { color: var(--ink); }
+  code { font: 15px var(--mono); color: var(--ink); }
+
+  @media (max-width: 860px) {
+    .path { grid-template-columns: 1fr; }
+    .part { grid-template-columns: 1fr; gap: 16px; }
+  }
+</style>

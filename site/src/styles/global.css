@@ -130,8 +130,7 @@ section + section { border-top: 1px solid var(--rule); }
   font-weight: 500;
 }
 
-/* A chapter of the home page: its number, its name, then a hairline to the edge.
-   The names match the nav. */
+/* A section's name, then a hairline to the edge. */
 .eyebrow.chapter {
   display: flex;
   align-items: center;
@@ -139,7 +138,6 @@ section + section { border-top: 1px solid var(--rule); }
   margin-bottom: 24px;
   color: var(--ink);
 }
-.eyebrow.chapter span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .eyebrow.chapter::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
 
 h2 {

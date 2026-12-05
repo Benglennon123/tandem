@@ -1,0 +1,22 @@
+---
+// What keeps an agent in check while it uses your logins. Each claim is in an ADR:
+// 0037 approvals, 0051 site rules, 0033 and 0041 the trail, 0034 the replay, 0040 done tabs.
+const rails = [
+  ['It asks before what can’t be undone', 'Before an agent sends, posts, deletes or pays, the action is held and a card asks you: Allow, Allow on this site, or Don’t allow. Once you allow it, tandem runs the very action you saw. A payment is only ever allowed once.'],
+  ['Scripts ask once per site', 'An agent that wants to run its own code in a page asks first. Allow it once, always, or never, site by site.'],
+  ['Your rules for each site', 'Write a rule in plain words, such as “never submit forms here”. Every agent that works on that site is told it.'],
+  ['A trail of every step', 'Each agent tab lists what the agent did in short lines: what it typed, what it clicked, what it read. A script says what it did, never just “ran a script”.'],
+  ['A replay to watch back', 'One frame per step, marked where the agent acted, with the trail line under it.'],
+  ['When it’s done, the tab is yours', 'Agent tabs stay open when the agent finishes, with their trail and replay, so you can look over what it left.'],
+];
+---
+<section id="guard-rails">
+  <div class="wrap">
+    <p class="eyebrow chapter">Guard rails</p>
+    <h2>Your logins, on your terms.</h2>
+    <p class="intro">Sharing your logins is what makes agents useful, and what makes them risky. So tandem checks every action before it runs, not after.</p>
+    <ul class="reasons">
+      {rails.map(([title, text]) => <li><h3>{title}</h3><p>{text}</p></li>)}
+    </ul>
+  </div>
+</section>

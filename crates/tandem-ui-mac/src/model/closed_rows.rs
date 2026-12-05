@@ -5,7 +5,7 @@
 //! so a row never jumps as you type. Typing only hides rows that do not match.
 
 use super::browser::{Browser, ClosedEntry};
-use super::command::{CommandAction, CommandItem};
+use super::command::{CommandAction, CommandItem, RowKind};
 use super::fuzzy::fuzzy_match;
 
 /// The rows for the recently closed list, for the trimmed query `q`.
@@ -36,6 +36,7 @@ fn closed_item(entry: &ClosedEntry) -> CommandItem {
         subtitle: entry.subtitle(),
         hint: "Reopen",
         agent: entry.by_agent(),
+        kind: RowKind::Closed,
     }
 }
 

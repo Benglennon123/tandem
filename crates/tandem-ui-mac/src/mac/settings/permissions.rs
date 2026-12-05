@@ -126,12 +126,7 @@ impl PermissionsSection {
                     }
                 });
             }
-            Some(RowEnd::OpenSettings) => {
-                if let Some(url) = NSURL::URLWithString(&NSString::from_str(access.settings_url()))
-                {
-                    NSWorkspace::sharedWorkspace().openURL(&url);
-                }
-            }
+            Some(RowEnd::OpenSettings) => open_system_settings(access),
             Some(RowEnd::Note(_)) | None => {}
         }
     }
@@ -248,5 +243,12 @@ impl Section for PermissionsSection {
                 }
             });
         }
+    }
+}
+
+/// Opens the pane of System Settings where the human can turn `access` on.
+pub fn open_system_settings(access: Access) {
+    if let Some(url) = NSURL::URLWithString(&NSString::from_str(access.settings_url())) {
+        NSWorkspace::sharedWorkspace().openURL(&url);
     }
 }

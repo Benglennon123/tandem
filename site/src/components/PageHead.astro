@@ -1,0 +1,27 @@
+---
+// The top of a page other than home: its name, a headline and what the page covers.
+interface Props { eyebrow: string; title: string; intro: string }
+const { eyebrow, title, intro } = Astro.props;
+---
+<section class="head">
+  <div class="wrap">
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <p class="intro">{intro}</p>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .head { padding: 88px 0 48px; }
+  h1 {
+    margin: 0 0 20px;
+    max-width: 18ch;
+    font: 400 clamp(40px, 6vw, 64px)/1.06 var(--serif);
+    letter-spacing: -0.01em;
+  }
+  .intro { margin-bottom: 0; font-size: 18px; }
+  @media (max-width: 860px) {
+    .head { padding: 64px 0 32px; }
+  }
+</style>
