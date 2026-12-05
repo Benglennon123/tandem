@@ -4,7 +4,9 @@
 //! reported its favicon. This crate finds one without loading the page: it reads
 //! the site's HTML head for `<link rel="icon">` and `apple-touch-icon`, then falls
 //! back to `/favicon.ico`. Icons are cached in `<profile>/favicons/`, one entry per
-//! origin, and refreshed now and then rather than on every launch.
+//! origin, and refreshed now and then rather than on every launch. The favicon a
+//! page showed in an Essential or pinned tab is kept there too, so its tile
+//! keeps that icon across relaunches.
 //!
 //! - [`parse`]: icon links in HTML and their ranking. Pure.
 //! - [`image`]: checks that bytes are an image the chrome can draw. Pure.
@@ -30,7 +32,7 @@ pub mod variants;
 
 pub use cache::{DiskCache, origin_key};
 pub use legibility::Backdrop;
-pub use service::{Deliver, IconService};
+pub use service::{Arrived, Deliver, IconService};
 pub use variants::{SiteIcon, Tiles};
 
 /// Errors from the favicon cache and service.

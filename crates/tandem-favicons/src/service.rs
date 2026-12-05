@@ -3,7 +3,9 @@
 //! [`IconService::request`] never blocks. One thread reads the cache and hands
 //! back what it holds at once. Origins with no entry, or a stale one, go on to a
 //! small pool of fetch threads, so at most [`FETCHERS`] sites are asked at a time.
-//! Each origin is looked up once per run.
+//! Each origin is looked up once per run. [`IconService::remember`] keeps the
+//! favicon a page showed, written on the cache thread so the caller never waits
+//! on the disk.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -20,7 +22,25 @@ pub const FETCHERS: usize = 3;
 
 /// Called on a worker thread with an origin key and its icons, each time they
 /// are read from the cache or a fetch finds new ones.
-pub type Deliver = Arc<dyn Fn(String, SiteIcon) + Send + Sync>;
+pub type Deliver = Arc<dyn Fn(String, Arrived) + Send + Sync>;
+
+/// Icons for one origin, as they come in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Arrived {
+    /// The site's icons, fetched or read from the cache.
+    Site(SiteIcon),
+    /// The favicon a page of the origin last showed, kept by
+    /// [`IconService::remember`].
+    Seen(Arc<[u8]>),
+}
+
+/// Work for the cache thread, done in the order sent.
+enum Task {
+    /// Read an origin and fetch it when missing or stale.
+    Lookup(Job),
+    /// Keep the favicon a page showed.
+    Remember { key: String, icon: Arc<[u8]> },
+}
 
 /// A lookup or fetch job: origin key, a page on it, and what the cache held.
 struct Job {
@@ -31,7 +51,7 @@ struct Job {
 
 /// Site icons, served from the cache and fetched in the background.
 pub struct IconService {
-    lookups: Sender<Job>,
+    lookups: Sender<Task>,
     asked: Mutex<HashSet<String>>,
 }
 
@@ -41,7 +61,7 @@ impl IconService {
     #[must_use]
     pub fn start(profile: &Path, tiles: Tiles, deliver: Deliver) -> Self {
         let cache = DiskCache::new(profile);
-        let (lookups, lookup_rx) = mpsc::channel::<Job>();
+        let (lookups, lookup_rx) = mpsc::channel::<Task>();
         let (fetches, fetch_rx) = mpsc::channel::<Job>();
         let fetch_rx = Arc::new(Mutex::new(fetch_rx));
         for n in 0..FETCHERS {
@@ -51,11 +71,20 @@ impl IconService {
             });
         }
         spawn("tandem-favicon-cache", move || {
-            for job in lookup_rx {
-                if let Some(job) = lookup(&cache, job, now(), &deliver) {
-                    // The fetchers outlive this thread, so a send only fails if
-                    // none could start. Cached icons still show.
-                    let _ = fetches.send(job);
+            for task in lookup_rx {
+                match task {
+                    Task::Lookup(job) => {
+                        if let Some(job) = lookup(&cache, job, now(), &deliver) {
+                            // The fetchers outlive this thread, so a send only
+                            // fails if none could start. Cached icons still show.
+                            let _ = fetches.send(job);
+                        }
+                    }
+                    Task::Remember { key, icon } => {
+                        if let Err(error) = cache.store_seen(&key, &icon) {
+                            tracing::warn!(%error, %key, "could not keep a page's favicon");
+                        }
+                    }
                 }
             }
         });
@@ -81,20 +110,39 @@ impl IconService {
                 page: page.to_owned(),
                 old: None,
             };
-            if self.lookups.send(job).is_err() {
-                tracing::warn!("favicon cache thread is gone");
-            }
+            self.send(Task::Lookup(job));
         }
         Some(key)
+    }
+
+    /// Keeps `icon`, the favicon `page` showed, as its origin's seen icon, so it
+    /// is delivered on later runs. Returns the origin key, or `None` for pages
+    /// that have no site icon. The caller skips icons it already kept.
+    pub fn remember(&self, page: &str, icon: Arc<[u8]>) -> Option<String> {
+        let key = origin_key(page)?;
+        self.send(Task::Remember {
+            key: key.clone(),
+            icon,
+        });
+        Some(key)
+    }
+
+    fn send(&self, task: Task) {
+        if self.lookups.send(task).is_err() {
+            tracing::warn!("favicon cache thread is gone");
+        }
     }
 }
 
 /// Reads one origin from the cache and delivers its icon if it has one. Returns
 /// the job to fetch when the entry is missing or stale.
 fn lookup(cache: &DiskCache, mut job: Job, now: u64, deliver: &Deliver) -> Option<Job> {
+    if let Some(seen) = cache.load_seen(&job.key) {
+        deliver(job.key.clone(), Arrived::Seen(seen));
+    }
     let entry = cache.load(&job.key);
     if let Some(icon) = entry.as_ref().and_then(|e| e.icon.clone()) {
-        deliver(job.key.clone(), icon);
+        deliver(job.key.clone(), Arrived::Site(icon));
     }
     let fetch = entry.as_ref().is_none_or(|e| is_stale(&e.meta, now));
     job.old = entry;
@@ -124,7 +172,7 @@ fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, tiles: &Tiles, deliv
         if let Some(icon) = entry.icon
             && old_icon != Some(&icon)
         {
-            deliver(job.key, icon);
+            deliver(job.key, Arrived::Site(icon));
         }
     }
 }
@@ -214,6 +262,49 @@ mod tests {
         cache.store("gone", &missing)?;
         assert!(lookup(&cache, job("gone"), 2, &deliver).is_none());
         assert!(seen.lock().unwrap().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_seen_icon_is_delivered_even_when_the_site_has_none() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cache = DiskCache::new(dir.path());
+        cache.store_seen("k", b"page")?;
+        cache.store("k", &next_entry(None, Outcome::Missing, 100).unwrap())?;
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&got);
+        let deliver: Deliver = Arc::new(move |_, arrived| log.lock().unwrap().push(arrived));
+        assert!(lookup(&cache, job("k"), 200, &deliver).is_none());
+        assert_eq!(
+            *got.lock().unwrap(),
+            [Arrived::Seen(Arc::from(&b"page"[..]))]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn remembered_icons_are_written_before_later_lookups() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (deliver, _) = recorder();
+        let tiles = Tiles {
+            light: [240, 237, 229],
+            dark: [32, 31, 28],
+        };
+        let service = IconService::start(dir.path(), tiles, deliver);
+        let key = service.remember("https://a.test/x", Arc::from(&b"page"[..]));
+        assert_eq!(key.as_deref(), Some("https_a.test"));
+        assert_eq!(service.remember("about:blank", Arc::from(&b"x"[..])), None);
+        let cache = DiskCache::new(dir.path());
+        for _ in 0..200 {
+            if cache.load_seen("https_a.test").is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(
+            cache.load_seen("https_a.test").as_deref(),
+            Some(&b"page"[..])
+        );
         Ok(())
     }
 
