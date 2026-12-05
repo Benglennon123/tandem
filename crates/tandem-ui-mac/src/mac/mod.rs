@@ -216,6 +216,27 @@ impl BrowserChrome {
             .with_state(|s| s.set_find_count(tab, FindCount { active, total }));
     }
 
+    /// The human clicked an element of the tab's page in comment mode. The comment
+    /// box opens under it. See ADR 0058.
+    pub fn comment_picked(&self, tab: TabId, draft: crate::model::page_comments::Draft) {
+        self.controller.with_state(|s| s.comment_picked(tab, draft));
+    }
+
+    /// The tab's page found these comments' elements.
+    pub fn comment_found(&self, tab: TabId, ids: Vec<String>) {
+        self.controller.with_state(|s| s.comment_found(tab, ids));
+    }
+
+    /// A comment changed, here or by an agent. The list and the pins catch up.
+    pub fn comments_changed(&self) {
+        self.controller.with_state(|s| s.comments_changed());
+    }
+
+    /// The tab's page could not keep comment mode.
+    pub fn comment_mode_ended(&self, tab: TabId) {
+        self.controller.with_state(|s| s.comment_mode_ended(tab));
+    }
+
     /// The link under the pointer in a tab's page, as the page reports it.
     /// Empty when the pointer left the link.
     pub fn set_link_hover(&self, tab: TabId, url: &str) {

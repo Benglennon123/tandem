@@ -97,6 +97,15 @@ pub fn words(step: &Step) -> String {
                 cut(name, MAX_QUOTE)
             )
         }
+        Step::OpenedComment { text } => {
+            format!("picked up your comment \"{}\"", cut(&one_line(text), MAX_QUOTE))
+        }
+        Step::ResolvedComment { text } => {
+            format!("resolved your comment \"{}\"", cut(&one_line(text), MAX_QUOTE))
+        }
+        Step::AddedComment { text } => {
+            format!("left a comment: {}", cut(&one_line(text), MAX_QUOTE * 3))
+        }
     }
 }
 

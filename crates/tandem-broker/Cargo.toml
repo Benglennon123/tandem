@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+tandem-comments.workspace = true
 tandem-core.workspace = true
 tandem-engine.workspace = true
 tandem-recipes.workspace = true

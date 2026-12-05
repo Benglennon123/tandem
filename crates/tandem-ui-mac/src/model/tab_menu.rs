@@ -65,6 +65,8 @@ pub enum TabAction {
     NewSpace,
     /// Tab menu: make the tab's page a web panel, and open it.
     AddPanel,
+    /// Tab menu: turn comment mode on in the tab. See ADR 0058.
+    Comment,
     /// Panel menu: load the panel's page again.
     PanelReload,
     /// Panel menu: ask for the phone layout, or the desktop one again.
@@ -119,6 +121,7 @@ impl TabAction {
             Self::PinFolder => 23,
             Self::UnpinFolder => 24,
             Self::AddPanel => 40,
+            Self::Comment => 60,
             Self::PanelReload => 41,
             Self::PanelMobile => 42,
             Self::PanelMute => 43,
@@ -165,6 +168,7 @@ impl TabAction {
             23 => Self::PinFolder,
             24 => Self::UnpinFolder,
             40 => Self::AddPanel,
+            60 => Self::Comment,
             41 => Self::PanelReload,
             42 => Self::PanelMobile,
             43 => Self::PanelMute,
@@ -277,6 +281,9 @@ pub fn tab_menu(browser: &Browser, tab: TabId) -> Vec<MenuEntry> {
         menu.push(item("New folder with tab", TabAction::NewFolder, true));
         if super::web_panel::menu::can_be_panel(&t.url) {
             menu.push(item("Add to web panels", TabAction::AddPanel, true));
+        }
+        if super::page_comments::can_comment(&t.url) {
+            menu.push(item("Comment on page", TabAction::Comment, true));
         }
         let space = &browser.spaces()[space_index];
         if space.folder_of(tab).is_some() {
@@ -410,6 +417,7 @@ mod tests {
             TabAction::PinFolder,
             TabAction::UnpinFolder,
             TabAction::AddPanel,
+            TabAction::Comment,
             TabAction::PanelReload,
             TabAction::PanelMobile,
             TabAction::PanelMute,

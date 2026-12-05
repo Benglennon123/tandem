@@ -32,6 +32,8 @@ mod blocking;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod chrome;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod comments;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod extensions;
@@ -191,6 +193,7 @@ fn run() -> anyhow::Result<()> {
         launch::step("startup blocking", blocking::install);
         launch::step("startup passkeys", passkeys::install);
         launch::step("startup tailors", tailors::start);
+        launch::step("startup comments", comments::start);
         extensions::check_updates_in_background();
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");

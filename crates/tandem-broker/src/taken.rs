@@ -118,6 +118,7 @@ impl Broker {
         // Said first, so the agents page reads the tabs let go as its leaving.
         self.agent_left(agent);
         self.let_go_of_all(agent);
+        self.comments_released(agent);
         {
             let mut state = self.state();
             state.allowed.forget(agent);

@@ -13,7 +13,8 @@
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
-//! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
+//! `downloads-list`, the same with the Downloads list open, `comments`, comment mode
+//! with its list and a comment box open, or `comments-list`, the list alone. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
@@ -25,6 +26,9 @@
 #[cfg(target_os = "macos")]
 #[path = "support/agents_demo.rs"]
 mod agents_demo;
+#[cfg(target_os = "macos")]
+#[path = "support/comments_demo.rs"]
+mod comments_demo;
 #[cfg(target_os = "macos")]
 #[path = "support/downloads_demo.rs"]
 mod downloads_demo;
@@ -138,6 +142,11 @@ fn main() -> anyhow::Result<()> {
     let opener = browser.active_tab().map(|t| t.id);
     let content = PlaceholderContent::new();
     let browsers = content.browsers();
+    if matches!(demo.as_deref(), Some("comments" | "comments-list")) {
+        tandem_ui_mac::model::page_comments::set_enabled(true);
+        let url = browser.active_tab().map(|t| t.url.clone()).unwrap_or_default();
+        *content.comments().borrow_mut() = comments_demo::comments(&url);
+    }
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
@@ -219,6 +228,15 @@ fn main() -> anyhow::Result<()> {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
+        Some(which @ ("comments" | "comments-list")) => {
+            chrome.perform(Command::Comments);
+            if let Some(tab) = opener {
+                chrome.comment_found(tab, comments_demo::found());
+                if which == "comments" {
+                    chrome.comment_picked(tab, comments_demo::picked());
+                }
+            }
+        }
         Some("glance") => {
             if let Some(opener) = opener {
                 chrome.open_glance(

@@ -72,6 +72,10 @@
       previewTailor: (...a) => page('previewTailor', ...a),
       proposeTailor: (...a) => page('proposeTailor', ...a),
       listTailors: (...a) => page('listTailors', ...a),
+      comments: (o) => call('comments', o ?? {}),
+      openComment: (id) => call('openComment', id),
+      resolveComment: (id, reply) => call('resolveComment', id, reply),
+      addComment: (...a) => page('addComment', ...a),
     }),
   });
 })();

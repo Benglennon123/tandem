@@ -125,6 +125,7 @@ impl State {
             }
             TabAction::SiteBlocking(on) => self.site_blocking(tab, on),
             TabAction::AddPanel => self.add_panel_from(tab),
+            TabAction::Comment => self.comment_on(tab),
             TabAction::PanelReload
             | TabAction::PanelMobile
             | TabAction::PanelMute

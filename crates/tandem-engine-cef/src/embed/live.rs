@@ -45,6 +45,14 @@ impl BrowserHandle {
         rx.await.map_err(|_| tandem_engine::EngineError::Closed)
     }
 
+    /// Whether an agent drives this page now.
+    pub(crate) fn has_owner(&self) -> bool {
+        self.owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
     /// Sets the agent driving this page.
     pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
         *self.owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);

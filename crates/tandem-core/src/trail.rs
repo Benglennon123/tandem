@@ -165,6 +165,21 @@ pub enum Step {
         /// The tailor's name.
         name: String,
     },
+    /// Opened one of the human's page comments to work on it. See ADR 0058.
+    OpenedComment {
+        /// What the comment says.
+        text: String,
+    },
+    /// Resolved a page comment, with a reply.
+    ResolvedComment {
+        /// What the comment says.
+        text: String,
+    },
+    /// Left a page comment of its own for the human.
+    AddedComment {
+        /// What it said.
+        text: String,
+    },
 }
 
 /// What a script did in the page and what it read, as the broker watched it.

@@ -15,6 +15,7 @@
 pub mod api;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod bytes;
+pub mod comments;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod fields;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
@@ -34,6 +35,10 @@ pub const DECLARATIONS: &str = include_str!("api.d.ts");
 /// TypeScript declarations of the tailor methods, shown only while tailors are on. They
 /// go in the `code` argument's description, since the tool's own is full. See ADR 0046.
 pub const TAILOR_DECLARATIONS: &str = include_str!("tailors.d.ts");
+
+/// TypeScript declarations of the comment methods, shown only while comments are on,
+/// for the same reason. See ADR 0058.
+pub const COMMENT_DECLARATIONS: &str = include_str!("comments.d.ts");
 
 /// The JavaScript that installs the `tandem` object in the sandbox.
 pub const BINDINGS: &str = include_str!("api.js");

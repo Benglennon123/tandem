@@ -168,6 +168,15 @@ pub const TAILORS: Flag = flag(
     "crates/tandem-tailors/src/lib.rs",
     Some(52),
 );
+/// Page comments: the human pins notes to elements for coding agents.
+pub const COMMENTS: Flag = flag(
+    "TANDEM_COMMENTS",
+    Kind::Product,
+    "Page comments: comment mode, the comment list and the agent's comment tools.",
+    Unset::Off,
+    "crates/tandem-comments/src/lib.rs",
+    Some(58),
+);
 /// Chrome extensions from the Web Store.
 pub const EXTENSIONS: Flag = flag(
     "TANDEM_EXTENSIONS",
@@ -474,6 +483,7 @@ pub const APP: Flag = flag(
 pub const ALL: &[Flag] = &[
     RECIPES,
     TAILORS,
+    COMMENTS,
     EXTENSIONS,
     WEB_PANELS,
     LOAD_AHEAD,

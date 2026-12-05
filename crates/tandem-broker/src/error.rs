@@ -98,6 +98,12 @@ pub enum BrokerError {
     /// A tailor was refused, such as one with no site or no code.
     #[error("{0}")]
     Tailor(String),
+    /// Page comments are not on in this tandem.
+    #[error("comments are off in this tandem. The human turns them on")]
+    CommentsOff,
+    /// A comment call was refused, such as an unknown ID or empty text.
+    #[error("{0}")]
+    Comment(String),
     /// The download could not be read from disk.
     #[error("download {id} could not be read: {source}")]
     DownloadIo {
@@ -110,7 +116,7 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 27] = [
+    pub const CODES: [&'static str; 29] = [
         "unknown_tab",
         "not_owner",
         "paused",
@@ -138,6 +144,8 @@ impl BrokerError {
         "site_rule",
         "tailors_off",
         "tailor_refused",
+        "comments_off",
+        "comment_refused",
     ];
 
     /// A short fixed code for the kind of error, such as `paused`. Unlike the
@@ -172,6 +180,8 @@ impl BrokerError {
             Self::SiteRule(_) => "site_rule",
             Self::TailorsOff => "tailors_off",
             Self::Tailor(_) => "tailor_refused",
+            Self::CommentsOff => "comments_off",
+            Self::Comment(_) => "comment_refused",
         }
     }
 }
@@ -217,6 +227,8 @@ mod tests {
             },
             BrokerError::SiteRule("too long".into()),
             BrokerError::TailorsOff,
+            BrokerError::CommentsOff,
+            BrokerError::Comment("x".into()),
             BrokerError::Tailor("no".into()),
         ];
         for e in &errors {

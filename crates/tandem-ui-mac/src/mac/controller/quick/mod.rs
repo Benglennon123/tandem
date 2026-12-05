@@ -197,7 +197,12 @@ impl State {
                 }
             }
             // A quick window has no find bar.
-            Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {}
+            Command::Find
+            | Command::FindNext
+            | Command::FindPrevious
+            | Command::CloseFind
+            | Command::Comments
+            | Command::CloseComments => {}
             page if page.is_page_command() => self.content.page_command(tab, page),
             _ => return QuickRoute::Main,
         }

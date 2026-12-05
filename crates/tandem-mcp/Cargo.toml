@@ -18,6 +18,7 @@ tandem-core.workspace = true
 tandem-broker.workspace = true
 tandem-recipes.workspace = true
 tandem-tailors.workspace = true
+tandem-comments.workspace = true
 tandem-telemetry.workspace = true
 tandem-codemode = { workspace = true, optional = true }
 rmcp.workspace = true

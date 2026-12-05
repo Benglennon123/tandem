@@ -235,6 +235,29 @@ pub trait Page: Send + Sync {
         })
     }
 
+    /// How to find `node` again for a page comment, and where it is now. See ADR 0058.
+    async fn describe(
+        &mut self,
+        node: &NodeRef,
+    ) -> Result<tandem_core::ElementTarget, EngineError> {
+        let _ = node;
+        Err(EngineError::Unsupported {
+            what: "describe".to_owned(),
+        })
+    }
+
+    /// Finds a comment's element on the page as it is now, or `None` when nothing
+    /// fits. See ADR 0058.
+    async fn find_target(
+        &mut self,
+        target: &tandem_core::ElementTarget,
+    ) -> Result<Option<NodeRef>, EngineError> {
+        let _ = target;
+        Err(EngineError::Unsupported {
+            what: "find_target".to_owned(),
+        })
+    }
+
     /// Puts `tailor` on this page alone, now and on its loads, for an agent to check
     /// before it proposes it. `None` takes the preview off. Returns the errors its CSS
     /// or script raised. See ADR 0052.

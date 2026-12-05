@@ -26,6 +26,9 @@
 //!   each agent's last proven code mode run, for `save_recipe`.
 //! - **Tailors.** With a [`tandem_tailors::TailorStore`], agents preview tailors in
 //!   their tab and hand them to the human for review. See ADR 0052.
+//! - **Comments.** With a [`tandem_comments::CommentStore`], agents list the human's
+//!   page comments, open one on its page, resolve it with a reply, and leave their own.
+//!   See ADR 0058.
 //! - **Logging.** Every accepted action is appended to the per-agent [`ActionLog`].
 //! - **Trail.** Each action that worked goes to the [`TrailHook`] as a step the human
 //!   can read, with its target named and secrets left out.
@@ -36,6 +39,7 @@
 
 mod agents;
 mod calls;
+mod comments;
 mod control;
 mod current;
 mod download_text;
@@ -68,6 +72,7 @@ use tokio::sync::Mutex as AsyncMutex;
 
 pub use agents::AgentHook;
 pub use calls::ToolCall;
+pub use comments::OpenedComment;
 pub use control::ControlHook;
 pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
@@ -113,6 +118,7 @@ pub struct Broker {
     approvals: bool,
     sites: Arc<tandem_session::SitePermissions>,
     site_rules: Option<Arc<tandem_site_rules::SiteRuleStore>>,
+    comments: Option<comments::Comments>,
 }
 
 impl std::fmt::Debug for Broker {
@@ -146,6 +152,7 @@ impl Broker {
             approvals: true,
             sites: Arc::default(),
             site_rules: None,
+            comments: None,
         }
     }
 

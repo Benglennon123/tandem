@@ -18,6 +18,8 @@ use tandem_core::{Control, SessionId, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
+use crate::model::page_comments::CommentAction;
+use crate::model::page_comments::pins::PinSpec;
 use crate::model::{Command, DownloadId, FindRequest, Tab, UnloadReason};
 use crate::tokens::{Color, Face, radius, text};
 
@@ -166,6 +168,33 @@ pub trait ContentSource {
     /// The human turned blocking on or off for the tab's site. Remember it and
     /// reload the page.
     fn set_site_blocking(&mut self, _tab: &Tab, _on: bool) {}
+
+    /// Turn comment mode on or off in a tab's page: highlight what is under the
+    /// pointer and report a click as a pick. See ADR 0058.
+    fn comment_mode(&mut self, _tab: TabId, _on: bool) {}
+
+    /// Pick again, once the comment box for the last pick closed.
+    fn comment_resume(&mut self, _tab: TabId) {}
+
+    /// Show these pins on a tab's page while it is in comment mode.
+    fn comment_pins(&mut self, _tab: TabId, _pins: Vec<PinSpec>) {}
+
+    /// Scroll to a comment's element and outline it.
+    fn comment_select(&mut self, _tab: TabId, _id: &str) {}
+
+    /// The comments on the site of `url`, oldest first.
+    fn comments_for(&self, _url: &str) -> Vec<tandem_core::Comment> {
+        Vec::new()
+    }
+
+    /// Keep the human's comment on the element they picked in `tab`. An error is
+    /// one line to show under the comment box.
+    fn save_comment(&mut self, _tab: TabId, _text: &str) -> Result<(), String> {
+        Err("Comments are off in this tandem.".to_owned())
+    }
+
+    /// Mark a comment done, open it again, or delete it.
+    fn comment_action(&mut self, _id: &str, _action: CommentAction) {}
 }
 
 struct Placeholder {
@@ -182,6 +211,7 @@ pub type PlaceholderBrowsers = Rc<RefCell<Vec<Retained<NSView>>>>;
 pub struct PlaceholderContent {
     pages: HashMap<TabId, Placeholder>,
     browsers: PlaceholderBrowsers,
+    comments: Rc<RefCell<Vec<tandem_core::Comment>>>,
 }
 
 impl PlaceholderContent {
@@ -195,6 +225,12 @@ impl PlaceholderContent {
     #[must_use]
     pub fn browsers(&self) -> PlaceholderBrowsers {
         Rc::clone(&self.browsers)
+    }
+
+    /// The comments the pages have, for a demo of comment mode.
+    #[must_use]
+    pub fn comments(&self) -> Rc<RefCell<Vec<tandem_core::Comment>>> {
+        Rc::clone(&self.comments)
     }
 }
 
@@ -295,6 +331,16 @@ impl ContentSource for PlaceholderContent {
 
         self.pages.insert(tab.id, Placeholder { title, url });
         Retained::into_super(page)
+    }
+
+    fn comments_for(&self, url: &str) -> Vec<tandem_core::Comment> {
+        let site = tandem_core::site::of(url);
+        self.comments
+            .borrow()
+            .iter()
+            .filter(|c| tandem_core::site::of(&c.url) == site)
+            .cloned()
+            .collect()
     }
 
     fn navigate(&mut self, tab: &Tab) {

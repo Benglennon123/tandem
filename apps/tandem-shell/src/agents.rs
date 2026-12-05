@@ -94,6 +94,11 @@ fn serve(socket: &Path, on_broker: impl FnOnce(Arc<Broker>)) -> anyhow::Result<(
             Some(store) => broker.with_tailors(store),
             None => broker,
         };
+        // Page comments, when `TANDEM_COMMENTS` turns them on. See ADR 0058.
+        let broker = match crate::comments::store() {
+            Some(store) => broker.with_comments(store),
+            None => broker,
+        };
         let broker = Arc::new(broker);
         on_broker(Arc::clone(&broker));
         tandem_mcp::serve_unix_then(socket, broker, crate::launch::mcp_ready)

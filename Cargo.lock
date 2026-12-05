@@ -3035,6 +3035,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "tandem-comments",
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
@@ -3060,6 +3061,20 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "tandem-comments"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tandem-core",
+ "tandem-durable",
+ "tandem-workspace-hack",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -3202,6 +3217,7 @@ dependencies = [
  "serde_json",
  "tandem-broker",
  "tandem-codemode",
+ "tandem-comments",
  "tandem-core",
  "tandem-engine",
  "tandem-recipes",
@@ -3358,6 +3374,7 @@ dependencies = [
  "tandem-access",
  "tandem-adblock",
  "tandem-broker",
+ "tandem-comments",
  "tandem-core",
  "tandem-durable",
  "tandem-engine",

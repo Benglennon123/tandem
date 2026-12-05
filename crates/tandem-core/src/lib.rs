@@ -7,6 +7,7 @@
 pub mod action;
 pub mod agents;
 pub mod approval;
+pub mod comment;
 pub mod control;
 pub mod dialog;
 pub mod evaluate;
@@ -29,6 +30,7 @@ pub mod wait;
 
 pub use action::{Action, ActionRecord, ActionResult, LogEntry};
 pub use approval::{Answer, Ask, AskKind};
+pub use comment::{Comment, CommentAuthor, CommentState, ElementTarget, NewComment};
 pub use control::{Control, HumanTab};
 pub use dialog::{DialogAnswer, DialogKind, OpenDialog};
 pub use evaluate::{Evaluate, Script};

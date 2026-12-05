@@ -39,7 +39,9 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
         | BrokerError::NotTaken(_)
         | BrokerError::SiteRule(_)
         | BrokerError::TailorsOff
-        | BrokerError::Tailor(_) => McpError::invalid_params(e.to_string(), data),
+        | BrokerError::Tailor(_)
+        | BrokerError::CommentsOff
+        | BrokerError::Comment(_) => McpError::invalid_params(e.to_string(), data),
         BrokerError::Paused { .. }
         | BrokerError::AgentPaused
         | BrokerError::Stopped
@@ -77,6 +79,9 @@ impl TandemServer {
             let mut tool_router = tool_router;
             if broker.tailors().is_some() {
                 crate::code::tool::add_tailors(&mut tool_router);
+            }
+            if broker.comment_store().is_some() {
+                crate::code::tool::add_comments(&mut tool_router);
             }
             tool_router
         };
@@ -168,10 +173,17 @@ impl ServerHandler for TandemServer {
             client,
             session: self.session.to_string(),
         });
+        if let Some(news) = self.broker.comment_news() {
+            tokio::spawn(crate::channel::tell(news, context.peer.clone()));
+        }
     }
 
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        let mut capabilities = ServerCapabilities::builder().enable_tools().build();
+        if self.broker.comment_store().is_some() {
+            capabilities.experimental = Some(crate::channel::capability());
+        }
+        ServerConfig::new(capabilities)
             .with_server_info(Implementation::new("tandem", env!("CARGO_PKG_VERSION")))
             .with_instructions(instructions(self.broker.recipes().is_some()))
     }

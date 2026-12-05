@@ -55,6 +55,12 @@ impl State {
             trail: shown_in(&self.ui.trail.host, root),
             replay: shown_in(&self.ui.replay.host, root),
             find: shown_in(self.find.host(), root),
+            comments: self
+                .comments
+                .hosts()
+                .into_iter()
+                .filter_map(|host| shown_in(host, root))
+                .collect(),
             glance: self.tab_views.glance().and_then(|tab| {
                 shown_in(self.glance.host(), root).map(|card| GlanceLayer { tab, card })
             }),

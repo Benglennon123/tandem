@@ -42,6 +42,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
 | `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0052](adr/0052-tailors-fit-a-site-to-you.md). |
+| `tandem-comments` | Page comments: notes the human, or an agent, pins to an element of a live page for a coding agent, in `<profile>/comments/`. Plain data. Behind `TANDEM_COMMENTS=1`. See [ADR 0058](adr/0058-page-comments-for-coding-agents.md). |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
@@ -145,6 +146,15 @@ A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on 
 2. The engine carries the set to renderers in each new browser's extra info, a process message on each change, and again on each main frame load start. The renderer puts the CSS in as a constructed sheet and runs the JS once per page, from `on_context_created`, before page scripts run. `tailors/script.rs` builds that page code and is tested without CEF.
 3. Agents call `previewTailor`, `proposeTailor` and `listTailors` in code mode. A preview runs in the agent's own tab through DevTools. A proposal is kept as waiting and never runs. The broker refuses JS on a site where the human denied scripts, and `snapshot` names the tailors on the page.
 4. The review card in `tailor_review.rs` shows a waiting tailor over its page, with its CSS on the page and its code as text. Approve makes it live. `tailor_menu.rs` is the page menu, and `mac/settings/tailors.rs` the Settings pane.
+
+### Page comments
+
+The human points at an element of their page and leaves a comment, and a coding agent picks it up. See [ADR 0058](adr/0058-page-comments-for-coding-agents.md). A prototype, on only with `TANDEM_COMMENTS=1`.
+
+1. `apps/tandem-shell/src/comments.rs` opens the one `CommentStore` and shares it with the broker and the chrome. Each change reaches every window, so the list and pins catch up with an agent's reply.
+2. The chrome's comment mode (`model::page_comments`, `mac::controller::comments`) asks the shell to start `tandem_engine_cef::comments::human::CommentMode` on the tab. It attaches DevTools to the human's tab, turns on Chromium's inspect mode, and reports each pick with a locator, an outline from the accessibility tree and a cropped PNG. Pins are drawn by `pins.js` in an isolated world. Leaving the mode takes the session away, unless an agent took the tab meanwhile.
+3. Agents call `comments`, `openComment`, `resolveComment` and `addComment` in code mode (`tandem-mcp/src/code/comments.rs`). `openComment` uses the tab on the page, else takes the human's, else opens one, and finds the element through `Page::find_target`. `addComment` describes a node through `Page::describe`. Both run `locate.js`, the same page code the pins use.
+4. While comments are on, the MCP server declares Claude Code's `claude/channel` capability and sends each new human comment as `notifications/claude/channel` (`tandem-mcp/src/channel.rs`).
 
 ## Extensions
 

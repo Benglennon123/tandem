@@ -248,6 +248,19 @@ pub(crate) fn release(browser: &BrowserHandle) {
     });
 }
 
+/// Takes away the DevTools session comment mode used on a human's page, unless an
+/// agent holds the page now. See [`crate::comments::human`].
+pub(crate) fn forget_unowned(browser: &BrowserHandle) {
+    let slot = browser.slot.clone();
+    let owned = browser.clone();
+    post_to_ui(move || {
+        if owned.has_owner() {
+            return;
+        }
+        slot.run(|live| forget(live.id()));
+    });
+}
+
 /// The browser closed. Fails its waiting calls and ends its event streams.
 pub(crate) fn forget(browser: i32) {
     if sessions().remove(&browser).is_some() {

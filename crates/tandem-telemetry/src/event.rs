@@ -126,6 +126,13 @@ pub enum Event {
         /// Whether it has JavaScript.
         has_js: bool,
     },
+    /// A page comment was saved. Never its text, page or element. See ADR 0058.
+    CommentAdded {
+        /// `you` or `agent`: who wrote it.
+        by: &'static str,
+    },
+    /// An agent resolved a page comment with a reply. Never the reply.
+    CommentResolved,
     /// An import from another browser finished. `browser` is its name.
     ImportFinished {
         /// The browser, such as `safari`.
@@ -171,6 +178,8 @@ impl Event {
             Self::PageUnresponsive => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
             Self::TailorSaved { .. } => "tailor_saved",
+            Self::CommentAdded { .. } => "comment_added",
+            Self::CommentResolved => "comment_resolved",
             Self::ImportFinished { .. } => "import_finished",
             Self::StoreRecovered { .. } => "store_recovered",
             Self::ErrorLogged { .. } => "error_logged",
@@ -263,6 +272,8 @@ impl Event {
                 json!({ "made_by": made_by, "has_js": has_js })
             }
             Self::ImportFinished { browser } => json!({ "browser": browser }),
+            Self::CommentAdded { by } => json!({ "by": by }),
+            Self::CommentResolved => json!({}),
             Self::ErrorLogged { target, at } => json!({ "target": target, "at": at }),
         };
         object(value)

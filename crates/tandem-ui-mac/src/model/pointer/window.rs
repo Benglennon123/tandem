@@ -36,6 +36,8 @@ pub enum ChromePart {
     Replay,
     /// The find bar.
     FindBar,
+    /// Comment mode's list and comment box. See ADR 0058.
+    Comments,
     /// The dimmed sheet around a Glance. A click dismisses the Glance.
     GlanceScrim,
     /// A Glance card's header and buttons.
@@ -104,6 +106,8 @@ pub struct Overlays {
     pub replay: Option<Rect>,
     /// The find bar.
     pub find: Option<Rect>,
+    /// Comment mode's list and comment box.
+    pub comments: Vec<Rect>,
     /// The Glance card. Its scrim covers the sheet.
     pub glance: Option<GlanceLayer>,
     /// The command bar. Its scrim covers the window.
@@ -265,6 +269,11 @@ fn push_floating(out: &mut PointerScene, overlays: &Overlays, content: Rect, win
     if let Some(find) = overlays.find {
         out.push(
             Layer::clicks(clip(find, window), chrome(ChromePart::FindBar)).rounded(radius::CONTROL),
+        );
+    }
+    for card in &overlays.comments {
+        out.push(
+            Layer::clicks(clip(*card, window), chrome(ChromePart::Comments)).rounded(radius::SHEET),
         );
     }
     if let Some(glance) = overlays.glance {

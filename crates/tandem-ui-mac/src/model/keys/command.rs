@@ -110,6 +110,11 @@ pub enum Command {
     /// Turn ad and tracker blocking on (`true`) or off for the active tab's site,
     /// then reload it.
     SiteBlocking(bool),
+    /// Turn comment mode on or off in the active tab: point at an element and leave a
+    /// comment for a coding agent. See ADR 0058.
+    Comments,
+    /// Leave comment mode.
+    CloseComments,
     /// Make the active tab's page a web panel and open it.
     AddPanel,
     /// Close the open web panel, or open the one shown last.
@@ -190,6 +195,8 @@ impl Command {
             Self::OpenSettings => 52,
             Self::SiteBlocking(false) => 53,
             Self::SiteBlocking(true) => 54,
+            Self::Comments => 62,
+            Self::CloseComments => 63,
             Self::AddPanel => 55,
             Self::TogglePanel => 56,
             Self::OpenAgents => 57,
@@ -244,6 +251,8 @@ impl Command {
             52 => Self::OpenSettings,
             53 => Self::SiteBlocking(false),
             54 => Self::SiteBlocking(true),
+            62 => Self::Comments,
+            63 => Self::CloseComments,
             55 => Self::AddPanel,
             56 => Self::TogglePanel,
             57 => Self::OpenAgents,
@@ -321,6 +330,8 @@ mod tests {
             Command::AddExtension,
             Command::AddPanel,
             Command::TogglePanel,
+            Command::Comments,
+            Command::CloseComments,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -382,6 +393,8 @@ mod tests {
                 | Command::SiteBlocking(_)
                 | Command::AddPanel
                 | Command::TogglePanel
+                | Command::Comments
+                | Command::CloseComments
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}

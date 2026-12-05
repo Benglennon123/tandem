@@ -47,6 +47,10 @@ pub const OPS: &[&str] = &[
     "previewTailor",
     "proposeTailor",
     "listTailors",
+    "comments",
+    "openComment",
+    "resolveComment",
+    "addComment",
 ];
 
 /// Reads argument `i` of `op` as a `T`. A missing argument reads as `null`.
@@ -367,6 +371,9 @@ pub async fn dispatch(
         "previewTailor" | "proposeTailor" | "listTailors" => {
             super::tailors::dispatch(broker, agent, op, args).await
         }
+        "comments" | "openComment" | "resolveComment" | "addComment" => {
+            super::comments::dispatch(broker, agent, op, args).await
+        }
         "readDownload" => {
             let id = arg::<String>(op, args, 0, "id")?;
             Ok(json!(broker.read_download(agent, &id).await.map_err(err)?))
@@ -404,6 +411,7 @@ mod tests {
         let declarations = [
             super::super::DECLARATIONS,
             super::super::TAILOR_DECLARATIONS,
+            super::super::COMMENT_DECLARATIONS,
         ]
         .concat();
         for op in OPS {

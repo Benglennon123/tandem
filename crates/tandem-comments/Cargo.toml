@@ -1,0 +1,24 @@
+[package]
+name = "tandem-comments"
+description = "Page comments the human pins to elements for coding agents, kept in the profile."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+tandem-durable.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tandem-workspace-hack.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

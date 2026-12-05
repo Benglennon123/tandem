@@ -315,6 +315,11 @@ pub(super) fn windows() -> Option<Rc<BrowserWindows>> {
     WINDOWS.with(|w| w.borrow().clone())
 }
 
+/// Every open window, for the app's other parts on the main thread.
+pub(crate) fn windows_handle() -> Option<Rc<BrowserWindows>> {
+    windows()
+}
+
 /// Opens an agent's tab under the broker's ID, in the agent group of the normal
 /// window the human used last, and returns its browser for the agent to drive.
 /// `None` if the chrome is not up or the page could not be made.

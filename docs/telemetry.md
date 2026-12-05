@@ -53,6 +53,8 @@ Sent while "Share anonymous usage" is on.
 | `setting_changed` | `section`, such as `appearance` | You changed a setting. Not its new value. |
 | `import_finished` | `browser`, such as `safari` | An import finished. Not what it brought in. |
 | `tailor_saved` | `made_by`: `you` or `agent`, `has_js` | You approved a tailor. Not its site, name or code. Only while tailors are on. |
+| `comment_added` | `by`: `you` or `agent` | A page comment was saved. Not its text, page, element or screenshot. Only while comments are on. |
+| `comment_resolved` | none | An agent resolved a page comment. Not its reply. Only while comments are on. |
 
 ### Agent sessions
 

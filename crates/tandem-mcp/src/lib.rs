@@ -19,7 +19,8 @@
 
 pub mod code;
 pub mod screenshot;
-pub mod server;
+mod channel;
+mod server;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;

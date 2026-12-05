@@ -17,6 +17,16 @@ use crate::TandemServer;
 /// Adds the tailor methods to the `code` argument of `execute`, for a browser with
 /// tailors on. The tool's own description is at the length clients show.
 pub(crate) fn add_tailors(router: &mut ToolRouter<TandemServer>) {
+    add_declarations(router, super::TAILOR_DECLARATIONS);
+}
+
+/// Adds the comment methods the same way, for a browser with comments on.
+pub(crate) fn add_comments(router: &mut ToolRouter<TandemServer>) {
+    add_declarations(router, super::COMMENT_DECLARATIONS);
+}
+
+/// Appends `declarations` to the `code` argument's description.
+fn add_declarations(router: &mut ToolRouter<TandemServer>, declarations: &str) {
     let Some(route) = router.map.get_mut("execute") else {
         return;
     };
@@ -30,7 +40,7 @@ pub(crate) fn add_tailors(router: &mut ToolRouter<TandemServer>) {
             .get("description")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let more = format!("{before}\n\n```ts\n{}```", super::TAILOR_DECLARATIONS);
+        let more = format!("{before}\n\n```ts\n{declarations}```");
         code.insert("description".to_owned(), Value::String(more));
     }
     route.attr.input_schema = std::sync::Arc::new(schema);
@@ -258,6 +268,21 @@ mod tests {
         let with = code(&router);
         assert!(with.contains("  previewTailor("), "{with}");
         assert!(with.contains("one run, not one run per row"));
+    }
+
+    #[test]
+    fn comment_methods_show_only_when_added() {
+        let code = |router: &ToolRouter<TandemServer>| {
+            let tools = router.list_all();
+            tools[0].input_schema["properties"]["code"]["description"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let mut router = TandemServer::code_router();
+        assert!(!code(&router).contains("openComment("));
+        add_comments(&mut router);
+        assert!(code(&router).contains("  openComment("));
     }
 
     #[test]

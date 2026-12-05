@@ -21,6 +21,8 @@ use tandem_engine_cef::embed::{
 use tandem_engine_cef::pip::PipReport;
 use tandem_engine_cef::private::PrivateContext;
 use tandem_ui_mac::mac::ContentSource;
+use tandem_ui_mac::model::page_comments::CommentAction;
+use tandem_ui_mac::model::page_comments::pins::PinSpec;
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{
     Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, UnloadReason,
@@ -94,6 +96,7 @@ impl CefContent {
         nearby_sign_in::detach(tab);
         crate::approvals::detach(tab);
         crate::tailor_review::detach(tab);
+        crate::comments::detach(tab);
         passkeys::untrack(tab);
         let page = self.pages.borrow_mut().remove(&tab);
         drop(page);
@@ -542,5 +545,41 @@ impl ContentSource for CefContent {
     fn set_site_blocking(&mut self, tab: &Tab, on: bool) {
         crate::blocking::set_site_blocking(&tab.url, self.private.is_some(), on);
         self.page_command(tab.id, Command::Reload);
+    }
+
+    fn comment_mode(&mut self, tab: TabId, on: bool) {
+        // Private windows keep nothing, comments included.
+        if self.private.is_some() {
+            return;
+        }
+        let browser = self.pages.borrow().get(&tab).map(EmbeddedBrowser::handle);
+        crate::comments::set_mode(tab, browser, on);
+    }
+
+    fn comment_resume(&mut self, tab: TabId) {
+        crate::comments::resume(tab);
+    }
+
+    fn comment_pins(&mut self, tab: TabId, pins: Vec<PinSpec>) {
+        crate::comments::set_pins(tab, pins);
+    }
+
+    fn comment_select(&mut self, tab: TabId, id: &str) {
+        crate::comments::select(tab, id);
+    }
+
+    fn comments_for(&self, url: &str) -> Vec<tandem_core::Comment> {
+        if self.private.is_some() {
+            return Vec::new();
+        }
+        crate::comments::for_site(url)
+    }
+
+    fn save_comment(&mut self, tab: TabId, text: &str) -> Result<(), String> {
+        crate::comments::save(tab, text)
+    }
+
+    fn comment_action(&mut self, id: &str, action: CommentAction) {
+        crate::comments::act(id, action);
     }
 }

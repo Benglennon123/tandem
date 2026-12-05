@@ -86,6 +86,19 @@ impl Recorder {
             .collect();
     }
 
+    /// The human has these tabs open, on these pages.
+    pub(crate) fn set_human_tab_urls(&self, tabs: &[(tandem_core::TabId, &str)]) {
+        *self.human.lock().unwrap_or_else(PoisonError::into_inner) = tabs
+            .iter()
+            .map(|&(id, url)| HumanTab {
+                id,
+                url: url.to_owned(),
+                title: "Human".to_owned(),
+                active: false,
+            })
+            .collect();
+    }
+
     fn page(&self, owner: PageOwner) -> Box<dyn Page> {
         self.page_of(owner, false)
     }
@@ -231,6 +244,28 @@ impl Page for RecordedPage {
             height: 1,
             mark: None,
         })
+    }
+
+    /// Describes a node as `#<ref>`, written `describe <ref>`.
+    async fn describe(
+        &mut self,
+        node: &tandem_core::NodeRef,
+    ) -> Result<tandem_core::ElementTarget, EngineError> {
+        push(&self.calls, format!("describe {node}"));
+        Ok(tandem_core::ElementTarget {
+            css: format!("#{node}"),
+            tag: "button".to_owned(),
+            ..tandem_core::ElementTarget::default()
+        })
+    }
+
+    /// Finds every target at `e1`, written `find <css>`.
+    async fn find_target(
+        &mut self,
+        target: &tandem_core::ElementTarget,
+    ) -> Result<Option<tandem_core::NodeRef>, EngineError> {
+        push(&self.calls, format!("find {}", target.css));
+        Ok(Some(tandem_core::NodeRef::from("e1")))
     }
 
     async fn preview_tailor(

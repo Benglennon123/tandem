@@ -61,6 +61,8 @@ impl Command {
             Self::SiteBlocking(false) => "site_blocking_off",
             Self::SiteBlocking(true) => "site_blocking_on",
             Self::AddPanel => "add_panel",
+            Self::Comments => "comments",
+            Self::CloseComments => "close_comments",
             Self::TogglePanel => "toggle_panel",
             Self::Split(SplitCommand::Toggle) => "split_toggle",
             Self::Split(SplitCommand::Swap) => "split_swap",

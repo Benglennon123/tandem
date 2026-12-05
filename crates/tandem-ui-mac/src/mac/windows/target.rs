@@ -101,6 +101,8 @@ define_class!(
                             | Command::FindNext
                             | Command::FindPrevious
                             | Command::CloseFind
+                            | Command::Comments
+                            | Command::CloseComments
                     )
                 )
             } else {

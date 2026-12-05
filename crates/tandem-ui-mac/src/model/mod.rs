@@ -32,6 +32,7 @@ pub mod licenses;
 pub mod link;
 pub mod nearby_sign_in;
 pub mod page;
+pub mod page_comments;
 pub mod pages;
 pub mod permissions;
 pub mod pill;

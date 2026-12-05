@@ -46,6 +46,9 @@ define_class!(
                     | Command::FindPrevious
                     | Command::CloseFind),
                 ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                Some(command @ (Command::Comments | Command::CloseComments)) => {
+                    self.with_state(|s| s.comments_enabled(command)).unwrap_or(false)
+                }
                 Some(Command::AddPanel | Command::TogglePanel) => {
                     self.with_state(|s| s.has_panels()).unwrap_or(false)
                 }
@@ -126,6 +129,7 @@ impl ChromeController {
         let ui = Timed::quiet("window views", || build_ui(mtm, &this));
         let find = find::FindBar::new(mtm, &this, &ui.root, &ui.command.scrim);
         let glance = glance::GlanceCard::new(mtm, &this, &ui.root, &ui.command.scrim);
+        let comments = comments::CommentsView::new(mtm, &this, &ui.root, &ui.command.scrim);
         let downloads = downloads::DownloadsView::new(mtm, &this, &ui.sidebar, &ui.downloads_card);
         let closed = closed::ClosedPanelViews::new(mtm, &this, &ui.sidebar_bg);
         let panels =
@@ -152,6 +156,7 @@ impl ChromeController {
             session: None,
             history: None,
             find,
+            comments,
             glance,
             quick: quick::QuickWindows::new(&this),
             ahead: ahead::AheadRunner::new(&this),

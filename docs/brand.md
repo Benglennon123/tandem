@@ -575,6 +575,24 @@ A tailor changes how one site looks or works, every visit: "The site you love, y
 - The page menu and Settings use switches and checks in ink. A waiting tailor says "waiting for your review" in `ink-2`, never a warning color.
 - With no tailors yet, Settings says so in one calm line and suggests asking an agent.
 
+## Comments
+
+The human points at an element of their page and leaves a comment for a coding agent. A prototype, shown only with `TANDEM_COMMENTS=1`. See [ADR 0058](adr/0058-page-comments-for-coding-agents.md).
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `comment-list` | 340 pt | The list card at the page's top right |
+| `comment-box` | 300 by 112 pt | The comment box under the picked element |
+| `comment-pin` | 20 pt high, radius 10, 11 pt `caption` numbers | A pin on the page, at its element's top right |
+
+- Comment mode is the human's, so it is paper and ink. The hover highlight is `ink` at 10 percent, with no tooltip. Menu copy: "Comment on page", "Leave comment mode".
+- Both cards are `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, as Glance's. The box names the element in `small` `ink-3`, then the field on a `wash` well with "What should change here?", then Cancel in `ink-2` and Save in `ink`. A problem is one `small` line in `danger`.
+- The list's head is "Comments · 2 open" in `caption` `ink-3`, then the hint in `small` `ink-2`. Each row is its pin number in `caption` `ink-2`, the words in `body` `ink`, or `ink-2` once done, the element in `small` `ink-3`, then its state. Buttons are words in `small` `ink-2`. Other pages' open comments follow under "Elsewhere on this site".
+- A pin is `ink` with `sheet` numbers and a `sheet` ring, so it reads on any page. Done comments have no pin.
+- Only an agent's part is in the accent: a state line such as "claude · picked this up" or "claude · resolved", and the reply under it, in mono. A pin an agent picked up keeps its `ink` fill with an accent ring, and an agent's own comment has an accent pin.
+- A comment whose element is gone says "Can't find this element on the page now" in `ink-2`, never a warning color, and has no pin.
+- Nothing moves. The highlight follows the pointer, and pins follow their elements without animating. With Reduce Motion, showing a comment's element scrolls without the smooth scroll.
+
 ## Checklist for new UI
 
 - Does the page still get the most space?

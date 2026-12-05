@@ -10,7 +10,15 @@ use tandem_broker::Broker;
 use tandem_core::{AgentId, TabId};
 
 /// Ops whose first argument is not a tab.
-const NO_TAB: &[&str] = &["openTab", "listTabs", "listHumanTabs", "readDownload"];
+const NO_TAB: &[&str] = &[
+    "openTab",
+    "listTabs",
+    "listHumanTabs",
+    "readDownload",
+    "comments",
+    "openComment",
+    "resolveComment",
+];
 
 /// Ops that take a tab the agent does not hold yet, so it is never filled in.
 const GIVEN_TAB: &[&str] = &["takeTab", "releaseTab"];
@@ -57,7 +65,7 @@ pub async fn fill_tab(
 /// The arguments of `op` that are a `{ role, name, near }` query where a ref goes.
 pub fn queries(op: &str, args: &[Value]) -> Vec<usize> {
     let slots: &[usize] = match op {
-        "click" | "hover" | "typeText" | "selectOption" | "uploadFile" => &[1],
+        "click" | "hover" | "typeText" | "selectOption" | "uploadFile" | "addComment" => &[1],
         "drag" => &[1, 2],
         _ => &[],
     };

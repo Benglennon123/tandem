@@ -39,6 +39,8 @@
 //! - `unload`: giving idle tabs' pages back. The model is `model::unload`.
 //! - `archive`: closing long unused tabs. The model is `model::archive`.
 //! - `appearance`: theme, accent and agent activity from the settings.
+//! - `comments`: comment mode, the comment box and the list. The model is
+//!   `model::page_comments`.
 //! - `glance`: a Shift-clicked link previewed in a card over the page.
 //! - `pip`: a tab's video in a floating picture in picture window. The model is
 //!   `model::pip`.
@@ -63,6 +65,7 @@ mod audio;
 mod class;
 mod closed;
 mod command;
+mod comments;
 mod command_feed;
 mod cover;
 mod downloads;
@@ -192,6 +195,8 @@ pub(crate) struct State {
     session: Option<crate::store::WindowSession>,
     history: Option<crate::model::HistoryLink>,
     find: find::FindBar,
+    /// Comment mode: the list and the comment box over the page. See ADR 0058.
+    comments: comments::CommentsView,
     glance: glance::GlanceCard,
     /// Links from other apps, each in a small window of its own.
     quick: quick::QuickWindows,
@@ -365,6 +370,10 @@ impl State {
                 self.find_command(command);
                 return;
             }
+            Command::Comments | Command::CloseComments => {
+                self.comments_command(command);
+                return;
+            }
             Command::NewWindow | Command::NewPrivateWindow => {
                 self.request_window(command);
                 return;
@@ -473,6 +482,7 @@ impl State {
         self.sync_split(&chrome);
         self.sync_web_panel();
         self.sync_find(&chrome);
+        self.sync_comments(&chrome);
         self.sync_glance(&chrome);
         self.sync_command(&chrome);
         self.sync_link_hover();
