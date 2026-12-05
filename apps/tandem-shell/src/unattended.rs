@@ -41,7 +41,8 @@ pub(crate) fn bring_to_front(
 #[cfg(all(feature = "cef", target_os = "macos"))]
 const OFF_SCREEN_AT: f64 = -32000.0;
 
-/// Whether the benchmark asked for the window off screen.
+/// Whether the benchmark asked for the window off screen, with
+/// `TANDEM_BENCH_OFF_SCREEN=1`.
 #[cfg(all(feature = "cef", target_os = "macos"))]
 fn off_screen() -> bool {
     tandem_core::flags::BENCH_OFF_SCREEN.is_on()
