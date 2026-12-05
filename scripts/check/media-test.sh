@@ -5,7 +5,7 @@
 #                         [--require codecs] [--json FILE] [--keep]
 #
 # Launches the app bundle on its own temp profile through Launch Services without
-# activating (`open -g`), muted, with Chromium's DevTools port open on localhost.
+# activating and hidden (`open -g -j`), muted, with Chromium's DevTools port open on localhost.
 # scripts/check/media-test/run.mjs then plays each case and prints a pass, fail or
 # known gap per case. Cases live in scripts/check/media-test/cases.mjs.
 #
@@ -78,7 +78,7 @@ trap cleanup EXIT
 mkdir -p "$dir/cef"
 [[ -d "$cdm_cache" ]] && cp -R "$cdm_cache" "$dir/cef/WidevineCdm"
 
-open_args=(-g -n -a "$app" --stdout "$dir/app.log" --stderr "$dir/app.log")
+open_args=(-g -j -n -a "$app" --stdout "$dir/app.log" --stderr "$dir/app.log")
 for e in "${env_vars[@]}"; do open_args+=(--env "$e"); done
 open "${open_args[@]}" --args about:blank
 
