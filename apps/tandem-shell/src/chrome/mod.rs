@@ -9,11 +9,13 @@
 //! in-memory request context. It ends when the last private
 //! window closes. See ADR 0010.
 
+pub(crate) mod bench_day;
 mod content;
 mod launch_tabs;
 mod live;
 mod pressure;
 mod relief;
+mod reloads;
 mod report;
 
 use std::cell::RefCell;
@@ -262,20 +264,24 @@ pub(crate) fn start_unloader() {
     let spawned = std::thread::Builder::new()
         .name("tandem-tab-unloader".to_owned())
         .spawn(|| {
+            let every = bench_day::check_every(UNLOAD_CHECK);
             for minute in 1.. {
-                std::thread::sleep(UNLOAD_CHECK);
+                std::thread::sleep(every);
                 if report::sample_due(minute) {
                     crate::responsiveness::flush();
                 }
                 let sample = (report::sample_due(minute) && tandem_telemetry::usage_allowed())
                     .then(report::memory);
                 let squeeze = pressure::read();
+                if let Some(system) = tandem_memory::system::system() {
+                    tandem_memory::feel::minute(&system);
+                }
                 let posted = post_to_ui(move || {
                     if let Some(windows) = windows() {
-                        let mut unloaded = 0;
-                        windows.each(|chrome| unloaded += chrome.unload_idle_tabs());
-                        unloaded += pressure::relieve(&windows, squeeze.as_ref());
-                        live::after_unload(unloaded);
+                        let mut idle = 0;
+                        windows.each(|chrome| idle += chrome.unload_idle_tabs());
+                        let squeezed = pressure::relieve(&windows, squeeze.as_ref());
+                        live::after_unload([idle, squeezed]);
                         live::check(&windows);
                         relief::check(minute);
                         if let Some(memory) = sample {
@@ -291,6 +297,17 @@ pub(crate) fn start_unloader() {
     if let Err(error) = spawned {
         tracing::warn!(%error, "idle tabs will not unload");
     }
+}
+
+/// Loads `url` in a tab's page, as following a link does.
+pub(super) fn load_in_tab(tab: TabId, url: String) {
+    PAGES.with(|p| {
+        if let Some(pages) = p.borrow().as_ref()
+            && let Some(page) = pages.borrow().get(&tab)
+        {
+            page.with_live(move |live| live.load(&url));
+        }
+    });
 }
 
 /// The windows, if the chrome is up.

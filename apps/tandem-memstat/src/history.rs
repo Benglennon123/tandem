@@ -60,7 +60,9 @@ pub(crate) fn print(args: &Args) -> anyhow::Result<()> {
         serde_json::to_writer_pretty(&mut out, &samples).context("writing json")?;
         writeln!(out)?;
     } else {
-        write!(out, "{}", history::summary::summary(&samples, now))?;
+        let since = samples.first().map_or(0, |s| s.at);
+        let notes = history::read_notes(&dir, since).unwrap_or_default();
+        write!(out, "{}", history::summary::summary(&samples, &notes, now))?;
     }
     Ok(())
 }

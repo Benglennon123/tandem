@@ -61,6 +61,12 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief.rs` |  |
 | `TANDEM_BENCH_OFF_SCREEN` | With a background launch, puts the first window far off screen instead of in front of other apps. | Off | `apps/tandem-shell/src/unattended.rs` |  |
 | `TANDEM_BENCH_MINIMIZE_SECS` | Minimizes every window this many seconds after launch, behind other apps first. | Never | `apps/tandem-shell/src/unattended.rs` |  |
+| `TANDEM_BENCH_DAY` | Runs a day of browsing from this script file. `just mem-day` writes it. | No script runs | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_TIME_SCALE` | Speeds the day script, the unload times and the unload check up this many times. | 1 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_UNLOAD_AFTER_SECS` | Seconds off screen before a tab unloads, for one benchmark variant. 0 never unloads. | The setting | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_PRESSURE_AFTER_SECS` | Seconds off screen before a tab can unload under memory pressure. | 60 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_PRESSURE_MIN_MB` | Megabytes a tab must hold to unload under memory pressure. | 32 | `apps/tandem-shell/src/chrome/bench_day.rs` |  |
+| `TANDEM_BENCH_BEHIND` | `1` makes every window transparent and click-through, and orders the first behind other apps. | Windows show | `crates/tandem-ui-mac/src/model/windows.rs` |  |
 | `TANDEM_MEMORY_SAMPLE_SECS` | How often the memory sample is logged, in seconds. | 60 | `apps/tandem-shell/src/main.rs` |  |
 | `TANDEM_RESPONSIVENESS_SESSION` | Runs this many rounds of the responsiveness benchmark's scripted session inside the app. | No session | `apps/tandem-shell/src/responsiveness/session.rs` |  |
 | `TANDEM_RESPONSIVENESS_START` | Starts the scripted session once this file exists. | Starts after the delay | `apps/tandem-shell/src/responsiveness/session.rs` |  |

@@ -67,7 +67,8 @@ impl State {
             self.tab_views.release(tab);
             self.view_profiles.remove(&tab);
             self.idle.forget(tab);
-            self.content.tab_unloaded(tab);
+            self.content
+                .tab_unloaded(tab, crate::model::UnloadReason::Profile);
             tracing::info!(%tab, "tab reloads in its new profile");
         }
     }

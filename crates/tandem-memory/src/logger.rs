@@ -40,19 +40,26 @@ pub fn spawn_logger(every: Duration, history: Option<PathBuf>) -> std::io::Resul
         })
 }
 
-/// Appends the sample to the history folder. After a failure, stops keeping
-/// history for this run rather than warn every minute.
+/// Appends the notes recorded since the last sample, then the sample, to the
+/// history folder. After a failure, stops keeping history for this run rather than
+/// warn every minute.
 fn keep(history: &mut Option<PathBuf>, report: &MemoryReport) {
+    let notes = crate::feel::take_pending();
     let Some(dir) = history.as_deref() else {
         return;
     };
-    let sample = Sample::new(
+    let mut sample = Sample::new(
         report,
         crate::history::now(),
         crate::history::tabs::noted(),
         &crate::history::sites::current(),
     );
-    if let Err(error) = crate::history::append(dir, &sample) {
+    sample.system = crate::system::system();
+    let kept = notes
+        .iter()
+        .try_for_each(|note| crate::history::append_note(dir, note))
+        .and_then(|()| crate::history::append(dir, &sample));
+    if let Err(error) = kept {
         tracing::warn!(%error, "memory history stopped");
         *history = None;
     }

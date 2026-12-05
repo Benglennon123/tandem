@@ -23,7 +23,8 @@ use tandem_engine_cef::private::PrivateContext;
 use tandem_ui_mac::mac::ContentSource;
 use tandem_ui_mac::model::pip::{PipEvent, VideoSize};
 use tandem_ui_mac::model::{
-    Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, WindowKind,
+    Command, DownloadId, DownloadStatus, DownloadUpdate, FindRequest, NavState, Tab, UnloadReason,
+    WindowKind,
 };
 
 use crate::control::ControlReporter;
@@ -140,6 +141,11 @@ fn events_for(tab: TabId) -> PageEvents {
                 }
                 PageEvent::LinkHover(url) => chrome.set_link_hover(tab, &url),
                 PageEvent::Place(place) => crate::places::noted(tab, place),
+                PageEvent::HistoryStep(step) => {
+                    if !chrome.kind().is_private() {
+                        super::reloads::step(step);
+                    }
+                }
                 PageEvent::OpenTab(url) => {
                     chrome.open_tab(&url);
                 }
@@ -151,6 +157,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     chrome.open_tab(&chrome.search_url(&text));
                 }
                 PageEvent::LoadFailed { url, code } => {
+                    super::reloads::failed(tab);
                     crate::veils::lift(tab);
                     crate::launch::page_failed(tab);
                     super::report::load_failed(tab);
@@ -164,6 +171,7 @@ fn events_for(tab: TabId) -> PageEvents {
                     post_to_ui(move || crate::tailor_menu::show(tab));
                 }
                 PageEvent::LoadStarted { url } => {
+                    super::reloads::committed(tab);
                     crate::veils::load_started(tab, &url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
@@ -178,6 +186,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     problems::history_changed(tab, can_go_back);
                     if !chrome.kind().is_private() {
                         super::report::loading_changed(tab, loading);
+                        if !loading {
+                            super::reloads::loaded(tab);
+                        }
                     }
                     chrome.set_tab_nav(
                         tab,
@@ -404,15 +415,22 @@ impl ContentSource for CefContent {
 
     fn tab_closed(&mut self, tab: TabId) {
         crate::places::forget(tab);
+        super::reloads::closed(tab);
         self.drop_page(tab);
     }
 
-    fn tab_unloaded(&mut self, tab: TabId) {
+    fn tab_unloaded(&mut self, tab: TabId, reason: UnloadReason) {
         // The tab keeps its place, for when it loads again.
+        if !self.kind.is_private() {
+            super::reloads::unloaded(tab, reason);
+        }
         self.drop_page(tab);
     }
 
     fn tab_shown(&mut self, tab: TabId) {
+        if !self.kind.is_private() {
+            super::reloads::shown(tab);
+        }
         lock(&self.shown).insert(tab);
         let shown = Arc::clone(&self.shown);
         self.with_page(tab, move |page| {
@@ -429,6 +447,9 @@ impl ContentSource for CefContent {
     }
 
     fn tab_hidden(&mut self, tab: TabId) {
+        if !self.kind.is_private() {
+            super::reloads::hidden(tab);
+        }
         lock(&self.shown).remove(&tab);
         self.with_page(tab, |page| {
             // Read now, while the page is alive: it may unload while hidden.

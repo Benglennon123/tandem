@@ -5,7 +5,9 @@
 //! groups the processes by role: browser, renderer, GPU, utility. It works for
 //! tandem and for any other Chromium style browser, so the two can be compared.
 //!
-//! [`history`] keeps samples through time, one file per day.
+//! [`history`] keeps samples through time, one file per day. [`system`] reads the
+//! whole Mac's memory, and [`feel`] what tandem's savings cost the human: tabs that
+//! load again when they come back, and back steps the cache missed.
 //!
 //! [`report`] is plain data with tests. The process list comes from the OS, which
 //! only macOS supports for now.
@@ -14,16 +16,18 @@
 
 #[cfg(target_os = "macos")]
 mod darwin;
+pub mod feel;
 pub mod format;
 pub mod history;
 mod logger;
 mod pressure;
 pub mod report;
+pub mod system;
 mod unload;
 
-pub use history::{Tabs, note_tabs};
+pub use history::{Tabs, note_switch, note_tabs};
 pub use logger::spawn_logger;
-pub use pressure::{PRESSURE_ENV, Pressure, pressure};
+pub use pressure::{PRESSURE_ENV, Pressure, pressure, pretend};
 pub use report::{Measured, MemoryReport, ProcessInfo, ProcessSample, Role, RoleTotal, Usage};
 pub use unload::{SETTLE as UNLOAD_SETTLE, log_unload};
 

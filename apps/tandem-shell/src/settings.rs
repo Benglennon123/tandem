@@ -30,9 +30,7 @@ thread_local! {
 /// Sets when idle tabs unload and stale tabs archive, and whether a video floats
 /// when you leave its tab, in every window open now and later.
 fn apply_tabs(tabs: tandem_settings::TabSettings) {
-    let policy = UnloadPolicy {
-        after: tabs.unload_after(),
-    };
+    let policy = crate::chrome::bench_day::policy(UnloadPolicy::after(tabs.unload_after()));
     let archive = tabs.auto_archive.after();
     let keep_closed = tabs.keep_closed.after();
     let auto_pip = tabs.auto_picture_in_picture;

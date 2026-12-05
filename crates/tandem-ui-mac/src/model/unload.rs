@@ -37,14 +37,42 @@ pub const PRESSURE_MIN_BYTES: u64 = 32 << 20;
 pub struct UnloadPolicy {
     /// Time off screen before a tab unloads.
     pub after: Option<Duration>,
+    /// Under memory pressure, time off screen before a tab can unload.
+    pub pressure_after: Duration,
+    /// Under memory pressure, the least a tab's page must hold to unload, in bytes.
+    pub pressure_min_bytes: u64,
 }
 
 impl Default for UnloadPolicy {
     fn default() -> Self {
         Self {
             after: Some(DEFAULT_AFTER),
+            pressure_after: PRESSURE_AFTER,
+            pressure_min_bytes: PRESSURE_MIN_BYTES,
         }
     }
+}
+
+impl UnloadPolicy {
+    /// Unloads after `after` off screen, or never, with the usual pressure rules.
+    #[must_use]
+    pub fn after(after: Option<Duration>) -> Self {
+        Self {
+            after,
+            ..Self::default()
+        }
+    }
+}
+
+/// Why a tab gave its page back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnloadReason {
+    /// Off screen past the policy's time.
+    Idle,
+    /// Among the largest hidden tabs under memory pressure.
+    Pressure,
+    /// Its space moved to another profile, so it loads again in that one.
+    Profile,
 }
 
 /// When each loaded tab left the screen, and what keeps tabs busy.
@@ -130,9 +158,10 @@ impl IdleTabs {
 
     /// Under memory pressure: up to `count` loaded tabs to unload at `now`, those
     /// whose pages hold the most memory first. `bytes` is each tab's share of its
-    /// renderer, as [`shares`] works out. A tab must be off screen for
-    /// [`PRESSURE_AFTER`] and hold at least [`PRESSURE_MIN_BYTES`]. With unloading
-    /// turned off, none.
+    /// renderer, as [`shares`] works out. A tab must be off screen for the
+    /// policy's `pressure_after`, [`PRESSURE_AFTER`] by default, and hold at least
+    /// its `pressure_min_bytes`, [`PRESSURE_MIN_BYTES`]. With unloading turned
+    /// off, none.
     pub fn largest(
         &mut self,
         browser: &Browser,
@@ -147,9 +176,9 @@ impl IdleTabs {
             return Vec::new();
         }
         let mut big: Vec<(u64, TabId)> = self
-            .eligible(browser, PRESSURE_AFTER, now)
+            .eligible(browser, self.policy.pressure_after, now)
             .filter_map(|(id, _)| Some((*bytes.get(&id)?, id)))
-            .filter(|(size, _)| *size >= PRESSURE_MIN_BYTES)
+            .filter(|(size, _)| *size >= self.policy.pressure_min_bytes)
             .collect();
         big.sort_by(|a, b| b.cmp(a));
         big.into_iter().take(count).map(|(_, id)| id).collect()
@@ -232,7 +261,7 @@ mod tests {
     #[test]
     fn the_off_switch_keeps_every_tab() {
         let (b, mut idle, _, _, start) = setup();
-        idle.set_policy(UnloadPolicy { after: None });
+        idle.set_policy(UnloadPolicy::after(None));
         assert!(idle.due(&b, |_| true, start + 600 * MIN).is_empty());
     }
 
@@ -327,7 +356,7 @@ mod tests {
             idle.largest(&b, |_| true, &bytes, now + MIN, 1),
             vec![fresh]
         );
-        idle.set_policy(UnloadPolicy { after: None });
+        idle.set_policy(UnloadPolicy::after(None));
         assert!(idle.largest(&b, |_| true, &bytes, now, 3).is_empty());
     }
 

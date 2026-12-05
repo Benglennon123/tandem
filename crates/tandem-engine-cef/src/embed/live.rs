@@ -109,6 +109,7 @@ impl LiveBrowser {
     /// Goes back in history, if it can.
     pub fn back(&self) {
         if self.browser.can_go_back() != 0 {
+            super::load::step_asked(self.browser.identifier());
             self.browser.go_back();
         }
     }
@@ -116,6 +117,7 @@ impl LiveBrowser {
     /// Goes forward in history, if it can.
     pub fn forward(&self) {
         if self.browser.can_go_forward() != 0 {
+            super::load::step_asked(self.browser.identifier());
             self.browser.go_forward();
         }
     }

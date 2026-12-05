@@ -85,5 +85,5 @@ pub use split::{
     SplitLayout, SplitPair, SplitPane,
 };
 pub use takeover::PageInput;
-pub use unload::{IdleTabs, UnloadPolicy, shares};
+pub use unload::{IdleTabs, UnloadPolicy, UnloadReason, shares};
 pub use windows::{WindowId, WindowKind, WindowList};

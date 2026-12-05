@@ -207,6 +207,12 @@ responsiveness *ARGS:
 # `just bundle-shell --release`. --runs, --rounds, --no-live; --browser chrome is for the human.
 responsiveness-bench *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-respbench -- {{ARGS}}
+# The day benchmark: tandem and its variants replay a sped-up day of browsing in the
+# background, on local fixture pages, and it prints memory next to the reloads and
+# back steps it cost. Agents may run it. Takes --day-hours, --day-scale, --day-seed,
+# --day-squeeze MIN, --runs and --variant like mem-quick. See docs/performance.md.
+mem-day *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-membench -- --day {{ARGS}}
 
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.

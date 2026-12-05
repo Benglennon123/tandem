@@ -5,6 +5,12 @@
 //! page as visible, but the app the human is typing in keeps the keyboard. Every
 //! other step of the launch is the same.
 //!
+//! `TANDEM_BENCH_BEHIND=1`, which the day benchmark sets, makes every window fully
+//! transparent (`model::windows::BENCH_BEHIND_ENV`) and orders the first one behind
+//! every other app's, so a run that lasts minutes never shows over the human's
+//! work. tandem tells Chromium which tab is in front itself, so pages still count
+//! as visible.
+//!
 //! SIGTERM quits the way Cmd+Q does (see
 //! `tandem_engine_cef::runtime::quit_on_sigterm`), so a stopped run saves its
 //! session and exits cleanly instead of being recorded as a crash.
@@ -23,14 +29,21 @@ pub(crate) fn bring_to_front(
     window: Option<&objc2_app_kit::NSWindow>,
 ) {
     if background() {
+        let behind = tandem_ui_mac::model::windows::bench_behind(
+            std::env::var(tandem_ui_mac::model::windows::BENCH_BEHIND_ENV)
+                .ok()
+                .as_deref(),
+        );
         if let Some(window) = window {
             if off_screen() {
                 place_off_screen(window);
+            } else if behind {
+                window.orderBack(None);
             } else {
                 window.orderFrontRegardless();
             }
         }
-        tracing::info!("launched in the background, focus left alone");
+        tracing::info!(behind, "launched in the background, focus left alone");
     } else {
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
