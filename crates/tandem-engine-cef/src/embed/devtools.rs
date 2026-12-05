@@ -11,6 +11,10 @@
 //! each attaches as a child session on the same observer, and [`crate::targets`]
 //! keeps track of them. A [`DevTools`] for a frame sends its calls to that session.
 //!
+//! Each page with an observer keeps a [`Journal`] of its console messages and
+//! requests, fed from its `Network` events here and from CEF's console callback
+//! through [`console`]. It goes with the observer. See ADR 0058.
+//!
 //! Messages are parsed on a thread of their own, in the order they came, so a large
 //! reply never holds up the UI thread. Only this crate sees protocol JSON. The wire
 //! format is in [`crate::cdp`].
@@ -26,6 +30,7 @@ use tandem_engine::EngineError;
 use tokio::sync::{broadcast, oneshot};
 
 use super::{BrowserHandle, post_to_ui};
+use crate::agent::journal::{Console, Journal};
 use crate::cdp::{self, Incoming};
 use crate::targets::{self, FrameTarget, Targets};
 
@@ -45,6 +50,8 @@ struct Session {
     events: broadcast::Sender<Event>,
     /// The page's out-of-process frames.
     targets: Targets,
+    /// The page's console messages and requests.
+    journal: Journal,
 }
 
 /// Every page with an observer, by browser ID.
@@ -87,6 +94,7 @@ impl DevTools {
                         pending: HashMap::new(),
                         events: broadcast::channel(EVENT_BACKLOG).0,
                         targets: Targets::default(),
+                        journal: Journal::default(),
                     },
                 );
                 tracing::debug!(browser = id, "devtools attached");
@@ -178,6 +186,17 @@ impl DevTools {
             .ok_or(EngineError::Closed)
     }
 
+    /// Reads the page's journal of console messages and requests.
+    pub(crate) fn journal<R>(
+        &self,
+        read: impl FnOnce(&mut Journal) -> R,
+    ) -> Result<R, EngineError> {
+        sessions()
+            .get_mut(&self.id)
+            .map(|s| read(&mut s.journal))
+            .ok_or(EngineError::Closed)
+    }
+
     fn forget_call(&self, call: i32) {
         if let Some(session) = sessions().get_mut(&self.id) {
             session.pending.remove(&call);
@@ -246,6 +265,14 @@ pub(crate) fn release(browser: &BrowserHandle) {
             tracing::debug!(browser = id, "page given back to the human");
         });
     });
+}
+
+/// Keeps a console message of a page an agent drives. A page with no observer, such
+/// as a human's, keeps nothing. Runs on the UI thread.
+pub(crate) fn console(browser: i32, message: Console) {
+    if let Some(session) = sessions().get_mut(&browser) {
+        session.journal.console(message);
+    }
 }
 
 /// The browser closed. Fails its waiting calls and ends its event streams.
@@ -326,6 +353,9 @@ fn deliver(browser: i32, message: &[u8]) {
         }
         Incoming::Event(event) => {
             session.targets.apply(&event);
+            session
+                .journal
+                .apply(&event.method, &event.params, event.session.as_deref());
             // No subscribers is fine: nobody is waiting for this kind of event.
             let _ = session.events.send(event);
         }

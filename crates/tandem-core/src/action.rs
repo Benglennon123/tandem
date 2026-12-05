@@ -344,6 +344,8 @@ pub enum LogEntry {
     Screenshot,
     /// Page JavaScript the agent ran. See [`crate::evaluate`].
     Evaluate,
+    /// The tab's console messages and requests. See [`crate::devlog`].
+    DevLog,
     /// A tailor the agent tried on its tab, or handed to the human. See ADR 0052.
     Tailor,
 }

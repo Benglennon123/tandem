@@ -128,6 +128,8 @@ pub enum Step {
     },
     /// Read the whole page.
     Read,
+    /// Read the tab's console messages and requests.
+    ReadLogs,
     /// Read part of the page, or looked for text on it.
     ReadPart {
         /// The node it read within. `None` for the page, or a node never seen.

@@ -17,15 +17,19 @@
 //! After each action that worked the broker may ask for a frame for the human's
 //! replay, planned and marked in `replay`, taken in `see`. See ADR 0034.
 //! Password fields are emptied when an agent gains control (`secrets`). See ADR 0050.
+//! The page's console messages and requests are kept in `journal`. See ADR 0058.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 pub(crate) mod capture;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod devlog;
 pub(crate) mod dialogs;
 pub(crate) mod evaluate;
 pub(crate) mod forms;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod frames;
 pub(crate) mod inflight;
+pub(crate) mod journal;
 pub(crate) mod navigation;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod page;
