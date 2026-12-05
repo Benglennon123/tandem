@@ -120,6 +120,10 @@ Agents drive tandem by sending JavaScript to the `execute` tool, a whole task or
 
 The human allows it per site the first time: once, always or never, with always and never kept in `permissions.json`. See [approvals](#approvals). Still to do: refuse on sensitive sites, such as banks, mail and password managers, unless the human allows them, and keep the script's source in the action log, which now records only `evaluate`.
 
+### Console and requests
+
+`tandem.logs(tab, { all?, since?, match?, limit? })` returns the tab's console messages and finished requests as short lines, by default only errors and failures since the main frame's last load. `since: "last"` gives only what is new since the previous call. The engine keeps a bounded journal per page from the first time an agent drives it (`agent/journal` in the engine): console messages from CEF's display handler, without the DevTools `Runtime` domain, and requests from the `Network` events agent pages already turn on. Headers, cookies and bodies are never read. A human's tab keeps nothing. See [ADR 0058](adr/0058-agents-read-a-tabs-console-and-requests.md).
+
 ### Approvals
 
 An action that cannot be undone waits for the human. The broker judges each action before it runs, in `tandem-broker/src/guard`: a click on a control named like "Send", "Delete" or "Place order", Enter in a message field, or accepting a `confirm` that deletes. A click at a point is judged by the control under it, which the engine names through a snapshot with `at` set (`agent/pointer/under.rs`). A held action moves the tab to `awaiting_approval`, and the shell draws a card over the page (`apps/tandem-shell/src/approvals.rs`). Allowed, the broker runs the held action itself. `evaluate` asks once per site the same way. `TANDEM_APPROVALS=0` turns it off for test runs. See [ADR 0037](adr/0037-agents-ask-before-what-cannot-be-undone.md).

@@ -38,6 +38,7 @@ mod agents;
 mod calls;
 mod control;
 mod current;
+mod devlog;
 mod download_text;
 mod downloads;
 mod error;
