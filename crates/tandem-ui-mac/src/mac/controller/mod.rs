@@ -366,6 +366,11 @@ impl State {
                 }
                 0.0
             }
+            // Escape leaves comment mode when no find bar is open to close.
+            Command::CloseFind if self.escape_leaves_comments() => {
+                self.comments_command(Command::CloseComments);
+                return;
+            }
             Command::Find | Command::FindNext | Command::FindPrevious | Command::CloseFind => {
                 self.find_command(command);
                 return;

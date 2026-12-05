@@ -184,6 +184,13 @@ impl State {
         }
     }
 
+    /// Whether Escape, the find bar's key, should leave comment mode: the mode is on
+    /// and no find bar is open to close first.
+    pub(super) fn escape_leaves_comments(&self) -> bool {
+        self.comments_enabled(Command::CloseComments)
+            && !self.find_enabled(Command::CloseFind)
+    }
+
     /// Comment mode from the tab menu: shows the tab, then turns the mode on.
     pub(super) fn comment_on(&mut self, tab: TabId) {
         let _ = self.browser.activate(tab);

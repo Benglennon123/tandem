@@ -585,7 +585,7 @@ The human points at an element of their page and leaves a comment for a coding a
 | `comment-box` | 300 by 112 pt | The comment box under the picked element |
 | `comment-pin` | 20 pt high, radius 10, 11 pt `caption` numbers | A pin on the page, at its element's top right |
 
-- Comment mode is the human's, so it is paper and ink. The hover highlight is `ink` at 10 percent, with no tooltip. Menu copy: "Comment on page", "Leave comment mode".
+- Comment mode is the human's, so it is paper and ink. The hover highlight is `ink` at 10 percent, with no tooltip. Menu copy: "Comment on page". The list's close button says "Leave comment mode  ⎋".
 - Both cards are `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, as Glance's. The box names the element in `small` `ink-3`, then the field on a `wash` well with "What should change here?", then Cancel in `ink-2` and Save in `ink`. A problem is one `small` line in `danger`.
 - The list's head is "Comments · 2 open" in `caption` `ink-3`, then the hint in `small` `ink-2`. Each row is its pin number in `caption` `ink-2`, the words in `body` `ink`, or `ink-2` once done, the element in `small` `ink-3`, then its state. Buttons are words in `small` `ink-2`. Other pages' open comments follow under "Elsewhere on this site".
 - A pin is `ink` with `sheet` numbers and a `sheet` ring, so it reads on any page. Done comments have no pin.

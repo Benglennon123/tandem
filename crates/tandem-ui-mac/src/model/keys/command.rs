@@ -113,7 +113,8 @@ pub enum Command {
     /// Turn comment mode on or off in the active tab: point at an element and leave a
     /// comment for a coding agent. See ADR 0058.
     Comments,
-    /// Leave comment mode.
+    /// Leave comment mode. Escape reaches it through [`Command::CloseFind`]'s key,
+    /// so one key closes whichever is open.
     CloseComments,
     /// Make the active tab's page a web panel and open it.
     AddPanel,
@@ -406,7 +407,8 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 11] = [
+    const NO_SHORTCUT: [Command; 12] = [
+        Command::CloseComments,
         Command::TailorsMenu,
         Command::ReloadWithoutTailors,
         Command::ToggleEssential,

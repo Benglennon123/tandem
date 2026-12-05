@@ -6,7 +6,7 @@ interface TandemComments {
   /** Puts you on its page, in the human's tab if one shows it, and marks it taken.
    *  `ref` is the element, or null when it is not on the page now. `screenshot` is
    *  a PNG path, `context` an outline around the element. */
-  openComment(id: string): { tab: TabId; ref: Ref | null; text: string; url: string; element: string; context: string; viewport: string; screenshot?: string; note?: string };
+  openComment(id: string): { tab: TabId; ref: Ref | null; text: string; url: string; element: string; context: string; viewport?: string; screenshot?: string; note?: string };
   /** Marks it done. `reply` is one or two short sentences the human reads. */
   resolveComment(id: string, reply: string): null;
   /** Leaves your own comment on an element of your tab's page, for the human. */

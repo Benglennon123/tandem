@@ -45,7 +45,12 @@ define_class!(
                     | Command::FindNext
                     | Command::FindPrevious
                     | Command::CloseFind),
-                ) => self.with_state(|s| s.find_enabled(command)).unwrap_or(false),
+                ) => self
+                    .with_state(|s| {
+                        s.find_enabled(command)
+                            || (command == Command::CloseFind && s.escape_leaves_comments())
+                    })
+                    .unwrap_or(false),
                 Some(command @ (Command::Comments | Command::CloseComments)) => {
                     self.with_state(|s| s.comments_enabled(command)).unwrap_or(false)
                 }

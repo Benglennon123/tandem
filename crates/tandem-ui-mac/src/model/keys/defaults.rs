@@ -105,13 +105,6 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
             G::View,
         ),
         shortcut(C::Comments, "m", M::CMD_SHIFT, "Comment on Page", G::View),
-        shortcut(
-            C::CloseComments,
-            ESCAPE_KEY,
-            M::NONE,
-            "Leave Comment Mode",
-            G::View,
-        ),
         shortcut(C::Reload, "r", M::CMD, "Reload Page", G::View),
         shortcut(C::Stop, ".", M::CMD, "Stop Loading", G::View),
         shortcut(C::Back, "[", M::CMD, "Back", G::View),

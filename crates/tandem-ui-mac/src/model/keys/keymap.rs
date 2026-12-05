@@ -67,7 +67,11 @@ impl Keymap {
         // no two share a key. Each round forgets a change, so this ends.
         while let Some(loser) = keymap.first_collision() {
             tracing::warn!(id = %loser.id(), "shortcut setting collides, kept the default");
-            keymap.changed.remove(&loser);
+            // Two defaults on one key leave nothing to forget. Stop rather than spin.
+            if keymap.changed.remove(&loser).is_none() {
+                tracing::error!(id = %loser.id(), "two default shortcuts share a key");
+                break;
+            }
         }
         keymap
     }
@@ -230,6 +234,12 @@ mod tests {
 
     fn cmd(key: &str) -> KeyBinding {
         KeyBinding::new(key, Modifiers::CMD)
+    }
+
+    /// Two defaults on one key would leave the keymap nothing to fall back to.
+    #[test]
+    fn no_two_defaults_share_a_key() {
+        assert_eq!(Keymap::default().first_collision(), None);
     }
 
     #[test]

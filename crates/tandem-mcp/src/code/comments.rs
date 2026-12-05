@@ -46,8 +46,10 @@ fn opened(broker: &Broker, o: &OpenedComment) -> Value {
         "url": c.url,
         "element": c.target.label(),
         "context": c.context,
-        "viewport": format!("{}x{}", c.viewport.width, c.viewport.height),
     });
+    if c.viewport.width > 0 {
+        v["viewport"] = json!(format!("{}x{}", c.viewport.width, c.viewport.height));
+    }
     let shot = broker
         .comment_store()
         .and_then(|s| s.screenshot_path(c))

@@ -138,6 +138,20 @@ impl Page for ChromeAgentPage {
     ) -> Result<Vec<String>, EngineError> {
         self.page.preview_tailor(tailor).await
     }
+
+    async fn describe(
+        &mut self,
+        node: &tandem_core::NodeRef,
+    ) -> Result<tandem_core::ElementTarget, EngineError> {
+        self.page.describe(node).await
+    }
+
+    async fn find_target(
+        &mut self,
+        target: &tandem_core::ElementTarget,
+    ) -> Result<Option<tandem_core::NodeRef>, EngineError> {
+        self.page.find_target(target).await
+    }
 }
 
 impl Drop for ChromeAgentPage {
