@@ -1,0 +1,8 @@
+# Security overrides for transitive dependencies with no fixed upstream release yet.
+# Drop each one once its parent ships a fix.
+overrides:
+  # @astrojs/vercel > @vercel/nft > @mapbox/node-pre-gyp 2.0.3 (latest) still asks for tar ^7.
+  # tar 8 fixes GHSA advisories in extraction; nft only loads node-pre-gyp's path helpers.
+  tar: ^8.0.2
+  # @astrojs/vercel > @vercel/routing-utils 6.6.1 (latest) pins path-to-regexp 6.1.0 (ReDoS).
+  path-to-regexp@>=4.0.0 <6.3.0: 6.3.0
