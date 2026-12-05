@@ -8,7 +8,7 @@
 // command calls this with --chrome. It needs Node 22 or later, for fetch and WebSocket.
 //
 // Fair with tandem: no extensions, no blocker, and only the switches below that keep an
-// off-screen window drawing. It quits with SIGTERM. Like tandem's agent tabs, the page
+// off-screen window drawing and keep navigator.webdriver false, as in a person's Chrome. It quits with SIGTERM. Like tandem's agent tabs, the page
 // gets focus emulation, so players that wait for focus are treated the same.
 // Console errors are the same three kinds tandem's log gets: console.error, uncaught
 // exceptions and failed loads.
@@ -42,7 +42,10 @@ async function launch(app, dir) {
     `--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-first-run',
     '--no-default-browser-check', '--mute-audio', '--window-size=1280,820',
     '--window-position=-32000,-32000', '--disable-backgrounding-occluded-windows',
-    '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank',
+    '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+    // Chrome sets navigator.webdriver while DevTools drives it, which bot checks read.
+    // A person's Chrome, and tandem, say false, so the baseline does too.
+    '--disable-blink-features=AutomationControlled', 'about:blank',
   ];
   execFileSync('open', ['-g', '-j', '-n', '-a', app, '--args', ...args]);
   for (let i = 0; i < 80; i++) {
