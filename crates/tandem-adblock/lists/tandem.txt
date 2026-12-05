@@ -1,0 +1,25 @@
+! tandem's own exceptions, compiled after EasyList and EasyPrivacy. Each lets through
+! requests the lists block that sites need in order to work. See docs/site-compat.md.
+!
+! Bot protection. A site behind DataDome or HUMAN (PerimeterX) runs a script that
+! checks the visitor, and sends what it saw to the vendor. When that is blocked, the
+! site sees no check and answers with a block page or a captcha, as NYT and Forbes
+! did. Firefox's tracking protection files these vendors as anti-fraud, not tracking,
+! and lets them run.
+@@||datadome.co^
+@@||datado.me^
+@@||captcha-delivery.com^
+@@://dd.*/tags.js
+@@://dd.*/js/
+@@||dd.nytimes.com^
+@@||dd.reuters.com^
+@@||dd.auspost.com.au^
+@@||dd.g2.com^
+@@||dd.viator.com^
+@@||dd.garena.com^
+@@||datadome00.id.me^
+@@||datadome.maisonsdumonde.com^
+@@||perimeterx.net^
+@@||px-cdn.net^
+@@||px-cloud.net^
+@@/perimeterx/px.
