@@ -14,7 +14,8 @@
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
 //! `downloads-list`, the same with the Downloads list open, `comments`, comment mode
-//! with its list and a comment box open, or `comments-list`, the list alone. `--icons <dir>`
+//! with a new comment's card, `comments-thread`, an answered one's, `comments-list`,
+//! its list, or `comments-pill`, the mode alone. `--icons <dir>`
 //! gives the `site` tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail` and `rail`, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
@@ -142,7 +143,7 @@ fn main() -> anyhow::Result<()> {
     let opener = browser.active_tab().map(|t| t.id);
     let content = PlaceholderContent::new();
     let browsers = content.browsers();
-    if matches!(demo.as_deref(), Some("comments" | "comments-list")) {
+    if demo.as_deref().is_some_and(|d| d.starts_with("comments")) {
         tandem_ui_mac::model::page_comments::set_enabled(true);
         let url = browser
             .active_tab()
@@ -231,12 +232,17 @@ fn main() -> anyhow::Result<()> {
             panel_demo::open(&chrome, which == "panel-float");
         }
         Some("rail") => chrome.toggle_agent_panel(),
-        Some(which @ ("comments" | "comments-list")) => {
+        Some(which @ ("comments" | "comments-list" | "comments-thread" | "comments-pill")) => {
             chrome.perform(Command::Comments);
             if let Some(tab) = opener {
                 chrome.comment_found(tab, comments_demo::found());
-                if which == "comments" {
-                    chrome.comment_picked(tab, comments_demo::picked());
+                match which {
+                    "comments" => chrome.comment_picked(tab, comments_demo::picked()),
+                    "comments-thread" => {
+                        chrome.comment_showing(tab, "c3".to_owned(), comments_demo::anchor());
+                    }
+                    "comments-list" => chrome.toggle_comment_list(),
+                    _ => {}
                 }
             }
         }

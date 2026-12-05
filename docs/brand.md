@@ -579,19 +579,25 @@ A tailor changes how one site looks or works, every visit: "The site you love, y
 
 The human points at an element of their page and leaves a comment for a coding agent. A prototype, shown only with `TANDEM_COMMENTS=1`. See [ADR 0058](adr/0058-page-comments-for-coding-agents.md).
 
+Comment mode is one small thing at a time over the page: a pill, the pins, and at most one card. Nothing docks, and the page keeps its room.
+
 | Token | Value | Use |
 | --- | --- | --- |
-| `comment-list` | 340 pt | The list card at the page's top right |
-| `comment-box` | 300 by 112 pt | The comment box under the picked element |
-| `comment-pin` | 20 pt high, radius 10, 11 pt `caption` numbers | A pin on the page, at its element's top right |
+| `comment-pill` | 32 pt high, `control` radius | The mode pill, centred at the page's top |
+| `comment-list` | 360 pt wide, 32 pt rows | The list under the pill |
+| `comment-card` | 296 pt wide | The card beside an element |
+| `comment-pin` | 22 pt high, radius 11 with its bottom left corner at 3 | A pin, its squared corner on the element's top right corner |
 
-- Comment mode is the human's, so it is paper and ink. The hover highlight is `ink` at 10 percent, with no tooltip. Menu copy: "Comment on page". The list's close button says "Leave comment mode  ⎋".
-- Both cards are `sheet` with the 14 pt radius, the one shadow and a `rule` hairline edge, as Glance's. The box names the element in `small` `ink-3`, then the field on a `wash` well with "What should change here?", then Cancel in `ink-2` and Save in `ink`. A problem is one `small` line in `danger`.
-- The list's head is "Comments · 2 open" in `caption` `ink-3`, then the hint in `small` `ink-2`. Each row is its pin number in `caption` `ink-2`, the words in `body` `ink`, or `ink-2` once done, the element in `small` `ink-3`, then its state. Buttons are words in `small` `ink-2`. Other pages' open comments follow under "Elsewhere on this site".
-- A pin is `ink` with `sheet` numbers and a `sheet` ring, so it reads on any page. Done comments have no pin.
-- Only an agent's part is in the accent: a state line such as "claude · picked this up" or "claude · resolved", and the reply under it, in mono. A pin an agent picked up keeps its `ink` fill with an accent ring, and an agent's own comment has an accent pin.
-- A comment whose element is gone says "Can't find this element on the page now" in `ink-2`, never a warning color, and has no pin.
-- Nothing moves. The highlight follows the pointer, and pins follow their elements without animating. With Reduce Motion, showing a comment's element scrolls without the smooth scroll.
+- Comment mode is the human's, so it is paper and ink. The hover highlight is `ink` at 10 percent, with no tooltip. Menu copy: "Comment on page".
+- The pill, the list and the card are `sheet` with the one shadow and a `rule` hairline edge, as Glance's.
+- **The pill** is a `text.bubble` symbol and "Click anything to comment" in `body` `ink-2`, a `rule` hairline, then the count in `body` `ink` with a chevron, "2 comments", which drops the list, and a close button, "Leave comment mode  ⎋".
+- **The list** hangs 8 pt under the pill, as the trail hangs under the control pill. A row is one line: the pin number on a badge in `caption` `ink-2`, the words in `body` `ink`, or `ink-2` once done, and at the right a short state in `small`. A plain open comment has no state, so the list stays quiet until something happened. Other pages' open comments follow under "Elsewhere on this site", a `caption` header in `ink-3`, with their path at the right. A row shows its comment on the page, or goes to its page first.
+- **The card** sits under its element, lined up with its left edge, or above it when there is no room. Its head is the pin number and the element in `small` `ink-3`, with a close button. A new comment has a field on a `wash` well, "Leave a comment", then "Return to save" in `caption` `ink-3` and Save in `ink`. A comment the page has shows its words, then only what is worth saying, then one quiet action, Copy prompt or Reopen, and a `⋯` menu with the rest: "Open in Claude Code", "Mark as done", "Delete comment".
+- **Pins** are `ink` with `sheet` numbers, a `sheet` ring and a soft shadow, so they read on any page. The pin whose card is open gets a wider ring, and its element a 1.5 pt outline in the pin's color. Done comments have no pin.
+- Only an agent's part is in the accent, mono: "claude is on it", "claude · resolved" and its reply, "codex left this". A pin an agent picked up keeps its `ink` fill with an accent ring, and an agent's own comment has an accent pin.
+- A comment whose element is gone says "Can't find this element on the page now" on its card and "not found" in its row, in `ink-2`, never a warning color, and has no pin.
+- Escape steps back one at a time: the card, then the list, then the mode.
+- The pill, the list and the card fade in over `fast`. Nothing slides. The highlight follows the pointer and pins follow their elements without animating.
 
 ## Checklist for new UI
 

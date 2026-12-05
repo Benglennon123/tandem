@@ -17,7 +17,7 @@ use tandem_engine_cef::comments::human::CommentMode;
 use tandem_engine_cef::comments::{CommentEvent, Picked, Pin};
 use tandem_engine_cef::embed::{BrowserHandle, post_to_ui};
 use tandem_ui_mac::model::page_comments::pins::PinSpec;
-use tandem_ui_mac::model::page_comments::{CommentAction, Draft};
+use tandem_ui_mac::model::page_comments::{Anchor, CommentAction, Draft};
 
 /// The profile's comments, when they are on.
 pub(crate) fn store() -> Option<Arc<CommentStore>> {
@@ -94,11 +94,18 @@ fn heard(tab: TabId, event: CommentEvent) {
             CommentEvent::Picked(picked) => {
                 let draft = Draft {
                     label: picked.target.label(),
-                    view: picked.view,
-                    viewport: picked.viewport,
+                    at: Anchor {
+                        view: picked.view,
+                        viewport: picked.viewport,
+                    },
                 };
                 STATE.with(|s| s.borrow_mut().picked.insert(tab, *picked));
                 windows.with_tab(tab, |w| w.comment_picked(tab, draft));
+            }
+            CommentEvent::Showing { id, view, viewport } => {
+                windows.with_tab(tab, |w| {
+                    w.comment_showing(tab, id, Anchor { view, viewport })
+                });
             }
             CommentEvent::Found(ids) => {
                 windows.with_tab(tab, |w| w.comment_found(tab, ids));
@@ -119,12 +126,6 @@ fn with_mode(tab: TabId, f: impl FnOnce(&CommentMode)) {
     });
 }
 
-/// Picks again after the comment box closed.
-pub(crate) fn resume(tab: TabId) {
-    STATE.with(|s| s.borrow_mut().picked.remove(&tab));
-    with_mode(tab, CommentMode::resume);
-}
-
 /// Shows the chrome's pins on the page.
 pub(crate) fn set_pins(tab: TabId, pins: Vec<PinSpec>) {
     let pins = pins
@@ -141,8 +142,8 @@ pub(crate) fn set_pins(tab: TabId, pins: Vec<PinSpec>) {
     with_mode(tab, |m| m.set_pins(pins));
 }
 
-/// Scrolls to a comment's element and outlines it.
-pub(crate) fn select(tab: TabId, id: &str) {
+/// Scrolls to a comment's element and outlines it, or takes the outline away.
+pub(crate) fn select(tab: TabId, id: Option<&str>) {
     with_mode(tab, |m| m.select(id));
 }
 

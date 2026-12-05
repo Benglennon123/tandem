@@ -42,8 +42,7 @@ static RUNTIME: LazyLock<Option<tokio::runtime::Runtime>> = LazyLock::new(|| {
 
 enum Command {
     Pins(Vec<Pin>),
-    Resume,
-    Select(String),
+    Select(Option<String>),
 }
 
 /// Comment mode on one tab. Dropping it ends the mode.
@@ -72,14 +71,10 @@ impl CommentMode {
         let _ = self.tx.send(Command::Pins(pins));
     }
 
-    /// Picks again after a pick, once the comment box is saved or closed.
-    pub fn resume(&self) {
-        let _ = self.tx.send(Command::Resume);
-    }
-
-    /// Scrolls to one pin's element and outlines it.
-    pub fn select(&self, id: &str) {
-        let _ = self.tx.send(Command::Select(id.to_owned()));
+    /// Scrolls to one comment's element, outlines it and reports where it is with
+    /// [`CommentEvent::Showing`]. `None` takes the outline away.
+    pub fn select(&self, id: Option<&str>) {
+        let _ = self.tx.send(Command::Select(id.map(str::to_owned)));
     }
 }
 
@@ -121,6 +116,14 @@ impl World {
         Err(EngineError::Script(
             "the page has no world for pins".to_owned(),
         ))
+    }
+
+    /// The world's context, made first if the document changed.
+    async fn context(&mut self) -> Result<i64, EngineError> {
+        match self.context {
+            Some(c) => Ok(c),
+            None => self.make().await,
+        }
     }
 
     async fn make(&mut self) -> Result<i64, EngineError> {
@@ -175,7 +178,7 @@ async fn run(
             return;
         }
     }
-    let mut picking = true;
+    // Picking stays on the whole time. A click elsewhere moves to that element.
     pick(&devtools, true).await;
     let mut world = World {
         devtools: devtools.clone(),
@@ -194,28 +197,29 @@ async fn run(
                     let ids = world.eval(&super::set_pins(&pins)).await;
                     note_found(ids.ok().and_then(|(v, _)| super::found_ids(&v)), &mut found, &events);
                 }
-                Some(Command::Resume) => {
-                    picking = true;
-                    pick(&devtools, true).await;
-                }
                 Some(Command::Select(id)) => {
-                    if let Err(error) = world.eval(&super::select(&id)).await {
-                        tracing::debug!(%error, "could not show a comment's element");
+                    match world.eval(&super::select(id.as_deref())).await {
+                        Ok((value, _)) => {
+                            if let (Some(id), Some((view, viewport))) = (id, super::shown(&value)) {
+                                events(CommentEvent::Showing { id, view, viewport });
+                            }
+                        }
+                        Err(error) => tracing::debug!(%error, "could not show a comment's element"),
                     }
                 }
             },
             event = page_events.recv() => match event {
                 Ok(e) if e.method == "Overlay.inspectNodeRequested" && e.session.is_none() => {
                     let Some(backend) = super::picked_node(&e.params) else { continue };
-                    picking = false;
-                    pick(&devtools, false).await;
+                    // An element that has a comment opens it rather than starting one.
+                    if let Some((id, view, viewport)) = existing(&devtools, &mut world, backend).await {
+                        let _ = world.eval(&super::select(Some(&id))).await;
+                        events(CommentEvent::Showing { id, view, viewport });
+                        continue;
+                    }
                     match picked(&devtools, &mut world, backend).await {
                         Ok(p) => events(CommentEvent::Picked(Box::new(p))),
-                        Err(error) => {
-                            tracing::info!(%error, "could not read the picked element");
-                            picking = true;
-                            pick(&devtools, true).await;
-                        }
+                        Err(error) => tracing::info!(%error, "could not read the picked element"),
                     }
                 }
                 Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
@@ -232,9 +236,7 @@ async fn run(
                             // A new document: put the pins back and pick again.
                             let ids = world.eval(&super::set_pins(&pins)).await;
                             note_found(ids.ok().and_then(|(v, _)| super::found_ids(&v)), &mut found, &events);
-                            if picking {
-                                pick(&devtools, true).await;
-                            }
+                            pick(&devtools, true).await;
                         } else {
                             note_found(super::found_ids(&value), &mut found, &events);
                         }
@@ -276,6 +278,35 @@ async fn pick(devtools: &DevTools, on: bool) {
     }
 }
 
+/// The comment on the element the human clicked, if it has one, with where it is.
+async fn existing(
+    devtools: &DevTools,
+    world: &mut World,
+    backend: i64,
+) -> Option<(
+    String,
+    tandem_core::comment::Rect,
+    tandem_core::comment::Size,
+)> {
+    let context = world.context().await.ok()?;
+    let node = devtools
+        .call(
+            "DOM.resolveNode",
+            json!({ "backendNodeId": backend, "executionContextId": context }),
+        )
+        .await
+        .ok()?;
+    let call = json!({
+        "objectId": reply::object_id(&node)?,
+        "functionDeclaration": super::EXISTING,
+        "returnByValue": true,
+    });
+    let value = reply::returned(&devtools.call("Runtime.callFunctionOn", call).await.ok()?).ok()?;
+    let id = value.get("id")?.as_str()?.to_owned();
+    let (view, viewport) = super::shown(&value)?;
+    Some((id, view, viewport))
+}
+
 /// Everything a comment keeps of the element the human picked.
 async fn picked(
     devtools: &DevTools,
@@ -306,6 +337,8 @@ async fn picked(
     let (target, view, viewport) =
         super::described(&value, &role, &name).ok_or_else(|| script("the element has no box"))?;
     let context = super::context(&ax, backend);
+    // The highlight and the pins stay out of the picture.
+    pick(devtools, false).await;
     let _ = world
         .eval("globalThis.__tandemPins && __tandemPins.hide(true)")
         .await;
@@ -320,6 +353,7 @@ async fn picked(
     let _ = world
         .eval("globalThis.__tandemPins && __tandemPins.hide(false)")
         .await;
+    pick(devtools, true).await;
     let (page, _) = world
         .eval("({ url: location.href, title: document.title })")
         .await?;

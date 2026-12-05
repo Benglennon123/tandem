@@ -3,7 +3,8 @@
 // sit in a closed shadow root, hidden from assistive tech and agents' snapshots, and
 // never take a click. `hide(on)` keeps them out of a screenshot. `__tandemPins.set(pins)` places them and returns the IDs it
 // found. `found()` says again, for pages that change. `select(id)` scrolls one into
-// view and outlines its element. `clear()` takes everything away.
+// view if it is not, outlines its element and says where it is. `idOf(el)` names the
+// comment on an element. `clear()` takes everything away.
 (() => {
   if (globalThis.__tandemPins) return;
   let host = null;
@@ -22,10 +23,12 @@
       'z-index:2147483647;pointer-events:none;';
     root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `<style>
-      .pin { position: absolute; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
-        border-radius: 10px; font: 500 11px/20px Geist, -apple-system, system-ui, sans-serif;
-        text-align: center; box-shadow: 0 0 0 1.5px var(--ring); background: var(--fill); color: var(--text); }
-      .box { position: absolute; border: 2px solid var(--line); border-radius: 4px; box-sizing: border-box; }
+      .pin { position: absolute; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
+        border-radius: 11px 11px 11px 3px; font: 500 11px/22px Geist, -apple-system, system-ui, sans-serif;
+        text-align: center; box-shadow: 0 0 0 1.5px var(--ring), 0 2px 6px rgba(34, 32, 28, 0.18);
+        background: var(--fill); color: var(--text); }
+      .pin.on { box-shadow: 0 0 0 1.5px var(--ring), 0 0 0 4px var(--fill); }
+      .box { position: absolute; border: 1.5px solid var(--line); border-radius: 4px; box-sizing: border-box; }
       @media (prefers-reduced-motion: no-preference) { .pin { transition: opacity 120ms ease-out; } }
     </style>`;
     document.documentElement.appendChild(host);
@@ -49,13 +52,14 @@
       if (!el) continue;
       const r = tandemDocRect(el);
       const pin = document.createElement('div');
-      pin.className = 'pin';
+      pin.className = p.id === selected ? 'pin on' : 'pin';
       pin.textContent = p.label;
       pin.style.setProperty('--fill', p.fill);
       pin.style.setProperty('--text', p.text);
       pin.style.setProperty('--ring', p.ring);
-      pin.style.left = `${Math.max(0, r.x + r.width - 10)}px`;
-      pin.style.top = `${Math.max(0, r.y - 10)}px`;
+      // The squared corner points at the element's top right corner.
+      pin.style.left = `${Math.max(0, r.x + r.width - 4)}px`;
+      pin.style.top = `${Math.max(0, r.y - 18)}px`;
       root.appendChild(pin);
       if (p.id === selected) {
         const box = document.createElement('div');
@@ -86,12 +90,20 @@
       selected = id;
       const p = pins.find((x) => x.id === id);
       const el = p && element(p);
-      if (el) {
-        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-      }
       later();
-      return !!el;
+      if (!el) return null;
+      // At once, not smooth: the comment card is placed by where the element lands.
+      const r0 = el.getBoundingClientRect();
+      if (r0.top < 0 || r0.bottom > innerHeight) el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return {
+        view: { x: r.left, y: r.top, width: r.width, height: r.height },
+        viewport: { width: innerWidth, height: innerHeight },
+      };
+    },
+    idOf(el) {
+      const p = pins.find((x) => element(x) === el);
+      return p ? p.id : null;
     },
     hide(on) { if (host) host.style.display = on ? 'none' : ''; },
     clear() { pins = []; selected = null; found.clear(); if (host) host.remove(); host = null; },

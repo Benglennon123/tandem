@@ -173,14 +173,12 @@ pub trait ContentSource {
     /// pointer and report a click as a pick. See ADR 0058.
     fn comment_mode(&mut self, _tab: TabId, _on: bool) {}
 
-    /// Pick again, once the comment box for the last pick closed.
-    fn comment_resume(&mut self, _tab: TabId) {}
-
     /// Show these pins on a tab's page while it is in comment mode.
     fn comment_pins(&mut self, _tab: TabId, _pins: Vec<PinSpec>) {}
 
-    /// Scroll to a comment's element and outline it.
-    fn comment_select(&mut self, _tab: TabId, _id: &str) {}
+    /// Scroll to a comment's element if it is out of view, outline it, and report
+    /// where it is with `BrowserChrome::comment_showing`. `None` takes the outline away.
+    fn comment_select(&mut self, _tab: TabId, _id: Option<&str>) {}
 
     /// The comments on the site of `url`, oldest first.
     fn comments_for(&self, _url: &str) -> Vec<tandem_core::Comment> {

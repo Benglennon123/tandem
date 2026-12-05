@@ -15,12 +15,14 @@ A comment on the element makes "this one" a gesture. The agent gets the page, th
 
 ### The human points and writes
 
-Comment mode turns on from ⇧⌘M, the tab menu's "Comment on page" or the command bar. Escape, the list's close button, or showing another tab leaves it.
+Comment mode turns on from ⇧⌘M, the tab menu's "Comment on page" or the command bar. It shows one small thing at a time, so it reads as a mode of the page rather than a panel beside it:
 
-- **Highlight and pick.** The tab gets a DevTools session for as long as the mode is on. Chromium's own inspect mode (`Overlay.setInspectMode`, `searchForNode`) highlights what is under the pointer in a quiet ink tint, with no tooltip, and a click picks the element instead of reaching the page. Nothing is added to the page to hover. Human tabs otherwise get no DevTools session, and this one goes when the mode ends, unless an agent took the tab meanwhile.
-- **The comment box** opens under the element, or above it with no room below. Return saves, Escape closes the box and keeps the mode.
-- **Pins.** A small script in an isolated world draws numbered pins in a closed shadow root, hidden from assistive tech and agents' snapshots, and never takes a click. It finds each element by its CSS path, then its text, then its accessible name, and uses the saved box only to choose between several. A pin it cannot find is not drawn, and the list says "Can't find this element on the page now". It checks again on scroll, resize, DOM changes and every half second, so pins follow layout changes and reloads.
-- **The list** sits at the page's top right: this page's comments by pin number, then the rest of the site's open ones. Each shows its element and state: open, "claude · picked this up", or done with the agent's reply. The human can show, mark done, reopen, delete, copy a prompt, or open it in Claude Code.
+- **A pill** at the page's top centre says "Click anything to comment", with the count of open comments and a close button. It is the one sign the mode is on.
+- **Highlight and pick.** The tab gets a DevTools session for as long as the mode is on. Chromium's own inspect mode (`Overlay.setInspectMode`, `searchForNode`) highlights what is under the pointer in a quiet ink tint, with no tooltip, and a click picks the element instead of reaching the page. Picking stays on the whole time, so a click elsewhere moves on. Nothing is added to the page to hover. Human tabs otherwise get no DevTools session, and this one goes when the mode ends, unless an agent took the tab meanwhile.
+- **One card**, beside the element. On an element with no comment it is a field: Return saves. On an element that has one, or its pin, it is that comment: the words, what an agent did with it, one quiet action (Copy prompt, or Reopen once done) and a menu with the rest.
+- **Pins.** A small script in an isolated world draws numbered pins in a closed shadow root, hidden from assistive tech and agents' snapshots, and never takes a click. It finds each element by its CSS path, then its text, then its accessible name, and uses the saved box only to choose between several. A pin it cannot find is not drawn, and the comment says "Can't find this element on the page now". It checks again on scroll, resize, DOM changes and every half second, so pins follow layout changes and reloads.
+- **The list** drops from the pill's count: one line per comment, this page's by pin number, then the site's other open ones with their path. A row scrolls to its element and opens its card, or goes to its page first.
+- Escape steps back: the card, then the list, then the mode. Showing another tab leaves it.
 
 Pins and the list show only in comment mode, since that is when the page has a DevTools session to draw and find them.
 
@@ -64,6 +66,7 @@ Behind `TANDEM_COMMENTS=1`. Without it nothing changes, and agents see no new me
 ## Consequences
 
 - The human comments on a page once and any agent with tandem can find the element and fix it, without being told where.
+- The card does not follow its element while the page scrolls. It stays where it opened until the human picks again or closes it.
 - A human tab in comment mode has a DevTools session, which costs a little while it is on. Inspect mode swallows clicks, so the page cannot be used until the mode ends.
 - Pins show only in comment mode. A human who wants to see whether an agent replied opens the mode or asks the agent.
 - A locator can fail after a big redesign. The comment then says it cannot find the element, and the agent gets the CSS path and box to reason from.

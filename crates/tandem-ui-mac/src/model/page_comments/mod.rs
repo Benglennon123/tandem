@@ -1,17 +1,26 @@
 //! Page comments in the chrome, as plain data. See ADR 0058.
 //!
-//! One tab per window can be in comment mode. While it is, the page highlights what
-//! is under the pointer, a click opens a comment box on that element, and a card at
-//! the page's top right lists the page's comments, then the rest of the site's. The
-//! AppKit layer is `mac::controller::comments`. The engine draws the pins on the page,
-//! with the colors [`pins`] picks.
+//! One tab per window can be in comment mode. While it is:
 //!
-//! - [`rows`]: the list's rows and their words.
+//! - a small pill at the top of the page says so, with how many comments are open,
+//! - the page highlights what is under the pointer, and pins mark the comments,
+//! - a click on an element opens one card beside it: a new comment, or the comment
+//!   the element already has, with the agent's reply,
+//! - the pill's count drops a list of the site's comments, one line each.
+//!
+//! Escape steps back one at a time: the card, then the list, then the mode. The
+//! AppKit layer is `mac::controller::comments`. The engine draws the pins.
+//!
+//! - [`card`]: what the card says about a comment, and its menu.
+//! - [`rows`]: the list's rows.
+//! - [`pill`]: the mode pill's words.
 //! - [`pins`]: the pins on the page, numbered as the list is.
 //! - [`handoff`]: the ready prompt and the Claude Code link a comment hands off with.
-//! - [`place`]: where the comment box and the list sit over the page.
+//! - [`place`]: where the pill, the list and the card sit over the page.
 
+pub mod card;
 pub mod handoff;
+pub mod pill;
 pub mod pins;
 pub mod place;
 pub mod rows;
@@ -43,22 +52,52 @@ pub fn can_comment(url: &str) -> bool {
     enabled() && page_key(url).is_some()
 }
 
-/// An element the human picked, waiting for their words.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Draft {
-    /// The element, such as `button "Pay now"`.
-    pub label: String,
-    /// Where it is in the viewport, in CSS pixels.
+/// Where an element is, for placing the card beside it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Anchor {
+    /// The element's box in the viewport, in CSS pixels.
     pub view: Rect,
     /// The viewport, in CSS pixels.
     pub viewport: Size,
 }
 
-/// What the human can do to a comment from the list.
+/// An element the human picked that has no comment yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Draft {
+    /// The element, such as `button "Pay now"`.
+    pub label: String,
+    /// Where it is.
+    pub at: Anchor,
+}
+
+/// What the card shows.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Card {
+    /// A new comment on an element.
+    New(Draft),
+    /// A comment the page already has.
+    Comment {
+        /// Its ID.
+        id: String,
+        /// Where its element is.
+        at: Anchor,
+    },
+}
+
+impl Card {
+    /// Where its element is.
+    #[must_use]
+    pub fn at(&self) -> Anchor {
+        match self {
+            Self::New(d) => d.at,
+            Self::Comment { at, .. } => *at,
+        }
+    }
+}
+
+/// What the human can do to a comment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommentAction {
-    /// Scroll to its element and outline it.
-    Show,
     /// Mark it done.
     Done,
     /// Open it again.
@@ -71,21 +110,32 @@ pub enum CommentAction {
     OpenInClaude,
 }
 
+/// What Escape does now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Back {
+    /// Closes the card.
+    Card,
+    /// Closes the list.
+    List,
+    /// Leaves comment mode.
+    Leave,
+}
+
 /// Comment mode in one window.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PageComments {
     /// The tab in comment mode.
     on: Option<TabId>,
-    /// The element picked, while its comment box shows.
-    draft: Option<Draft>,
+    /// The card, while one shows.
+    card: Option<Card>,
+    /// Whether the list is down.
+    list: bool,
     /// The page the tab is on, as [`page_key`] gives it.
     page: String,
     /// The comments on the tab's site, oldest first.
     comments: Vec<Comment>,
     /// The comments whose element the page found, once it said.
     found: Option<HashSet<String>>,
-    /// The comment whose element is outlined.
-    selected: Option<String>,
 }
 
 impl PageComments {
@@ -121,32 +171,80 @@ impl PageComments {
         tab
     }
 
-    /// The comment box, while one shows.
+    /// The card, while one shows.
     #[must_use]
-    pub fn draft(&self) -> Option<&Draft> {
-        self.draft.as_ref()
+    pub fn card(&self) -> Option<&Card> {
+        self.card.as_ref()
     }
 
-    /// The human picked an element in `tab`. Ignored if the tab left comment mode.
+    /// The human picked an element with no comment in `tab`. Ignored if the tab left
+    /// comment mode. The list goes up, so the card has the page.
     pub fn picked(&mut self, tab: TabId, draft: Draft) -> bool {
+        self.open(tab, Card::New(draft))
+    }
+
+    /// A comment's element is in view in `tab`: show its card.
+    pub fn showing(&mut self, tab: TabId, id: String, at: Anchor) -> bool {
+        self.open(tab, Card::Comment { id, at })
+    }
+
+    fn open(&mut self, tab: TabId, card: Card) -> bool {
         if self.on != Some(tab) {
             return false;
         }
-        self.draft = Some(draft);
+        self.card = Some(card);
+        self.list = false;
         true
     }
 
-    /// The comment box closed, saved or not.
-    pub fn close_draft(&mut self) -> Option<Draft> {
-        self.draft.take()
+    /// Closes the card. Returns it.
+    pub fn close_card(&mut self) -> Option<Card> {
+        self.card.take()
     }
 
-    /// The tab's page and its site's comments. A new page forgets what was found.
+    /// Whether the list is down.
+    #[must_use]
+    pub fn list_open(&self) -> bool {
+        self.list
+    }
+
+    /// Drops the list, or puts it up. The card closes while the list is down.
+    pub fn toggle_list(&mut self) {
+        self.list = !self.list;
+        if self.list {
+            self.card = None;
+        }
+    }
+
+    /// What Escape does now: the card, then the list, then the mode.
+    #[must_use]
+    pub fn back(&self) -> Back {
+        if self.card.is_some() {
+            Back::Card
+        } else if self.list {
+            Back::List
+        } else {
+            Back::Leave
+        }
+    }
+
+    /// Puts the list up.
+    pub fn close_list(&mut self) {
+        self.list = false;
+    }
+
+    /// The tab's page and its site's comments. A new page forgets what was found and
+    /// closes the card. A comment that went away takes its card with it.
     pub fn set_comments(&mut self, url: &str, comments: Vec<Comment>) {
         let page = page_key(url).unwrap_or_default();
         if page != self.page {
             self.found = None;
-            self.selected = None;
+            self.card = None;
+        }
+        if let Some(Card::Comment { id, .. }) = &self.card
+            && !comments.iter().any(|c| &c.id == id)
+        {
+            self.card = None;
         }
         self.page = page;
         self.comments = comments;
@@ -160,11 +258,6 @@ impl PageComments {
         }
         self.found = Some(ids);
         true
-    }
-
-    /// Outlines one comment's element. `None` clears it.
-    pub fn select(&mut self, id: Option<String>) {
-        self.selected = id;
     }
 
     /// One of the site's comments.
@@ -182,6 +275,12 @@ impl PageComments {
             .map(|(i, c)| (i + 1, c))
     }
 
+    /// A comment's number on this page, or `None` for one elsewhere.
+    #[must_use]
+    pub fn number(&self, id: &str) -> Option<usize> {
+        self.on_page().find(|(_, c)| c.id == id).map(|(n, _)| n)
+    }
+
     /// The site's comments on other pages, open ones only.
     pub fn elsewhere(&self) -> impl Iterator<Item = &Comment> {
         self.comments
@@ -194,6 +293,7 @@ impl PageComments {
     #[must_use]
     pub fn missing(&self, comment: &Comment) -> bool {
         comment.state.is_open()
+            && comment.page == self.page
             && self
                 .found
                 .as_ref()
@@ -204,6 +304,12 @@ impl PageComments {
     #[must_use]
     pub fn open_here(&self) -> usize {
         self.on_page().filter(|(_, c)| c.state.is_open()).count()
+    }
+
+    /// How many comments elsewhere on the site are open.
+    #[must_use]
+    pub fn open_elsewhere(&self) -> usize {
+        self.elsewhere().count()
     }
 }
 
@@ -237,11 +343,10 @@ pub(crate) mod tests {
         }
     }
 
-    fn draft() -> Draft {
+    pub(crate) fn draft() -> Draft {
         Draft {
             label: "button \"Pay\"".into(),
-            view: Rect::default(),
-            viewport: Size::default(),
+            at: Anchor::default(),
         }
     }
 
@@ -252,13 +357,43 @@ pub(crate) mod tests {
         assert_eq!(m.start(a), None);
         assert!(m.is_on(a));
         assert!(m.picked(a, draft()));
-        assert_eq!(m.start(a), None, "starting again keeps the box");
-        assert!(m.draft().is_some());
+        assert_eq!(m.start(a), None, "starting again keeps the card");
+        assert!(m.card().is_some());
         assert_eq!(m.start(b), Some(a));
-        assert!(m.draft().is_none());
+        assert!(m.card().is_none());
         assert!(!m.picked(a, draft()), "a pick from the old tab is dropped");
         assert_eq!(m.stop(), Some(b));
         assert_eq!(m.tab(), None);
+    }
+
+    #[test]
+    fn escape_steps_back_one_at_a_time() {
+        let tab = TabId::new();
+        let mut m = PageComments::default();
+        m.start(tab);
+        assert_eq!(m.back(), Back::Leave);
+        m.toggle_list();
+        assert_eq!(m.back(), Back::List);
+        m.picked(tab, draft());
+        assert!(!m.list_open(), "a card puts the list up");
+        assert_eq!(m.back(), Back::Card);
+        m.toggle_list();
+        assert!(m.card().is_none(), "the list closes the card");
+    }
+
+    #[test]
+    fn a_click_on_a_commented_element_opens_its_comment() {
+        let tab = TabId::new();
+        let mut m = PageComments::default();
+        m.start(tab);
+        m.set_comments(
+            "https://a.test/",
+            vec![comment("c1", "https://a.test/", CommentState::Open)],
+        );
+        assert!(m.showing(tab, "c1".into(), Anchor::default()));
+        assert!(matches!(m.card(), Some(Card::Comment { id, .. }) if id == "c1"));
+        m.set_comments("https://a.test/", vec![]);
+        assert!(m.card().is_none(), "a deleted comment takes its card");
     }
 
     #[test]
@@ -278,7 +413,9 @@ pub(crate) mod tests {
         assert_eq!(here, [(1, "c1"), (2, "c3")]);
         let other: Vec<_> = m.elsewhere().map(|c| c.id.as_str()).collect();
         assert_eq!(other, ["c2"], "done comments elsewhere stay out");
-        assert_eq!(m.open_here(), 1);
+        assert_eq!((m.open_here(), m.open_elsewhere()), (1, 1));
+        assert_eq!(m.number("c3"), Some(2));
+        assert_eq!(m.number("c2"), None);
     }
 
     #[test]

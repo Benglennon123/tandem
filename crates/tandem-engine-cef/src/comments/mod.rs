@@ -73,8 +73,19 @@ pub struct Picked {
 /// What comment mode tells the app.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CommentEvent {
-    /// The human clicked an element. Picking pauses until [`human::CommentMode::resume`].
+    /// The human clicked an element with no comment. Picking goes on, so a click
+    /// elsewhere picks again.
     Picked(Box<Picked>),
+    /// A comment's element is outlined and in view: the human clicked it, or the
+    /// app asked with [`human::CommentMode::select`].
+    Showing {
+        /// The comment's ID.
+        id: String,
+        /// Where its element is in the viewport, in CSS pixels.
+        view: Rect,
+        /// The viewport, in CSS pixels.
+        viewport: Size,
+    },
     /// The IDs of the pins found on the page now. Sent when it changes.
     Found(Vec<String>),
     /// Comment mode could not start or stopped on its own, such as when the page
@@ -143,12 +154,41 @@ pub(crate) fn set_pins(pins: &[Pin]) -> String {
     )
 }
 
-/// The expression that outlines one pin's element and scrolls to it.
-pub(crate) fn select(id: &str) -> String {
-    format!(
-        "globalThis.__tandemPins ? __tandemPins.select({}) : false",
-        Value::String(id.to_owned())
-    )
+/// The expression that outlines one pin's element and scrolls to it, or takes the
+/// outline away for `None`. It returns where the element is, or `null`.
+pub(crate) fn select(id: Option<&str>) -> String {
+    let id = id.map_or(Value::Null, |id| Value::String(id.to_owned()));
+    format!("globalThis.__tandemPins ? __tandemPins.select({id}) : null")
+}
+
+/// The function run on a clicked element, in the pins' world: the comment it has,
+/// if any, and where it is.
+pub(crate) const EXISTING: &str = "function() {
+  const r = this.getBoundingClientRect();
+  return {
+    id: globalThis.__tandemPins ? __tandemPins.idOf(this) : null,
+    view: { x: r.left, y: r.top, width: r.width, height: r.height },
+    viewport: { width: innerWidth, height: innerHeight },
+  };
+}";
+
+/// Where an element is, from `{ view, viewport }`.
+pub(crate) fn shown(value: &Value) -> Option<(Rect, Size)> {
+    let view = rect(value.get("view")?)?;
+    let n = |k: &str| {
+        value
+            .get("viewport")
+            .and_then(|v| v.get(k))
+            .and_then(Value::as_f64)
+            .map(|n| n.max(0.0).round() as u32)
+    };
+    Some((
+        view,
+        Size {
+            width: n("width")?,
+            height: n("height")?,
+        },
+    ))
 }
 
 /// The IDs a pin expression returned, or `None` when the script was not there.
@@ -357,7 +397,18 @@ mod tests {
             f.contains(r#"return tandemLocate({"css":"main > button","tag":"button""#),
             "{f}"
         );
-        assert!(select("c\"1").contains(r#"select("c\"1")"#));
+        assert!(select(Some("c\"1")).contains(r#"select("c\"1")"#));
+        assert!(select(None).contains("select(null)"));
+        let v = json!({ "view": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 }, "viewport": { "width": 800.0, "height": 600.0 } });
+        let (r, s) = shown(&v).unwrap();
+        assert!((r.height - 4.0).abs() < f64::EPSILON);
+        assert_eq!(
+            s,
+            Size {
+                width: 800,
+                height: 600
+            }
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
-//! Comment mode over the active page: `--demo comments`, with a comment box open on
-//! an element, and `comments-list`, the list alone.
+//! Comment mode over the active page: `--demo comments`, a new comment's card,
+//! `comments-thread`, an answered comment's card, `comments-list`, the list, and
+//! `comments-pill`, the mode alone.
 
 use tandem_core::comment::{ElementTarget, Rect, Reply, Size, page_key};
 use tandem_core::{Comment, CommentAuthor, CommentState};
@@ -98,13 +99,12 @@ pub(crate) fn found() -> Vec<String> {
     ["c1", "c2", "c4"].map(str::to_owned).to_vec()
 }
 
-/// The element the `comments` demo has picked.
-pub(crate) fn picked() -> tandem_ui_mac::model::page_comments::Draft {
-    tandem_ui_mac::model::page_comments::Draft {
-        label: "button \"Start free trial\"".to_owned(),
+/// Where the demo's element sits in the page.
+pub(crate) fn anchor() -> tandem_ui_mac::model::page_comments::Anchor {
+    tandem_ui_mac::model::page_comments::Anchor {
         view: Rect {
             x: 120.0,
-            y: 180.0,
+            y: 200.0,
             width: 160.0,
             height: 40.0,
         },
@@ -112,5 +112,13 @@ pub(crate) fn picked() -> tandem_ui_mac::model::page_comments::Draft {
             width: 1200,
             height: 800,
         },
+    }
+}
+
+/// The element the `comments` demo has picked.
+pub(crate) fn picked() -> tandem_ui_mac::model::page_comments::Draft {
+    tandem_ui_mac::model::page_comments::Draft {
+        label: "button \"Start free trial\"".to_owned(),
+        at: anchor(),
     }
 }

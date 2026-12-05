@@ -222,6 +222,18 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.comment_picked(tab, draft));
     }
 
+    /// A comment's element is outlined and in view in the tab's page: the human clicked
+    /// it, or the list asked. Its card opens beside it.
+    pub fn comment_showing(&self, tab: TabId, id: String, at: crate::model::page_comments::Anchor) {
+        self.controller
+            .with_state(|s| s.comment_showing(tab, id, at));
+    }
+
+    /// Drops comment mode's list, or puts it up, as the pill's count does.
+    pub fn toggle_comment_list(&self) {
+        self.controller.with_state(|s| s.comment_toggle_list());
+    }
+
     /// The tab's page found these comments' elements.
     pub fn comment_found(&self, tab: TabId, ids: Vec<String>) {
         self.controller.with_state(|s| s.comment_found(tab, ids));

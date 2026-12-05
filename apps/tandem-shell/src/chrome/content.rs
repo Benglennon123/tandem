@@ -556,15 +556,11 @@ impl ContentSource for CefContent {
         crate::comments::set_mode(tab, browser, on);
     }
 
-    fn comment_resume(&mut self, tab: TabId) {
-        crate::comments::resume(tab);
-    }
-
     fn comment_pins(&mut self, tab: TabId, pins: Vec<PinSpec>) {
         crate::comments::set_pins(tab, pins);
     }
 
-    fn comment_select(&mut self, tab: TabId, id: &str) {
+    fn comment_select(&mut self, tab: TabId, id: Option<&str>) {
         crate::comments::select(tab, id);
     }
 

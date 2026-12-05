@@ -1,37 +1,53 @@
-//! Where comment mode's cards sit over the page.
+//! Where comment mode sits over the page, in window points with y growing down.
 //!
-//! The list is a card at the page's top right, like the find bar. The comment box
-//! sits just under the element it is about, or above it when there is no room below,
-//! and always inside the page, clear of the list.
+//! The pill is centred at the page's top, like the control pill. The list hangs under
+//! it, centred on it, like the trail. The card sits under the element it is about,
+//! lined up with its left edge, or above it when there is no room below, always
+//! inside the page and clear of the pill and the list.
 
 use tandem_core::comment::{Rect as CssRect, Size};
 
 use crate::model::layout::Rect;
 use crate::tokens::space;
 
-/// The list card's width.
-pub const LIST_WIDTH: f64 = 340.0;
+/// The pill's height, the control pill's.
+pub const PILL_HEIGHT: f64 = 32.0;
 
-/// The comment box's width.
-pub const BOX_WIDTH: f64 = 300.0;
+/// The list's width.
+pub const LIST_WIDTH: f64 = 360.0;
 
-/// The comment box's height: the element line, the field and the buttons.
-pub const BOX_HEIGHT: f64 = 112.0;
+/// The card's width.
+pub const CARD_WIDTH: f64 = 296.0;
 
-/// Between the element and the box.
+/// Between the element, or the pill, and what hangs off it.
 const GAP: f64 = space::S8;
 
-/// The list's frame inside `content`, the page sheet, `height` tall at most.
+/// Inside the page's edges.
+const INSET: f64 = space::S12;
+
+/// The pill's frame inside `content`, `width` wide at most.
 #[must_use]
-pub fn list(content: Rect, height: f64) -> Rect {
-    let width = LIST_WIDTH.min(content.width - space::S24).max(0.0);
-    let height = height.min(content.height - space::S24).max(0.0);
+pub fn pill(content: Rect, width: f64) -> Rect {
+    let width = width.min(content.width - INSET * 2.0).max(0.0);
     Rect::new(
-        content.x + content.width - width - space::S12,
-        content.y + space::S12,
+        content.x + (content.width - width) / 2.0,
+        content.y + INSET,
         width,
-        height,
+        PILL_HEIGHT,
     )
+}
+
+/// The list's frame under `pill`, `height` tall at most, inside `content`.
+#[must_use]
+pub fn list(content: Rect, pill: Rect, height: f64) -> Rect {
+    let width = LIST_WIDTH.min(content.width - INSET * 2.0).max(0.0);
+    let top = pill.y + pill.height + GAP;
+    let height = height
+        .min(content.y + content.height - INSET - top)
+        .max(0.0);
+    let x = (pill.x + (pill.width - width) / 2.0)
+        .clamp(content.x + INSET, content.x + content.width - INSET - width);
+    Rect::new(x, top, width, height)
 }
 
 /// The element's box in the window, from its box in the viewport. The page fills
@@ -51,34 +67,25 @@ pub fn element(content: Rect, view: CssRect, viewport: Size) -> Rect {
     )
 }
 
-/// The comment box's frame for an element at `at`, in window points, kept inside
-/// `content` and off `list`. The window's y grows down.
+/// The card's frame, `height` tall, for an element at `at`, kept inside `content`
+/// and below `pill`.
 #[must_use]
-pub fn comment_box(content: Rect, at: Rect, list: Option<Rect>) -> Rect {
-    let inset = space::S12;
-    let width = BOX_WIDTH.min(content.width - inset * 2.0).max(0.0);
+pub fn card(content: Rect, at: Rect, pill: Rect, height: f64) -> Rect {
+    let width = CARD_WIDTH.min(content.width - INSET * 2.0).max(0.0);
+    let top = pill.y + pill.height + GAP;
+    let bottom = content.y + content.height - INSET;
     let below = at.y + at.height + GAP;
-    let fits_below = below + BOX_HEIGHT <= content.y + content.height - inset;
-    let y = if fits_below {
+    let y = if below + height <= bottom {
         below
     } else {
-        at.y - GAP - BOX_HEIGHT
+        at.y - GAP - height
     };
-    let y = y.clamp(
-        content.y + inset,
-        (content.y + content.height - inset - BOX_HEIGHT).max(content.y + inset),
+    let y = y.clamp(top, (bottom - height).max(top));
+    let x = at.x.clamp(
+        content.x + INSET,
+        (content.x + content.width - INSET - width).max(content.x + INSET),
     );
-    let mut x = at.x.clamp(
-        content.x + inset,
-        (content.x + content.width - inset - width).max(content.x + inset),
-    );
-    if let Some(l) = list {
-        let overlaps = x + width > l.x && y < l.y + l.height && y + BOX_HEIGHT > l.y;
-        if overlaps {
-            x = (l.x - GAP - width).max(content.x + inset);
-        }
-    }
-    Rect::new(x, y, width, BOX_HEIGHT)
+    Rect::new(x, y, width, height)
 }
 
 #[cfg(test)]
@@ -93,10 +100,12 @@ mod tests {
     };
 
     #[test]
-    fn the_list_sits_top_right() {
-        let l = list(PAGE, 400.0);
-        assert_eq!(l, Rect::new(748.0, 62.0, 340.0, 400.0));
-        assert!(list(PAGE, 5_000.0).height <= PAGE.height);
+    fn the_pill_is_centred_at_the_top_and_the_list_hangs_under_it() {
+        let p = pill(PAGE, 400.0);
+        assert_eq!(p, Rect::new(400.0, 62.0, 400.0, PILL_HEIGHT));
+        let l = list(PAGE, p, 300.0);
+        assert_eq!(l, Rect::new(420.0, 102.0, LIST_WIDTH, 300.0));
+        assert!(list(PAGE, p, 5_000.0).height <= PAGE.height);
     }
 
     #[test]
@@ -118,25 +127,19 @@ mod tests {
     }
 
     #[test]
-    fn the_box_goes_below_then_above_and_stays_inside() {
-        let at = Rect::new(200.0, 100.0, 80.0, 30.0);
+    fn the_card_goes_below_then_above_and_stays_clear_of_the_pill() {
+        let p = pill(PAGE, 400.0);
+        let at = Rect::new(200.0, 300.0, 80.0, 30.0);
         assert_eq!(
-            comment_box(PAGE, at, None),
-            Rect::new(200.0, 138.0, BOX_WIDTH, BOX_HEIGHT)
+            card(PAGE, at, p, 120.0),
+            Rect::new(200.0, 338.0, CARD_WIDTH, 120.0)
         );
         let low = Rect::new(200.0, 800.0, 80.0, 30.0);
-        let b = comment_box(PAGE, low, None);
-        assert!((b.y - (800.0 - GAP - BOX_HEIGHT)).abs() < f64::EPSILON);
-        let right = Rect::new(1090.0, 100.0, 5.0, 5.0);
-        let b = comment_box(PAGE, right, None);
-        assert!(b.x + b.width <= PAGE.x + PAGE.width - space::S12);
-    }
-
-    #[test]
-    fn the_box_steps_left_of_the_list() {
-        let l = list(PAGE, 400.0);
-        let at = Rect::new(900.0, 100.0, 40.0, 20.0);
-        let b = comment_box(PAGE, at, Some(l));
-        assert!(b.x + b.width <= l.x);
+        assert!((card(PAGE, low, p, 120.0).y - 672.0).abs() < f64::EPSILON);
+        let high = Rect::new(200.0, 40.0, 80.0, 10.0);
+        assert!(card(PAGE, high, p, 120.0).y >= p.y + p.height);
+        let right = Rect::new(1090.0, 300.0, 5.0, 5.0);
+        let c = card(PAGE, right, p, 120.0);
+        assert!(c.x + c.width <= PAGE.x + PAGE.width - INSET);
     }
 }
