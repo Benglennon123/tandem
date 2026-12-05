@@ -16,6 +16,8 @@ just site-compat --baseline          # report only what changed since the newest
 just site-compat --only bbc --baseline bench/baselines/sites/2026-12-04.json
 ```
 
+Three more suites sit beside it, each described below: `just site-features` for web platform features on local pages, `just site-journeys` for a few steps on 15 key sites, and `just site-wide` for a shallow pass over about 360 top sites.
+
 It builds the bundle, then writes `target/site-compat/<time>.json`, a summary beside it as `.md`, and each app's log. Each leg is also kept as `<time>-on.json`, `-off.json` or `-chrome.json` as soon as it finishes, so a leg that fails loses nothing before it. It needs the network. Sites change, so a result can move between runs with no change in tandem.
 
 Nothing comes in front of your work. tandem launches the way `scripts/dev/launch-test.sh` does, and hidden as well: `open -g -j`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache, and SIGTERM to quit. Chrome launches through Launch Services hidden and without activating (`open -g -j`), its window placed off screen, on a temp profile, and each site opens in a background tab. It quits with SIGTERM.
@@ -106,6 +108,29 @@ tandem's temp profile gets a copy of the Widevine CDM that `just media-test --su
 ## Locale and languages
 
 Pages format dates and numbers in the default `Intl` locale, which Chromium takes from its own locale. tandem ships only English strings, and Chromium cannot pick a locale it has no folder for, so until 2026-12-05 every page formatted as `en-US`: a British user saw 1/31/2026, and `Intl` said `en-US` while `navigator.language` said `en-GB`, a mismatch bot checks look for. Now the bundle keeps each language's folder with a link to the English strings, and the engine sets the locale from the first macOS language, resolved as Chrome resolves it (`languages.rs`). The languages pages see end with `en-US,en`, as Chrome's do, so an en-GB Mac sends `en-GB,en-US,en`, as Chrome does, where tandem sent `en-GB,en`.
+
+## How much tandem looks like Chrome
+
+Bot checks such as DataDome score how much a browser looks like the one it says it is. On 2026-12-04, NYT and Forbes showed tandem, and a human tab in tandem, a DataDome page while Chrome passed. Later Chrome was blocked too. To see what tandem does differently without visiting those sites again, a local echo server on 127.0.0.1 recorded the headers and what a page can read, from a human tab and an agent tab in tandem and from the suite's Chrome, on the same Mac.
+
+Fixed, as plain tandem mistakes:
+
+- The blocker stopped DataDome's and HUMAN's checks from running, so the sites behind them saw no check and blocked the visitor. This is the most likely cause of the block pages. See Bot protection above.
+- `Intl` formatted in `en-US` while `navigator.language` said `en-GB`. Bot checks compare the two, and pages showed US dates. See Locale and languages above.
+- `navigator.languages` and `Accept-Language` were `en-GB, en`, where Chrome sends `en-GB, en-US, en`.
+- Agent tabs said `document.hasFocus()` false until the agent first typed. They now emulate focus from the start, as the suite's Chrome does.
+- Every human tab carried `window.__tandemMedia` and `window.__tandemPip`, and showed the source of the functions the media watcher replaced. See Known noise from tandem below.
+- The suite's Chrome said `navigator.webdriver` true, so the baseline looked more automated than tandem. It now says false, as a person's Chrome does.
+
+The same in both: the user agent format, `navigator.platform`, `vendor`, plugins, `window.chrome`, the WebGL renderer, screen, time zone, hardware concurrency, `webdriver` false, the `Sec-Fetch` headers and every other request header but the two below.
+
+Still different, each needing a decision:
+
+- **Brands and version.** tandem's client hints name `Chromium` 156 and a GREASE brand. Chrome's name `Google Chrome` 158 too. tandem must not claim to be Google Chrome. CEF 156 is two major versions behind Chrome, and bot checks distrust old versions. Updating CEF closes the version gap. Adding a `tandem` brand, as Brave and Edge add theirs, is a choice to make.
+- **Where `Accept-Language` sits.** Chrome sends it last, after `Accept-Encoding`. tandem sends it after `Accept`, before the `Sec-Fetch` headers, on every request, because CEF adds it in its own request layer. Some bot checks read header order. Only a CEF patch moves it.
+- **Window size.** A human tab's `outerWidth` and `outerHeight` equal its inner size, since the page fills tandem's window, as in a full screen window. Chrome's outer height includes its toolbar. A tell for checks that look for headless browsers, and not one tandem can change without lying about its window.
+- **Replaced functions.** The media watcher's replacements read as native code, but without their names, as `function () { [native code] }`. Making them exact means replacing `Function.prototype.toString`, which checks also look for.
+- **Agent input.** The bot signals probe (`just bench-size --probe bench/probe/signals`) still flags how agents type and click: text arrives in one input event with no key presses, a click holds the button for 0 to 2 ms, and the first action comes within 100 ms of load. These are tandem's agent tools, not the browser, and affect only agent tabs.
 
 ## Code
 
