@@ -1,109 +1,231 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/mark-dark.svg">
+  <img src="docs/readme/mark-light.svg" alt="The tandem mark: a solid circle and an open ring, overlapping" width="96">
+</picture>
+
 # tandem
 
-A highly performant shared browser for me and my agents.
+**A fast, calm Mac browser for me and my agents.**
 
-## Problem
+I browse in my tabs. My agents work in theirs, right beside me.<br>
+I can watch them, and I can take over at any moment.
 
-- **Agents browse blind.** They get hidden browsers I can't see, they can't get past logins without me, and I can't step in without breaking my flow. The browser built into T3 Code fixed a lot of this for me, but I want it closer to where I actually browse and work.
-- **Browsers are heavy.** They eat memory. This one is built to be fast from day one, for developers to use every day. It's Mac only for now, since that's where most people who care about performance work today. If enough people ask, a Linux version is likely next.
+[Website](https://tandem-browser.com) · [Download](https://github.com/Benglennon123/tandem/releases/latest) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+
+![macOS](https://img.shields.io/badge/macOS-11%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
+![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
+![MCP](https://img.shields.io/badge/agents-MCP-3A5BB8?style=flat-square&labelColor=F4F1EA)
+[![License](https://img.shields.io/badge/license-Apache%202.0-22201C?style=flat-square&labelColor=F4F1EA)](LICENSE)
+
+</div>
+
+<br>
+
+## Why
+
+- **Agents browse blind.** They get hidden browsers I can't see. They can't get past logins without me, and I can't step in without breaking my flow. The browser built into T3 Code fixed a lot of this for me, but I want it closer to where I actually browse and work.
+- **Browsers are heavy.** They eat memory. This one is built to be fast from day one, for developers to use every day. It's Mac only for now, since that's where most people who care about performance work. If enough people ask, Linux is likely next.
 - **Agent browsing is wasteful.** Dumping a full Wikipedia page into context is slow and burns tokens. Agents should use the browser the way we do.
 - **No "AI browser".** No random AI features, nothing moving on its own, no tabs renamed for you. Light, calm and clean, built on strong primitives.
 
-## Premise
+## What I believe
 
-- **Humans first.** Get the browser right for people. Everything an agent needs is built on top of that.
-- **Fast and light.** A browser should be quick and lean for people. Agents just make that matter more.
-- **Primitives over features.** Start with a few strong building blocks, not a pile of AI features no one asked for. Good primitives serve people and agents equally.
+| | |
+| --- | --- |
+| **Humans first** | Get the browser right for people. Everything an agent needs is built on top of that. |
+| **Fast and light** | A browser should be quick and lean for people. Agents just make that matter more. |
+| **Primitives over features** | A few strong building blocks, not a pile of AI features no one asked for. Good primitives serve people and agents equally. |
 
-## Idea
+## One browser, shared
 
-One browser, shared by me and my agents.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/takeover-dark.png">
+  <img align="right" width="340" src="site/src/assets/screens/takeover-light.png" alt="A pill on an agent's tab: claude is working in this tab, with a Take over button.">
+</picture>
 
-- **Visible.** Every agent tab sits with my other tabs and work. I can click on it and see what it's doing at any point in time.
-- **Shared sessions.** Agents share your sessions. Log in once and every agent reuses it.
+- **Visible.** Every agent tab sits with my other tabs. I can click on it and see what it's doing at any moment.
+- **Shared sessions.** Agents reuse my logins. Log in once and every agent is signed in.
 - **Handoff.** An agent hits a CAPTCHA or 2FA, asks for me, I sort it, it carries on.
-- **Takeover.** I click into an agent's tab and can see what's been done, what it's doing now and what its next task is. With one click I can pause it from here or from my agent chat.
-- **Logged.** Every action recorded per agent.
-- **MCP native.** Any agent drives it through MCP or code mode.
+- **Takeover.** I click into an agent's tab and see what it has done, what it's doing now and what's next. One click pauses it, from the tab or from my agent chat.
+- **Logged.** Every click, type and navigation is recorded per agent.
+- **Private stays private.** Agents never see private windows.
 
-## How
+## A good browser first
 
-- **Shell:** Rust, Chromium via CEF for the tabs I use.
-- **Agents:** the same Chromium engine, made fast and agent-ready. One engine for every tab.
-- **Broker:** Rust core that owns tabs, locks, handoffs and the log.
+Native AppKit around Chromium. It feels like a Mac app, and the sites I use behave as I expect.
 
-## Layout
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/command-dark.png">
+  <img src="site/src/assets/screens/command-light.png" alt="The command bar. Typing github.com offers to switch to the GitHub tab that is already open." width="100%">
+</picture>
 
-- `crates/`: libraries. Core types, broker, engine trait, CEF engine, session store, MCP server, settings, history, import, passkeys and macOS chrome.
-- `apps/`: binaries. `tandem-shell` (the app: browser, broker and MCP server), `tandem-mcp-stdio` (builds `tandem-mcp`, the command agents run).
-- `docs/`: [architecture](docs/architecture.md) and [decision records](docs/adr/).
+- **A command bar for everything.** Tabs, history and search in one place. Type a site that's already open and it takes you there.
+- **Spaces with their own logins.** Keep work and home apart. Swipe between them, or press Control and a number.
+- **Tabs that tidy themselves.** Tabs you haven't looked at in a while unload, and wake when you come back.
+- **Essentials and pinned tabs.** Your favourite sites, kept open, right where you left them.
+- **Glance.** Shift-click a link to preview it over the page. Keep it, or press Escape.
+- **Ad and tracker blocking built in.** EasyList and EasyPrivacy, compiled into the app.
+- **Brings your stuff.** Imports tabs, bookmarks and history from Safari, Chrome, Arc and more.
 
-## Dev
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+<br>
 
-Setting up a new Mac: see [docs/setup.md](docs/setup.md).
+| Keys | Action |
+| --- | --- |
+| <kbd>⌘</kbd> <kbd>T</kbd> | Command bar: new tab, or switch to a matching tab |
+| <kbd>⌘</kbd> <kbd>L</kbd> | Command bar on the current URL |
+| <kbd>⌘</kbd> <kbd>W</kbd> · <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>T</kbd> | Close tab, reopen closed tab. Closing a pinned tab unloads it. |
+| <kbd>⌘</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Go to tab |
+| <kbd>⌃</kbd> <kbd>Tab</kbd> · <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>Tab</kbd> | Last used tab. Hold Control and press Tab again to go further back. |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>↓</kbd> · <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>↑</kbd> | Next or previous tab in sidebar order |
+| <kbd>⌘</kbd> <kbd>D</kbd> · <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>D</kbd> | Pin or unpin tab, duplicate tab |
+| Right click · middle click a tab | Tab menu, close tab |
+| <kbd>⌃</kbd> <kbd>1</kbd>…<kbd>9</kbd> · two-finger swipe on the sidebar | Switch space |
+| <kbd>⌘</kbd> <kbd>B</kbd> | Show or hide the sidebar. Move the pointer to the left edge to peek. |
+| <kbd>⌘</kbd> <kbd>[</kbd> · <kbd>⌘</kbd> <kbd>]</kbd> · <kbd>⌘</kbd> <kbd>R</kbd> | Back, forward, reload |
 
-Needs stable Rust and [just](https://github.com/casey/just). The `just` recipes for the workspace are plain `cargo` commands you can run by hand. The shell recipes are not: the justfile sets `CEF_PATH`, and `scripts/release/bundle-shell-macos.sh` stops with `set CEF_PATH` without it. To run the script directly, set it yourself:
+</details>
+
+## Get started
+
+**1. Install.** Download the disk image from [Releases](https://github.com/Benglennon123/tandem/releases/latest), open it and drag tandem to Applications. It updates itself.
+
+**2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
+
+```sh
+/Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code   # or claude-desktop, cursor, codex, print
+```
+
+The agent starts tandem if it isn't open. That's it.
+
+**3. Ask your agent to browse.** It opens its own tab next to yours and gets to work.
+
+## For agents
+
+Agents don't get fifty tools to call one at a time. They get one, `execute`, and write a short script against a small `tandem` API. It runs in a sandboxed V8 isolate, so a whole task can happen in one call.
+
+```js
+const tab = tandem.openTab();
+tandem.navigate(tab, "https://news.ycombinator.com");
+const { text } = tandem.snapshot({ query: "comments" });
+return text;
+```
+
+- **Reads pages, not pixels.** A compact accessibility outline, with refs to act on. Far fewer tokens than screenshots.
+- **Acts like a person.** `click`, `typeText`, `fillForm`, `selectOption`, `uploadFile`, `waitFor` and the rest, in real Chromium.
+- **Asks for help.** `requestHuman` puts a "needs you" on the tab and waits until I've sorted it.
+- **Follows my rules.** Site rules I write tell every agent how to behave on a site.
+- **Many at once.** Three Claude Code sessions and a Codex, each in its own tabs. No profile locks.
+
+The full API is in [`crates/tandem-mcp/src/code/api.d.ts`](crates/tandem-mcp/src/code/api.d.ts).
+
+## How it's built
+
+```
+┌─────────────────────────── tandem.app ───────────────────────────┐
+│                                                                  │
+│   macOS chrome (AppKit)        MCP server  ◀── agents, over a    │
+│   sidebar, spaces, command bar     │           local socket      │
+│            │                       │                             │
+│            └──────────▶  broker  ◀─┘                             │
+│                     tabs, locks, handoffs, the log               │
+│                            │                                     │
+│                   Chromium via CEF                               │
+│            one engine for every tab, mine and theirs             │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+- **Shell:** Rust, with native AppKit chrome.
+- **Engine:** Chromium through CEF runs every tab, mine and the agents'. One engine, so a site that works for me works for them.
+- **Broker:** a Rust core that owns tabs, locks, handoffs and the log.
+- **Agents:** MCP, with a code mode that runs agent-written JavaScript in a sandboxed V8 isolate.
+
+Everything stays on my Mac. Agents connect over a local socket, not the network. Read more in [architecture](docs/architecture.md) and the [decision records](docs/adr/).
+
+<details>
+<summary><b>Repo layout</b></summary>
+<br>
+
+| Path | What lives there |
+| --- | --- |
+| [`apps/tandem-shell`](apps/tandem-shell) | The app: browser, broker and MCP server |
+| [`apps/tandem-mcp-stdio`](apps/tandem-mcp-stdio) | `tandem-mcp`, the command agents run, and client setup |
+| [`crates/tandem-ui-mac`](crates/tandem-ui-mac) | Native macOS chrome: sidebar, spaces, command bar |
+| [`crates/tandem-engine-cef`](crates/tandem-engine-cef) | The Chromium engine, for my tabs and the agents' |
+| [`crates/tandem-broker`](crates/tandem-broker) | All tab state and policy |
+| [`crates/tandem-mcp`](crates/tandem-mcp) | MCP tools and the code mode API |
+| [`crates/`](crates) | The rest: core types, sessions, history, import, ad blocking, passkeys, settings and more |
+| [`bench/`](bench) | The agent benchmark and site compatibility suite |
+| [`site/`](site) | [tandem-browser.com](https://tandem-browser.com), in Astro |
+| [`docs/`](docs) | Architecture, brand, decision records and guides |
+
+The full map is in [AGENTS.md](AGENTS.md#layout).
+
+</details>
+
+## Build from source
+
+You need a Mac, stable Rust and [just](https://github.com/casey/just). A new Mac is covered in [docs/setup.md](docs/setup.md).
+
+```sh
+brew install cmake ninja      # cef-dll-sys builds its C++ wrapper with these
+just build-cef-codecs         # once: our CEF build, with H.264 and AAC
+just shell                    # build, bundle and open the dev app
+just connect claude-code      # point an agent at it
+```
+
+`just shell` is a dev build with its own profile, name and badged icon, so it runs beside the everyday app. Each checkout gets its own profile and socket.
+
+<details>
+<summary><b>More commands</b></summary>
+<br>
+
+```sh
+just ci                        # fmt check, clippy and tests on what your branch touches
+just check-cef                 # clippy with CEF linked
+just check-v8                  # code mode with V8
+just shell https://example.com # open on a URL
+just dmg                       # release app, packaged as a disk image
+just chrome                    # the chrome alone, on placeholder pages, no CEF
+just chrome --demo compact     # start in a state: compact, peek, command, edit, space
+just chrome --dark             # force dark mode, or --light
+```
+
+</details>
+
+<details>
+<summary><b>About CEF_PATH</b></summary>
+<br>
+
+The workspace recipes are plain `cargo` commands you can run by hand. The shell recipes are not: the justfile sets `CEF_PATH`, and `scripts/release/bundle-shell-macos.sh` stops without it.
 
 ```sh
 CEF_PATH="$HOME/.local/share/cef-codecs" scripts/release/bundle-shell-macos.sh
 ```
 
-```sh
-just ci          # fmt check, clippy, tests
-just check-v8    # check code mode with V8
-```
+`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which can't play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`, or wherever `TANDEM_CEF_CACHE` points. tandem uses Chromium's mock keychain, so macOS doesn't ask for the keychain password on each rebuild. See [docs/flags.md](docs/flags.md#not-ready-yet) and [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
 
-### Connect an agent
+</details>
 
-The app and its MCP server are one thing. The bundle holds `tandem-mcp`, the command agent tools run. It starts the app if it is not open.
+## Privacy
 
-```sh
-just connect claude-code      # or claude-desktop, cursor, codex, print
-```
+My browsing stays on my Mac. History, cookies and settings live in my profile, and passwords stay in the macOS Passwords app. tandem sends anonymous usage and crash reports by default, never with URLs, titles or anything typed. The first welcome step shows both switches, so you can turn them off before anything is sent. `DO_NOT_TRACK=1` works too. Every event is listed in [docs/telemetry.md](docs/telemetry.md).
 
-### Browser chrome (macOS)
+## Contributing
 
-The sidebar, spaces, command bar and compact mode live in `crates/tandem-ui-mac`. `just shell` runs them with a Chromium browser in each tab. `just chrome` runs them without CEF, on placeholder pages.
-
-```sh
-just chrome                   # or: cargo run -p tandem-ui-mac --example chrome
-just chrome --demo compact    # start in a given state: compact, peek, command, edit, space
-just chrome --dark            # force dark mode (or --light)
-```
-
-| Keys | Action |
-| --- | --- |
-| Cmd+T | Command bar: new tab, or switch to a matching tab |
-| Cmd+L | Command bar on the current URL |
-| Cmd+W, Cmd+Shift+T | Close tab, reopen closed tab. Closing a pinned tab unloads it. |
-| Cmd+1..9 | Go to tab |
-| Ctrl+Tab, Ctrl+Shift+Tab | Last used tab. Hold Control and press Tab again to go further back. |
-| Cmd+Opt+Down, Cmd+Opt+Up | Next or previous tab in sidebar order |
-| Cmd+D, Cmd+Shift+D | Pin or unpin tab, duplicate tab |
-| Right click, middle click a tab | Tab menu, close tab |
-| Ctrl+1..9, two-finger swipe on the sidebar | Switch space |
-| Cmd+B | Show or hide the sidebar (Cmd+S also works). Move the pointer to the left edge to peek the sidebar. |
-| Cmd+[, Cmd+], Cmd+R | Back, forward, reload |
-
-
-### Visible shell (CEF, macOS)
-
-Default builds do not touch CEF. The shell needs the `cef` feature and an app bundle.
-
-```sh
-brew install cmake ninja      # cef-dll-sys builds its C++ wrapper with these
-just shell                    # build, bundle, open the last session
-just dmg                      # build a release app and package it as a disk image
-just shell https://news.ycombinator.com
-just check-cef                # clippy with CEF linked
-```
-
-`CEF_PATH` defaults to `~/.local/share/cef-codecs`, our CEF build with H.264 and AAC. Build it once with `just build-cef-codecs`. See [docs/cef-codecs.md](docs/cef-codecs.md). `CEF_PATH=$HOME/.local/share/cef` uses the official download instead, which cannot play H.264 or AAC. The bundle lands in `target/bundle/tandem-shell.app`. The CEF profile lives in `~/Library/Application Support/tandem/cef`. Set `TANDEM_CEF_CACHE` to use another one. Links that open a new window open a new tab instead. tandem uses Chromium's mock keychain, so macOS does not ask for the keychain password on each rebuild. Release builds use it too for now. See [docs/flags.md](docs/flags.md#not-ready-yet). Close the window or press Cmd+Q to quit. See [ADR 0002](docs/adr/0002-cef-rs-for-the-visible-shell.md).
-
-`just shell` is a dev build: its own profile, name and badged icon, so it runs beside the everyday app. `just dmg` packages a release app as a disk image for another Mac; see [docs/setup.md](docs/setup.md).
-
-Before the first public release, work through the checklist in [docs/releasing.md](docs/releasing.md#before-the-first-public-release). Some choices there, such as the bundle id and the update key, can never change once a release ships.
+tandem is built by one person, in spare time, for fun. Bug reports are the most useful thing you can send. For anything bigger than a small fix, open an issue first. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change, and report security problems privately as [SECURITY.md](SECURITY.md) says.
 
 ## License
 
-The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork, and [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change. The website's fonts are under the SIL Open Font License; their license files sit next to them in `site/src/fonts/`. The app ships Chromium, V8, Rust crates, EasyList and EasyPrivacy, Geist and Geist Mono, and Sparkle under their own licenses, listed in NOTICE. The app carries their texts and shows them in Settings, Updates. See [docs/licenses.md](docs/licenses.md).
+The code is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE). The tandem name, mark and icon are not. See [TRADEMARK.md](TRADEMARK.md) before you publish a fork.
+
+The app ships Chromium, V8, Rust crates, EasyList and EasyPrivacy, Geist and Geist Mono, and Sparkle under their own licenses, listed in NOTICE and shown in Settings, Updates. The website's fonts are under the SIL Open Font License, with their license files in `site/src/fonts/`. See [docs/licenses.md](docs/licenses.md).
+
+<br>
+
+<div align="center">
+<sub>Made on a Mac, for people who browse with agents.</sub>
+</div>
