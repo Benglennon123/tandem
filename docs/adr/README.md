@@ -59,3 +59,6 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0051](0051-site-rules-for-agents.md) | Site rules for agents | Proposed |
 | [0052](0052-tailors-fit-a-site-to-you.md) | Tailors fit a site to the way you use it | Proposed |
 | [0053](0053-hardened-runtime-entitlements-per-process.md) | Hardened runtime entitlements per process | Accepted |
+| [0054](0054-load-ahead-from-the-command-bar.md) | Load ahead from the command bar | Proposed |
+| [0055](0055-the-humans-stuff-survives-any-exit.md) | The human's stuff survives any exit | Accepted |
+| [0056](0056-one-list-of-flags.md) | One list of flags | Proposed |

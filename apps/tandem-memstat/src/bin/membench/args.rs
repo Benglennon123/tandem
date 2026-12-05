@@ -12,6 +12,8 @@ use std::time::Duration;
 use anyhow::{Context as _, bail};
 use clap::Parser;
 
+use tandem_memstat::pages::read_pages;
+
 use crate::browser::{Browser, Kind};
 use crate::schedule::Schedule;
 
@@ -134,7 +136,7 @@ impl Args {
             bail!("two runs are named {dup}. Give each variant its own name");
         }
         let pages = self.pages.clone().unwrap_or_else(|| default_pages(quick));
-        let count = crate::fixtures::read_pages(&pages)?.len();
+        let count = read_pages(&pages)?.len();
         let schedule = self.schedule(count);
         schedule
             .check(count)
@@ -216,7 +218,7 @@ fn duplicate(subjects: &[Browser]) -> Option<&str> {
 }
 
 fn default_pages(quick: bool) -> PathBuf {
-    crate::fixtures::dir().join(if quick { "pages.txt" } else { "session.txt" })
+    tandem_memstat::fixtures::dir().join(if quick { "pages.txt" } else { "session.txt" })
 }
 
 /// The live sites, for checking a session result against the real web.
@@ -228,16 +230,7 @@ fn live_pages() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{parse_pages, read_pages, uses_fixtures, with_port};
-
-    #[test]
-    fn pages_skip_comments_and_blanks() {
-        let text = "# list\n\nhttps://a.example/\n  https://b.example/x  \n#https://c.example/\n";
-        assert_eq!(
-            parse_pages(text),
-            ["https://a.example/", "https://b.example/x"]
-        );
-    }
+    use crate::fixtures::{uses_fixtures, with_port};
 
     #[test]
     fn fixture_pages_get_the_port() -> anyhow::Result<()> {

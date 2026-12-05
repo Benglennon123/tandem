@@ -1,0 +1,19 @@
+[package]
+name = "tandem-durable"
+description = "Profile files that survive crashes, forced quits and power loss."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tracing.workspace = true
+tandem-workspace-hack.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -82,7 +82,9 @@ fn load_fixture(version: u32) -> (Value, SavedSession, Browser) {
 
     let dir = tempfile::tempdir().expect("temp dir");
     fs::write(dir.path().join(store::FILE_NAME), &bytes).expect("copy fixture");
-    let saved = store::load(dir.path()).unwrap_or_else(|| panic!("v{version} loads"));
+    let saved = store::read(dir.path())
+        .value
+        .unwrap_or_else(|| panic!("v{version} loads"));
     assert_eq!(saved.version, VERSION);
     let (browser, _) = saved.restore();
     (raw, saved, browser)
@@ -108,7 +110,33 @@ fn every_fixture_restores_every_tab() {
                 .iter()
                 .map(|(_, p, t)| p.len() + t.len())
                 .sum::<usize>();
-        assert_eq!(saved.tab_count(), count, "v{version} kept every saved tab");
+        let other_windows: usize = raw["windows"].as_array().map_or(0, |w| {
+            w.iter()
+                .map(|w| {
+                    let (spaces, essentials) = raw_tabs(w);
+                    essentials.len()
+                        + spaces
+                            .iter()
+                            .map(|(_, p, t)| p.len() + t.len())
+                            .sum::<usize>()
+                })
+                .sum()
+        });
+        assert_eq!(
+            saved.tab_count(),
+            count + other_windows,
+            "v{version} kept every saved tab"
+        );
+        let all: usize = saved
+            .restore_windows()
+            .iter()
+            .map(|(b, _)| b.tabs().count())
+            .sum();
+        assert_eq!(
+            all,
+            count + other_windows,
+            "v{version} restored every window's tabs"
+        );
         assert_eq!(
             b.tabs().count(),
             count,
@@ -248,12 +276,36 @@ fn fixtures_keep_what_each_version_added() {
     v6.reopen_closed();
     let lamp = v6.reopen_closed().expect("the bulk close comes back");
     assert_eq!(v6.spaces()[0].folder_of(lamp), Some(shopping));
+
+    let (_, v7, _) = load_fixture(7);
+    let windows = v7.restore_windows();
+    assert_eq!(windows.len(), 2, "v7 keeps the second window");
+    let (second, sidebar) = &windows[1];
+    assert!(sidebar.is_compact());
+    assert_eq!(second.active_space().name(), "Errands");
+    assert_eq!(second.essentials().len(), 1);
+    let reading = &second.spaces()[0];
+    assert_eq!(reading.folders().len(), 2);
+    assert_eq!(reading.folders()[1].name(), "Later");
+    assert!(reading.folders()[1].is_collapsed());
+    let pinned = reading.pinned()[0];
+    assert_eq!(reading.folder_of(pinned), Some(reading.folders()[0].id()));
+    assert_eq!(
+        second.tab(pinned).and_then(|t| t.pinned_url.as_deref()),
+        Some("https://docs.example/")
+    );
+    let (_, v6, _) = load_fixture(6);
+    assert!(v6.windows.is_empty(), "v6 reads as one window");
 }
 
 #[test]
 fn restoring_a_fixture_then_saving_it_again_is_stable() {
     for version in OLDEST_VERSION..=VERSION {
         let (_, saved, b) = load_fixture(version);
+        let saved = SavedSession {
+            windows: Vec::new(),
+            ..saved
+        };
         let (_, sidebar) = saved.restore();
         let again = SavedSession::capture(&b, &sidebar);
         assert_eq!(again.tab_count(), saved.tab_count(), "v{version}");

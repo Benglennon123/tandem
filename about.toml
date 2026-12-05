@@ -30,7 +30,8 @@ workarounds = ["ring"]
 
 # adblock-rust, Brave's filter engine, behind tandem-adblock. MPL-2.0 is weak,
 # file-level copyleft: a binary may ship under other terms if the MPL files' source
-# stays available, and NOTICE says where. Allowed so builds run, but a human must
-# confirm it before the first public release. See docs/licenses.md.
+# stays available. We use it unchanged. The app's source.html and NOTICE say where its
+# source is, and each release carries the crate. Allowed for this crate alone. A
+# change to adblock's own files must be published under MPL-2.0. See docs/licenses.md.
 [adblock]
 accepted = ["MPL-2.0"]

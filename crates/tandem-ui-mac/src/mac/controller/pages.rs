@@ -97,14 +97,15 @@ impl State {
         self.tab_views.counts(&self.browser, &self.outside_tabs())
     }
 
-    /// Tabs whose page shows outside the sidebar: the Glance's, quick windows'
-    /// and web panels'.
+    /// Tabs whose page shows outside the sidebar: the Glance's, quick windows',
+    /// web panels' and the page loading ahead.
     fn outside_tabs(&self) -> Vec<TabId> {
         let glance = self.glance.glances.current().map(|g| g.tab.id);
         self.quick
             .tabs()
             .chain(glance)
             .chain(self.panel_tabs())
+            .chain(self.ahead.tab())
             .collect()
     }
 
@@ -117,6 +118,7 @@ impl State {
             self.pip_forget(tab);
             self.tab_views.release_quick(tab);
             self.tab_views.release_panel(tab);
+            self.tab_views.release_ahead(tab);
             self.content.tab_closed(tab);
         }
     }

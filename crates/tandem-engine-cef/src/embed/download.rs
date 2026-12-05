@@ -141,11 +141,15 @@ wrap_download_handler! {
     impl DownloadHandler {
         fn can_download(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             _url: Option<&CefString>,
             _request_method: Option<&CefString>,
         ) -> i32 {
-            1
+            // A page loading ahead downloads nothing.
+            let ahead = browser.is_some_and(|b| {
+                crate::ahead::refuse(b.identifier(), crate::ahead::Holdback::Download)
+            });
+            i32::from(!ahead)
         }
 
         fn on_before_download(

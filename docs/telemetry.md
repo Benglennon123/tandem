@@ -35,7 +35,7 @@ Sent while "Share anonymous usage" is on.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `app_started` | `first_run` | tandem launched. |
+| `app_started` | `first_run`, `previous_exit`: `clean`, `unclean` or `unknown` | tandem launched. `previous_exit` says whether the run before quit normally. `unclean` means it crashed, was killed or lost power. See [crash-free sessions](#crash-free-sessions). |
 | `app_launched` | `launch_ms`, `cef_ms`, `window_ms`, `first_page_ms`, `first_page_failed`, `mcp_ms`, `restore_ms`, `tabs`, `spaces`, `slow` | The launch finished. Each `_ms` is from process start, as in [performance](performance.md#launch). `first_page_ms` is left out with no tab open, `mcp_ms` when the MCP server failed, and `restore_ms` on a fresh profile. `tabs` and `spaces` are how many were restored. |
 | `app_quit` | `minutes` | tandem quit. Minutes since launch. |
 | `command_used` | `command`, such as `new_tab` or `split_toggle` | A shortcut, menu item or command bar command ran. Names are in `model/keys/command_name.rs`. |
@@ -47,6 +47,7 @@ Sent while "Share anonymous usage" is on.
 | `page_crashed` | `status`, CEF's termination status | A tab's page process ended without being asked to. |
 | `page_unresponsive` | none | A tab's page stopped responding. |
 | `page_loads` | `loads`, `p50_ms`, `p90_ms`, `max_ms`, `under_1s`, `under_3s`, `under_10s`, `over_10s` | How long pages took to load since the last one, sent with each `resources_sampled`. A load runs from a tab starting to load to it stopping. Each bucket counts loads up to its limit and above the one before. Failed loads and private windows are left out. Not sent when nothing loaded. |
+| `responsiveness_sampled` | `interactions`, `instant_pct`, `input_events`, `slow_inputs`, `input_lag_p95_ms`, `actions`, `action_p50_ms`, `action_p95_ms`, `hangs`, `hang_max_ms`, `page_views`, `inp_p75_ms` | How responsive tandem was since the last one, sent with each `resources_sampled`. Interactions are chrome actions and page interactions timed to a frame, and `instant_pct` the share under 50 ms. Input is clicks, keys, scrolls and gestures. Hangs are main thread stalls over 100 ms. `inp_p75_ms` is the 75th percentile of page views' INP, left out with none. Counts and milliseconds only, never a site. See [performance](performance.md#responsiveness). Not sent when nothing was measured. |
 | `resources_sampled` | `reason`: `periodic` or `quit`, `windows`, `tabs`, `loaded_tabs`, and `total_mb`, `browser_mb`, `renderer_mb`, `renderers`, `gpu_mb`, `utility_mb`, `other_mb` | What tandem holds open and the memory it takes. Five minutes after launch, every 15 minutes after that, and on quit. `loaded_tabs` are tabs with a page in memory. Memory is by process role, in whole MB, as in [performance](performance.md#memory). It is left out if it could not be read. |
 | `setting_changed` | `section`, such as `appearance` | You changed a setting. Not its new value. |
 | `import_finished` | `browser`, such as `safari` | An import finished. Not what it brought in. |
@@ -82,6 +83,7 @@ Sent while "Send crash reports" is on.
 | --- | --- | --- |
 | `$exception` | type, message, stack frames, `process` | tandem crashed, sent on the next launch. |
 | `error_logged` | `target`, such as `tandem_shell::agents`, and `at`, a source file and line | Code logged an error. Each place once per launch. Not the message. |
+| `store_recovered` | `store`: `session`, `settings` or `permissions`, and `outcome`: `backup` or `fresh` | A saved file was damaged at launch. `backup`: the copy from the write before was used. `fresh`: nothing could be used, so that file started empty. Not the file's path or what it held. |
 
 Crash reports come from two places.
 
@@ -89,6 +91,19 @@ Crash reports come from two places.
 2. Native crashes, such as a fault inside Chromium. macOS writes those to `~/Library/Logs/DiagnosticReports/`. tandem reads only its own reports there, only ones newer than the last it saw, and never deletes them.
 
 A report keeps the exception type, a short message and up to 40 frames of function and binary names. Source paths are cut to the repo, as in `crates/tandem-broker/src/lib.rs`. URLs, emails and other paths in a message become `<url>`, `<email>` and `<path>`, and the message is cut to 300 characters. Registers, memory and the other threads are never read.
+
+### Crash-free sessions
+
+The share of runs that ended normally. Each launch leaves a marker, `<profile>/telemetry/running`, and a normal quit removes it. The next launch's `app_started` reports `previous_exit`. In PostHog SQL:
+
+```sql
+SELECT countIf(properties.previous_exit = 'clean')
+     / countIf(properties.previous_exit IN ('clean', 'unclean')) AS crash_free
+FROM events
+WHERE event = 'app_started' AND timestamp > now() - INTERVAL 30 DAY
+```
+
+A run counts against the rate if it crashed, was force quit, was killed or lost power. A run that never launches again is not counted. `$exception` says which crashes were tandem's own.
 
 ## Update checks
 

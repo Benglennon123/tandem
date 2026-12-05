@@ -28,6 +28,8 @@
 #![cfg_attr(feature = "cef", allow(unsafe_code))]
 
 pub mod agent;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub mod ahead;
 mod browser_slot;
 #[cfg(feature = "cef")]
 mod browsers;
@@ -43,6 +45,8 @@ pub(crate) mod file_name;
 pub mod filter;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod input_watch;
 #[cfg(any(test, feature = "cef"))]
 pub(crate) mod languages;
 pub mod live;
@@ -55,6 +59,7 @@ pub(crate) mod menu_items;
 mod mobile_agent;
 #[cfg(feature = "cef")]
 mod notify;
+pub mod page_timing;
 #[cfg(feature = "cef")]
 pub mod passkeys;
 pub mod pip;
@@ -62,6 +67,8 @@ pub mod place;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod popup;
 mod popup_rules;
+#[cfg(feature = "cef")]
+pub mod preconnect;
 #[cfg(feature = "cef")]
 pub mod pressure;
 #[cfg(feature = "cef")]
@@ -80,8 +87,6 @@ pub(crate) mod requests;
 #[cfg(feature = "cef")]
 pub mod runtime;
 pub(crate) mod scroll_timing;
-#[cfg(all(feature = "cef", target_os = "macos"))]
-mod scroll_watch;
 pub(crate) mod shutdown_watch;
 #[cfg(feature = "cef")]
 mod sigterm;

@@ -16,7 +16,7 @@ wrap_life_span_handler! {
     impl LifeSpanHandler {
         fn on_before_popup(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             _popup_id: i32,
             target_url: Option<&CefString>,
@@ -30,6 +30,10 @@ wrap_life_span_handler! {
             extra_info: Option<&mut Option<DictionaryValue>>,
             _no_javascript_access: Option<&mut i32>,
         ) -> i32 {
+            // A page loading ahead opens nothing.
+            if browser.is_some_and(|b| crate::ahead::refuse(b.identifier(), Holdback::Popup)) {
+                return 1;
+            }
             // Popups are tailored like any page.
             if let Some(extra) = extra_info {
                 crate::tailors::add_extra_info(extra);
@@ -98,6 +102,7 @@ wrap_life_span_handler! {
             if let Some(browser) = browser {
                 tracing::info!(browser = browser.identifier(), "embedded browser closed");
                 hang::untrack(browser.identifier());
+                crate::ahead::release(browser.identifier());
                 load::forget(browser.identifier());
                 process_sites::forget(browser.identifier());
                 place::forget(browser.identifier());

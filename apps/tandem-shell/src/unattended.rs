@@ -9,17 +9,9 @@
 //! `tandem_engine_cef::runtime::quit_on_sigterm`), so a stopped run saves its
 //! session and exits cleanly instead of being recorded as a crash.
 
-/// The variable that launches without taking focus.
-pub(crate) const BACKGROUND_VAR: &str = "TANDEM_LAUNCH_BACKGROUND";
-
-/// Whether this launch should leave focus where it is.
+/// Whether this launch should leave focus where it is: `TANDEM_LAUNCH_BACKGROUND`.
 pub(crate) fn background() -> bool {
-    is_on(std::env::var(BACKGROUND_VAR).ok().as_deref())
-}
-
-/// Whether a flag's value turns it on. Only `1` does.
-fn is_on(value: Option<&str>) -> bool {
-    value.is_some_and(|v| v.trim() == "1")
+    tandem_core::flags::LAUNCH_BACKGROUND.is_on()
 }
 
 /// Brings the first window to the front. A normal launch activates the app, which
@@ -45,11 +37,6 @@ pub(crate) fn bring_to_front(
     }
 }
 
-/// Set by the energy benchmark with `1`: a background launch puts its window far
-/// off screen, never in front of the human's, as the benchmark does with Chrome.
-#[cfg(all(feature = "cef", target_os = "macos"))]
-const OFF_SCREEN_VAR: &str = "TANDEM_BENCH_OFF_SCREEN";
-
 /// Where an off screen window goes, as Chrome's `--window-position=-32000,-32000`.
 #[cfg(all(feature = "cef", target_os = "macos"))]
 const OFF_SCREEN_AT: f64 = -32000.0;
@@ -57,7 +44,7 @@ const OFF_SCREEN_AT: f64 = -32000.0;
 /// Whether the benchmark asked for the window off screen.
 #[cfg(all(feature = "cef", target_os = "macos"))]
 fn off_screen() -> bool {
-    is_on(std::env::var(OFF_SCREEN_VAR).ok().as_deref())
+    tandem_core::flags::BENCH_OFF_SCREEN.is_on()
 }
 
 /// Moves the window off screen and orders it in without raising it above other
@@ -76,17 +63,13 @@ fn place_off_screen(window: &objc2_app_kit::NSWindow) {
     );
 }
 
-/// Set by the energy benchmark: this many seconds after launch, every window goes
-/// to the Dock, as a person leaves a browser in the background. The benchmark
-/// minimizes Chromium browsers at the same point over DevTools.
-#[cfg(all(feature = "cef", target_os = "macos"))]
-const MINIMIZE_VAR: &str = "TANDEM_BENCH_MINIMIZE_SECS";
-
-/// Minimizes every window once [`MINIMIZE_VAR`]'s seconds have passed, when set.
+/// Minimizes every window once `TANDEM_BENCH_MINIMIZE_SECS` seconds have passed,
+/// when set. The energy benchmark minimizes Chromium browsers at the same point
+/// over DevTools.
 #[cfg(all(feature = "cef", target_os = "macos"))]
 pub(crate) fn minimize_from_env() {
-    let Some(secs) = std::env::var(MINIMIZE_VAR)
-        .ok()
+    let Some(secs) = tandem_core::flags::BENCH_MINIMIZE_SECS
+        .value()
         .and_then(|s| s.trim().parse::<u64>().ok())
     else {
         return;
@@ -115,20 +98,5 @@ pub(crate) fn minimize_from_env() {
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "the benchmark window will not minimize");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_on;
-
-    #[test]
-    fn only_one_turns_it_on() {
-        assert!(is_on(Some("1")));
-        assert!(is_on(Some(" 1\n")));
-        assert!(!is_on(Some("0")));
-        assert!(!is_on(Some("true")));
-        assert!(!is_on(Some("")));
-        assert!(!is_on(None));
     }
 }

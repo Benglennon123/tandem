@@ -7,7 +7,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::perf::{LastTool, Launch, LoadSummary, Resources};
+use crate::perf::{LastTool, Launch, LoadSummary, Resources, Responsiveness};
 
 /// Who did something: the human or one of their agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +34,9 @@ pub enum Event {
     AppStarted {
         /// True on the first launch of a profile.
         first_run: bool,
+        /// How the run before ended: `clean`, `unclean` or `unknown`. The
+        /// crash-free sessions rate counts these.
+        previous_exit: &'static str,
     },
     /// The launch finished: Chromium ready, the window on screen, the active tab's
     /// first page in and the MCP socket bound or failed.
@@ -90,6 +93,9 @@ pub enum Event {
     PageLoads(LoadSummary),
     /// What tandem holds open and the memory it takes, now and then and on quit.
     ResourcesSampled(Resources),
+    /// How responsive tandem was since the last one, summed up. Sent with each
+    /// resource sample.
+    ResponsivenessSampled(Responsiveness),
     /// A visible tab failed to load. `code` is Chromium's net error number.
     PageLoadFailed {
         /// The net error number.
@@ -121,6 +127,14 @@ pub enum Event {
         /// The browser, such as `safari`.
         browser: &'static str,
     },
+    /// A saved file was damaged at launch, and tandem fell back or started fresh.
+    StoreRecovered {
+        /// Which file: `session`, `settings` or `permissions`.
+        store: &'static str,
+        /// `backup`: the copy from the write before was used. `fresh`: nothing
+        /// could be used, so it started empty. The damaged files are kept.
+        outcome: &'static str,
+    },
     /// Code logged an error. Only where it was logged is sent, never the message,
     /// which can hold an address or a path.
     ErrorLogged {
@@ -146,12 +160,14 @@ impl Event {
             Self::ControlChanged { .. } => "control_changed",
             Self::PageLoads(_) => "page_loads",
             Self::ResourcesSampled(_) => "resources_sampled",
+            Self::ResponsivenessSampled(_) => "responsiveness_sampled",
             Self::PageLoadFailed { .. } => "page_load_failed",
             Self::PageCrashed { .. } => "page_crashed",
             Self::PageUnresponsive => "page_unresponsive",
             Self::SettingChanged { .. } => "setting_changed",
             Self::TailorSaved { .. } => "tailor_saved",
             Self::ImportFinished { .. } => "import_finished",
+            Self::StoreRecovered { .. } => "store_recovered",
             Self::ErrorLogged { .. } => "error_logged",
         }
     }
@@ -160,14 +176,20 @@ impl Event {
     /// than the usage one.
     #[must_use]
     pub fn is_diagnostic(&self) -> bool {
-        matches!(self, Self::ErrorLogged { .. })
+        matches!(self, Self::ErrorLogged { .. } | Self::StoreRecovered { .. })
     }
 
     /// The event's own properties.
     #[must_use]
     pub fn properties(&self) -> Map<String, Value> {
         let value = match self {
-            Self::AppStarted { first_run } => json!({ "first_run": first_run }),
+            Self::AppStarted {
+                first_run,
+                previous_exit,
+            } => json!({ "first_run": first_run, "previous_exit": previous_exit }),
+            Self::StoreRecovered { store, outcome } => {
+                json!({ "store": store, "outcome": outcome })
+            }
             Self::AppLaunched(l) => launch(l),
             Self::AppQuit { minutes } => json!({ "minutes": minutes }),
             Self::CommandUsed { command } => json!({ "command": command }),
@@ -210,6 +232,7 @@ impl Event {
                 "over_10s": s.over_10s,
             }),
             Self::ResourcesSampled(r) => resources(r),
+            Self::ResponsivenessSampled(r) => responsiveness(r),
             Self::PageLoadFailed { code } => json!({ "code": code }),
             Self::PageCrashed { status } => json!({ "status": status }),
             Self::PageUnresponsive => json!({}),
@@ -245,6 +268,26 @@ fn launch(l: &Launch) -> Value {
         "spaces": l.spaces,
         "slow": l.slow,
     })
+}
+
+fn responsiveness(r: &Responsiveness) -> Value {
+    let mut v = json!({
+        "interactions": r.interactions,
+        "instant_pct": r.instant_pct,
+        "input_events": r.input_events,
+        "slow_inputs": r.slow_inputs,
+        "input_lag_p95_ms": r.input_lag_p95_ms,
+        "actions": r.actions,
+        "action_p50_ms": r.action_p50_ms,
+        "action_p95_ms": r.action_p95_ms,
+        "hangs": r.hangs,
+        "hang_max_ms": r.hang_max_ms,
+        "page_views": r.page_views,
+    });
+    if let (Some(inp), Some(map)) = (r.inp_p75_ms, v.as_object_mut()) {
+        map.insert("inp_p75_ms".to_owned(), json!(inp));
+    }
+    v
 }
 
 fn resources(r: &Resources) -> Value {
@@ -442,6 +485,23 @@ mod tests {
     }
 
     #[test]
+    fn responsiveness_is_counts_and_times_only() {
+        let mut r = Responsiveness {
+            interactions: 40,
+            instant_pct: 95,
+            ..Responsiveness::default()
+        };
+        let e = Event::ResponsivenessSampled(r);
+        assert_eq!(e.name(), "responsiveness_sampled");
+        assert!(!keys(&e).contains(&"inp_p75_ms".to_owned()));
+        assert!(e.properties().values().all(Value::is_u64));
+        r.inp_p75_ms = Some(120);
+        let e = Event::ResponsivenessSampled(r);
+        assert_eq!(e.properties()["inp_p75_ms"], 120);
+        assert_eq!(keys(&e).len(), 12);
+    }
+
+    #[test]
     fn page_loads_are_counts_and_times_only() {
         let e = Event::PageLoads(LoadSummary {
             loads: 3,
@@ -484,7 +544,14 @@ mod tests {
     #[test]
     fn every_event_has_an_object_of_properties() {
         let events = [
-            Event::AppStarted { first_run: true },
+            Event::AppStarted {
+                first_run: true,
+                previous_exit: "clean",
+            },
+            Event::StoreRecovered {
+                store: "session",
+                outcome: "backup",
+            },
             Event::PageCrashed { status: 2 },
             Event::ControlChanged {
                 to: Actor::Agent,

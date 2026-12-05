@@ -55,7 +55,9 @@ impl AgentPage {
     pub(crate) async fn watch(&mut self) -> Result<Watch, EngineError> {
         let devtools = self.devtools().await?;
         if !self.settle_on {
-            devtools.call("Network.enable", Value::Null).await?;
+            devtools
+                .call("Network.enable", crate::cdp::network_enable())
+                .await?;
             devtools.call("Performance.enable", Value::Null).await?;
             self.settle_on = true;
         }

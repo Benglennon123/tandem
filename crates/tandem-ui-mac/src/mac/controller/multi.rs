@@ -108,6 +108,7 @@ impl State {
             || self.holds_glance(tab)
             || self.holds_quick(tab)
             || self.holds_panel(tab)
+            || self.holds_ahead(tab)
     }
 
     /// Number of tabs in this window, across spaces.
@@ -146,10 +147,13 @@ impl State {
 
     /// The window closed: drop every page and the content source with it.
     pub(crate) fn shut_down(&mut self) {
+        // First, so nothing the shut down changes reaches the session file.
+        self.detach_session();
         self.drop_glance();
         self.pip_window_closing();
         self.drop_quick_windows();
         self.drop_web_panels();
+        self.ahead_closed();
         let tabs: Vec<TabId> = self.browser.tabs().map(|t| t.id).collect();
         for tab in tabs {
             self.content.tab_closed(tab);

@@ -35,7 +35,7 @@ pub(crate) const NAMES: [&str; 5] = ["idle", "background", "video", "scroll", "n
 /// The scenario called `name`. `news` takes a live page in place of the fixture
 /// when given one.
 pub(crate) fn scenario(name: &str, news: Option<&str>) -> anyhow::Result<Scenario> {
-    let tabs = || fixtures::read_pages(&fixtures::dir().join("energy-tabs.txt"));
+    let tabs = || tandem_memstat::pages::read_pages(&fixtures::dir().join("energy-tabs.txt"));
     let one = |path: &str| vec![format!("http://{path}")];
     Ok(match name {
         "idle" => Scenario {

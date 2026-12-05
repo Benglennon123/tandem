@@ -64,7 +64,7 @@ fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
     let plan = args.plan()?;
-    let pages = fixtures::read_pages(&plan.pages)?;
+    let pages = tandem_memstat::pages::read_pages(&plan.pages)?;
     let fixtures = fixtures::uses_fixtures(&pages);
     let pages = if fixtures {
         fixtures::with_port(&pages, fixtures::serve(fixtures::dir())?)

@@ -62,12 +62,33 @@ lint: seed
 test: seed
     cargo test --workspace
 
+# Clippy on the crates this branch can affect, against origin/main, uncommitted work included.
+lint-changed: seed
+    #!/usr/bin/env bash
+    set -euo pipefail
+    packages="$(scripts/check/changed-crates.py)"
+    if [[ -z "$packages" ]]; then echo "lint-changed: no crate affected"; exit 0; fi
+    cargo clippy $packages --all-targets -- -D warnings
+
+# Tests for the crates this branch can affect. See scripts/check/changed-crates.py.
+test-changed: seed
+    #!/usr/bin/env bash
+    set -euo pipefail
+    packages="$(scripts/check/changed-crates.py)"
+    if [[ -z "$packages" ]]; then echo "test-changed: no crate affected"; exit 0; fi
+    echo "test-changed: cargo test $packages"
+    cargo test $packages
+
 # Check code mode with V8 enabled. Downloads a prebuilt V8 on first run.
 check-v8: seed
     cargo clippy -p tandem-v8 -p tandem-codemode --features tandem-codemode/v8 --all-targets -- -D warnings
     cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
     cargo test -q -p tandem-codemode --features v8
     cargo test -q -p tandem-mcp --features code-mode
+
+# Write the tables in docs/flags.md from crates/tandem-core/src/flags.rs. See ADR 0056.
+flags-doc: seed
+    cargo test -q -p tandem-core --lib flags::tests::write_doc -- --ignored --exact
 
 # List functions nothing reachable from main calls: dead, tests only, or dev tools only.
 # Builds the app with CEF, the dev tools and the tests, then asks the linker what it kept.
@@ -93,9 +114,13 @@ audit:
     @command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
     cargo deny check advisories
 
-# What CI runs, job for job. CI also runs check-v8 as its own job, and check-site
+# CI also runs check-v8 as its own job when a code mode crate is affected, and check-site
 # when site/ changes (.github/workflows/site.yml).
-ci: fmt-check hakari-check licenses-check lint test
+# What CI runs on a pull request: clippy and tests only on the crates the branch can affect.
+ci: fmt-check hakari-check licenses-check lint-changed test-changed
+
+# Every check on every crate, as CI runs on a push to main.
+ci-all: fmt-check hakari-check licenses-check lint test
 
 # Fetch EasyList and EasyPrivacy again into crates/tandem-adblock/lists/. The next build
 # compiles them into the app. See docs/adr/0048-built-in-ad-and-tracker-blocking.md.
@@ -170,12 +195,30 @@ energy *ARGS:
 # busiest processes. Read only. Pass a number of seconds, or --app "Google Chrome".
 energy-now SECS="30" *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-energybench -- --now {{SECS}} {{ARGS}}
+# Sum up how responsive tandem was: the headline, input lag and chrome actions by percentile,
+# hangs and page INP by site. Read only. --since 168 for a week, --dir for a dev build's
+# profile/responsiveness, --json for the summary itself. See docs/performance.md.
+responsiveness *ARGS:
+    cargo run -q -p tandem-memstat --bin tandem-responsiveness -- {{ARGS}}
+
+# Measure responsiveness the same way every run: fixture and live pages scrolled over
+# DevTools, then a scripted session of chrome actions, in a background launch. Windows
+# show for about two minutes a run but never take focus. Build first with
+# `just bundle-shell --release`. --runs, --rounds, --no-live; --browser chrome is for the human.
+responsiveness-bench *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-respbench -- {{ARGS}}
 
 # Time the launch and check it worked, on a temp profile, without taking focus.
 # Windows show for a few seconds each. Build first with `just bundle-shell --release`.
 # Pass --tabs 30, --runs 5, --web, --keep, --app PATH. See docs/performance.md.
 launch-test *ARGS:
     scripts/dev/launch-test.sh {{ARGS}}
+
+# Kill tandem at random moments in background runs and check no session is lost.
+# Also kills the renderers and the GPU process. Windows show for a few seconds each.
+# Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.
+crash-test *ARGS:
+    python3 scripts/check/crash-test.py {{ARGS}}
 
 # Draw each welcome step from inside a background run, then check for dialogs, hidden popups
 # and clipped or overlapping text. Build first with `just bundle-shell`. Takes --steps a,b, --out DIR.
@@ -235,8 +278,8 @@ dmg *ARGS: seed
 release VERSION *ARGS: seed
     scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
 
-# Upload a release to GitHub Releases, in TANDEM_RELEASES_REPO. The human runs it,
-# after `just release`. Safe to run again. See docs/releasing.md.
+# Upload a release to this repo's GitHub Releases. The human runs it, after
+# `just release` and pushing its tag. Safe to run again. See docs/releasing.md.
 publish VERSION:
     scripts/release/publish-macos.sh {{VERSION}}
 
@@ -276,6 +319,15 @@ shell URL="": seed
 bench-size *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- size {{ARGS}}
+
+# The site compatibility suite: about 60 real sites, logged out, in tandem with blocking
+# on and then off, judged works, degraded or broken. Needs the network. Takes about 20
+# minutes, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
+# --mode on|off|chrome for one leg, or --from FILE to judge saved legs again.
+# Writes target/site-compat/<time>.json and .md. See docs/site-compat.md.
+site-compat *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites {{ARGS}}
 
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
 # the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.

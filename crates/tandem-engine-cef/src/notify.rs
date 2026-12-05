@@ -82,11 +82,16 @@ wrap_render_process_handler! {
         ) {
             crate::passkeys::renderer::on_browser_created(browser.as_deref(), extra_info.as_deref());
             crate::tailors::renderer::on_browser_created(extra_info.as_deref());
+            crate::page_timing::renderer::on_browser_created(
+                browser.as_deref(),
+                extra_info.as_deref(),
+            );
         }
 
         fn on_browser_destroyed(&self, browser: Option<&mut Browser>) {
             crate::passkeys::renderer::on_browser_destroyed(browser.as_deref());
             crate::tailors::renderer::on_browser_destroyed(browser.as_deref());
+            crate::page_timing::renderer::on_browser_destroyed(browser.as_deref());
         }
 
         fn on_context_released(
@@ -126,6 +131,11 @@ wrap_render_process_handler! {
         ) {
             crate::passkeys::renderer::on_context_created(browser.as_deref(), context.as_deref());
             crate::tailors::renderer::on_context_created(
+                browser.as_deref(),
+                frame.as_deref(),
+                context.as_deref(),
+            );
+            crate::page_timing::renderer::on_context_created(
                 browser.as_deref(),
                 frame.as_deref(),
                 context.as_deref(),

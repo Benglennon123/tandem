@@ -86,7 +86,7 @@ fn set_bounds(port: u16, bounds: &serde_json::Value) -> anyhow::Result<()> {
 
 /// The browser's own DevTools session, which attaches to no page, and the id of
 /// its first page's window.
-fn browser_window(port: u16) -> anyhow::Result<(super::ws::Socket, i64)> {
+fn browser_window(port: u16) -> anyhow::Result<(crate::ws::Socket, i64)> {
     let targets: Vec<Target> =
         serde_json::from_str(&request(port, "GET", "/json/list")?).context("reading targets")?;
     let page = targets
@@ -96,7 +96,7 @@ fn browser_window(port: u16) -> anyhow::Result<(super::ws::Socket, i64)> {
     let version: Version =
         serde_json::from_str(&request(port, "GET", "/json/version")?).context("reading version")?;
     let path = browser_path(&version.socket).context("no browser socket")?;
-    let mut socket = super::ws::Socket::connect(port, path)?;
+    let mut socket = crate::ws::Socket::connect(port, path)?;
     let window = call(
         &mut socket,
         1,
@@ -121,7 +121,7 @@ fn browser_path(url: &str) -> Option<&str> {
 
 /// Sends one DevTools command and waits for its answer, skipping events.
 fn call(
-    socket: &mut super::ws::Socket,
+    socket: &mut crate::ws::Socket,
     id: u64,
     method: &str,
     params: serde_json::Value,
@@ -163,7 +163,7 @@ fn request(port: u16, method: &str, path: &str) -> anyhow::Result<String> {
         response.extend_from_slice(&chunk[..n]);
     };
     let head = String::from_utf8_lossy(&response[..body_at]).into_owned();
-    super::expect_ok(&head, path)?;
+    crate::ws::expect_ok(&head, path)?;
     let length = content_length(&head).context("no content length")?;
     while response.len() < body_at + length {
         let n = stream.read(&mut chunk).context("reading devtools")?;

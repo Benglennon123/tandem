@@ -33,6 +33,9 @@ pub(crate) fn store() -> Arc<SitePermissions> {
             tracing::warn!(%error, profile = %profile.display(), "site permissions will not persist");
             SitePermissions::new()
         });
+        if let Some(outcome) = store.outcome() {
+            crate::reliability::report("permissions", outcome);
+        }
         Arc::new(store)
     }))
 }

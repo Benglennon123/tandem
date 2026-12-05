@@ -49,6 +49,20 @@ pub(crate) fn is_load(method: &str, params: &Value, frame: &str, loader: &str) -
         && text("loaderId") == Some(loader)
 }
 
+/// The loader of a new document `frame` started loading, from a
+/// `Page.frameStartedNavigating`. A page's script can replace the document a navigation
+/// asked for before it loads, as YouTube does when it reloads a watch page with
+/// `&themeRefresh=1`. The first document then never reports `load`, so the wait
+/// follows the new one.
+pub(crate) fn replaced_by(method: &str, params: &Value, frame: &str) -> Option<String> {
+    let text = |key: &str| params.get(key).and_then(Value::as_str);
+    (method == "Page.frameStartedNavigating"
+        && text("frameId") == Some(frame)
+        && text("navigationType") == Some("differentDocument"))
+    .then(|| text("loaderId").map(str::to_owned))
+    .flatten()
+}
+
 /// The URL and title of the current entry of a `Page.getNavigationHistory` result.
 pub(crate) fn current_entry(history: &Value) -> (Option<Url>, String) {
     let entry = history
@@ -157,6 +171,32 @@ mod tests {
         let dom = json!({ "frameId": "F", "loaderId": "L", "name": "DOMContentLoaded" });
         assert!(!is_load("Page.lifecycleEvent", &dom, "F", "L"));
         assert!(!is_load("Page.frameNavigated", &load, "F", "L"));
+    }
+
+    #[test]
+    fn a_document_the_page_starts_in_its_place_is_followed() {
+        let started = |frame: &str, kind: &str| json!({ "frameId": frame, "loaderId": "L2", "navigationType": kind, "url": "https://a.example/?x=1" });
+        let method = "Page.frameStartedNavigating";
+        assert_eq!(
+            replaced_by(method, &started("F", "differentDocument"), "F").as_deref(),
+            Some("L2")
+        );
+        assert_eq!(
+            replaced_by(method, &started("child", "differentDocument"), "F"),
+            None
+        );
+        assert_eq!(
+            replaced_by(method, &started("F", "sameDocument"), "F"),
+            None
+        );
+        assert_eq!(
+            replaced_by(
+                "Page.frameNavigated",
+                &started("F", "differentDocument"),
+                "F"
+            ),
+            None
+        );
     }
 
     #[test]

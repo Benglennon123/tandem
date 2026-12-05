@@ -99,6 +99,39 @@ enum Command {
         #[arg(long)]
         work: Option<PathBuf>,
     },
+    /// The site compatibility suite: real sites, logged out, in tandem with blocking
+    /// on and off, and optionally in Chrome. Needs the network. No model.
+    Sites {
+        /// The tandem app bundle.
+        #[arg(long, default_value = "target/bundle/tandem-shell.app")]
+        app: PathBuf,
+        /// The site list. Defaults to `bench/sites/sites.toml`.
+        #[arg(long)]
+        sites: Option<PathBuf>,
+        /// Only this site. Repeat for several.
+        #[arg(long = "only")]
+        only: Vec<String>,
+        /// Also visit each site in stock Chrome, as a baseline.
+        #[arg(long)]
+        chrome: bool,
+        /// Run only these legs, in this order: on, off or chrome. Repeat for several.
+        /// Overrides --chrome.
+        #[arg(long = "mode", value_enum)]
+        mode: Vec<tandem_agentbench::sites::observe::Mode>,
+        /// The Chrome app.
+        #[arg(long, default_value = "/Applications/Google Chrome.app")]
+        chrome_app: PathBuf,
+        /// Seconds each page settles after it loads.
+        #[arg(long, default_value_t = 5)]
+        settle: u64,
+        /// Where results go.
+        #[arg(long, default_value = "target/site-compat")]
+        out: PathBuf,
+        /// Judge saved results again, with the current site list, without visiting.
+        /// A results file or one leg's file. Repeat to merge legs run apart.
+        #[arg(long)]
+        from: Vec<PathBuf>,
+    },
     /// Tier 1: run the size scripts on a background app and check their result bytes
     /// against `size/budgets.toml`. No model.
     Size {
@@ -304,6 +337,40 @@ async fn main() -> anyhow::Result<()> {
             let text = serde_json::to_string_pretty(&results).context("encoding the results")?;
             std::fs::write(&out, text).with_context(|| format!("writing {}", out.display()))?;
             tracing::info!(redone, runs = results.runs.len(), file = %out.display(), "reanalysed");
+        }
+        Command::Sites {
+            app,
+            sites,
+            only,
+            chrome,
+            mode,
+            chrome_app,
+            settle,
+            out,
+            from,
+        } => {
+            use tandem_agentbench::sites::{self, observe::Mode};
+            let mut modes = vec![Mode::On, Mode::Off];
+            if chrome {
+                modes.push(Mode::Chrome);
+            }
+            if !mode.is_empty() {
+                modes = mode;
+            }
+            let opts = sites::Options {
+                app: std::path::absolute(app).context("resolving the app path")?,
+                sites: sites
+                    .unwrap_or_else(|| tandem_agentbench::bench_dir().join("sites/sites.toml")),
+                only,
+                modes,
+                settle: Duration::from_secs(settle),
+                chrome: chrome_app,
+                out,
+                from,
+            };
+            let (json, summary) = sites::run(&opts).await?;
+            let mut stdout = std::io::stdout().lock();
+            writeln!(stdout, "{summary}\nResults: {}", json.display())?;
         }
         Command::Size { app, update, probe } => {
             commands::size(&app, update, probe.as_deref()).await?

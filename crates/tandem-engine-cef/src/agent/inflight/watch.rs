@@ -4,7 +4,6 @@
 
 use std::time::Instant;
 
-use serde_json::Value;
 use tandem_engine::EngineError;
 use tokio::sync::broadcast::{self, error::TryRecvError};
 
@@ -29,7 +28,9 @@ impl AgentPage {
         }
         let devtools = self.devtools().await?;
         let events = devtools.events()?;
-        devtools.call("Network.enable", Value::Null).await?;
+        devtools
+            .call("Network.enable", crate::cdp::network_enable())
+            .await?;
         let now = Instant::now();
         let inflight = if loading {
             Inflight::from_load(now)

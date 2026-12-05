@@ -2,10 +2,11 @@
 //!
 //! Each seed builds a set of windows by applying random human and agent actions:
 //! spaces, profiles, Essentials, pinned tabs and folders, split views, archived
-//! tabs, agent tabs and take-overs, and private windows. The first normal window
-//! is the one the shell saves. The test then checks that capture, serialize,
-//! deserialize, migrate and restore give back the same human state, and checks
-//! the rules that make it differ on purpose:
+//! tabs, agent tabs and take-overs, and private windows. Each window captures
+//! only itself; the store puts every normal window in one file. The tests check
+//! that capture, serialize, deserialize, migrate and restore give back the same
+//! human state, window by window, and check the rules that make it differ on
+//! purpose:
 //!
 //! - Agent tabs are not saved (ADR 0007). A space whose active tab was an agent
 //!   tab comes back on its first tab.
@@ -98,7 +99,7 @@ fn check(seed: u64) {
     let loaded = if seed < DISK_SEEDS {
         let dir = tempfile::tempdir().expect("temp dir");
         store::write(&dir.path().join(store::FILE_NAME), &saved).expect("write");
-        store::load(dir.path()).expect("load")
+        store::read(dir.path()).value.expect("load")
     } else {
         serde_json::from_slice::<SavedSession>(&bytes)
             .expect("decode")
@@ -172,6 +173,63 @@ fn capture_save_load_restore_round_trips() {
     }
     for seed in 0..SEEDS {
         check(seed);
+    }
+}
+
+/// Every normal window goes through the shared store, in the order it opened,
+/// and comes back as it was. Private windows never reach the file.
+#[test]
+fn every_normal_window_round_trips_through_the_store() {
+    for seed in 0..DISK_SEEDS {
+        let mut rng = Rng::new(seed);
+        let mut urls = Urls { next: 0 };
+        let mut main = Browser::new("Personal");
+        let mut sidebar = Sidebar::default();
+        for _ in 0..rng.below(60) {
+            act(&mut main, &mut sidebar, &mut rng, &mut urls);
+        }
+        let others = other_windows(&mut rng, &mut urls);
+        let ctx = format!("seed {seed}");
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        let store = store::SessionStore::start(dir.path()).expect("store");
+        let plain = Sidebar::default();
+        let windows: Vec<(&Browser, &Sidebar)> = std::iter::once((&main, &sidebar))
+            .chain(
+                others
+                    .iter()
+                    .filter(|(k, _)| !k.is_private())
+                    .map(|(_, b)| (b, &plain)),
+            )
+            .collect();
+        let mut handles: Vec<_> = windows.iter().map(|_| store.window()).collect();
+        // Windows save in any order; the file keeps the order they opened.
+        for (i, handle) in handles.iter_mut().enumerate().rev() {
+            let (b, sb) = windows[i];
+            handle.update(SavedSession::capture(b, sb));
+        }
+        for (kind, b) in others.iter().filter(|(k, _)| k.is_private()) {
+            assert_eq!(SavedSession::capture_window(*kind, b, &plain), None);
+        }
+        store.flush();
+
+        let loaded = store::read(dir.path()).value.expect("load");
+        let restored = loaded.restore_windows();
+        assert_eq!(restored.len(), windows.len(), "{ctx}: every normal window");
+        for (i, ((after, after_sidebar), (before, before_sidebar))) in
+            restored.iter().zip(&windows).enumerate()
+        {
+            assert_eq!(
+                view(after, after_sidebar),
+                expected(before, before_sidebar),
+                "{ctx}: window {i} differs"
+            );
+        }
+        let text = std::fs::read_to_string(dir.path().join(store::FILE_NAME)).expect("file");
+        assert!(
+            !text.contains("private.test"),
+            "{ctx}: no private tab is saved"
+        );
     }
 }
 

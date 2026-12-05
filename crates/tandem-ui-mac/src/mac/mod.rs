@@ -15,6 +15,7 @@ mod app_delegate;
 mod choice_menu;
 mod content;
 mod controller;
+mod frame_watch;
 mod latest;
 mod main_queue;
 mod menu;
@@ -65,7 +66,7 @@ pub use self::zoom_badge::ZoomBadge;
 use crate::model::{
     Browser, Command, DownloadUpdate, FindCount, NavState, Sidebar, Tab, WindowKind,
 };
-use crate::store::SessionStore;
+use crate::store::WindowSession;
 
 /// The browser window and everything drawn around page content.
 ///
@@ -110,6 +111,18 @@ impl BrowserChrome {
         }
     }
 
+    /// The page loading ahead in `tab` asked for something it may not have
+    /// before it is opened. The chrome drops it. See [`ContentSource::view_ahead`].
+    pub fn ahead_refused(&self, tab: TabId) {
+        self.controller.with_state(|s| s.ahead_refused(tab));
+    }
+
+    /// Starts the typing probe in this window if `TANDEM_TYPE_SCRIPT` names a
+    /// script. A dev tool for timing the command bar in a background run.
+    pub fn schedule_type_probe(&self) {
+        controller::schedule_type_probe(&self.controller);
+    }
+
     /// Draws the window and hands its first frame to the window server now,
     /// instead of when the run loop next goes idle. At launch the window is built
     /// before the run loop starts, and Chromium's first tasks would otherwise run
@@ -137,6 +150,22 @@ impl BrowserChrome {
     /// Runs a command, exactly as its shortcut would.
     pub fn perform(&self, command: Command) {
         self.controller.perform(command);
+    }
+
+    /// Runs one step of the responsiveness benchmark's scripted session.
+    pub fn run_scripted(&self, step: &crate::model::scripted_session::ScriptedStep) {
+        use crate::model::scripted_session::ScriptedStep;
+        match step {
+            ScriptedStep::Command(command) => self.controller.perform(*command),
+            ScriptedStep::CloseCommandBar => {
+                self.controller
+                    .with_state(|s| s.scripted_close_command_bar());
+            }
+            ScriptedStep::OpenInNewTab(url) => {
+                self.controller
+                    .with_state(|s| s.scripted_open_in_new_tab(url));
+            }
+        }
     }
 
     /// Shows a short calm confirmation at the top of the page, such as
@@ -431,16 +460,11 @@ impl BrowserChrome {
         }
     }
 
-    /// Saves the session to `store` from now on, debounced, after every change.
-    /// Applies `sidebar`, as restored from the saved session.
-    pub fn save_session_to(&self, store: SessionStore, sidebar: Sidebar) {
+    /// Saves this window to `store` from now on, debounced, after every change.
+    /// Applies `sidebar`, as restored from the saved session, when given.
+    pub fn save_session_to(&self, store: WindowSession, sidebar: Option<Sidebar>) {
         self.controller
             .with_state(|s| s.attach_session(store, sidebar));
-    }
-
-    /// Writes any pending session change now. Call before the app quits.
-    pub fn flush_session(&self) {
-        self.controller.with_state(|s| s.flush_session());
     }
 
     /// Records every committed navigation through `writer` and offers its store in the

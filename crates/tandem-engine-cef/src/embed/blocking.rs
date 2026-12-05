@@ -72,7 +72,7 @@ pub(super) fn for_request(
     if !filter.blocks(&asked) {
         return None;
     }
-    tracing::trace!(target: "tandem::adblock", kind = kind.filter_name(), "request blocked");
+    tracing::trace!(target: "tandem::adblock", kind = kind.filter_name(), %url, "request blocked");
     Some(Blocked::new())
 }
 

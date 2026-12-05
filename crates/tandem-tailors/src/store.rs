@@ -2,7 +2,8 @@
 //! off in `off.json` next to them.
 //!
 //! Files change only when the human or an agent changes a tailor, so writes are
-//! synchronous. Each goes to a temporary file first and is renamed into place. After
+//! synchronous. Each goes through [`tandem_durable::write`], which keeps the file
+//! before as `<id>.json.bak`. A file that cannot be read falls back to it. After
 //! every change the store tells its listener the new [`TailorSet`], so the engine
 //! applies it at once.
 
@@ -183,7 +184,7 @@ impl TailorStore {
             tailor.waiting = None;
             if tailor.live.is_none() {
                 let path = self.path(id)?;
-                fs::remove_file(&path).map_err(|e| io(&path, e))?;
+                tandem_durable::remove(&path).map_err(|e| io(&path, e))?;
                 None
             } else {
                 self.write(&tailor)?;
@@ -214,7 +215,7 @@ impl TailorStore {
             let _guard = self.guard();
             self.get(id)?;
             let path = self.path(id)?;
-            fs::remove_file(&path).map_err(|e| io(&path, e))?;
+            tandem_durable::remove(&path).map_err(|e| io(&path, e))?;
         }
         self.changed();
         Ok(())
@@ -328,13 +329,7 @@ impl TailorStore {
             fs::set_permissions(&self.dir, fs::Permissions::from_mode(0o700))
                 .map_err(|e| io(&self.dir, e))?;
         }
-        let tmp = path.with_extension("json.tmp");
-        let text = serde_json::to_string_pretty(value).map_err(|e| TailorsError::Parse {
-            path: path.display().to_string(),
-            message: e.to_string(),
-        })?;
-        fs::write(&tmp, text).map_err(|e| io(&tmp, e))?;
-        fs::rename(&tmp, path).map_err(|e| io(path, e))
+        write_json(path, value)
     }
 }
 
@@ -346,12 +341,36 @@ fn first_site(tailor: &Tailor) -> String {
         .unwrap_or_default()
 }
 
-fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, TailorsError> {
-    let bytes = fs::read(path).map_err(|e| io(path, e))?;
-    serde_json::from_slice(&bytes).map_err(|e| TailorsError::Parse {
+fn write_json(path: &Path, value: &impl Serialize) -> Result<(), TailorsError> {
+    let text = serde_json::to_vec_pretty(value).map_err(|e| TailorsError::Parse {
         path: path.display().to_string(),
         message: e.to_string(),
-    })
+    })?;
+    tandem_durable::write(path, &text).map_err(|e| io(path, e))
+}
+
+/// Reads one file, or its backup if the file is damaged. A file read from its
+/// backup is written back, so the tailor stays listed.
+fn read<T: Serialize + for<'de> Deserialize<'de>>(path: &Path) -> Result<T, TailorsError> {
+    let read = tandem_durable::read(path, |bytes| {
+        serde_json::from_slice::<T>(bytes).map_err(|e| e.to_string())
+    });
+    match read.value {
+        Some(value) => {
+            if read.from_backup {
+                tracing::warn!(file = %path.display(), "tailor file was damaged, using its backup");
+                if let Err(error) = write_json(path, &value) {
+                    tracing::warn!(%error, "could not restore a tailor file");
+                }
+            }
+            Ok(value)
+        }
+        None if read.set_aside.is_empty() => Err(io(path, ErrorKind::NotFound.into())),
+        None => Err(TailorsError::Parse {
+            path: path.display().to_string(),
+            message: "the file and its backup are damaged, both moved aside".to_owned(),
+        }),
+    }
 }
 
 fn io(path: &Path, source: std::io::Error) -> TailorsError {
@@ -381,6 +400,52 @@ mod tests {
         MadeBy::Agent {
             name: "claude".to_owned(),
         }
+    }
+
+    #[test]
+    fn a_damaged_tailor_file_falls_back_to_its_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TailorStore::open(dir.path());
+        let t = store
+            .propose(None, body("A", "a.com", "a{}"), MadeBy::You, 1)
+            .unwrap();
+        store.approve(&t.id).unwrap();
+        store.set_on(&t.id, false).unwrap();
+        let path = store.dir().join(format!("{}.json", t.id));
+        fs::write(&path, b"{\"id\":").unwrap();
+
+        // Only the last change, turning it off, is lost.
+        let listed = store.list().unwrap();
+        assert_eq!(listed.len(), 1, "the tailor is not lost");
+        assert!(listed[0].live.is_some() && listed[0].on);
+        // It is written back, so it stays listed.
+        assert_eq!(store.list().unwrap().len(), 1);
+        assert_eq!(store.active_set().tailors.len(), 1);
+    }
+
+    #[test]
+    fn a_deleted_tailor_never_comes_back_from_its_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TailorStore::open(dir.path());
+        let t = store
+            .propose(None, body("A", "a.com", "a{}"), MadeBy::You, 1)
+            .unwrap();
+        store.approve(&t.id).unwrap();
+        store.delete(&t.id).unwrap();
+        assert!(matches!(store.get(&t.id), Err(TailorsError::Unknown(_))));
+        assert!(store.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn damaged_sites_off_fall_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TailorStore::open(dir.path());
+        let a = SitePattern::parse("a.com").unwrap();
+        let b = SitePattern::parse("b.com").unwrap();
+        store.set_site_off(&a, true).unwrap();
+        store.set_site_off(&b, true).unwrap();
+        fs::write(store.dir().join(OFF), b"{").unwrap();
+        assert_eq!(store.sites_off().unwrap(), vec![a]);
     }
 
     #[test]

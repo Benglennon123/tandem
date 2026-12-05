@@ -133,6 +133,13 @@ impl BrowserWindows {
         chrome_of(&self.shared, id)
     }
 
+    /// Opens a normal window behind the others on a given model, such as a
+    /// restored session's second window. Focus stays where it was.
+    pub fn open_behind(&self, browser: Browser) -> Option<Rc<BrowserChrome>> {
+        let id = open_model(&self.shared, WindowKind::Normal, browser, None, false)?;
+        chrome_of(&self.shared, id)
+    }
+
     /// Runs `f` on the window that holds `tab`.
     pub fn with_tab<R>(&self, tab: TabId, f: impl FnOnce(&BrowserChrome) -> R) -> Option<R> {
         let chrome = chrome_for_tab(&self.shared, tab)?;

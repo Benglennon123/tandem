@@ -1,6 +1,8 @@
 name: ci
 
-# Runs on pull requests and pushes to main. Standard runners are free once the repo is public.
+# Runs on pull requests and pushes to main. The repo is private, so Actions minutes are
+# billed, and macOS minutes count 10x. Pushes to main and manual runs check Linux and macOS.
+# Pull requests check macOS only when they affect a crate with code that builds only on macOS.
 # Agents and humans still run `just ci` locally before pushing.
 on:
   pull_request:
@@ -22,6 +24,40 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  changes:
+    # Which crates this change can affect, so clippy and tests skip the rest. A pull request
+    # is checked out as a merge commit, so HEAD^1 is the base it merges into. Pushes to main
+    # and manual runs check everything. See scripts/check/changed-crates.py.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.crates.outputs.packages }}
+      v8: ${{ steps.crates.outputs.v8 }}
+      mac: ${{ steps.crates.outputs.mac }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: crates
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            base=(--base HEAD^1 --committed-only)
+            {
+              echo "packages=$(scripts/check/changed-crates.py "${base[@]}")"
+              echo "v8=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-v8 tandem-codemode tandem-mcp)"
+              # Crates with code under cfg(target_os = "macos"). Keep this list in step with them.
+              echo "mac=$(scripts/check/changed-crates.py "${base[@]}" --has tandem-ui-mac tandem-passkeys tandem-access tandem-engine-cef tandem-shell tandem-memory tandem-mcp-stdio)"
+            } >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "packages=--workspace"
+              echo "v8=yes"
+              echo "mac=yes"
+            } >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
   fmt:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -36,9 +72,11 @@ jobs:
       - run: cargo fmt --all -- --check
 
   clippy:
+    needs: changes
+    if: needs.changes.outputs.packages != ''
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.mac == 'yes' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -50,12 +88,14 @@ jobs:
           toolchain: 1.99.0
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy ${{ needs.changes.outputs.packages }} --all-targets -- -D warnings
 
   test:
+    needs: changes
+    if: needs.changes.outputs.packages != ''
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.mac == 'yes' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -66,7 +106,7 @@ jobs:
         with:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --workspace
+      - run: cargo test ${{ needs.changes.outputs.packages }}
 
   hakari:
     # The same check as `just hakari-check`: crates/tandem-workspace-hack matches the tree.
@@ -98,7 +138,9 @@ jobs:
 
   v8:
     # The same checks as `just check-v8`. The V8 feature pulls a large prebuilt static library,
-    # so it is kept out of `just ci` and runs as its own job.
+    # so it is kept out of `just ci` and runs as its own job, only when a code mode crate is affected.
+    needs: changes
+    if: needs.changes.outputs.v8 == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
