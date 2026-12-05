@@ -46,7 +46,8 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+@media (max-width: 760px) { html { scroll-padding-top: 116px; } }
 
 body {
   margin: 0;
@@ -126,6 +127,18 @@ section + section { border-top: 1px solid var(--rule); }
   font-size: 14px;
   font-weight: 500;
 }
+
+/* A chapter of the home page: its number, its name, then a hairline to the edge.
+   The names match the nav. */
+.eyebrow.chapter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  color: var(--ink);
+}
+.eyebrow.chapter span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.eyebrow.chapter::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
 
 h2 {
   margin: 0 0 16px;

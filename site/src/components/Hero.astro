@@ -2,18 +2,24 @@
 // The headline: a very good Mac browser first, one your agents can use too.
 // Then the real window, drawn by `just snapshot --demo site`. See site/README.md.
 import Screen from './Screen.astro';
+import GitHubIcon from './GitHubIcon.astro';
+import { repo } from '../lib/links';
 import heroLight from '../assets/screens/hero-light.png';
 import heroDark from '../assets/screens/hero-dark.png';
 const agents = ['Claude Code', 'Codex', 'Cursor'];
 ---
 <div class="wrap hero">
+  <a class="tag" href="#open-source">Open source<span aria-hidden="true">·</span>Apache 2.0<span aria-hidden="true">·</span>For macOS</a>
   <h1>A calm, quick browser for your Mac.</h1>
   <p class="lede">Spaces, a command bar that finds anything, and tabs that tidy themselves. When you want a hand, your agents browse right beside you.</p>
-  <p class="status">tandem is in development. It will be open source.</p>
   <div class="actions">
     <span class="soon">Coming soon</span>
     <a class="button" href="#browser">Take a look</a>
   </div>
+  <a class="source" href={repo}>
+    <GitHubIcon size={15} /><span>Read the source on GitHub</span>
+    <svg class="arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>
+  </a>
   <p class="proof">
     <span>Brings your tabs from Safari, Chrome, Arc and more</span>
     <span class="agents"><span class="dot"></span>Works with {agents.join(', ')}</span>
@@ -38,8 +44,42 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     font: 400 clamp(44px, 7vw, 76px)/1.04 var(--serif);
     letter-spacing: -0.01em;
   }
-  .status { margin: -16px auto 32px; color: var(--ink-3); font-size: 15px; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    margin-bottom: 28px;
+    padding: 0 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-row);
+    background: var(--sheet);
+    color: var(--ink-2);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--fast) var(--ease-out), border-color var(--fast) var(--ease-out);
+  }
+  .tag span { color: var(--ink-3); }
+  .tag:hover { color: var(--ink); border-color: var(--ink-3); }
   .lede { max-width: 540px; margin: 24px auto 32px; color: var(--ink-2); font-size: 19px; }
+  .source {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+    color: var(--ink-2);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--fast) var(--ease-out);
+  }
+  .source:hover { color: var(--ink); }
+  .arrow { opacity: 0.6; transition: transform var(--fast) var(--ease-out), opacity var(--fast) var(--ease-out); }
+  .source:hover .arrow { opacity: 1; transform: translate(2px, -2px); }
+  @media (prefers-reduced-motion: reduce) {
+    .source:hover .arrow { transform: none; }
+  }
   .proof {
     display: flex;
     justify-content: center;

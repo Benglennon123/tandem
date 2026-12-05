@@ -1,10 +1,10 @@
 ---
 // What agents get: why a shared browser beats a hidden one, the three states with real screenshots, then the details.
 import Screen from './Screen.astro';
-import takeoverLight from '../assets/screens/takeover-light.png';
-import takeoverDark from '../assets/screens/takeover-dark.png';
-import trayLight from '../assets/screens/tray-light.png';
-import trayDark from '../assets/screens/tray-dark.png';
+import panelLight from '../assets/screens/agent-panel-light.png';
+import panelDark from '../assets/screens/agent-panel-dark.png';
+import rowsLight from '../assets/screens/agent-rows-light.png';
+import rowsDark from '../assets/screens/agent-rows-dark.png';
 
 const states = [
   { dot: 'dot breathe', tag: 'working', text: 'An outline on the page and a breathing dot in the sidebar. It never steals focus or opens a window.' },
@@ -22,7 +22,7 @@ const details = [
 ---
 <section id="agents">
   <div class="wrap">
-    <p class="eyebrow">For your agents</p>
+    <p class="eyebrow chapter"><span>02</span>For your agents</p>
     <h2>Your agents can use it too.</h2>
     <p class="intro">Coding agents usually get a hidden browser that starts logged out and gets stuck where you can't see. In tandem they work in their own tabs in your browser, signed in as you, in plain view.</p>
 
@@ -36,8 +36,8 @@ const details = [
         ))}
       </ul>
       <div class="card shots">
-        <Screen light={takeoverLight} dark={takeoverDark} width={336} alt="A bar at the top of a tab reading claude is working in this tab, with a Take over button." caption="The tab an agent is driving. One click and it's yours." />
-        <Screen light={trayLight} dark={trayDark} width={240} alt="The agent tray in the sidebar. Claude's tabs sit under a claude heading. One tab says needs you." caption="Agent tabs sit in their own tray, under yours." />
+        <Screen light={panelLight} dark={panelDark} width={319} alt="The Claude panel beside a tab, reading working in this tab, with a Take over button." caption="The tab an agent is driving. One click and it's yours." />
+        <Screen light={rowsLight} dark={rowsDark} width={232} alt="Two agent tabs in the sidebar. Amazon.com reads claude, working. Sign in reads claude, sign in to continue." caption="Agent tabs sit under yours, each saying what it's doing." />
       </div>
     </div>
 

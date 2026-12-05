@@ -3,7 +3,8 @@
 // crates/tandem-favicons, docs/releasing.md and this site's PostHog and /ingest code.
 // Change it when any of those change, and move the date.
 const updated = '4 December 2026';
-const issues = 'https://github.com/Benglennon123/tandem/issues';
+import { repo } from '../lib/links';
+const issues = `${repo}/issues`;
 ---
 <section id="privacy">
   <div class="wrap">
@@ -25,7 +26,7 @@ const issues = 'https://github.com/Benglennon123/tandem/issues';
         <li>Crash reports keep the error type, a short message and function names. Web addresses, emails and file paths in the message are replaced before it is sent.</li>
         <li>Every event is also written to <code>telemetry/sent.jsonl</code> in your profile, so you can read exactly what was sent. Settings, Privacy, Show what was sent opens it.</li>
       </ul>
-      <p>The full list of events is in <a href="https://github.com/Benglennon123/tandem/blob/main/docs/telemetry.md">docs/telemetry.md</a>. A build from source, without our key, sends nothing.</p>
+      <p>The full list of events is in <a href={`${repo}/blob/main/docs/telemetry.md`}>docs/telemetry.md</a>. A build from source, without our key, sends nothing.</p>
 
       <h2>Where reports go</h2>
       <p>Events go over HTTPS to PostHog, in its EU cloud. Each one asks PostHog to keep no person profile and to skip location lookup. Our PostHog project discards IP addresses, so they are not stored.</p>
