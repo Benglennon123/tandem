@@ -3081,6 +3081,7 @@ dependencies = [
  "libc",
  "serde",
  "tandem-memory",
+ "tandem-workspace-hack",
  "thiserror 2.0.21",
 ]
 

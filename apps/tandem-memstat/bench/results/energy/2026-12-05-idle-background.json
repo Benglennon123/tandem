@@ -1,0 +1,4196 @@
+{
+  "started": 1796436258,
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1",
+    "on_battery": false
+  },
+  "scenarios": [
+    {
+      "name": "idle",
+      "about": "20 tabs open, a still page in front, nobody using it",
+      "pages": [
+        "http://mail1.localhost:{port}/mail.html?seed=1",
+        "http://wiki1.localhost:{port}/article.html?seed=2",
+        "http://docs1.localhost:{port}/docs.html?seed=4",
+        "http://news1.localhost:{port}/feed.html?seed=5",
+        "http://chat1.localhost:{port}/chat.html?seed=6",
+        "http://forum1.localhost:{port}/forum.html?seed=7",
+        "http://app1.localhost:{port}/app.html?seed=8",
+        "http://wiki2.localhost:{port}/article.html?seed=9",
+        "http://photos1.localhost:{port}/photos.html?seed=10",
+        "http://wiki3.localhost:{port}/article.html?seed=11",
+        "http://forum2.localhost:{port}/forum.html?seed=12",
+        "http://wiki4.localhost:{port}/article.html?seed=13",
+        "http://docs2.localhost:{port}/docs.html?seed=14",
+        "http://news2.localhost:{port}/feed.html?seed=15",
+        "http://wiki5.localhost:{port}/article.html?seed=16",
+        "http://photos2.localhost:{port}/photos.html?seed=17",
+        "http://forum3.localhost:{port}/forum.html?seed=18",
+        "http://wiki6.localhost:{port}/article.html?seed=19",
+        "http://maps1.localhost:{port}/map.html?seed=20",
+        "http://front.localhost:{port}/article.html?seed=99&still=1"
+      ],
+      "window": "shown"
+    },
+    {
+      "name": "background",
+      "about": "the same 20 tabs, the window minimized to the Dock",
+      "pages": [
+        "http://mail1.localhost:{port}/mail.html?seed=1",
+        "http://wiki1.localhost:{port}/article.html?seed=2",
+        "http://docs1.localhost:{port}/docs.html?seed=4",
+        "http://news1.localhost:{port}/feed.html?seed=5",
+        "http://chat1.localhost:{port}/chat.html?seed=6",
+        "http://forum1.localhost:{port}/forum.html?seed=7",
+        "http://app1.localhost:{port}/app.html?seed=8",
+        "http://wiki2.localhost:{port}/article.html?seed=9",
+        "http://photos1.localhost:{port}/photos.html?seed=10",
+        "http://wiki3.localhost:{port}/article.html?seed=11",
+        "http://forum2.localhost:{port}/forum.html?seed=12",
+        "http://wiki4.localhost:{port}/article.html?seed=13",
+        "http://docs2.localhost:{port}/docs.html?seed=14",
+        "http://news2.localhost:{port}/feed.html?seed=15",
+        "http://wiki5.localhost:{port}/article.html?seed=16",
+        "http://photos2.localhost:{port}/photos.html?seed=17",
+        "http://forum3.localhost:{port}/forum.html?seed=18",
+        "http://wiki6.localhost:{port}/article.html?seed=19",
+        "http://maps1.localhost:{port}/map.html?seed=20",
+        "http://front.localhost:{port}/article.html?seed=99&still=1"
+      ],
+      "window": "minimized"
+    }
+  ],
+  "timing": {
+    "settle": {
+      "secs": 45,
+      "nanos": 0
+    },
+    "measure": {
+      "secs": 120,
+      "nanos": 0
+    },
+    "interval": {
+      "secs": 5,
+      "nanos": 0
+    }
+  },
+  "window": [
+    1280,
+    820
+  ],
+  "summaries": [
+    {
+      "scenario": "idle",
+      "browser": "tandem-after",
+      "runs": 3,
+      "milliwatts": {
+        "median": 6.789565327469162,
+        "min": 6.643120791757764,
+        "max": 9.44861099705621
+      },
+      "cpu_percent": {
+        "median": 6.493947833265112,
+        "min": 6.010287740474466,
+        "max": 7.225123378807286
+      },
+      "wakeups_per_sec": {
+        "median": 25.896569334065678,
+        "min": 21.240446661077414,
+        "max": 26.897549726464764
+      },
+      "idle_wakeups_per_sec": {
+        "median": 0.6082527546289558,
+        "min": 0.5582824757351732,
+        "max": 0.6082983939814246
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 0.7502426493419102,
+            "min": 0.38680563834727283,
+            "max": 1.044995271861905
+          },
+          "cpu_percent": {
+            "median": 0.4610644549489963,
+            "min": 0.3194659677578194,
+            "max": 0.6648673029108471
+          },
+          "wakeups_per_sec": {
+            "median": 1.8914161000105885,
+            "min": 1.8082294725201251,
+            "max": 3.8996447558815084
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 5.922102833628481,
+            "min": 5.6711276709528375,
+            "max": 8.111378697829968
+          },
+          "cpu_percent": {
+            "median": 5.9345878442002595,
+            "min": 5.152615319554984,
+            "max": 6.744625310515581
+          },
+          "wakeups_per_sec": {
+            "median": 18.71496179852536,
+            "min": 17.640653425461313,
+            "max": 19.71405503359054
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 0.0483264642933013,
+            "min": 0.014967306976733633,
+            "max": 0.05489555267369014
+          },
+          "cpu_percent": {
+            "median": 0.07073521263711405,
+            "min": 0.029493895934029426,
+            "max": 0.08187823534327146
+          },
+          "wakeups_per_sec": {
+            "median": 3.4080228742639678,
+            "min": 0.9249468730402484,
+            "max": 3.4245463308561757
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 0.23734147469064584,
+            "min": 0.20678316448628237,
+            "max": 0.4323303912001071
+          },
+          "cpu_percent": {
+            "median": 0.07915386519061456,
+            "min": 0.06880163818182636,
+            "max": 0.1220699053715209
+          },
+          "wakeups_per_sec": {
+            "median": 0.8666168900557282,
+            "min": 0.8665518696083754,
+            "max": 0.8749202977939282
+          }
+        }
+      ],
+      "front": [
+        "visible",
+        "visible",
+        "visible"
+      ],
+      "fps": [],
+      "visible_pages": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scenario": "idle",
+      "browser": "tandem-before",
+      "runs": 3,
+      "milliwatts": {
+        "median": 6.369677174176247,
+        "min": 5.989029903586536,
+        "max": 8.112709718098674
+      },
+      "cpu_percent": {
+        "median": 7.551585996980033,
+        "min": 6.342742773432917,
+        "max": 7.665565248035492
+      },
+      "wakeups_per_sec": {
+        "median": 23.422594767901234,
+        "min": 20.43914273759278,
+        "max": 24.92115710565523
+      },
+      "idle_wakeups_per_sec": {
+        "median": 0.18330506731006854,
+        "min": 0.14165212061697652,
+        "max": 0.6915812667020794
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 0.6715950182203216,
+            "min": 0.5638563271796482,
+            "max": 1.2740428497231489
+          },
+          "cpu_percent": {
+            "median": 0.5283512652124209,
+            "min": 0.49081862057950115,
+            "max": 0.7238563087160956
+          },
+          "wakeups_per_sec": {
+            "median": 2.5746029908550536,
+            "min": 2.4914108273221167,
+            "max": 2.6913343270454413
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 5.42279577692704,
+            "min": 5.164055693985032,
+            "max": 6.4910829897968405
+          },
+          "cpu_percent": {
+            "median": 6.90894067012479,
+            "min": 5.344334395299705,
+            "max": 7.056439177377933
+          },
+          "wakeups_per_sec": {
+            "median": 19.039711506458314,
+            "min": 15.898036829729728,
+            "max": 20.48850729615721
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 0.020240263223553292,
+            "min": 0.015037401438688872,
+            "max": 0.021288533930383487
+          },
+          "cpu_percent": {
+            "median": 0.027955029276245956,
+            "min": 0.01811307580547568,
+            "max": 0.030190893074551892
+          },
+          "wakeups_per_sec": {
+            "median": 0.9248857904088049,
+            "min": 0.9165253365503427,
+            "max": 0.9332375005353748
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 0.3325464771399961,
+            "min": 0.13313892815762843,
+            "max": 0.3617365361391762
+          },
+          "cpu_percent": {
+            "median": 0.09035242080181148,
+            "min": 0.08410316856827017,
+            "max": 0.25643899361164096
+          },
+          "wakeups_per_sec": {
+            "median": 0.9415214820926249,
+            "min": 0.9248857904088049,
+            "max": 0.9582349335854294
+          }
+        }
+      ],
+      "front": [
+        "visible",
+        "visible",
+        "visible"
+      ],
+      "fps": [],
+      "visible_pages": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scenario": "idle",
+      "browser": "chrome",
+      "runs": 3,
+      "milliwatts": {
+        "median": 44.45999111685337,
+        "min": 40.36640890088204,
+        "max": 59.001869509662676
+      },
+      "cpu_percent": {
+        "median": 8.80167314500878,
+        "min": 7.760597237413263,
+        "max": 8.929149482838076
+      },
+      "wakeups_per_sec": {
+        "median": 179.86594054719583,
+        "min": 175.05832107483675,
+        "max": 180.4917080476632
+      },
+      "idle_wakeups_per_sec": {
+        "median": 5.45780557113005,
+        "min": 3.891128596540426,
+        "max": 5.616131581914416
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 3.3480829900670392,
+            "min": 0.4175011424201497,
+            "max": 24.133340797863745
+          },
+          "cpu_percent": {
+            "median": 0.653770731917019,
+            "min": 0.3199401674403878,
+            "max": 0.6960539425524301
+          },
+          "wakeups_per_sec": {
+            "median": 2.1497027364184795,
+            "min": 2.1414595905044624,
+            "max": 2.4830967528345638
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 34.230272179847596,
+            "min": 32.51126777231793,
+            "max": 41.74935221405581
+          },
+          "cpu_percent": {
+            "median": 5.8812223675209,
+            "min": 5.411029916019425,
+            "max": 6.072197342800759
+          },
+          "wakeups_per_sec": {
+            "median": 49.595204212772614,
+            "min": 44.78739948485161,
+            "max": 50.243052327920275
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 2.2799613824234197,
+            "min": 2.2652251558798646,
+            "max": 2.524041101804735
+          },
+          "cpu_percent": {
+            "median": 2.123534796307116,
+            "min": 2.0136662010539688,
+            "max": 2.1245959786614037
+          },
+          "wakeups_per_sec": {
+            "median": 127.12104090558786,
+            "min": 126.73792486783127,
+            "max": 127.18241305694445
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 0.09203578360114223,
+            "min": 0.013176377953986048,
+            "max": 0.26401262916267226
+          },
+          "cpu_percent": {
+            "median": 0.03736340117777017,
+            "min": 0.015960952899481868,
+            "max": 0.1420840669094582
+          },
+          "wakeups_per_sec": {
+            "median": 1.008235838330895,
+            "min": 0.9165399263799718,
+            "max": 1.0498999693193123
+          }
+        }
+      ],
+      "front": [
+        "visible",
+        "visible",
+        "visible"
+      ],
+      "fps": [],
+      "visible_pages": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scenario": "background",
+      "browser": "tandem-after",
+      "runs": 3,
+      "milliwatts": {
+        "median": 2.200853920776212,
+        "min": 0.7683603423328469,
+        "max": 2.988433415476834
+      },
+      "cpu_percent": {
+        "median": 1.7676283743608374,
+        "min": 1.2528619446757656,
+        "max": 2.127891822601721
+      },
+      "wakeups_per_sec": {
+        "median": 13.981690319736819,
+        "min": 11.023085144605657,
+        "max": 15.605643142575875
+      },
+      "idle_wakeups_per_sec": {
+        "median": 0.04165942987379311,
+        "min": 0.033327588131502134,
+        "max": 0.27496768805203514
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 1.429632959959479,
+            "min": 0.23216173710839602,
+            "max": 1.735537928814017
+          },
+          "cpu_percent": {
+            "median": 0.759882097142108,
+            "min": 0.3345179314863308,
+            "max": 0.76696320610645
+          },
+          "wakeups_per_sec": {
+            "median": 1.8830087294298707,
+            "min": 1.6413815370274487,
+            "max": 2.6746856928697964
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 0.5939488366744291,
+            "min": 0.5083319626947647,
+            "max": 0.839466661094948
+          },
+          "cpu_percent": {
+            "median": 0.9074105886633252,
+            "min": 0.8714052562377754,
+            "max": 1.2321567337110062
+          },
+          "wakeups_per_sec": {
+            "median": 9.59053966508765,
+            "min": 7.740322070550761,
+            "max": 11.931276551077765
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 0.031075898215264106,
+            "min": 0.014291958964740633,
+            "max": 0.037460167400323235
+          },
+          "cpu_percent": {
+            "median": 0.028229855241427983,
+            "min": 0.025472389193695547,
+            "max": 0.03160030977573453
+          },
+          "wakeups_per_sec": {
+            "median": 0.8331897032875534,
+            "min": 0.8248567115011036,
+            "max": 0.8332354183395004
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 0.1398119567419812,
+            "min": 0.013574683564945613,
+            "max": 0.38235292735260484
+          },
+          "cpu_percent": {
+            "median": 0.07210583331397638,
+            "min": 0.015338447175924705,
+            "max": 0.10329949359056907
+          },
+          "wakeups_per_sec": {
+            "median": 0.8832295434398705,
+            "min": 0.8165248255263451,
+            "max": 0.9581681587806864
+          }
+        }
+      ],
+      "front": [
+        "hidden",
+        "hidden",
+        "hidden"
+      ],
+      "fps": [],
+      "visible_pages": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "scenario": "background",
+      "browser": "tandem-before",
+      "runs": 3,
+      "milliwatts": {
+        "median": 1.0724016388270687,
+        "min": 1.0164146320596494,
+        "max": 1.541833053362406
+      },
+      "cpu_percent": {
+        "median": 1.4630617895430635,
+        "min": 1.348787598130298,
+        "max": 1.6119427212334334
+      },
+      "wakeups_per_sec": {
+        "median": 14.831609138253953,
+        "min": 14.76486909516225,
+        "max": 16.688829727772738
+      },
+      "idle_wakeups_per_sec": {
+        "median": 0.05832341891882634,
+        "min": 0.03332945873764933,
+        "max": 0.3416250750009325
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 0.543630781508135,
+            "min": 0.36795344157008186,
+            "max": 0.5878708843284762
+          },
+          "cpu_percent": {
+            "median": 0.5381596542655314,
+            "min": 0.37048029865278387,
+            "max": 0.5836971313259316
+          },
+          "wakeups_per_sec": {
+            "median": 2.5995581003819743,
+            "min": 2.449715217217226,
+            "max": 2.5996834975680714
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 0.5795256793380997,
+            "min": 0.44970703306478965,
+            "max": 0.8770925444565248
+          },
+          "cpu_percent": {
+            "median": 0.9685220973209283,
+            "min": 0.734878519427296,
+            "max": 1.017433699424992
+          },
+          "wakeups_per_sec": {
+            "median": 10.390401671369824,
+            "min": 9.090609870693855,
+            "max": 12.372896727779588
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 0.018578198592047165,
+            "min": 0.01438398213349292,
+            "max": 0.021760134321934573
+          },
+          "cpu_percent": {
+            "median": 0.028880754701809012,
+            "min": 0.024591965438160775,
+            "max": 0.03285090353702007
+          },
+          "wakeups_per_sec": {
+            "median": 0.8248995713437149,
+            "min": 0.8248597818519726,
+            "max": 0.8415688331256456
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 0.05510949025547044,
+            "min": 0.050357312559420685,
+            "max": 0.06467984212065093
+          },
+          "cpu_percent": {
+            "median": 0.04229688792826765,
+            "min": 0.035131527148412764,
+            "max": 0.046868669735661644
+          },
+          "wakeups_per_sec": {
+            "median": 0.9498843548806415,
+            "min": 0.8915151177592027,
+            "max": 2.449715217217226
+          }
+        }
+      ],
+      "front": [
+        "hidden",
+        "hidden",
+        "hidden"
+      ],
+      "fps": [],
+      "visible_pages": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "scenario": "background",
+      "browser": "chrome",
+      "runs": 3,
+      "milliwatts": {
+        "median": 23.12878084028375,
+        "min": 2.1414654850107637,
+        "max": 27.902596976589894
+      },
+      "cpu_percent": {
+        "median": 1.4550436196837742,
+        "min": 1.0458859368859053,
+        "max": 1.5903308864147063
+      },
+      "wakeups_per_sec": {
+        "median": 11.681791032703709,
+        "min": 11.190722255224095,
+        "max": 12.282112815464902
+      },
+      "idle_wakeups_per_sec": {
+        "median": 0.04999503181328997,
+        "min": 0.04166315061513066,
+        "max": 0.1999735982773816
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "milliwatts": {
+            "median": 21.31864013432935,
+            "min": 0.22609185290866643,
+            "max": 26.18035477201219
+          },
+          "cpu_percent": {
+            "median": 0.5506669159601423,
+            "min": 0.19057586102031376,
+            "max": 0.5914586546193105
+          },
+          "wakeups_per_sec": {
+            "median": 1.8831461983005888,
+            "min": 1.824759084281107,
+            "max": 1.899839668049958
+          }
+        },
+        {
+          "role": "renderer",
+          "milliwatts": {
+            "median": 0.4496449921546605,
+            "min": 0.42160277078835046,
+            "max": 0.5565216588247482
+          },
+          "cpu_percent": {
+            "median": 0.6897099769885069,
+            "min": 0.6749258897457975,
+            "max": 0.777207453590913
+          },
+          "wakeups_per_sec": {
+            "median": 7.907289365218131,
+            "min": 7.499367110723519,
+            "max": 8.14085768026405
+          }
+        },
+        {
+          "role": "gpu",
+          "milliwatts": {
+            "median": 0.012260756952472494,
+            "min": 0.011855243132509552,
+            "max": 0.08558121215280949
+          },
+          "cpu_percent": {
+            "median": 0.021787019379404953,
+            "min": 0.02002601829042178,
+            "max": 0.03184884923159726
+          },
+          "wakeups_per_sec": {
+            "median": 0.8665805514303595,
+            "min": 0.8665522592019869,
+            "max": 0.8665935327947177
+          }
+        },
+        {
+          "role": "utility",
+          "milliwatts": {
+            "median": 1.3465912163248765,
+            "min": 1.187016000270237,
+            "max": 1.3766826920335398
+          },
+          "cpu_percent": {
+            "median": 0.18981592897288546,
+            "min": 0.1603581678293722,
+            "max": 0.19287970735572
+          },
+          "wakeups_per_sec": {
+            "median": 1.0831903240024836,
+            "min": 0.9249219436559006,
+            "max": 1.391528385469904
+          }
+        }
+      ],
+      "front": [
+        "hidden",
+        "hidden",
+        "hidden"
+      ],
+      "fps": [],
+      "visible_pages": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "browser": "tandem-after",
+      "scenario": "idle",
+      "run": 1,
+      "secs": 120.01093158399998,
+      "total": {
+        "milliwatts": 6.789565327469162,
+        "cpu_percent": 7.225123378807286,
+        "wakeups_per_sec": 26.897549726464764,
+        "idle_wakeups_per_sec": 0.5582824757351732,
+        "billed_milliwatts": 0.002881604162517023
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.38680563834727283,
+          "cpu_percent": 0.3194659677578194,
+          "wakeups_per_sec": 3.8996447558815084,
+          "idle_wakeups_per_sec": 0.05832801985292854,
+          "billed_milliwatts": 0.002516654074871514
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 5.922102833628481,
+          "cpu_percent": 6.744625310515581,
+          "wakeups_per_sec": 18.71496179852536,
+          "idle_wakeups_per_sec": 0.37496584191168353,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.0483264642933013,
+          "cpu_percent": 0.08187823534327146,
+          "wakeups_per_sec": 3.4080228742639678,
+          "idle_wakeups_per_sec": 0.09165831691174485,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.4323303912001071,
+          "cpu_percent": 0.07915386519061456,
+          "wakeups_per_sec": 0.8749202977939282,
+          "idle_wakeups_per_sec": 0.033330297058816315,
+          "billed_milliwatts": 0.0003649500876455092
+        }
+      ],
+      "top": [
+        {
+          "pid": 8477,
+          "label": "renderer",
+          "milliwatts": 4.963063123821374,
+          "cpu_percent": 5.540290472077668,
+          "wakeups_per_sec": 2.8330752499993865,
+          "idle_wakeups_per_sec": 0.06666059411763263,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8408,
+          "label": "renderer",
+          "milliwatts": 0.42140374491303817,
+          "cpu_percent": 0.21014019778980075,
+          "wakeups_per_sec": 0.7749294066174792,
+          "idle_wakeups_per_sec": 0.016665148529408157,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8397,
+          "label": "browser",
+          "milliwatts": 0.38680563834727283,
+          "cpu_percent": 0.3194659677578194,
+          "wakeups_per_sec": 3.8996447558815084,
+          "idle_wakeups_per_sec": 0.05832801985292854,
+          "billed_milliwatts": 0.002516654074871514
+        },
+        {
+          "pid": 9481,
+          "label": "utility on_device_model",
+          "milliwatts": 0.28123627201723833,
+          "cpu_percent": 0.02758863260454366,
+          "wakeups_per_sec": 0.0,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.000349159859413895
+        },
+        {
+          "pid": 9118,
+          "label": "utility unzip",
+          "milliwatts": 0.08743463500785753,
+          "cpu_percent": 0.0161605411640565,
+          "wakeups_per_sec": 0.0,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.000015790228231614227
+        },
+        {
+          "pid": 8454,
+          "label": "renderer",
+          "milliwatts": 0.07264584054909823,
+          "cpu_percent": 0.16273854341618843,
+          "wakeups_per_sec": 0.9499134661762649,
+          "idle_wakeups_per_sec": 0.024997722794112234,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8401,
+          "label": "utility network",
+          "milliwatts": 0.06138334985629038,
+          "cpu_percent": 0.03191355111946,
+          "wakeups_per_sec": 0.4999544558822447,
+          "idle_wakeups_per_sec": 0.016665148529408157,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8418,
+          "label": "renderer",
+          "milliwatts": 0.055062792303838815,
+          "cpu_percent": 0.07515808419241145,
+          "wakeups_per_sec": 0.3333029705881631,
+          "idle_wakeups_per_sec": 0.008332574264704079,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8716,
+          "label": "renderer",
+          "milliwatts": 0.052839219863579735,
+          "cpu_percent": 0.1001042833468153,
+          "wakeups_per_sec": 0.7499316838233671,
+          "idle_wakeups_per_sec": 0.008332574264704079,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8725,
+          "label": "renderer",
+          "milliwatts": 0.049387509302445926,
+          "cpu_percent": 0.09143708706501696,
+          "wakeups_per_sec": 3.2663691117639986,
+          "idle_wakeups_per_sec": 0.04166287132352039,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8762,
+          "label": "renderer",
+          "milliwatts": 0.048660142229731376,
+          "cpu_percent": 0.0844255382928034,
+          "wakeups_per_sec": 0.4166287132352039,
+          "idle_wakeups_per_sec": 0.008332574264704079,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 8400,
+          "label": "gpu",
+          "milliwatts": 0.0483264642933013,
+          "cpu_percent": 0.08187823534327146,
+          "wakeups_per_sec": 3.4080228742639678,
+          "idle_wakeups_per_sec": 0.09165831691174485,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "idle",
+      "run": 1,
+      "secs": 120.01850425,
+      "total": {
+        "milliwatts": 6.369677174176247,
+        "cpu_percent": 7.665565248035492,
+        "wakeups_per_sec": 24.92115710565523,
+        "idle_wakeups_per_sec": 0.18330506731006854,
+        "billed_milliwatts": 0.0023100104582414837
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.5638563271796482,
+          "cpu_percent": 0.49081862057950115,
+          "wakeups_per_sec": 2.5746029908550536,
+          "idle_wakeups_per_sec": 0.008332048514094026,
+          "billed_milliwatts": 0.0023100104582414837
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 5.42279577692704,
+          "cpu_percent": 7.056439177377933,
+          "wakeups_per_sec": 20.48850729615721,
+          "idle_wakeups_per_sec": 0.1666409702818805,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.021288533930383487,
+          "cpu_percent": 0.027955029276245956,
+          "wakeups_per_sec": 0.9165253365503427,
+          "idle_wakeups_per_sec": 0.008332048514094026,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.3617365361391762,
+          "cpu_percent": 0.09035242080181148,
+          "wakeups_per_sec": 0.9415214820926249,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 9811,
+          "label": "renderer",
+          "milliwatts": 4.754207874574474,
+          "cpu_percent": 6.011989744489754,
+          "wakeups_per_sec": 2.9078849314188147,
+          "idle_wakeups_per_sec": 0.033328194056376104,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9731,
+          "label": "browser",
+          "milliwatts": 0.5638563271796482,
+          "cpu_percent": 0.49081862057950115,
+          "wakeups_per_sec": 2.5746029908550536,
+          "idle_wakeups_per_sec": 0.008332048514094026,
+          "billed_milliwatts": 0.0023100104582414837
+        },
+        {
+          "pid": 9747,
+          "label": "utility network",
+          "milliwatts": 0.35912286417283856,
+          "cpu_percent": 0.08669739441449505,
+          "wakeups_per_sec": 0.5665792989583938,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9755,
+          "label": "renderer",
+          "milliwatts": 0.14294536586011486,
+          "cpu_percent": 0.13826201304287628,
+          "wakeups_per_sec": 0.674895929641616,
+          "idle_wakeups_per_sec": 0.016664097028188052,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9794,
+          "label": "renderer",
+          "milliwatts": 0.10642403919143993,
+          "cpu_percent": 0.1428537699843897,
+          "wakeups_per_sec": 0.9331894335785308,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 10065,
+          "label": "renderer",
+          "milliwatts": 0.052323356629400755,
+          "cpu_percent": 0.09830820816949148,
+          "wakeups_per_sec": 3.7160936372859354,
+          "idle_wakeups_per_sec": 0.04999229108456415,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9761,
+          "label": "renderer",
+          "milliwatts": 0.045833215755977895,
+          "cpu_percent": 0.046590003224440284,
+          "wakeups_per_sec": 0.333281940563761,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9894,
+          "label": "renderer",
+          "milliwatts": 0.04345484083967827,
+          "cpu_percent": 0.08437192050741625,
+          "wakeups_per_sec": 0.35827808610604306,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9860,
+          "label": "renderer",
+          "milliwatts": 0.04190343007045099,
+          "cpu_percent": 0.08230387107161435,
+          "wakeups_per_sec": 0.341613989077855,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9819,
+          "label": "renderer",
+          "milliwatts": 0.03936561307378566,
+          "cpu_percent": 0.07613888422542976,
+          "wakeups_per_sec": 0.333281940563761,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9792,
+          "label": "renderer",
+          "milliwatts": 0.03512564188617606,
+          "cpu_percent": 0.081251220892465,
+          "wakeups_per_sec": 2.5079466027423014,
+          "idle_wakeups_per_sec": 0.024996145542282074,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 9793,
+          "label": "renderer",
+          "milliwatts": 0.02693507988789987,
+          "cpu_percent": 0.0656489051353929,
+          "wakeups_per_sec": 2.3996299720590795,
+          "idle_wakeups_per_sec": 0.024996145542282074,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "idle",
+      "run": 1,
+      "secs": 120.011433167,
+      "total": {
+        "milliwatts": 40.36640890088204,
+        "cpu_percent": 8.80167314500878,
+        "wakeups_per_sec": 175.05832107483675,
+        "idle_wakeups_per_sec": 5.616131581914416,
+        "billed_milliwatts": 0.0859988730043594
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 3.3480829900670392,
+          "cpu_percent": 0.653770731917019,
+          "wakeups_per_sec": 2.4830967528345638,
+          "idle_wakeups_per_sec": 0.058327776073295125,
+          "billed_milliwatts": 0.04314533926775733
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 34.230272179847596,
+          "cpu_percent": 5.8812223675209,
+          "wakeups_per_sec": 44.78739948485161,
+          "idle_wakeups_per_sec": 1.4165317046371673,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 2.524041101804735,
+          "cpu_percent": 2.1245959786614037,
+          "wakeups_per_sec": 126.73792486783127,
+          "idle_wakeups_per_sec": 4.091276864569701,
+          "billed_milliwatts": 0.04285353373660208
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.26401262916267226,
+          "cpu_percent": 0.1420840669094582,
+          "wakeups_per_sec": 1.0498999693193123,
+          "idle_wakeups_per_sec": 0.04999523663425296,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 11111,
+          "label": "renderer",
+          "milliwatts": 31.842144587027484,
+          "cpu_percent": 4.319528311762086,
+          "wakeups_per_sec": 5.5411387269630366,
+          "idle_wakeups_per_sec": 0.11665555214659025,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11011,
+          "label": "browser",
+          "milliwatts": 3.3480829900670392,
+          "cpu_percent": 0.653770731917019,
+          "wakeups_per_sec": 2.4830967528345638,
+          "idle_wakeups_per_sec": 0.058327776073295125,
+          "billed_milliwatts": 0.04314533926775733
+        },
+        {
+          "pid": 11017,
+          "label": "gpu",
+          "milliwatts": 2.524041101804735,
+          "cpu_percent": 2.1245959786614037,
+          "wakeups_per_sec": 126.73792486783127,
+          "idle_wakeups_per_sec": 4.091276864569701,
+          "billed_milliwatts": 0.04285353373660208
+        },
+        {
+          "pid": 11283,
+          "label": "renderer",
+          "milliwatts": 1.729182341412643,
+          "cpu_percent": 1.185634571182889,
+          "wakeups_per_sec": 17.531662979744706,
+          "idle_wakeups_per_sec": 0.7499285495137945,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11025,
+          "label": "renderer",
+          "milliwatts": 0.43772862812911595,
+          "cpu_percent": 0.10419236459412891,
+          "wakeups_per_sec": 0.7082658523185836,
+          "idle_wakeups_per_sec": 0.041662697195210804,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11018,
+          "label": "utility network",
+          "milliwatts": 0.26150866773108233,
+          "cpu_percent": 0.13872896990432787,
+          "wakeups_per_sec": 0.674935694562415,
+          "idle_wakeups_per_sec": 0.041662697195210804,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11087,
+          "label": "renderer",
+          "milliwatts": 0.06957331297245035,
+          "cpu_percent": 0.06756588923254082,
+          "wakeups_per_sec": 7.107656141502963,
+          "idle_wakeups_per_sec": 0.21664602541509617,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11086,
+          "label": "renderer",
+          "milliwatts": 0.036418246867514305,
+          "cpu_percent": 0.06949480295260176,
+          "wakeups_per_sec": 5.4744784114507,
+          "idle_wakeups_per_sec": 0.15831824934180105,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11088,
+          "label": "renderer",
+          "milliwatts": 0.01754502004046549,
+          "cpu_percent": 0.031029473623717815,
+          "wakeups_per_sec": 0.8665841016603847,
+          "idle_wakeups_per_sec": 0.02499761831712648,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11257,
+          "label": "renderer",
+          "milliwatts": 0.010587949551704898,
+          "cpu_percent": 0.011237331847569601,
+          "wakeups_per_sec": 0.6582706156843307,
+          "idle_wakeups_per_sec": 0.01666507887808432,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11235,
+          "label": "renderer",
+          "milliwatts": 0.01057225937994118,
+          "cpu_percent": 0.010852507678894485,
+          "wakeups_per_sec": 0.6249404579281621,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 11219,
+          "label": "renderer",
+          "milliwatts": 0.009848520001884296,
+          "cpu_percent": 0.010401821451985295,
+          "wakeups_per_sec": 0.5832777607329512,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "idle",
+      "run": 2,
+      "secs": 120.014818209,
+      "total": {
+        "milliwatts": 8.112709718098674,
+        "cpu_percent": 6.342742773432917,
+        "wakeups_per_sec": 20.43914273759278,
+        "idle_wakeups_per_sec": 0.6915812667020794,
+        "billed_milliwatts": 0.00735301701214278
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 1.2740428497231489,
+          "cpu_percent": 0.7238563087160956,
+          "wakeups_per_sec": 2.6913343270454413,
+          "idle_wakeups_per_sec": 0.07499073976287608,
+          "billed_milliwatts": 0.00735301701214278
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 6.4910829897968405,
+          "cpu_percent": 5.344334395299705,
+          "wakeups_per_sec": 15.898036829729728,
+          "idle_wakeups_per_sec": 0.5499320915944246,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.015037401438688872,
+          "cpu_percent": 0.01811307580547568,
+          "wakeups_per_sec": 0.9248857904088049,
+          "idle_wakeups_per_sec": 0.04999382650858405,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.3325464771399961,
+          "cpu_percent": 0.25643899361164096,
+          "wakeups_per_sec": 0.9248857904088049,
+          "idle_wakeups_per_sec": 0.016664608836194684,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 12837,
+          "label": "renderer",
+          "milliwatts": 5.857562811750207,
+          "cpu_percent": 4.587318222165288,
+          "wakeups_per_sec": 2.433032890084424,
+          "idle_wakeups_per_sec": 0.08332304418097342,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12755,
+          "label": "browser",
+          "milliwatts": 1.2740428497231489,
+          "cpu_percent": 0.7238563087160956,
+          "wakeups_per_sec": 2.6913343270454413,
+          "idle_wakeups_per_sec": 0.07499073976287608,
+          "billed_milliwatts": 0.00735301701214278
+        },
+        {
+          "pid": 12759,
+          "label": "utility network",
+          "milliwatts": 0.329580368410155,
+          "cpu_percent": 0.25343189994282816,
+          "wakeups_per_sec": 0.5499320915944246,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12768,
+          "label": "renderer",
+          "milliwatts": 0.1648573009171653,
+          "cpu_percent": 0.12684586476220974,
+          "wakeups_per_sec": 0.6915812667020794,
+          "idle_wakeups_per_sec": 0.024996913254292024,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12815,
+          "label": "renderer",
+          "milliwatts": 0.05488782217316236,
+          "cpu_percent": 0.0869850578102791,
+          "wakeups_per_sec": 3.2579310274760607,
+          "idle_wakeups_per_sec": 0.14164917510765482,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12845,
+          "label": "renderer",
+          "milliwatts": 0.05447069868168799,
+          "cpu_percent": 0.05705573196865867,
+          "wakeups_per_sec": 0.24163682812482293,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 13055,
+          "label": "renderer",
+          "milliwatts": 0.05402777837573519,
+          "cpu_percent": 0.08800857642100668,
+          "wakeups_per_sec": 0.65825204902969,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 13191,
+          "label": "renderer",
+          "milliwatts": 0.04804245913999658,
+          "cpu_percent": 0.08525370910600369,
+          "wakeups_per_sec": 0.3249598723057963,
+          "idle_wakeups_per_sec": 0.03332921767238937,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12772,
+          "label": "renderer",
+          "milliwatts": 0.04724020820601333,
+          "cpu_percent": 0.052869790536617015,
+          "wakeups_per_sec": 0.33329217672389366,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12814,
+          "label": "renderer",
+          "milliwatts": 0.046200986534379394,
+          "cpu_percent": 0.06546379119883403,
+          "wakeups_per_sec": 2.441365194502521,
+          "idle_wakeups_per_sec": 0.10831995743526544,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 13067,
+          "label": "renderer",
+          "milliwatts": 0.021084288071772803,
+          "cpu_percent": 0.032030628028828896,
+          "wakeups_per_sec": 0.5665967004306193,
+          "idle_wakeups_per_sec": 0.03332921767238937,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 12816,
+          "label": "renderer",
+          "milliwatts": 0.01942196001114471,
+          "cpu_percent": 0.033526797440903505,
+          "wakeups_per_sec": 0.7082458755382741,
+          "idle_wakeups_per_sec": 0.024996913254292024,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "idle",
+      "run": 2,
+      "secs": 120.01659375000001,
+      "total": {
+        "milliwatts": 44.45999111685337,
+        "cpu_percent": 7.760597237413263,
+        "wakeups_per_sec": 180.4917080476632,
+        "idle_wakeups_per_sec": 3.891128596540426,
+        "billed_milliwatts": 0.09702750791492114
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.4175011424201497,
+          "cpu_percent": 0.3199401674403878,
+          "wakeups_per_sec": 2.1497027364184795,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.05809897433453863
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 41.74935221405581,
+          "cpu_percent": 5.411029916019425,
+          "wakeups_per_sec": 50.243052327920275,
+          "idle_wakeups_per_sec": 1.2081662665917812,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 2.2799613824234197,
+          "cpu_percent": 2.0136662010539688,
+          "wakeups_per_sec": 127.18241305694445,
+          "idle_wakeups_per_sec": 2.6829623299486447,
+          "billed_milliwatts": 0.0389285335803825
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.013176377953986048,
+          "cpu_percent": 0.015960952899481868,
+          "wakeups_per_sec": 0.9165399263799718,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 15123,
+          "label": "renderer",
+          "milliwatts": 39.46530937102187,
+          "cpu_percent": 3.919943153694111,
+          "wakeups_per_sec": 5.949177340320908,
+          "idle_wakeups_per_sec": 0.06665744919127067,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15043,
+          "label": "gpu",
+          "milliwatts": 2.2799613824234197,
+          "cpu_percent": 2.0136662010539688,
+          "wakeups_per_sec": 127.18241305694445,
+          "idle_wakeups_per_sec": 2.6829623299486447,
+          "billed_milliwatts": 0.0389285335803825
+        },
+        {
+          "pid": 15489,
+          "label": "renderer",
+          "milliwatts": 1.633063269636412,
+          "cpu_percent": 1.1406427571604028,
+          "wakeups_per_sec": 18.439116882535252,
+          "idle_wakeups_per_sec": 0.5582561369768919,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15037,
+          "label": "browser",
+          "milliwatts": 0.4175011424201497,
+          "cpu_percent": 0.3199401674403878,
+          "wakeups_per_sec": 2.1497027364184795,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.05809897433453863
+        },
+        {
+          "pid": 15057,
+          "label": "renderer",
+          "milliwatts": 0.3690860206570393,
+          "cpu_percent": 0.10134581244104005,
+          "wakeups_per_sec": 0.7665606656996128,
+          "idle_wakeups_per_sec": 0.008332181148908834,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15109,
+          "label": "renderer",
+          "milliwatts": 0.08271422883970991,
+          "cpu_percent": 0.060042982181370226,
+          "wakeups_per_sec": 8.273855880866472,
+          "idle_wakeups_per_sec": 0.30829070250962687,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15108,
+          "label": "renderer",
+          "milliwatts": 0.07152262642848085,
+          "cpu_percent": 0.06944456378558068,
+          "wakeups_per_sec": 8.373842054653378,
+          "idle_wakeups_per_sec": 0.14997926068035902,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15110,
+          "label": "renderer",
+          "milliwatts": 0.016168922474522403,
+          "cpu_percent": 0.025972484325735165,
+          "wakeups_per_sec": 0.8665468394865188,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15470,
+          "label": "renderer",
+          "milliwatts": 0.01378052774473113,
+          "cpu_percent": 0.010018614613447982,
+          "wakeups_per_sec": 0.6582423107637979,
+          "idle_wakeups_per_sec": 0.008332181148908834,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15439,
+          "label": "renderer",
+          "milliwatts": 0.01306930942622257,
+          "cpu_percent": 0.009127071230514738,
+          "wakeups_per_sec": 0.5832526804236184,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15044,
+          "label": "utility network",
+          "milliwatts": 0.010437290051818354,
+          "cpu_percent": 0.012718797062177078,
+          "wakeups_per_sec": 0.5415917746790743,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 15448,
+          "label": "renderer",
+          "milliwatts": 0.008390123136618346,
+          "cpu_percent": 0.009544096897017625,
+          "wakeups_per_sec": 0.6249135861681626,
+          "idle_wakeups_per_sec": 0.008332181148908834,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-after",
+      "scenario": "idle",
+      "run": 2,
+      "secs": 120.01589708299998,
+      "total": {
+        "milliwatts": 9.44861099705621,
+        "cpu_percent": 6.010287740474466,
+        "wakeups_per_sec": 25.896569334065678,
+        "idle_wakeups_per_sec": 0.6082527546289558,
+        "billed_milliwatts": 0.014137735427054035
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 1.044995271861905,
+          "cpu_percent": 0.6648673029108471,
+          "wakeups_per_sec": 1.8914161000105885,
+          "idle_wakeups_per_sec": 0.008332229515465148,
+          "billed_milliwatts": 0.014137735427054035
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 8.111378697829968,
+          "cpu_percent": 5.152615319554984,
+          "wakeups_per_sec": 19.71405503359054,
+          "idle_wakeups_per_sec": 0.4582726233505831,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.05489555267369014,
+          "cpu_percent": 0.07073521263711405,
+          "wakeups_per_sec": 3.4245463308561757,
+          "idle_wakeups_per_sec": 0.10831898370104692,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.23734147469064584,
+          "cpu_percent": 0.1220699053715209,
+          "wakeups_per_sec": 0.8665518696083754,
+          "idle_wakeups_per_sec": 0.03332891806186059,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 17654,
+          "label": "renderer",
+          "milliwatts": 7.181729620401176,
+          "cpu_percent": 4.355471408412637,
+          "wakeups_per_sec": 2.582991149794196,
+          "idle_wakeups_per_sec": 0.024996688546395442,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17567,
+          "label": "browser",
+          "milliwatts": 1.044995271861905,
+          "cpu_percent": 0.6648673029108471,
+          "wakeups_per_sec": 1.8914161000105885,
+          "idle_wakeups_per_sec": 0.008332229515465148,
+          "billed_milliwatts": 0.014137735427054035
+        },
+        {
+          "pid": 17572,
+          "label": "utility network",
+          "milliwatts": 0.23332305703330444,
+          "cpu_percent": 0.1191565413214385,
+          "wakeups_per_sec": 0.4916015414124437,
+          "idle_wakeups_per_sec": 0.024996688546395442,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17578,
+          "label": "renderer",
+          "milliwatts": 0.17642051190399471,
+          "cpu_percent": 0.13978623838805074,
+          "wakeups_per_sec": 0.7082395088145376,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17621,
+          "label": "renderer",
+          "milliwatts": 0.09812805875087842,
+          "cpu_percent": 0.15021145480029577,
+          "wakeups_per_sec": 0.9498741647630269,
+          "idle_wakeups_per_sec": 0.024996688546395442,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17714,
+          "label": "renderer",
+          "milliwatts": 0.09221441716463781,
+          "cpu_percent": 0.03265879850307931,
+          "wakeups_per_sec": 0.34162141013407105,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17688,
+          "label": "renderer",
+          "milliwatts": 0.0889512577872667,
+          "cpu_percent": 0.03120343630319336,
+          "wakeups_per_sec": 0.3332891806186059,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17579,
+          "label": "renderer",
+          "milliwatts": 0.08181558642359944,
+          "cpu_percent": 0.03679241756570157,
+          "wakeups_per_sec": 0.3332891806186059,
+          "idle_wakeups_per_sec": 0.024996688546395442,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17620,
+          "label": "renderer",
+          "milliwatts": 0.08035696298908114,
+          "cpu_percent": 0.10529858466383181,
+          "wakeups_per_sec": 4.632719610598622,
+          "idle_wakeups_per_sec": 0.12498344273197722,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17755,
+          "label": "renderer",
+          "milliwatts": 0.060521932315155555,
+          "cpu_percent": 0.07099496989225867,
+          "wakeups_per_sec": 0.2582991149794196,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17571,
+          "label": "gpu",
+          "milliwatts": 0.05489555267369014,
+          "cpu_percent": 0.07073521263711405,
+          "wakeups_per_sec": 3.4245463308561757,
+          "idle_wakeups_per_sec": 0.10831898370104692,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 17619,
+          "label": "renderer",
+          "milliwatts": 0.03866531945172879,
+          "cpu_percent": 0.05894437880264826,
+          "wakeups_per_sec": 2.408014329969428,
+          "idle_wakeups_per_sec": 0.07499006563918632,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "idle",
+      "run": 3,
+      "secs": 120.01160383300001,
+      "total": {
+        "milliwatts": 59.001869509662676,
+        "cpu_percent": 8.929149482838076,
+        "wakeups_per_sec": 179.86594054719583,
+        "idle_wakeups_per_sec": 5.45780557113005,
+        "billed_milliwatts": 0.07550967331967427
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 24.133340797863745,
+          "cpu_percent": 0.6960539425524301,
+          "wakeups_per_sec": 2.1414595905044624,
+          "idle_wakeups_per_sec": 0.0583276931265807,
+          "billed_milliwatts": 0.03394561750602815
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 32.51126777231793,
+          "cpu_percent": 6.072197342800759,
+          "wakeups_per_sec": 49.595204212772614,
+          "idle_wakeups_per_sec": 1.6998356282603517,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 2.2652251558798646,
+          "cpu_percent": 2.123534796307116,
+          "wakeups_per_sec": 127.12104090558786,
+          "idle_wakeups_per_sec": 3.616316973848003,
+          "billed_milliwatts": 0.04156405581364613
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.09203578360114223,
+          "cpu_percent": 0.03736340117777017,
+          "wakeups_per_sec": 1.008235838330895,
+          "idle_wakeups_per_sec": 0.08332527589511528,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 19901,
+          "label": "renderer",
+          "milliwatts": 30.44814758150254,
+          "cpu_percent": 4.393881089480131,
+          "wakeups_per_sec": 5.307820074518843,
+          "idle_wakeups_per_sec": 0.09999033107413834,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19793,
+          "label": "browser",
+          "milliwatts": 24.133340797863745,
+          "cpu_percent": 0.6960539425524301,
+          "wakeups_per_sec": 2.1414595905044624,
+          "idle_wakeups_per_sec": 0.0583276931265807,
+          "billed_milliwatts": 0.03394561750602815
+        },
+        {
+          "pid": 19809,
+          "label": "gpu",
+          "milliwatts": 2.2652251558798646,
+          "cpu_percent": 2.123534796307116,
+          "wakeups_per_sec": 127.12104090558786,
+          "idle_wakeups_per_sec": 3.616316973848003,
+          "billed_milliwatts": 0.04156405581364613
+        },
+        {
+          "pid": 20226,
+          "label": "renderer",
+          "milliwatts": 1.3925094212768714,
+          "cpu_percent": 1.2888891162161658,
+          "wakeups_per_sec": 18.36489080728341,
+          "idle_wakeups_per_sec": 0.8749153968987105,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19821,
+          "label": "renderer",
+          "milliwatts": 0.4011837644216278,
+          "cpu_percent": 0.10201683678052341,
+          "wakeups_per_sec": 0.758260010645549,
+          "idle_wakeups_per_sec": 0.016665055179023055,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19810,
+          "label": "utility network",
+          "milliwatts": 0.08911958226042017,
+          "cpu_percent": 0.033770415281172805,
+          "wakeups_per_sec": 0.6332720968028761,
+          "idle_wakeups_per_sec": 0.07499274830560375,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19883,
+          "label": "renderer",
+          "milliwatts": 0.08088904480860425,
+          "cpu_percent": 0.0726419339594128,
+          "wakeups_per_sec": 8.390855282638109,
+          "idle_wakeups_per_sec": 0.2749734104538804,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19882,
+          "label": "renderer",
+          "milliwatts": 0.06017613938439998,
+          "cpu_percent": 0.07903423249970658,
+          "wakeups_per_sec": 8.365857699869574,
+          "idle_wakeups_per_sec": 0.24164330009583432,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 19884,
+          "label": "renderer",
+          "milliwatts": 0.027272246145084975,
+          "cpu_percent": 0.02945277695745666,
+          "wakeups_per_sec": 0.8749153968987105,
+          "idle_wakeups_per_sec": 0.024997582768534584,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 20189,
+          "label": "renderer",
+          "milliwatts": 0.011682037029943372,
+          "cpu_percent": 0.01152756613373073,
+          "wakeups_per_sec": 0.6582696795714107,
+          "idle_wakeups_per_sec": 0.024997582768534584,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 20154,
+          "label": "renderer",
+          "milliwatts": 0.009489282399597877,
+          "cpu_percent": 0.012333807337994962,
+          "wakeups_per_sec": 0.6249395692133646,
+          "idle_wakeups_per_sec": 0.016665055179023055,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 20116,
+          "label": "renderer",
+          "milliwatts": 0.009252338645062527,
+          "cpu_percent": 0.009796795996794316,
+          "wakeups_per_sec": 0.5832769312658069,
+          "idle_wakeups_per_sec": 0.008332527589511527,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-after",
+      "scenario": "idle",
+      "run": 3,
+      "secs": 120.006892542,
+      "total": {
+        "milliwatts": 6.643120791757764,
+        "cpu_percent": 6.493947833265112,
+        "wakeups_per_sec": 21.240446661077414,
+        "idle_wakeups_per_sec": 0.6082983939814246,
+        "billed_milliwatts": 0.010659329417702472
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.7502426493419102,
+          "cpu_percent": 0.4610644549489963,
+          "wakeups_per_sec": 1.8082294725201251,
+          "idle_wakeups_per_sec": 0.04999712827244585,
+          "billed_milliwatts": 0.0106438219750833
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 5.6711276709528375,
+          "cpu_percent": 5.9345878442002595,
+          "wakeups_per_sec": 17.640653425461313,
+          "idle_wakeups_per_sec": 0.4666398638761613,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.014967306976733633,
+          "cpu_percent": 0.029493895934029426,
+          "wakeups_per_sec": 0.9249468730402484,
+          "idle_wakeups_per_sec": 0.024998564136222926,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.20678316448628237,
+          "cpu_percent": 0.06880163818182636,
+          "wakeups_per_sec": 0.8666168900557282,
+          "idle_wakeups_per_sec": 0.06666283769659448,
+          "billed_milliwatts": 0.000015507442619170288
+        }
+      ],
+      "top": [
+        {
+          "pid": 21532,
+          "label": "renderer",
+          "milliwatts": 4.9469060353531775,
+          "cpu_percent": 4.924922574702559,
+          "wakeups_per_sec": 2.4665249947739953,
+          "idle_wakeups_per_sec": 0.04999712827244585,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21467,
+          "label": "browser",
+          "milliwatts": 0.7502426493419102,
+          "cpu_percent": 0.4610644549489963,
+          "wakeups_per_sec": 1.8082294725201251,
+          "idle_wakeups_per_sec": 0.04999712827244585,
+          "billed_milliwatts": 0.0106438219750833
+        },
+        {
+          "pid": 21481,
+          "label": "renderer",
+          "milliwatts": 0.194881714746634,
+          "cpu_percent": 0.22930693326942958,
+          "wakeups_per_sec": 0.7832883429349851,
+          "idle_wakeups_per_sec": 0.01666570942414862,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21475,
+          "label": "utility network",
+          "milliwatts": 0.11726321465306623,
+          "cpu_percent": 0.04926550362872573,
+          "wakeups_per_sec": 0.4916384280123842,
+          "idle_wakeups_per_sec": 0.03333141884829724,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21513,
+          "label": "renderer",
+          "milliwatts": 0.09793552479401721,
+          "cpu_percent": 0.13919019938087315,
+          "wakeups_per_sec": 0.9666111466006199,
+          "idle_wakeups_per_sec": 0.024998564136222926,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22382,
+          "label": "utility on_device_model",
+          "milliwatts": 0.08699359494160945,
+          "cpu_percent": 0.016199138722966567,
+          "wakeups_per_sec": 0.0,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.000015507442619170288
+        },
+        {
+          "pid": 21643,
+          "label": "renderer",
+          "milliwatts": 0.062145738815709096,
+          "cpu_percent": 0.08700212111855085,
+          "wakeups_per_sec": 0.349979897907121,
+          "idle_wakeups_per_sec": 0.00833285471207431,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21591,
+          "label": "renderer",
+          "milliwatts": 0.05777028179921956,
+          "cpu_percent": 0.05027707719278176,
+          "wakeups_per_sec": 0.3416470431950467,
+          "idle_wakeups_per_sec": 0.01666570942414862,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21554,
+          "label": "renderer",
+          "milliwatts": 0.04886560159823857,
+          "cpu_percent": 0.08054155469959573,
+          "wakeups_per_sec": 0.4249755903157898,
+          "idle_wakeups_per_sec": 0.00833285471207431,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21673,
+          "label": "renderer",
+          "milliwatts": 0.04601787349895131,
+          "cpu_percent": 0.08574618659006324,
+          "wakeups_per_sec": 0.40830988089164116,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21511,
+          "label": "renderer",
+          "milliwatts": 0.031070490377834253,
+          "cpu_percent": 0.069089539145414,
+          "wakeups_per_sec": 2.391529302365327,
+          "idle_wakeups_per_sec": 0.10832711125696602,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 21512,
+          "label": "renderer",
+          "milliwatts": 0.031016193496530377,
+          "cpu_percent": 0.0657126839380502,
+          "wakeups_per_sec": 2.4915235589102185,
+          "idle_wakeups_per_sec": 0.04166427356037155,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "idle",
+      "run": 3,
+      "secs": 120.012322625,
+      "total": {
+        "milliwatts": 5.989029903586536,
+        "cpu_percent": 7.551585996980033,
+        "wakeups_per_sec": 23.422594767901234,
+        "idle_wakeups_per_sec": 0.14165212061697652,
+        "billed_milliwatts": 0.005723995544578354
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.6715950182203216,
+          "cpu_percent": 0.5283512652124209,
+          "wakeups_per_sec": 2.4914108273221167,
+          "idle_wakeups_per_sec": 0.024997433050054682,
+          "billed_milliwatts": 0.005705922400483164
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 5.164055693985032,
+          "cpu_percent": 6.90894067012479,
+          "wakeups_per_sec": 19.039711506458314,
+          "idle_wakeups_per_sec": 0.09165725451686717,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.020240263223553292,
+          "cpu_percent": 0.030190893074551892,
+          "wakeups_per_sec": 0.9332375005353748,
+          "idle_wakeups_per_sec": 0.00833247768335156,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.13313892815762843,
+          "cpu_percent": 0.08410316856827017,
+          "wakeups_per_sec": 0.9582349335854294,
+          "idle_wakeups_per_sec": 0.01666495536670312,
+          "billed_milliwatts": 0.000018073144095189534
+        }
+      ],
+      "top": [
+        {
+          "pid": 22700,
+          "label": "renderer",
+          "milliwatts": 4.535884566628685,
+          "cpu_percent": 5.839249056863255,
+          "wakeups_per_sec": 2.6663928586724994,
+          "idle_wakeups_per_sec": 0.01666495536670312,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22624,
+          "label": "browser",
+          "milliwatts": 0.6715950182203216,
+          "cpu_percent": 0.5283512652124209,
+          "wakeups_per_sec": 2.4914108273221167,
+          "idle_wakeups_per_sec": 0.024997433050054682,
+          "billed_milliwatts": 0.005705922400483164
+        },
+        {
+          "pid": 22632,
+          "label": "renderer",
+          "milliwatts": 0.1221564142692968,
+          "cpu_percent": 0.16964379452613731,
+          "wakeups_per_sec": 0.6915956477181795,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22627,
+          "label": "utility network",
+          "milliwatts": 0.12009312614534529,
+          "cpu_percent": 0.06637776709723103,
+          "wakeups_per_sec": 0.5832734378346092,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22673,
+          "label": "renderer",
+          "milliwatts": 0.07169684588878691,
+          "cpu_percent": 0.1620798495899454,
+          "wakeups_per_sec": 0.966567411268781,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22637,
+          "label": "renderer",
+          "milliwatts": 0.06375306995688602,
+          "cpu_percent": 0.1218004091602756,
+          "wakeups_per_sec": 2.024792077054429,
+          "idle_wakeups_per_sec": 0.01666495536670312,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22797,
+          "label": "renderer",
+          "milliwatts": 0.06286970233528551,
+          "cpu_percent": 0.07518502269299782,
+          "wakeups_per_sec": 0.416623884167578,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22769,
+          "label": "renderer",
+          "milliwatts": 0.044523752920743044,
+          "cpu_percent": 0.08273730216043304,
+          "wakeups_per_sec": 0.341631585017414,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22743,
+          "label": "renderer",
+          "milliwatts": 0.042316162948271244,
+          "cpu_percent": 0.07984509915654173,
+          "wakeups_per_sec": 0.2499743305005468,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22707,
+          "label": "renderer",
+          "milliwatts": 0.04165583908929869,
+          "cpu_percent": 0.07728834837221783,
+          "wakeups_per_sec": 0.40829140648422646,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22735,
+          "label": "renderer",
+          "milliwatts": 0.03999783434738771,
+          "cpu_percent": 0.06902936980801559,
+          "wakeups_per_sec": 2.4497484389053588,
+          "idle_wakeups_per_sec": 0.01666495536670312,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 22671,
+          "label": "renderer",
+          "milliwatts": 0.027265933434391775,
+          "cpu_percent": 0.06912227693418495,
+          "wakeups_per_sec": 2.5330732157388742,
+          "idle_wakeups_per_sec": 0.00833247768335156,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "visible",
+      "front_states": [
+        "visible"
+      ],
+      "visible_pages": 1,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-after",
+      "scenario": "background",
+      "run": 1,
+      "secs": 120.014101416,
+      "total": {
+        "milliwatts": 2.988433415476834,
+        "cpu_percent": 2.127891822601721,
+        "wakeups_per_sec": 13.981690319736819,
+        "idle_wakeups_per_sec": 0.27496768805203514,
+        "billed_milliwatts": 0.026090250754338074
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 1.735537928814017,
+          "cpu_percent": 0.76696320610645,
+          "wakeups_per_sec": 2.6746856928697964,
+          "idle_wakeups_per_sec": 0.06665883346716003,
+          "billed_milliwatts": 0.026068894930566033
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.839466661094948,
+          "cpu_percent": 1.2321567337110062,
+          "wakeups_per_sec": 9.59053966508765,
+          "idle_wakeups_per_sec": 0.14165002111771507,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.031075898215264106,
+          "cpu_percent": 0.025472389193695547,
+          "wakeups_per_sec": 0.8332354183395004,
+          "idle_wakeups_per_sec": 0.024997062550185016,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.38235292735260484,
+          "cpu_percent": 0.10329949359056907,
+          "wakeups_per_sec": 0.8832295434398705,
+          "idle_wakeups_per_sec": 0.041661770916975024,
+          "billed_milliwatts": 0.0000213558237720414
+        }
+      ],
+      "top": [
+        {
+          "pid": 24063,
+          "label": "browser",
+          "milliwatts": 1.735537928814017,
+          "cpu_percent": 0.76696320610645,
+          "wakeups_per_sec": 2.6746856928697964,
+          "idle_wakeups_per_sec": 0.06665883346716003,
+          "billed_milliwatts": 0.026068894930566033
+        },
+        {
+          "pid": 24189,
+          "label": "renderer",
+          "milliwatts": 0.2548484689643514,
+          "cpu_percent": 0.42462152529357733,
+          "wakeups_per_sec": 0.44994712590333025,
+          "idle_wakeups_per_sec": 0.008332354183395004,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 26134,
+          "label": "utility unzip",
+          "milliwatts": 0.19135393032187747,
+          "cpu_percent": 0.008996442811811587,
+          "wakeups_per_sec": 0.0,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0000213558237720414
+        },
+        {
+          "pid": 24066,
+          "label": "utility network",
+          "milliwatts": 0.1887012420440518,
+          "cpu_percent": 0.09102531095186449,
+          "wakeups_per_sec": 0.5082736051870953,
+          "idle_wakeups_per_sec": 0.01666470836679001,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24092,
+          "label": "renderer",
+          "milliwatts": 0.05965176521369656,
+          "cpu_percent": 0.08386327007617946,
+          "wakeups_per_sec": 0.3332941673358002,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24398,
+          "label": "renderer",
+          "milliwatts": 0.05415684426508142,
+          "cpu_percent": 0.07308311270520974,
+          "wakeups_per_sec": 0.3666235840693802,
+          "idle_wakeups_per_sec": 0.008332354183395004,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24173,
+          "label": "renderer",
+          "milliwatts": 0.05207980500836982,
+          "cpu_percent": 0.033917541788612844,
+          "wakeups_per_sec": 0.3499588757025902,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24539,
+          "label": "renderer",
+          "milliwatts": 0.04646358164755282,
+          "cpu_percent": 0.09152389736207797,
+          "wakeups_per_sec": 0.4166177091697502,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24196,
+          "label": "renderer",
+          "milliwatts": 0.04361057524280418,
+          "cpu_percent": 0.047415538948003585,
+          "wakeups_per_sec": 0.3332941673358002,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24227,
+          "label": "renderer",
+          "milliwatts": 0.043312951883727496,
+          "cpu_percent": 0.07985363708870248,
+          "wakeups_per_sec": 0.27496768805203514,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24074,
+          "label": "renderer",
+          "milliwatts": 0.04241637390888583,
+          "cpu_percent": 0.0685311134521689,
+          "wakeups_per_sec": 0.37495593825277523,
+          "idle_wakeups_per_sec": 0.008332354183395004,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 24209,
+          "label": "renderer",
+          "milliwatts": 0.0396496240346437,
+          "cpu_percent": 0.07275922826545325,
+          "wakeups_per_sec": 0.24997062550185015,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "background",
+      "run": 1,
+      "secs": 120.014609583,
+      "total": {
+        "milliwatts": 1.0724016388270687,
+        "cpu_percent": 1.348787598130298,
+        "wakeups_per_sec": 14.76486909516225,
+        "idle_wakeups_per_sec": 0.3416250750009325,
+        "billed_milliwatts": 0.0038341332076055872
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.543630781508135,
+          "cpu_percent": 0.5381596542655314,
+          "wakeups_per_sec": 2.5996834975680714,
+          "idle_wakeups_per_sec": 0.06665855121969413,
+          "billed_milliwatts": 0.0038341332076055872
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.44970703306478965,
+          "cpu_percent": 0.734878519427296,
+          "wakeups_per_sec": 10.390401671369824,
+          "idle_wakeups_per_sec": 0.1749786969516971,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.01438398213349292,
+          "cpu_percent": 0.028880754701809012,
+          "wakeups_per_sec": 0.8248995713437149,
+          "idle_wakeups_per_sec": 0.04166159451230884,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.06467984212065093,
+          "cpu_percent": 0.046868669735661644,
+          "wakeups_per_sec": 0.9498843548806415,
+          "idle_wakeups_per_sec": 0.05832623231723237,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 27317,
+          "label": "browser",
+          "milliwatts": 0.543630781508135,
+          "cpu_percent": 0.5381596542655314,
+          "wakeups_per_sec": 2.5996834975680714,
+          "idle_wakeups_per_sec": 0.06665855121969413,
+          "billed_milliwatts": 0.0038341332076055872
+        },
+        {
+          "pid": 27322,
+          "label": "utility network",
+          "milliwatts": 0.06264703127497404,
+          "cpu_percent": 0.04327844683282404,
+          "wakeups_per_sec": 0.574930004269862,
+          "idle_wakeups_per_sec": 0.04166159451230884,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27590,
+          "label": "renderer",
+          "milliwatts": 0.053270206204175274,
+          "cpu_percent": 0.05919456410085517,
+          "wakeups_per_sec": 0.2832988426837001,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27483,
+          "label": "renderer",
+          "milliwatts": 0.051659777268301975,
+          "cpu_percent": 0.06342238271196426,
+          "wakeups_per_sec": 0.18331101585415888,
+          "idle_wakeups_per_sec": 0.008332318902461767,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27329,
+          "label": "renderer",
+          "milliwatts": 0.046013956294053034,
+          "cpu_percent": 0.05268952273370326,
+          "wakeups_per_sec": 0.31662811829354714,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27611,
+          "label": "renderer",
+          "milliwatts": 0.044347367528777146,
+          "cpu_percent": 0.08435045979130493,
+          "wakeups_per_sec": 0.41661594512308836,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27548,
+          "label": "renderer",
+          "milliwatts": 0.03884973684620848,
+          "cpu_percent": 0.07856036638172365,
+          "wakeups_per_sec": 0.36662203170831775,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27327,
+          "label": "renderer",
+          "milliwatts": 0.035572860794480625,
+          "cpu_percent": 0.06604730646995167,
+          "wakeups_per_sec": 0.358289712805856,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27554,
+          "label": "renderer",
+          "milliwatts": 0.03217018339196342,
+          "cpu_percent": 0.06617656156692611,
+          "wakeups_per_sec": 2.3163846548843714,
+          "idle_wakeups_per_sec": 0.05832623231723237,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27440,
+          "label": "renderer",
+          "milliwatts": 0.029652481580076665,
+          "cpu_percent": 0.055396762303359985,
+          "wakeups_per_sec": 1.716457693907124,
+          "idle_wakeups_per_sec": 0.0499939134147706,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27442,
+          "label": "renderer",
+          "milliwatts": 0.018055176844960868,
+          "cpu_percent": 0.039243728879047604,
+          "wakeups_per_sec": 0.3332927560984707,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 27321,
+          "label": "gpu",
+          "milliwatts": 0.01438398213349292,
+          "cpu_percent": 0.028880754701809012,
+          "wakeups_per_sec": 0.8248995713437149,
+          "idle_wakeups_per_sec": 0.04166159451230884,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "background",
+      "run": 1,
+      "secs": 120.010127083,
+      "total": {
+        "milliwatts": 2.1414654850107637,
+        "cpu_percent": 1.0458859368859053,
+        "wakeups_per_sec": 11.190722255224095,
+        "idle_wakeups_per_sec": 0.04166315061513066,
+        "billed_milliwatts": 1.7621754358591706
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.22609185290866643,
+          "cpu_percent": 0.19057586102031376,
+          "wakeups_per_sec": 1.899839668049958,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.03532941846705702
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 0.5565216588247482,
+          "cpu_percent": 0.6749258897457975,
+          "wakeups_per_sec": 7.499367110723519,
+          "idle_wakeups_per_sec": 0.033330520492104526,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.012260756952472494,
+          "cpu_percent": 0.02002601829042178,
+          "wakeups_per_sec": 0.8665935327947177,
+          "idle_wakeups_per_sec": 0.008332630123026132,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 1.3465912163248765,
+          "cpu_percent": 0.1603581678293722,
+          "wakeups_per_sec": 0.9249219436559006,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 1.7268460173921139
+        }
+      ],
+      "top": [
+        {
+          "pid": 29986,
+          "label": "utility on_device_model",
+          "milliwatts": 1.3333128952470406,
+          "cpu_percent": 0.13871044639830296,
+          "wakeups_per_sec": 0.033330520492104526,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 1.7268460173921139
+        },
+        {
+          "pid": 28877,
+          "label": "browser",
+          "milliwatts": 0.22609185290866643,
+          "cpu_percent": 0.19057586102031376,
+          "wakeups_per_sec": 1.899839668049958,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.03532941846705702
+        },
+        {
+          "pid": 29122,
+          "label": "renderer",
+          "milliwatts": 0.09352690704374696,
+          "cpu_percent": 0.054476340113184474,
+          "wakeups_per_sec": 0.3416378350440714,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28979,
+          "label": "renderer",
+          "milliwatts": 0.07056417825591646,
+          "cpu_percent": 0.04004241989241857,
+          "wakeups_per_sec": 0.19998312295262716,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28919,
+          "label": "renderer",
+          "milliwatts": 0.05727350822023794,
+          "cpu_percent": 0.07739902311390673,
+          "wakeups_per_sec": 0.3499704651670975,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 29053,
+          "label": "renderer",
+          "milliwatts": 0.04999923877965785,
+          "cpu_percent": 0.0677091475320257,
+          "wakeups_per_sec": 0.3499704651670975,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28888,
+          "label": "renderer",
+          "milliwatts": 0.045805959327066666,
+          "cpu_percent": 0.075005579268944,
+          "wakeups_per_sec": 0.35830309529012366,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 29015,
+          "label": "renderer",
+          "milliwatts": 0.03613225904678046,
+          "cpu_percent": 0.07464300653397885,
+          "wakeups_per_sec": 0.2666441639368362,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 29070,
+          "label": "renderer",
+          "milliwatts": 0.03593368413831863,
+          "cpu_percent": 0.07139244668972333,
+          "wakeups_per_sec": 0.2666441639368362,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28943,
+          "label": "renderer",
+          "milliwatts": 0.02813220085722455,
+          "cpu_percent": 0.012702018046741443,
+          "wakeups_per_sec": 0.41663150615130656,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28885,
+          "label": "renderer",
+          "milliwatts": 0.02105114844393719,
+          "cpu_percent": 0.03531094335954825,
+          "wakeups_per_sec": 0.35830309529012366,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 28945,
+          "label": "renderer",
+          "milliwatts": 0.018165883604908038,
+          "cpu_percent": 0.03683223914047624,
+          "wakeups_per_sec": 0.3666357254131498,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "background",
+      "run": 2,
+      "secs": 120.02039883400002,
+      "total": {
+        "milliwatts": 1.541833053362406,
+        "cpu_percent": 1.6119427212334334,
+        "wakeups_per_sec": 16.688829727772738,
+        "idle_wakeups_per_sec": 0.05832341891882634,
+        "billed_milliwatts": 0.003155671899772983
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.5878708843284762,
+          "cpu_percent": 0.5836971313259316,
+          "wakeups_per_sec": 2.5995581003819743,
+          "idle_wakeups_per_sec": 0.02499575096521129,
+          "billed_milliwatts": 0.003155671899772983
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.8770925444565248,
+          "cpu_percent": 0.9685220973209283,
+          "wakeups_per_sec": 12.372896727779588,
+          "idle_wakeups_per_sec": 0.02499575096521129,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.021760134321934573,
+          "cpu_percent": 0.024591965438160775,
+          "wakeups_per_sec": 0.8248597818519726,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.05510949025547044,
+          "cpu_percent": 0.035131527148412764,
+          "wakeups_per_sec": 0.8915151177592027,
+          "idle_wakeups_per_sec": 0.008331916988403763,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 30653,
+          "label": "browser",
+          "milliwatts": 0.5878708843284762,
+          "cpu_percent": 0.5836971313259316,
+          "wakeups_per_sec": 2.5995581003819743,
+          "idle_wakeups_per_sec": 0.02499575096521129,
+          "billed_milliwatts": 0.003155671899772983
+        },
+        {
+          "pid": 30875,
+          "label": "renderer",
+          "milliwatts": 0.17874740634441705,
+          "cpu_percent": 0.20014271434994718,
+          "wakeups_per_sec": 0.27495326061732417,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30972,
+          "label": "renderer",
+          "milliwatts": 0.09440644348858952,
+          "cpu_percent": 0.04239164799841244,
+          "wakeups_per_sec": 0.5832341891882634,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30955,
+          "label": "renderer",
+          "milliwatts": 0.08937629856435042,
+          "cpu_percent": 0.1095907106440469,
+          "wakeups_per_sec": 2.7162049382196267,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30877,
+          "label": "renderer",
+          "milliwatts": 0.0820042684045127,
+          "cpu_percent": 0.030665794612885107,
+          "wakeups_per_sec": 0.316612845559343,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 31001,
+          "label": "renderer",
+          "milliwatts": 0.06774079305672838,
+          "cpu_percent": 0.0738650128322069,
+          "wakeups_per_sec": 0.3666043474897656,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30661,
+          "label": "utility network",
+          "milliwatts": 0.052403366936806785,
+          "cpu_percent": 0.03195359569921356,
+          "wakeups_per_sec": 0.5165788532810334,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 31123,
+          "label": "renderer",
+          "milliwatts": 0.046065719275328425,
+          "cpu_percent": 0.08104205697110688,
+          "wakeups_per_sec": 0.4165958494201882,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 31144,
+          "label": "renderer",
+          "milliwatts": 0.04386965091894388,
+          "cpu_percent": 0.08461957382800275,
+          "wakeups_per_sec": 0.4165958494201882,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30847,
+          "label": "renderer",
+          "milliwatts": 0.042220581244765035,
+          "cpu_percent": 0.018429506329663992,
+          "wakeups_per_sec": 0.3416085965245543,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30694,
+          "label": "renderer",
+          "milliwatts": 0.03952274818350483,
+          "cpu_percent": 0.07931276760016369,
+          "wakeups_per_sec": 0.33327667953615053,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 30672,
+          "label": "renderer",
+          "milliwatts": 0.03915467741862511,
+          "cpu_percent": 0.06399623959443239,
+          "wakeups_per_sec": 0.3582724305013618,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "background",
+      "run": 2,
+      "secs": 120.015843125,
+      "total": {
+        "milliwatts": 23.12878084028375,
+        "cpu_percent": 1.4550436196837742,
+        "wakeups_per_sec": 11.681791032703709,
+        "idle_wakeups_per_sec": 0.1999735982773816,
+        "billed_milliwatts": 1.3069803445585717
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 21.31864013432935,
+          "cpu_percent": 0.5506669159601423,
+          "wakeups_per_sec": 1.824759084281107,
+          "idle_wakeups_per_sec": 0.0749900993540181,
+          "billed_milliwatts": 0.03456541146554563
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 0.42160277078835046,
+          "cpu_percent": 0.6897099769885069,
+          "wakeups_per_sec": 7.907289365218131,
+          "idle_wakeups_per_sec": 0.0749900993540181,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.011855243132509552,
+          "cpu_percent": 0.021787019379404953,
+          "wakeups_per_sec": 0.8665522592019869,
+          "idle_wakeups_per_sec": 0.03332893304623027,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 1.3766826920335398,
+          "cpu_percent": 0.19287970735572,
+          "wakeups_per_sec": 1.0831903240024836,
+          "idle_wakeups_per_sec": 0.016664466523115134,
+          "billed_milliwatts": 1.2724149330930261
+        }
+      ],
+      "top": [
+        {
+          "pid": 34115,
+          "label": "browser",
+          "milliwatts": 21.31864013432935,
+          "cpu_percent": 0.5506669159601423,
+          "wakeups_per_sec": 1.824759084281107,
+          "idle_wakeups_per_sec": 0.0749900993540181,
+          "billed_milliwatts": 0.03456541146554563
+        },
+        {
+          "pid": 36378,
+          "label": "utility on_device_model",
+          "milliwatts": 1.3406088297227883,
+          "cpu_percent": 0.14027713893127725,
+          "wakeups_per_sec": 0.008332233261557567,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 1.2724149330930261
+        },
+        {
+          "pid": 34198,
+          "label": "renderer",
+          "milliwatts": 0.13102044355612655,
+          "cpu_percent": 0.24949709488615485,
+          "wakeups_per_sec": 0.32495709720074506,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34209,
+          "label": "renderer",
+          "milliwatts": 0.05674205023837764,
+          "cpu_percent": 0.05534578291535874,
+          "wakeups_per_sec": 0.3499537969854178,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34126,
+          "label": "renderer",
+          "milliwatts": 0.04197864939175296,
+          "cpu_percent": 0.0786536431708295,
+          "wakeups_per_sec": 0.3916149632932056,
+          "idle_wakeups_per_sec": 0.008332233261557567,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34436,
+          "label": "renderer",
+          "milliwatts": 0.03413620146577627,
+          "cpu_percent": 0.0718258987775619,
+          "wakeups_per_sec": 0.36661826350853294,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34120,
+          "label": "utility network",
+          "milliwatts": 0.033442551378984865,
+          "cpu_percent": 0.04947152347058096,
+          "wakeups_per_sec": 0.7082398272323931,
+          "idle_wakeups_per_sec": 0.008332233261557567,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34229,
+          "label": "renderer",
+          "milliwatts": 0.019976254280886632,
+          "cpu_percent": 0.008558175098017918,
+          "wakeups_per_sec": 0.2999603974160724,
+          "idle_wakeups_per_sec": 0.008332233261557567,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34173,
+          "label": "renderer",
+          "milliwatts": 0.017380363672714897,
+          "cpu_percent": 0.03681340300545424,
+          "wakeups_per_sec": 0.37495049677009046,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34476,
+          "label": "renderer",
+          "milliwatts": 0.013555943595759328,
+          "cpu_percent": 0.012528484247150098,
+          "wakeups_per_sec": 0.42494389633943586,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34171,
+          "label": "renderer",
+          "milliwatts": 0.01301522331825055,
+          "cpu_percent": 0.022612083782750998,
+          "wakeups_per_sec": 0.43327612960099343,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 34461,
+          "label": "renderer",
+          "milliwatts": 0.012946924002205562,
+          "cpu_percent": 0.021382246153345098,
+          "wakeups_per_sec": 0.3916149632932056,
+          "idle_wakeups_per_sec": 0.016664466523115134,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-after",
+      "scenario": "background",
+      "run": 2,
+      "secs": 120.020686292,
+      "total": {
+        "milliwatts": 2.200853920776212,
+        "cpu_percent": 1.7676283743608374,
+        "wakeups_per_sec": 15.605643142575875,
+        "idle_wakeups_per_sec": 0.033327588131502134,
+        "billed_milliwatts": 0.008167433717343605
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 1.429632959959479,
+          "cpu_percent": 0.759882097142108,
+          "wakeups_per_sec": 1.8830087294298707,
+          "idle_wakeups_per_sec": 0.008331897032875533,
+          "billed_milliwatts": 0.008167433717343605
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.5939488366744291,
+          "cpu_percent": 0.9074105886633252,
+          "wakeups_per_sec": 11.931276551077765,
+          "idle_wakeups_per_sec": 0.016663794065751067,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.037460167400323235,
+          "cpu_percent": 0.028229855241427983,
+          "wakeups_per_sec": 0.8331897032875534,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.1398119567419812,
+          "cpu_percent": 0.07210583331397638,
+          "wakeups_per_sec": 0.9581681587806864,
+          "idle_wakeups_per_sec": 0.008331897032875533,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 36910,
+          "label": "browser",
+          "milliwatts": 1.429632959959479,
+          "cpu_percent": 0.759882097142108,
+          "wakeups_per_sec": 1.8830087294298707,
+          "idle_wakeups_per_sec": 0.008331897032875533,
+          "billed_milliwatts": 0.008167433717343605
+        },
+        {
+          "pid": 36917,
+          "label": "utility network",
+          "milliwatts": 0.13718128523230624,
+          "cpu_percent": 0.06865132465543326,
+          "wakeups_per_sec": 0.5832327923012873,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36987,
+          "label": "renderer",
+          "milliwatts": 0.08049393232509747,
+          "cpu_percent": 0.04769531967241853,
+          "wakeups_per_sec": 0.16663794065751067,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36940,
+          "label": "renderer",
+          "milliwatts": 0.0679261738277813,
+          "cpu_percent": 0.1367139324639382,
+          "wakeups_per_sec": 2.807849300079055,
+          "idle_wakeups_per_sec": 0.008331897032875533,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36924,
+          "label": "renderer",
+          "milliwatts": 0.06378703735599532,
+          "cpu_percent": 0.054349380940298744,
+          "wakeups_per_sec": 0.374935366479399,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 37025,
+          "label": "renderer",
+          "milliwatts": 0.045221846064062834,
+          "cpu_percent": 0.08720295411856534,
+          "wakeups_per_sec": 0.6582198655971672,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 37041,
+          "label": "renderer",
+          "milliwatts": 0.04128235017708159,
+          "cpu_percent": 0.07997638654262396,
+          "wakeups_per_sec": 0.3666034694465235,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 37092,
+          "label": "renderer",
+          "milliwatts": 0.04111312101644685,
+          "cpu_percent": 0.08186126994888622,
+          "wakeups_per_sec": 0.4165948516437767,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 37004,
+          "label": "renderer",
+          "milliwatts": 0.0407932678212518,
+          "cpu_percent": 0.08005571370108426,
+          "wakeups_per_sec": 0.44992243977527885,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36994,
+          "label": "renderer",
+          "milliwatts": 0.039495741496322095,
+          "cpu_percent": 0.07794621568185092,
+          "wakeups_per_sec": 0.27495260208489264,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36916,
+          "label": "gpu",
+          "milliwatts": 0.037460167400323235,
+          "cpu_percent": 0.028229855241427983,
+          "wakeups_per_sec": 0.8331897032875534,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 36974,
+          "label": "renderer",
+          "milliwatts": 0.021599668191305765,
+          "cpu_percent": 0.01102011445578745,
+          "wakeups_per_sec": 0.31661208724927026,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "chrome",
+      "scenario": "background",
+      "run": 3,
+      "secs": 120.01192483300001,
+      "total": {
+        "milliwatts": 27.902596976589894,
+        "cpu_percent": 1.5903308864147063,
+        "wakeups_per_sec": 12.282112815464902,
+        "idle_wakeups_per_sec": 0.04999503181328997,
+        "billed_milliwatts": 1.0888391231274401
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 26.18035477201219,
+          "cpu_percent": 0.5914586546193105,
+          "wakeups_per_sec": 1.8831461983005888,
+          "idle_wakeups_per_sec": 0.01666501060442999,
+          "billed_milliwatts": 0.03207171291816189
+        },
+        {
+          "role": "renderer",
+          "count": 25,
+          "milliwatts": 0.4496449921546605,
+          "cpu_percent": 0.777207453590913,
+          "wakeups_per_sec": 8.14085768026405,
+          "idle_wakeups_per_sec": 0.03333002120885998,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.08558121215280949,
+          "cpu_percent": 0.03184884923159726,
+          "wakeups_per_sec": 0.8665805514303595,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 1.187016000270237,
+          "cpu_percent": 0.18981592897288546,
+          "wakeups_per_sec": 1.391528385469904,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 1.0567674102092783
+        }
+      ],
+      "top": [
+        {
+          "pid": 38019,
+          "label": "browser",
+          "milliwatts": 26.18035477201219,
+          "cpu_percent": 0.5914586546193105,
+          "wakeups_per_sec": 1.8831461983005888,
+          "idle_wakeups_per_sec": 0.01666501060442999,
+          "billed_milliwatts": 0.03207171291816189
+        },
+        {
+          "pid": 38801,
+          "label": "utility on_device_model",
+          "milliwatts": 1.143268655935032,
+          "cpu_percent": 0.13137739538750023,
+          "wakeups_per_sec": 0.008332505302214995,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 1.0567674102092783
+        },
+        {
+          "pid": 38025,
+          "label": "gpu",
+          "milliwatts": 0.08558121215280949,
+          "cpu_percent": 0.03184884923159726,
+          "wakeups_per_sec": 0.8665805514303595,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38233,
+          "label": "renderer",
+          "milliwatts": 0.043064378870614324,
+          "cpu_percent": 0.07912859503932193,
+          "wakeups_per_sec": 0.43329027571517975,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38100,
+          "label": "renderer",
+          "milliwatts": 0.04258340999955987,
+          "cpu_percent": 0.05726899647317483,
+          "wakeups_per_sec": 0.1916476219509449,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38247,
+          "label": "renderer",
+          "milliwatts": 0.04164327009132156,
+          "cpu_percent": 0.08199858817108187,
+          "wakeups_per_sec": 0.43329027571517975,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38123,
+          "label": "renderer",
+          "milliwatts": 0.036319915758916674,
+          "cpu_percent": 0.07524120384341207,
+          "wakeups_per_sec": 0.3582977279952448,
+          "idle_wakeups_per_sec": 0.008332505302214995,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38026,
+          "label": "utility network",
+          "milliwatts": 0.03627454526754611,
+          "cpu_percent": 0.05341958733618406,
+          "wakeups_per_sec": 0.9999006362657994,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38053,
+          "label": "renderer",
+          "milliwatts": 0.03593750376057681,
+          "cpu_percent": 0.07479353916280003,
+          "wakeups_per_sec": 0.3416327173908148,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38160,
+          "label": "renderer",
+          "milliwatts": 0.034024735505926856,
+          "cpu_percent": 0.06825432815446025,
+          "wakeups_per_sec": 0.25830766436866487,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38033,
+          "label": "renderer",
+          "milliwatts": 0.03381091508736671,
+          "cpu_percent": 0.06566607869148199,
+          "wakeups_per_sec": 0.37496273859967477,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 38030,
+          "label": "renderer",
+          "milliwatts": 0.019974281750215282,
+          "cpu_percent": 0.03456597505433329,
+          "wakeups_per_sec": 0.36663023329745975,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-after",
+      "scenario": "background",
+      "run": 3,
+      "secs": 120.020845584,
+      "total": {
+        "milliwatts": 0.7683603423328469,
+        "cpu_percent": 1.2528619446757656,
+        "wakeups_per_sec": 11.023085144605657,
+        "idle_wakeups_per_sec": 0.04165942987379311,
+        "billed_milliwatts": 0.0004762672660891524
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.23216173710839602,
+          "cpu_percent": 0.3345179314863308,
+          "wakeups_per_sec": 1.6413815370274487,
+          "idle_wakeups_per_sec": 0.02499565792427587,
+          "billed_milliwatts": 0.0004762672660891524
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.5083319626947647,
+          "cpu_percent": 0.8714052562377754,
+          "wakeups_per_sec": 7.740322070550761,
+          "idle_wakeups_per_sec": 0.008331885974758623,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.014291958964740633,
+          "cpu_percent": 0.03160030977573453,
+          "wakeups_per_sec": 0.8248567115011036,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.013574683564945613,
+          "cpu_percent": 0.015338447175924705,
+          "wakeups_per_sec": 0.8165248255263451,
+          "idle_wakeups_per_sec": 0.008331885974758623,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 39008,
+          "label": "browser",
+          "milliwatts": 0.23216173710839602,
+          "cpu_percent": 0.3345179314863308,
+          "wakeups_per_sec": 1.6413815370274487,
+          "idle_wakeups_per_sec": 0.02499565792427587,
+          "billed_milliwatts": 0.0004762672660891524
+        },
+        {
+          "pid": 39073,
+          "label": "renderer",
+          "milliwatts": 0.1560681389041729,
+          "cpu_percent": 0.2600397926554905,
+          "wakeups_per_sec": 0.2999478950913104,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39097,
+          "label": "renderer",
+          "milliwatts": 0.048799639525125914,
+          "cpu_percent": 0.0799946455408069,
+          "wakeups_per_sec": 0.3999305267884139,
+          "idle_wakeups_per_sec": 0.008331885974758623,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39137,
+          "label": "renderer",
+          "milliwatts": 0.04354162791114901,
+          "cpu_percent": 0.08914263974679315,
+          "wakeups_per_sec": 0.3666029828893794,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39173,
+          "label": "renderer",
+          "milliwatts": 0.042243720041545016,
+          "cpu_percent": 0.08583981015855663,
+          "wakeups_per_sec": 0.41659429873793113,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39025,
+          "label": "renderer",
+          "milliwatts": 0.03910936452047252,
+          "cpu_percent": 0.078154305232211,
+          "wakeups_per_sec": 0.3332754389903449,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39024,
+          "label": "renderer",
+          "milliwatts": 0.03115510461374788,
+          "cpu_percent": 0.06097461623762792,
+          "wakeups_per_sec": 0.374934868864138,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39050,
+          "label": "renderer",
+          "milliwatts": 0.025970413596348857,
+          "cpu_percent": 0.03497767391633544,
+          "wakeups_per_sec": 0.3499392109398622,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39027,
+          "label": "renderer",
+          "milliwatts": 0.015644623988970745,
+          "cpu_percent": 0.010189201667839501,
+          "wakeups_per_sec": 0.3332754389903449,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39048,
+          "label": "renderer",
+          "milliwatts": 0.01508472958335294,
+          "cpu_percent": 0.023517129764133855,
+          "wakeups_per_sec": 0.441589956662207,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39014,
+          "label": "gpu",
+          "milliwatts": 0.014291958964740633,
+          "cpu_percent": 0.03160030977573453,
+          "wakeups_per_sec": 0.8248567115011036,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 39015,
+          "label": "utility network",
+          "milliwatts": 0.011093806192759409,
+          "cpu_percent": 0.01171303529115786,
+          "wakeups_per_sec": 0.441589956662207,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    },
+    {
+      "browser": "tandem-before",
+      "scenario": "background",
+      "run": 3,
+      "secs": 120.013950166,
+      "total": {
+        "milliwatts": 1.0164146320596494,
+        "cpu_percent": 1.4630617895430635,
+        "wakeups_per_sec": 14.831609138253953,
+        "idle_wakeups_per_sec": 0.03332945873764933,
+        "billed_milliwatts": 0.0006962523930294944
+      },
+      "roles": [
+        {
+          "role": "browser",
+          "count": 1,
+          "milliwatts": 0.36795344157008186,
+          "cpu_percent": 0.37048029865278387,
+          "wakeups_per_sec": 2.449715217217226,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0006962523930294944
+        },
+        {
+          "role": "renderer",
+          "count": 24,
+          "milliwatts": 0.5795256793380997,
+          "cpu_percent": 1.017433699424992,
+          "wakeups_per_sec": 9.090609870693855,
+          "idle_wakeups_per_sec": 0.016664729368824665,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "gpu",
+          "count": 1,
+          "milliwatts": 0.018578198592047165,
+          "cpu_percent": 0.03285090353702007,
+          "wakeups_per_sec": 0.8415688331256456,
+          "idle_wakeups_per_sec": 0.016664729368824665,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "role": "utility",
+          "count": 2,
+          "milliwatts": 0.050357312559420685,
+          "cpu_percent": 0.04229688792826765,
+          "wakeups_per_sec": 2.449715217217226,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "top": [
+        {
+          "pid": 40110,
+          "label": "browser",
+          "milliwatts": 0.36795344157008186,
+          "cpu_percent": 0.37048029865278387,
+          "wakeups_per_sec": 2.449715217217226,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0006962523930294944
+        },
+        {
+          "pid": 40175,
+          "label": "renderer",
+          "milliwatts": 0.15291482344024288,
+          "cpu_percent": 0.24663539079464117,
+          "wakeups_per_sec": 0.2833003992700193,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40232,
+          "label": "renderer",
+          "milliwatts": 0.05280162840432241,
+          "cpu_percent": 0.09602026084518205,
+          "wakeups_per_sec": 0.8165717390724085,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40194,
+          "label": "renderer",
+          "milliwatts": 0.050213462615508984,
+          "cpu_percent": 0.07733798851851717,
+          "wakeups_per_sec": 0.34162695206090565,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40114,
+          "label": "utility network",
+          "milliwatts": 0.04779885998307188,
+          "cpu_percent": 0.03868525945174079,
+          "wakeups_per_sec": 2.0747588064186706,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40267,
+          "label": "renderer",
+          "milliwatts": 0.04209373987784286,
+          "cpu_percent": 0.08018776139514475,
+          "wakeups_per_sec": 0.4166182342206166,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40125,
+          "label": "renderer",
+          "milliwatts": 0.04114879139607771,
+          "cpu_percent": 0.08343602961280434,
+          "wakeups_per_sec": 0.3332945873764933,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40284,
+          "label": "renderer",
+          "milliwatts": 0.04086673251914567,
+          "cpu_percent": 0.08134415446285094,
+          "wakeups_per_sec": 0.4166182342206166,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40182,
+          "label": "renderer",
+          "milliwatts": 0.038741379594363246,
+          "cpu_percent": 0.07681006405713277,
+          "wakeups_per_sec": 0.3332945873764933,
+          "idle_wakeups_per_sec": 0.016664729368824665,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40113,
+          "label": "gpu",
+          "milliwatts": 0.018578198592047165,
+          "cpu_percent": 0.03285090353702007,
+          "wakeups_per_sec": 0.8415688331256456,
+          "idle_wakeups_per_sec": 0.016664729368824665,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40152,
+          "label": "renderer",
+          "milliwatts": 0.018444172506098394,
+          "cpu_percent": 0.03880139178452979,
+          "wakeups_per_sec": 0.34995931674531794,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        },
+        {
+          "pid": 40291,
+          "label": "renderer",
+          "milliwatts": 0.017087021943395366,
+          "cpu_percent": 0.0295570847813402,
+          "wakeups_per_sec": 1.074875044289191,
+          "idle_wakeups_per_sec": 0.0,
+          "billed_milliwatts": 0.0
+        }
+      ],
+      "front": "hidden",
+      "front_states": [
+        "visible",
+        "hidden"
+      ],
+      "visible_pages": 0,
+      "fps": null,
+      "hosts": [
+        "ads.localhost:60640",
+        "app1.localhost:60640",
+        "chat1.localhost:60640",
+        "docs1.localhost:60640",
+        "docs2.localhost:60640",
+        "forum1.localhost:60640",
+        "forum2.localhost:60640",
+        "forum3.localhost:60640",
+        "front.localhost:60640",
+        "mail1.localhost:60640",
+        "maps1.localhost:60640",
+        "news1.localhost:60640",
+        "news2.localhost:60640",
+        "photos1.localhost:60640",
+        "photos2.localhost:60640",
+        "tracker.localhost:60640",
+        "wiki1.localhost:60640",
+        "wiki2.localhost:60640",
+        "wiki3.localhost:60640",
+        "wiki4.localhost:60640",
+        "wiki5.localhost:60640",
+        "wiki6.localhost:60640"
+      ]
+    }
+  ],
+  "failures": []
+}

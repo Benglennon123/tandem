@@ -128,15 +128,6 @@ impl Window {
             .collect()
     }
 
-    /// One role's rate, zero if none of its processes ran.
-    #[must_use]
-    pub fn role(&self, role: Role) -> Rate {
-        Rate::of(
-            self.roles.get(&role).copied().unwrap_or_default(),
-            self.secs,
-        )
-    }
-
     /// The `n` processes that used the most energy, most first.
     #[must_use]
     pub fn top(&self, n: usize) -> Vec<ProcessRate> {
@@ -197,13 +188,13 @@ mod tests {
         assert!((w.secs() - 2.0).abs() < 1e-9);
         // 3 mJ browser + 6 mJ renderers over 2 s.
         assert!((w.total().milliwatts - 4.5).abs() < 1e-9);
-        assert!((w.role(Role::Renderer).milliwatts - 3.0).abs() < 1e-9);
         let roles = w.by_role();
+        assert!((roles[1].rate.milliwatts - 3.0).abs() < 1e-9);
         assert_eq!(roles[0].role, Role::Browser);
         assert_eq!(roles[1].count, 1);
         let top = w.top(2);
         assert_eq!(top[0].pid, 2);
         assert_eq!(top[1].pid, 1);
-        assert_eq!(w.role(Role::Gpu), Rate::default());
+        assert!(roles.iter().all(|r| r.role != Role::Gpu));
     }
 }

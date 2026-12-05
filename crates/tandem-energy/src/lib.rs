@@ -51,11 +51,6 @@ pub fn snapshot_named(names: &[&str]) -> Result<Vec<Snapshot>, EnergyError> {
         .collect())
 }
 
-/// Reads the counters of this process and every process it started.
-pub fn snapshot_self() -> Result<Snapshot, EnergyError> {
-    snapshot(i32::try_from(std::process::id()).unwrap_or(i32::MAX))
-}
-
 #[cfg(target_os = "macos")]
 fn read(pid: i32) -> Option<Counters> {
     darwin::counters(pid)
@@ -72,14 +67,15 @@ mod tests {
 
     #[test]
     fn this_process_uses_cpu_time_and_energy() -> Result<(), EnergyError> {
-        let before = snapshot_self()?;
+        let me = i32::try_from(std::process::id()).unwrap_or(i32::MAX);
+        let before = snapshot(me)?;
         // Spin a little, so the counters move.
         let mut x = 0u64;
         for i in 0..20_000_000u64 {
             x = x.wrapping_add(i * i);
         }
         std::hint::black_box(x);
-        let after = snapshot_self()?;
+        let after = snapshot(me)?;
         let mut window = Window::default();
         window.add(&before, &after, 1.0);
         let total = window.total();

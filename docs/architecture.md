@@ -47,6 +47,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. Behind `TANDEM_EXTENSIONS=1`. See [extensions](#extensions). |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
+| `tandem-energy` | How much CPU energy, CPU time and wakeups a browser's process tree uses, by role, from `proc_pid_rusage`. Backs `just energy` and `just energy-now`. See [performance](performance.md#energy). |
 | `tandem-memory` | How much memory a browser's process tree holds: each process's physical footprint, grouped by role. Backs `just mem` and the `what=memory` log. See [performance](performance.md#memory). |
 | `tandem-ui-mac` | Browser chrome for macOS: sidebar, spaces, command bar, compact mode. Native AppKit. Hosts one `NSView` per tab. |
 | `tandem-passkeys` | WebAuthn passkeys through the macOS system manager: request checks, response JSON, and the AuthenticationServices bridge. |

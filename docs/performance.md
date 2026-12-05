@@ -439,7 +439,7 @@ just energy-now 30 --app "Google Chrome"
 
 #### The energy benchmark
 
-`just energy` compares tandem with other browsers in five scenarios. It launches every browser in the background, so agents may run it. Each window shows for a few minutes, so keep it to a quiet Mac on power.
+`just energy` compares tandem with other browsers in five scenarios. It launches every browser in the background with its window off screen, so agents may run it. Keep it to a quiet Mac on power.
 
 ```sh
 just bundle-shell --release
@@ -463,9 +463,11 @@ Each run starts the browser on a fresh profile in a temp dir, in a 1280 by 820 p
 
 The memory benchmark's rules hold here, and a few more:
 
-- Fixture pages report when they show or hide, at `/__visible`. Each run keeps the front page's states, and the table prints the last one. In the shown scenarios every browser's front page must read `visible`, and in `background` every one `hidden`. A browser whose page is hidden paints nothing, which would favour it.
-- The window opens behind the human's. Chromium hides the page of a covered window, so every Chromium browser gets `--disable-backgrounding-occluded-windows` in the shown scenarios, and tandem gets the same switch through `TANDEM_CHROMIUM_SWITCHES`, since it runs Chromium too. In `background` nobody gets it, so each browser does what it does when minimized.
-- tandem minimizes itself with `TANDEM_BENCH_MINIMIZE_SECS`. Chromium browsers are minimized over DevTools at the same point, with `Browser.setWindowBounds`, from the browser's own session, which attaches to no page. Both end in the same AppKit call. Firefox and Zen cannot be minimized from outside, so they skip `background`.
+- Fixture pages report when they show or hide, at `/__visible`. Each run keeps the front page's states and how many pages were visible at the end, read before the browser quits, since tandem hides its windows as it quits. The table prints both. In the shown scenarios every browser's front page must read `visible`, and in `background` every one `hidden`. A browser whose page is hidden paints nothing, which would favour it.
+- No window ever comes in front of the human's. Chrome starts through Launch Services without activating, at `--window-position=-32000,-32000`. It clamps that back on screen, so the benchmark moves it off screen again over DevTools with `Browser.setWindowBounds`. Tabs open with `PUT /json/new` alone: `/json/activate` would bring Chrome in front. tandem gets `TANDEM_BENCH_OFF_SCREEN=1`, which puts its window at the same place without raising it.
+- Chromium counts an off screen window as covered and stops painting it. In the shown scenarios every Chromium browser, tandem included, gets the same three switches: `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`. The front tab then paints as on screen. The cost: hidden tabs' timers are not throttled either, in every browser alike, so `idle` reads higher than a person's 20 tabs would.
+- `background` minimizes the window. A window far off screen hides no page when minimized, so it first comes on screen behind every other app's windows, then goes to the Dock. Each browser runs as a person's would. Chrome keeps `--disable-backgrounding-occluded-windows`: without it, every tab opened into a window Chrome counts as covered stays visible, all 20 paint, and Chrome drew 1.2 W. It still hides a minimized page. tandem runs without it, as it ships: it hides a minimized page only through Chromium's occlusion tracking, which the switch turns off. Each run counts the pages still visible at the end, which must be 1 in a shown window and 0 in a minimized one.
+- tandem minimizes itself with `TANDEM_BENCH_MINIMIZE_SECS`. Chromium browsers are minimized over DevTools at the same point, from the browser's own session, which attaches to no page. Both end in the same AppKit call. Firefox and Zen cannot be moved or minimized from outside, so they skip `background`.
 - tandem's ad blocking is off on fixture pages, in this benchmark and the memory one. Its lists block the fixture ads on `ads.localhost` and `tracker.localhost`, which no other browser does by default, so tandem loaded two frames fewer. On a live page with `--news`, blocking is on, as it ships, and the result must say so. Every host that reported is kept per run, so a blocked frame shows.
 - tandem counts as in front for the whole run in the shown scenarios (`TANDEM_BENCH_FRONT_SECS`), so it never frees caches as if the person had left. In `background` it counts as away from the minimize on, as it would.
 - tandem samples its memory once a minute, as it ships. The memory benchmark's faster sampling would add wakeups only tandem has. Telemetry is off, as in the memory benchmark. A fresh Chrome profile sends no usage statistics either.
@@ -779,6 +781,57 @@ Checked on December 4 2026 with the ten live pages in a background launch on a f
 - JavaScript heap by page: YouTube 93 MB, The Verge 33 MB with 5400 nodes, GitHub 19 MB, Reddit 18 MB, Stack Overflow 14 MB, BBC 8 MB, Wikipedia 6 MB, the rest under 5 MB. Renderers hold 2 to 4 times their heap, in DOM, layout, images and code.
 - On launch only the active tab loads, and other tabs load when first shown, so restored tabs never stack their peaks. Only URLs given at launch open at once, which people rarely do. Not worth pacing.
 - Three sites ran service workers: Reddit, YouTube and The Verge, whose worker is named `ad-block-service-worker.js`. They run in the site's own renderer.
+
+### Energy findings
+
+First baseline on December 5 2026, kept in `apps/tandem-memstat/bench/results/energy/`. M4 Pro, on power, other agents working on the same Mac. CPU energy of the whole tree, median of 3 runs, in milliwatts:
+
+| Scenario | tandem | Chrome 158 | Chrome / tandem | Every tandem run below every Chrome run |
+| --- | --- | --- | --- | --- |
+| idle, 20 tabs | 6.8 | 44.5 | 6.5x | yes |
+| background, minimized | 2.2 | 23.1 | 10x | no, ranges overlap |
+| video | 67.2 | 104.7 | 1.6x | yes |
+| scroll | 17.5 | 39.8 | 2.3x | yes |
+| news | 2.7 | 4.6 | 1.7x | yes |
+
+What it says:
+
+- At idle, Chrome wakes the Mac about 180 times a second, tandem about 25. 127 of Chrome's are its GPU process, against 1 to 3 in tandem. One Chrome renderer also spent 30 to 40 mW where tandem's busiest spent 6. Both pages reported `visible` and the other 19 `hidden`, so neither painted more tabs. Which page that renderer ran is not traced yet.
+- While a page is busy, the page's own work costs about the same in both: video, scrolling and the news page put renderers and the GPU process within a few milliwatts, with the same wakeups. Both are Chromium. Most of the gap there is Chrome's browser process, about 20 mW in many runs against under 1 mW in tandem. On a fresh profile Chrome runs its own background work, such as component updates. A long used profile may differ.
+- Minimized, both are near zero most of the time. Two of Chrome's three runs had its browser process at 21 and 26 mW, which is the same background work. One run was 2.1 mW, below tandem's highest, so no claim.
+- In tandem, video took more CPU time than in Chrome, 38% against 34% of a core, at less energy. Where each one's threads ran, on efficiency or performance cores, is not measured.
+
+What it does not say:
+
+- It is CPU energy only. GPU, display and window server energy are in no process's count. Chrome's 127 GPU wakeups a second at idle suggest it draws more there too, but a battery claim needs the whole machine: `powermetrics`, or battery drain over an hour on the same pages.
+- Fixture pages, one Mac, timers in hidden tabs not throttled. Confirm on live sites before a public claim, and keep the memory benchmark's rule: claim a gap only where tandem's worst run beats Chrome's best.
+
+#### tandem's own wakeups
+
+An audit of every timer and poll in the shell, the broker, the MCP server, the engine and the chrome. While nothing happens, tandem's own code wakes for:
+
+| What | How often | Since December 2026 |
+| --- | --- | --- |
+| Hang watch | Every second, for as long as tandem ran, pinging each visible tab's renderer | Only while a watched page's window is on screen. Every 5 s while none is. Its thread stops with no visible page. |
+| Idle tab unloading, live counts, cache relief, resource sample | Once a minute, one thread | Unchanged |
+| Memory sampler and history | Once a minute, its own thread | Unchanged |
+| Telemetry sender | Once a minute | Unchanged, with a test that it stays so |
+| Tailors folder check | Every 3 s, only with `TANDEM_TAILORS=1` | Unchanged. Worth a file watcher before tailors ship. |
+
+Everything else, such as the agent polls, the scroll watch and the session writer, runs only while an agent acts or something changed. The three minute timers come to 0.05 wakeups a second, too few to be worth merging.
+
+The hang watch was the one waste: a minimized, covered or sleeping tandem woke its browser process and its front renderer every second. Measured on the baseline, the fixed build against the same code without the fix: minimized, 1.9 against 2.6 wakeups a second in the browser process and 9.6 against 10.4 in renderers. The whole tree woke 14.0 against 14.8 times a second, about 5% fewer. Energy did not move beyond the range between runs, so the gain is small. It stays in, since it removes work nobody sees. `hang_watch` tests hold its tick at no less than 1 s on screen and 5 s off screen.
+
+#### Visibility in every case
+
+Chromium throttles a hidden page's timers and stops it painting, so a browser's energy depends on telling Chromium which pages are on screen. Checked with the fixture pages' `/__visible` reports:
+
+- A tab switch: tandem hides the old tab and shows the new one itself (`LivePage::set_hidden`). Every run had exactly one page visible.
+- A minimized window: tandem's page goes `hidden`, through Chromium's own occlusion tracking. tandem tells Chromium nothing itself. With `--disable-backgrounding-occluded-windows`, which turns occlusion tracking off, tandem's minimized page stays `visible` and keeps painting. Chrome hides it either way. tandem as it ships is right, but only because of occlusion tracking. Telling Chromium on minimize and on restore would make it right in every case. Not done yet.
+- A covered window: Chromium hides tandem's page, as it does Chrome's. Chrome, though, leaves every tab opened into a covered window `visible`, the bug in [comparing browsers](#fairness). tandem does not.
+- A window far off screen: the page stays `visible`, and minimizing it changes nothing, in both browsers. The benchmark moves a window on screen behind other apps before minimizing it.
+- A tab opened into a window already minimized: an early run saw a page report `visible` there. Not checked further.
+- Hidden tab throttling: tandem passes no switch that changes it, so it gets Chromium's defaults, including intensive throttling after 5 minutes hidden.
 
 ### Idle tabs
 
