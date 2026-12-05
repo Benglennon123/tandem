@@ -25,7 +25,7 @@ Send this with the disk image, so a trialist is not surprised:
 
 - macOS blocks the first open, since the build is not notarized. Choose "Open Anyway" in System Settings, Privacy and Security.
 - macOS may ask again for the camera, microphone, location and keychain after each new build.
-- Passkeys do not work yet. Sites say they are not available.
+- Passkeys work from your phone: choose to use a phone, then scan the QR code. Signing in with Touch ID comes in an update, once Apple approves it.
 - Spotify, Netflix and other Widevine sites do not play. Licenses need a Google agreement, not code.
 - Chromium's own text, such as its error pages, is in English only.
 - Usage and crash reports are on by default. Settings, Privacy turns them off, and "Show what was sent" shows every event.
@@ -128,7 +128,7 @@ Done over Christmas 2026, before the repo goes public.
 | Final site domain | Chosen. It fixes the update feed URL in every build | `tandem-browser.com` |
 | Apple Developer Program | Enrolled, about $99 a year. An organization account shows the company name and needs a D-U-N-S number | Enrolled as Silvercan limited, team `T48MUZ75F3` |
 | Developer ID and notarization | Certificate and notarytool profile set up. See [releasing](releasing.md#one-time-setup) | Certificate made 2026-12-04, valid to 2028-01-03. App ID `com.tandem-browser.tandem` registered. Notarytool profile `tandem` stored |
-| Passkey entitlement | Applied for on the macOS Browsers Passkeys request form, then granted, and in a provisioning profile. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) | Applied for 2026-12-04 from the App ID's Capability Requests tab. Waiting on Apple |
+| Passkey entitlement | Applied for on the macOS Browsers Passkeys request form, then granted, and in a provisioning profile. See [ADR 0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) | Applied for 2026-12-04 from the App ID's Capability Requests tab. Still Submitted on 2026-12-05. Not a release blocker: passkeys from a phone by QR code work without it, and Apple may want a released app to look at. Touch ID passkeys ship in an update once it is granted |
 | Passkeys in agent tabs | Every passkey use shows the macOS sheet, so the human approves it. Apple may ask | Not checked |
 | Sparkle keys | `just update-keys`, public key committed, private key backed up | Key made 2026-12-04 and its public half committed. The private key is in the release Mac's login keychain. Private key backed up 2026-12-04 |
 | Hardened runtime | Camera, microphone, location, passkeys and heavy JavaScript pages work on the signed build | First notarized build 2026-12-04, from `just release 0.0.0 --try`. Chromium, JIT in pages and code mode, WebAssembly, WebGL, Widevine, downloads, ad blocking and extensions pass in a background run. The disk image opens with only Gatekeeper's "checked" note. Entitlements narrowed per process, see [ADR 0053](adr/0053-hardened-runtime-entitlements-per-process.md). Checked by hand on the signed build: camera, microphone, location and picture in picture. The camera crash it found is fixed, see `crates/tandem-engine-cef/src/switches.rs`. Bluetooth and passwords not checked yet |
