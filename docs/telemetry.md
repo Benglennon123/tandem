@@ -62,6 +62,7 @@ Each MCP connection gets a random `agent_session` ID, made when the agent connec
 | `error` | What went wrong |
 | --- | --- |
 | `unknown_tab` | No tab with that ID. |
+| `no_tab` | The agent left the tab out and has none yet. |
 | `not_owner` | The tab belongs to another agent. |
 | `paused` | The human has the tab. |
 | `agent_paused`, `stopped` | The human paused or stopped the agent on the agents page. |

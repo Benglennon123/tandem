@@ -287,7 +287,7 @@ pub async fn dispatch(
             let options = serde_json::from_value::<ScreenshotOptions>(options(args, 1))
                 .map_err(|e| format!("{op}: bad options: {e}"))?;
             let shot = broker
-                .screenshot(agent, tab()?, options)
+                .screenshot(agent, Some(tab()?), options)
                 .await
                 .map_err(err)?;
             Ok(json!({

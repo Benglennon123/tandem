@@ -30,6 +30,7 @@ pub(crate) fn to_mcp(e: BrokerError) -> McpError {
     let data = Some(serde_json::json!({ "kind": e.code() }));
     match e {
         BrokerError::UnknownTab(_)
+        | BrokerError::NoTab
         | BrokerError::NotOwner { .. }
         | BrokerError::NoBackend
         | BrokerError::UnknownDownload(_)

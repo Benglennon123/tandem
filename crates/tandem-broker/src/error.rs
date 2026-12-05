@@ -11,6 +11,9 @@ pub enum BrokerError {
     /// No tab with this ID.
     #[error("unknown tab {0}")]
     UnknownTab(TabId),
+    /// The agent left the tab out and has none yet.
+    #[error("no tab yet. Open one with execute: tandem.navigate(url)")]
+    NoTab,
     /// The tab belongs to another agent.
     #[error("tab {tab} is owned by {owner}, not {agent}")]
     NotOwner {
@@ -110,8 +113,9 @@ pub enum BrokerError {
 
 impl BrokerError {
     /// Every code [`BrokerError::code`] can return.
-    pub const CODES: [&'static str; 27] = [
+    pub const CODES: [&'static str; 28] = [
         "unknown_tab",
+        "no_tab",
         "not_owner",
         "paused",
         "agent_paused",
@@ -146,6 +150,7 @@ impl BrokerError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::UnknownTab(_) => "unknown_tab",
+            Self::NoTab => "no_tab",
             Self::NotOwner { .. } => "not_owner",
             Self::Paused { .. } => "paused",
             Self::AgentPaused => "agent_paused",
@@ -185,6 +190,7 @@ mod tests {
         let tab = TabId::new();
         let errors = [
             BrokerError::UnknownTab(tab),
+            BrokerError::NoTab,
             BrokerError::NotOwner {
                 tab,
                 owner: AgentId::new(),

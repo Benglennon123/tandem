@@ -200,6 +200,13 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
     assert!(tab.is_string(), "{tabs}");
     let shot = call(&mut rd, &mut wr, 4, "screenshot", json!({ "tab": tab })).await;
     assert_eq!(shot["result"]["content"][0]["type"], "image", "{shot}");
+    // Left out, the tab is the agent's current one.
+    let shot = call(&mut rd, &mut wr, 5, "screenshot", json!({})).await;
+    assert_eq!(shot["result"]["content"][0]["type"], "image", "{shot}");
+    // A made-up tab says how to leave it out.
+    let shot = call(&mut rd, &mut wr, 6, "screenshot", json!({ "tab": "0" })).await;
+    let message = shot["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Leave `tab` out"), "{shot}");
 
     // Errors come back as a tool error the agent can read, with the logs so far.
     let code = "console.log('step 1'); tandem.snapshot('00000000-0000-0000-0000-000000000000');";
