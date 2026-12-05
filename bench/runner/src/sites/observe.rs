@@ -228,6 +228,9 @@ pub struct Observation {
     /// The site's step, when it has one.
     #[serde(default)]
     pub step: Option<Check>,
+    /// The journey's steps, as far as they got.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub journey: Vec<Check>,
 }
 
 impl Observation {
@@ -247,6 +250,7 @@ impl Observation {
             crashed: false,
             hung: false,
             step: None,
+            journey: Vec::new(),
         }
     }
 

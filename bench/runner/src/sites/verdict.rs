@@ -78,6 +78,24 @@ pub fn assess(site: &Site, obs: &Observation) -> Assessment {
             step.detail
         ));
     }
+    if let Some(i) = obs.journey.iter().position(|c| !c.ok) {
+        let what = site
+            .journey
+            .get(i)
+            .map(super::list::Action::label)
+            .unwrap_or_default();
+        broken.push(format!(
+            "journey step {} ({what}) failed: {}",
+            i + 1,
+            obs.journey[i].detail
+        ));
+    } else if !site.journey.is_empty() && obs.journey.len() < site.journey.len() {
+        broken.push(format!(
+            "the journey stopped after {} of {} steps",
+            obs.journey.len(),
+            site.journey.len()
+        ));
+    }
     match (&probe.feature, site.is_local()) {
         (Some(f), _) if !f.ok => broken.push(format!("the feature failed: {}", f.detail)),
         (None, true) => broken.push("the feature check did not run".to_owned()),
@@ -214,6 +232,7 @@ pub(crate) mod tests {
             known: None,
             step: None,
             shallow: false,
+            journey: Vec::new(),
         }
     }
 
