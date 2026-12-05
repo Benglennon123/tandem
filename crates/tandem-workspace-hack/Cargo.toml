@@ -36,7 +36,7 @@ libc = { version = "0.2" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
-miniz_oxide = { version = "0.8", features = ["simd"] }
+miniz_oxide = { version = "0.9", features = ["simd"] }
 num-traits = { version = "0.2" }
 once_cell = { version = "1" }
 percent-encoding = { version = "2" }
@@ -85,7 +85,7 @@ libc = { version = "0.2" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
-miniz_oxide = { version = "0.8", features = ["simd"] }
+miniz_oxide = { version = "0.9", features = ["simd"] }
 num-traits = { version = "0.2" }
 once_cell = { version = "1" }
 percent-encoding = { version = "2" }
