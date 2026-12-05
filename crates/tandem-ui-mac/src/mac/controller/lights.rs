@@ -45,7 +45,10 @@ impl State {
     /// Shows or hides the traffic lights to match `chrome`, sliding them with the
     /// sidebar over `duration`.
     pub(super) fn sync_lights(&mut self, chrome: &ChromeLayout, duration: f64) {
-        let want = chrome.traffic_lights;
+        // In macOS full screen the layout leaves no room for the lights, but they
+        // still show: macOS moves them into the title bar that slides down from
+        // the top edge, and they are the way out.
+        let want = chrome.traffic_lights || self.window_native_fullscreen();
         if self.lights.shown == Some(want) {
             return;
         }

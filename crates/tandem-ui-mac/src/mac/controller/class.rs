@@ -33,6 +33,19 @@ define_class!(
             }
         }
 
+        /// The browser window sends whole screen here. See `fullscreen::window`.
+        #[unsafe(method(toggleWholeScreen:))]
+        fn toggle_whole_screen(&self, _sender: Option<&objc2::runtime::AnyObject>) {
+            self.with_state(State::toggle_fill_screen);
+            self.flush_requests();
+        }
+
+        /// True while the window is in whole screen, for the menu item's title.
+        #[unsafe(method(fillsScreen))]
+        fn fills_screen(&self) -> bool {
+            self.with_state(|s| s.window_fills_screen()).unwrap_or(false)
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             match Command::from_tag(item.tag()) {
@@ -93,6 +106,21 @@ define_class!(
                 let mtm = self.mtm();
                 NSApplication::sharedApplication(mtm).terminate(None);
             }
+        }
+
+        #[unsafe(method(window:willUseFullScreenPresentationOptions:))]
+        fn window_full_screen_options(
+            &self,
+            _window: &NSWindow,
+            proposed: NSApplicationPresentationOptions,
+        ) -> NSApplicationPresentationOptions {
+            // The window keeps an empty toolbar to inset the traffic lights. In
+            // full screen macOS would pin it over the page as a grey band. Hide it
+            // with the menu bar, so pointing at the top edge shows both, and the
+            // green button to leave.
+            proposed
+                | NSApplicationPresentationOptions::AutoHideMenuBar
+                | NSApplicationPresentationOptions::AutoHideToolbar
         }
 
         #[unsafe(method(windowDidEnterFullScreen:))]
