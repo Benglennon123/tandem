@@ -699,6 +699,46 @@ Keep in mind:
 - Run on power, on a quiet Mac. Other apps, another agent's build or a browser test in another worktree take the same CPU and raise every number. The results file records whether it ran on battery.
 - A difference smaller than the range between runs is noise.
 
+### Web benchmarks
+
+`just web-bench` runs the standard browser speed benchmarks from browserbench.org in tandem and in Chrome: Speedometer 3.1 (web app responsiveness), JetStream 2.2 (JavaScript and WebAssembly) and MotionMark 1.3 (graphics). tandem and Chrome share an engine, so their scores should match. A gap points at something tandem adds: CEF, the ad blocker, its Chromium switches and disabled features (`crates/tandem-engine-cef/src/switches.rs`), or its CEF build (`scripts/release/build-cef-codecs.sh`, official with ThinLTO and PGO). It is a regression check, and the only source for a claim that tandem is as fast as Chrome.
+
+The benchmarks need a visible, focused window. Chromium throttles a hidden or covered page, and MotionMark measures frames on screen. So each run brings its browser in front and takes focus, and the human runs it, like `just mem-bench`. Leave the Mac alone while it runs: a click elsewhere takes focus and spoils that run.
+
+```sh
+just bundle-shell --release
+just web-bench                         # all three, 3 runs each, about 1 hour 45 minutes
+just web-bench --bench speedometer     # one benchmark, about 15 minutes
+just web-bench --no-unblocked          # skip tandem with blocking off, about 1 hour 10 minutes
+just web-bench --check                 # agents: hidden and shortened, numbers not valid
+```
+
+Each run:
+
+1. Starts one browser on a fresh profile in a temp dir, in a 1280 by 820 point window, with the benchmark as its first tab. tandem runs twice: `tandem`, with blocking on as it ships, and `tandem-unblocked`, with it off in the profile's settings. Chrome runs with no extensions.
+2. Waits for the page to be ready (JetStream fetches its files, MotionMark finds the display's frame rate), then 5 s more, then starts it as its start button does.
+3. Checks every 5 s whether it has finished, and that the page is still visible and focused.
+4. Reads the score the page computes, and the text it shows, then quits the browser with SIGTERM.
+
+Runs take turns between the three browsers, and each benchmark of each run starts with the next one. The report gives, per benchmark and browser, the median of the valid runs, the lowest and highest, the spread ((max - min) / median) and the gap to Chrome. Results go to `bench/baselines/web/<date>.json` with every run, and a short markdown report beside it. Commit both.
+
+#### Fairness
+
+- Both browsers are driven the same way: the benchmark is the first tab, the one a person sees, and the same scripts start and read it over DevTools (`--remote-debugging-port`). tandem is not driven over MCP. An agent tab draws off screen, and an agent's script on a site waits for the human to allow it, so the run would differ from Chrome's.
+- Both get the same Chromium switches: the DevTools port and `--disable-backgrounding-occluded-windows`, so a notification passing over the window does not hide the page. tandem gets them through `TANDEM_CHROMIUM_SWITCHES`, after its own.
+- The same window size: `TANDEM_BENCH_WINDOW` for tandem, `--window-size` for Chrome. Each run keeps the page's `innerWidth`, `innerHeight` and `devicePixelRatio`, since each browser's toolbars take part of the window. MotionMark's frame rate is kept too: both must find the same one.
+- tandem's telemetry is off and it counts as in front for the whole run (`TANDEM_BENCH_FRONT_SECS`). A fresh Chrome profile sends no usage statistics.
+- A run whose page was hidden or unfocused at any check is left out of the median, and the report warns.
+- Chrome must run the same Chromium major as tandem. The run stops if they differ, unless `--any-version`.
+- It refuses to start while a Chromium build runs (`pgrep -f autoninja`), stops if one starts, and warns when the Mac was busy or on battery before the run.
+- The benchmarks load from browserbench.org. The network does not count in their scores, but a page that fails to load fails its run.
+
+Keep in mind:
+
+- Run on power, on a quiet Mac, with other apps closed.
+- A gap smaller than the spread is noise. Add runs with `--runs 5` before you trust it.
+- `--check` is for agents: hidden launches (`open -g -j`), one Speedometer iteration, one JetStream test, 5 s MotionMark tests, one run, results in `target/webbench/`. Hidden, both browsers also get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, or the pages would stall. It shows the automation works. Its numbers are not valid.
+
 ### Release builds
 
 `just bundle-shell` builds the `dev` profile, so the chrome's Rust code runs unoptimized. `just bundle-shell --release` builds an optimized bundle. Chromium itself is the prebuilt CEF framework in both, so scrolling inside the page does not depend on the profile. Use a release bundle when timing the chrome.

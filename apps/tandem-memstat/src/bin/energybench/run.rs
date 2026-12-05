@@ -406,12 +406,14 @@ mod tests {
         let mut chrome = Launch {
             env: Vec::new(),
             args: vec!["--a".into(), "http://x/".into()],
+            show: Default::default(),
         };
         add_switches(&mut chrome, Kind::Chromium, &["--b", "--c"]);
         assert_eq!(chrome.args, ["--a", "--b", "--c", "http://x/"]);
         let mut tandem = Launch {
             env: vec!["TANDEM_CHROMIUM_SWITCHES=--a".into()],
             args: Vec::new(),
+            show: Default::default(),
         };
         add_switches(&mut tandem, Kind::Tandem, &["--b"]);
         assert_eq!(tandem.env, ["TANDEM_CHROMIUM_SWITCHES=--a --b"]);

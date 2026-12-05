@@ -238,6 +238,17 @@ instant-bench *ARGS:
 predict-replay DB *ARGS:
     cargo run -q --release -p tandem-ui-mac --example predict_replay -- "$@"
 
+# The standard speed benchmarks, Speedometer 3.1, JetStream 2.2 and MotionMark 1.3 from
+# browserbench.org, in tandem (blocking on and off) and Chrome of the same Chromium major,
+# 3 runs each, taking turns. About 1 hour 45 minutes, and needs the network.
+# Brings each window in front and takes focus, since a hidden page is throttled, so the
+# human runs it and leaves the Mac alone meanwhile. Agents run only --check: hidden,
+# shortened, a few minutes, numbers not valid. Refuses to run during a Chromium build.
+# Build first with `just bundle-shell --release`. Pass --bench speedometer, --runs 5,
+# --no-unblocked. Writes bench/baselines/web/<date>.json and .md. See docs/performance.md.
+web-bench *ARGS:
+    cargo run -q --release -p tandem-memstat --bin tandem-webbench -- {{ARGS}}
+
 # The day benchmark: tandem and its variants replay a sped-up day of browsing in the
 # background, on local fixture pages, and it prints memory next to the reloads and
 # back steps it cost. Agents may run it. Takes --day-hours, --day-scale, --day-seed,

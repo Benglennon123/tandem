@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 
-use crate::browser::{Browser, Launch};
+use crate::browser::{Browser, Launch, Show};
 
 /// How long the browser's process gets to appear after `open` returns.
 const APPEAR_WAIT: Duration = Duration::from_secs(15);
@@ -47,11 +47,16 @@ pub fn start(browser: &Browser, launch: &Launch, log: &Path) -> anyhow::Result<i
     }
 }
 
-/// The arguments to `open`: a new instance, in the background, with its output
-/// in `log`.
+/// The arguments to `open`: a new instance, shown as [`Launch::show`] says, with
+/// its output in `log`.
 fn open_args(app: &Path, launch: &Launch, log: &Path) -> Vec<String> {
     let log = log.display().to_string();
-    let mut args: Vec<String> = vec!["-g".into(), "-n".into(), "-a".into()];
+    let mut args: Vec<String> = match launch.show {
+        Show::Background => vec!["-g".into()],
+        Show::Hidden => vec!["-g".into(), "-j".into()],
+        Show::Front => Vec::new(),
+    };
+    args.extend(["-n".into(), "-a".into()]);
     args.push(app.display().to_string());
     args.extend(["--stdout".into(), log.clone(), "--stderr".into(), log]);
     for var in &launch.env {
@@ -156,6 +161,7 @@ mod tests {
         let launch = Launch {
             env: vec!["A=1".into(), "B=two words".into()],
             args: vec!["http://x.localhost/".into()],
+            show: Show::Background,
         };
         let args = open_args(Path::new("/t.app"), &launch, Path::new("/l.log"));
         assert_eq!(
@@ -177,6 +183,20 @@ mod tests {
                 "http://x.localhost/"
             ]
         );
+    }
+
+    #[test]
+    fn a_launch_shows_as_asked() {
+        let args = |show| {
+            let launch = Launch {
+                show,
+                ..Launch::default()
+            };
+            open_args(Path::new("/t.app"), &launch, Path::new("/l"))[..4].to_vec()
+        };
+        assert_eq!(args(Show::Background), ["-g", "-n", "-a", "/t.app"]);
+        assert_eq!(args(Show::Hidden), ["-g", "-j", "-n", "-a"]);
+        assert_eq!(args(Show::Front), ["-n", "-a", "/t.app", "--stdout"]);
     }
 
     #[test]
