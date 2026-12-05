@@ -163,8 +163,9 @@ In short: tandem now does as well as Chrome on every suite, except three sites o
 
 | Suite | tandem | Chrome |
 |---|---|---|
-| Main list, 61 sites | 60 work, 1 degraded, 0 broken | 58 work, 1 degraded, 2 broken |
-| Main list, blocking off | 60 work, 1 degraded, 0 broken | |
+| Main list, 61 sites, 02:12 | 60 work, 1 degraded, 0 broken | 58 work, 1 degraded, 2 broken |
+| Main list, blocking off, 02:12 | 60 work, 1 degraded, 0 broken | |
+| Main list, 04:14, every fix in | 59 work, 1 degraded, 1 broken | 59 work, 1 degraded, 1 broken |
 | Local features, 22 cases | 22 work | 22 work |
 | Two cases added later: a popup with no click, permission states | 2 work | 2 work |
 | The same, with a tailor on every page | 22 work | |
@@ -175,6 +176,8 @@ In short: tandem now does as well as Chrome on every suite, except three sites o
 Main list, against 2026-12-04 (`--baseline`): NYT, Forbes, Etsy and PayPal sign-in went from a bot check to working, in tandem, blocking off and Chrome alike, after hours with no visits. So the earlier checks were most likely this network's reputation after many visits, more than tandem. Bank of America works too, and three more runs of it, blocking on and off, all worked. Its "likely false positive" in the run was a shorter page variant, gone on the next runs. YouTube is still degraded in all three: the probe cannot start its player. Chrome alone was broken on Reddit and Stack Overflow, by bot checks.
 
 NYT, Forbes and Etsy were visited once more with blocking on and the bot protection exceptions in: all three work.
+
+The last main list run, at 04:14 with every fix in, is the kept `2026-12-05.md`. Against the 02:12 run, three verdicts moved, each a page still loading with almost no text when read: Stack Overflow in tandem with blocking on, eBay with blocking off, and Stack Overflow in Chrome, which went the other way. Chrome hit the same stall on Stack Overflow and the Daily Mail in the 02:12 run, so it is the sites' challenge pages reloading, not tandem. Visited again, blocking on and off, Stack Overflow, the Daily Mail and eBay all work. The suite marked the Daily Mail and Stack Overflow "likely false positive" in that run for the same stall. A rule worth adding later: a page still loading with no text should be visited again before it is judged.
 
 Wide pass: 133 sites fail in both browsers, nearly all CDNs, APIs and DNS hosts with no page for a person. tandem was worse than Chrome on three: baidu.com, reg.ru and imdb.com showed a blank page still loading when read. This run had two browsers and builds going at once. Visited again in tandem, blocking on and off, all three work. reg.ru serves a script check page that reloads itself, and imdb.com redirects, so a busy machine can catch either mid load. Three sites tandem passed and Chrome did not were the same kind of timing. Twitter, f5.com and nginx.com were first marked degraded for errors that were Chromium's reports on their own headers, which the log scan now counts as the site's.
 
