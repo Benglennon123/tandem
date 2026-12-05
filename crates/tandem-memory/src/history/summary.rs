@@ -1,11 +1,13 @@
 //! What a stretch of memory history says: typical and worst sizes by role, how
-//! they moved over time, which sessions grew, the largest processes seen, and the
-//! sites whose renderers were largest.
+//! they moved over time, which sessions grew, the largest processes seen, the
+//! sites whose renderers were largest, and what the savings cost in reloads.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use super::Sample;
+use crate::feel::Note;
+use crate::feel::summary::Feel;
 use crate::report::Role;
 
 /// At most this many rows in the over-time table. Longer spans get wider buckets.
@@ -13,8 +15,9 @@ const ROWS: u64 = 24;
 
 const HOUR: u64 = 3600;
 
-/// A text summary of `samples`, one section per app. `now` labels times as ago.
-pub fn summary(samples: &[Sample], now: u64) -> String {
+/// A text summary of `samples`, one section per app, with what `notes` say the
+/// app's memory savings cost. `now` labels times as ago.
+pub fn summary(samples: &[Sample], notes: &[Note], now: u64) -> String {
     let mut apps: BTreeMap<&str, Vec<&Sample>> = BTreeMap::new();
     for sample in samples {
         apps.entry(&sample.app).or_default().push(sample);
@@ -25,8 +28,22 @@ pub fn summary(samples: &[Sample], now: u64) -> String {
             out.push('\n');
         }
         app_summary(&mut out, app, samples, now);
+        let notes: Vec<&Note> = notes
+            .iter()
+            .filter(|n| samples.iter().any(|s| s.pid == note_pid(n)))
+            .collect();
+        let feel = Feel::of(samples, &notes);
+        if samples.iter().any(|s| s.system.is_some()) || !notes.is_empty() {
+            out.push_str(&feel.text());
+        }
     }
     out
+}
+
+fn note_pid(note: &Note) -> i32 {
+    match note {
+        Note::Unload { pid, .. } | Note::Return { pid, .. } | Note::Step { pid, .. } => *pid,
+    }
 }
 
 fn app_summary(out: &mut String, app: &str, samples: &[&Sample], now: u64) {
@@ -346,7 +363,11 @@ mod tests {
         Sample::new(
             &report(pid, &sizes),
             at,
-            Some(Tabs { open: 10, views: 2 }),
+            Some(Tabs {
+                open: 10,
+                views: 2,
+                switches: 0,
+            }),
             &Sites::new(),
         )
     }
@@ -368,7 +389,7 @@ mod tests {
         let refs: Vec<&Sample> = samples.iter().collect();
         let g = slope(&refs).unwrap_or(0.0);
         assert!((g - 100.0).abs() < 1.0, "{g}");
-        let text = summary(&samples, 180 * 60);
+        let text = summary(&samples, &[], 180 * 60);
         assert!(
             text.contains("tandem-shell  181 samples over 3.0 h, 1 session"),
             "{text}"
@@ -390,7 +411,7 @@ mod tests {
         for p in framed.top.iter_mut().filter(|p| p.role == Role::Renderer) {
             p.frames = vec!["youtube.com".to_owned()];
         }
-        let text = summary(&[big, small, framed], 180);
+        let text = summary(&[big, small, framed], &[], 180);
         assert!(text.contains("largest renderers by site"), "{text}");
         let row = |site: &str| text.lines().rfind(|l| l.trim_start().starts_with(site));
         let github = row("github.com").unwrap_or_default();

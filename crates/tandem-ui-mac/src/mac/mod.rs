@@ -320,6 +320,15 @@ impl BrowserChrome {
         shown
     }
 
+    /// Brings `tab` to the front of this window without showing the window, as
+    /// clicking its row does. False if this window lacks it. The day benchmark
+    /// switches tabs with it.
+    pub fn select_tab(&self, tab: TabId) -> bool {
+        self.controller
+            .with_state(|s| s.show_agent_tab(tab))
+            .unwrap_or(false)
+    }
+
     /// Takes an agent's tab or hands it back, as the agent panel's action does.
     pub fn set_agent_tab_control(&self, tab: TabId, to: Control) {
         self.controller

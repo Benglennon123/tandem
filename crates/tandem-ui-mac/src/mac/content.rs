@@ -18,7 +18,7 @@ use tandem_core::{Control, SessionId, TabId};
 
 use super::style::{center_text, label, set_text};
 use super::views::{Fill, Surface};
-use crate::model::{Command, DownloadId, FindRequest, Tab};
+use crate::model::{Command, DownloadId, FindRequest, Tab, UnloadReason};
 use crate::tokens::{Color, Face, radius, text};
 
 /// Supplies the view that shows each tab's page.
@@ -97,10 +97,10 @@ pub trait ContentSource {
     /// throttle until [`ContentSource::tab_shown`].
     fn tab_hidden(&mut self, _tab: TabId) {}
 
-    /// The tab sat off screen too long. Drop its page but keep what is needed to
-    /// load it again: the chrome asks [`ContentSource::view_for_tab`] when it is next
-    /// shown.
-    fn tab_unloaded(&mut self, tab: TabId) {
+    /// The tab gave its page back, for `reason`. Drop its page but keep what is
+    /// needed to load it again: the chrome asks [`ContentSource::view_for_tab`] when
+    /// it is next shown.
+    fn tab_unloaded(&mut self, tab: TabId, _reason: UnloadReason) {
         self.tab_closed(tab);
     }
 

@@ -300,6 +300,17 @@ fn open_model(
     for hook in hooks {
         hook(&chrome);
     }
+    if let Some(window) = chrome.window()
+        && crate::model::windows::bench_behind(
+            std::env::var(crate::model::windows::BENCH_BEHIND_ENV)
+                .ok()
+                .as_deref(),
+        )
+    {
+        // Before anything orders it in: the day benchmark's windows never show.
+        window.setAlphaValue(0.0);
+        window.setIgnoresMouseEvents(true);
+    }
     match (chrome.window(), previous) {
         (Some(window), Some(previous)) => cascade(&window, &previous),
         (Some(window), None) if !kind.is_private() => {

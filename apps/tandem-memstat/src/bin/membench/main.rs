@@ -9,11 +9,13 @@
 //!
 //! The session compares browsers at 10, 30 and 60 tabs and at 15 and 45
 //! minutes away. Its windows take focus, so the human runs it. `--quick` runs tandem and
-//! its variants on six fixture pages, launched in the background. See
-//! docs/performance.md.
+//! its variants on six fixture pages, launched in the background. `--day` has
+//! tandem and its variants replay a day of browsing in the background, and reports
+//! memory next to the reloads it cost. See docs/performance.md.
 
 mod args;
 mod browser;
+mod day;
 mod launch;
 mod open;
 mod run;
@@ -75,6 +77,9 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     let args = Args::parse();
+    if args.day {
+        return day::run(&args);
+    }
     let plan = args.plan()?;
     let pages = tandem_memstat::pages::read_pages(&plan.pages)?;
     let fixtures = args::uses_fixtures(&pages);
