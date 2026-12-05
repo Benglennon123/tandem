@@ -436,6 +436,7 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 | Baseline | Model | Build | Harnesses | Tasks | Runs per task |
 |---|---|---|---|---|---|
 | [20261130T213001Z](../baselines/20261130T213001Z.md) | Sonnet 5.5 | `d3bf05b` | all four | the 22 harder tasks, the hard tier and the holdout tier, 34 in all | 1 |
+| [20261205T003721Z](../baselines/20261205T003721Z.md) | Sonnet 5.5 | `e39c16dc` | tandem | the same 34. [Compared with 30 Nov](../baselines/20261205T003721Z-compare.md) | 1 |
 
 `20261130T213001Z` is the first baseline of tandem with code mode as the only way in. Baselines from before code mode were removed. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 
