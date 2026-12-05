@@ -426,6 +426,17 @@ const ref = rows[0].ref;");
     }
 
     #[test]
+    fn a_missing_fetch_points_at_the_page() {
+        let err = run("const r = await fetch('/a');").result.unwrap_err();
+        let (first, hint) = err.split_once('\n').unwrap();
+        assert_eq!(
+            first,
+            "ReferenceError: fetch is not defined, at line 1: const r = await fetch('/a');"
+        );
+        assert!(hint.contains("tandem.evaluate"), "{hint}");
+    }
+
+    #[test]
     fn the_sandbox_has_no_outside_world() {
         let out = run(
             "return [typeof fetch, typeof setTimeout, typeof require, typeof process, \

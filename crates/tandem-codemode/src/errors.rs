@@ -14,6 +14,55 @@ const QUOTE_MAX: usize = 120;
 /// The first line of `raw`, without a plain `Error: ` prefix, then the first line of
 /// the agent's `code` the stack names, quoted. Frames of the sandbox itself are dropped.
 pub(crate) fn explain(raw: &str, code: &str) -> String {
+    let explained = locate(raw, code);
+    match missing_global_hint(raw) {
+        Some(hint) => format!("{explained}\n{hint}"),
+        None => explained,
+    }
+}
+
+/// A page global agents reach for in the sandbox, and the one line that says where it
+/// lives. The sandbox has no page, network or timers, and gets no copies of them.
+const MISSING_GLOBALS: &[(&[&str], &str)] = &[
+    (
+        &["fetch", "XMLHttpRequest"],
+        "Requests run in the page: await tandem.evaluate(async u => (await fetch(u)).text(), \"/path\")",
+    ),
+    (
+        &[
+            "document",
+            "window",
+            "DOMParser",
+            "location",
+            "localStorage",
+        ],
+        "The page runs in tandem.evaluate: tandem.evaluate(() => document.title)",
+    ),
+    (
+        &["setTimeout", "setInterval", "sleep"],
+        "No timers here. Wait with tandem.waitFor({ text }), or inside tandem.evaluate",
+    ),
+    (
+        &["require", "process"],
+        "No modules here. Only plain JavaScript and tandem",
+    ),
+];
+
+/// The hint for a `ReferenceError` on a global the sandbox does not have, if it is one
+/// agents commonly reach for.
+fn missing_global_hint(raw: &str) -> Option<&'static str> {
+    let first = raw.lines().next()?.trim();
+    let name = first
+        .strip_prefix("ReferenceError: ")?
+        .strip_suffix(" is not defined")?;
+    MISSING_GLOBALS
+        .iter()
+        .find(|(names, _)| names.contains(&name))
+        .map(|(_, hint)| *hint)
+}
+
+/// The message and the agent's failing line, quoted.
+fn locate(raw: &str, code: &str) -> String {
     let mut lines = raw.lines();
     let first = lines.next().unwrap_or_default().trim();
     let message = first.strip_prefix("Error: ").unwrap_or(first);
@@ -100,6 +149,29 @@ mod tests {
             explain("SyntaxError: Unexpected token '='\n    at agent.js:9", CODE),
             "SyntaxError: Unexpected token '=', at line 9"
         );
+    }
+
+    #[test]
+    fn a_missing_page_global_says_where_it_lives() {
+        let raw = "ReferenceError: fetch is not defined\n    at agent.js:2:12";
+        let out = explain(raw, CODE);
+        let (first, hint) = out.split_once('\n').unwrap();
+        assert_eq!(
+            first,
+            "ReferenceError: fetch is not defined, at line 2: const row = rows[0];"
+        );
+        assert!(hint.contains("tandem.evaluate"), "{hint}");
+        for name in ["document", "window", "setTimeout", "require"] {
+            let raw = format!("ReferenceError: {name} is not defined\n    at agent.js:1:1");
+            assert!(explain(&raw, CODE).contains('\n'), "{name}");
+        }
+    }
+
+    #[test]
+    fn other_reference_errors_get_no_hint() {
+        let raw = "ReferenceError: rows is not defined\n    at agent.js:2:12";
+        assert!(!explain(raw, CODE).contains('\n'));
+        assert!(!explain("Error: fetch is not defined", CODE).contains('\n'));
     }
 
     #[test]
