@@ -89,7 +89,7 @@ Sites change from one visit to the next: a slow ad, a consent dialog that comes 
 
 ## Against a baseline
 
-`--baseline FILE` compares the run with a kept results file and reports only the sites whose verdict moved, worse first. With no file, it takes the newest in `bench/baselines/sites/`. The baseline is judged again with the current site list and rules, so a rule change never reads as a site change. A change that the site's own runs also disagreed on is marked flaky. The comparison goes to `<time>-changes.md`, and stdout shows only it. Use it after a change to the engine, blocking or tailors, with `--only` on the sites the change could touch.
+`--baseline FILE` compares the run with a kept results file and reports only the sites whose verdict moved, worse first. With no file, it takes the newest main list run in `bench/baselines/sites/`, the file named by its date alone. Pass the other suites' files by name. The baseline is judged again with the current site list and rules, so a rule change never reads as a site change. A change that the site's own runs also disagreed on is marked flaky. The comparison goes to `<time>-changes.md`, and stdout shows only it. Use it after a change to the engine, blocking or tailors, with `--only` on the sites the change could touch.
 
 ## Blocking on against off
 

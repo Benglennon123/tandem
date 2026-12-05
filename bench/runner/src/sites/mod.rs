@@ -199,16 +199,36 @@ async fn visit_leg(
     Ok(seen)
 }
 
-/// The newest kept results file in `<bench>/baselines/sites/`, by name.
+/// The newest kept results file of the main list in `<bench>/baselines/sites/`, named
+/// by its date alone, such as `2026-12-05.json`. The other suites' files, such as
+/// `2026-12-05-wide.json.gz`, carry a suffix and are passed by name.
 pub fn newest_baseline(bench: &Path) -> Option<PathBuf> {
     let dir = bench.join("baselines/sites");
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
         .ok()?
         .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .filter(|p| is_dated(p))
         .collect();
     files.sort();
     files.pop()
+}
+
+/// Whether `path` is named `YYYY-MM-DD.json`.
+fn is_dated(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let Some(date) = name.strip_suffix(".json") else {
+        return false;
+    };
+    date.len() == 10
+        && date.char_indices().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                c == '-'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
 }
 
 /// Observations from saved text: a whole results file, with its time, or the
@@ -252,6 +272,15 @@ fn write(path: &Path, text: &str) -> Result<(), AgentbenchError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_main_list_baseline_is_the_default() {
+        let newest = newest_baseline(&crate::bench_dir()).unwrap();
+        let name = newest.file_name().unwrap().to_str().unwrap();
+        assert!(is_dated(&newest), "{name}");
+        assert!(!is_dated(Path::new("2026-12-05-features.json")));
+        assert!(!is_dated(Path::new("2026-12-05.md")));
+    }
 
     #[test]
     fn saved_legs_and_results_both_read() {
