@@ -1,0 +1,426 @@
+# The site compatibility suite's sites. See docs/site-compat.md.
+#
+# Logged out only. The suite opens each page, waits, and reads it. It never signs in,
+# never types, never submits a form and never buys anything.
+#
+# Each site:
+#   name    short id, used in reports
+#   kind    search, mail, office, chat, social, video, news, shopping, checkout,
+#           banking, maps, dev, ai, media
+#   url     the page to open
+#   expect  CSS selectors. Each must match a visible element. A comma inside one
+#           selector means any of them, as in CSS
+#   media   "video" when a <video> should play muted, "drm" when the site needs
+#           Widevine, which tandem cannot license yet (Spotify, Netflix)
+#   signin  true when the page is a sign-in page whose form must render
+#   known   a known limit, shown in the report instead of counted against tandem
+
+# Search
+
+[[site]]
+name = "google"
+kind = "search"
+url = "https://www.google.com/"
+expect = ["textarea[name=q], input[name=q]"]
+
+[[site]]
+name = "google-results"
+kind = "search"
+url = "https://www.google.com/search?q=tandem+bicycle"
+expect = ["#search, #rso, form[action*=sorry], #captcha-form"]
+
+[[site]]
+name = "bing"
+kind = "search"
+url = "https://www.bing.com/search?q=tandem+bicycle"
+expect = ["#b_results, #b_content", "textarea[name=q], input[name=q]"]
+
+[[site]]
+name = "duckduckgo"
+kind = "search"
+url = "https://duckduckgo.com/?q=tandem+bicycle"
+expect = ["input[name=q], textarea[name=q]", "article[data-testid=result]"]
+
+# Mail
+
+[[site]]
+name = "gmail"
+kind = "mail"
+url = "https://mail.google.com/"
+signin = true
+expect = ["input[type=email], a[href*='accounts.google.com'], a[href*='ServiceLogin']"]
+
+[[site]]
+name = "outlook"
+kind = "mail"
+url = "https://outlook.live.com/mail/"
+expect = ["a[href*='login'], input[type=email], button, h1"]
+
+[[site]]
+name = "proton-mail"
+kind = "mail"
+url = "https://account.proton.me/login"
+signin = true
+expect = ["input#username, input[name=username], input[type=email]"]
+
+[[site]]
+name = "fastmail"
+kind = "mail"
+url = "https://app.fastmail.com/login/"
+signin = true
+expect = ["input[type=email], input[name=username], input[autocomplete=username]"]
+
+# Docs and office
+
+[[site]]
+name = "google-docs"
+kind = "office"
+url = "https://docs.google.com/document/"
+signin = true
+expect = ["input[type=email], a[href*='accounts.google.com'], a[href*='ServiceLogin']"]
+
+[[site]]
+name = "microsoft-365"
+kind = "office"
+url = "https://www.microsoft365.com/"
+expect = ["a[href*='login'], a[href*='signin'], button, h1"]
+
+[[site]]
+name = "notion"
+kind = "office"
+url = "https://www.notion.com/"
+expect = ["h1", "a[href*='signup'], a[href*='login']"]
+
+[[site]]
+name = "dropbox-login"
+kind = "office"
+url = "https://www.dropbox.com/login"
+signin = true
+expect = ["input[type=email], input[name='susi_email']"]
+
+# Chat
+
+[[site]]
+name = "slack"
+kind = "chat"
+url = "https://slack.com/signin"
+signin = true
+expect = ["input[type=email], input[data-qa=signin_domain_input], a[href*='get-started']"]
+
+[[site]]
+name = "discord-login"
+kind = "chat"
+url = "https://discord.com/login"
+signin = true
+expect = ["input[name=email]", "input[name=password]"]
+
+[[site]]
+name = "whatsapp-web"
+kind = "chat"
+url = "https://web.whatsapp.com/"
+expect = ["canvas, [data-ref], h1, div[role=button]"]
+
+[[site]]
+name = "teams"
+kind = "chat"
+url = "https://teams.live.com/"
+expect = ["a, button, h1"]
+
+# Social
+
+[[site]]
+name = "x"
+kind = "social"
+url = "https://x.com/"
+expect = ["h1, [role=heading]", "button, [role=button], a[href*='login'], a[href*='signup']"]
+
+[[site]]
+name = "reddit"
+kind = "social"
+url = "https://www.reddit.com/r/AskHistorians/"
+expect = ["shreddit-post, article"]
+
+[[site]]
+name = "linkedin"
+kind = "social"
+url = "https://www.linkedin.com/"
+expect = ["h1", "a[href*='login'], a[href*='signup']"]
+
+[[site]]
+name = "instagram-login"
+kind = "social"
+url = "https://www.instagram.com/accounts/login/"
+signin = true
+expect = ["input[name=username], input[name=email], input[type=text]", "input[type=password]"]
+
+[[site]]
+name = "facebook-login"
+kind = "social"
+url = "https://www.facebook.com/"
+signin = true
+expect = ["input[name=email]", "input[name=pass]"]
+
+[[site]]
+name = "bluesky"
+kind = "social"
+url = "https://bsky.app/"
+expect = ["[data-testid*=feedItem], [data-testid*=Feed], a[href^='/profile/']"]
+
+# Video and streaming
+
+[[site]]
+name = "youtube"
+kind = "video"
+url = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+media = "video"
+expect = ["#movie_player, ytd-player, video"]
+
+[[site]]
+name = "vimeo"
+kind = "video"
+url = "https://vimeo.com/76979871"
+media = "video"
+expect = ["video, iframe[src*='player.vimeo.com'], [class*=player]"]
+
+[[site]]
+name = "twitch"
+kind = "video"
+url = "https://www.twitch.tv/directory"
+expect = ["a[href^='/'] img, [data-a-target=tw-core-button-label-text], h1, h2"]
+
+[[site]]
+name = "netflix"
+kind = "video"
+url = "https://www.netflix.com/"
+media = "drm"
+expect = ["h1", "a[href*='login'], input[type=email]"]
+
+[[site]]
+name = "spotify"
+kind = "media"
+url = "https://open.spotify.com/"
+media = "drm"
+known = "Widevine VMP: every license request 403s, so songs do not play. Needs a Google agreement or castLabs, not code."
+expect = ["[data-testid=root], #main, main"]
+
+[[site]]
+name = "soundcloud"
+kind = "media"
+url = "https://soundcloud.com/discover"
+expect = ["main, #content, .l-container"]
+
+[[site]]
+name = "dailymotion"
+kind = "video"
+url = "https://www.dailymotion.com/"
+expect = ["main, #root, header"]
+
+# News, ad heavy
+
+[[site]]
+name = "cnn"
+kind = "news"
+url = "https://edition.cnn.com/"
+expect = ["h1, h2", "a[href*='/20']"]
+
+[[site]]
+name = "nytimes"
+kind = "news"
+url = "https://www.nytimes.com/"
+expect = ["main, #site-content", "h3, h2, p"]
+
+[[site]]
+name = "guardian"
+kind = "news"
+url = "https://www.theguardian.com/international"
+expect = ["main, #maincontent", "a[data-link-name*='article'], a[href*='/20']"]
+
+[[site]]
+name = "bbc"
+kind = "news"
+url = "https://www.bbc.com/news"
+expect = ["main, #main-content", "h2, h3"]
+
+[[site]]
+name = "dailymail"
+kind = "news"
+url = "https://www.dailymail.co.uk/home/index.html"
+expect = ["h2, .linkro-darkred, .article", "#content, .page-container, body"]
+
+[[site]]
+name = "forbes"
+kind = "news"
+url = "https://www.forbes.com/"
+expect = ["main, #root, h1, h2", "a[href*='/sites/']"]
+
+[[site]]
+name = "independent"
+kind = "news"
+url = "https://www.independent.co.uk/"
+expect = ["main, #main, h1, h2", "a[href*='/news/']"]
+
+# Shopping and checkout pages
+
+[[site]]
+name = "amazon"
+kind = "shopping"
+url = "https://www.amazon.com/"
+expect = ["#twotabsearchtextbox, input[name=field-keywords], form[action*='validateCaptcha']"]
+
+[[site]]
+name = "amazon-cart"
+kind = "checkout"
+url = "https://www.amazon.com/gp/cart/view.html"
+expect = ["#sc-active-cart, #nav-cart, .sc-your-amazon-cart-is-empty, form[action*='validateCaptcha']"]
+
+[[site]]
+name = "ebay"
+kind = "shopping"
+url = "https://www.ebay.com/"
+expect = ["#gh-ac, input[name=_nkw]"]
+
+[[site]]
+name = "etsy"
+kind = "shopping"
+url = "https://www.etsy.com/"
+expect = ["input[name=search_query], #global-enhancements-search-query"]
+
+[[site]]
+name = "ikea"
+kind = "shopping"
+url = "https://www.ikea.com/us/en/"
+expect = ["input[type=search], #ikea-search-input"]
+
+[[site]]
+name = "apple-bag"
+kind = "checkout"
+url = "https://www.apple.com/shop/bag"
+expect = ["h1", "#globalnav, nav"]
+
+[[site]]
+name = "allbirds-cart"
+kind = "checkout"
+url = "https://www.allbirds.com/cart"
+expect = ["main, #MainContent", "h1, h2"]
+
+# Banking style sign-in pages
+
+[[site]]
+name = "paypal-login"
+kind = "banking"
+url = "https://www.paypal.com/signin"
+signin = true
+expect = ["input#email, input[name=login_email]"]
+
+[[site]]
+name = "chase"
+kind = "banking"
+url = "https://www.chase.com/"
+signin = true
+expect = ["iframe#logonbox, #logonbox, input#userId-text-input-field, a[href*='logon']"]
+
+[[site]]
+name = "bank-of-america"
+kind = "banking"
+url = "https://www.bankofamerica.com/"
+signin = true
+expect = ["input[id*=onlineId i], input[name*=onlineId i], input[type=password]"]
+
+[[site]]
+name = "wise-login"
+kind = "banking"
+url = "https://wise.com/login"
+signin = true
+expect = ["input[type=email], input[name=email]"]
+
+[[site]]
+name = "stripe-login"
+kind = "banking"
+url = "https://dashboard.stripe.com/login"
+signin = true
+expect = ["input[type=email], input[name=email]"]
+
+# Maps
+
+[[site]]
+name = "google-maps"
+kind = "maps"
+url = "https://www.google.com/maps/@51.5072,-0.1276,13z"
+expect = ["#searchboxinput, input[name=q], form[action*='consent']", "canvas, #scene, form[action*='consent']"]
+
+[[site]]
+name = "openstreetmap"
+kind = "maps"
+url = "https://www.openstreetmap.org/#map=13/51.5072/-0.1276"
+expect = ["#map", ".leaflet-tile-loaded, canvas"]
+
+[[site]]
+name = "apple-maps"
+kind = "maps"
+url = "https://maps.apple.com/"
+expect = ["canvas, .mk-map-view, main"]
+
+# Developer tools
+
+[[site]]
+name = "github"
+kind = "dev"
+url = "https://github.com/rust-lang/rust"
+expect = ["article.markdown-body, #readme", "a[href*='/rust-lang/rust/tree/'], [aria-labelledby=folders-and-files], table"]
+
+[[site]]
+name = "gitlab"
+kind = "dev"
+url = "https://gitlab.com/gitlab-org/gitlab"
+expect = ["main, #content-body, .project-home-panel, form[action*='challenge'], #challenge-form"]
+
+[[site]]
+name = "stackoverflow"
+kind = "dev"
+url = "https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array"
+expect = ["#question-header h1, h1", ".s-prose, .js-post-body"]
+
+[[site]]
+name = "npm"
+kind = "dev"
+url = "https://www.npmjs.com/package/react"
+expect = ["#readme, article", "h1, h2"]
+
+[[site]]
+name = "mdn"
+kind = "dev"
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript"
+expect = ["h1", "main p, article p, .section-content p"]
+
+# AI chat apps
+
+[[site]]
+name = "chatgpt"
+kind = "ai"
+url = "https://chatgpt.com/"
+expect = ["#prompt-textarea, textarea, [contenteditable=true], button, a[href*='login']"]
+
+[[site]]
+name = "claude"
+kind = "ai"
+url = "https://claude.ai/login"
+signin = true
+expect = ["input[type=email], button"]
+
+[[site]]
+name = "gemini"
+kind = "ai"
+url = "https://gemini.google.com/"
+expect = ["rich-textarea, [contenteditable=true], textarea, a[href*='accounts.google.com'], a[href*='signin'], button"]
+
+[[site]]
+name = "perplexity"
+kind = "ai"
+url = "https://www.perplexity.ai/"
+expect = ["textarea, [contenteditable=true], #ask-input"]
+
+[[site]]
+name = "copilot"
+kind = "ai"
+url = "https://copilot.microsoft.com/"
+expect = ["textarea, [contenteditable=true], button"]

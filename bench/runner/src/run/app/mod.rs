@@ -60,6 +60,24 @@ impl App {
         env: &[(String, String)],
         recipes: Option<&Path>,
     ) -> Result<Self, AgentbenchError> {
+        Self::launch_with(app, env, false, |profile| match recipes {
+            Some(recipes) => {
+                super::replay::copy_dir(recipes, &profile.join(tandem_recipes::store::DIR))
+            }
+            None => Ok(()),
+        })
+        .await
+    }
+
+    /// Launches as [`App::launch`] does, after `seed` fills the fresh profile folder,
+    /// such as with a settings file. A variable in `env` takes the place of a default.
+    /// `hidden` launches the app hidden (`open -j`), so its window never shows.
+    pub async fn launch_with(
+        app: &Path,
+        env: &[(String, String)],
+        hidden: bool,
+        seed: impl FnOnce(&Path) -> Result<(), AgentbenchError>,
+    ) -> Result<Self, AgentbenchError> {
         let shell = app.join("Contents/MacOS/tandem-shell");
         if !shell.is_file() {
             return Err(fail(format!(
@@ -81,10 +99,9 @@ impl App {
         };
         let owner = guard.dir.join(procs::OWNER_FILE);
         std::fs::write(&owner, std::process::id().to_string()).map_err(|e| io(&owner, e))?;
-        if let Some(recipes) = recipes {
-            let to = guard.profile().join(tandem_recipes::store::DIR);
-            super::replay::copy_dir(recipes, &to)?;
-        }
+        let profile = guard.profile();
+        std::fs::create_dir_all(&profile).map_err(|e| io(&profile, e))?;
+        seed(&profile)?;
         let mut vars = vec![
             ("TANDEM_PROFILE".to_owned(), path(&guard.profile())),
             ("TANDEM_SOCKET".to_owned(), path(&guard.socket())),
@@ -96,11 +113,21 @@ impl App {
             ("NO_COLOR".to_owned(), "1".to_owned()),
             ("RUST_LOG".to_owned(), "info".to_owned()),
         ];
-        vars.extend_from_slice(env);
+        for (key, value) in env {
+            match vars.iter_mut().find(|(k, _)| k == key) {
+                Some(var) => var.1.clone_from(value),
+                None => vars.push((key.clone(), value.clone())),
+            }
+        }
 
         let log = guard.log();
         let mut open = tokio::process::Command::new("open");
-        open.args(["-g", "-n", "-a"]).arg(app);
+        open.args(if hidden {
+            &["-g", "-j", "-n", "-a"][..]
+        } else {
+            &["-g", "-n", "-a"][..]
+        })
+        .arg(app);
         open.arg("--stdout").arg(&log).arg("--stderr").arg(&log);
         for (key, value) in &vars {
             open.arg("--env").arg(format!("{key}={value}"));

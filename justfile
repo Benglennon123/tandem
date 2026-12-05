@@ -308,6 +308,15 @@ bench-size *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- size {{ARGS}}
 
+# The site compatibility suite: about 60 real sites, logged out, in tandem with blocking
+# on and then off, judged works, degraded or broken. Needs the network. Takes about 20
+# minutes, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
+# --mode on|off|chrome for one leg, or --from FILE to judge saved legs again.
+# Writes target/site-compat/<time>.json and .md. See docs/site-compat.md.
+site-compat *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites {{ARGS}}
+
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
 # the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.
 # A few minutes and well under $1. Pass --accept to keep this run as the accepted one,
