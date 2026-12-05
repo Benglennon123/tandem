@@ -97,7 +97,7 @@ tandem runs twice, once with `blocking.ads_and_trackers` on, as it ships, and on
 
 ### Bot protection
 
-EasyPrivacy blocks the scripts and collectors of bot protection vendors: DataDome's `js.datadome.co/tags.js` and `api-js.datadome.co`, the first-party `dd.` hosts sites such as NYT serve DataDome from, and HUMAN's (PerimeterX) `client.perimeterx.net` and `px-cloud.net`. A site behind one of them then sees no check from the visitor and answers with a block page or a captcha. That fits what happened on 2026-12-04: NYT and Forbes, both behind DataDome, blocked tandem, a human tab in tandem included, while Chrome, with no blocker, passed. Since 2026-12-05 tandem's own list, `crates/tandem-adblock/lists/tandem.txt`, lets these through, as Firefox's tracking protection does for what it files as anti-fraud. The vendors still see the visitor, which is the price of the site working. That is a choice for the human to keep or reverse.
+EasyPrivacy blocks the scripts and collectors of bot protection vendors: DataDome's `js.datadome.co/tags.js` and `api-js.datadome.co`, the first-party `dd.` hosts sites such as NYT serve DataDome from, and HUMAN's (PerimeterX) `client.perimeterx.net` and `px-cloud.net`. A site behind one of them then sees no check from the visitor and answers with a block page or a captcha. That fits what happened on 2026-12-04: NYT and Forbes, both behind DataDome, blocked tandem, a human tab in tandem included, while Chrome, with no blocker, passed. It is not the whole story: on 2026-12-05, after hours with no visits, both worked in tandem with the checks still blocked, so the network's reputation counted most. Since 2026-12-05 tandem's own list, `crates/tandem-adblock/lists/tandem.txt`, lets these through, as Firefox's tracking protection does for what it files as anti-fraud. The vendors still see the visitor, which is the price of the site working. That is a choice for the human to keep or reverse.
 
 ## The Chrome baseline
 
@@ -115,7 +115,7 @@ Bot checks such as DataDome score how much a browser looks like the one it says 
 
 Fixed, as plain tandem mistakes:
 
-- The blocker stopped DataDome's and HUMAN's checks from running, so the sites behind them saw no check and blocked the visitor. This is the most likely cause of the block pages. See Bot protection above.
+- The blocker stopped DataDome's and HUMAN's checks from running, so the sites behind them got no signals from the visitor. A likely part of the block pages, though on 2026-12-05 NYT and Forbes worked in tandem even before the fix. See Bot protection above.
 - `Intl` formatted in `en-US` while `navigator.language` said `en-GB`. Bot checks compare the two, and pages showed US dates. See Locale and languages above.
 - `navigator.languages` and `Accept-Language` were `en-GB, en`, where Chrome sends `en-GB, en-US, en`.
 - Agent tabs said `document.hasFocus()` false until the agent first typed. They now emulate focus from the start, as the suite's Chrome does.
@@ -155,6 +155,34 @@ To add a site, add it to `sites.toml` with selectors that show logged out, run `
 
 ## Results
 
+Kept runs live in `bench/baselines/sites/`: `2026-12-04.md` and `2026-12-05.md` for the main list, and `2026-12-05-features.md`, `-journeys.md` and `-wide.md` for the other suites. The wide pass's JSON is kept gzipped. Judge a kept run again with `--from`, or compare a new run with it with `--baseline FILE`.
+
+### 2026-12-05, overnight
+
+In short: tandem now does as well as Chrome on every suite, except three sites of the wide pass that stalled under load and work when visited again.
+
+| Suite | tandem | Chrome |
+|---|---|---|
+| Main list, 61 sites | 60 work, 1 degraded, 0 broken | 58 work, 1 degraded, 2 broken |
+| Main list, blocking off | 60 work, 1 degraded, 0 broken | |
+| Local features, 22 cases | 22 work | 22 work |
+| The same, with a tailor on every page | 22 work | |
+| The same, with extensions on | 22 work | |
+| Journeys, 15 sites | 15 work | 15 work |
+| Wide pass, 362 top sites | 225 work, 3 degraded, 134 broken | 226 work, 3 degraded, 133 broken |
+
+Main list, against 2026-12-04 (`--baseline`): NYT, Forbes, Etsy and PayPal sign-in went from a bot check to working, in tandem, blocking off and Chrome alike, after hours with no visits. So the earlier checks were most likely this network's reputation after many visits, more than tandem. Bank of America works too, and three more runs of it, blocking on and off, all worked. Its "likely false positive" in the run was a shorter page variant, gone on the next runs. YouTube is still degraded in all three: the probe cannot start its player. Chrome alone was broken on Reddit and Stack Overflow, by bot checks.
+
+NYT, Forbes and Etsy were visited once more with blocking on and the bot protection exceptions in: all three work.
+
+Wide pass: 133 sites fail in both browsers, nearly all CDNs, APIs and DNS hosts with no page for a person. tandem was worse than Chrome on three: baidu.com, reg.ru and imdb.com showed a blank page still loading when read. This run had two browsers and builds going at once. Visited again in tandem, blocking on and off, all three work. reg.ru serves a script check page that reloads itself, and imdb.com redirects, so a busy machine can catch either mid load. Three sites tandem passed and Chrome did not were the same kind of timing. Twitter, f5.com and nginx.com were first marked degraded for errors that were Chromium's reports on their own headers, which the log scan now counts as the site's.
+
+Features: every case passes in both, including popups that answer their opener across origins, a download read back, an upload read by the page, a service worker, OPFS, WebGL 2, WebGPU, Wasm with SIMD and Web Audio. WebRTC between two peers in a page failed once in tandem and passed in Chrome, since tandem's mDNS candidates did not resolve. That needs macOS's Local Network permission, so the case is kept apart, for the human to run.
+
+Memory: every engine change ran `just mem-quick` before and after. Two runs of the base build gave 1277 and 1176 MB at 6 tabs, and the changes gave 1262 to 1316 MB, all inside that spread, with the browser, renderer and GPU processes flat.
+
+### 2026-12-04, the first baseline
+
 Kept runs live in `bench/baselines/sites/`. The first is `2026-12-04.md`, 61 sites in all three browsers. Six sites were visited again after a check was fixed, and those visits replace the first ones: `x` in all three, and `google-results`, `bing`, `duckduckgo`, `amazon` and `amazon-cart` in tandem.
 
 | | Works | Degraded | Broken |
@@ -175,6 +203,19 @@ What does not work, and why:
 - **Spotify and Netflix**: Widevine is offered once the CDM is in the profile. Spotify's licence still fails (its known limit), which a logged out check cannot reach.
 
 ## Fixed along the way
+
+On 2026-12-05, each in its own pull request into `nightly/site-reliability-20261205`:
+
+- **Pages formatted dates and numbers in `en-US` for everyone** (#274). Chromium's locale fell back to `en-US`, since the bundle kept only English strings, so `Intl` and `toLocaleString` ignored the macOS language. See Locale and languages.
+- **The page languages lacked `en-US`** (#275), unlike Chrome's.
+- **Agent tabs said they had no focus** until the agent typed (#276).
+- **The media watcher ran in sandboxed frames and named itself on every page** (#279). See Known noise from tandem.
+- **The blocker stopped bot protection checks** (#284). See Bot protection. A decision for the human.
+- **Release bundles failed** in `licenses_page.py`, which read `source.json` as a Rust report (#272).
+- **Bench, media test and agent check apps showed a window** (#267, #280). They launch hidden now.
+- **The Chrome baseline said `navigator.webdriver` true** (#273), so it looked more automated than tandem.
+
+On 2026-12-04:
 
 - **Agent navigation on YouTube took 30 seconds and timed out.** YouTube's script starts a second document (`&themeRefresh=1`) before the first one loads. An agent's `navigate` waited for the first document's `load`, which never comes. It now follows a document the page starts in its place (`agent/navigation.rs`, `replaced_by`). YouTube went from a 30 second timeout to about 3 seconds. Any site that replaces its document before load gains the same. This was agents only. The human's tabs never waited on it.
 - **The engine can log console errors and blocked requests.** `tandem::console` at debug logs each console error with its source. `tandem::adblock` at trace now logs the blocked address. Both are off by default.
