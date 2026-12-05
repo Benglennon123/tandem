@@ -55,7 +55,15 @@ wrap_display_handler! {
             let Some(browser) = browser.filter(|_| !urls.is_empty()) else {
                 return;
             };
-            *self.favicon.lock().unwrap_or_else(PoisonError::into_inner) = urls.clone();
+            tracing::debug!(?urls, "favicon urls reported");
+            let page = browser
+                .main_frame()
+                .map(|f| CefString::from(&f.url()).to_string())
+                .unwrap_or_default();
+            self.favicon
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .set(&page, urls.clone());
             fetch_favicon(browser, urls, 0, self.favicon.clone(), self.events.clone());
         }
 
@@ -78,11 +86,17 @@ wrap_display_handler! {
         ) {
             let main = frame.is_some_and(|f| f.is_main() != 0);
             if let (true, Some(url)) = (main, url) {
-                // A new address: forget the last page's icon URLs. Sound is kept,
-                // since a same-page URL change, as Spotify makes while you browse,
-                // leaves it playing. Load start forgets it for a new document.
-                self.favicon.lock().unwrap_or_else(PoisonError::into_inner).clear();
-                (self.events)(PageEvent::Address(url.to_string()));
+                // A new address on another site: forget the last page's icon URLs.
+                // A same-page URL change, as a single-page app makes, keeps them,
+                // so an icon still downloading lands. So does sound, as Spotify
+                // plays on while you browse. Load start forgets both for a new
+                // document.
+                let url = url.to_string();
+                self.favicon
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .address_changed(&url);
+                (self.events)(PageEvent::Address(url));
             }
         }
     }

@@ -1,11 +1,74 @@
-//! Finds a page's favicon URLs in its HTML.
+//! Finds a page's favicon URLs in its HTML, and keeps track of which ones a
+//! tab is fetching.
 //!
 //! CEF does not always report the icons a page declares, so the embedder reads
 //! them from the page source. This is a light scan of `<link>` tags, not a full
 //! HTML parse: it only needs `rel` and `href`.
+//!
+//! [`IconRequest`] holds the URLs being fetched for the page showing now. A
+//! download whose URLs are no longer the request's is stale and dropped. A
+//! single-page app's own URL changes, through `history.pushState`, keep the
+//! request, so its icon still lands. A new document or another site drops it.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
 use url::Url;
+
+/// The favicon URLs a tab is fetching, and the page they were found for.
+#[derive(Debug, Default)]
+pub(crate) struct IconRequest {
+    /// The page's origin, as `scheme://host:port`.
+    origin: Option<String>,
+    /// The icon URLs, best first. Empty until the page reports some or loads.
+    urls: Vec<String>,
+}
+
+impl IconRequest {
+    /// Fetches `urls` for `page` from now on. Downloads for older URLs go stale.
+    pub(crate) fn set(&mut self, page: &str, urls: Vec<String>) {
+        self.origin = origin(page);
+        self.urls = urls;
+    }
+
+    /// Whether no icon URLs are known for the page showing now.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.urls.is_empty()
+    }
+
+    /// Whether a download for `urls` is still wanted.
+    pub(crate) fn is_current(&self, urls: &[String]) -> bool {
+        !self.urls.is_empty() && self.urls == urls
+    }
+
+    /// The tab's address changed to `url`. A move within the same origin, as a
+    /// single-page app makes with `history.pushState`, keeps the page's icons.
+    /// Another origin drops them.
+    pub(crate) fn address_changed(&mut self, url: &str) {
+        if self.origin.is_none() || self.origin != origin(url) {
+            self.clear();
+        }
+    }
+
+    /// A new document started. Its icons are its own to report.
+    pub(crate) fn new_document(&mut self) {
+        self.clear();
+    }
+
+    fn clear(&mut self) {
+        self.origin = None;
+        self.urls.clear();
+    }
+}
+
+/// `url`'s origin as `scheme://host:port`, for http and https only.
+fn origin(url: &str) -> Option<String> {
+    let url = Url::parse(url).ok()?;
+    matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
+}
+
+/// Whether `a` and `b` are web pages on the same origin.
+pub(crate) fn same_origin(a: &str, b: &str) -> bool {
+    origin(a).is_some_and(|o| origin(b).as_ref() == Some(&o))
+}
 
 /// Icon URLs a page declares with `<link rel="icon">` and similar, in page order,
 /// resolved against `page`. Ends with `/favicon.ico` on the page's origin.
@@ -110,6 +173,66 @@ mod tests {
             candidates(html, "https://a.test/x"),
             ["https://a.test/favicon.ico"]
         );
+    }
+
+    fn request(page: &str) -> IconRequest {
+        let mut r = IconRequest::default();
+        r.set(page, candidates("<link rel=icon href=/i.png>", page));
+        r
+    }
+
+    #[test]
+    fn pushstate_keeps_the_icon_being_fetched() {
+        // dash.cloudflare.com moves to /<account>/<zone> after load, while the
+        // icon is still downloading. That download must still land.
+        let mut r = request("https://dash.cloudflare.com/");
+        let urls = r.urls.clone();
+        r.address_changed("https://dash.cloudflare.com/abc123/tandem-browser.com");
+        assert!(r.is_current(&urls));
+        assert!(!r.is_empty());
+    }
+
+    #[test]
+    fn another_site_drops_the_icon() {
+        let mut r = request("https://dash.cloudflare.com/");
+        let urls = r.urls.clone();
+        r.address_changed("https://github.com/");
+        assert!(!r.is_current(&urls));
+        assert!(r.is_empty());
+        // Same host, other scheme or port, is another origin too.
+        let mut r = request("https://a.test/");
+        r.address_changed("http://a.test/");
+        assert!(r.is_empty());
+        let mut r = request("https://a.test/");
+        r.address_changed("https://a.test:8443/");
+        assert!(r.is_empty());
+    }
+
+    #[test]
+    fn a_new_document_drops_the_icon() {
+        let mut r = request("https://a.test/");
+        let urls = r.urls.clone();
+        r.new_document();
+        assert!(!r.is_current(&urls));
+        // With nothing being fetched, an address change has nothing to keep.
+        r.address_changed("https://a.test/x");
+        assert!(r.is_empty());
+    }
+
+    #[test]
+    fn newer_urls_make_older_downloads_stale() {
+        let mut r = request("https://a.test/");
+        let old = r.urls.clone();
+        r.set("https://a.test/", vec!["https://a.test/new.svg".into()]);
+        assert!(!r.is_current(&old));
+        assert!(!r.is_current(&[]));
+    }
+
+    #[test]
+    fn same_origin_ignores_path_and_query() {
+        assert!(same_origin("https://a.test/x?q=1", "https://a.test/y#z"));
+        assert!(!same_origin("https://a.test/", "https://b.a.test/"));
+        assert!(!same_origin("about:blank", "about:blank"));
     }
 
     #[test]
