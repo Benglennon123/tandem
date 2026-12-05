@@ -6,6 +6,7 @@
   --wash: #ECE8DF;
   --rule: #E2DDD2;
   --tray: #ECE8DF;
+  --bezel: #22201C;
   --ink: #22201C;
   --ink-2: #6B665D;
   --ink-3: #857F74;
@@ -35,6 +36,7 @@
     --wash: #252420;
     --rule: #3A3833;
     --tray: #131210;
+    --bezel: #131210;
     --ink: #F2EEE6;
     --ink-2: #B4AFA5;
     --ink-3: #7E786F;
@@ -128,8 +130,7 @@ section + section { border-top: 1px solid var(--rule); }
   font-weight: 500;
 }
 
-/* A chapter of the home page: its number, its name, then a hairline to the edge.
-   The names match the nav. */
+/* A section's name, then a hairline to the edge. */
 .eyebrow.chapter {
   display: flex;
   align-items: center;
@@ -137,7 +138,6 @@ section + section { border-top: 1px solid var(--rule); }
   margin-bottom: 24px;
   color: var(--ink);
 }
-.eyebrow.chapter span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .eyebrow.chapter::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
 
 h2 {

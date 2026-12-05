@@ -233,6 +233,18 @@ impl Page for RecordedPage {
         })
     }
 
+    async fn dev_log(
+        &mut self,
+        query: tandem_core::DevLogQuery,
+    ) -> Result<tandem_core::DevLog, EngineError> {
+        push(&self.calls, format!("dev_log {:?}", query.since));
+        Ok(tandem_core::DevLog {
+            console: vec!["error: boom (/app.js:1)".to_owned()],
+            network: Vec::new(),
+            note: None,
+        })
+    }
+
     async fn preview_tailor(
         &mut self,
         tailor: Option<tandem_core::ActiveTailor>,

@@ -27,8 +27,14 @@ fn copy_tip() -> String {
 }
 
 impl State {
-    /// True while the window is in native fullscreen, where macOS hides the traffic lights.
+    /// True while the window fills its screen, in macOS full screen or whole
+    /// screen. Either way the layout leaves no room for traffic lights.
     pub(super) fn window_fullscreen(&self) -> bool {
+        self.window_fills_screen() || self.window_native_fullscreen()
+    }
+
+    /// True while the window is in macOS full screen.
+    pub(super) fn window_native_fullscreen(&self) -> bool {
         self.ui
             .window
             .styleMask()

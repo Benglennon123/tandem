@@ -155,7 +155,7 @@ impl AgentPage {
     }
 
     /// The page's DevTools, with page and lifecycle events on.
-    async fn page_events(&mut self) -> Result<DevTools, EngineError> {
+    pub(super) async fn page_events(&mut self) -> Result<DevTools, EngineError> {
         let devtools = self.devtools().await?;
         if !self.page_events_on {
             devtools.call("Page.enable", Value::Null).await?;
@@ -460,6 +460,13 @@ impl Page for AgentPage {
 
     async fn signed_in(&mut self) -> Result<bool, EngineError> {
         self.looks_signed_in().await
+    }
+
+    async fn dev_log(
+        &mut self,
+        query: tandem_core::DevLogQuery,
+    ) -> Result<tandem_core::DevLog, EngineError> {
+        self.read_log(&query).await
     }
 
     async fn frame(&mut self) -> Result<Frame, EngineError> {

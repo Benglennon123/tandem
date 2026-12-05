@@ -82,7 +82,7 @@ Sent while "Share anonymous usage" is on.
 These were asked for and are left for later, each with a reason.
 
 - **An extension install with extensions off, a password fill with nothing to fill, a page that needs translating.** `missing_feature` has a word for each, but tandem has no place that sees these yet. Record `Event::MissingFeature` from the code that first notices them.
-- **Agent console and network reads, and page comments an agent picks up.** These are being built on other branches. A new code mode call needs nothing here: `agent_script_ran` counts every name in `OPS`, so a call named `logs` arrives as `op_logs`. A new event for them adds a variant, a row here, and an example in `src/event/allowlist.rs`.
+- **Page comments an agent picks up.** Being built on another branch. A new code mode call needs nothing here: `agent_script_ran` counts every name in `OPS`, as it already counts console and network reads as `op_logs`. A new event for comments adds a variant, a row here, and an example in `src/event/allowlist.rs`.
 
 ### Agent sessions
 

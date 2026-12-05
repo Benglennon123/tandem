@@ -1,0 +1,71 @@
+---
+// The agent benchmark: what it measures, against which tools, and how to run it.
+// From bench/README.md and bench/docs. No numbers until a release run makes them
+// (bench/docs/release.md), so this section states the method only.
+import { repo } from '../lib/links';
+
+const tools = ['Playwright MCP', 'Chrome DevTools MCP', 'browser-use', 'tandem'];
+const tiers = [
+  ['Local', 'One capability per task, on small sites served from your own Mac.'],
+  ['Harder', 'Filters, comboboxes, wizards and long virtual lists, the patterns where agents struggle most.'],
+  ['Hard', 'Pages too big to read whole, and long jobs over many steps.'],
+  ['Holdout', 'Six tasks no tool is ever tuned on, to check a gain carries over.'],
+  ['Online', 'Fixed subsets of WebVoyager, Online-Mind2Web and WebArena-Verified, on real sites.'],
+];
+---
+<section id="agent-benchmark">
+  <div class="wrap">
+    <p class="eyebrow chapter">Agent benchmark</p>
+    <h2>Cost per task, with everything else held still.</h2>
+    <p class="intro">Every tool gets the same model, the same prompt, the same step limit and a fresh browser. Only the tool changes, so a difference in the results comes from the tool.</p>
+
+    <div class="grid two">
+      <div class="card">
+        <h3>What it measures</h3>
+        <p>Dollars per task is the headline. Pass rate, tokens, turns and time sit beside it. A cheaper tool that fails more tasks does not win: cost is compared at the same pass rate, on the same model.</p>
+      </div>
+      <div class="card">
+        <h3>How a task is checked</h3>
+        <p>The agent loop is Claude Code, run headless with only the tool under test. Each check reads what the test site recorded, not the page, so a pass never depends on how a tool shows pages.</p>
+      </div>
+    </div>
+
+    <h3 class="sub">The tools</h3>
+    <p class="tools">{tools.map((t) => <span class={t === 'tandem' ? 'us' : undefined}>{t}</span>)}</p>
+
+    <h3 class="sub">The tiers</h3>
+    <ul class="reasons">
+      {tiers.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}
+    </ul>
+
+    <div class="card pending">
+      <h3>Results</h3>
+      <p>Published numbers come from one release run, with its claims and its method fixed before it starts: three runs per task, in a shuffled order, reported with intervals. That run hasn’t happened yet, so this page makes no claim. When it has, the results go here, next to how to rerun them.</p>
+      <pre><code>just agentbench --harness playwright --harness tandem --task nav-links --runs 1</code></pre>
+      <p><a href={`${repo}/tree/main/bench`}>The benchmark, its tasks and its method</a></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .sub { margin: 56px 0 16px; font-size: 14px; color: var(--ink-3); }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+  .tools span {
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-row);
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+  .tools .us { color: var(--ink); border-color: var(--ink-3); }
+  .pending { margin-top: 56px; }
+  .pending p + pre, .pending pre + p { margin-top: 16px; }
+  pre {
+    margin: 16px 0 0;
+    padding: 16px;
+    background: var(--paper);
+    border-radius: var(--r-row);
+    overflow-x: auto;
+    font: 400 13px/20px var(--mono);
+  }
+</style>

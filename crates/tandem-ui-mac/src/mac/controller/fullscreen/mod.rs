@@ -1,4 +1,5 @@
-//! HTML fullscreen: a page asked to fill the screen, as YouTube's fullscreen button does.
+//! Fullscreen. A page asked to fill the screen, as YouTube's fullscreen
+//! button does, here. The whole window filling its screen in [`window`].
 //!
 //! The tab's view leaves the page sheet for the window's content, above the
 //! sidebar and toolbar, and the window's toolbar hides. A window that is not in
@@ -12,6 +13,7 @@
 
 mod motion;
 mod screen;
+mod window;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -34,6 +36,10 @@ pub(super) struct Fullscreen {
     /// The window as it was before it covered the screen. Kept until the
     /// window is back on its own frame, so it outlives `page` while leaving.
     cover: Option<ScreenCover>,
+    /// The window as it was before it filled its screen in window fullscreen.
+    window: Option<ScreenCover>,
+    /// Bumped on every window fullscreen change, apart from the page's.
+    window_generation: Rc<Cell<u64>>,
     /// True while the window's frame animates and the page follows it.
     following: bool,
     /// Bumped on every change, so a motion that ends late does nothing.
@@ -47,6 +53,8 @@ impl Fullscreen {
         Self {
             page: None,
             cover: None,
+            window: None,
+            window_generation: Rc::new(Cell::new(0)),
             following: false,
             generation: Rc::new(Cell::new(0)),
             controller: Weak::from(controller),
@@ -56,6 +64,12 @@ impl Fullscreen {
     fn bump(&self) -> u64 {
         let generation = self.generation.get().wrapping_add(1);
         self.generation.set(generation);
+        generation
+    }
+
+    fn bump_window(&self) -> u64 {
+        let generation = self.window_generation.get().wrapping_add(1);
+        self.window_generation.set(generation);
         generation
     }
 }
@@ -98,6 +112,10 @@ impl State {
         if self.fullscreen.cover.is_some() {
             let generation = self.fullscreen.bump();
             self.fullscreen_left(generation);
+        }
+        if self.fullscreen.window.is_some() {
+            let generation = self.fullscreen.bump_window();
+            self.window_unfilled(generation);
         }
     }
 
@@ -349,11 +367,14 @@ impl State {
         Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height)
     }
 
-    /// Hides the window's toolbar while a page is fullscreen. A visible
+    /// Hides the window's toolbar while a page or the window is fullscreen. A visible
     /// toolbar stays pinned above the page as a gray bar.
     fn sync_toolbar_visible(&self) {
         if let Some(toolbar) = self.ui.window.toolbar() {
-            toolbar.setVisible(toolbar_visible(self.fullscreen.page.as_ref()));
+            toolbar.setVisible(toolbar_visible(
+                self.fullscreen.page.as_ref(),
+                self.window_fills_screen(),
+            ));
         }
     }
 }

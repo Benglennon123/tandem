@@ -235,6 +235,18 @@ pub trait Page: Send + Sync {
         })
     }
 
+    /// The page's console messages and requests, as `query` asks. The engine keeps
+    /// them from the first time an agent drives the page. See ADR 0058.
+    async fn dev_log(
+        &mut self,
+        query: tandem_core::DevLogQuery,
+    ) -> Result<tandem_core::DevLog, EngineError> {
+        let _ = query;
+        Err(EngineError::Unsupported {
+            what: "dev_log".to_owned(),
+        })
+    }
+
     /// Captures the page after the last action, for the human's replay, marked
     /// where that action happened. Never handed to an agent. See ADR 0034.
     async fn frame(&mut self) -> Result<tandem_core::trail::Frame, EngineError> {

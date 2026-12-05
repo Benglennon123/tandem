@@ -137,11 +137,12 @@ use objc2::{
     AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSAutoresizingMaskOptions, NSControl, NSControlSize,
-    NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling, NSImageView,
-    NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField, NSTextFieldDelegate,
-    NSTextView, NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindow, NSWindowButton,
-    NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility, NSWindowToolbarStyle,
+    NSApplication, NSApplicationPresentationOptions, NSAutoresizingMaskOptions, NSControl,
+    NSControlSize, NSControlTextEditingDelegate, NSFocusRingType, NSImage, NSImageScaling,
+    NSImageView, NSMenuItem, NSProgressIndicator, NSProgressIndicatorStyle, NSTextField,
+    NSTextFieldDelegate, NSTextView, NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindow,
+    NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSData, NSNotification, NSObject, NSPoint, NSRect, NSSize, NSString};
 use tandem_core::{Control, TabId};

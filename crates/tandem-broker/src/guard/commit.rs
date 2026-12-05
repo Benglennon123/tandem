@@ -45,8 +45,10 @@ const VERBS: [&str; 24] = [
 const PAYMENT_VERBS: [&str; 4] = ["pay", "buy", "purchase", "donate"];
 
 /// Phrases anywhere in a name that commit.
-const PHRASES: [&str; 9] = [
+const PHRASES: [&str; 11] = [
     "sign and send",
+    "complete booking",
+    "complete reservation",
     "cancel subscription",
     "cancel order",
     "cancel booking",
@@ -269,8 +271,10 @@ mod tests {
             ("e3", "link", "Post comment"),
             ("e4", "button", "Create repository"),
             ("e5", "menuitem", "Cancel subscription"),
+            ("e6", "button", "Complete booking"),
+            ("e7", "button", "Complete reservation"),
         ]);
-        for r in ["e1", "e2", "e3", "e4", "e5"] {
+        for r in ["e1", "e2", "e3", "e4", "e5", "e6", "e7"] {
             let found = commit(&click_on(r), seen(&refs));
             assert!(found.is_some_and(|c| !c.payment), "{r}");
         }

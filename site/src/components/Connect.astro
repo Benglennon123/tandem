@@ -1,0 +1,33 @@
+---
+// How an agent gets to tandem: one setup command, then it starts tandem when it needs it.
+const clients = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex'];
+---
+<section id="connect">
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow chapter">Connect</p>
+      <h2>One command, then forget it.</h2>
+      <p class="intro">tandem speaks MCP, so any agent that does can use it. Setup is built in for {clients.join(', ')}, and it prints a config for anything else. Your agent opens tandem when it needs a browser.</p>
+      <p><a href="/how-it-works#connection">What happens when an agent connects</a></p>
+    </div>
+    <pre><span class="hint">$</span> tandem-mcp setup claude-code
+<span class="hint">added tandem to Claude Code for every project</span></pre>
+  </div>
+</section>
+
+<style>
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .intro { margin-bottom: 16px; }
+  pre {
+    margin: 0;
+    padding: 20px;
+    background: var(--sheet);
+    border-radius: var(--r-sheet);
+    overflow-x: auto;
+    font: 400 13px/20px var(--mono);
+  }
+  .hint { color: var(--ink-3); }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; gap: 32px; }
+  }
+</style>
