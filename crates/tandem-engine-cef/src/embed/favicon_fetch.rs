@@ -1,13 +1,13 @@
 //! Finds and downloads a page's favicon as PNG bytes.
 
 use super::*;
+use crate::favicon::IconRequest;
 
 /// Largest favicon edge to fetch, in pixels. Twice the 16 point row icon, for Retina.
 pub(super) const FAVICON_PX: u32 = 32;
 
-/// Favicon URLs for the page showing now. Empty until the page reports some or
-/// finishes loading. A download whose list has since changed is stale and dropped.
-pub(super) type FaviconRequest = Arc<Mutex<Vec<String>>>;
+/// Favicon URLs for the page showing now. See [`IconRequest`].
+pub(super) type FaviconRequest = Arc<Mutex<IconRequest>>;
 
 wrap_string_visitor! {
     pub(super) struct IconLinkVisitor {
@@ -26,15 +26,15 @@ wrap_string_visitor! {
             }
             {
                 let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
-                // The page reported its own icons, or moved on, while the source was read.
-                let moved = self
-                    .browser
-                    .main_frame()
-                    .is_none_or(|f| CefString::from(&f.url()).to_string() != self.page);
+                // The page reported its own icons, or went to another site, while
+                // the source was read. A single-page app's own URL change is fine.
+                let moved = self.browser.main_frame().is_none_or(|f| {
+                    !crate::favicon::same_origin(&CefString::from(&f.url()).to_string(), &self.page)
+                });
                 if !current.is_empty() || moved {
                     return;
                 }
-                current.clone_from(&urls);
+                current.set(&self.page, urls.clone());
             }
             fetch_favicon(&self.browser, urls, 0, self.current.clone(), self.events.clone());
         }
@@ -77,11 +77,17 @@ wrap_download_image_callback! {
             http_status_code: i32,
             image: Option<&mut Image>,
         ) {
-            let stale = *self.current.lock().unwrap_or_else(PoisonError::into_inner) != self.urls;
+            let stale = !self
+                .current
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_current(&self.urls);
             if stale {
+                tracing::debug!(url = self.urls.get(self.index).map(String::as_str), "favicon stale, dropped");
                 return;
             }
             if let Some(png) = image.and_then(|i| png_bytes(i)) {
+                tracing::debug!(url = self.urls.get(self.index).map(String::as_str), "favicon arrived");
                 (self.events)(PageEvent::Favicon(png));
                 return;
             }
