@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use tandem_history::frecency::frecency;
 use tandem_history::{HistoryEntry, Visitor};
 
-use super::command::{CommandAction, CommandItem};
+use super::command::{CommandAction, CommandItem, RowKind};
 use super::fuzzy::fuzzy_match;
 
 /// Points a history suggestion gives up next to an open tab with the same match.
@@ -62,6 +62,7 @@ pub(crate) fn history_item(entry: &HistoryEntry) -> CommandItem {
         },
         hint: "Open",
         agent: false,
+        kind: RowKind::Page,
     }
 }
 
@@ -95,7 +96,8 @@ pub(crate) fn history_items(entries: &[&HistoryEntry]) -> Vec<CommandItem> {
             let mut item = history_item(entry);
             let address = short_url(&entry.url);
             item.subtitle = format!("{address} · {who}, {when}");
-            item.hint = "⌘⌫ to remove";
+            item.hint = "Open";
+            item.kind = RowKind::History;
             item
         })
         .collect()

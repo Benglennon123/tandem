@@ -1,0 +1,25 @@
+---
+// How tandem works, part by part, then why it is open source.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import HowItWorks from '../components/HowItWorks.astro';
+import OpenSource from '../components/OpenSource.astro';
+import Footer from '../components/Footer.astro';
+---
+<Base
+  title="How tandem works"
+  description="How tandem works: one Chromium engine for you and your agents, a local connection, one script per task, pages read as text, and a broker that checks every action."
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="How it works"
+      title="What happens when an agent uses tandem."
+      intro="From the command your agent runs to the tab it works in, and what checks each step on the way."
+    />
+    <HowItWorks />
+    <OpenSource />
+  </main>
+  <Footer />
+</Base>

@@ -42,6 +42,13 @@ pub(super) fn glance_key(code: u16, command: bool, others: bool) -> Option<Glanc
 /// A running key monitor. Dropping it stops the monitor.
 pub(in crate::mac::controller) struct KeyMonitor(Retained<AnyObject>);
 
+impl From<Retained<AnyObject>> for KeyMonitor {
+    /// Takes a monitor from `addLocalMonitorForEventsMatchingMask:handler:`.
+    fn from(monitor: Retained<AnyObject>) -> Self {
+        Self(monitor)
+    }
+}
+
 impl Drop for KeyMonitor {
     fn drop(&mut self) {
         // SAFETY: the object came from `addLocalMonitorForEventsMatchingMask:handler:`

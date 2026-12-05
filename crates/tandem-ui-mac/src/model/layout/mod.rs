@@ -36,7 +36,7 @@ pub use self::strip::{
 
 #[cfg(test)]
 use super::sidebar::Sidebar;
-use crate::tokens::{radius, space};
+use crate::tokens::{HAIRLINE, radius, space};
 
 /// Height of the toolbar row that shares the top of the sidebar with the traffic lights.
 pub const TRAFFIC_LIGHT_ZONE: f64 = 40.0;
@@ -80,9 +80,15 @@ pub const PEEK_HIDE_GAP: f64 = space::S24;
 /// Widest command bar.
 pub const COMMAND_WIDTH: f64 = 640.0;
 /// Height of the command bar's input line.
-pub const COMMAND_INPUT_HEIGHT: f64 = space::S48;
+pub const COMMAND_INPUT_HEIGHT: f64 = space::S48 + space::S8;
 /// Height of one command bar result.
-pub const COMMAND_ROW_HEIGHT: f64 = 44.0;
+pub const COMMAND_ROW_HEIGHT: f64 = 36.0;
+/// Height of the command bar's top hit, the taller first result.
+pub const COMMAND_LEAD_HEIGHT: f64 = space::S48 + space::S4;
+/// Height of a group header over command bar results.
+pub const COMMAND_HEADER_HEIGHT: f64 = space::S24;
+/// Height of the key hints along the command bar's foot.
+pub const COMMAND_FOOTER_HEIGHT: f64 = space::S32;
 /// Padding above and below the command bar results.
 pub const COMMAND_LIST_PAD: f64 = space::S8;
 
@@ -267,21 +273,22 @@ pub fn page_frame(index: usize, active: usize, width: f64, height: f64, drag: f6
     Rect::new(slot * width + drag, 0.0, width, height.max(0.0))
 }
 
-/// Frame of the command bar over the content, for a number of result rows.
+/// Frame of the command bar over the content, over a results list `list` high,
+/// and the key hints under it if `hints`.
 #[must_use]
-pub fn command_bar_frame(content: Rect, rows: usize) -> Rect {
+pub fn command_bar_frame(content: Rect, list: f64, hints: bool) -> Rect {
     let width = COMMAND_WIDTH.min(content.width - 48.0).max(280.0);
-    #[allow(clippy::cast_precision_loss)]
-    let list = if rows == 0 {
-        0.0
-    } else {
-        rows as f64 * COMMAND_ROW_HEIGHT + 2.0 * COMMAND_LIST_PAD + 1.0
+    // The list under its hairline, and the key hints under theirs.
+    let below = match (list > 0.0, hints) {
+        (false, _) => 0.0,
+        (true, false) => list + HAIRLINE,
+        (true, true) => list + 2.0 * HAIRLINE + COMMAND_FOOTER_HEIGHT,
     };
     Rect::new(
         content.x + (content.width - width) / 2.0,
         content.y + (content.height * 0.18).max(48.0),
         width,
-        COMMAND_INPUT_HEIGHT + list,
+        COMMAND_INPUT_HEIGHT + below,
     )
 }
 
@@ -385,11 +392,11 @@ mod tests {
     #[test]
     fn command_bar_is_centred_over_content() {
         let content = Rect::new(240.0, 8.0, 952.0, 784.0);
-        let r = command_bar_frame(content, 3);
+        let r = command_bar_frame(content, 3.0 * COMMAND_ROW_HEIGHT, true);
         assert!(((r.x - content.x) - (content.max_x() - r.max_x())).abs() < 1e-9);
         assert!((r.width - COMMAND_WIDTH).abs() < 1e-9);
-        assert!(r.height > command_bar_frame(content, 0).height);
-        let narrow = command_bar_frame(Rect::new(0.0, 0.0, 400.0, 600.0), 0);
+        assert!(r.height > command_bar_frame(content, 0.0, true).height);
+        let narrow = command_bar_frame(Rect::new(0.0, 0.0, 400.0, 600.0), 0.0, true);
         assert!(narrow.width <= 400.0);
     }
 }

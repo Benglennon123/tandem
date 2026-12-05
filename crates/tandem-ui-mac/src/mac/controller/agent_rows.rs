@@ -19,7 +19,7 @@ pub(super) const TITLE_X: f64 = space::S8 + ROW_BADGE + space::S8;
 
 impl State {
     /// How an agent tab's state shows, after the agent activity setting.
-    fn agent_tone(&self, agent: &AgentTab) -> Tone {
+    pub(super) fn agent_tone(&self, agent: &AgentTab) -> Tone {
         self.appearance.tone(GroupState::of([&agent.control]))
     }
 

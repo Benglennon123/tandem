@@ -69,10 +69,10 @@ impl PageFullscreen {
     }
 }
 
-/// Whether the window's toolbar shows. It hides while a page is fullscreen, so
-/// nothing sits above the page.
-pub fn toolbar_visible(fullscreen: Option<&PageFullscreen>) -> bool {
-    fullscreen.is_none()
+/// Whether the window's toolbar shows. It hides while a page is fullscreen, or
+/// the window fills its screen, so nothing sits above the page.
+pub fn toolbar_visible(fullscreen: Option<&PageFullscreen>, window_fills_screen: bool) -> bool {
+    fullscreen.is_none() && !window_fills_screen
 }
 
 #[cfg(test)]
@@ -119,7 +119,12 @@ mod tests {
     #[test]
     fn the_toolbar_hides_while_a_page_is_fullscreen() {
         let f = PageFullscreen::enter(tab(), false);
-        assert!(!toolbar_visible(Some(&f)));
-        assert!(toolbar_visible(None));
+        assert!(!toolbar_visible(Some(&f), false));
+        assert!(toolbar_visible(None, false));
+    }
+
+    #[test]
+    fn the_toolbar_hides_while_the_window_fills_its_screen() {
+        assert!(!toolbar_visible(None, true));
     }
 }

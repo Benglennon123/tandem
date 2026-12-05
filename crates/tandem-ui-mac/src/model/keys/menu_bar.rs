@@ -15,6 +15,14 @@ impl Modifiers {
         control: true,
         option: false,
     };
+
+    /// Control, Command and Shift.
+    pub const CMD_CTRL_SHIFT: Self = Self {
+        command: true,
+        shift: true,
+        control: true,
+        option: false,
+    };
 }
 
 /// A standard Mac menu item, handled through the responder chain.
@@ -47,6 +55,8 @@ pub enum SystemAction {
     Minimize,
     /// Enter or leave full screen.
     FullScreen,
+    /// Fill the whole display, past a camera notch, or stop.
+    WholeScreen,
     /// Close the whole window.
     CloseWindow,
 }
@@ -171,6 +181,7 @@ pub fn menu_bar() -> Vec<BarMenu> {
     let window = vec![
         system(S::Minimize, "Minimize", "m", M::CMD),
         system(S::FullScreen, "Enter Full Screen", "f", M::CMD_CTRL),
+        system(S::WholeScreen, "Enter Whole Screen", "f", M::CMD_CTRL_SHIFT),
         system(S::CloseWindow, "Close Window", "w", M::CMD_SHIFT),
     ];
 
@@ -333,6 +344,7 @@ mod tests {
             ("p", M::CMD, Chrome(C::Print)),
             ("m", M::CMD, System(S::Minimize)),
             ("f", M::CMD_CTRL, System(S::FullScreen)),
+            ("f", M::CMD_CTRL_SHIFT, System(S::WholeScreen)),
             ("[", M::CMD, Chrome(C::Back)),
             ("]", M::CMD, Chrome(C::Forward)),
         ];
@@ -422,6 +434,7 @@ mod tests {
             S::SelectAll,
             S::Minimize,
             S::FullScreen,
+            S::WholeScreen,
             S::CloseWindow,
         ] {
             let n = all
