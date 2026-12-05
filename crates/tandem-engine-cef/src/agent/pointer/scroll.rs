@@ -68,7 +68,8 @@ impl AgentPage {
                 devtools = self.frame_devtools(&located).await?;
                 let backend = json!({ "backendNodeId": located.backend });
                 if to == ScrollTo::IntoView {
-                    let watch = self.watch().await?;
+                    let mut watch = self.watch().await?;
+                    watch.quick();
                     devtools.call("DOM.scrollIntoViewIfNeeded", backend).await?;
                     self.settled(watch).await?;
                     return self.noted(located.note).await;
@@ -90,7 +91,9 @@ impl AgentPage {
         let view = layout_viewport(&page).await?;
         let point = point.unwrap_or_else(|| view.centre()).minus(offset);
         let mut watch = self.watch().await?;
+        watch.quick();
         let mut now = scroller(&devtools, object.as_deref(), None).await?;
+        let start = now;
         if let Some(p) = jump {
             // Setting `scrollTop` fires the box's scroll event, so a virtual list renders
             // the rows it lands on.
@@ -128,7 +131,7 @@ impl AgentPage {
         }
         let after = now;
         // A feed loads more once a scroll reaches its end, often after a timer.
-        if wheel::at_end(to, after) {
+        if wheel::reached_end(to, start, after) {
             watch.expect_late();
         }
         self.settled(watch).await?;

@@ -173,7 +173,8 @@ impl AgentPage {
         let located = self.locate(target).await?;
         self.aimed_at(&located, MarkShape::Box);
         let devtools = self.input_devtools().await?.at(located.session.clone());
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        watch.quick();
         let note = self.choose(&devtools, &located, values).await?;
         self.settled(watch).await?;
         self.noted(join([located.note, note])).await
@@ -188,7 +189,8 @@ impl AgentPage {
         let located = self.locate(target).await?;
         let devtools = self.input_devtools().await?.at(located.session.clone());
         let object = resolve(&devtools, located.backend).await?;
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        watch.quick();
         let chosen = call_on(&devtools, select::click_option(&object)).await?;
         match Selected::read(&chosen) {
             Selected::NotSelect => Ok(None),
@@ -227,7 +229,8 @@ impl AgentPage {
         self.aimed_at(&located, MarkShape::Box);
         let devtools = self.frame_devtools(&located).await?;
         let files: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
-        let watch = self.watch().await?;
+        let mut watch = self.watch().await?;
+        watch.quick();
         let params = json!({ "files": files, "backendNodeId": located.backend });
         devtools
             .call("DOM.setFileInputFiles", params)

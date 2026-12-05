@@ -196,11 +196,23 @@ pub(crate) fn hover(at: Point) -> Vec<MouseEvent> {
     vec![MouseEvent::moved(at, 0, 0)]
 }
 
+/// Whether `events` press a button, as a click does. A page shows a click's effect at
+/// once, so its settle can be quick. A hover alone is not, since menus wait to open.
+pub(crate) fn presses(events: &[MouseEvent]) -> bool {
+    events.iter().any(|e| e.kind == MouseKind::Pressed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const AT: Point = Point { x: 10.0, y: 20.0 };
+
+    #[test]
+    fn a_click_presses_and_a_hover_does_not() {
+        assert!(presses(&click(AT, MouseButton::Left, 1, 0)));
+        assert!(!presses(&hover(AT)));
+    }
 
     #[test]
     fn a_single_click_moves_presses_and_releases() {

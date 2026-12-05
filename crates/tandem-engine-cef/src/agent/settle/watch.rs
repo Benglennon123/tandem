@@ -10,7 +10,7 @@ use serde_json::Value;
 use tandem_engine::EngineError;
 use tokio::sync::broadcast::{self, error::RecvError, error::TryRecvError};
 
-use super::{LOADING_FN, Poll, Settle, layout_sample};
+use super::{FRAME_FN, LOADING_FN, Poll, Settle, layout_sample};
 use crate::agent::AgentPage;
 use crate::embed::devtools::{DevTools, Event};
 
@@ -32,6 +32,11 @@ impl Watch {
         self.late = true;
     }
 
+    /// Says the input was a click, a choice or a scroll, as in [`Settle::quick`].
+    pub(crate) fn quick(&mut self) {
+        self.settle.quick();
+    }
+
     /// Says the input was a document load, which has its own short quiet window.
     pub(crate) fn after_load(&mut self) {
         self.settle.after_load();
@@ -43,6 +48,14 @@ async fn says_loading(devtools: &DevTools) -> bool {
     let params = serde_json::json!({ "expression": LOADING_FN, "returnByValue": true });
     let reply = devtools.call("Runtime.evaluate", params).await;
     reply.is_ok_and(|r| r.pointer("/result/value") == Some(&Value::Bool(true)))
+}
+
+/// Waits for the page's next frame. No answer reads as drawn: the next poll decides.
+async fn next_frame(devtools: &DevTools) {
+    let params = serde_json::json!({ "expression": FRAME_FN, "awaitPromise": true });
+    if let Err(error) = devtools.call("Runtime.evaluate", params).await {
+        tracing::debug!(%error, "no frame check");
+    }
 }
 
 async fn sample(devtools: &DevTools) -> Option<(u64, u64)> {
@@ -82,7 +95,8 @@ impl AgentPage {
             mut settle,
             late,
         } = watch;
-        settle.restart(Instant::now());
+        let begun = Instant::now();
+        settle.restart(begun);
         loop {
             loop {
                 match events.try_recv() {
@@ -101,10 +115,24 @@ impl AgentPage {
                     settle.expect_change(Instant::now());
                     continue;
                 }
-                Poll::Settled => return Ok(()),
-                Poll::Capped => {
-                    tracing::debug!("page still busy at the settle cap");
+                Poll::Settled => {
+                    tracing::debug!(ms = begun.elapsed().as_millis(), "page settled");
                     return Ok(());
+                }
+                Poll::Capped => {
+                    tracing::debug!(
+                        ms = begun.elapsed().as_millis(),
+                        "page still busy at the settle cap"
+                    );
+                    return Ok(());
+                }
+                Poll::Frame => {
+                    next_frame(&devtools).await;
+                    if let Some(s) = sample(&devtools).await {
+                        settle.layout(s, Instant::now());
+                    }
+                    settle.frame_drawn();
+                    continue;
                 }
                 Poll::Wait(wait) => wait.min(SAMPLE),
             };
