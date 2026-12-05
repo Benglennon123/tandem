@@ -127,6 +127,14 @@ enum Command {
         /// Where results go.
         #[arg(long, default_value = "target/site-compat")]
         out: PathBuf,
+        /// Visit each site this many times in each browser. A site works if most runs
+        /// do, and is marked flaky when they disagree.
+        #[arg(long, default_value_t = 1)]
+        runs: u32,
+        /// Compare with a kept results file and report only what changed. With no
+        /// file, or `latest`, the newest in `bench/baselines/sites/`.
+        #[arg(long, num_args = 0..=1, default_missing_value = "latest")]
+        baseline: Option<PathBuf>,
         /// Judge saved results again, with the current site list, without visiting.
         /// A results file or one leg's file. Repeat to merge legs run apart.
         #[arg(long)]
@@ -348,6 +356,8 @@ async fn main() -> anyhow::Result<()> {
             settle,
             out,
             from,
+            runs,
+            baseline,
         } => {
             use tandem_agentbench::sites::{self, observe::Mode};
             let mut modes = vec![Mode::On, Mode::Off];
@@ -367,10 +377,31 @@ async fn main() -> anyhow::Result<()> {
                 chrome: chrome_app,
                 out,
                 from,
+                runs,
+                baseline: match baseline {
+                    Some(path) if path.as_os_str() == "latest" => Some(
+                        sites::newest_baseline(&tandem_agentbench::bench_dir())
+                            .context("no results file in bench/baselines/sites")?,
+                    ),
+                    other => other,
+                },
             };
-            let (json, summary) = sites::run(&opts).await?;
+            let written = sites::run(&opts).await?;
             let mut stdout = std::io::stdout().lock();
-            writeln!(stdout, "{summary}\nResults: {}", json.display())?;
+            match &written.changes {
+                Some(changes) => writeln!(
+                    stdout,
+                    "{changes}\nSummary: {}\nResults: {}",
+                    written.json.with_extension("md").display(),
+                    written.json.display()
+                )?,
+                None => writeln!(
+                    stdout,
+                    "{}\nResults: {}",
+                    written.summary,
+                    written.json.display()
+                )?,
+            }
         }
         Command::Size { app, update, probe } => {
             commands::size(&app, update, probe.as_deref()).await?

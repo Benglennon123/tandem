@@ -9,6 +9,7 @@ use super::diff::{self, Difference};
 use super::list::Site;
 use super::logscan;
 use super::observe::{Mode, Observation, Origin};
+use super::runs;
 use super::verdict::{self, Assessment, Verdict};
 
 /// One visit and its verdict.
@@ -18,6 +19,19 @@ pub struct Visit {
     pub observation: Observation,
     /// The verdict.
     pub assessment: Assessment,
+    /// Each run's verdict, in run order, when the site ran more than once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<Verdict>,
+    /// The other runs' visits, kept so a saved run can be judged again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Observation>,
+}
+
+impl Visit {
+    /// Whether its runs disagreed.
+    pub fn flaky(&self) -> bool {
+        self.runs.iter().any(|v| Some(v) != self.runs.first())
+    }
 }
 
 /// One site's visits.
@@ -65,21 +79,28 @@ pub fn assemble(when: &str, sites: &[Site], observations: Vec<Observation>) -> R
     let sites = sites
         .iter()
         .filter_map(|site| {
-            let mut visits: Vec<Visit> = observations
-                .iter()
-                .filter(|o| o.site == site.name)
-                .map(|o| {
-                    let observation = resort(o.clone());
-                    Visit {
-                        assessment: verdict::assess(site, &observation),
-                        observation,
-                    }
+            let visits: Vec<Visit> = [Mode::On, Mode::Off, Mode::Chrome]
+                .into_iter()
+                .filter_map(|mode| {
+                    let runs = observations
+                        .iter()
+                        .filter(|o| o.site == site.name && o.mode == mode)
+                        .map(|o| {
+                            let observation = resort(o.clone());
+                            Visit {
+                                assessment: verdict::assess(site, &observation),
+                                observation,
+                                runs: Vec::new(),
+                                others: Vec::new(),
+                            }
+                        })
+                        .collect();
+                    runs::combine(runs)
                 })
                 .collect();
             if visits.is_empty() {
                 return None;
             }
-            visits.sort_by_key(|v| v.observation.mode);
             let mut result = SiteResult {
                 site: site.clone(),
                 visits,
@@ -117,7 +138,11 @@ pub fn observations(results: Results) -> Vec<Observation> {
     results
         .sites
         .into_iter()
-        .flat_map(|s| s.visits.into_iter().map(|v| v.observation))
+        .flat_map(|s| {
+            s.visits
+                .into_iter()
+                .flat_map(|v| std::iter::once(v.observation).chain(v.others))
+        })
         .collect()
 }
 
@@ -169,6 +194,14 @@ pub fn markdown(results: &Results) -> String {
         "{} sites, logged out. tandem runs with blocking on as it ships, then off.\n",
         results.sites.len()
     );
+    let most = runs::most(results);
+    if most > 1 {
+        let _ = writeln!(
+            out,
+            "Each site ran {most} times in each browser. A site's verdict is what most runs \
+             got. A site whose runs disagreed is marked flaky.\n"
+        );
+    }
     for mode in [Mode::On, Mode::Off, Mode::Chrome] {
         if let Some(line) = counts(results, mode) {
             let _ = writeln!(out, "- {line}");
@@ -191,9 +224,14 @@ pub fn markdown(results: &Results) -> String {
         let _ = writeln!(out, "## {heading}\n");
         for s in rows {
             let Some(v) = s.visit(Mode::On) else { continue };
+            let flaky = if v.flaky() {
+                format!(" Flaky: {}.", runs::list(v))
+            } else {
+                String::new()
+            };
             let _ = writeln!(
                 out,
-                "- **{}** ({}): {}.{}",
+                "- **{}** ({}): {}.{}{flaky}",
                 s.site.name,
                 s.site.kind,
                 v.assessment.reasons.join("; "),
@@ -223,6 +261,8 @@ pub fn markdown(results: &Results) -> String {
         }
         out.push('\n');
     }
+
+    out.push_str(&runs::flaky_section(results));
 
     let suspects: Vec<&SiteResult> = results
         .sites
@@ -267,7 +307,12 @@ pub fn markdown(results: &Results) -> String {
         let _ = write!(out, "| {} | {} |", s.site.name, s.site.kind);
         for m in &modes {
             let cell = s.visit(*m).map_or("-", |v| v.assessment.verdict.label());
-            let _ = write!(out, " {cell} |");
+            let flaky = if s.visit(*m).is_some_and(Visit::flaky) {
+                ", flaky"
+            } else {
+                ""
+            };
+            let _ = write!(out, " {cell}{flaky} |");
         }
         let on = s.visit(Mode::On).map(|v| &v.observation);
         let _ = writeln!(

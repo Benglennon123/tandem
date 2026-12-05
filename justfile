@@ -311,7 +311,8 @@ bench-size *ARGS: seed
 # The site compatibility suite: about 60 real sites, logged out, in tandem with blocking
 # on and then off, judged works, degraded or broken. Needs the network. Takes about 20
 # minutes, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
-# --mode on|off|chrome for one leg, or --from FILE to judge saved legs again.
+# --mode on|off|chrome for one leg, --from FILE to judge saved legs again, --runs N to
+# visit each site N times, or --baseline [FILE] to report only what changed.
 # Writes target/site-compat/<time>.json and .md. See docs/site-compat.md.
 site-compat *ARGS: seed
     scripts/release/bundle-shell-macos.sh

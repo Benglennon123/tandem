@@ -11,6 +11,9 @@ just site-compat --only youtube --only cnn --mode on
 just site-compat --mode chrome       # one leg alone: on, off or chrome
 just site-compat --from target/site-compat/<time>.json   # judge a run again, no network
 just site-compat --from <a>-on.json --from <b>-chrome.json   # merge legs run apart
+just site-compat --chrome --runs 3   # each site three times in each browser
+just site-compat --baseline          # report only what changed since the newest kept run
+just site-compat --only bbc --baseline bench/baselines/sites/2026-12-04.json
 ```
 
 It builds the bundle, then writes `target/site-compat/<time>.json`, a summary beside it as `.md`, and each app's log. Each leg is also kept as `<time>-on.json`, `-off.json` or `-chrome.json` as soon as it finishes, so a leg that fails loses nothing before it. It needs the network. Sites change, so a result can move between runs with no change in tandem.
@@ -48,6 +51,14 @@ Console errors are sorted by who caused them:
 
 A site can carry a known limit in the list, such as Spotify's Widevine licence. The report shows it apart, so it does not hide a new problem.
 
+## Repeats
+
+Sites change from one visit to the next: a slow ad, a consent dialog that comes and goes, a bot check after many visits. One visit is not enough to call a site broken. `--runs N` visits each site N times in each browser, each run on a fresh profile. A run visits every site in every browser before the next run starts, so visits to one site are spread out. A site's verdict is what most of its runs got, so it works only if more than half its runs work. A tie counts as the worse verdict. When the runs disagree, the report marks the site flaky and lists each run's verdict. Use `--runs 3` before you call a site broken, and keep the full suite to one run every couple of hours, so the suite does not trigger bot checks itself.
+
+## Against a baseline
+
+`--baseline FILE` compares the run with a kept results file and reports only the sites whose verdict moved, worse first. With no file, it takes the newest in `bench/baselines/sites/`. The baseline is judged again with the current site list and rules, so a rule change never reads as a site change. A change that the site's own runs also disagreed on is marked flaky. The comparison goes to `<time>-changes.md`, and stdout shows only it. Use it after a change to the engine, blocking or tailors, with `--only` on the sites the change could touch.
+
 ## Blocking on against off
 
 tandem runs twice, once with `blocking.ads_and_trackers` on, as it ships, and once off, each on a fresh profile. A site that is worse with blocking on is marked a likely false positive: it got a worse verdict, an expected element shows only with blocking off, its text fell by 40% or more, a video plays only with blocking off, or its form fields disappeared. Script errors that appear only with blocking on, and the requests blocked, are listed too, but do not mark a site on their own.
@@ -68,6 +79,8 @@ The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure 
 - `verdict.rs`: works, degraded or broken.
 - `diff.rs`: blocking on against off.
 - `report.rs`: the JSON and the summary.
+- `runs.rs`: repeats, the verdict most runs got, and flaky sites.
+- `regress.rs`: a run against a kept baseline.
 
 `tandem.rs` drives tandem and `chrome.rs` runs `bench/sites/chrome.mjs`, which drives Chrome over DevTools with Node 22.
 
