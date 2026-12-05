@@ -12,13 +12,13 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSButton, NSControl, NSControlTextEditingDelegate, NSEventModifierFlags,
-    NSFocusRingType, NSTextAlignment, NSTextField, NSTextFieldDelegate, NSTextView, NSView,
-    NSWindowOrderingMode,
+    NSTextAlignment, NSTextField, NSTextFieldDelegate, NSTextView, NSView, NSWindowOrderingMode,
 };
-use objc2_foundation::{NSNotification, NSObject, NSRect, NSString};
+use objc2_foundation::{NSNotification, NSObject, NSString};
 use tandem_core::TabId;
 
 use super::{ChromeController, State};
+use crate::mac::input_field::{input_field, keep_one_line};
 use crate::mac::style::{
     FADE_DURATION, animate, color, font, label, ns_rect, place_label, set_text, symbol,
 };
@@ -159,19 +159,8 @@ impl FindBar {
         host.setHidden(true);
         root.addSubview_positioned_relativeTo(&host, NSWindowOrderingMode::Below, Some(above));
 
-        let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::ZERO);
-        field.setBezeled(false);
-        field.setBordered(false);
-        field.setDrawsBackground(false);
-        field.setFocusRingType(NSFocusRingType::None);
-        field.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
+        let field = input_field(mtm, &font(mtm, text::BODY, Face::Ui), "Find in page");
         field.setTextColor(Some(&color(Color::Ink)));
-        field.setPlaceholderString(Some(&NSString::from_str("Find in page")));
-        field.setUsesSingleLineMode(true);
-        if let Some(cell) = field.cell() {
-            cell.setScrollable(true);
-            cell.setWraps(false);
-        }
         // SAFETY: the delegate lives as long as the bar, which lives as long as the window.
         unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
         host.addSubview(&field);
@@ -309,6 +298,7 @@ impl State {
     /// The human typed in the find field.
     fn find_typed(&mut self) {
         let Some(tab) = self.find.shown else { return };
+        keep_one_line(&self.find.field);
         let query = self.find.field.stringValue().to_string();
         if let Some(request) = self.find.finds.set_query(tab, &query) {
             self.run_find(tab, &request);

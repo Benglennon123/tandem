@@ -8,6 +8,7 @@
 use objc2_foundation::NSRange;
 
 use super::*;
+use crate::mac::input_field::keep_one_line;
 use crate::mac::latest::with_workers;
 
 impl State {
@@ -17,6 +18,7 @@ impl State {
         // Typing replaced or removed the selected completion, so the field
         // now holds only what the human wrote.
         cv.completion.clear();
+        keep_one_line(&cv.field);
         let query = cv.field.stringValue().to_string();
         self.command.set_query(query, &self.browser);
         self.render(0.0);

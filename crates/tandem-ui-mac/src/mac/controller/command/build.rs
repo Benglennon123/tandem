@@ -3,6 +3,7 @@
 use super::super::glance::keys::KeyMonitor;
 use super::super::rows::{BADGE_RADIUS, ROW_BADGE, ShownFavicon};
 use super::super::*;
+use crate::mac::input_field::input_field;
 use crate::model::command::{ListLayout, MAX_ITEMS};
 
 /// Corner radius of the command bar: a floating panel.
@@ -127,26 +128,16 @@ pub(in crate::mac::controller) fn build_command(
     site.setHidden(true);
     body.addSubview(&site);
 
-    let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::ZERO);
-    field.setBezeled(false);
-    field.setBordered(false);
-    field.setDrawsBackground(false);
-    field.setFocusRingType(NSFocusRingType::None);
-    field.setFont(Some(&font(
+    let input_font = font(
         mtm,
         TypeStyle {
             weight: Weight::Regular,
             ..text::HEADING
         },
         Face::Ui,
-    )));
+    );
+    let field = input_field(mtm, &input_font, "Search or enter address");
     field.setTextColor(Some(&color(Color::Ink)));
-    field.setPlaceholderString(Some(&NSString::from_str("Search or enter address")));
-    field.setUsesSingleLineMode(true);
-    if let Some(cell) = field.cell() {
-        cell.setScrollable(true);
-        cell.setWraps(false);
-    }
     // SAFETY: the controller outlives the field; both live as long as the window.
     unsafe { field.setDelegate(Some(ProtocolObject::from_ref(controller))) };
     body.addSubview(&field);
