@@ -1,13 +1,15 @@
-//! Essentials: the window's grid of tiles above every space.
+//! Essentials: a grid of tiles above every space, one grid per profile.
 //!
-//! The grid is a square that grows with its tiles, up to 4 by 4. Essentials
-//! are the same in every space of a window. They behave like pinned
-//! tabs: each remembers its page, closing one unloads it, and the return marker
-//! shows when it has wandered off. Any space may show one: it becomes that
-//! space's active tab without leaving the grid. Agent tabs never become
-//! Essentials. See ADR 0013.
+//! The grid is a square that grows with its tiles, up to 4 by 4. Each profile
+//! has its own grid, and every space shows the grid of its profile, so a Work
+//! space and a Personal space never share tiles. An Essential loads in its
+//! grid's profile. Essentials behave like pinned tabs: each remembers its page,
+//! closing one unloads it, and the return marker shows when it has wandered
+//! off. Any space of its profile may show one: it becomes that space's active
+//! tab without leaving the grid. Agent tabs never become Essentials. See ADR
+//! 0013 and ADR 0018.
 
-use tandem_core::TabId;
+use tandem_core::{SessionId, TabId};
 
 use super::{Browser, Section};
 use crate::UiMacError;
@@ -15,32 +17,102 @@ use crate::UiMacError;
 /// Most tiles the grid holds: 4 by 4.
 pub const MAX_ESSENTIALS: usize = 16;
 
-impl Browser {
-    /// True when the grid has no empty slot left.
-    #[must_use]
-    pub fn essentials_full(&self) -> bool {
-        self.essentials.len() >= MAX_ESSENTIALS
+/// Every profile's grid, by profile. `None` is Default. A profile with no tiles
+/// may have no entry.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Grids(Vec<(Option<SessionId>, Vec<TabId>)>);
+
+impl Grids {
+    /// The grid of a profile, in order. Empty when it has none.
+    pub(super) fn of(&self, profile: Option<SessionId>) -> &[TabId] {
+        self.0
+            .iter()
+            .find(|(p, _)| *p == profile)
+            .map_or(&[], |(_, grid)| grid.as_slice())
     }
 
-    /// The window's Essentials, in grid order.
+    /// The grid of a profile, made empty if it has none yet.
+    pub(super) fn of_mut(&mut self, profile: Option<SessionId>) -> &mut Vec<TabId> {
+        let at = match self.0.iter().position(|(p, _)| *p == profile) {
+            Some(at) => at,
+            None => {
+                self.0.push((profile, Vec::new()));
+                self.0.len() - 1
+            }
+        };
+        &mut self.0[at].1
+    }
+
+    /// The profile whose grid holds `tab`, and its slot there.
+    pub(super) fn find(&self, tab: TabId) -> Option<(Option<SessionId>, usize)> {
+        self.0
+            .iter()
+            .find_map(|(profile, grid)| grid.iter().position(|t| *t == tab).map(|i| (*profile, i)))
+    }
+
+    /// True when any grid holds `tab`.
+    pub(super) fn contains(&self, tab: TabId) -> bool {
+        self.find(tab).is_some()
+    }
+
+    /// Takes `tab` out of its grid. Returns its profile and slot.
+    pub(super) fn remove(&mut self, tab: TabId) -> Option<(Option<SessionId>, usize)> {
+        let (profile, slot) = self.find(tab)?;
+        self.of_mut(profile).remove(slot);
+        Some((profile, slot))
+    }
+
+    /// Every grid with tiles, as (profile, tiles), Default first.
+    pub(super) fn all(&self) -> impl Iterator<Item = (Option<SessionId>, &[TabId])> {
+        let mut grids: Vec<_> = self
+            .0
+            .iter()
+            .filter(|(_, grid)| !grid.is_empty())
+            .map(|(p, grid)| (*p, grid.as_slice()))
+            .collect();
+        grids.sort_by_key(|(p, _)| p.is_some());
+        grids.into_iter()
+    }
+}
+
+impl Browser {
+    /// True when a profile's grid has no empty slot left.
+    pub(super) fn grid_full(&self, profile: Option<SessionId>) -> bool {
+        self.essentials.of(profile).len() >= MAX_ESSENTIALS
+    }
+
+    /// The Essentials the active space shows: its profile's grid, in order.
     #[must_use]
     pub fn essentials(&self) -> &[TabId] {
-        &self.essentials
+        self.essentials.of(self.active_space().profile)
     }
 
-    /// True when `tab` is one of the window's Essentials.
+    /// A profile's Essentials, in grid order. `None` is Default.
+    #[must_use]
+    pub fn essentials_of(&self, profile: Option<SessionId>) -> &[TabId] {
+        self.essentials.of(profile)
+    }
+
+    /// Every profile's Essentials, Default's grid first.
+    pub fn all_essentials(&self) -> impl Iterator<Item = TabId> + '_ {
+        self.essentials
+            .all()
+            .flat_map(|(_, grid)| grid.iter().copied())
+    }
+
+    /// True when `tab` is in any profile's Essentials.
     #[must_use]
     pub fn is_essential(&self, tab: TabId) -> bool {
-        self.essentials.contains(&tab)
+        self.essentials.contains(tab)
     }
 
     /// True when `tab` may join the Essentials now: a human tab, not one already,
-    /// with room in the grid.
+    /// with room in the grid of the profile it loads in.
     #[must_use]
     pub fn can_add_essential(&self, tab: TabId) -> bool {
         self.tab(tab).is_some_and(|t| t.agent.is_none())
             && !self.is_essential(tab)
-            && !self.essentials_full()
+            && !self.grid_full(self.profile_of(tab))
     }
 
     /// Moves a tab into the Essentials at `index`, clamped to the grid, or
@@ -51,26 +123,30 @@ impl Browser {
         if t.agent.is_some() {
             return Ok(false);
         }
-        if let Some(from) = self.essentials.iter().position(|e| *e == tab) {
-            self.essentials.remove(from);
-            let at = index.min(self.essentials.len());
-            self.essentials.insert(at, tab);
+        if let Some((profile, from)) = self.essentials.find(tab) {
+            let grid = self.essentials.of_mut(profile);
+            grid.remove(from);
+            let at = index.min(grid.len());
+            grid.insert(at, tab);
             return Ok(from != at);
-        }
-        if self.essentials_full() {
-            return Ok(false);
         }
         let home = self
             .space_index_of(tab)
             .ok_or(UiMacError::UnknownTab(tab))?;
+        // It joins the grid of the profile it loads in now.
+        let profile = self.spaces[home].profile;
+        if self.grid_full(profile) {
+            return Ok(false);
+        }
         // Out of its section, but still the space's tab: keep it shown, split and recent.
         let split = self.spaces[home].split_of(tab);
         self.spaces[home].remove(tab);
         if let Some(split) = split {
             self.spaces[home].splits.push(split);
         }
-        let at = index.min(self.essentials.len());
-        self.essentials.insert(at, tab);
+        let grid = self.essentials.of_mut(profile);
+        let at = index.min(grid.len());
+        grid.insert(at, tab);
         self.placed(tab, Section::Essentials);
         tracing::debug!(%tab, at, "tab added to essentials");
         Ok(true)
@@ -87,19 +163,30 @@ impl Browser {
         Ok(true)
     }
 
-    /// Opens a new tab at the end of the Essentials without showing it, as session
-    /// restore does. Returns `None` when the grid is full.
+    /// Opens a new tab at the end of the active space's Essentials without
+    /// showing it, as an import does. Returns `None` when the grid is full.
     pub fn add_essential_page(
         &mut self,
         url: impl Into<String>,
         title: impl Into<String>,
     ) -> Option<TabId> {
-        if self.essentials_full() {
+        self.add_essential_page_to(self.active_space().profile, url, title)
+    }
+
+    /// Opens a new tab at the end of a profile's Essentials without showing it,
+    /// as session restore does. Returns `None` when the grid is full.
+    pub fn add_essential_page_to(
+        &mut self,
+        profile: Option<SessionId>,
+        url: impl Into<String>,
+        title: impl Into<String>,
+    ) -> Option<TabId> {
+        if self.grid_full(profile) {
             return None;
         }
         let tab = super::Tab::new(url, title);
         let id = tab.id;
-        self.essentials.push(id);
+        self.essentials.of_mut(profile).push(id);
         self.tabs.insert(id, tab);
         self.placed(id, Section::Essentials);
         Some(id)
@@ -178,7 +265,7 @@ mod tests {
         for t in &tabs[..cap] {
             assert_eq!(b.add_essential(*t, usize::MAX), Ok(true));
         }
-        assert!(b.essentials_full());
+        assert_eq!(b.essentials().len(), MAX_ESSENTIALS);
         let last = tabs[cap];
         assert!(!b.can_add_essential(last));
         assert_eq!(b.add_essential(last, 0), Ok(false));

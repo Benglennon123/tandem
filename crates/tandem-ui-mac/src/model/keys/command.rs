@@ -28,7 +28,7 @@ pub enum Command {
     DuplicateTab,
     /// Pin or unpin the active tab.
     TogglePin,
-    /// Add the active tab to the window's Essentials, or take it out.
+    /// Add the active tab to its profile's Essentials, or take it out.
     ToggleEssential,
     /// Show the space at a 1-based position.
     SelectSpace(u8),
@@ -40,8 +40,6 @@ pub enum Command {
     NewSpace,
     /// Ask for a new name for the space showing.
     RenameSpace,
-    /// Ask which profile the space showing loads in.
-    SpaceProfile,
     /// Switch between the full sidebar and compact mode.
     ToggleCompact,
     /// Go back in the active tab's history.
@@ -186,7 +184,6 @@ impl Command {
             Self::ToggleEssential => 26,
             Self::NewSpace => 27,
             Self::RenameSpace => 28,
-            Self::SpaceProfile => 29,
             Self::OpenSettings => 52,
             Self::SiteBlocking(false) => 53,
             Self::SiteBlocking(true) => 54,
@@ -252,7 +249,6 @@ impl Command {
             26 => Self::ToggleEssential,
             27 => Self::NewSpace,
             28 => Self::RenameSpace,
-            29 => Self::SpaceProfile,
             30..=32 => Self::Split(super::super::split::SplitCommand::from_tag(tag)?),
             101..=109 => Self::SelectTab(u8::try_from(tag - 100).ok()?),
             201..=209 => Self::SelectSpace(u8::try_from(tag - 200).ok()?),
@@ -288,7 +284,6 @@ mod tests {
             Command::PreviousSpace,
             Command::NewSpace,
             Command::RenameSpace,
-            Command::SpaceProfile,
             Command::ToggleCompact,
             Command::Back,
             Command::Forward,
@@ -348,7 +343,6 @@ mod tests {
                 | Command::PreviousSpace
                 | Command::NewSpace
                 | Command::RenameSpace
-                | Command::SpaceProfile
                 | Command::ToggleCompact
                 | Command::Back
                 | Command::Forward
@@ -393,14 +387,13 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 11] = [
+    const NO_SHORTCUT: [Command; 10] = [
         Command::TailorsMenu,
         Command::ReloadWithoutTailors,
         Command::ToggleEssential,
         Command::AddExtension,
         Command::AddPanel,
         Command::RenameSpace,
-        Command::SpaceProfile,
         Command::Split(SplitCommand::Swap),
         Command::OpenSettings,
         Command::SiteBlocking(false),

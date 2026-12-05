@@ -250,10 +250,6 @@ impl ChromeController {
             self.prompt_space_name(command);
             return;
         }
-        if command == Command::SpaceProfile {
-            self.prompt_space_profile();
-            return;
-        }
         if let Command::SiteBlocking(on) = command {
             self.with_state(|s| s.active_site_blocking(on));
             return;

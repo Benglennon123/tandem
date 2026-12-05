@@ -361,8 +361,7 @@ impl State {
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace
-            | Command::SiteBlocking(_)
-            | Command::SpaceProfile => return,
+            | Command::SiteBlocking(_) => return,
             Command::ToggleMute => {
                 if let Some(tab) = active {
                     self.toggle_mute(tab);

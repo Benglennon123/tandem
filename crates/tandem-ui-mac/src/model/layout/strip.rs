@@ -11,9 +11,9 @@
 //! - The toolbar row is what you do with the page: the sidebar toggle, back,
 //!   forward and reload, the address bar, then downloads and settings.
 //!
-//! The space button names the space, and its profile when it is not Default.
-//! Its menu switches spaces, makes one, renames the space and picks its
-//! profile, so the sidebar's space dots, "+" and space name have no place here.
+//! The space button names the space. A space is its own profile, so it needs
+//! no second name. Its menu switches spaces, makes one and renames the space,
+//! so the sidebar's space dots, "+" and space name have no place here.
 //!
 //! A space's tabs lay out as a [`SpaceLayout`], as in the sidebar, so rows,
 //! hits, drags and fills work the same way. Only the axis turns: drop gaps aim
@@ -164,7 +164,7 @@ pub fn strip_page_frame(index: usize, active: usize, tabs: Rect, drag: f64) -> R
 }
 
 /// Lays out one space's tabs across a tab row `width` wide, centred on
-/// `center`: the window's Essentials, pinned tabs as icons and their folders,
+/// `center`: the Essentials it shows, pinned tabs as icons and their folders,
 /// your tabs, the new tab button, then the agent tabs at the row's right end.
 /// Your tabs and agents' share the room left, between
 /// `STRIP_TAB_MIN` and `STRIP_TAB_MAX` wide each.

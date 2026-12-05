@@ -101,10 +101,18 @@ fn check_profile(dir: &Path, ctx: &str) {
         let ctx = format!("{ctx} window {i}");
         assert_eq!(browser.spaces().len(), spaces.len(), "{ctx}: spaces");
         assert_eq!(
-            browser.essentials().len(),
+            browser.essentials_of(None).len(),
             list(&raw["essentials"]),
             "{ctx}: Essentials"
         );
+        for saved in raw["profiles"].as_array().into_iter().flatten() {
+            let session = serde_json::from_value(saved["session"].clone()).expect("session id");
+            assert_eq!(
+                browser.essentials_of(Some(session)).len(),
+                list(&saved["essentials"]),
+                "{ctx}: a profile's Essentials"
+            );
+        }
         for (space, saved) in browser.spaces().iter().zip(spaces) {
             assert_eq!(
                 space.name(),
@@ -191,7 +199,11 @@ fn check_profile(dir: &Path, ctx: &str) {
 /// The tabs a raw session file holds, read without today's `SavedSession`.
 fn raw_tab_count(raw: &Value) -> usize {
     let list = |v: &Value| v.as_array().map_or(0, Vec::len);
+    let grids: usize = raw["profiles"]
+        .as_array()
+        .map_or(0, |p| p.iter().map(|p| list(&p["essentials"])).sum());
     let own = list(&raw["essentials"])
+        + grids
         + raw["spaces"].as_array().map_or(0, |spaces| {
             spaces
                 .iter()

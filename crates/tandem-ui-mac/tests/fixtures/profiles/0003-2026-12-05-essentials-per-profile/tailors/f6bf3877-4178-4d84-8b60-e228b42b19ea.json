@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "f6bf3877-4178-4d84-8b60-e228b42b19ea",
+  "on": true,
+  "made_by": {
+    "by": "you"
+  },
+  "live": {
+    "name": "Quiet news",
+    "sites": [
+      "news.example"
+    ],
+    "css": "aside { display: none }",
+    "run_at": "ready"
+  },
+  "approved": "e32f3ae05b5ed36a",
+  "created": 1,
+  "edited": 1
+}

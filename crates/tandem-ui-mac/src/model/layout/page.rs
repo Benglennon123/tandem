@@ -140,7 +140,7 @@ pub struct SpaceLayout {
     pub(super) cross: Option<(f64, f64)>,
 }
 
-/// Lays out one space's page for a sidebar width: the window's Essentials,
+/// Lays out one space's page for a sidebar width: the Essentials it shows,
 /// pinned tabs, a hairline, the new tab row and your tabs, then the
 /// agent tabs under a hairline. An empty grid takes no room.
 #[must_use]

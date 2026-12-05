@@ -54,11 +54,13 @@ impl Browser {
     pub(super) fn successor(&self, index: usize, tab: TabId) -> Option<TabId> {
         let is_agent = |t: TabId| self.tabs.get(&t).is_some_and(Tab::in_agent_group);
         let kind = is_agent(tab);
+        let space = self.spaces.get(index)?;
         let ordered: Vec<TabId> = self
             .essentials
+            .of(space.profile)
             .iter()
             .copied()
-            .chain(self.spaces.get(index)?.ordered())
+            .chain(space.ordered())
             .collect();
         let pos = ordered.iter().position(|t| *t == tab)?;
         let same = |t: &&TabId| is_agent(**t) == kind;
@@ -162,9 +164,9 @@ impl Browser {
             .folder_of(tab)
             .and_then(|f| self.spaces[index].folder(f))
             .map(|f| (f.id, f.name.clone()));
-        let (section, slot) = if let Some(slot) = self.essentials.iter().position(|t| *t == tab) {
+        let (section, slot) = if let Some((_, slot)) = self.essentials.find(tab) {
             self.release(tab, None);
-            self.essentials.remove(slot);
+            self.essentials.remove(tab);
             (Section::Essentials, slot)
         } else {
             self.leave_space(index, tab)?
@@ -292,7 +294,7 @@ impl Browser {
     pub(super) fn put_back(&mut self, closed: ClosedTab) -> (usize, TabId) {
         let index = self.space_index(closed.space).unwrap_or(self.active_space);
         let id = closed.tab.id;
-        let full = self.essentials_full();
+        let full = self.grid_full(self.spaces[index].profile);
         let section = match closed.section {
             Section::Essentials if full => Section::Tabs,
             s => s,

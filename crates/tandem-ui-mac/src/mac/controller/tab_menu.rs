@@ -141,8 +141,7 @@ impl State {
             | TabAction::PinFolder
             | TabAction::UnpinFolder
             | TabAction::RenameSpace
-            | TabAction::NewSpace
-            | TabAction::UseProfile(_) => {}
+            | TabAction::NewSpace => {}
         }
     }
 

@@ -32,7 +32,7 @@ impl Browser {
         let spaces = self.spaces();
         UsageCounts {
             spaces: spaces.len(),
-            essentials: self.essentials().len(),
+            essentials: self.all_essentials().count(),
             pinned: spaces
                 .iter()
                 .map(|s| s.section(Section::Pinned).len())

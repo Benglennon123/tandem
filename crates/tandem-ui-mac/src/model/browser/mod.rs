@@ -2,8 +2,8 @@
 //!
 //! A [`Browser`] holds spaces. Each [`Space`] sorts its tabs into groups, the
 //! [`Section`]s: pinned, tabs and agents, each in its own order and each
-//! collapsible. Above them sit the window's Essentials, the same tiles in every
-//! space. A space has one active tab, which may be an Essential. Closed tabs go
+//! collapsible. Above them sit the Essentials of the space's profile, the same
+//! tiles in every space of that profile. A space has one active tab, which may be an Essential. Closed tabs go
 //! on a stack so they can be reopened in place.
 //!
 //! The methods live in one file per job:
@@ -13,7 +13,7 @@
 //! - `closing`: closing, bulk closing, reopening and moving between windows.
 //! - `closed_list`: the recently closed list, who closed each tab, and reopening one.
 //! - `closed_records`: closed tabs as plain records, for the session file.
-//! - `essentials`: the window's grid of tiles.
+//! - `essentials`: each profile's grid of tiles.
 //! - `folders`: named groups inside a space's Pinned section and tab list.
 //! - `pinned`: the page a pinned tab was pinned on, and unloading.
 //! - `profiles`: which profile each space and tab loads in.
@@ -64,8 +64,8 @@ pub struct Browser {
     tabs: HashMap<TabId, Tab>,
     spaces: Vec<Space>,
     active_space: usize,
-    /// The window's Essentials, in grid order. Shown in every space.
-    essentials: Vec<TabId>,
+    /// Each profile's Essentials. A space shows its profile's grid.
+    essentials: essentials::Grids,
     closed: Vec<closing::ClosedBatch>,
     typed: Vec<String>,
     next_space: u64,
@@ -89,7 +89,7 @@ impl Browser {
             tabs: HashMap::new(),
             spaces: vec![Space::new(SpaceId(0), first_space.into())],
             active_space: 0,
-            essentials: Vec::new(),
+            essentials: essentials::Grids::default(),
             closed: Vec::new(),
             typed: Vec::new(),
             next_space: 1,
@@ -166,56 +166,71 @@ impl Browser {
         self.active_space().active.and_then(|id| self.tabs.get(&id))
     }
 
-    /// Index of the space holding a tab. Essentials show in every space, so
-    /// they answer the active one.
+    /// Index of the space holding a tab. Essentials show in every space of
+    /// their profile, so they answer the active one when it has that profile,
+    /// else the first such space showing it, else the first such space.
     #[must_use]
     pub fn space_index_of(&self, tab: TabId) -> Option<usize> {
-        if self.essentials.contains(&tab) {
-            return Some(self.active_space);
+        if let Some((profile, _)) = self.essentials.find(tab) {
+            if self.active_space().profile == profile {
+                return Some(self.active_space);
+            }
+            let mine = |s: &&Space| s.profile == profile;
+            return self
+                .spaces
+                .iter()
+                .position(|s| mine(&s) && s.active == Some(tab))
+                .or_else(|| self.spaces.iter().position(|s| mine(&s)));
         }
         self.spaces.iter().position(|s| s.position(tab).is_some())
     }
 
-    /// Section and index of a tab: in the Essentials, or in whichever space holds it.
+    /// Section and index of a tab: in its profile's Essentials, or in whichever
+    /// space holds it.
     #[must_use]
     pub fn position(&self, tab: TabId) -> Option<(Section, usize)> {
-        if let Some(i) = self.essentials.iter().position(|t| *t == tab) {
+        if let Some((_, i)) = self.essentials.find(tab) {
             return Some((Section::Essentials, i));
         }
         self.spaces.iter().find_map(|s| s.position(tab))
     }
 
-    /// The list a section keeps its tabs in: the window's Essentials, or a
-    /// section of the space at `space`.
+    /// The list a section keeps its tabs in: the Essentials of the space's
+    /// profile, or a section of the space at `space`.
     fn list_mut(&mut self, space: usize, section: Section) -> &mut Vec<TabId> {
         let Self {
             spaces, essentials, ..
         } = self;
-        spaces[space].section_mut(section).unwrap_or(essentials)
+        let profile = spaces[space].profile;
+        match spaces[space].section_mut(section) {
+            Some(list) => list,
+            None => essentials.of_mut(profile),
+        }
     }
 
     /// The tabs of the active space in sidebar order, Essentials first. Cmd+1..9
     /// and Cmd+Opt+Down and Up walk this.
     #[must_use]
     pub fn sidebar_order(&self) -> Vec<TabId> {
-        self.essentials
+        self.essentials()
             .iter()
             .copied()
             .chain(self.active_space().ordered())
             .collect()
     }
 
-    /// Every tab in the window: Essentials, then each space in sidebar order.
+    /// Every tab in the window: every profile's Essentials, then each space in
+    /// sidebar order.
     pub fn every_tab_ordered(&self) -> impl Iterator<Item = TabId> + '_ {
-        self.essentials
-            .iter()
-            .copied()
+        self.all_essentials()
             .chain(self.spaces.iter().flat_map(Space::ordered))
     }
 
-    /// True when `tab` shows in the space at `index`: one of its tabs, or an Essential.
+    /// True when `tab` shows in the space at `index`: one of its tabs, or an
+    /// Essential of its profile.
     fn shows_in(&self, index: usize, tab: TabId) -> bool {
-        self.essentials.contains(&tab) || self.spaces[index].position(tab).is_some()
+        let space = &self.spaces[index];
+        self.essentials.of(space.profile).contains(&tab) || space.position(tab).is_some()
     }
 
     /// Keeps a tab's pinned page in step with the section it just landed in.
@@ -257,7 +272,7 @@ impl Browser {
         let index = self.space_index(space)?;
         let tab = Tab::new(url, title);
         let id = tab.id;
-        let section = if section.is_window_wide() && self.essentials_full() {
+        let section = if section.is_window_wide() && self.grid_full(self.spaces[index].profile) {
             Section::Tabs
         } else {
             section

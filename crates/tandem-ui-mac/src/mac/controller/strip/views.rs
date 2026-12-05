@@ -29,7 +29,6 @@ pub(in crate::mac::controller) enum StripButton {
 pub(in crate::mac::controller) struct StripViews {
     space: Retained<Surface>,
     name: Retained<NSTextField>,
-    profile: Retained<NSTextField>,
     chevron: Retained<NSImageView>,
     downloads: Retained<Surface>,
     /// The downloads button's resting glyph, hidden while the ring shows.
@@ -71,7 +70,7 @@ pub(in crate::mac::controller) fn build_strip(
     parent: &NSView,
 ) -> StripViews {
     let space = Surface::new(mtm, Fill::Address { hovered: false }, radius::CONTROL);
-    space.setToolTip(Some(&NSString::from_str("Spaces and profile")));
+    space.setToolTip(Some(&NSString::from_str("Spaces")));
     space.setHidden(true);
     let name = label(mtm, "", text::BODY, Face::Ui, Color::Ink);
     name.setFont(Some(&font(
@@ -83,8 +82,6 @@ pub(in crate::mac::controller) fn build_strip(
         Face::Ui,
     )));
     space.addSubview(&name);
-    let profile = label(mtm, "", text::CAPTION, Face::Ui, Color::Ink3);
-    space.addSubview(&profile);
     let chevron = symbol_view(mtm, "chevron.down", ICON_TINY, Weight::Medium, Color::Ink2);
     space.addSubview(&chevron);
     parent.addSubview(&space);
@@ -95,7 +92,6 @@ pub(in crate::mac::controller) fn build_strip(
     StripViews {
         space,
         name,
-        profile,
         chevron,
         downloads,
         downloads_icon,
@@ -121,14 +117,7 @@ impl State {
         let strip = &self.ui.strip;
         let space = self.browser.active_space();
         set_text(&strip.name, space.name());
-        // Only a profile of its own is worth naming. Default goes unsaid.
-        let profile = space
-            .profile()
-            .map(|p| self.browser.profiles().name_of(Some(p)).to_owned());
-        set_text(&strip.profile, profile.as_deref().unwrap_or_default());
-        strip.profile.setHidden(profile.is_none());
-        let profile_w = profile.map_or(0.0, |_| space::S8 + text_width(&strip.profile));
-        let words = text_width(&strip.name) + profile_w + space::S8 + CHEVRON;
+        let words = text_width(&strip.name) + space::S8 + CHEVRON;
         strip.words.set(words);
     }
 
@@ -145,14 +134,10 @@ impl State {
             CHEVRON,
             CHEVRON,
         )));
-        // A long name gives way first, then the profile.
+        // A long name gives way.
         let room = (chevron_x - space::S8 - space::S12).max(0.0);
         let name_w = text_width(&strip.name).min(room);
         place_label(&strip.name, space::S12, name_w, b.height);
-        let profile_x = space::S12 + name_w + space::S8;
-        let profile_w =
-            text_width(&strip.profile).min((chevron_x - space::S8 - profile_x).max(0.0));
-        place_label(&strip.profile, profile_x, profile_w, b.height);
 
         strip.settings.setHidden(false);
         strip.settings.setFrame(ns_rect(bar.settings));

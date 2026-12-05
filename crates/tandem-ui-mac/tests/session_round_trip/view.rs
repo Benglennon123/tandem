@@ -14,7 +14,7 @@ pub(crate) struct TabView {
 /// Which tab a space shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shown {
-    /// A tile in the window's Essentials, by index.
+    /// A tile in the Essentials of the space's profile, by index.
     Essential(usize),
     /// One of the space's own tabs, counting pinned tabs first.
     Own(usize),
@@ -39,7 +39,7 @@ pub(crate) struct SpaceView {
 pub(crate) struct View {
     spaces: Vec<SpaceView>,
     essentials: Vec<TabView>,
-    profiles: Vec<(SessionId, String)>,
+    profiles: Vec<(SessionId, String, Vec<TabView>)>,
     active_space: usize,
     typed: Vec<String>,
     compact: bool,
@@ -69,7 +69,8 @@ pub(crate) fn view(b: &Browser, sidebar: &Sidebar) -> View {
                 (tab_view(b, t), folder)
             };
             let shown = s.active().map(|a| {
-                if let Some(i) = b.essentials().iter().position(|e| *e == a) {
+                let grid = b.essentials_of(s.profile());
+                if let Some(i) = grid.iter().position(|e| *e == a) {
                     Shown::Essential(i)
                 } else if let Some(i) = own.iter().position(|t| *t == a) {
                     Shown::Own(i)
@@ -95,12 +96,20 @@ pub(crate) fn view(b: &Browser, sidebar: &Sidebar) -> View {
         .collect();
     View {
         spaces,
-        essentials: b.essentials().iter().map(|t| tab_view(b, *t)).collect(),
+        essentials: b
+            .essentials_of(None)
+            .iter()
+            .map(|t| tab_view(b, *t))
+            .collect(),
         profiles: b
             .profiles()
             .list()
             .iter()
-            .map(|p| (p.session(), p.name().to_owned()))
+            .map(|p| {
+                let grid = b.essentials_of(Some(p.session()));
+                let tiles = grid.iter().map(|t| tab_view(b, *t)).collect();
+                (p.session(), p.name().to_owned(), tiles)
+            })
             .collect(),
         active_space: b.active_space_index(),
         typed: b.typed_urls().to_vec(),

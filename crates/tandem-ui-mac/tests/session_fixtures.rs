@@ -26,7 +26,7 @@ type RawTab = (String, String, Option<String>);
 
 /// The tabs a raw file holds, read with `serde_json::Value` so the reading does
 /// not depend on today's `SavedSession`: per space its name, pinned and tabs,
-/// then the Essentials.
+/// then the Essentials, Default's first, then each profile's.
 /// One saved space as the raw file has it: name, pinned tabs and tabs.
 type RawSpace = (String, Vec<RawTab>, Vec<RawTab>);
 
@@ -59,7 +59,11 @@ fn raw_tabs(json: &Value) -> (Vec<RawSpace>, Vec<RawTab>) {
                 .collect()
         })
         .unwrap_or_default();
-    (spaces, tabs(&json["essentials"]))
+    let mut essentials = tabs(&json["essentials"]);
+    for profile in json["profiles"].as_array().into_iter().flatten() {
+        essentials.extend(tabs(&profile["essentials"]));
+    }
+    (spaces, essentials)
 }
 
 fn restored_tabs(b: &Browser, ids: &[tandem_core::TabId]) -> Vec<RawTab> {
@@ -170,7 +174,7 @@ fn every_fixture_restores_every_tab() {
             assert_eq!(got_tabs, want_tabs, "v{version} tabs in {name}");
         }
         assert_eq!(
-            restored_tabs(&b, b.essentials()),
+            restored_tabs(&b, &b.all_essentials().collect::<Vec<_>>()),
             essentials,
             "v{version} Essentials"
         );
@@ -296,6 +300,17 @@ fn fixtures_keep_what_each_version_added() {
     );
     let (_, v6, _) = load_fixture(6);
     assert!(v6.windows.is_empty(), "v6 reads as one window");
+
+    let (_, _, mut v8) = load_fixture(8);
+    let work = v8.spaces()[1].profile();
+    assert!(work.is_some(), "v8 Work space keeps its profile");
+    assert_eq!(v8.essentials_of(None).len(), 1, "v8 Default grid");
+    let grid = v8.essentials_of(work).to_vec();
+    assert_eq!(grid.len(), 2, "v8 Work grid");
+    v8.switch_space(1);
+    assert_eq!(v8.essentials(), grid, "v8 Work space shows Work's grid");
+    assert_eq!(v8.active_space().active(), Some(grid[1]));
+    assert_eq!(v8.profile_of(grid[0]), work);
 }
 
 #[test]

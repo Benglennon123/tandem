@@ -48,11 +48,6 @@ pub fn actions() -> Vec<Action> {
             "Rename Space\u{2026}",
             MenuGroup::Spaces,
         ),
-        (
-            Command::SpaceProfile,
-            "Change Space Profile\u{2026}",
-            MenuGroup::Spaces,
-        ),
     ]
     .into_iter()
     .map(|(command, title, group)| Action {
