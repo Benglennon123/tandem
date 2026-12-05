@@ -128,13 +128,16 @@ pub(crate) fn run_once(
     }
     let name = browser.process_name()?;
     let mut launch = browser.launch(dir.path(), urls, &schedule, driver)?;
-    if scenario.window == WindowState::Minimized {
-        // A person's minimized browser counts its window as hidden. The switch
-        // the shown scenarios pass every Chromium browser, tandem included,
-        // would keep it painting.
-        launch.let_windows_hide();
-    } else {
-        add_switches(&mut launch, browser.kind, SHOWN_SWITCHES);
+    match (scenario.window, browser.kind) {
+        (WindowState::Shown, kind) => add_switches(&mut launch, kind, SHOWN_SWITCHES),
+        // Minimized, each browser runs as a person's would. Chrome keeps the
+        // occluded window switch: without it, every tab opened into a window it
+        // counts as covered stays visible, so all 20 paint, which a person who
+        // opened them in front never sees. Chrome still hides a minimized page.
+        // tandem hides a minimized page only through Chromium's occlusion
+        // tracking, which that switch turns off, so it runs as it ships.
+        (WindowState::Minimized, Kind::Tandem) => launch.let_windows_hide(),
+        (WindowState::Minimized, _) => {}
     }
     if browser.kind == Kind::Chromium {
         let (x, y) = open::OFF_SCREEN;
