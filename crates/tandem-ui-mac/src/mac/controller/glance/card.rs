@@ -9,8 +9,8 @@ use objc2_app_kit::{NSButton, NSTextField, NSView, NSWindowOrderingMode};
 use objc2_foundation::{NSObject, NSString};
 
 use super::super::{ChromeController, State, fill_mask, handler};
-use crate::mac::style::{color, font, label, ns_rect, place_label, symbol};
-use crate::mac::views::{EventView, Fill, Source, Surface};
+use crate::mac::style::{color, font, label, ns_rect, place_label, symbol, text_width};
+use crate::mac::views::{EventView, Fill, Outline, Source, Surface};
 use crate::model::glance::{HEADER_HEIGHT, page_frame};
 use crate::model::layout::Rect;
 use crate::tokens::{Color, Face, TypeStyle, Weight, radius, space, text};
@@ -71,6 +71,8 @@ pub(super) struct Card {
     pub(super) host: Retained<Surface>,
     /// The `sheet` inside the host, clipped to the 14 pt radius.
     panel: Retained<Surface>,
+    /// The `wash` bar behind the header, so the card reads as its own window.
+    bar: Retained<Surface>,
     host_label: Retained<NSTextField>,
     title_label: Retained<NSTextField>,
     rule: Retained<Surface>,
@@ -110,7 +112,15 @@ impl Card {
         let panel = Surface::new(mtm, Fill::Sheet, radius::SHEET);
         panel.set_clips(true);
         panel.setAutoresizingMask(fill_mask());
+        // A `rule` hairline keeps the card's edge crisp where the shadow is faint or off.
+        panel.set_outline(Some(Outline {
+            color: Color::Rule,
+            width: crate::tokens::HAIRLINE,
+        }));
         host.addSubview(&panel);
+
+        let bar = Surface::new(mtm, Fill::Bar, 0.0);
+        panel.addSubview(&bar);
 
         let host_style = TypeStyle {
             weight: Weight::Medium,
@@ -171,6 +181,7 @@ impl Card {
             scrim,
             host,
             panel,
+            bar,
             host_label,
             title_label,
             rule,
@@ -187,10 +198,11 @@ impl Card {
         self.host.setHidden(hidden);
     }
 
-    /// Sets the header's host and title.
+    /// Sets the header's host and title, and fits the labels to the new text.
     pub(super) fn set_header(&self, host: &str, title: &str) {
         crate::mac::style::set_text(&self.host_label, host);
         crate::mac::style::set_text(&self.title_label, title);
+        self.layout_header(self.panel.frame().size.width);
     }
 
     /// Places the scrim over `content` and the card at `card`, in root coordinates.
@@ -201,21 +213,30 @@ impl Card {
         self.host.set_radius(radius::SHEET);
         let inner = Rect::new(0.0, 0.0, card.width, card.height);
         self.panel.setFrame(ns_rect(inner));
+        self.bar
+            .setFrame(ns_rect(Rect::new(0.0, 0.0, card.width, HEADER_HEIGHT)));
+        self.layout_header(card.width);
+        self.rule.setFrame(ns_rect(Rect::new(
+            0.0,
+            HEADER_HEIGHT - crate::tokens::HAIRLINE,
+            card.width,
+            crate::tokens::HAIRLINE,
+        )));
+        self.page.setFrame(ns_rect(page_frame(inner)));
+    }
 
+    /// Places the host, title and buttons in a header `width` wide. The host label
+    /// is measured here, so this runs again whenever its text changes.
+    fn layout_header(&self, width: f64) {
         let pad = space::S12;
-        let close_x = card.width - pad - BUTTON;
+        let close_x = width - pad - BUTTON;
         let open_x = close_x - space::S8 - OPEN_WIDTH;
         let close_y = (HEADER_HEIGHT - BUTTON) / 2.0;
         self.close
             .setFrame(ns_rect(Rect::new(close_x, close_y, BUTTON, BUTTON)));
         place_label(&self.open, open_x, OPEN_WIDTH, HEADER_HEIGHT);
 
-        let host_w = self
-            .host_label
-            .intrinsicContentSize()
-            .width
-            .ceil()
-            .min((open_x - 2.0 * pad).max(0.0) / 2.0);
+        let host_w = text_width(&self.host_label).min((open_x - 2.0 * pad).max(0.0) / 2.0);
         place_label(&self.host_label, pad, host_w, HEADER_HEIGHT);
         let title_x = pad + host_w + space::S8;
         place_label(
@@ -224,13 +245,5 @@ impl Card {
             open_x - space::S8 - title_x,
             HEADER_HEIGHT,
         );
-
-        self.rule.setFrame(ns_rect(Rect::new(
-            0.0,
-            HEADER_HEIGHT - crate::tokens::HAIRLINE,
-            card.width,
-            crate::tokens::HAIRLINE,
-        )));
-        self.page.setFrame(ns_rect(page_frame(inner)));
     }
 }
