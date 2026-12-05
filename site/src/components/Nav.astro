@@ -1,16 +1,17 @@
 ---
-// The top bar: wordmark, the site's areas, GitHub and a way in. It sits flat at the top of
+// The top bar: wordmark, the site's pages, GitHub and a way in. Every link goes to a
+// page of its own, never to a spot on the page you are on. It sits flat at the top of
 // the page and lifts into a floating sheet once you scroll, with CSS alone. On a phone the
 // links move to a second row that scrolls sideways.
 import Mark from './Mark.astro';
 import GitHubStars from './GitHubStars.astro';
 const links = [
-  ['/#browser', 'Browser'],
-  ['/#agents', 'Agents'],
-  ['/#open-source', 'Open source'],
+  ['/agents', 'Agents'],
+  ['/benchmarks', 'Benchmarks'],
+  ['/how-it-works', 'How it works'],
   ['/compare', 'Compare'],
-  ['/#faq', 'FAQ'],
 ];
+const start = '/start';
 const here = Astro.url.pathname.replace(/\/$/, '') || '/';
 ---
 <header class="bar">
@@ -23,7 +24,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
     </nav>
     <div class="end">
       <span class="github"><GitHubStars /></span>
-      <a class="cta" href="/#switch">Get started</a>
+      <a class="cta" href={start} aria-current={here === start ? 'page' : undefined}>Get started</a>
     </div>
   </div>
 </header>
