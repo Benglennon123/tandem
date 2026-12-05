@@ -117,7 +117,7 @@ Chromium itself does not pause audible media in a hidden tab or an occluded wind
 
 ## Testing media
 
-`just media-test` checks which formats the visible tabs play. It launches the app bundle in the background on a temp profile, muted, with Chromium's DevTools port on localhost, then plays each case and prints pass, fail or known gap. Build the bundle first with `just bundle-shell`. A window shows while it runs.
+`just media-test` checks which formats the visible tabs play. It launches the app bundle in the background on a temp profile, muted, with Chromium's DevTools port on localhost, then plays each case and prints pass, fail or known gap. Build the bundle first with `just bundle-shell`. The app launches hidden (`open -g -j`), so no window shows.
 
 - `--suite local` (the default) plays small checked-in files from a local server: VP9, AV1, MP3, FLAC, H.264, AAC, and H.264 through Media Source. It needs no network, so it can run in CI.
 - `--suite drm` checks Widevine and plays Google's Widevine-encrypted Shaka demo stream. It needs the network. The first run waits about a minute for the CDM to download, then keeps it in `~/Library/Caches/tandem-media-test`.

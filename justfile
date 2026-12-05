@@ -215,7 +215,7 @@ visual-check *ARGS:
     scripts/check/visual-check.sh {{ARGS}}
 
 # Check which audio and video formats the visible tabs play, on a temp profile,
-# muted, without taking focus. A window shows while it runs. Build first with
+# muted and hidden, so no window shows. Build first with
 # `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,
 # --require codecs, --app PATH. See docs/media.md.
 media-test *ARGS:
