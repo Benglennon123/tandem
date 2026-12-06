@@ -36,7 +36,7 @@ impl Bench {
     }
 
     /// The page to open. `quick` makes the run short: one Speedometer iteration and
-    /// one JetStream test. MotionMark shortens through [`Bench::start`].
+    /// one JetStream test. MotionMark shortens to one test through [`Bench::start`].
     pub(crate) fn url(self, quick: bool) -> &'static str {
         match (self, quick) {
             (Bench::Speedometer, false) => "https://browserbench.org/Speedometer3.1/",
@@ -94,9 +94,11 @@ impl Bench {
                  (e) => { __webbench.error = String(e); }), true)"
                 .to_owned(),
             Bench::Motionmark => {
-                // Quick: 5 s a test instead of 30 s.
+                // Quick: only the first of its 8 tests, for 5 s instead of 30 s. Even
+                // shortened, each test takes about a minute.
                 let shorten = if quick {
-                    "benchmarkController.benchmarkDefaultParameters['test-interval'] = 5, "
+                    "Suites[0].tests.splice(1), \
+                     benchmarkController.benchmarkDefaultParameters['test-interval'] = 5, "
                 } else {
                     ""
                 };
@@ -149,6 +151,15 @@ impl Bench {
     }
 }
 
+/// Where a page that never finished had got to: its address, the body's classes and
+/// the iframe it was running, plus a count of animation frames over one second.
+pub(crate) const STUCK: &str = "new Promise((done) => { let frames = 0; \
+     const tick = () => { frames++; requestAnimationFrame(tick); }; \
+     requestAnimationFrame(tick); setTimeout(() => done({ url: location.href, \
+     body: document.body.className, \
+     frame: (document.querySelector('iframe') || {}).src || null, \
+     frames_per_second: frames }), 1000); })";
+
 /// What the page's window was like, read at every poll in every browser. A hidden or
 /// unfocused page is throttled, which makes the run invalid.
 pub(crate) const WINDOW: &str = "({ visible: document.visibilityState === 'visible', \
@@ -176,6 +187,7 @@ mod tests {
         for bench in Bench::ALL {
             assert!(!bench.url(false).contains('?'), "{}", bench.url(false));
             assert!(!bench.start(false).contains("test-interval"));
+            assert!(!bench.start(false).contains("splice"));
         }
         assert!(
             Bench::Motionmark
@@ -207,6 +219,7 @@ mod tests {
                 bench.ready(),
                 bench.done(),
                 bench.read(),
+                STUCK,
                 &bench.start(true),
             ] {
                 for (open, close) in [('(', ')'), ('{', '}'), ('[', ']')] {

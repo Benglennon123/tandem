@@ -737,7 +737,7 @@ Keep in mind:
 
 - Run on power, on a quiet Mac, with other apps closed.
 - A gap smaller than the spread is noise. Add runs with `--runs 5` before you trust it.
-- `--check` is for agents: hidden launches (`open -g -j`), tandem and Chrome only, one Speedometer iteration, one JetStream test, 5 s MotionMark tests, one run, a 3 minute limit per benchmark, results in `target/webbench/`. Any bundle will do, so build the quicker debug one with `just bundle-shell`. It takes about 10 minutes. Hidden, both browsers also get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, or the pages would stall. It shows the automation works. Its numbers are not valid.
+- `--check` is for agents: hidden launches (`open -g -j`), tandem and Chrome only, one Speedometer iteration, one JetStream test, one 5 s MotionMark test, one run, a 3 minute limit per benchmark (a run that hits it records where it was stuck), results in `target/webbench/`. Any bundle will do, so build the quicker debug one with `just bundle-shell`. It takes about 10 minutes. Hidden, both browsers also get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, or the pages would stall. It shows the automation works. Its numbers are not valid.
 
 ### Release builds
 

@@ -241,7 +241,13 @@ fn measure(
         }
         let limit = bench.limit(mode.quick);
         if started.elapsed() > limit {
-            bail!("no score after {} minutes", limit.as_secs() / 60);
+            let stuck = page
+                .evaluate(suite::STUCK)
+                .unwrap_or_else(|e| serde_json::json!(e.to_string()));
+            bail!(
+                "no score after {} minutes, stuck at {stuck}",
+                limit.as_secs() / 60
+            );
         }
     }
     out.seconds = started.elapsed().as_secs_f64();
