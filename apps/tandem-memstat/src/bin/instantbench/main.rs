@@ -10,7 +10,7 @@
 //! the run. Sites are replayed from a local recording by default, with a fixed
 //! round trip added, so runs are repeatable and need no network.
 //!
-//! `--ab "TANDEM_X=0" "TANDEM_X=1" --rounds 3` runs two tandem variants in turn
+//! `--ab "FLAG=0" "FLAG=1" --rounds 3` runs two tandem variants in turn
 //! and prints B minus A per round. Callers hold the measurement lock, which
 //! `just instant-bench` takes. See docs/performance.md, Instant navigations.
 
@@ -47,7 +47,7 @@ struct Args {
     #[arg(long = "browser", default_value = "tandem")]
     browsers: Vec<String>,
     /// Two tandem variants to compare, each a space separated list of
-    /// `NAME=value`, such as `--ab "TANDEM_X=0" "TANDEM_X=1"`. Empty quotes run
+    /// `NAME=value`, such as `--ab "FLAG=0" "FLAG=1"`. Empty quotes run
     /// tandem as it ships.
     #[arg(long, num_args = 2, value_names = ["A", "B"], allow_hyphen_values = true)]
     ab: Option<Vec<String>>,

@@ -213,7 +213,7 @@ Sites are replayed by default, so runs repeat and need no network. `--record` vi
 ```sh
 just instant-bench                                   # tandem, 6 sites, one run
 just instant-bench --browser tandem --browser chrome --rounds 3 --sites 12
-just instant-bench --ab "TANDEM_X=0" "TANDEM_X=1" --rounds 3   # B minus A per round
+just instant-bench --ab "FLAG=0" "FLAG=1" --rounds 3   # B minus A per round
 just instant-bench --record                          # record the sites again
 ```
 

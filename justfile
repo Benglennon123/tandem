@@ -211,7 +211,7 @@ responsiveness-bench *ARGS:
 # round trip, a link clicked as a person does, then back and forward, timed from the
 # input to the new page's first frame, plus memory. Launches in the background, so agents
 # may run it. Build first with `just bundle-shell --release`. --browser tandem --browser
-# chrome, --rounds 3, --sites 12, --live, --record, and --ab "TANDEM_X=0" "TANDEM_X=1"
+# chrome, --rounds 3, --sites 12, --live, --record, and --ab "FLAG=0" "FLAG=1"
 # for a variant against another. Holds the measurement lock. See docs/performance.md.
 [positional-arguments]
 instant-bench *ARGS:

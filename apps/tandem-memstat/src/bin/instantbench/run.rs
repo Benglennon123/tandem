@@ -227,19 +227,13 @@ fn visit(port: u16, sites: &[Site], launched: f64) -> anyhow::Result<(Vec<Nav>, 
 /// On a site's start page: click its link, go back, go forward.
 fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
     let host = site.host();
-    let steps: [(Source, Box<dyn Fn(&mut Page) -> anyhow::Result<f64>>); 3] = [
-        (
-            Source::Link,
-            Box::new(|p: &mut Page| drive::click_link(p, &site.link).map(|(_, t)| t)),
-        ),
-        (Source::Back, Box::new(|p: &mut Page| drive::history(p, -1))),
-        (
-            Source::Forward,
-            Box::new(|p: &mut Page| drive::history(p, 1)),
-        ),
-    ];
-    for (source, act) in steps {
-        let nav = act(page).and_then(|input| {
+    for source in Source::ALL {
+        let act = match source {
+            Source::Link => drive::click_link(page, &site.link).map(|(_, t)| t),
+            Source::Back => drive::history(page, -1),
+            Source::Forward => drive::history(page, 1),
+        };
+        let nav = act.and_then(|input| {
             let (shown, reading, offset) = drive::wait_shown(page, input)?;
             Ok(Nav {
                 site: host.clone(),
