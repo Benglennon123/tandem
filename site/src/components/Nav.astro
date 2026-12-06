@@ -1,8 +1,10 @@
 ---
 // The top bar: wordmark, the site's pages, GitHub and a way in. Every link goes to a
 // page of its own, never to a spot on the page you are on. It sits flat at the top of
-// the page and lifts into a floating sheet once you scroll, with CSS alone. On a phone the
-// links move to a second row that scrolls sideways.
+// the page and lifts into a floating sheet once you scroll, with CSS alone. On a phone it
+// is one row, wordmark and a menu button, and the links open in a sheet below it. There is
+// no Get started there, since tandem has no phone version yet. The menu is a <details>, so it
+// needs no JavaScript.
 import Mark from './Mark.astro';
 import GitHubStars from './GitHubStars.astro';
 const links = [
@@ -25,6 +27,15 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
     <div class="end">
       <span class="github"><GitHubStars /></span>
       <a class="cta" href={start} aria-current={here === start ? 'page' : undefined}>Get started</a>
+      <details class="menu">
+        <summary aria-label="Menu"><span class="lines" aria-hidden="true"></span></summary>
+        <nav class="sheet" aria-label="Sections">
+          {links.map(([href, text]) => (
+            <a href={href} aria-current={href === here ? 'page' : undefined}>{text}</a>
+          ))}
+          <p class="note">tandem is for the Mac today. A phone version is on its way.</p>
+        </nav>
+      </details>
     </div>
   </div>
 </header>
@@ -112,27 +123,81 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
   }
   .cta:hover { opacity: 0.88; }
 
-  @media (max-width: 600px) {
-    .github { display: none; }
-  }
+  .menu { display: none; }
+
   @media (max-width: 760px) {
     .bar { padding: 8px 12px 0; }
     .shell {
+      position: relative;
       grid-template-columns: 1fr auto;
-      grid-template-rows: 52px auto;
-      height: auto;
-      row-gap: 0;
-      padding: 0 6px 6px 14px;
+      height: 52px;
+      padding: 0 6px 0 14px;
     }
-    .links {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      margin: 0 -6px 0 -8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      font-size: 14px;
+    .brand { font-size: 18px; gap: 8px; }
+    .links, .github, .cta { display: none; }
+
+    .menu { display: block; }
+    .menu summary {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--r-row);
+      cursor: pointer;
+      list-style: none;
+      transition: background-color var(--fast) var(--ease-out);
     }
-    .links::-webkit-scrollbar { display: none; }
-    .links a { padding: 6px 10px; }
+    .menu summary::-webkit-details-marker { display: none; }
+    .menu summary:hover, .menu[open] summary { background: var(--wash); }
+    /* Two ink lines that close into a cross when the menu is open. */
+    .lines, .lines::after {
+      display: block;
+      width: 16px;
+      height: 1.5px;
+      border-radius: 1px;
+      background: var(--ink);
+      transition: transform var(--fast) var(--ease-out);
+    }
+    .lines { position: relative; transform: translateY(-3px); }
+    .lines::after { content: ''; position: absolute; top: 6px; }
+    .menu[open] .lines { transform: rotate(45deg); }
+    .menu[open] .lines::after { transform: translateY(-6px) rotate(-90deg); }
+
+    .sheet {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      display: grid;
+      padding: 6px;
+      background: var(--sheet);
+      border: 1px solid var(--rule);
+      border-radius: var(--r-sheet);
+      box-shadow: var(--shadow);
+    }
+    .sheet a {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: var(--r-row);
+      color: var(--ink-2);
+      font-size: 16px;
+      text-decoration: none;
+    }
+    .sheet a:hover, .sheet a[aria-current='page'] { color: var(--ink); background: var(--wash); }
+    .note {
+      margin: 6px 0 0;
+      padding: 12px 12px 6px;
+      border-top: 1px solid var(--rule);
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .menu[open] .sheet { animation: drop var(--fast) var(--ease-out); }
+    }
+  }
+  @keyframes drop {
+    from { opacity: 0; transform: translateY(-4px); }
   }
 </style>
