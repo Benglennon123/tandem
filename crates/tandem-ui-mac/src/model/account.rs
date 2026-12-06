@@ -71,3 +71,86 @@ pub fn state() -> AccountState {
         _ => AccountState::Off,
     }
 }
+
+/// What a click on the shelf's account button does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountClick {
+    /// Start a sign-in.
+    SignIn,
+    /// Open settings on the Account pane.
+    ShowAccount,
+}
+
+/// The account button at the bottom right of the sidebar's tool shelf.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfButton {
+    /// The SF Symbol it shows: a head and shoulders in a circle, outlined while
+    /// signed out and filled while signed in. Both stay ink.
+    pub symbol: &'static str,
+    /// Its tooltip, which says who is signed in.
+    pub tip: String,
+    /// What a click does.
+    pub click: AccountClick,
+}
+
+/// The shelf's account button for where the account stands, or `None` while the
+/// account is off. It shows a glyph, not initials: at a toolbar button's size two
+/// letters guessed from an email address read worse than a head.
+#[must_use]
+pub fn shelf_button(state: AccountState, email: Option<&str>) -> Option<ShelfButton> {
+    match state {
+        AccountState::Off => None,
+        AccountState::SignedOut => Some(ShelfButton {
+            symbol: "person.crop.circle",
+            tip: "Sign in to tandem".to_owned(),
+            click: AccountClick::SignIn,
+        }),
+        AccountState::SignedIn => Some(ShelfButton {
+            symbol: "person.crop.circle.fill",
+            tip: email.map_or_else(|| "Signed in".to_owned(), |e| format!("Signed in as {e}")),
+            click: AccountClick::ShowAccount,
+        }),
+    }
+}
+
+/// True while the shelf has an account button.
+#[must_use]
+pub fn on() -> bool {
+    state() != AccountState::Off
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn off_has_no_button() {
+        assert_eq!(shelf_button(AccountState::Off, None), None);
+    }
+
+    #[test]
+    fn signed_out_is_an_outline_that_signs_in() {
+        let b = shelf_button(AccountState::SignedOut, None).unwrap();
+        assert_eq!(b.symbol, "person.crop.circle");
+        assert_eq!(b.click, AccountClick::SignIn);
+        assert_eq!(b.tip, "Sign in to tandem");
+    }
+
+    #[test]
+    fn signed_in_is_filled_and_names_who() {
+        let b = shelf_button(AccountState::SignedIn, Some("ada@example.com")).unwrap();
+        assert_eq!(b.symbol, "person.crop.circle.fill");
+        assert_eq!(b.click, AccountClick::ShowAccount);
+        assert_eq!(b.tip, "Signed in as ada@example.com");
+        let unknown = shelf_button(AccountState::SignedIn, None).unwrap();
+        assert_eq!(unknown.tip, "Signed in");
+    }
+
+    #[test]
+    fn copy_is_calm() {
+        for state in [AccountState::SignedOut, AccountState::SignedIn] {
+            let b = shelf_button(state, Some("a@b.c")).unwrap();
+            assert!(!b.tip.contains('!'));
+        }
+    }
+}

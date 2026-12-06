@@ -55,6 +55,7 @@
 //! module here with its views, its build function and its `impl State` block.
 //! This file keeps only the state, commands and the render pass.
 
+mod account_button;
 pub(crate) mod agent_center;
 mod agent_rows;
 mod agents_button;
@@ -362,6 +363,7 @@ impl State {
             | Command::OpenAgents
             | Command::SignIn
             | Command::SignOut
+            | Command::ShowAccount
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace

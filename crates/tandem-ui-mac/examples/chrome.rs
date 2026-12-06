@@ -19,7 +19,9 @@
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
 //! `--width <pt>` sets the sidebar's width, such as 180 for the narrowest.
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
-//! the tab strip. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! the tab strip. `--account out|in` turns the tandem account on, signed out or
+//! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
+//! dot on the agents button. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
@@ -145,7 +147,23 @@ fn main() -> anyhow::Result<()> {
     let opener = browser.active_tab().map(|t| t.id);
     let content = PlaceholderContent::new();
     let browsers = content.browsers();
+    // The account's button on the shelf, as the app sets it at launch.
+    match args
+        .iter()
+        .position(|a| a == "--account")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+    {
+        Some("in") => tandem_ui_mac::model::account::set_signed_in("ada@example.com".to_owned()),
+        Some("out") => tandem_ui_mac::model::account::set_state(
+            tandem_ui_mac::model::account::AccountState::SignedOut,
+        ),
+        _ => {}
+    }
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
+    if args.iter().any(|a| a == "--needs-you") {
+        chrome.set_agents_need_you(true);
+    }
     chrome.install_menu(&app);
     chrome.set_quit_on_close(true);
     chrome.set_dark_mode(dark);

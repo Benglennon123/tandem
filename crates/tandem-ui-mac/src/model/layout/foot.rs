@@ -3,10 +3,12 @@
 //! The space row says where you are: the space's name on the row's text
 //! column, then the space dots and the "+". Under it, the tool shelf holds what
 //! you do: settings and downloads on the left, on the favicon column, and the
-//! agents button alone at the right end, under the "+". Your tools on one side,
-//! the agent on the other. Web panel icons, when there are any, sit between
-//! downloads and agents. Every control in the shelf is a toolbar button, the
-//! same size and step as the toolbar at the top.
+//! agents button at the right end, under the "+". Your tools on one side, the
+//! agent on the other. While the tandem account is on, its button takes the far
+//! corner, under the "+", and agents sit a toolbar step to its left. Web panel
+//! icons, when there are any, sit between downloads and agents. Every control in
+//! the shelf is a toolbar button, the same size and step as the toolbar at the
+//! top.
 
 use super::{DOT_TARGET, ROW_HEIGHT, Rect, SIDEBAR_PAD, TOOL_GAP, TOOL_SIZE};
 use crate::model::web_panel::layout::{PanelBar, shelf_bar};
@@ -47,8 +49,11 @@ pub struct Foot {
     pub settings: Rect,
     /// The Downloads button, after Settings.
     pub downloads: Rect,
-    /// The Agents button, alone at the shelf's right end.
+    /// The Agents button: at the shelf's right end, or just left of the account
+    /// button when there is one.
     pub agents: Rect,
+    /// The account button in the shelf's far corner, while the account is on.
+    pub account: Option<Rect>,
     /// The tag slot after Downloads.
     pub tag: Rect,
     /// The web panel icons' frame. The bar's rectangles are inside it.
@@ -93,18 +98,24 @@ impl Foot {
 }
 
 /// Lays out the foot of a sidebar `width` by `height` with `spaces` spaces and
-/// `panels` web panel icons.
+/// `panels` web panel icons. `account` is true while the account button shows.
 #[must_use]
-pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
-    // The shelf: your tools on the left, a toolbar step apart, and the agents
-    // button alone at the right end, mirroring the gear.
+pub fn foot(width: f64, height: f64, spaces: usize, panels: usize, account: bool) -> Foot {
+    // The shelf: your tools on the left, a toolbar step apart, and the last
+    // control at the right end, mirroring the gear. That is the account button
+    // when it shows, with agents a step to its left, or else agents.
     let step = TOOL_SIZE + TOOL_GAP;
     let tools_end = SHELF_EDGE + 2.0 * step - TOOL_GAP;
     let right = width - SHELF_EDGE;
     // The tools sit level with the bottom row of panel icons.
     let tool_y = height - SHELF_PAD - TOOL_SIZE;
     let tool = |i: f64| Rect::new(SHELF_EDGE + i * step, tool_y, TOOL_SIZE, TOOL_SIZE);
-    let agents = Rect::new(right - TOOL_SIZE, tool_y, TOOL_SIZE, TOOL_SIZE);
+    let last = Rect::new(right - TOOL_SIZE, tool_y, TOOL_SIZE, TOOL_SIZE);
+    let (agents, account) = if account {
+        (last.offset(-step, 0.0), Some(last))
+    } else {
+        (last, None)
+    };
     // Web panel icons fill the room between downloads and agents, from the right.
     let start = tools_end + space::S4;
     let room = (agents.x - space::S4 - start).max(0.0);
@@ -125,8 +136,7 @@ pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
         ROW_HEIGHT,
     );
     let target_y = row_y + (ROW_HEIGHT - DOT_TARGET) / 2.0;
-    // The "+" sits over the agents button, the shelf's last control, so the two
-    // line up.
+    // The "+" sits over the shelf's last control, so the two line up.
     let new_space = Rect::new(
         right - (TOOL_SIZE + DOT_TARGET) / 2.0,
         target_y,
@@ -150,6 +160,7 @@ pub fn foot(width: f64, height: f64, spaces: usize, panels: usize) -> Foot {
         settings: tool(0.0),
         downloads: tool(1.0),
         agents,
+        account,
         tag: Rect::new(
             tool(1.0).max_x() + space::S8,
             tool_y + (TOOL_SIZE - BAR_TAG_HEIGHT) / 2.0,
@@ -172,7 +183,7 @@ mod tests {
 
     #[test]
     fn two_shelves_fill_the_foot() {
-        let f = foot(240.0, 800.0, 3, 0);
+        let f = foot(240.0, 800.0, 3, 0, false);
         assert!(close(f.top, 800.0 - SHELF_HEIGHT - ROW_HEIGHT));
         assert!(close(f.space_row.y, f.top));
         assert!(close(f.space_row.max_y(), 800.0 - SHELF_HEIGHT));
@@ -186,7 +197,7 @@ mod tests {
 
     #[test]
     fn your_tools_start_on_the_favicon_column_a_toolbar_step_apart() {
-        let f = foot(240.0, 800.0, 3, 0);
+        let f = foot(240.0, 800.0, 3, 0, false);
         assert!(close(f.settings.center().0, FAVICON_CENTER));
         assert!(close(f.downloads.x - f.settings.max_x(), TOOL_GAP));
         assert!(f.tag.x >= f.downloads.max_x() + space::S8);
@@ -196,7 +207,7 @@ mod tests {
     #[test]
     fn agents_end_the_shelf_under_the_plus() {
         for width in [MIN_WIDTH, 240.0, 400.0] {
-            let f = foot(width, 800.0, 3, 0);
+            let f = foot(width, 800.0, 3, 0, false);
             assert!(
                 close(f.agents.center().0, width - FAVICON_CENTER),
                 "mirrors the gear"
@@ -211,14 +222,14 @@ mod tests {
 
     #[test]
     fn the_private_tag_fits_between_downloads_and_agents() {
-        let f = foot(MIN_WIDTH, 800.0, 3, 0);
+        let f = foot(MIN_WIDTH, 800.0, 3, 0, false);
         assert!(f.tag_fits());
         assert!(f.tag.x + BAR_TAG_MIN <= f.agents.x);
     }
 
     #[test]
     fn the_space_row_reads_like_a_row() {
-        let f = foot(240.0, 800.0, 4, 0);
+        let f = foot(240.0, 800.0, 4, 0, false);
         let plus = f.new_space;
         assert!(
             close(plus.center().0, 240.0 - FAVICON_CENTER),
@@ -237,13 +248,13 @@ mod tests {
         let long = f.space_name(900.0);
         assert!(close(long.max_x() + space::S4, f.dots[0].x));
         // A sliver of a name never reaches the dots, even at the narrowest.
-        let narrow = foot(MIN_WIDTH, 800.0, 6, 0);
+        let narrow = foot(MIN_WIDTH, 800.0, 6, 0, false);
         assert!(narrow.space_name(900.0).max_x() <= narrow.dots[0].x);
     }
 
     #[test]
     fn panels_sit_between_downloads_and_agents_and_wrap_upward() {
-        let f = foot(240.0, 800.0, 3, 2);
+        let f = foot(240.0, 800.0, 3, 2, false);
         let add = f.panel_bar.add.unwrap().offset(f.panels.x, f.panels.y);
         assert!(
             close(add.max_x() + space::S4, f.agents.x),
@@ -260,7 +271,7 @@ mod tests {
             close(f.top, 800.0 - SHELF_HEIGHT - ROW_HEIGHT),
             "one row, no growth"
         );
-        let many = foot(240.0, 800.0, 3, 6);
+        let many = foot(240.0, 800.0, 3, 6, false);
         assert!(
             many.top < f.top,
             "a second row of icons lifts the space row"
@@ -285,10 +296,63 @@ mod tests {
 
     #[test]
     fn the_narrowest_sidebar_still_fits_a_panel() {
-        let f = foot(MIN_WIDTH, 800.0, 3, 1);
+        let f = foot(MIN_WIDTH, 800.0, 3, 1, false);
         assert_eq!(f.panel_bar.icons.len(), 1);
         assert!(close(f.panel_bar.icons[0].y, f.panel_bar.add.unwrap().y));
         assert!(f.panels.x >= f.downloads.max_x());
         assert!(f.panels.max_x() <= f.agents.x);
+    }
+
+    #[test]
+    fn the_account_takes_the_corner_and_agents_step_left() {
+        for width in [MIN_WIDTH, 240.0, 400.0] {
+            let f = foot(width, 800.0, 3, 0, true);
+            let account = f.account.unwrap();
+            assert!(
+                close(account.center().0, width - FAVICON_CENTER),
+                "mirrors the gear"
+            );
+            assert!(
+                close(account.center().0, f.new_space.center().0),
+                "under the +"
+            );
+            assert!(
+                close(account.x - f.agents.max_x(), TOOL_GAP),
+                "a toolbar step"
+            );
+            assert!(close(account.center().1, f.agents.center().1));
+            assert!(f.agents.x > f.downloads.max_x() + space::S8);
+        }
+        assert_eq!(foot(240.0, 800.0, 3, 0, false).account, None);
+    }
+
+    #[test]
+    fn the_needs_you_dot_stays_inside_agents_beside_the_account() {
+        // The dot sits inside the agents button's top right, so the account
+        // button, a toolbar gap away, never covers it.
+        let f = foot(240.0, 800.0, 3, 0, true);
+        assert!(f.agents.max_x() < f.account.unwrap().x);
+    }
+
+    #[test]
+    fn the_private_tag_fits_beside_the_account_at_the_usual_width() {
+        let f = foot(240.0, 800.0, 3, 0, true);
+        assert!(f.tag_fits());
+        // At the narrowest the tag gives way rather than run into agents.
+        let narrow = foot(MIN_WIDTH, 800.0, 3, 0, true);
+        assert!(!narrow.tag_fits() || narrow.tag.x + BAR_TAG_MIN <= narrow.agents.x);
+    }
+
+    #[test]
+    fn panels_end_before_agents_beside_the_account() {
+        for width in [MIN_WIDTH, 240.0] {
+            let f = foot(width, 800.0, 3, 1, true);
+            assert!(f.panels.x >= f.downloads.max_x());
+            assert!(f.panels.max_x() <= f.agents.x);
+            for icon in &f.panel_bar.icons {
+                let icon = icon.offset(f.panels.x, f.panels.y);
+                assert!(icon.max_x() <= f.agents.x);
+            }
+        }
     }
 }

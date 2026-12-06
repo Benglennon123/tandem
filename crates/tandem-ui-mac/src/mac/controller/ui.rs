@@ -42,6 +42,8 @@ pub(super) struct Ui {
     pub(super) agents: Retained<Surface>,
     /// The still `needs-you` dot on the agents button.
     pub(super) agents_dot: Retained<Surface>,
+    /// The account button in the shelf's far corner, while the account is on.
+    pub(super) account: super::account_button::AccountViews,
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
@@ -204,6 +206,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         BarButton::Tool,
     );
     let agents_dot = super::agents_button::build_needs_you_dot(mtm, &sidebar);
+    let account = super::account_button::build(mtm, &sidebar);
     let strip = strip::build_strip(mtm, &sidebar);
 
     // Floats over the page, so it casts the one shadow.
@@ -249,6 +252,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         settings,
         agents,
         agents_dot,
+        account,
         pill,
         trail,
         approval,
