@@ -38,11 +38,11 @@ pub(super) struct Ui {
     pub(super) new_space: Retained<Surface>,
     /// The gear at the left of the tool shelf that opens settings.
     pub(super) settings: Retained<Surface>,
-    /// The brain after the gear that opens the agents page.
+    /// The brain after downloads that opens the agents page.
     pub(super) agents: Retained<Surface>,
     /// The still `needs-you` dot on the agents button.
     pub(super) agents_dot: Retained<Surface>,
-    /// The account button in the shelf's far corner, while the account is on.
+    /// The account button alone at the shelf's right end, while the account is on.
     pub(super) account: super::account_button::AccountViews,
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.

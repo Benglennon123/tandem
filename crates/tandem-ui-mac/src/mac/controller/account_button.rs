@@ -1,4 +1,4 @@
-//! The account button in the far corner of the sidebar's tool shelf, while the
+//! The account button alone at the right end of the sidebar's tool shelf, while the
 //! tandem account is on. A head in a circle, in ink like every tool: an outline
 //! while signed out, filled while signed in. Never the accent, which is the
 //! agent's. What it shows and does comes from [`crate::model::account`]. See ADR 0063.
