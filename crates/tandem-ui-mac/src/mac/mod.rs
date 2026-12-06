@@ -292,6 +292,11 @@ impl BrowserChrome {
             .is_some()
     }
 
+    /// Closes a tab tandem opened for itself, such as the account sign-in tab.
+    pub fn close_tab(&self, tab: TabId) {
+        self.controller.with_state(|s| s.close_own_tab(tab));
+    }
+
     /// Closes an agent's tab, once the agent closed it. Does nothing to the human's tabs.
     pub fn close_agent_tab(&self, tab: TabId) {
         self.controller.with_state(|s| s.close_agent_tab(tab));

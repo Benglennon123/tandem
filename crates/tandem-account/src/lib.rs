@@ -1,7 +1,7 @@
 //! The free, optional tandem account, signed in through WorkOS AuthKit.
 //!
-//! tandem is a public client: no secret ships in the app. Sign-in uses PKCE in the
-//! system's web sign-in sheet, and only the refresh token is kept, in the Keychain.
+//! tandem is a public client: no secret ships in the app. Sign-in uses PKCE in a tab
+//! of its own, and only the refresh token is kept, in the Keychain.
 //! Browsing never needs an account. See ADR 0063.
 //!
 //! - [`config`] holds the WorkOS client ID this build was made with and the redirect URI.
@@ -11,9 +11,6 @@
 //! - [`workos`] exchanges a code and refreshes a session over HTTP.
 //! - [`secrets`] keeps the refresh token, in the Keychain on macOS.
 //! - [`account`] ties them together: sign in, a fresh access token, sign out.
-//! - `sheet` (macOS only) opens the sign-in page in the system web sign-in sheet.
-
-#![cfg_attr(target_os = "macos", allow(unsafe_code))]
 
 pub mod account;
 pub mod authorize;
@@ -21,8 +18,6 @@ pub mod claims;
 pub mod config;
 pub mod pkce;
 pub mod secrets;
-#[cfg(target_os = "macos")]
-pub mod sheet;
 pub mod workos;
 
 pub use account::{Account, SignIn};
@@ -55,9 +50,6 @@ pub enum AccountError {
         /// The human-readable reason.
         message: String,
     },
-    /// The human closed the sign-in sheet.
-    #[error("sign-in cancelled")]
-    Cancelled,
     /// No session is kept, so there is nothing to refresh.
     #[error("not signed in")]
     SignedOut,

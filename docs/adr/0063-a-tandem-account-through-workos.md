@@ -16,8 +16,9 @@ We looked at CloudKit for personal sync. It ties sync to Apple IDs and gives not
 The tandem account is free and optional, and signs in through WorkOS AuthKit.
 
 - tandem is a public client. Sign-in uses the authorization code flow with PKCE (S256). No secret ships in the app.
-- AuthKit opens in the system web sign-in sheet (`ASWebAuthenticationSession`), not in a tandem tab. Agents can never see or drive it, and the sheet shares the human's sign-ins from their default browser.
-- The redirect is `tandem://auth/callback`. The sheet catches it, so tandem registers no URL scheme with the system.
+- AuthKit opens in a tandem tab of its own, in the human's window. tandem is the browser, so signing in never sends the human to another one. The system sheet (`ASWebAuthenticationSession`) was tried first. It opened Safari, because macOS gives the sheet only to a default browser that serves it, and tandem does not yet.
+- The redirect is `tandem://auth/callback`. The engine never lets a page open another app with tandem's own scheme. It cancels the navigation and hands the URL to the app, which finishes the sign-in only in the tab that started it, then closes that tab. tandem registers no URL scheme with the system.
+- A page in another tab that goes to `tandem://` is ignored. A forged redirect fails the state check, and a stolen code is useless without the PKCE verifier, which never leaves the app.
 - Only the refresh token is kept, in the login Keychain, one item per profile. The user and the access token live in memory and come back from one refresh at launch. WorkOS may rotate the refresh token on every refresh, so each new one replaces the old.
 - tandem does not check the access token's signature. It reads the expiry and session ID and sends the token on. tandem's own services check it against the WorkOS keys.
 - Signing out ends the session at WorkOS when online and forgets the token either way.
@@ -25,7 +26,7 @@ The tandem account is free and optional, and signs in through WorkOS AuthKit.
 - The account sits behind `TANDEM_ACCOUNT=1` until sign-in, sync and the settings UI are done.
 - The account and the sync service are a separate path from telemetry. No account ID, email or name goes into a telemetry event.
 
-`crates/tandem-account` owns the flow: PKCE, the sign-in URL, the redirect, the WorkOS calls, the Keychain and the account state. It has no async and no AppKit beyond the sign-in sheet.
+`crates/tandem-account` owns the flow: PKCE, the sign-in URL, the redirect, the WorkOS calls, the Keychain and the account state. It has no async and no AppKit.
 
 ## Consequences
 

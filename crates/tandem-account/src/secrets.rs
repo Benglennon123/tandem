@@ -86,9 +86,11 @@ impl Secrets for Keychain {
 const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
 
 /// A store in memory, for tests.
+#[cfg(test)]
 #[derive(Debug, Default)]
 pub struct InMemory(std::sync::Mutex<Option<String>>);
 
+#[cfg(test)]
 impl InMemory {
     fn slot(&self) -> std::sync::MutexGuard<'_, Option<String>> {
         self.0
@@ -97,6 +99,7 @@ impl InMemory {
     }
 }
 
+#[cfg(test)]
 impl Secrets for InMemory {
     fn load(&self) -> Result<Option<String>> {
         Ok(self.slot().clone())

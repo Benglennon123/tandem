@@ -23,11 +23,6 @@ tandem-workspace-hack.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework.workspace = true
-block2.workspace = true
-objc2.workspace = true
-objc2-foundation = { workspace = true, features = ["NSError", "NSOperation", "NSString", "NSURL", "block2"] }
-objc2-app-kit = { workspace = true, features = ["NSWindow"] }
-objc2-authentication-services = { workspace = true, features = ["block2", "ASFoundation", "ASWebAuthenticationSession"] }
 
 [lints]
 workspace = true

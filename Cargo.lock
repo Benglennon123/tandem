@@ -2998,12 +2998,7 @@ name = "tandem-account"
 version = "0.0.0"
 dependencies = [
  "base64",
- "block2",
  "getrandom 0.4.3",
- "objc2",
- "objc2-app-kit",
- "objc2-authentication-services",
- "objc2-foundation",
  "reqwest",
  "security-framework",
  "serde",
@@ -3538,7 +3533,6 @@ dependencies = [
  "num-traits",
  "objc2",
  "objc2-app-kit",
- "objc2-authentication-services",
  "objc2-av-foundation",
  "objc2-core-foundation",
  "objc2-core-graphics",

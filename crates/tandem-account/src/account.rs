@@ -19,7 +19,7 @@ pub const REFRESH_MARGIN_SECS: u64 = 60;
 /// [`Account::finish_sign_in`].
 #[derive(Debug, Clone)]
 pub struct SignIn {
-    /// The AuthKit page to open in the system sign-in sheet.
+    /// The AuthKit page to open in the sign-in tab.
     pub url: url::Url,
     pkce: Pkce,
 }
@@ -95,7 +95,7 @@ impl<A: Auth, S: Secrets> Account<A, S> {
         Ok(SignIn { url, pkce })
     }
 
-    /// Finishes `sign_in` with the redirect the sign-in sheet caught.
+    /// Finishes `sign_in` with the redirect its tab went to.
     ///
     /// # Errors
     ///

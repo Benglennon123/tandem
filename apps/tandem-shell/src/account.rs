@@ -2,18 +2,17 @@
 //! `docs/adr/0063-a-tandem-account-through-workos.md`.
 //!
 //! The account lives behind one lock. Network calls run on their own threads, and the
-//! chrome hears the outcome on the main thread. The sign-in page opens in the system
-//! sheet over the front window.
+//! chrome hears the outcome on the main thread. The sign-in page opens in a tab of its
+//! own. The engine hands its `tandem://` redirect to [`app_link`], which closes the tab.
 
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use objc2::MainThreadMarker;
-use objc2_app_kit::NSApplication;
 use tandem_account::authorize::Screen;
 use tandem_account::secrets::Keychain;
 use tandem_account::workos::WorkOs;
-use tandem_account::{Account, AccountError, Config, SignIn, sheet};
+use tandem_account::{Account, AccountError, Config, SignIn};
+use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_ui_mac::model::Command;
 use tandem_ui_mac::model::account::{AccountState, set_state};
@@ -76,9 +75,6 @@ fn command(command: Command) {
 }
 
 fn sign_in() {
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
     let Some(account) = ACCOUNT.get() else {
         tracing::info!("account not ready yet");
         return;
@@ -98,36 +94,38 @@ fn sign_in() {
             return;
         }
     };
-    let app = NSApplication::sharedApplication(mtm);
-    let Some(window) = app.keyWindow().or_else(|| app.mainWindow()) else {
-        tracing::warn!("account sign-in: no window to show the sheet over");
+    let Some(tab) = crate::chrome::open_own_tab(sign_in.url.as_str()) else {
+        tracing::warn!("account sign-in: no window for its tab");
         return;
     };
-    let url = sign_in.url.clone();
-    let opened = sheet::open(
-        mtm,
-        &url,
-        &window,
-        Box::new(move |redirect| finish(sign_in, redirect)),
-    );
-    if let Err(error) = opened {
-        tracing::warn!(%error, "account sign-in sheet");
-    }
+    tracing::info!(%tab, "account sign-in tab open");
+    *pending() = Some((tab, sign_in));
 }
 
-/// Swaps the redirect for a session, off the main thread.
-fn finish(sign_in: SignIn, redirect: Result<String, AccountError>) {
-    let redirect = match redirect {
-        Ok(redirect) => redirect,
-        Err(AccountError::Cancelled) => {
-            tracing::info!("account sign-in cancelled");
-            return;
-        }
-        Err(error) => {
-            tracing::warn!(%error, "account sign-in sheet");
-            return;
+/// The sign-in waiting for its redirect, and the tab it runs in.
+fn pending() -> std::sync::MutexGuard<'static, Option<(TabId, SignIn)>> {
+    static PENDING: Mutex<Option<(TabId, SignIn)>> = Mutex::new(None);
+    PENDING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A page went to a `tandem://` link. Finishes the sign-in when it is that sign-in's
+/// redirect, in its tab. Main thread.
+pub(crate) fn app_link(tab: TabId, url: &str) {
+    let sign_in = {
+        let mut pending = pending();
+        match pending.take() {
+            Some((at, sign_in)) if at == tab => sign_in,
+            other => {
+                *pending = other;
+                tracing::info!(%tab, "tandem link outside a sign-in, ignored");
+                return;
+            }
         }
     };
+    crate::chrome::close_own_tab(tab);
+    let redirect = url.to_owned();
     spawn("tandem-account-sign-in", move || {
         let Some(account) = ACCOUNT.get() else { return };
         match lock(account).finish_sign_in(&sign_in, &redirect) {

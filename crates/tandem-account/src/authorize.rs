@@ -54,9 +54,15 @@ pub fn code_from_redirect(redirect: &str, expected_state: &str) -> Result<String
     let base = Url::parse(REDIRECT_URI).map_err(|e| AccountError::BadCallback(e.to_string()))?;
     if url.scheme() != base.scheme()
         || url.host_str() != base.host_str()
-        || url.path() != base.path()
+        || url.path().trim_end_matches('/') != base.path()
     {
-        return Err(AccountError::BadCallback("wrong redirect".into()));
+        // Never the query: it holds the code.
+        return Err(AccountError::BadCallback(format!(
+            "wrong redirect {}://{}{}",
+            url.scheme(),
+            url.host_str().unwrap_or_default(),
+            url.path()
+        )));
     }
     let param = |name: &str| {
         url.query_pairs()
@@ -101,6 +107,12 @@ mod tests {
         assert_eq!(get("state"), Some(pkce.state.as_str()));
         assert_eq!(get("screen_hint"), Some("sign-up"));
         assert!(!url.as_str().contains(&pkce.verifier));
+    }
+
+    #[test]
+    fn a_trailing_slash_is_fine() {
+        let code = code_from_redirect("tandem://auth/callback/?code=abc&state=s1", "s1");
+        assert_eq!(code.expect("code"), "abc");
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::{AccountError, Result};
 /// Where WorkOS sends the human back after sign-in. Registered in the WorkOS dashboard.
 pub const REDIRECT_URI: &str = "tandem://auth/callback";
 
-/// The scheme of [`REDIRECT_URI`], which the system sign-in sheet listens for.
+/// The scheme of [`REDIRECT_URI`]. The engine hands pages going to it to the app.
 pub const CALLBACK_SCHEME: &str = "tandem";
 
 /// The WorkOS staging client, in the Silvercan team. Public, not a secret.
