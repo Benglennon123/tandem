@@ -7,7 +7,7 @@ Builds on [0011](0011-passwords-and-passkeys-through-the-system-manager.md) and 
 
 ## Context
 
-Filling saved passwords is the second gap developers notice (`docs/market.md`). Every login today means copying from the Passwords app.
+Filling saved passwords is the second gap developers notice. Every login today means copying from the Passwords app.
 
 We checked again in December 2026 what a third-party Mac browser can use. Sources are at the end.
 
@@ -51,7 +51,7 @@ For the extensions thread, or after it lands:
 4. Native messaging, with the iCloud Passwords host manifest found or written.
 5. Check by hand, in a Developer ID build: 1Password and Bitwarden fill and save. The iCloud Passwords extension connects once listed.
 6. Later, not now: open the pull request to `apple/password-manager-resources`. The human does this, since it names the team.
-7. Add a fill to `docs/smoke-test.md`, and update the site and `docs/market.md` when a release fills.
+7. Add a fill to `docs/smoke-test.md`, and update the site when a release fills.
 
 ## Consequences
 

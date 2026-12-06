@@ -5,7 +5,7 @@
 
 ## Context
 
-Ad and tracker blocking is gap 3 in [the market notes](../market.md#gaps-ranked-for-developers). Most developers run uBlock everywhere. Ads also cost agents: ad frames and slots fill snapshots and cover the controls an agent wants to click.
+Ad and tracker blocking is the third gap developers notice. Most developers run uBlock everywhere. Ads also cost agents: ad frames and slots fill snapshots and cover the controls an agent wants to click.
 
 The options:
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-Extensions are gap 1 in [the market notes](../market.md#gaps-ranked-for-developers). They also carry gap 2 (password fill through Apple's iCloud Passwords extension, ADR 0011 and ADR 0019) and gap 3 (an ad blocker). The plan was to run the human's tabs in CEF's Chrome style instead of Alloy style, and see whether that closes gaps 1 to 4 at once. This record checks that plan against CEF 156 (156.0.31, the build cef-rs pins).
+Extensions are the first gap developers notice. They also carry gap 2 (password fill through Apple's iCloud Passwords extension, ADR 0011 and ADR 0019) and gap 3 (an ad blocker). The plan was to run the human's tabs in CEF's Chrome style instead of Alloy style, and see whether that closes gaps 1 to 4 at once. This record checks that plan against CEF 156 (156.0.31, the build cef-rs pins).
 
 ### Chrome style cannot live in our views on macOS
 
