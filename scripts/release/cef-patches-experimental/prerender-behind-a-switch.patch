@@ -1,20 +1,23 @@
 Lets Alloy browsers prerender when tandem passes --enable-cef-prerender.
 
-CEF refuses prerendering in every browser (CEF issue #3664, #3846), since its
-frame tracking assumes one main frame per browser. This opens it behind a
-switch, for an experiment only. Without the switch nothing changes.
+CEF refuses prerendering in every browser (CEF issues #3664 and #3846), since
+its frame tracking took a prerendered page's main frame for the browser's.
+With the switch, a prerendered page stays out of the browser's main frame and
+its load and address callbacks until it is shown. Without it nothing changes.
 See docs/research/prerender-decision.md.
 
 diff --git a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
-index 83bbddd59..de9ee2aca 100644
+index 83bbddd59..30d7297ef 100644
 --- a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
 +++ b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
-@@ -1140,6 +1140,12 @@ bool AlloyBrowserHostImpl::IsBackForwardCacheSupported(
+@@ -1140,6 +1140,14 @@ bool AlloyBrowserHostImpl::IsBackForwardCacheSupported(
  content::PreloadingEligibility AlloyBrowserHostImpl::IsPrerender2Supported(
      content::WebContents& web_contents,
      content::PreloadingTriggerType trigger_type) {
-+  // tandem: --enable-cef-prerender opts in, for an experiment only. See
-+  // tandem's docs/research/prerender-decision.md.
++  // tandem: --enable-cef-prerender opts in. The frame tracking changes in
++  // browser_info.cc and browser_contents_delegate.cc keep a prerendered page
++  // out of the browser's main frame and its load and address callbacks until
++  // it is shown. See tandem's docs/research/prerender-decision.md.
 +  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
 +          "enable-cef-prerender")) {
 +    return content::PreloadingEligibility::kEligible;
@@ -22,3 +25,100 @@ index 83bbddd59..de9ee2aca 100644
    // Prerender is not supported in CEF. See issue #3664.
    return content::PreloadingEligibility::kPreloadingDisabled;
  }
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 33632d26b..a8695b499 100644
+--- a/cef/libcef/browser/browser_contents_delegate.cc
++++ b/cef/libcef/browser/browser_contents_delegate.cc
+@@ -21,6 +21,7 @@
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/page_navigator.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/render_widget_host_observer.h"
+@@ -608,6 +609,14 @@ void CefBrowserContentsDelegate::DidFinishNavigation(
+     return;
+   }
+ 
++  // tandem: a prerendered page is not on screen. Its activation reports it.
++  if (navigation_handle->IsInPrerenderedMainFrame() ||
++      (navigation_handle->HasCommitted() &&
++       navigation_handle->GetRenderFrameHost()->IsInLifecycleState(
++           content::RenderFrameHost::LifecycleState::kPrerendering))) {
++    return;
++  }
++
+   if (navigation_handle->IsInPrimaryMainFrame() &&
+       navigation_handle->HasCommitted()) {
+     // A primary main frame navigation has occured.
+@@ -641,7 +650,10 @@ void CefBrowserContentsDelegate::DidFinishNavigation(
+     // history state).
+     if (!navigation_handle->IsSameDocument()) {
+       OnLoadStart(frame.get(), navigation_handle->GetPageTransition());
+-      if (navigation_handle->IsServedFromBackForwardCache()) {
++      if (navigation_handle->IsServedFromBackForwardCache() ||
++          (navigation_handle->IsPrerenderedPageActivation() &&
++           navigation_handle->GetRenderFrameHost()
++               ->IsDocumentOnLoadCompletedInMainFrame())) {
+         // We won't get an OnLoadEnd notification from anywhere else.
+         OnLoadEnd(frame.get(), navigation_handle->GetURL(), 0);
+       }
+@@ -664,6 +676,11 @@ void CefBrowserContentsDelegate::DidFailLoad(
+     content::RenderFrameHost* render_frame_host,
+     const GURL& validated_url,
+     int error_code) {
++  // tandem: nothing is reported for a prerendered page.
++  if (render_frame_host->IsInLifecycleState(
++          content::RenderFrameHost::LifecycleState::kPrerendering)) {
++    return;
++  }
+   // The navigation failed after commit. OnLoadStart was called so we also
+   // call OnLoadEnd.
+   auto frame = browser_info_->GetFrameForHost(render_frame_host);
+@@ -675,6 +692,12 @@ void CefBrowserContentsDelegate::DidFailLoad(
+ void CefBrowserContentsDelegate::DidFinishLoad(
+     content::RenderFrameHost* render_frame_host,
+     const GURL& validated_url) {
++  // tandem: nothing is reported for a prerendered page. A page that finished
++  // loading before it was shown gets OnLoadEnd on activation.
++  if (render_frame_host->IsInLifecycleState(
++          content::RenderFrameHost::LifecycleState::kPrerendering)) {
++    return;
++  }
+   auto frame = browser_info_->GetFrameForHost(render_frame_host);
+   if (!frame) {
+     return;
+diff --git a/cef/libcef/browser/browser_info.cc b/cef/libcef/browser/browser_info.cc
+index b23d2e879..ddae21d25 100644
+--- a/cef/libcef/browser/browser_info.cc
++++ b/cef/libcef/browser/browser_info.cc
+@@ -141,6 +141,10 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+   // frame/routing ID. However, we won't replace the main frame with a
+   // speculative RFH until after it's swapped in, and we'll generally prefer to
+   // return a non-speculative RFH for the same node ID if one exists.
++  // tandem: a prerendered page's main frame never becomes the browser's main
++  // frame until it is shown. FrameHostStateChanged sets it on activation.
++  const bool is_prerendering = host->IsInLifecycleState(
++      content::RenderFrameHost::LifecycleState::kPrerendering);
+   const bool is_speculative = (static_cast<content::RenderFrameHostImpl*>(host)
+                                    ->frame_tree_node()
+                                    ->render_manager()
+@@ -165,7 +169,7 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+ 
+       if (info->is_speculative_ && !is_speculative) {
+         // Upgrade the frame info from speculative to non-speculative.
+-        if (info->is_main_frame_) {
++        if (info->is_main_frame_ && !is_prerendering) {
+           // Set the main frame object.
+           SetMainFrame(browser_, info->frame_);
+         }
+@@ -182,7 +186,7 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+     // Create a new frame object.
+     frame_info->frame_ = new CefFrameHostImpl(this, host);
+     MaybeNotifyFrameCreated(frame_info->frame_);
+-    if (is_main_frame && !is_speculative) {
++    if (is_main_frame && !is_speculative && !is_prerendering) {
+       SetMainFrame(browser_, frame_info->frame_);
+     }
+ 

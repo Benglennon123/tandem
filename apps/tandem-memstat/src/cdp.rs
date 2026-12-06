@@ -278,6 +278,7 @@ impl Page {
                     self.send_to(&session, &method, params)?;
                 }
                 self.send_to(&session, "Runtime.runIfWaitingForDebugger", json!({}))?;
+                tracing::debug!(%target, %session, subtype = %params["targetInfo"]["subtype"], "tab attached a page");
                 self.others.push((target.to_owned(), session));
             }
             Some("Target.targetInfoChanged") => {
@@ -289,11 +290,13 @@ impl Page {
                     .position(|(t, _)| shown && info["targetId"] == t.as_str())
                 {
                     let (_, session) = self.others.remove(at);
+                    tracing::debug!(%session, "page shown, following it");
                     self.session = Some(session);
                 }
             }
             Some("Target.detachedFromTarget") => {
                 let gone = params["sessionId"].as_str();
+                tracing::debug!(gone = ?gone, current = ?self.session, others = self.others.len(), "page detached");
                 self.others.retain(|(_, s)| Some(s.as_str()) != gone);
                 if gone.is_some()
                     && gone == self.session.as_deref()

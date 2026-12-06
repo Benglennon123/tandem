@@ -15,7 +15,9 @@ const log = [];
 const note = (...a) => { const l = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); log.push(l); console.log(l); };
 
 // Candidate ad paths. Which ones the blocker stops shows in the server log.
-const ADS = ['/ads/ad.js', '/adserver/x.js', '/pagead/show_ads.js', '/banner_ads/x.js', '/adsbygoogle.js', '/advertisement.js'];
+// Paths EasyList and EasyPrivacy block on any site, and one they do not. A
+// request that never reaches the server was blocked.
+const ADS = ['/__utm.js', '/jquery.adi.js', '/_lib/ga.js', '/lib.js'];
 const reqs = [];
 const page = (name, extra = '') => `<!doctype html><title>${name}</title>
 <style>a{display:block;font-size:40px;padding:40px}</style>
@@ -32,7 +34,8 @@ ${ADS.map((a) => `<script src="${a}?from=${name}"></script>`).join('\n')}
 ${extra}
 <p>${'filler '.repeat(400)}</p>`;
 const server = http.createServer((req, res) => {
-  reqs.push({ t: Date.now(), url: req.url, purpose: req.headers['sec-purpose'] || '' });
+  const full = new URL(req.url, `http://${req.headers.host}`);
+  reqs.push({ t: Date.now(), url: full.host + full.pathname + full.search, purpose: req.headers['sec-purpose'] || '' });
   const u = new URL(req.url, 'http://x');
   const html = (s) => { res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }); res.end(s); };
   if (u.pathname === '/a.html') return html(page('a', '<a id=l href="/b.html">go to b</a>'));
@@ -41,8 +44,10 @@ const server = http.createServer((req, res) => {
   if (u.pathname === '/self.html') return html(page('self', `<script type=speculationrules>{"prerender":[{"source":"list","urls":["/c.html?who=${u.searchParams.get('who')}"],"eagerness":"immediate"}]}</script>`));
   res.writeHead(200, { 'content-type': 'text/javascript' }); res.end('');
 });
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const SRV = `http://127.0.0.1:${server.address().port}`;
+await new Promise((r) => server.listen(0, r));
+// localtest.me resolves to this machine, but link ahead does not count it as
+// a local network, as it does 127.0.0.1.
+const SRV = `http://localtest.me:${server.address().port}`;
 
 const dir = fs.mkdtempSync('/tmp/tp-');
 const port = 9300 + Math.floor(Math.random() * 500);
@@ -63,6 +68,7 @@ const shell = `${app}/Contents/MacOS/tandem-shell`;
 let pid = '';
 for (let i = 0; i < 100 && !pid; i++) { await sleep(100); try { pid = execFileSync('pgrep', ['-n', '-f', `^${shell}`]).toString().trim(); } catch {} }
 note('pid', pid, 'dir', dir);
+process.on('uncaughtException', (e) => { console.log('error', e.message, JSON.stringify(reqs.slice(0, 10))); try { execFileSync('kill', ['-TERM', pid]); } catch {} process.exit(1); });
 
 const getJSON = async (p) => (await fetch(`http://127.0.0.1:${port}${p}`)).json();
 let target;
@@ -77,13 +83,18 @@ ws.addEventListener('message', (m) => {
   if (msg.id && waits.has(msg.id)) { waits.get(msg.id)(msg); waits.delete(msg.id); } else events.push(msg);
 });
 const call = (method, params = {}, sessionId) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
-const tabs = await call('Target.getTargets', { filter: [{ type: 'tab' }] });
-const tab = tabs.result.targetInfos.find((t) => t.url === target.url);
+let tab;
+for (let i = 0; i < 50 && !tab; i++) {
+  const tabs = (await call('Target.getTargets', { filter: [{ type: 'tab' }] })).result.targetInfos;
+  tab = tabs.find((t) => t.url === target.url) || (tabs.length === 1 ? tabs[0] : undefined);
+  if (!tab) await sleep(100);
+}
+if (!tab) { execFileSync('kill', ['-TERM', pid]); throw new Error('no tab target'); }
 const att = await call('Target.attachToTarget', { targetId: tab.targetId, flatten: true });
 const tabS = att.result.sessionId;
 await call('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, tabS);
 await sleep(300);
-const pageS = events.find((e) => e.method === 'Target.attachedToTarget' && e.sessionId === tabS && e.params.targetInfo.type === 'page').params.sessionId;
+let pageS = events.find((e) => e.method === 'Target.attachedToTarget' && e.sessionId === tabS && e.params.targetInfo.type === 'page').params.sessionId;
 await call('Preload.enable', {}, pageS);
 await call('Page.enable', {}, pageS);
 const ev = async (expr, s = pageS) => (await call('Runtime.evaluate', { expression: expr, returnByValue: true }, s)).result?.result?.value;
@@ -106,6 +117,7 @@ const statuses = () => events.filter((e) => e.method?.startsWith('Preload.') && 
 const humanTabs = () => mcp('return tandem.listHumanTabs().map(t => t.url + " | " + t.title)');
 
 await sleep(1500);
+note('page', await ev('location.href + " " + document.readyState + " " + !!document.getElementById("l")'), target.url);
 const r = await ev('JSON.stringify((() => { const r = document.getElementById("l").getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; })())');
 const { x, y } = JSON.parse(r);
 note('--- 1. press on the link, drag off, release elsewhere (no click)');
@@ -128,6 +140,9 @@ note('targets', cur);
 note('statuses', statuses());
 note('human tabs', await humanTabs());
 note('--- 3. page-authored prerender rule, human tab');
+// A shown prerender is a new page in the tab: follow its session.
+const shown = events.filter((e) => e.method === 'Target.attachedToTarget' && e.sessionId === tabS && e.params.targetInfo.type === 'page').pop();
+if (shown) pageS = shown.params.sessionId;
 await call('Page.navigate', { url: `${SRV}/self.html?who=human` }, pageS);
 await sleep(2500);
 note('--- 4. page-authored prerender rule, agent tab');
