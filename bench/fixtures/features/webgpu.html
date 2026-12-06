@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WebGPU</title></head>
+<body><main><h1>WebGPU</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+window.check = async function () {
+  expect(navigator.gpu, 'no navigator.gpu');
+  const adapter = await within(5000, navigator.gpu.requestAdapter(), 'the adapter');
+  expect(adapter, 'no adapter');
+  const device = await within(5000, adapter.requestDevice(), 'the device');
+  expect(device, 'no device');
+  device.destroy();
+  return 'device made';
+};
+</script></body></html>

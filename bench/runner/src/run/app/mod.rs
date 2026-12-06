@@ -1,9 +1,10 @@
 //! Launching the tandem app in the background for one task run, and quitting it.
 //!
-//! Follows `scripts/dev/launch-test.sh`: Launch Services without activating (`open -g`),
-//! `TANDEM_LAUNCH_BACKGROUND=1`, and a temp profile, socket and CEF cache passed by
-//! `--env`, so a run never touches the human's tandem or takes focus. The app quits
-//! with SIGTERM. Its window still shows while it runs, so runs stay serial and short.
+//! Follows `scripts/dev/launch-test.sh`, hidden as well: Launch Services without
+//! activating and hidden (`open -g -j`), `TANDEM_LAUNCH_BACKGROUND=1`, and a temp
+//! profile, socket and CEF cache passed by `--env`, so a run never touches the human's
+//! tandem, takes focus or shows a window. Agent tabs draw off screen either way. The app
+//! quits with SIGTERM.
 //!
 //! [`App`] is the only way to launch. It owns the app and its run folder from before
 //! `open` runs, and quits the app and removes the folder on [`App::shutdown`] or on
@@ -60,7 +61,7 @@ impl App {
         env: &[(String, String)],
         recipes: Option<&Path>,
     ) -> Result<Self, AgentbenchError> {
-        Self::launch_with(app, env, false, |profile| match recipes {
+        Self::launch_with(app, env, |profile| match recipes {
             Some(recipes) => {
                 super::replay::copy_dir(recipes, &profile.join(tandem_recipes::store::DIR))
             }
@@ -71,11 +72,9 @@ impl App {
 
     /// Launches as [`App::launch`] does, after `seed` fills the fresh profile folder,
     /// such as with a settings file. A variable in `env` takes the place of a default.
-    /// `hidden` launches the app hidden (`open -j`), so its window never shows.
     pub async fn launch_with(
         app: &Path,
         env: &[(String, String)],
-        hidden: bool,
         seed: impl FnOnce(&Path) -> Result<(), AgentbenchError>,
     ) -> Result<Self, AgentbenchError> {
         let shell = app.join("Contents/MacOS/tandem-shell");
@@ -122,12 +121,7 @@ impl App {
 
         let log = guard.log();
         let mut open = tokio::process::Command::new("open");
-        open.args(if hidden {
-            &["-g", "-j", "-n", "-a"][..]
-        } else {
-            &["-g", "-n", "-a"][..]
-        })
-        .arg(app);
+        open.args(["-g", "-j", "-n", "-a"]).arg(app);
         open.arg("--stdout").arg(&log).arg("--stderr").arg(&log);
         for (key, value) in &vars {
             open.arg("--env").arg(format!("{key}={value}"));
@@ -135,7 +129,7 @@ impl App {
         guard.opened = true;
         let status = open.status().await.map_err(|e| io(Path::new("open"), e))?;
         if !status.success() {
-            return Err(fail(format!("open -g failed with {status}")));
+            return Err(fail(format!("open -g -j failed with {status}")));
         }
 
         let started = Instant::now();

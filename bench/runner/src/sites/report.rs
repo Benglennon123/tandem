@@ -9,6 +9,7 @@ use super::diff::{self, Difference};
 use super::list::Site;
 use super::logscan;
 use super::observe::{Mode, Observation, Origin};
+use super::runs;
 use super::verdict::{self, Assessment, Verdict};
 
 /// One visit and its verdict.
@@ -18,6 +19,19 @@ pub struct Visit {
     pub observation: Observation,
     /// The verdict.
     pub assessment: Assessment,
+    /// Each run's verdict, in run order, when the site ran more than once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<Verdict>,
+    /// The other runs' visits, kept so a saved run can be judged again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Observation>,
+}
+
+impl Visit {
+    /// Whether its runs disagreed.
+    pub fn flaky(&self) -> bool {
+        self.runs.iter().any(|v| Some(v) != self.runs.first())
+    }
 }
 
 /// One site's visits.
@@ -65,21 +79,28 @@ pub fn assemble(when: &str, sites: &[Site], observations: Vec<Observation>) -> R
     let sites = sites
         .iter()
         .filter_map(|site| {
-            let mut visits: Vec<Visit> = observations
-                .iter()
-                .filter(|o| o.site == site.name)
-                .map(|o| {
-                    let observation = resort(o.clone());
-                    Visit {
-                        assessment: verdict::assess(site, &observation),
-                        observation,
-                    }
+            let visits: Vec<Visit> = [Mode::On, Mode::Off, Mode::Chrome]
+                .into_iter()
+                .filter_map(|mode| {
+                    let runs = observations
+                        .iter()
+                        .filter(|o| o.site == site.name && o.mode == mode)
+                        .map(|o| {
+                            let observation = resort(o.clone());
+                            Visit {
+                                assessment: verdict::assess(site, &observation),
+                                observation,
+                                runs: Vec::new(),
+                                others: Vec::new(),
+                            }
+                        })
+                        .collect();
+                    runs::combine(runs)
                 })
                 .collect();
             if visits.is_empty() {
                 return None;
             }
-            visits.sort_by_key(|v| v.observation.mode);
             let mut result = SiteResult {
                 site: site.clone(),
                 visits,
@@ -117,7 +138,11 @@ pub fn observations(results: Results) -> Vec<Observation> {
     results
         .sites
         .into_iter()
-        .flat_map(|s| s.visits.into_iter().map(|v| v.observation))
+        .flat_map(|s| {
+            s.visits
+                .into_iter()
+                .flat_map(|v| std::iter::once(v.observation).chain(v.others))
+        })
         .collect()
 }
 
@@ -160,21 +185,69 @@ fn in_chrome(site: &SiteResult, verdict: Verdict) -> String {
     }
 }
 
+/// The sites tandem, as it ships, did worse on than Chrome: the list to work from.
+/// Empty when Chrome did not run.
+fn worse_than_chrome(results: &Results) -> String {
+    let rows: Vec<(&SiteResult, &Visit, &Visit)> = results
+        .sites
+        .iter()
+        .filter_map(|s| Some((s, s.visit(Mode::On)?, s.visit(Mode::Chrome)?)))
+        .filter(|(_, t, c)| t.assessment.verdict > c.assessment.verdict)
+        .collect();
+    if !results
+        .sites
+        .iter()
+        .any(|s| s.visit(Mode::Chrome).is_some())
+    {
+        return String::new();
+    }
+    let mut out = String::from("## Worse than Chrome\n\n");
+    if rows.is_empty() {
+        out.push_str("tandem did as well as Chrome on every site.\n\n");
+        return out;
+    }
+    for (s, t, c) in rows {
+        let flaky = if t.flaky() { " Flaky." } else { "" };
+        let _ = writeln!(
+            out,
+            "- **{}**: {} in tandem, {} in Chrome. {}.{flaky}",
+            s.site.name,
+            t.assessment.verdict.label(),
+            c.assessment.verdict.label(),
+            t.assessment.reasons.join("; ")
+        );
+    }
+    out.push('\n');
+    out
+}
+
 /// The summary a human reads.
 pub fn markdown(results: &Results) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "# Site compatibility, {}\n", results.when);
+    let off = results.sites.iter().any(|s| s.visit(Mode::Off).is_some());
     let _ = writeln!(
         out,
-        "{} sites, logged out. tandem runs with blocking on as it ships, then off.\n",
-        results.sites.len()
+        "{} sites, logged out. tandem runs with blocking on as it ships{}.\n",
+        results.sites.len(),
+        if off { ", then off" } else { "" }
     );
+    let most = runs::most(results);
+    if most > 1 {
+        let _ = writeln!(
+            out,
+            "Each site ran {most} times in each browser. A site's verdict is what most runs \
+             got. A site whose runs disagreed is marked flaky.\n"
+        );
+    }
     for mode in [Mode::On, Mode::Off, Mode::Chrome] {
         if let Some(line) = counts(results, mode) {
             let _ = writeln!(out, "- {line}");
         }
     }
     out.push('\n');
+
+    out.push_str(&worse_than_chrome(results));
 
     for (verdict, heading) in [(Verdict::Broken, "Broken"), (Verdict::Degraded, "Degraded")] {
         let rows: Vec<&SiteResult> = results
@@ -191,9 +264,14 @@ pub fn markdown(results: &Results) -> String {
         let _ = writeln!(out, "## {heading}\n");
         for s in rows {
             let Some(v) = s.visit(Mode::On) else { continue };
+            let flaky = if v.flaky() {
+                format!(" Flaky: {}.", runs::list(v))
+            } else {
+                String::new()
+            };
             let _ = writeln!(
                 out,
-                "- **{}** ({}): {}.{}",
+                "- **{}** ({}): {}.{}{flaky}",
                 s.site.name,
                 s.site.kind,
                 v.assessment.reasons.join("; "),
@@ -223,6 +301,8 @@ pub fn markdown(results: &Results) -> String {
         }
         out.push('\n');
     }
+
+    out.push_str(&runs::flaky_section(results));
 
     let suspects: Vec<&SiteResult> = results
         .sites
@@ -267,7 +347,12 @@ pub fn markdown(results: &Results) -> String {
         let _ = write!(out, "| {} | {} |", s.site.name, s.site.kind);
         for m in &modes {
             let cell = s.visit(*m).map_or("-", |v| v.assessment.verdict.label());
-            let _ = write!(out, " {cell} |");
+            let flaky = if s.visit(*m).is_some_and(Visit::flaky) {
+                ", flaky"
+            } else {
+                ""
+            };
+            let _ = write!(out, " {cell}{flaky} |");
         }
         let on = s.visit(Mode::On).map(|v| &v.observation);
         let _ = writeln!(
@@ -276,21 +361,6 @@ pub fn markdown(results: &Results) -> String {
             on.map_or(0, |o| o.blocked.len()),
             on.map_or(0, |o| o.console_from(Origin::Site)),
             on.map_or(0, |o| o.load_ms)
-        );
-    }
-    let refused = results
-        .sites
-        .iter()
-        .filter(|s| {
-            s.visit(Mode::On)
-                .is_some_and(|v| v.observation.console_from(Origin::Refused) > 0)
-        })
-        .count();
-    if refused > 0 {
-        let _ = writeln!(
-            out,
-            "\nOn {refused} sites a sandboxed frame refused tandem's media watcher and logged \
-             \"Blocked script execution\". Harmless, and not counted above."
         );
     }
     for (mode, ua) in &results.user_agents {
@@ -367,6 +437,29 @@ mod tests {
                 obs(Mode::Chrome, [false, false]),
             ],
         );
-        assert!(markdown(&results).contains("The same in Chrome, so it is the site's."));
+        let md = markdown(&results);
+        assert!(md.contains("The same in Chrome, so it is the site's."));
+        assert!(
+            md.contains("tandem did as well as Chrome on every site."),
+            "{md}"
+        );
+    }
+
+    #[test]
+    fn sites_worse_than_in_chrome_come_first() {
+        let sites = vec![site(None)];
+        let results = assemble(
+            "t",
+            &sites,
+            vec![
+                obs(Mode::On, [true, false]),
+                obs(Mode::Chrome, [true, true]),
+            ],
+        );
+        let md = markdown(&results);
+        assert!(
+            md.contains("- **news**: degraded in tandem, works in Chrome. missing: h1."),
+            "{md}"
+        );
     }
 }

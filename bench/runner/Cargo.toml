@@ -23,6 +23,7 @@ tracing-subscriber.workspace = true
 url.workspace = true
 uuid.workspace = true
 tandem-recipes.workspace = true
+tandem-tailors.workspace = true
 tandem-workspace-hack.workspace = true
 
 [dev-dependencies]

@@ -14,17 +14,17 @@ impl LiveBrowser {
 
     /// Turns down the page's request for picture in picture.
     pub fn refuse_picture_in_picture(&self) {
-        self.run_in_main_frame(pip::refuse_script());
+        self.run_in_main_frame(&pip::refuse_script());
     }
 
     /// Puts the video back in the page. `pause` pauses it too.
     pub fn leave_picture_in_picture(&self, pause: bool) {
-        self.run_in_main_frame(pip::leave_script(pause));
+        self.run_in_main_frame(&pip::leave_script(pause));
     }
 
     /// Plays or pauses the video in picture in picture.
     pub fn toggle_picture_in_picture_playback(&self) {
-        self.run_in_main_frame(pip::toggle_script());
+        self.run_in_main_frame(&pip::toggle_script());
     }
 
     fn run_in_main_frame(&self, script: &str) {

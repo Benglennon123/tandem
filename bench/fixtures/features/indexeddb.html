@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>IndexedDB</title></head>
+<body><main><h1>IndexedDB</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+window.check = async function () {
+  const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const open = indexedDB.open('feature-' + Date.now(), 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('s');
+  const db = await req(open);
+  const tx = db.transaction('s', 'readwrite');
+  tx.objectStore('s').put({ n: 1, blob: new Blob(['hi']) }, 'k');
+  await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); });
+  const got = await req(db.transaction('s').objectStore('s').get('k'));
+  expect(got && got.n === 1, 'read back ' + JSON.stringify(got));
+  expect((await got.blob.text()) === 'hi', 'the blob');
+  db.close();
+  return 'object and blob stored';
+};
+</script></body></html>

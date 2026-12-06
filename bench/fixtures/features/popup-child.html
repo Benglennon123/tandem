@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Popup</title></head>
+<body><h1>Signed in</h1>
+<script>
+if (window.opener) window.opener.postMessage({ from: 'popup' }, '*');
+setTimeout(function () { window.close(); }, 200);
+</script></body></html>

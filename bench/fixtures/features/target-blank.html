@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Link to a new tab</title></head>
+<body><main><h1>Link to a new tab</h1><p><a id="go" href="{{BASE}}/features/popup-child.html" target="_blank" rel="opener">Open the page</a></p></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// A target=_blank link with rel=opener. The new page answers its opener.
+window.check = async function () {
+  const got = new Promise((ok) => addEventListener('message', (e) => { if (e.data && e.data.from === 'popup') ok(e); }));
+  document.getElementById('go').click();
+  await within(5000, got, 'the new page reply');
+  return 'new page replied';
+};
+</script></body></html>

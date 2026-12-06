@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Clipboard</title></head>
+<body><main><h1>Clipboard</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// The API only. Writing would replace what the human copied, so the check never does.
+window.check = async function () {
+  expect(navigator.clipboard && typeof navigator.clipboard.writeText === 'function', 'no navigator.clipboard');
+  expect(typeof ClipboardItem === 'function', 'no ClipboardItem');
+  const state = (await within(3000, navigator.permissions.query({ name: 'clipboard-write' }), 'the permission query')).state;
+  return 'clipboard-write ' + state;
+};
+</script></body></html>

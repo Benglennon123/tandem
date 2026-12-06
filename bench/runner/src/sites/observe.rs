@@ -112,6 +112,16 @@ pub struct MediaSeen {
     pub error: Option<String>,
 }
 
+/// A local feature page's own check, or a step the runner took, and how it went.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Check {
+    /// Whether it worked.
+    pub ok: bool,
+    /// A short note, or why it failed.
+    pub detail: String,
+}
+
 /// The probe's answer, `bench/sites/probe.js`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -142,25 +152,29 @@ pub struct Probe {
     pub inputs: u32,
     /// Frames showing.
     pub frames: u32,
+    /// Images, drawings and players showing.
+    pub visuals: u32,
     /// What tandem's hiding stylesheet hid. None when the page had none.
     pub hidden: Option<Hidden>,
     /// Media, for sites that have it.
     pub media: Option<MediaSeen>,
+    /// A feature page's own check, `window.__feature()`.
+    pub feature: Option<Check>,
 }
 
 /// Who a console error is down to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Origin {
-    /// The site's own code.
+    /// The site's own code. Runs from before 2026-12-05 called a sandboxed frame's
+    /// refusal to run script `refused`, put down to tandem's media watcher. The watcher
+    /// no longer runs there, and the rest were the site's own, so those read as this.
+    #[serde(alias = "refused")]
     Site,
     /// A request the blocker cancelled.
     Blocking,
     /// Script tandem put in the page, which runs with no source address.
     Injected,
-    /// Script tandem tried to put in a sandboxed frame that may not run script. The
-    /// frame refuses it and logs an error. Harmless, so not held against a site.
-    Refused,
 }
 
 /// One console error.
@@ -181,6 +195,9 @@ pub struct Observation {
     pub site: String,
     /// The browser.
     pub mode: Mode,
+    /// Which run this was, from 0, when the suite ran more than once.
+    #[serde(default)]
+    pub run: u32,
     /// Why opening the page failed, if it did.
     #[serde(default)]
     pub nav_error: Option<String>,
@@ -208,6 +225,12 @@ pub struct Observation {
     /// Whether the page stopped responding.
     #[serde(default)]
     pub hung: bool,
+    /// The site's step, when it has one.
+    #[serde(default)]
+    pub step: Option<Check>,
+    /// The journey's steps, as far as they got.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub journey: Vec<Check>,
 }
 
 impl Observation {
@@ -216,6 +239,7 @@ impl Observation {
         Self {
             site: site.to_owned(),
             mode,
+            run: 0,
             nav_error: None,
             load_ms: 0,
             probe: None,
@@ -225,6 +249,8 @@ impl Observation {
             blocked: Vec::new(),
             crashed: false,
             hung: false,
+            step: None,
+            journey: Vec::new(),
         }
     }
 

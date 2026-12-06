@@ -65,6 +65,8 @@ async (expect, opts) => {
   out.inputs = (all('input[type=email], input[type=password], input[type=text], input[type=tel], input:not([type])') || [])
     .filter(visible).length;
   out.frames = (all('iframe') || []).filter(visible).length;
+  // Pictures, drawings and players showing, so a page of only images is not blank.
+  out.visuals = (all('img, svg, canvas, video, picture, embed, object') || []).filter(visible).length;
 
   // What tandem's hiding stylesheet hides. It is the adopted sheet whose every rule is
   // `selector{display:none!important}`. Take it off for a moment, measure what it
@@ -124,6 +126,11 @@ async (expect, opts) => {
       flagged: flagged.slice(0, 8),
       expect_without: withoutSheet.filter((e, i) => e.visible && !out.expect[i].visible).map((e) => e.selector),
     };
+  }
+
+  // A local feature page's own check, `bench/fixtures/features/feature.js`.
+  if (typeof window.__feature === 'function') {
+    try { out.feature = await window.__feature(); } catch (e) { out.feature = { ok: false, detail: clip(String(e), 200) }; }
   }
 
   // Media.

@@ -1,0 +1,155 @@
+# Short logged-out journeys on key sites: search and open a result, open an article and
+# scroll, play a video, pan a map, open a product. Each step runs bench/sites/journey.js
+# in the page, in tandem and in Chrome alike, and `expect` is checked on the page the
+# journey ends on. A journey never signs in, submits a form or adds to a cart. Search
+# pages open by their results address. Run it with `just site-journeys`.
+# See docs/site-compat.md.
+
+[[site]]
+name = "wikipedia-article"
+kind = "reference"
+url = "https://en.wikipedia.org/wiki/Tandem_bicycle"
+expect = ["#firstHeading", "#mw-content-text"]
+journey = [
+  { scroll = 3 },
+  { click = "#mw-content-text p a[title]:not(.new)", navigates = true },
+  { expect = ["#firstHeading"] },
+]
+
+[[site]]
+name = "duckduckgo-result"
+kind = "search"
+url = "https://duckduckgo.com/?q=tandem+bicycle&ia=web"
+expect = ["body"]
+journey = [
+  { expect = ["[data-testid=result]"] },
+  { click = "[data-testid=result-title-a]", navigates = true },
+]
+
+[[site]]
+name = "bing-result"
+kind = "search"
+url = "https://www.bing.com/search?q=tandem+bicycle"
+expect = ["body"]
+journey = [
+  { expect = ["#b_results .b_algo h2 a"] },
+  { click = "#b_results .b_algo h2 a", navigates = true },
+]
+
+[[site]]
+name = "bbc-article"
+kind = "news"
+url = "https://www.bbc.co.uk/news"
+expect = ["h1"]
+journey = [
+  { click = "a[href*='/news/articles/']", navigates = true },
+  { scroll = 2 },
+]
+
+[[site]]
+name = "guardian-article"
+kind = "news"
+url = "https://www.theguardian.com/uk"
+expect = ["h1"]
+journey = [
+  { click = "a[href*='/2026/']", navigates = true },
+  { scroll = 2 },
+]
+
+[[site]]
+name = "cnn-article"
+kind = "news"
+url = "https://edition.cnn.com/"
+expect = ["h1"]
+journey = [
+  { click = "a[href*='/2026/12/']", navigates = true },
+  { scroll = 2 },
+]
+
+[[site]]
+name = "youtube-watch"
+kind = "video"
+url = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+expect = ["#movie_player", "video"]
+# YouTube's player stops a video the page starts, in Chrome too, so this checks the
+# player and title show. vimeo-watch plays one.
+journey = [
+  { expect = ["#movie_player", "h1"] },
+]
+
+[[site]]
+name = "vimeo-watch"
+kind = "video"
+url = "https://vimeo.com/76979871"
+expect = ["video"]
+journey = [
+  { play = "video" },
+]
+
+[[site]]
+name = "openstreetmap-pan"
+kind = "maps"
+url = "https://www.openstreetmap.org/#map=12/51.5074/-0.1278"
+expect = ["#map"]
+journey = [
+  { press = "ArrowRight", on = ".leaflet-container", times = 6, navigates = true },
+]
+
+[[site]]
+name = "amazon-product"
+kind = "shopping"
+url = "https://www.amazon.co.uk/s?k=tandem+bicycle"
+expect = ["#productTitle"]
+journey = [
+  { expect = ["[data-component-type='s-search-result']"] },
+  { click = "[data-component-type='s-search-result'] h2 a, [data-component-type='s-search-result'] a.s-no-outline", navigates = true },
+]
+
+[[site]]
+name = "ebay-item"
+kind = "shopping"
+url = "https://www.ebay.co.uk/sch/i.html?_nkw=tandem+bicycle"
+expect = ["h1"]
+journey = [
+  { click = ".srp-results a[href*='/itm/']:not([href*='/itm/123456'])", navigates = true },
+]
+
+[[site]]
+name = "github-issues"
+kind = "dev"
+url = "https://github.com/rust-lang/rust"
+expect = ["main"]
+journey = [
+  { click = "a[href='/rust-lang/rust/issues']", navigates = true },
+  { scroll = 2 },
+]
+
+[[site]]
+name = "stackoverflow-question"
+kind = "dev"
+url = "https://stackoverflow.com/questions?tab=Votes"
+expect = ["#question-header h1", ".js-post-body"]
+journey = [
+  { click = "#questions a.s-link[href^='/questions/']", navigates = true },
+]
+
+[[site]]
+name = "mdn-guide"
+kind = "dev"
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript"
+expect = ["h1"]
+journey = [
+  { click = "a[href$='/docs/Web/JavaScript/Guide']", navigates = true },
+  { scroll = 2 },
+]
+
+[[site]]
+name = "hacker-news-story"
+kind = "social"
+url = "https://news.ycombinator.com/"
+expect = ["body"]
+journey = [
+  { expect = [".titleline > a"] },
+  { click = ".subline a[href^='item?id=']", navigates = true },
+  { expect = [".comment-tree, .fatitem"] },
+]

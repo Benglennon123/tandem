@@ -1,0 +1,159 @@
+# The local feature suite: one fixture page per web platform feature, served on
+# 127.0.0.1 by the runner, with no network. Each page checks its feature itself in
+# `window.__feature()`, which the probe calls in tandem and in Chrome alike. A step is
+# something the runner does first: a download or an upload. Run it with
+# `just site-features`. See docs/site-compat.md.
+#
+# Nothing here asks for a person: no camera, microphone, location or notification
+# prompt, no fullscreen, picture in picture or print dialog, and no clipboard write.
+# Those checks read only whether the page may ask.
+
+[[site]]
+name = "popup"
+kind = "popups"
+url = "{{BASE}}/features/popup.html"
+expect = ["h1"]
+
+[[site]]
+name = "popup-cross-origin"
+kind = "popups"
+url = "{{BASE}}/features/popup-cross-origin.html"
+expect = ["h1"]
+
+[[site]]
+name = "target-blank"
+kind = "popups"
+url = "{{BASE}}/features/target-blank.html"
+expect = ["h1"]
+
+[[site]]
+name = "popup-without-click"
+kind = "popups"
+url = "{{BASE}}/features/popup-without-click.html"
+expect = ["h1"]
+
+[[site]]
+name = "permissions"
+kind = "permissions"
+url = "{{BASE}}/features/permissions.html"
+expect = ["h1"]
+
+[[site]]
+name = "download"
+kind = "files"
+url = "{{BASE}}/features/download.html"
+expect = ["h1"]
+step = "download"
+
+[[site]]
+name = "upload"
+kind = "files"
+url = "{{BASE}}/features/upload.html"
+expect = ["h1"]
+step = "upload"
+
+[[site]]
+name = "clipboard"
+kind = "permissions"
+url = "{{BASE}}/features/clipboard.html"
+expect = ["h1"]
+
+[[site]]
+name = "notifications"
+kind = "permissions"
+url = "{{BASE}}/features/notifications.html"
+expect = ["h1"]
+
+[[site]]
+name = "media-devices"
+kind = "media"
+url = "{{BASE}}/features/media-devices.html"
+expect = ["h1"]
+
+# WebRTC between two peers in one page needs mDNS, which needs macOS's Local Network
+# permission. A browser without it may get a macOS prompt on the screen, so that case
+# has its own list, features-webrtc.toml, run only when asked for.
+
+[[site]]
+name = "codecs"
+kind = "media"
+url = "{{BASE}}/features/codecs.html"
+expect = ["h1"]
+
+[[site]]
+name = "web-audio"
+kind = "media"
+url = "{{BASE}}/features/web-audio.html"
+expect = ["h1"]
+
+[[site]]
+name = "storage"
+kind = "storage"
+url = "{{BASE}}/features/storage.html"
+expect = ["h1"]
+
+[[site]]
+name = "indexeddb"
+kind = "storage"
+url = "{{BASE}}/features/indexeddb.html"
+expect = ["h1"]
+
+[[site]]
+name = "service-worker"
+kind = "storage"
+url = "{{BASE}}/features/service-worker.html"
+expect = ["h1"]
+
+[[site]]
+name = "opfs"
+kind = "storage"
+url = "{{BASE}}/features/opfs.html"
+expect = ["h1"]
+
+[[site]]
+name = "fullscreen"
+kind = "display"
+url = "{{BASE}}/features/fullscreen.html"
+expect = ["h1"]
+
+[[site]]
+name = "picture-in-picture"
+kind = "display"
+url = "{{BASE}}/features/picture-in-picture.html"
+expect = ["h1"]
+
+[[site]]
+name = "print"
+kind = "display"
+url = "{{BASE}}/features/print.html"
+expect = ["h1"]
+
+[[site]]
+name = "webgl"
+kind = "graphics"
+url = "{{BASE}}/features/webgl.html"
+expect = ["h1"]
+
+[[site]]
+name = "webgpu"
+kind = "graphics"
+url = "{{BASE}}/features/webgpu.html"
+expect = ["h1"]
+
+[[site]]
+name = "wasm"
+kind = "compute"
+url = "{{BASE}}/features/wasm.html"
+expect = ["h1"]
+
+[[site]]
+name = "workers"
+kind = "compute"
+url = "{{BASE}}/features/workers.html"
+expect = ["h1"]
+
+[[site]]
+name = "webcrypto"
+kind = "compute"
+url = "{{BASE}}/features/webcrypto.html"
+expect = ["h1"]

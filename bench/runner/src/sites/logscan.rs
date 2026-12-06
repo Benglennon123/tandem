@@ -87,10 +87,8 @@ pub fn origin(source: &str, text: &str, blocked: &[String]) -> Origin {
             .iter()
             .any(|b| !s.is_empty() && s.contains(b.as_str()))
     };
-    if text.starts_with("Blocked script execution in 'about:") {
-        Origin::Refused
-    } else if text.starts_with("Permissions policy violation") {
-        // Chromium's own report of the page using a blocked feature. It has no source.
+    if chromium_report(text) {
+        // Chromium's own report on the page's policies. It has no source.
         Origin::Site
     } else if text.contains("ERR_BLOCKED_BY_CLIENT")
         || names_blocked(text)
@@ -102,6 +100,16 @@ pub fn origin(source: &str, text: &str, blocked: &[String]) -> Origin {
     } else {
         Origin::Site
     }
+}
+
+/// Whether `text` is Chromium's own report on the page's headers or policies, which
+/// carries no source address but is the site's. A report that script was refused,
+/// which tandem's script could cause, is never one.
+fn chromium_report(text: &str) -> bool {
+    text.starts_with("Permissions policy violation")
+        || text.starts_with("Error with Permissions-Policy header")
+        || text.starts_with("Unrecognized feature:")
+        || text.contains("report-only Content Security Policy")
 }
 
 /// The value of `key=` on a `tracing` line. A quoted value is read as Rust's `Debug`
@@ -223,12 +231,27 @@ x DEBUG tandem::console: console error browser=7 source="" line=0 text="Permissi
     }
 
     #[test]
-    fn a_sandboxed_frame_refusing_tandems_watcher_is_its_own_kind() {
+    fn a_sites_script_refused_by_its_sandboxed_frame_is_the_sites() {
         let text = "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.";
-        assert_eq!(origin("about:blank", text, &[]), Origin::Refused);
+        assert_eq!(origin("about:blank", text, &[]), Origin::Site);
         assert_eq!(
             origin("https://www.youtube.com/s/a.js", text, &[]),
-            Origin::Refused
+            Origin::Site
         );
+        let old: Origin = serde_json::from_str("\"refused\"").unwrap();
+        assert_eq!(old, Origin::Site);
+    }
+
+    #[test]
+    fn chromium_reports_on_the_pages_policies_are_the_sites() {
+        for text in [
+            "Error with Permissions-Policy header: Parse of permissions policy failed",
+            "Unrecognized feature: 'interest-cohort'.",
+            "Framing 'https://accounts.google.com/' violates the following report-only Content Security Policy directive",
+        ] {
+            assert_eq!(origin("", text, &[]), Origin::Site, "{text}");
+        }
+        let refused = "Refused to execute inline script because it violates the following Content Security Policy directive";
+        assert_eq!(origin("", refused, &[]), Origin::Injected);
     }
 }

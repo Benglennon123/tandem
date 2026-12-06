@@ -3,12 +3,12 @@
 //
 //   node bench/sites/chrome.mjs --sites FILE --out FILE [--settle MS] [--chrome APP]
 //
-// FILE is a JSON array of { name, url, expect, media }. Writes a JSON array of
+// FILE is a JSON array of { name, url, expect, media, step, upload, want }. Writes a JSON array of
 // observations in the runner's shape, with mode "chrome". The runner's `sites`
 // command calls this with --chrome. It needs Node 22 or later, for fetch and WebSocket.
 //
 // Fair with tandem: no extensions, no blocker, and only the switches below that keep an
-// off-screen window drawing. It quits with SIGTERM. Like tandem's agent tabs, the page
+// off-screen window drawing and keep navigator.webdriver false, as in a person's Chrome. It quits with SIGTERM. Like tandem's agent tabs, the page
 // gets focus emulation, so players that wait for focus are treated the same.
 // Console errors are the same three kinds tandem's log gets: console.error, uncaught
 // exceptions and failed loads.
@@ -42,7 +42,10 @@ async function launch(app, dir) {
     `--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-first-run',
     '--no-default-browser-check', '--mute-audio', '--window-size=1280,820',
     '--window-position=-32000,-32000', '--disable-backgrounding-occluded-windows',
-    '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank',
+    '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+    // Chrome sets navigator.webdriver while DevTools drives it, which bot checks read.
+    // A person's Chrome, and tandem, say false, so the baseline does too.
+    '--disable-blink-features=AutomationControlled', 'about:blank',
   ];
   execFileSync('open', ['-g', '-j', '-n', '-a', app, '--args', ...args]);
   for (let i = 0; i < 80; i++) {
@@ -119,7 +122,68 @@ async function session(browser, port) {
 
 const clip = (s) => String(s || '').split('\n')[0].slice(0, 240);
 
-async function visit(browser, port, site, probe, settle) {
+// A site's step, as tandem's runner takes it: click the download link and read the
+// saved file, or put the upload file in the file input. Downloads go to a temp folder.
+async function step(browser, s, site, downloads) {
+  if (site.step === 'download') {
+    await browser.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true });
+    let done;
+    const finished = new Promise((r) => { done = r; });
+    browser.on((m) => {
+      if (m.method === 'Browser.downloadProgress' && (m.params.state === 'completed' || m.params.state === 'canceled')) done(m.params);
+    });
+    await s.send('Runtime.evaluate', { expression: "document.getElementById('file').click()", userGesture: true });
+    const p = await timeout(finished, 10000, 'the download').catch((e) => ({ state: e.message }));
+    if (p.state !== 'completed') return { ok: false, detail: `download ${p.state}` };
+    const text = readFileSync(join(downloads, p.guid), 'utf8');
+    return { ok: text.includes(site.want), detail: text.slice(0, 40) };
+  }
+  if (site.step === 'upload') {
+    const root = (await s.send('DOM.getDocument')).result.root.nodeId;
+    const node = (await s.send('DOM.querySelector', { nodeId: root, selector: 'input[type=file]' })).result?.nodeId;
+    if (!node) return { ok: false, detail: 'no file input' };
+    const set = await s.send('DOM.setFileInputFiles', { files: [site.upload], nodeId: node });
+    return set.error ? { ok: false, detail: set.error.message } : { ok: true, detail: 'file set' };
+  }
+  return null;
+}
+
+// Waits in the page until it is ready to read, by `ready.js`, the rule tandem's runner
+// waits by too. At most `max` ms, and a page that cannot answer is read anyway.
+const READY = readFileSync(join(here, 'ready.js'), 'utf8').trim().replace(/;$/, '');
+async function ready(s, expect, max) {
+  await timeout(s.send('Runtime.evaluate', {
+    expression: `(${READY})(${JSON.stringify(expect)}, ${max})`, awaitPromise: true, returnByValue: true,
+  }), max + 5000, 'ready').catch(() => null);
+}
+
+// A site's journey, as tandem's runner takes it: each step runs journey.js in the page,
+// then the page settles after a click or key press. Stops at the first failed step.
+async function journey(s, site, settle) {
+  const code = readFileSync(join(here, 'journey.js'), 'utf8').trim().replace(/;$/, '');
+  const where = async () => (await s.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true })).result?.result?.value ?? null;
+  const done = [];
+  for (const action of site.journey) {
+    const before = await where();
+    const r = await timeout(s.send('Runtime.evaluate', {
+      expression: `(${code})(${JSON.stringify(action)})`, awaitPromise: true, returnByValue: true, userGesture: true,
+    }), 20000, 'journey step').catch((e) => ({ result: { exceptionDetails: { text: e.message } } }));
+    const check = r.result?.exceptionDetails
+      ? { ok: false, detail: clip(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text) }
+      : { ok: !!r.result?.result?.value?.ok, detail: String(r.result?.result?.value?.detail ?? 'no answer') };
+    if (action.click || action.press) await ready(s, [], settle);
+    if (action.navigates && check.ok) {
+      let after = null;
+      for (let i = 0; i < 5 && after === null; i++) { after = await where().catch(() => null); if (after === null) await sleep(1000); }
+      if (after === before) { check.ok = false; check.detail += ', and the address stayed the same'; }
+    }
+    done.push(check);
+    if (!check.ok) break;
+  }
+  return done;
+}
+
+async function visit(browser, port, site, probe, settle, downloads) {
   const obs = {
     site: site.name, mode: 'chrome', nav_error: null, load_ms: 0, probe: null, probe_error: null,
     snapshot_lines: null, console: [], blocked: [], crashed: false, hung: false,
@@ -153,7 +217,9 @@ async function visit(browser, port, site, probe, settle) {
     if (nav.result?.errorText) obs.nav_error = nav.result.errorText;
     await timeout(load, 30000, 'load').catch((e) => { obs.nav_error = obs.nav_error || e.message; });
     obs.load_ms = Date.now() - started;
-    await sleep(settle);
+    await ready(s, site.expect, settle);
+    if (site.step) obs.step = await step(browser, s, site, downloads).catch((e) => ({ ok: false, detail: clip(e.message) }));
+    if (site.journey && site.journey.length) obs.journey = await journey(s, site, settle);
     const expression = `(${probe})(${JSON.stringify(site.expect)}, ${JSON.stringify({ media: site.media ?? null })})`;
     const r = await timeout(s.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), 15000, 'probe');
     if (r.result?.exceptionDetails) obs.probe_error = clip(r.result.exceptionDetails.exception?.description || 'the probe threw');
@@ -178,7 +244,7 @@ async function main() {
     browser = await connect(chrome.browserWs);
     await offscreen(browser);
     for (const [i, site] of sites.entries()) {
-      const obs = await visit(browser, chrome.port, site, probe, args.settle);
+      const obs = await visit(browser, chrome.port, site, probe, args.settle, join(dir, 'downloads'));
       out.push(obs);
       process.stderr.write(`chrome ${i + 1}/${sites.length} ${site.name} ${obs.load_ms} ms${obs.probe ? '' : ' (not read)'}\n`);
     }

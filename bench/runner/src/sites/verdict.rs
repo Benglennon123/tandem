@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::list::{Media, Site};
+use super::list::{Media, Site, Step};
 use super::observe::{Observation, Origin};
 
 /// How a site did, best first.
@@ -70,6 +70,45 @@ pub fn assess(site: &Site, obs: &Observation) -> Assessment {
     }
     if let Some(wall) = &probe.wall {
         broken.push(format!("the site showed a bot check ({wall})"));
+    }
+    if let Some(step) = obs.step.as_ref().filter(|s| !s.ok) {
+        broken.push(format!(
+            "the {} step failed: {}",
+            step_name(site),
+            step.detail
+        ));
+    }
+    if let Some(i) = obs.journey.iter().position(|c| !c.ok) {
+        let what = site
+            .journey
+            .get(i)
+            .map(super::list::Action::label)
+            .unwrap_or_default();
+        broken.push(format!(
+            "journey step {} ({what}) failed: {}",
+            i + 1,
+            obs.journey[i].detail
+        ));
+    } else if !site.journey.is_empty() && obs.journey.len() < site.journey.len() {
+        broken.push(format!(
+            "the journey stopped after {} of {} steps",
+            obs.journey.len(),
+            site.journey.len()
+        ));
+    }
+    match (&probe.feature, site.is_local()) {
+        (Some(f), _) if !f.ok => broken.push(format!("the feature failed: {}", f.detail)),
+        (None, true) => broken.push("the feature check did not run".to_owned()),
+        _ => {}
+    }
+    if site.shallow {
+        if broken.is_empty() && probe.text_chars == 0 && probe.visuals == 0 && probe.frames == 0 {
+            broken.push("a blank page".to_owned());
+        }
+        if obs.console_from(Origin::Injected) > 0 {
+            degraded.push("console errors from script tandem injects".to_owned());
+        }
+        return finish(site, broken, degraded);
     }
     let missing: Vec<&str> = probe
         .expect
@@ -149,6 +188,14 @@ pub fn assess(site: &Site, obs: &Observation) -> Assessment {
     finish(site, broken, degraded)
 }
 
+fn step_name(site: &Site) -> &'static str {
+    match site.step {
+        Some(Step::Download) => "download",
+        Some(Step::Upload) => "upload",
+        None => "page's",
+    }
+}
+
 fn finish(site: &Site, broken: Vec<String>, degraded: Vec<String>) -> Assessment {
     let verdict = if !broken.is_empty() {
         Verdict::Broken
@@ -183,6 +230,9 @@ pub(crate) mod tests {
             media,
             signin: false,
             known: None,
+            step: None,
+            shallow: false,
+            journey: Vec::new(),
         }
     }
 
@@ -358,5 +408,58 @@ pub(crate) mod tests {
         let a = assess(&s, &obs);
         assert_eq!(a.verdict, Verdict::Works);
         assert!(!a.known);
+    }
+
+    #[test]
+    fn a_feature_page_is_judged_by_its_own_check_and_step() {
+        use crate::sites::list::LOCAL;
+        use crate::sites::observe::Check;
+        let mut local = site(None);
+        local.url = format!("{LOCAL}/features/webgl.html");
+        local.step = Some(Step::Download);
+        let mut obs = seen([true, true]);
+        assert_eq!(assess(&local, &obs).verdict, Verdict::Broken);
+        let probe = obs.probe.as_mut().unwrap();
+        probe.feature = Some(Check {
+            ok: true,
+            detail: "drawn".to_owned(),
+        });
+        assert_eq!(assess(&local, &obs).verdict, Verdict::Works);
+        obs.step = Some(Check {
+            ok: false,
+            detail: "no download reported".to_owned(),
+        });
+        let a = assess(&local, &obs);
+        assert_eq!(a.verdict, Verdict::Broken);
+        assert_eq!(
+            a.reasons,
+            ["the download step failed: no download reported"]
+        );
+        obs.step = None;
+        obs.probe.as_mut().unwrap().feature = Some(Check {
+            ok: false,
+            detail: "no WebGL 2 context".to_owned(),
+        });
+        assert_eq!(
+            assess(&local, &obs).reasons,
+            ["the feature failed: no WebGL 2 context"]
+        );
+    }
+
+    #[test]
+    fn a_shallow_site_breaks_only_on_errors_and_blank_pages() {
+        let mut wide = site(None);
+        wide.shallow = true;
+        wide.expect.clear();
+        let mut obs = seen([true, true]);
+        obs.probe.as_mut().unwrap().expect.clear();
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Works);
+        let probe = obs.probe.as_mut().unwrap();
+        probe.text_chars = 0;
+        assert_eq!(assess(&wide, &obs).reasons, ["a blank page"]);
+        obs.probe.as_mut().unwrap().visuals = 1;
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Works);
+        obs.probe.as_mut().unwrap().problem = Some("ERR_NAME_NOT_RESOLVED".to_owned());
+        assert_eq!(assess(&wide, &obs).verdict, Verdict::Broken);
     }
 }

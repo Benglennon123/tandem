@@ -2,6 +2,7 @@
 
 - `easylist.txt.gz`: [EasyList](https://easylist.to/), ads.
 - `easyprivacy.txt.gz`: [EasyPrivacy](https://easylist.to/), trackers.
+- `tandem.txt`: tandem's own exceptions, for requests the lists block that sites need. Each group says why. Plain text, since it is small and reviewed by hand.
 
 Both are by the EasyList authors, and tandem uses them under the [Creative Commons Attribution-ShareAlike 3.0](https://easylist.to/pages/licence.html) license, one of their two. Each file starts with its source URL and the date it was fetched. They are gzipped so the repository stays small: `gzip -dc easylist.txt.gz | less` reads one.
 

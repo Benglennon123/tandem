@@ -1,0 +1,2679 @@
+{
+  "when": "20261205T024201Z",
+  "user_agents": [
+    [
+      "on",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+    ],
+    [
+      "chrome",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    ]
+  ],
+  "sites": [
+    {
+      "site": {
+        "name": "wikipedia-article",
+        "kind": "reference",
+        "url": "https://en.wikipedia.org/wiki/Tandem_bicycle",
+        "expect": [
+          "#firstHeading",
+          "#mw-content-text"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "scroll": 3
+          },
+          {
+            "click": "#mw-content-text p a[title]:not(.new)",
+            "navigates": true
+          },
+          {
+            "expect": [
+              "#firstHeading"
+            ]
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "wikipedia-article",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 381,
+            "probe": {
+              "url": "https://en.wikipedia.org/wiki/Bicycle",
+              "title": "Bicycle - Wikipedia",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 77540,
+              "expect": [
+                {
+                  "selector": "#firstHeading",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": "#mw-content-text",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 65,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 125,
+            "console": [],
+            "blocked": [
+              "https://en.wikipedia.org/ins-502b/v2/events?hasty=true"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "scrolled to 2562 of 9181"
+              },
+              {
+                "ok": true,
+                "detail": "clicked bicycle"
+              },
+              {
+                "ok": true,
+                "detail": "showed #firstHeading"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "wikipedia-article",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 211,
+            "probe": {
+              "url": "https://en.wikipedia.org/wiki/Bicycle",
+              "title": "Bicycle - Wikipedia",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 78969,
+              "expect": [
+                {
+                  "selector": "#firstHeading",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": "#mw-content-text",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 67,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "scrolled to 1827 of 10743"
+              },
+              {
+                "ok": true,
+                "detail": "clicked bicycle"
+              },
+              {
+                "ok": true,
+                "detail": "showed #firstHeading"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "duckduckgo-result",
+        "kind": "search",
+        "url": "https://duckduckgo.com/?q=tandem+bicycle&ia=web",
+        "expect": [
+          "body"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "expect": [
+              "[data-testid=result]"
+            ]
+          },
+          {
+            "click": "[data-testid=result-title-a]",
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "duckduckgo-result",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 3377,
+            "probe": {
+              "url": "https://tandems.co.uk/",
+              "title": "Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD Tandems",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 1744,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 29,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 62,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://tandems.co.uk/",
+                "text": "Uncaught TypeError: Cannot read properties of null (reading 'style')"
+              }
+            ],
+            "blocked": [
+              "https://improving.duckduckgo.com/t/si?3405498&b=chrome&atbi=true&i=false&d=d&l=en_GB&p=mac&pre_atb=v563-3&ax=false&ak=false&serp_return=0&pre_va=_&pre_atbva=_&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/web_conversion_search?1858245&origin=&locale=en-GB&petal=randomize&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/apss_f?208239&preloaded=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/l_d_re?4898359&iao=1&dt=1&rl=uk-en&dl=en&ck=0&atbi=true&i=false&q=tandem%20bicycle&ct=GB&kl=uk-en&kp=-1&serp_return=0&djsd=0&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/perf?2049019&redirect_time_ms=0&connect_time_ms=0&dns_time_ms=0&ttfb_ms=0&transfer_time_ms=2337&protocol=&transfer_size_bytes=0&encoded_size_bytes=0&decoded_size_bytes=0&page=serp&resource=%2Fd.js&timer.deepFinished=2347&d=d&pre_va=_&pre_atbva=_&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/deep_request_success_from_preload_200_1?8109103&duration=2094&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_web?5728464&fromWebTab=1&initialState=active&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=0&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_images?1460582&fromWebTab=1&initialState=inactive&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=1&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_products?2245176&fromWebTab=1&initialState=inactive&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=2&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_videos?8302713&fromWebTab=1&initialState=inactive&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=3&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_chat?7192179&fromWebTab=1&initialState=inactive&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=-1&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ias_wikinlp?4765984&fromWebTab=1&initialState=inactive&timeSincePageLoad=2022&timeSinceDeepStarted=50&timeSinceDeepFinished=0&tabPosition=-1&isBack=false&recommendedTabOrder=images,products,videos,news,maps_expanded&maxVisibleTabs=3&displayedTabOrder=web,images,products,videos,news,maps_expanded&fsig=low&precheck_counts=0&flow=a&intent=0&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_products?6997706&id=products-0&fot=i&lot=i&dev=mainline:slotted&fsig=r&ss=0&sp=0&im=1&ism=0&px=0&ul=0&adc=3&prod_mult=1&u=Bing&default=1&area=mainline&wide=0&index=0&vertical=web&placeholder=0&placeholdertimeout=0&loadingTime=0&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&instant_answers_shown=products%2Cproducts_middle%2Cimages%2Cwikinlp%2Crelated_searches%2Cabout&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_products_middle?1371345&id=products_middle&fot=i&lot=i&dev=mainline:slotted&fsig=r&ss=0&sp=0&im=1&ism=0&px=0&ul=0&adc=3&prod_mult=1&u=Bing&default=1&area=mainline&wide=0&index=6&vertical=web&placeholder=0&placeholdertimeout=0&loadingTime=0&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&instant_answers_shown=products%2Cproducts_middle%2Cimages%2Cwikinlp%2Crelated_searches%2Cabout&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_wikinlp?6778121&id=wikinlp&fot=i&lot=i&dev=extras:triggering&fsig=l&flow=a&intent=0&precheck_counts=0&kbe=2&is_upgradable=0&default=1&area=mainline&wide=0&index=16&vertical=web&placeholder=1&placeholdertimeout=0&loadingTime=0&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&serpPixelVersion=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_related_searches?7036014&id=related_searches&fot=i&lot=i&dev=mainline:slotted&fsig=na&ss=0&sp=0&im=1&ism=0&px=0&ul=0&adc=3&default=1&area=mainline&wide=0&index=17&vertical=web&placeholder=0&placeholdertimeout=0&loadingTime=0&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/moreresults?4217382&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_wikipedia_fathead_deep?9714478&id=about&fot=i&lot=i&dev=sidebar:slotted&fsig=m&ss=0&sp=0&im=1&ism=1&px=0&ul=0&wt=Tandem%20bicycle&ibv=0&adc=3&default=1&area=sidebar&wide=0&index=0&vertical=web&placeholder=0&placeholdertimeout=0&loadingTime=0&was_filtered=false&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/l2_d_re?5741877&osl=1&u=bingv7aa&rc=10&oll=en:10&duckassist_is_upgradable=0&q=tandem%20bicycle&ct=GB&rl=uk-en&serp_return=0&organic_above_fold=1&organic_or_module_above_fold=1&bing_market=en-GB&has_rich_facts=false&djsd=0&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&results_with_ad_images=&fsig=about%3Am%2Crelated_searches%3An%2Cwikinlp%3Al%2Cproducts%3Ar%2Cproducts_middle%3Ar%2Cimages%3Ar&serpPixelVersion=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/adsummary?3775745&page=1&mainline_ad=2&mainline_bottom=1&mainline_products=18&mainline_products_middle=6&mainline_autoads=0&sidebar_ad=0&sidebar_products=0&sidebar_products_middle=0&sidebar_autoads=0&pole_products=0&q=tandem%20bicycle&ct=GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/dev?7353572&fsig=about%3Am%2Crelated_searches%3An%2Cwikinlp%3Al%2Cproducts%3Ar%2Cproducts_middle%3Ar%2Cimages%3Ar&nerrors=0&ntimeouts=0&nconflicts=0&nextras=0&nsuperseded=0&pole=na&wide=na&extras=na&mainline=products1a2w3products_middle1w7i1a1wikinlp1r1&sidebar=about1&nshifts=0&has_pole_product_ads=0&d=products-0%3Amodule%3Amainline%3Aslotted%3A0%2Cproducts_middle%3Amodule%3Amainline%3Aslotted%3A0%2Cimages%3Amodule%3Amainline%3Aslotted%3A0%2Crelated_searches%3Amodule%3Amainline%3Aslotted%3A0%2Cabout%3Amodule%3Asidebar%3Aslotted%3A0%2Cwikinlp%3Amodule%3Aextras%3Atriggering%3A0&q=tandem%20bicycle&serp_return=0&organic_above_fold=1&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaui?2158569&missing=en_wikipedia_queries%2Cnlp_fathead%2Cnlp_wiki&shown=products%2Cproducts_middle%2Cimages%2Cwikinlp%2Crelated_searches%2Cabout&oi=products&r2=en_wikipedia_queries,nlp_fathead,nlp_wiki,wikinlp&r5=products&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/ad_bingv7aa?9871054&n=3&rl=uk-en&has-bottom-ads=1&sld=0&num-promotions=0&d=halfords.com&ds=halfords.com,amazon.co.uk,vanraam.com&debug=%5B%7B%22siteLinksLength%22%3A4%2C%22type%22%3A%22DynamicSiteLink%22%7D%2C%7B%22siteLinksLength%22%3A0%7D%2C%7B%22siteLinksLength%22%3A0%2C%22type%22%3A%22%22%7D%5D&q=tandem%20bicycle&ct=GB&kl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&ad_unit_index=9&isig=deep_answer:m&click_source=ad&instant_answers_shown=products%2Cproducts_middle%2Cimages%2Cwikinlp%2Crelated_searches%2Cabout&serpPixelVersion=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/iaoi_images?6272926&id=images&fot=i&lot=i&dev=mainline:slotted&fsig=r&default=1&area=mainline&wide=0&index=14&vertical=web&placeholder=1&placeholdertimeout=0&loadingTime=0&was_filtered=false&q=tandem%20bicycle&ct=GB&d=d&kl=uk-en&rl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/duckassist_generate_cta_impression_wikinlp?6001941&id=wikinlp&fot=i&lot=i&dev=extras:triggering&fsig=l&flow=a&intent=0&precheck_counts=0&kbe=2&is_upgradable=0&default=1&area=mainline&wide=0&index=16&vertical=web&placeholder=1&placeholdertimeout=0&ct=GB&rl=uk-en",
+              "https://improving.duckduckgo.com/t/perf?7093564&redirects_count=0&redirect_time_ms=0&connect_time_ms=44&dns_time_ms=8&tls_handshake_time_ms=23&ttfb_ms=95&transfer_time_ms=1&net_rtt_ms=44&cohort=n&protocol=h2&transfer_size_bytes=12679&encoded_size_bytes=12379&decoded_size_bytes=35852&dom_interactive_time_ms=155&dom_content_loaded_time_ms=203&dom_complete_time_ms=2377&first_paint_ms=384&first_contentful_paint_ms=384&type=navigate&page=serp&d=d&pre_va=_&pre_atbva=_&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/im_s?1429866&vertical=web&beacon=0&bfcache=na&bounce=na&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/pae?5513440&q=tandem%20bicycle&ttc=3980&ct=GB&d=d&serp_return=0&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/tqpae?9984810&ct=GB&ex=-1&l=uk-en&s=0&t=A&q=tandem%20bicycle&ttc=3981",
+              "https://improving.duckduckgo.com/t/fc?8378550&q=tandem%20bicycle&ttc=3981&stack=Error%0A%20%20%20%20at%20e.Utils.Pixel.getConfiguredParameters%20(https%3A%2F%2Fduckduckgo.com%2Fdist%2Futil%2Fu.34a5704c516b86d37e93.js%3A3%3A58588)%0A%20%20%20%20at%20e.Utils.Pixel.fire%20(https%3A%2F%2Fduckduckgo.com%2Fdist%2Futil%2Fu.34a5704c516b86d37e93.js%3A3%3A54676)%0A%20%20%20%20at%20HTMLDocument.t%20(https%3A%2F%2Fduckduckgo.com%2Fdist%2Fg.8d74610cb2700421681e.js%3A3%3A313489)%0A%20%20%20%20at%20%3Canonymous%3E%3A59%3A8%0A%20%20%20%20at%20%3Canonymous%3E%3A103%3A3&wd=false&prwd=TypeError%3A%20Illegal%20invocation",
+              "https://improving.duckduckgo.com/t/iaolc_products_i?3973269&t=d&ss=0&sp=0&osl=1&dm=tandems.co.uk&hn=tandems.co.uk&u=bingv7aa&nt=0&r=r0&da=0&rl=uk-en&dl=en&oll=en:10&pr=https&adc=3&i506=0&ivc=1&duckassist_dw=null&q=tandem%20bicycle&ttc=3984&ct=GB&d=d&kl=uk-en&kp=-1&serp_return=0&bing_market=en-GB&blay=pa18a2w3pa6w7i1a1r1,e1&dsig=about:m,wikinlp:l&isig=deep_answer:m&flow=a&duckassist=1&results_with_ad_images=&click_source=organic&instant_answers_shown=products%2Cproducts_middle%2Cimages%2Cwikinlp%2Crelated_searches%2Cabout&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/organicclick?2581248&url=https%3A%2F%2Ftandems.co.uk%2F&r=r0&ss=0&q=tandem%20bicycle&rl=other",
+              "https://improving.duckduckgo.com/t/ndeeprequests?2501484&n=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/webvitals?3022323&fromWebTab=1&FCP=384.0000&TTFB=147.1000&LCP=2444.0000&CLS=0.0111&has_performance=1&is_cached=0&navigation_type=navigate&has_back_data=1&is_loaded_from_bfcache=0&is_bounce_back=0&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b",
+              "https://improving.duckduckgo.com/t/serp_hidden?8810048&fromWebTab=1&vistedAltTab=na&visitedAltTabInitiallyVisible=na&nTabsVisited=1&nTabs=7&altTabVisitDuration=na&darkMode=true&tabHistory=web&tabHistoryDuration=6400&fsig=about%3Am%2Crelated_searches%3An%2Cwikinlp%3Al%2Cproducts%3Ar%2Cproducts_middle%3Ar%2Cimages%3Ar&nerrors=0&ntimeouts=0&nconflicts=0&nextras=0&nsuperseded=0&pole=na&wide=na&extras=na&mainline=products1a2w3products_middle1w7i1a1wikinlp1r1&sidebar=about1&nshifts=0&has_pole_product_ads=0&duckassist_rendered=1&duckassist_inview=0&duckassist_index=16&duckassist_area=mainline&duckassist_precheck_counts=0&duckassist_has_cta=1&duckassist_from_pill=0&duckassist_from_cache=0&duckassist_intent=0&duckassist_kbe=2&duckassist_is_upgradable=0&duckassist_answer=0&duckassist_answer_error=0&duckassist_dw=null&duckassist_answer_unresolved=0&duckassist_outcome=na&q=tandem%20bicycle&ct=GB&rl=uk-en&flow=a&duckassist=1&ads=1&organics=1&serpPixelVersion=1&aboutiasidebarexp=a&aiheaderexp=b&biaexp=b&desktopadclickablecontentexp=b&disableredditmetadataexp=b&discussionsciexp=b&duckaiinautocomplete=b&duckchat_alpha=b&eclsexp=a&externalmapsexp=b&litexp=a&msvrtexp=b&searchbarexp=b&serpperfexp=g&toolexp=b&uspoleposexp=b&weatherexp=b"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed [data-testid=result]"
+              },
+              {
+                "ok": true,
+                "detail": "clicked Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "duckduckgo-result",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1115,
+            "probe": {
+              "url": "https://tandems.co.uk/",
+              "title": "Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD Tandems",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 1744,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 29,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://tandems.co.uk/",
+                "text": "TypeError: Cannot read properties of null (reading 'style')"
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed [data-testid=result]"
+              },
+              {
+                "ok": true,
+                "detail": "clicked Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "bing-result",
+        "kind": "search",
+        "url": "https://www.bing.com/search?q=tandem+bicycle",
+        "expect": [
+          "body"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "expect": [
+              "#b_results .b_algo h2 a"
+            ]
+          },
+          {
+            "click": "#b_results .b_algo h2 a",
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "bing-result",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 3782,
+            "probe": {
+              "url": "https://tandems.co.uk/",
+              "title": "Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD Tandems",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 1517,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 29,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 62,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://tandems.co.uk/",
+                "text": "Uncaught TypeError: Cannot read properties of null (reading 'style')"
+              }
+            ],
+            "blocked": [
+              "https://www.bing.com/fd/ls/l?IG=066FE891A90A44BE97754BF304712DA5&CID=225E7E14AF78682513966632AEA969F5&Type=Event.CPT&DATA={%22pp%22:{%22S%22:%22L%22,%22FC%22:7,%22BC%22:15,%22SE%22:-1,%22TC%22:-1,%22H%22:37,%22BP%22:39,%22CT%22:39,%22IL%22:68},%22ad%22:[0,-1,1512,949,1512,3027,1],%22net%22:%22undefined%22}&P=SERP&DA=LONE01&dl=5",
+              "https://www.bing.com/geolocation/write?isDevLoc=false&lat=51.49639892578125&lon=-0.12240000069141388&dispName=London%252C%2520Greater%2520London&isEff=1&effLocType=1&clientsid=3695B0E2A54E66F53CA2A8C4A49F6708&ajaxreq=1",
+              "https://www.bing.com/rewardsapp/reportActivity?IG=066FE891A90A44BE97754BF304712DA5&IID=SERP.5065&q=tandem+bicycle&ajaxreq=1",
+              "https://www.bing.com/fd/ls/l?IG=066FE891A90A44BE97754BF304712DA5&CID=225E7E14AF78682513966632AEA969F5&Type=Event.PPT&DATA={%22S%22:75,%22E%22:404,%22T%22:0,%22I%22:0,%22N%22:{},%22M%22:{}}&P=SERP&DA=LONE01&dl=5"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed #b_results .b_algo h2 a"
+              },
+              {
+                "ok": true,
+                "detail": "clicked Tandems.co.uk - The UK Tandem Bike Site from JD Tandems - JD"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "bing-result",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 626,
+            "probe": {
+              "url": "https://en.wikipedia.org/wiki/Tandem_bicycle",
+              "title": "Tandem bicycle - Wikipedia",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 23738,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 33,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed #b_results .b_algo h2 a"
+              },
+              {
+                "ok": true,
+                "detail": "clicked Tandem bicycle - Wikipedia"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "bbc-article",
+        "kind": "news",
+        "url": "https://www.bbc.co.uk/news",
+        "expect": [
+          "h1"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "a[href*='/news/articles/']",
+            "navigates": true
+          },
+          {
+            "scroll": 2
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "bbc-article",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 2469,
+            "probe": {
+              "url": "https://www.bbc.co.uk/news/articles/c3zxv7r15wpno",
+              "title": "Huang closed-door testimony included hundreds of 'I do not recall' and 'I don't know' - BBC News",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 9661,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 83,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 118,
+            "console": [],
+            "blocked": [
+              "https://sb.scorecardresearch.com/beacon.js",
+              "https://uk-script.dotmetrics.net/door.js?d=www.bbc.co.uk&t=newsps",
+              "https://static.chartbeat.com/js/chartbeat.js",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&ts=1796438552453&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x32&lng=en-GB&idp=0242322990228&jv=0&p=news.page&s2=64&x1=[urn%3Abbc%3Atipo%3Atopic%3Ac78qj0lyz2gt]&x2=[responsive]&x3=[bbc_website]&x4=[en-gb]&x5=[https%3A%2F%2Fwww.bbc.co.uk%2Fnews]&x7=[index-home]&x8=[reverb-3.14.0]&x9=[Home%20-%20BBC%20News]&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&experience_global_nav_type=Public%20Service%20Default&experience_global_nav_count=11&experience_global_platform=webcore&user_colour_scheme=dark&app_type=responsive&app_name=bbc_website&ref=",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553371&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fck987p066nllo%22%2C%22text%22%3A%22Moscow%27s%20claims%20of%20Burnham-Macron%20call%20%27a%20new%20low%27%2C%20say%20UK%20and%20France%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22Europe%22%2C%22position%22%3A5%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F9fbb%2Flive%2Fdfdfac00-f000-11f1-8e99-17a57ee02872.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Feurope%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T18%3A34%3A47Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553373&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fcje39g12rprwo%22%2C%22text%22%3A%22Trump%20posthumously%20pardons%20jazz%20legend%20Billie%20Holiday%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22US%20%26%20Canada%22%2C%22position%22%3A8%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F7894%2Flive%2Fbc05e610-f027-11f1-baaf-215dc37ff506.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Fus_and_canada%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T21%3A55%3A57Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553374&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc98r7mne5pxyo%22%2C%22text%22%3A%22Man%20jailed%20for%20murdering%20woman%2C%2024%2C%20in%20attack%20copying%20Dexter%20TV%20show%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22England%22%2C%22position%22%3A10%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2Ffe4e%2Flive%2F7759fea0-c243-11f1-b2a8-994b2a5598cb.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fengland%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T15%3A32%3A43Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553375&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fvideos%2Fcme87w1wwly0o%22%2C%22text%22%3A%22Why%20is%20the%20US%20concerned%20about%20the%20TV%20licence%20fee%3F%22%2C%22media_type%22%3A%22video%22%2C%22attribution%22%3A%22UK%22%2C%22position%22%3A9%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2Ffc02%2Flive%2F60e4f8a0-f029-11f1-99a1-253766e7ad8b.jpg%22%2C%22duration%22%3A71000%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fuk%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T21%3A30%3A51Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553376&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc8zx9325q13eo%22%2C%22text%22%3A%22Five%20killed%20in%20explosion%20at%20Russian%20nuclear%20centre%2C%20officials%20say%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22Europe%22%2C%22position%22%3A3%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F91a2%2Flive%2F0d5088d0-efca-11f1-99b6-a35a62fa4264.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Feurope%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T18%3A19%3A52Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553377&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fck868y92xjy6o%22%2C%22text%22%3A%22Pilot%20rescued%20after%20US%20fighter%20jet%20downed%20in%20Strait%20of%20Hormuz%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22US%20%26%20Canada%22%2C%22position%22%3A7%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2Fa48e%2Flive%2Fd8a47b20-f03f-11f1-a03b-e1b9e12fea38.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Fus_and_canada%22%7D%7D%2C%22timestamp%22%3A%222026-12-05T01%3A10%3A02Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553378&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fvideos%2Fcqkgmkv87g0vo%22%2C%22text%22%3A%22Watch%3A%20What%20we%20know%20about%20deadly%20accident%20at%20nuclear%20research%20centre%20in%20Sarov%22%2C%22media_type%22%3A%22video%22%2C%22attribution%22%3A%22Europe%22%2C%22position%22%3A4%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F4fa8%2Flive%2F27791600-effc-11f1-99a1-253766e7ad8b.jpg%22%2C%22duration%22%3A58000%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Feurope%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T14%3A19%3A25Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553380&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fcwvg2ryy4np3o%22%2C%22text%22%3A%22Ex-Trump%20adviser%20John%20Bolton%20jailed%20for%20mishandling%20classified%20material%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22US%20%26%20Canada%22%2C%22position%22%3A6%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F1b0b%2Flive%2F6dbf5800-f037-11f1-a094-5fdc692f3e33.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Fus_and_canada%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T22%3A26%3A29Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553381&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc3zxv7r15wpno%22%2C%22text%22%3A%22Huang%20closed-door%20testimony%20included%20hundreds%20of%20%27I%20do%20not%20recall%27%20and%20%27I%20don%27t%20know%27%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22US%20%26%20Canada%22%2C%22position%22%3A1%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F04e7%2Flive%2Fd1446220-f047-11f1-ae32-31dc6dbf9c2e.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Fus_and_canada%22%7D%7D%2C%22timestamp%22%3A%222026-12-05T02%3A02%3A18Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553382&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fcqm25j2dv11yo%22%2C%22text%22%3A%22Anthony%20Zurcher%3A%20Trump%27s%20total%20backing%20for%20Nvidia%27s%20boss%20comes%20with%20stark%20political%20risk%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22US%20%26%20Canada%22%2C%22position%22%3A2%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F138a%2Flive%2Fc34ae4b0-f019-11f1-9198-bb1a645c2481.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fworld%2Fus_and_canada%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T20%3A03%3A12Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553383&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fcx4gn01ypemno%22%2C%22text%22%3A%22Girl%20dies%20after%20Channel%20small%20boat%20crossing%20attempt%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22Kent%22%2C%22position%22%3A11%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F0b66%2Flive%2Fd2376260-efff-11f1-9413-21c989950c18.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fengland%2Fkent%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T17%3A49%3A21Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553384&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22curation%22%2C%22type%22%3A%22nations%20news%22%2C%22position%22%3A2%2C%22item_count%22%3A12%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3A4d3f6061-697e-4fa3-aaa9-4ed1d1b0e277%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22entity_name%22%3A%22item%22%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fckdd1g1l4zg4o%22%2C%22text%22%3A%22Woman%20claims%20%C2%A312m%20lottery%20prize%20six%20months%20after%20ticket%20thrown%20in%20bin%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22Wales%22%2C%22position%22%3A12%2C%22image%22%3A%22https%3A%2F%2Fichef.bbci.co.uk%2Face%2Fstandard%2F480%2Fcpsprodpb%2F1ff2%2Flive%2Fdbb26f80-f020-11f1-b5c0-67be8ccceb6a.jpg%22%2C%22supplementary%22%3A%7B%221%22%3A%7B%22type%22%3A%22attribution%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Fwales%22%7D%7D%2C%22timestamp%22%3A%222026-12-04T20%3A19%3A27Z%22%2C%22subitem_count%22%3A1%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438553413&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x33&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=index-home&language=en-gb&library_version=reverb-3.14.0&app_type=responsive&app_name=bbc_website&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22type%22%3A%22rich%20text%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22bbc_website%22%7D%2C%22item%22%3A%7B%22text%22%3A%22We%20use%20cookies%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fusingthebbc%2Fcookies%2Fwhat-do-i-need-to-know-about-cookies%2F%22%2C%22type%22%3A%22text-link%22%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&ts=1796438555939&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x35&lng=en-GB&idp=0242351595726&jv=0&p=news.articles.c3zxv7r15wpno.page&s2=64&x1=[urn%3Abbc%3Aoptimo%3Aasset%3Ac3zxv7r15wpno]&x2=[responsive]&x3=[news]&x4=[en]&x5=[https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc3zxv7r15wpno]&x6=[https%3A%2F%2Fwww.bbc.co.uk%2Fnews]&x7=[article]&x8=[reverb-3.14.0]&x9=[Huang%20closed-door%20testimony%20included%20hundreds%20of%20%27I%20do%20not%20recall%27%20and%20%27I%20don%27t%20know%27%20-%20BBC%20News]&x11=[2026-12-05T01%3A39%3A35.503Z]&x12=[2026-12-05T02%3A02%3A18.943Z]&x13=[US%2BCongress~Jensen%2BHuang~Nvidia]&x14=[6c4c77fe-4cda-4cb0-a9ce-8ee51ef7c027~6ff474af-f811-426a-8929-0f4ce58b579b~7270fa00-0f15-4e5a-84ea-e0cd5241f2e8]&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&a:s:experience_composition=long-form&experience_presentation=standard_two_column&experience_is_breaking=false&experience_resource_id=urn%3Abbc%3Aoptimo%3Aasset%3Ac3zxv7r15wpno&comments_enabled=false&uploader_format=false&experience_global_nav_type=Public%20Service%20Default&experience_global_nav_count=11&experience_global_platform=webcore&user_colour_scheme=dark&app_name=news&app_type=responsive&ref=https://www.bbc.co.uk/news",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438556922&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x36&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&app_name=news&app_type=responsive&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.articles.c3zxv7r15wpno.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22Optimo%20More%20to%20explore%22%2C%22type%22%3A%22promo%20group%22%2C%22item_count%22%3A9%2C%22resource_id%22%3A%22urn%3Abbc%3Atipo%3Alist%3Abe37f4a5-b0cd-4954-bd2e-9a8996724b33%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22presentation%22%3A%22standard_two_column%22%2C%22is_breaking%22%3Afalse%2C%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22news%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc6gr8814lzxeo%22%2C%22text%22%3A%2215%20pop%20culture%20moments%20that%20defined%202026%20-%20from%20Bad%20Bunny%20to%20Brooklyn%20Beckham%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22news%22%2C%22position%22%3A1%2C%22resource_id%22%3A%22urn%3Abbc%3Aoptimo%3Aasset%3Ac6gr8814lzxeo%22%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438556923&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x36&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&app_name=news&app_type=responsive&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.articles.c3zxv7r15wpno.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22Optimo%20Top%20stories%22%2C%22type%22%3A%22promo%20group%22%2C%22item_count%22%3A3%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22presentation%22%3A%22standard_two_column%22%2C%22is_breaking%22%3Afalse%2C%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22news%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc8zx9325q13eo%22%2C%22text%22%3A%22Five%20killed%20in%20explosion%20at%20Russian%20nuclear%20centre%2C%20officials%20say%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22news%22%2C%22position%22%3A3%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438556925&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x36&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&app_name=news&app_type=responsive&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.articles.c3zxv7r15wpno.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22Optimo%20Top%20stories%22%2C%22type%22%3A%22promo%20group%22%2C%22item_count%22%3A3%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22presentation%22%3A%22standard_two_column%22%2C%22is_breaking%22%3Afalse%2C%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22news%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fcqm25j2dv11yo%22%2C%22text%22%3A%22Analysis%3A%20Trump%27s%20total%20backing%20for%20Nvidia%27s%20boss%20comes%20with%20stark%20political%20risk%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22news%22%2C%22position%22%3A2%7D%7D%7D%5D",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438556926&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x36&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&app_name=news&app_type=responsive&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.articles.c3zxv7r15wpno.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22name%22%3A%22Optimo%20Top%20stories%22%2C%22type%22%3A%22promo%20group%22%2C%22item_count%22%3A3%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22presentation%22%3A%22standard_two_column%22%2C%22is_breaking%22%3Afalse%2C%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22news%22%7D%2C%22item%22%3A%7B%22type%22%3A%22promo%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fnews%2Farticles%2Fc3zxv7r15wpno%22%2C%22text%22%3A%22Huang%20closed-door%20testimony%20included%20hundreds%20of%20%27I%20do%20not%20recall%27%20and%20%27I%20don%27t%20know%27%22%2C%22media_type%22%3A%22article%22%2C%22attribution%22%3A%22news%22%2C%22position%22%3A1%7D%7D%7D%5D",
+              "https://logx.optimizely.com/v1/events",
+              "https://a1.api.bbc.co.uk/hit.xiti?s=598285&idclient=b43e0974-e738-4087-af00-1fa5d7b24151&col=2&ts=1796438556938&vtag=5.29.4&ptag=js&r=1512x982x30x30&re=1512x949&hl=2x42x36&lng=en-GB&bag_correlation_id=24a28877-b44d-41ab-b636-7948f2ca1001&b:account_is_personalisation_enabled=false&b:visitor_is_signed_in=false&content_type=article&language=en&library_version=reverb-3.14.0&app_name=news&app_type=responsive&context=%5B%7B%22data%22%3A%7B%22page%22%3A%7B%22%24%22%3A%22news.articles.c3zxv7r15wpno.page%22%7D%2C%22site%22%3A%7B%22level2_id%22%3A64%7D%7D%7D%5D&events=%5B%7B%22name%22%3A%22viewability.view%22%2C%22data%22%3A%7B%22group%22%3A%7B%22type%22%3A%22rich%20text%22%7D%2C%22event%22%3A%7B%22category%22%3A%22viewability%22%2C%22action%22%3A%22view%22%2C%22exposure%22%3A1000%2C%22pixel_threshold%22%3A0.5%7D%2C%22experience%22%3A%7B%22global_platform%22%3A%22webcore%22%7D%2C%22user%22%3A%7B%22id%22%3Anull%7D%2C%22app%22%3A%7B%22type%22%3A%22responsive%22%2C%22name%22%3A%22news%22%7D%2C%22item%22%3A%7B%22text%22%3A%22We%20use%20cookies%22%2C%22link%22%3A%22https%3A%2F%2Fwww.bbc.co.uk%2Fusingthebbc%2Fcookies%2Fwhat-do-i-need-to-know-about-cookies%2F%22%2C%22type%22%3A%22text-link%22%7D%7D%7D%5D"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Huang closed-door testimony included hundreds of 'I do not r"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1708 of 6503"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "bbc-article",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 348,
+            "probe": {
+              "url": "https://www.bbc.co.uk/news/articles/c3zxv7r15wpno",
+              "title": "Huang closed-door testimony included hundreds of 'I do not recall' and 'I don't know' - BBC News",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 9662,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 83,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Huang closed-door testimony included hundreds of 'I do not r"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1218 of 6503"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "guardian-article",
+        "kind": "news",
+        "url": "https://www.theguardian.com/uk",
+        "expect": [
+          "h1"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "a[href*='/2026/']",
+            "navigates": true
+          },
+          {
+            "scroll": 2
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "guardian-article",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 430,
+            "probe": {
+              "url": "https://www.theguardian.com/football/2026/dec/04/manchester-united-premier-league-relegation-glazers-pochettino",
+              "title": "Manchester United should be relegated. It would be good for football and good for the world | Manchester United | The Gu",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 12064,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": true,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 1,
+              "visuals": 41,
+              "hidden": {
+                "rules": 431,
+                "elements": 5,
+                "shown_without": 1,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 134,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://assets.guim.co.uk/assets/index.client.web.c8b741fdf60e3671917e.js",
+                "text": "Uncaught (in promise) TypeError: Failed to fetch"
+              }
+            ],
+            "blocked": [
+              "https://ophan.theguardian.com/img/1?v=17&platform=next-gen&url=https%3A%2F%2Fwww.theguardian.com%2Fuk&ref=&visibilityState=visible&tz=0&navigationType=navigate&contentType=network%20front&frontsTestExposure=%7B%22variant%22%3A%22b%22%2C%22dt%22%3A1796438560025%2C%22path%22%3A%22%2Fuk%22%7D&viewId=mx9t4w56wmw0lebyzipw",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&edition=UK",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&experiences=dotcom-rendering",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&abTestRegister=%7B%22growth-auxia-banner%22%3A%7B%22variantName%22%3A%22variant%22%2C%22complete%22%3Afalse%7D%2C%22fronts-and-curation-editorial-test%22%3A%7B%22variantName%22%3A%22b%22%2C%22complete%22%3Afalse%7D%7D",
+              "https://sourcepoint.theguardian.com/wrapper/v2/pv-data?hasCsp=true&env=prod&ch=532506021532506021fda1&scriptVersion=4.42.0&scriptType=unified",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&componentEvent=%7B%22component%22%3A%7B%22componentType%22%3A%22CONSENT%22%2C%22id%22%3A%22CONSENT_OR_PAY_BANNER-1533642%22%7D%2C%22action%22%3A%22VIEW%22%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&inPrivateBrowsingMode=false",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&componentEvent=%7B%22component%22%3A%7B%22componentType%22%3A%22CUSTOM_SUBNAV%22%2C%22id%22%3A%22UK%22%7D%2C%22action%22%3A%22VIEW%22%2C%22value%22%3A%22f5ea84b2-947a-48bc-97cc-061278e9f461%22%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&attentionMs=0",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&performance=%7B%22dns%22%3A10%2C%22connection%22%3A16%2C%22firstByte%22%3A9%2C%22lastByte%22%3A13%2C%22domContentLoadedEvent%22%3A97%2C%22loadEvent%22%3A140%2C%22navType%22%3A0%2C%22redirectCount%22%3A0%7D&renderedComponents=%5B%22header%22%2C%22topbar%22%2C%22highlights%22%2C%22sub-nav%22%2C%22custom-subnav-UK%22%2C%22news%22%2C%22special-report%22%2C%22in-focus%22%2C%22naza%22%2C%22features%22%2C%22more-features%22%2C%22opinion%22%2C%22more-opinion%22%2C%22editorials%22%2C%22letters%22%2C%22cartoon%22%2C%22charity-appeal-2026%22%2C%22sport%22%2C%22more-sport%22%2C%22more-top-stories%22%2C%22climate-crisis-%26-environment%22%2C%22uk-news%22%2C%22world-news%22%2C%22business-%26-technology%22%2C%22secure-messaging%22%2C%22culture%22%2C%22gu-video-loop%22%2C%22what-to-watch%22%2C%22what-to-listen-to%22%2C%22what-to-read%22%2C%22what-to-play%22%2C%22what-to-visit%22%2C%22more-culture%22%2C%22from-puppy-to-guide-dog%22%2C%22labs-logo%20%7C%20front-container-guide-dogs%22%2C%22the-filter%22%2C%22lifestyle%22%2C%22food%22%2C%22relationships%22%2C%22money-%26-consumer%22%2C%22health-%26-fitness%22%2C%22fashion-%26-beauty%22%2C%22travel%22%2C%22more-lifestyle%22%2C%22you-may-have-missed%22%2C%22take-part%22%2C%22newsletters%22%2C%22in-pictures%22%2C%22most-popular%22%2C%22trending-topics%22%2C%22footer%22%5D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&performance=%7B%22dns%22%3A10%2C%22connection%22%3A16%2C%22firstByte%22%3A9%2C%22lastByte%22%3A13%2C%22domContentLoadedEvent%22%3A97%2C%22loadEvent%22%3A140%2C%22navType%22%3A0%2C%22redirectCount%22%3A0%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&adUnitWasHidden=false",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4w56wmw0lebyzipw&clickComponent=highlights&clickLinkNames=%5B%22comment%20%7C%20group-0%20%7C%20card-%401%22%2C%22container-0%20%7C%20highlights%22%2C%22Front%20%7C%20%2Fuk%22%5D",
+              "https://feast-events.guardianapis.com/web-vitals",
+              "https://ophan.theguardian.com/img/1?v=17&platform=next-gen&url=https%3A%2F%2Fwww.theguardian.com%2Ffootball%2F2026%2Fdec%2F04%2Fmanchester-united-premier-league-relegation-glazers-pochettino&ref=https%3A%2F%2Fwww.theguardian.com%2Fuk&visibilityState=visible&tz=0&navigationType=navigate&contentType=article&from=https%3A%2F%2Fwww.theguardian.com%2Fuk&to=https%3A%2F%2Fwww.theguardian.com%2Ffootball%2F2026%2Fdec%2F04%2Fmanchester-united-premier-league-relegation-glazers-pochettino&referringComponent=highlights&referringDataLinkNames=comment%20%7C%20group-0%20%7C%20card-%401%2Ccontainer-0%20%7C%20highlights%2CFront%20%7C%20%2Fuk&refPlatform=next-gen&refViewId=mx9t4w56wmw0lebyzipw&viewId=mx9t4yrzcfg4ne6a5hya",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&edition=UK",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&experiences=dotcom-rendering",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&inPrivateBrowsingMode=false",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&abTestRegister=%7B%22growth-auxia-banner%22%3A%7B%22variantName%22%3A%22variant%22%2C%22complete%22%3Afalse%7D%2C%22fronts-and-curation-editorial-test%22%3A%7B%22variantName%22%3A%22b%22%2C%22complete%22%3Afalse%7D%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&performance=%7B%22dns%22%3A0%2C%22connection%22%3A0%2C%22firstByte%22%3A13%2C%22lastByte%22%3A3%2C%22domContentLoadedEvent%22%3A45%2C%22loadEvent%22%3A34%2C%22navType%22%3A0%2C%22redirectCount%22%3A0%7D&renderedComponents=%5B%22header%22%2C%22topbar%22%2C%22sub-nav%22%2C%22section%22%2C%22auto-linked-tag%22%2C%22rich-link%22%2C%22footer%22%5D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&performance=%7B%22dns%22%3A0%2C%22connection%22%3A0%2C%22firstByte%22%3A13%2C%22lastByte%22%3A3%2C%22domContentLoadedEvent%22%3A45%2C%22loadEvent%22%3A34%2C%22navType%22%3A0%2C%22redirectCount%22%3A0%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&componentEvent=%7B%22component%22%3A%7B%22componentType%22%3A%22CONSENT%22%2C%22id%22%3A%22CONSENT_OR_PAY_BANNER-1533642%22%7D%2C%22action%22%3A%22VIEW%22%7D",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&attentionMs=0",
+              "https://ophan.theguardian.com/img/2?viewId=mx9t4yrzcfg4ne6a5hya&adUnitWasHidden=false"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Manchester United should be relegated. It would be good for "
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 0 of 949"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "guardian-article",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 290,
+            "probe": {
+              "url": "https://www.theguardian.com/football/2026/dec/04/manchester-united-premier-league-relegation-glazers-pochettino",
+              "title": "Manchester United should be relegated. It would be good for football and good for the world | Manchester United | The Gu",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 12064,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": true,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 1,
+              "visuals": 41,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Manchester United should be relegated. It would be good for "
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 0 of 677"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "cnn-article",
+        "kind": "news",
+        "url": "https://edition.cnn.com/",
+        "expect": [
+          "h1"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "a[href*='/2026/12/']",
+            "navigates": true
+          },
+          {
+            "scroll": 2
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "cnn-article",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 3243,
+            "probe": {
+              "url": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+              "title": "Jensen Huang transcript released: Live updates | CNN Politics",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 15586,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": true,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 42,
+              "hidden": {
+                "rules": 441,
+                "elements": 3,
+                "shown_without": 1,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 142,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/",
+                "text": "Provider's accounts list is empty."
+              },
+              {
+                "origin": "site",
+                "source": "https://registry.api.cnn.io/bundles/fave/latest-4.x/js",
+                "text": "FAVE -->> KeyValueStore: Error invoking key/value pair function. TypeError: window.turner_getGuid is not a function"
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/",
+                "text": "Uncaught (in promise) Error: 6"
+              },
+              {
+                "origin": "site",
+                "source": "https://accounts.google.com/gsi/client",
+                "text": "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token."
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/media/sites/js/bundles/cnn-edition-adfuel-body-f5f29a92b42af7c045a57b85f77667e4f871a89098f7fff2468fd5b7c9fcd250.min.js",
+                "text": "Error in loadScript. The promise timed out."
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/",
+                "text": "Uncaught TypeError: Cannot read properties of undefined (reading 'track')"
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+                "text": "[object Object] [object Object] setting log level to error on load"
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+                "text": "Not signed in with the identity provider."
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+                "text": "Uncaught TypeError: Cannot read properties of undefined (reading 'track')"
+              }
+            ],
+            "blocked": [
+              "https://lightning.cnn.com/launch/7be62238e4c3/97fa00444124/launch-2878c87af5e3.min.js",
+              "https://cdn.optimizely.com/public/125375509/s/landingprod.js",
+              "https://imasdk.googleapis.com/js/sdkloader/ima3.js",
+              "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+              "https://pagead2.googlesyndication.com/getconfig/sodar?tid=pal&tv=1.0",
+              "https://pubads.g.doubleclick.net/adsid/integrator.json?aos=",
+              "https://fly.live.cnn.eu.prd.media.max.com/live/use1/d17_CixjNDllYjI0My1lM2I2LTU3ODUtOGI0Yi0xNGQwNDE2YzgzNGEtdXMtZWFzdBINYm9sdC1nbG8tcHJvZBoTEhFwYWNrYWdlci1tcDQtY2VuYw/token=Expires=1796524969&KeyName=95d1d182-dfcc-44e8-b843-3b8354ff05cc&Info=eyJ1c2VySWQiOiIyNTJiYjkyOS04NmJiLTQ4ZjYtOWRmNy04MzAyZmJkYjdhZTIiLCJkZXZpY2UiOiIyNTJiYjkyOS04NmJiLTQ4ZjYtOWRmNy04MzAyZmJkYjdhZTIiLCJzZXNzaW9uSWQiOiIzZDIwN2VmOC01MGJjLTQzYWEtOWZhOS1kYWI1NjBjNDVhNjYiLCJlZGl0SWQiOiJjNDllYjI0My1lM2I2LTU3ODUtOGI0Yi0xNGQwNDE2YzgzNGEiLCJnZW8iOiJHQiIsInRpbWVzdGFtcCI6IjIwMjYtMTItMDVUMDI6NDI6NDlaIiwidGVuYW50IjoiY25uIn0=&Signature=fdfa274a0eca22f3970739f7e16e4d801a23e0c291ee13c724b48cc64bb2a7d4/main.mpd?ctx=KLUv_WMa3e0K5gB1BwCz0C8SSSymajXNddbysZVyaWzPrehIRnJIRD7AIBHgB4jQw1XYYMNVmBoPEqHy2ihCBcI2YjJIBFhZwhrxAx943CjCG28EISVsuJjgBHHAAyJCPk7RCWHoQaXE2D7_8Fnf3hPRP1vlz-q3D2SN3Kltfb3ZunkmXylVQzBRc4PfzuFAu_i82FsKpVQwfW7czZQ05io7lGYuNuVevlRCfp7vrc7FupC-cyYM2WqvRVbkueLrbE15Pn9rnNhBABtsuAAUIAz8mAyRxKGL_GDcFQcHJZIdE_niKtFkvU7DUIusry4pSc7RqvUJID4xHxIG&ismaster=&loid=prd-wbd-amer-live-lss&pid=3d207ef8-50bc-43aa-9fa9-dab560c45a66&ps=&reg=eu-west-1&rtype=s&CMCD=cid%3D%22c49eb243-e3b6-5785-8b4b-14d0416c834a%22%2Cot%3Dm%2Csf%3Dd%2Csid%3D%223d207ef8-50bc-43aa-9fa9-dab560c45a66%22",
+              "https://events.brightline.tv/track",
+              "https://m.stripe.com/6",
+              "https://privacyportal-eu.onetrust.com/request/v1/consentreceipts/anonymous",
+              "https://cdn.optimizely.com/public/125375509/s/dleprod.js"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Aaron Schwartz/Bloomberg/Getty Images"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 0 of 949"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "cnn-article",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 776,
+            "probe": {
+              "url": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+              "title": "Jensen Huang transcript released: Live updates | CNN Politics",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 15564,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": true,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 42,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/",
+                "text": "Not signed in with the identity provider."
+              },
+              {
+                "origin": "site",
+                "source": "https://registry.api.cnn.io/bundles/fave/latest-4.x/js",
+                "text": "FAVE -->> KeyValueStore: Error invoking key/value pair function. TypeError: window.turner_getGuid is not a function"
+              },
+              {
+                "origin": "site",
+                "source": "https://accounts.google.com/gsi/client",
+                "text": "[GSI_LOGGER]: FedCM get() rejects with AbortError: signal is aborted without reason"
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+                "text": "Object Object setting log level to error on load"
+              },
+              {
+                "origin": "site",
+                "source": "https://edition.cnn.com/2026/12/04/politics/live-news/trump-jensen-huang-testimony-fallout",
+                "text": "Not signed in with the identity provider."
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked A"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 0 of 677"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "youtube-watch",
+        "kind": "video",
+        "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+        "expect": [
+          "#movie_player",
+          "video"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "expect": [
+              "#movie_player",
+              "h1"
+            ]
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "youtube-watch",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 3047,
+            "probe": {
+              "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+              "title": "Me at the zoo - YouTube",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 3184,
+              "expect": [
+                {
+                  "selector": "#movie_player",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": "video",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 2,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 73,
+              "hidden": {
+                "rules": 15,
+                "elements": 5,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 93,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.kevlar_base.en_US.1NYyrKxGiHU.2021.O/am=AAAAAAAIAACAAEgJ/d=1/br=1/rs=AGKMywGhA8tRJ_1WKulUzxegiJrg_Oa1eQ/m=kevlar_base_module,kevlar_main_module,kevlar_base_sync_mod_chunk",
+                "text": "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+              },
+              {
+                "origin": "site",
+                "source": "about:blank",
+                "text": "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+              },
+              {
+                "origin": "site",
+                "source": "https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.kevlar_base.en_US.1NYyrKxGiHU.2021.O/am=AAAAAAAIAACIAQAJ/d=1/br=1/rs=AGKMywG84Z5OuD5-ix7GLxUJwy8Gg-zfGg/m=kevlar_base_module,kevlar_main_module,kevlar_base_sync_mod_chunk",
+                "text": "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+              }
+            ],
+            "blocked": [
+              "https://www.youtube.com/api/stats/qoe?fmt=395&cpn=t9FZ1kzM-z4C5pt9&el=detailpage&ns=yt&fexp=v1%2C100673025%2C2248%2C-76670629%2C49741%2C15271469%2C11737789%2C31835%2C2821%2C124674%2C77203%2C65%2C13917%2C35756%2C16509%2C23206%2C69841%2C8206%2C2625%2C1904%2C18126%2C15105%2C25059%2C4174%2C12720%2C17727%2C18705%2C26008%2C28442%2C661%2C42730%2C26399%2C29073%2C61794%2C2364%2C38440%2C2690%2C7242%2C52941%2C8131%2C1538%2C28666%2C4116%2C50023%2C7371%2C356%2C13330%2C24246%2C2293%2C3844%2C17890%2C608%2C28976%2C2402%2C111%2C9543%2C43064%2C3%2C14786%2C14810%2C18971%2C1804%2C760%2C455%2C7749%2C2266%2C4783%2C14413%2C9099%2C28189%2C4261%2C751%2C1627%2C6237%2C1311%2C4341%2C7247%2C5225%2C1925%2C4612%2C773%2C94%2C201%2C4364%2C11309%2C4158%2C719%2C968%2C269%2C221%2C2446%2C11204%2C2258%2C120%2C499%2C1863%2C3778%2C13%2C42%2C25%2C2%2C3752%2C9034%2C412%2C4551%2C215%2C207%2C1804%2C302%2C381%2C8747%2C1571%2C1222%2C3637%2C1056%2C860%2C2682%2C523%2C1799%2C1769%2C2437%2C9250%2C364%2C5937%2C2133%2C1924%2C2089%2C6226%2C2162%2C1459%2C17662&cl=1034017547&dai=unspecified&seq=1&docid=jNQXAC9IVRw&ei=MXoTa7aEN7bG8uMPgfyUgQ0&event=streamingstats&plid=AAZh2fNMEL5Cu0GR&cbrand=apple&cbr=Chrome&cbrver=156.0.0.0&c=WEB&cver=2.20261203.03.00&cplayer=UNIPLAYER&cos=Macintosh&cosver=10_15_7&cplatform=DESKTOP&vps=0.000:N,0.021:B,0.037:N,0.287:N&cat=streaming,sabr&cmt=0.021:0.000,0.037:0.000,0.287:0.000&vfs=0.287:395:395::a:sms.2:CAEoAQ&view=0.287:1062:797:2&bwm=0.287:480247:0.267&bwe=0.287:246945&bat=0.287:0.8:1&vis=0.287:0&bh=0.287:0.000&qclc=ChB0OUZaMWt6TS16NEM1cHQ5EAE",
+              "https://www.youtube.com/generate_204?rAYkDQ",
+              "https://www.youtube.com/api/stats/qoe?fmt=395&afmt=251&cpn=Tn0rNisFoJfe2gUu&el=detailpage&ns=yt&fexp=v1%2C100673025%2C2248%2C-76670629%2C49741%2C15271469%2C11737789%2C31835%2C2821%2C124674%2C77203%2C65%2C13917%2C35756%2C16509%2C23206%2C69841%2C8206%2C2625%2C1904%2C18126%2C15105%2C25059%2C4174%2C12720%2C17727%2C18705%2C26008%2C28442%2C661%2C42730%2C26399%2C29073%2C61794%2C2364%2C38440%2C2690%2C7242%2C52941%2C8131%2C1538%2C28666%2C4116%2C50023%2C7371%2C356%2C13330%2C24246%2C2293%2C3844%2C18498%2C28976%2C2402%2C111%2C9543%2C43064%2C3%2C14786%2C14810%2C18971%2C1804%2C760%2C455%2C7749%2C2266%2C4783%2C14413%2C9099%2C28189%2C4261%2C751%2C1627%2C6237%2C1311%2C4341%2C7247%2C5225%2C1925%2C4612%2C773%2C94%2C201%2C4364%2C11309%2C4158%2C1687%2C269%2C221%2C2446%2C11204%2C2258%2C120%2C499%2C1863%2C3778%2C13%2C42%2C25%2C2%2C12786%2C412%2C4551%2C215%2C207%2C1804%2C302%2C381%2C8747%2C1571%2C1222%2C3637%2C1056%2C860%2C2682%2C523%2C1799%2C1769%2C2437%2C9250%2C364%2C5937%2C4057%2C2089%2C6226%2C2162%2C1459%2C17662&cl=1034017547&dai=unspecified&seq=1&docid=jNQXAC9IVRw&ei=MnoTa5r7OsnN8uMP3rvU0Qk&event=streamingstats&plid=AAZh2fNcWOQw39bA&sdetail=rv%3AjNQXAC9IVRw&sourceid=yw&cbrand=apple&cbr=Chrome&cbrver=156.0.0.0&c=WEB&cver=2.20261203.03.00&cplayer=UNIPLAYER&cos=Macintosh&cosver=10_15_7&cplatform=DESKTOP&vps=0.000:N,0.005:B,0.015:N,0.168:N&cat=streaming,sabr&cmt=0.005:0.000,0.015:0.000,0.168:0.000&afs=0.167:251;CggKA2RyYxIBMQ::i:fl.-16.92;tl.-14;vg.0;nm.1;sms.2:CAEoAQ&vfs=0.168:395:395::a:sms.2:CAEoAQ&view=0.168:1062:797:2&bwm=0.168:480247:0.162&bwe=0.168:201888&bat=0.168:0.8:1&vis=0.168:0&bh=0.168:0.000&qclc=ChBUbjByTmlzRm9KZmUyZ1V1EAE",
+              "https://www.youtube.com/generate_204?kQ375g",
+              "https://www.youtube.com/api/stats/qoe?fmt=395&afmt=251&cpn=Tn0rNisFoJfe2gUu&el=detailpage&ns=yt&fexp=v1%2C100673025%2C2248%2C-76670629%2C49741%2C15271469%2C11737789%2C31835%2C2821%2C124674%2C77203%2C65%2C13917%2C35756%2C16509%2C23206%2C69841%2C8206%2C2625%2C1904%2C18126%2C15105%2C25059%2C4174%2C12720%2C17727%2C18705%2C26008%2C28442%2C661%2C42730%2C26399%2C29073%2C61794%2C2364%2C38440%2C2690%2C7242%2C52941%2C8131%2C1538%2C28666%2C4116%2C50023%2C7371%2C356%2C13330%2C24246%2C2293%2C3844%2C18498%2C28976%2C2402%2C111%2C9543%2C43064%2C3%2C14786%2C14810%2C18971%2C1804%2C760%2C455%2C7749%2C2266%2C4783%2C14413%2C9099%2C28189%2C4261%2C751%2C1627%2C6237%2C1311%2C4341%2C7247%2C5225%2C1925%2C4612%2C773%2C94%2C201%2C4364%2C11309%2C4158%2C1687%2C269%2C221%2C2446%2C11204%2C2258%2C120%2C499%2C1863%2C3778%2C13%2C42%2C25%2C2%2C12786%2C412%2C4551%2C215%2C207%2C1804%2C302%2C381%2C8747%2C1571%2C1222%2C3637%2C1056%2C860%2C2682%2C523%2C1799%2C1769%2C2437%2C9250%2C364%2C5937%2C4057%2C2089%2C6226%2C2162%2C1459%2C17662&cl=1034017547&dai=unspecified&seq=2&docid=jNQXAC9IVRw&ei=MnoTa5r7OsnN8uMP3rvU0Qk&event=streamingstats&plid=AAZh2fNcWOQw39bA&sdetail=rv%3AjNQXAC9IVRw&sourceid=yw&cbrand=apple&cbr=Chrome&cbrver=156.0.0.0&c=WEB&cver=2.20261203.03.00&cplayer=UNIPLAYER&cos=Macintosh&cosver=10_15_7&cplatform=DESKTOP&cfs=0.376:.en:::s&vps=4.387:N&user_intent=0.377&bwe=4.387:201888&bat=4.387:0.8:1&cmt=4.387:0.000&bh=4.387:18.933&df=4.387:0&qclc=ChBUbjByTmlzRm9KZmUyZ1V1EAI"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed #movie_player, h1"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "youtube-watch",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 3204,
+            "probe": {
+              "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+              "title": "Me at the zoo - YouTube",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 3197,
+              "expect": [
+                {
+                  "selector": "#movie_player",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": "video",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 2,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 68,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://rr2---sn-hgn7ynek.googlevideo.com/videoplayback?expire=1723467291&ei=Iet6MaPynYAAr5QEiszejXz&ip=84.67.84.60&id=o-AF32S71iqUT6q1VI97pf50ZWXRmsdP119NSD8R0ks55MW&itag=18&source=youtube&requiressl=yes&mh=X6&mm=748%2C85945%2C13136&mn=oYvL0%2CRmAQl%2C7Ye3y&ms=oYvL0%2CRmAQl%2C7Ye3y&mv=5&mvi=2&pl=74&initcwndbps=0227475&siu=2&spc=MxRmG5qRjwY-WKtVg287JDZTo1b26ZtMohTVlkG-0-S7&vprv=2&svpuc=2&mime=video%2Fmp4&ns=X8B0MV1wC0cu16dNBmJNs4C1&cnr=74&ratebypass=yes&dur=60737607&lmt=5826506328289245&mt=1723467291&fvip=3&c=WEB&txp=0227475&n=ulipVLDlkIr-AhWN&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=uNxTgFaK56X5DeaZpTHsI6-AU9JzgR76Kp8KfLVH5Lihd2bypFCkNObgPu9EnB7XR8kVwLi3uMdNcMxPUChzTSOREU1qEK4i1TH1jXU-FcMz&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=uNxTgFaK56X5DeaZpTHsI6-AU9JzgR76Kp8KfLVH5Lihd2bypFCkNObgPu9EnB7XR8kVwLi3uMdNcMxPUChzTSOREU1qEK4i1TH1jXU-FcMz",
+                "text": "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+              },
+              {
+                "origin": "site",
+                "source": "https://rr2---sn-hgn7ynek.googlevideo.com/videoplayback?expire=1723467291&ei=Iet6MaPynYAAr5QEiszejXz&ip=84.67.84.60&id=o-AF32S71iqUT6q1VI97pf50ZWXRmsdP119NSD8R0ks55MW&itag=18&source=youtube&requiressl=yes&mh=X6&mm=748%2C85945%2C13136&mn=oYvL0%2CRmAQl%2C7Ye3y&ms=oYvL0%2CRmAQl%2C7Ye3y&mv=5&mvi=2&pl=74&ctier=L&initcwndbps=0227475&siu=2&spc=MxRmG5qRjwY-WKtVg287JDZTo1b26ZtMohTVlkG-0-S7&vprv=2&svpuc=2&mime=video%2Fmp4&ns=X8B0MV1wC0cu16dNBmJNs4C1&cnr=74&ratebypass=yes&dur=60737607&lmt=5826506328289245&mt=1723467291&fvip=3&c=WEB&txp=0227475&n=ulipVLDlkIr-AhWN&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cctier%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=uNxTgFaK56X5DeaZpTHsI6-AU9JzgR76Kp8KfLVH5Lihd2bypFCkNObgPu9EnB7XR8kVwLi3uMdNcMxPUChzTSOREU1qEK4i1TH1jXU-FcMz&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=uNxTgFaK56X5DeaZpTHsI6-AU9JzgR76Kp8KfLVH5Lihd2bypFCkNObgPu9EnB7XR8kVwLi3uMdNcMxPUChzTSOREU1qEK4i1TH1jXU-FcMz",
+                "text": "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+              },
+              {
+                "origin": "site",
+                "source": "https://rr4---sn-4g5ednsr.googlevideo.com/videoplayback?expire=6490276860&ei=TLLfdH1EkY9NrVRpptdOP3Q&ip=70.64.97.96&id=o-AF58QzBljgiciBzjfgqwZwpoQNId6PNMUcfBKCxJ6J14C&itag=18&source=youtube&requiressl=yes&mh=X6&mm=998%2C56775%2C74018&mn=VVrjT%2CT4wgH%2CEfIO6&ms=VVrjT%2CT4wgH%2CEfIO6&mv=m&mvi=6&pl=58&ctier=L&initcwndbps=4073325&siu=6&spc=8hoho6C41y6tu2EQ3Pxke7tW69g7darYmChd6dEmLUTC&vprv=6&svpuc=6&mime=video%2Fmp4&ns=gZyfqtuMSC0I7zJoGc2F5svG&cnr=58&ratebypass=yes&dur=96764738&lmt=8147924891756167&mt=6490276860&fvip=3&c=WEB&txp=4073325&n=Iuq8EEeHw18mFzWz&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cctier%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=_UOcxfdnNT9tdz-XE5Or3dLYoNMIdz469NF-zDOc8jXuV5Ujq_YweFzzYAbGbFdgFuxsLn49tyfOL7SpQAPrJ1fSmnfexM68ZANs_kJsQHsH&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=_UOcxfdnNT9tdz-XE5Or3dLYoNMIdz469NF-zDOc8jXuV5Ujq_YweFzzYAbGbFdgFuxsLn49tyfOL7SpQAPrJ1fSmnfexM68ZANs_kJsQHsH",
+                "text": "Failed to load resource: the server responded with a status of 403 ()"
+              },
+              {
+                "origin": "site",
+                "source": "https://rr4---sn-4g5ednsr.googlevideo.com/videoplayback?expire=6490276860&ei=TLLfdH1EkY9NrVRpptdOP3Q&ip=70.64.97.96&id=o-AF58QzBljgiciBzjfgqwZwpoQNId6PNMUcfBKCxJ6J14C&itag=18&source=youtube&requiressl=yes&mh=X6&mm=998%2C56775%2C74018&mn=VVrjT%2CT4wgH%2CEfIO6&ms=VVrjT%2CT4wgH%2CEfIO6&mv=m&mvi=6&pl=58&initcwndbps=4073325&siu=6&spc=8hoho6C41y6tu2EQ3Pxke7tW69g7darYmChd6dEmLUTC&vprv=6&svpuc=6&mime=video%2Fmp4&ns=gZyfqtuMSC0I7zJoGc2F5svG&cnr=58&ratebypass=yes&dur=96764738&lmt=8147924891756167&mt=6490276860&fvip=3&c=WEB&txp=4073325&n=Iuq8EEeHw18mFzWz&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=_UOcxfdnNT9tdz-XE5Or3dLYoNMIdz469NF-zDOc8jXuV5Ujq_YweFzzYAbGbFdgFuxsLn49tyfOL7SpQAPrJ1fSmnfexM68ZANs_kJsQHsH&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=_UOcxfdnNT9tdz-XE5Or3dLYoNMIdz469NF-zDOc8jXuV5Ujq_YweFzzYAbGbFdgFuxsLn49tyfOL7SpQAPrJ1fSmnfexM68ZANs_kJsQHsH",
+                "text": "Failed to load resource: the server responded with a status of 403 ()"
+              },
+              {
+                "origin": "site",
+                "source": "https://rr1---sn-q4flrne6.googlevideo.com/videoplayback?expire=3296412612&ei=45V5VElZfNM9HLn2tmwQxAg&ip=74.49.2.88&id=o-AFbqwIH9MqkIprmADtR7CoaOJFyrAzNvuQgZAFomMuvbk&itag=18&source=youtube&requiressl=yes&mh=X6&mm=575%2C14275%2C45397&mn=Eflsi%2CK20kL%2CqVWWY&ms=Eflsi%2CK20kL%2CqVWWY&mv=R&mvi=7&pl=70&ctier=L&initcwndbps=2779410&siu=7&spc=yOQGpfp7AbrjatB2F01MDBPowZs5jr-Ht3s8Ys4Rv4Tc&vprv=7&svpuc=7&mime=video%2Fmp4&ns=wNcrILwoxneVCX6BFrN4BO2w&cnr=70&ratebypass=yes&dur=98004823&lmt=2573685752732413&mt=3296412612&fvip=3&c=WEB&txp=2779410&n=3532R_THWG7AzFvV&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cctier%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=N3dRKYM29lYXzf-zJ18z001lr8SkS_YjbcpE7n1FakQ9fU5-BK6RVJmbUFAjxd3CLKiUakrCZeE7b9k1JTv4SdeuZNVYrty5zWTsKlRYZF9w&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=N3dRKYM29lYXzf-zJ18z001lr8SkS_YjbcpE7n1FakQ9fU5-BK6RVJmbUFAjxd3CLKiUakrCZeE7b9k1JTv4SdeuZNVYrty5zWTsKlRYZF9w",
+                "text": "Failed to load resource: the server responded with a status of 403 ()"
+              },
+              {
+                "origin": "site",
+                "source": "https://rr1---sn-q4flrne6.googlevideo.com/videoplayback?expire=3296412612&ei=45V5VElZfNM9HLn2tmwQxAg&ip=74.49.2.88&id=o-AFbqwIH9MqkIprmADtR7CoaOJFyrAzNvuQgZAFomMuvbk&itag=18&source=youtube&requiressl=yes&mh=X6&mm=575%2C14275%2C45397&mn=Eflsi%2CK20kL%2CqVWWY&ms=Eflsi%2CK20kL%2CqVWWY&mv=R&mvi=7&pl=70&initcwndbps=2779410&siu=7&spc=yOQGpfp7AbrjatB2F01MDBPowZs5jr-Ht3s8Ys4Rv4Tc&vprv=7&svpuc=7&mime=video%2Fmp4&ns=wNcrILwoxneVCX6BFrN4BO2w&cnr=70&ratebypass=yes&dur=98004823&lmt=2573685752732413&mt=3296412612&fvip=3&c=WEB&txp=2779410&n=3532R_THWG7AzFvV&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Csiu%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Cns%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=N3dRKYM29lYXzf-zJ18z001lr8SkS_YjbcpE7n1FakQ9fU5-BK6RVJmbUFAjxd3CLKiUakrCZeE7b9k1JTv4SdeuZNVYrty5zWTsKlRYZF9w&lsparams=mh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Cinitcwndbps&lsig=N3dRKYM29lYXzf-zJ18z001lr8SkS_YjbcpE7n1FakQ9fU5-BK6RVJmbUFAjxd3CLKiUakrCZeE7b9k1JTv4SdeuZNVYrty5zWTsKlRYZF9w",
+                "text": "Failed to load resource: the server responded with a status of 403 ()"
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed #movie_player, h1"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "vimeo-watch",
+        "kind": "video",
+        "url": "https://vimeo.com/76979871",
+        "expect": [
+          "video"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "play": "video"
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "vimeo-watch",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 2671,
+            "probe": {
+              "url": "https://vimeo.com/76979871",
+              "title": "The New Vimeo Player (You Know, For Videos) | Videos & Movies on Vimeo",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 8018,
+              "expect": [
+                {
+                  "selector": "video",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 55,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 72,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://f.vimeocdn.com/next-server/vimeo-next/_next/static/chunks/2x25z64srxtke.js",
+                "text": "Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+              }
+            ],
+            "blocked": [
+              "https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js",
+              "https://o6787.ingest.us.sentry.io/api/4511274141876224/envelope/?sentry_version=7&sentry_key=0a37e74b815884a9b93905d42fd36619&sentry_client=sentry.javascript.nextjs%2F10.50.0",
+              "https://arclight.vimeo.com/add/player-stats?beacon=1&session-id=6fd4e33ae56873696f80910944e6581070828ab31796438585"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "played to 2.5 s"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "vimeo-watch",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 841,
+            "probe": {
+              "url": "https://vimeo.com/76979871",
+              "title": "The New Vimeo Player (You Know, For Videos) | Videos & Movies on Vimeo",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 8018,
+              "expect": [
+                {
+                  "selector": "video",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 55,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "played to 2.5 s"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "openstreetmap-pan",
+        "kind": "maps",
+        "url": "https://www.openstreetmap.org/#map=12/51.5074/-0.1278",
+        "expect": [
+          "#map"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "press": "ArrowRight",
+            "on": ".leaflet-container",
+            "times": 6,
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "openstreetmap-pan",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1125,
+            "probe": {
+              "url": "https://www.openstreetmap.org/#map=12/51.5075/-0.0453",
+              "title": "OpenStreetMap",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 561,
+              "expect": [
+                {
+                  "selector": "#map",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 35,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 54,
+            "console": [],
+            "blocked": [
+              "https://o6787.ingest.us.sentry.io/api/4511274141876224/envelope/?sentry_version=7&sentry_key=0a37e74b815884a9b93905d42fd36619&sentry_client=sentry.javascript.nextjs%2F10.50.0",
+              "https://matomo.openstreetmap.org/matomo.js"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "pressed ArrowRight on div"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "openstreetmap-pan",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 298,
+            "probe": {
+              "url": "https://www.openstreetmap.org/#map=12/51.5075/-0.0453",
+              "title": "OpenStreetMap",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 561,
+              "expect": [
+                {
+                  "selector": "#map",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 27,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "pressed ArrowRight on div"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "amazon-product",
+        "kind": "shopping",
+        "url": "https://www.amazon.co.uk/s?k=tandem+bicycle",
+        "expect": [
+          "#productTitle"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "expect": [
+              "[data-component-type='s-search-result']"
+            ]
+          },
+          {
+            "click": "[data-component-type='s-search-result'] h2 a, [data-component-type='s-search-result'] a.s-no-outline",
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "amazon-product",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1960,
+            "probe": {
+              "url": "https://www.amazon.co.uk/Ecosmo-Lightweight-Folding-Bicycle-16AF03W/dp/B09FVJ89FL/ref=sr_1_2?dib=eyJ2IjoiMSJ9.60lATp2-GCRbUfSu6tQZ9nml377OgjSWB6bVm2abjW-p848C8lxBTMOpUXrkQ5DQ3jXZXio92LvkIeUZq25lGOPjuNXDz014TKweZzuNn41BPyicQEz4kAnZsEWi-laWISvcIqcYKryDEeXK6p4oEXhQWkuBYK7XE8-_VXQfPKhfQu77SCNTefuGBX9xKCw-dpCpdFvJnfKzSIO6quQyEckj_DJ5rpUm3Gok3s8P_ME.elNfURLq8W5NJBcsmgT3DIJGdCd8bCEvcPLB0J7V7Jc&dib_tag=se&keywords=tandem+bicycle&qid=1796438601&sr=8-2",
+              "title": "ECOSMO 20\" Wheel Folding Tandem City Bicycle Bike 7 Speeds, Dual Disc brakes, Independantly riding - 20TF01W5 : Amazon.c",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 8380,
+              "expect": [
+                {
+                  "selector": "#productTitle",
+                  "found": 2,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 6,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 19,
+              "hidden": {
+                "rules": 65,
+                "elements": 11,
+                "shown_without": 10,
+                "text_chars": 3862,
+                "flagged": [
+                  {
+                    "selector": "div[cel_widget_id*=\"desktop-dp-\"]",
+                    "tag": "div",
+                    "area_pct": 45,
+                    "text_chars": 1259,
+                    "landmark": false,
+                    "expected": false
+                  },
+                  {
+                    "selector": "div[cel_widget_id*=\"desktop-dp-\"]",
+                    "tag": "div",
+                    "area_pct": 45,
+                    "text_chars": 1286,
+                    "landmark": false,
+                    "expected": false
+                  },
+                  {
+                    "selector": "div[cel_widget_id^=\"multi-brand-\"]",
+                    "tag": "div",
+                    "area_pct": 39,
+                    "text_chars": 1244,
+                    "landmark": false,
+                    "expected": false
+                  }
+                ],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 138,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://m.media-amazon.com/images/S/sash/kWoizz1prVpsuRI.js?sf-1.50.cd36lz87",
+                "text": "Uncaught (in promise) TypeError: Failed to fetch"
+              },
+              {
+                "origin": "site",
+                "source": "https://images-na.ssl-images-amazon.com/images/I/215h87l68bL.js",
+                "text": "Error logged with the Track&Report JS errors API(http://tiny/1covqr6l8/wamazindeClieUserJava): {\"m\":\"MIX C004 \",\"name\":\"Error\",\"csm\":\"v5 ueLogError stack\",\"logLevel\":\"WARN\",\"attribution\":\"[cel_widget_id=\\\"sb-themed-collection-v2-desktop_loo"
+              },
+              {
+                "origin": "site",
+                "source": "https://m.media-amazon.com/images/I/B1-J4coqquL.js",
+                "text": "[WARN] undefined No events to send to endpoint"
+              },
+              {
+                "origin": "site",
+                "source": "https://m.media-amazon.com/images/S/sash/pf-Wh0JFUD9whdD.js?csm_attribution=APE-SafeFrame",
+                "text": "Uncaught (in promise) TypeError: Failed to fetch"
+              },
+              {
+                "origin": "site",
+                "source": "https://images-na.ssl-images-amazon.com/images/I/215h87l68bL.js",
+                "text": "Error logged with the Track&Report JS errors API(http://tiny/1covqr6l8/wamazindeClieUserJava): {\"m\":\"Warning -- sushi response:  | StatusText:  | xhrStatusCode: 0 | url: https://unagi-eu.amazon.com/1/events/com.amazon.eel.SponsoredProductsE"
+              }
+            ],
+            "blocked": [
+              "https://aax-eu-zaz.amazon.co.uk/e/is/D8A8F2B64B75DAA625F6833085AA5FF3/impb?b=JLWCzcxxsLL4x77My0NDLjkAAAGiRBWxMwoAAAH2AQBvbm9fdHhuX2JpZDEgICBvbm9fdHhuX2ltcDEgICCrlxQh&w=0&bi=imv1c_ek8OQzHwOnfpImgIB3jyo4QThGjhN-Vp9fJ7ZZLO7hRUQaYFF5SmDabs168Korw7BuW0X2lTyMvAho_fzkhAfcnoCKwYIPzH7cw0WHX8MFspLwQL_SeBuxnWTE1YiU0OcCg2hK-0GGS9Of1vyuzF0-sEinC0u3jdMQzKEuVwCqAwllkmKZ8YqdaQiiVWUov7Y--4JQ5EPwfI1eQx5tXUaHG2LIwQzoWZXkNuYvWQiVNDDKYtIPUFAQ-JPx4C5_7jQD2oFEFtGFpPke45m71NTjBwPl_30S6JgkQcVArKayyIZhgej-Mm3q--evP7A5ZHp53bRn5zKbZmiP68YIh0fjlFLxGHJU5OJWJu4iie2takGF-x_bVVJPdLCqXATryMkvyJnTvw9ghM0zraknTRKc_Zmkb6pbCeOip5Uw",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BC56X81B64NDTG6VMHTF?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BC5GHQCF61HP71PCN5PW?publisherId=stores",
+              "https://unagi.amazon.co.uk/1/events/com.amazon.csm.csa.prod",
+              "https://unagi.amazon.co.uk/1/events/com.amazon.apm.stores.csa.metrics.prod",
+              "https://unagi.amazon.co.uk/1/events/com.amazon.csm.customsg.prod",
+              "https://aax-eu.amazon-adsystem.com/s/iu3?d=amazon.co.uk&slot=navFooter&old_oo=0&ts=1796438602542&s=AQOa_iC9et-g19HerxwluI6Sc3DBfIOSqpgH_Zc2aJBm&gdpr_consent=&gdpr_consent_avl=&cb=1796438602542",
+              "https://unagi.amazon.co.uk/1/events/com.amazon.csm.nexusclient.prod",
+              "https://unagi-eu.amazon.com/1/events/com.amazon.eel.sbv.client.prod.eu.zaz",
+              "https://www.amazon.co.uk/rd/uedata?rid=0CKTVW6P2J3H1T2Q7WXF&sid=524-6862562-5921808&rx=iorgKIfYZoYUkkdXhRyLkvzES6CX5fi3YFGMl/+yPd0",
+              "https://www.amazon.co.uk/rd/uedata?rid=0CKTVW6P2J3H1T2Q7WXF&sid=524-6862562-5921808&rx=9g5YFzUNzj2BcRvtTSZAXg",
+              "https://www.amazon.co.uk/rd/uedata?rid=0CKTVW6P2J3H1T2Q7WXF&sid=524-6862562-5921808&rx=+ai5Ck1MmMV1c+hP2pYuNfVJcB3rCBh7JReMXnKPG7w",
+              "https://unagi-eu.amazon.com/1/events/com.amazon.eel.p.D16GClientSideMetrics.nexus",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BGZZNEXJY7RDNPEEHNSB?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BGZZNEXJY7RDNPEEHNSC?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BGZZNEXJY7RDNPEEHNSA?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BH03ZCVPFY35X49E8YN7?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BGZZNEXJY7RDNPEEHNS9?publisherId=stores",
+              "https://api.stores.eu-south-2.prod.mt.paets.advertising.amazon.dev/v1/ad-events/loaded/01M921BH00XJRZV0AGJ6RPMRA7?publisherId=stores",
+              "https://aes.eu-south.ono.axp.amazon-adsystem.com/x/px?t=btr&bi=v1_CGrnR1Y1ovHsvCvtXtws2SHVXU9VeYYq6Yh9nmHSqpOEJ4hm2KsiG80X5T9LsiC1naRi8819llbYpwz6UB4nBFcb_0_jLqiJTh5dOx8qFwT8Td0s5GUryqU1DxS-YbX9H9fVZkqj6ZFGTRl6yguDFhocZxRSWpojWgg8AftiBEHVk7bw1AZiBwPias63a_R5Xy9DLIeMwiU2Qm92OI0QIvMIi8601scgBRbQO6k0kQIC8Jdhj_aqQ0M6gEX-z19BQmbxPODDuBR1z1QbL8lzOA_hQCCKhSDDFbiU1PDgVMwNFBit6YOv0j2WIizbRpL_nP4X4-5vY_30i4fAOf6xV_pt1e52ZRQbqIkl5_pELcMNwlN7X26b012Iw60iRm-jSCFSoWi4pzgymQ7JVZO6AllqZ7vWseg-YNUkOWZFji9QM_pOpQNYEj9GyLh_e043HaKFf_jdvdC9XzFJYxuUrKMwSRa0oEmXRyYsZaNQ_-7yIV52msbFgGeuMhIHS9TsyqsGrFgaQulQxEHZ1w7BnGGFG3hPfwkOdT_XHWL-Z7uxKXP5ZWp2n3dHTA6oJDu0Rqcw744qeUXr78cPoZsKVVDMbE4xx3Mn2q1G4d_6xRNS7tbqhmB8KC2ExQi6ToeAIEsQaYIPCzMbppo9H59mqxox26rrJhJybXUo7akVkPFMSGIvcCuikT-5yUR9cy3h9xjn450gWkb5QOU&c=%7B%22measurementMethod%22%3A%22btr_client%22%7D",
+              "https://aes.eu-south.ono.axp.amazon-adsystem.com/x/px?t=atf&bi=v1_CGrnR1Y1ovHsvCvtXtws2SHVXU9VeYYq6Yh9nmHSqpOEJ4hm2KsiG80X5T9LsiC1naRi8819llbYpwz6UB4nBFcb_0_jLqiJTh5dOx8qFwT8Td0s5GUryqU1DxS-YbX9H9fVZkqj6ZFGTRl6yguDFhocZxRSWpojWgg8AftiBEHVk7bw1AZiBwPias63a_R5Xy9DLIeMwiU2Qm92OI0QIvMIi8601scgBRbQO6k0kQIC8Jdhj_aqQ0M6gEX-z19BQmbxPODDuBR1z1QbL8lzOA_hQCCKhSDDFbiU1PDgVMwNFBit6YOv0j2WIizbRpL_nP4X4-5vY_30i4fAOf6xV_pt1e52ZRQbqIkl5_pELcMNwlN7X26b012Iw60iRm-jSCFSoWi4pzgymQ7JVZO6AllqZ7vWseg-YNUkOWZFji9QM_pOpQNYEj9GyLh_e043HaKFf_jdvdC9XzFJYxuUrKMwSRa0oEmXRyYsZaNQ_-7yIV52msbFgGeuMhIHS9TsyqsGrFgaQulQxEHZ1w7BnGGFG3hPfwkOdT_XHWL-Z7uxKXP5ZWp2n3dHTA6oJDu0Rqcw744qeUXr78cPoZsKVVDMbE4xx3Mn2q1G4d_6xRNS7tbqhmB8KC2ExQi6ToeAIEsQaYIPCzMbppo9H59mqxox26rrJhJybXUo7akVkPFMSGIvcCuikT-5yUR9cy3h9xjn450gWkb5QOU&c=%7B%22atf%22%3Afalse%7D",
+              "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?_=1607460946161",
+              "https://unagi-eu.amazon.com/1/events/com.amazon.eel.SponsoredProductsEventTracking.prod.ZAZ",
+              "https://www.amazon.co.uk/rd/uedata?rid=GTSJXACDQQJ558X3M6XB&sid=524-6862562-5921808&rx=ixdYamSZ1uFLtB1EQFfDu1xmTT3WhW7PTDMkWCdn1g9DwoSeEW3PmkmGhsQ2T4h4"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed [data-component-type='s-search-result']"
+              },
+              {
+                "ok": true,
+                "detail": "clicked A"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "amazon-product",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1166,
+            "probe": {
+              "url": "https://www.amazon.co.uk/ECOSMO-Fixed-Bicycle-Bike-700R03WR/dp/B00ENGZY5S/ref=sr_1_1_sspa?dib=eyJ2IjoiMSJ9.60lATp2-GCRbUfSu6tQZ9nml377OgjSWB6bVm2abjW-p848C8lxBTMOpUXrkQ5DQ3jXZXio92LvkIeUZq25lGOPjuNXDz014TKweZzuNn41BPyicQEz4kAnZsEWi-laWISvcIqcYKryDEeXK6p4oEXhQWkuBYK7XE8-_VXQfPKhfQu77SCNTefuGBX9xKCw-dpCpdFvJnfKzSIO6quQyEckj_DJ5rpUm3Gok3s8P_ME.brHtwJ6yyg9AvuSZUDF7C0X5gTcpn_gzSNsulznjlkw&dib_tag=se&keywords=tandem%2Bbicycle&qid=1796438724&sr=8-1-spons&aref=GMqgVBOjcb&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGY&th=1",
+              "title": "ECOSMO Tandem Bike - Folding Bike - Adult 20 Inch Bicycle - City Bike 7 Speed - Dual Disc Brakes - 4-Way Folding - Hi-Te",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 19530,
+              "expect": [
+                {
+                  "selector": "#productTitle",
+                  "found": 2,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 5,
+              "inputs": 1,
+              "frames": 5,
+              "visuals": 63,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://images-na.ssl-images-amazon.com/images/I/215h87l68bL.js",
+                "text": "Error logged with the Track&Report JS errors API(http://tiny/1covqr6l8/wamazindeClieUserJava): {\"m\":\"MIX C004 \",\"name\":\"Error\",\"csm\":\"v5 ueLogError stack\",\"logLevel\":\"WARN\",\"attribution\":\"[cel_widget_id=\\\"sb-themed-collection-v2-desktop_loo"
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed [data-component-type='s-search-result']"
+              },
+              {
+                "ok": true,
+                "detail": "clicked A"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "ebay-item",
+        "kind": "shopping",
+        "url": "https://www.ebay.co.uk/sch/i.html?_nkw=tandem+bicycle",
+        "expect": [
+          "h1"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": ".srp-results a[href*='/itm/']:not([href*='/itm/123456'])",
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "ebay-item",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 4251,
+            "probe": {
+              "url": "https://www.ebay.co.uk/itm/840184975913?_skw=tandem+bicycle&itmmeta=01M921BP64CPYDR172QB2S5PDZ&hash=itemc39eed5229:g:oesAAeSwyhhrBrzr&itmprp=enc%3AAQALAAAA8CHNgUiiE%2FjQhlDTaMiAde8Czla8xqUuUYxHGO3Dc2Wv9P%2BfhsdSJnrjQu%2BT8TnnntOAFT2PezILY89KIOEI5DH3QmerQ1DKZYpfNUvsfES4Nm3B%2B2Tj1N6TkE%2FWyPsZ3MwHI7dmgFNu29obgZShN27n2ZXPYNs5tQLeC9NP2EFa777Dh1eRotWHO%2FhK0UtUx3cuGX4gJkyEZNCLceIJQNzOcly07ECeco%2FjnAvkuHdhXjoxQI0a86iIBFHCsNPFGqAXGozZ3GEzgDS2pwILG%2BfVX%2BsIRWHmKe9HLMWlv3f1rVux%2FQ6asvVfv20vIn858A%3D%3D%7Ctkp%3ABk9SR8jjrsHIaA",
+              "title": "Vintage Tandem bicycle | eBay UK",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 8012,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 1,
+              "visuals": 102,
+              "hidden": {
+                "rules": 429,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 121,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://ir.ebaystatic.com/cr/ebay-rum/cdn-assets/logs.3429738d66c5ab94b10c.bundle.js",
+                "text": "Fetch error: TypeError: Failed to fetch"
+              },
+              {
+                "origin": "site",
+                "source": "https://www.ebay.co.uk/AcjlVO7Kltxz/6ey8CD/uw5Im9/QVmEXS5urEih/ZQgCBX07Kg/XGtsFTF5/Ozl4AQ?v=029e5496-b2fa-3009-ccf6-74dff11e5c7b",
+                "text": "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+              },
+              {
+                "origin": "site",
+                "source": "https://ir.ebaystatic.com/cr/v/c01/335bd7b0a55a61da276ca604c30de41f.js",
+                "text": "Uncaught SyntaxError: Identifier 'thisScriptSrc' has already been declared"
+              },
+              {
+                "origin": "site",
+                "source": "https://secureir.ebaystatic.com/cr/v/c01/yolo_fedcm_itp_latest.html?d=d&privacy=https%3A%2F%2Fpages.ebay.co.uk%2Fhelp%2Fpolicies%2Fprivacy-policy.html&tos=https%3A%2F%2Fpages.ebay.co.uk%2Fhelp%2Fpolicies%2Fuser-agreement.html",
+                "text": "Not signed in with the identity provider."
+              }
+            ],
+            "blocked": [
+              "https://aax-eu.amazon-adsystem.com/s/iu3?d=amazon.co.uk&slot=navFooter&old_oo=0&ts=1796438607198&s=AW9li4ZMvlgWCDDXqvqMBr8oO5bAOhmQb2qzcF-X7p9S&gdpr_consent=&gdpr_consent_avl=&cb=1796438607198",
+              "https://sherlock-events-sampler.ebay.com/eventsPerServiceStrategy?service=r1srpnweb",
+              "https://rover.ebay.com/roverimp/0/0/9?imp=2046301&trknvp=cp%3D2351460%26ghi%3D98&1796438612909",
+              "https://ir.ebaystatic.com/rs/c/9527tracking/configuration.js?ts=5988128",
+              "https://backstory.ebay.co.uk/customer/v1/bs_img_service?pld=%5B%7B%22guid%22%3A%224415d6d31a20a8d8ee536ed2fffc251b%22%2C%22siteId%22%3A3%2C%22eventFamily%22%3A%22AUTO_TRACKING%22%2C%22agentVersion%22%3A%222.8.5%22%2C%22trackable%22%3A%7B%22trackableId%22%3A%228b72ffc0-2dba-4929-9846-1def4fa64f2c%22%2C%22parentTrackableId%22%3Anull%2C%22instanceId%22%3A%22https%3A%2F%2Fwww.ebay.co.uk%2Fsch%2Fi.html%3F_nkw%3Dtandem%2Bbicycle%22%2C%22screenId%22%3A%22f5c637bc-cb38-4f17-baa9-c8895182a8e3%22%2C%22description%22%3A%22Tandem%20Bicycle%20for%20sale%20%7C%20eBay%22%2C%22entityId%22%3A%222351460%22%2C%22entityType%22%3A%22Page%22%7D%2C%22activity%22%3A%7B%22timestamp%22%3A1796438613951%2C%22category%22%3A%22Impression%22%2C%22type%22%3A%22VIEW.PAGE_LOAD%22%2C%22referer%22%3A%22%22%2C%22details%22%3A%7B%22openTime%22%3A%221796438609887%22%2C%22history%22%3A%222%22%2C%22isTabSwitch%22%3Afalse%2C%22pvKey%22%3A%225df6b434-e431-4596-b558-a84f00f50b35%22%2C%22prevPageId%22%3Anull%2C%22ePageId%22%3A%222351460%22%2C%22nPageId%22%3A%222351460%22%2C%22rPageId%22%3A%222351460%22%2C%22ciid%22%3A%22AFdcQ9%2F4*%22%7D%2C%22viewportWidth%22%3A1512%2C%22viewportHeight%22%3A949%7D%2C%22context%22%3A%7B%22utcOffset%22%3A0%2C%22userLang%22%3A%22en-GB%22%2C%22userAgent%22%3A%22Mozilla%2F5.0%20(Macintosh%3B%20Intel%20Mac%20OS%20X%2010_15_7)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F156.0.0.0%20Safari%2F537.36%22%2C%22screenWidth%22%3A1512%2C%22screenHeight%22%3A982%2C%22others%22%3A%7B%22etbn%22%3Atrue%7D%7D%7D%5D&ct=1796438613952",
+              "https://sherlock-events-sampler.ebay.com/eventsPerServiceStrategy?service=deviceassurancewebapp",
+              "https://www.ebay.co.uk/gh/dfpsvc?_nkw=tandem%2Bbicycle&v=2",
+              "https://src.ebay-us.com/fp/clear.png",
+              "https://h.online-metrix.net/8LT58A3gklUgH_NP?660a597fe5470a05=GOZptZL4fCnxaynf76QRu3gYPs9-q6i8b18N2iLCbkArPws_qlGDKJC_xMFcHBKs2IdsdDexy71YcYbwhDMf68sFoviftCyHJHa4ecSQjwwa65ppm097wyY6WpzhnsSwK-76erJMkis1G0IIVU2PR84Z2Ub72guiVm2OKKtf_TfJ_Zi3gu92uNrU-gsWOdciKK-Aiaz1FcfgIodt0WTyg9hns3U",
+              "https://h64.online-metrix.net/Z9KFjiDKqAzOOKRG?8c8d61fcddc5cc5f=ftz66GqLzELkqn6DW1ryvcb5JheK79Insi1GrPK8-hJd54WCHX-DD7z-X8t21rYfyKUcZ8Rxeyjlyr30A9RJ8K4KO4yhr2kLbY5U_rn9rlMxO1Mopd2BqZxJ4rFlWb3EjwycT5umwvUJ_kRLbRfoR1seqeK6s3VUDUY91l8",
+              "https://usllpic0buvgni45uudwrdd33vmh4dwgotn2hrcj882d207ca4dc07b0am1.e.aa.online-metrix.net/AnaF58zaHOjDlcmS?b448f35f6bac7b49=v4JrPQX5yAAYcnSdsHs9G5zjWJKRnRNokJO394i9XqEyqj-urO_xowcuFf6NtkyvyC0uVfUCNKOFFaWxIdpNxBEdrTYK1GKTcrabw7L9YWC2dMNcBkuPDcoIGqIr_kCC8755MF1ofOAxG8UROOA32FBUlJfkP4rmcOaEQ3pl2mI",
+              "https://src.ebay-us.com/5eNxiqNGAoqxUSub?6dc95a9169b433ee=V6kkA1Kqbzor25QT--rLoOl1FpIuVbNm2nZD6OlQEukIETjWctDSp0X8BRG_z1y9-ynPFLrUkEhhHUoQe2oyy3-havD89vrohdqB_RCdu5No_bUTgphotlkw9znuCkkDcsa9H8St4qFeQPHwtgOMcQz5PQ_YUJ8PLQ",
+              "https://edgetrksvc.ebay.co.uk/base/service/v1/viewport_events",
+              "https://backstory.ebay.co.uk/customer/v1/customer_service?ct=1796438617126",
+              "https://sherlock-events-sampler.ebay.com/eventsPerServiceStrategy?service=r1vinode",
+              "https://rover.ebay.com/roverimp/0/0/9?imp=2046301&trknvp=cp%3D4429486%26ghi%3D98&1796438618626",
+              "https://www.ebay.co.uk/gh/dfpsvc?_skw=tandem%2Bbicycle&itmmeta=01M921BP64CPYDR172QB2S5PDZ&hash=itemc39eed5229%3Ag%3AoesAAeSwyhhrBrzr&itmprp=enc%253AAQALAAAA8CHNgUiiE%252FjQhlDTaMiAde8Czla8xqUuUYxHGO3Dc2Wv9P%252BfhsdSJnrjQu%252BT8TnnntOAFT2PezILY89KIOEI5DH3QmerQ1DKZYpfNUvsfES4Nm3B%252B2Tj1N6TkE%252FWyPsZ3MwHI7dmgFNu29obgZShN27n2ZXPYNs5tQLeC9NP2EFa777Dh1eRotWHO%252FhK0UtUx3cuGX4gJkyEZNCLceIJQNzOcly07ECeco%252FjnAvkuHdhXjoxQI0a86iIBFHCsNPFGqAXGozZ3GEzgDS2pwILG%252BfVX%252BsIRWHmKe9HLMWlv3f1rVux%252FQ6asvVfv20vIn858A%253D%253D%257Ctkp%253ABk9SR8jjrsHIaA&v=2",
+              "https://backstory.ebay.co.uk/customer/v1/customer_service?ct=1796438619658",
+              "https://h.online-metrix.net/GQXhS5ZirB0gwImM?4d24bc0a9f06bd5f=aYEB2rHvsGmYYAthjIJ7R_j4yEWfrK7YRJLs8qXIGOD9RAGQUDsZP3Wu2HQGGxzCUye69CcsNaWjAgAZ0Hx0mlzn4T5dVcocx4_QrrjXKmagNceQtcI6s7lrgYftfdgxBODl_VvA4rHDLGqnPUqY9u_H-YMzZ8GNNGb2wG7LrlElEH33pk-McYcsS5XXOJB2i0TbIaKd-RFVwcOh-vxiO-u3XII",
+              "https://h64.online-metrix.net/eznMpXOVcMXQngTt?d3afc194e1d3c877=nj5dtpQBq5KGdIvh9YmzGDFGSbpV8pcMsAc1EfUjUVBgWzDC0FaW1CJbd5GbQ2hGb7TrIbhWATEPshKKt74Pr7z8g0_1yPjfN-mSVhMn0qUP56Or4_B6yVHBaxsg7pb1fCBBTfhm8ggfrhV_PvYQbXEDYrkjdzmfQEkrfRs",
+              "https://usllpic0t23zclvj3am64ggusmd6gwuvyubkkgbt6b3cff93c12ae994am1.e.aa.online-metrix.net/qutJaB83Cn-D4t32?2e5946003bd05415=41arz-LoU2k4fh9gxVw8pPtOUy_mUzYJyWuXiQ_tOdqX3tOSQBxfAle7uZzodvurLxqOHE5rzEcfEgwAANjNOTAxJHFHTRDjNIZR6HMaKUDs-Gx4Nj5xVJyYGW_geyvcDzFdg-oCHYG7RnZNSX5XpipQ4yyzmpY0nR9UTFbQLr4",
+              "https://sherlock-events-sampler.ebay.com/eventsPerServiceStrategy?service=sgninui",
+              "https://rover.ebay.com/roverimp/0/0/9?imp=2046301&trknvp=cp%3D2547031%26ghi%3D98&1796438621043"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked A"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "ebay-item",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 2952,
+            "probe": {
+              "url": "https://www.ebay.co.uk/itm/840184975913?_skw=tandem+bicycle&itmmeta=01M921FDA3XY5CCF5VDTGTQZ1Y&hash=itemc39eed5229:g:oesAAeSwyhhrBrzr&itmprp=enc%3AAQALAAAA0CHNgUiiE%2FjQhlDTaMiAde8jWgk3rOMHLTZQVlQjS1QMqxiUef8xcva6gEKauPJtAl%2FKk4K2sd9mTl%2BB0phKlxj48WcUwkGe%2BnLP5YZY1JB4w5uu2YsQAsb6St7%2B4drhYfUkT1NYmaONm2C%2B1Ngg5slZl6mgLAbdnxFygIJHFO2Cwmco0pH%2F3rkC6BQfVozvhUj209Kg3A%2Fqghqd0hzqpml%2BSHgHetqLRy1Uk%2FyEAN9x1wr--yDCq4n2mikZpg2HZFbY1XKPkmCwSF9ShLvBZNM%3D%7Ctkp%3ABk9SR7jVvcHIaA",
+              "title": "Vintage Tandem bicycle | eBay UK",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 5731,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 1,
+              "visuals": 72,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "chrome-extension://invalid/",
+                "text": "Failed to load resource: net::ERR_FAILED"
+              },
+              {
+                "origin": "site",
+                "source": "https://ir.ebaystatic.com/cr/v/c01/335bd7b0a55a61da276ca604c30de41f.js",
+                "text": "Uncaught SyntaxError: Identifier 'thisScriptSrc' has already been declared"
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked A"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "github-issues",
+        "kind": "dev",
+        "url": "https://github.com/rust-lang/rust",
+        "expect": [
+          "main"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "a[href='/rust-lang/rust/issues']",
+            "navigates": true
+          },
+          {
+            "scroll": 2
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "github-issues",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 2127,
+            "probe": {
+              "url": "https://github.com/rust-lang/rust/issues",
+              "title": "Issues · rust-lang/rust · GitHub",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 6741,
+              "expect": [
+                {
+                  "selector": "main",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 96,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 44,
+            "console": [],
+            "blocked": [
+              "https://edgetrksvc.ebay.co.uk/base/service/v1/viewport_events",
+              "https://backstory.ebay.co.uk/customer/v1/customer_service?ct=1796438621356",
+              "https://svcs.ebay.com/ufeservice/v1/metrics",
+              "https://collector.github.com/github/collect",
+              "https://api.github.com/_private/browser/stats"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Issues 5k+ (5k+)"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1556 of 2667"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "github-issues",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 660,
+            "probe": {
+              "url": "https://github.com/rust-lang/rust/issues",
+              "title": "Issues · rust-lang/rust · GitHub",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 6525,
+              "expect": [
+                {
+                  "selector": "main",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 91,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Issues 5k+ (5k+)"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1164 of 2964"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "stackoverflow-question",
+        "kind": "dev",
+        "url": "https://stackoverflow.com/questions?tab=Votes",
+        "expect": [
+          "#question-header h1",
+          ".js-post-body"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "#questions a.s-link[href^='/questions/']",
+            "navigates": true
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "stackoverflow-question",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1177,
+            "probe": {
+              "url": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array",
+              "title": "java - Why is conditional processing of a sorted array faster than of an unsorted array? - Stack Overflow",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 106298,
+              "expect": [
+                {
+                  "selector": "#question-header h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": ".js-post-body",
+                  "found": 26,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": true,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 601,
+              "hidden": {
+                "rules": 430,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 139,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://stackoverflow.com/cdn-cgi/challenge-platform/h/g/orchestrate/precursor_interstitial/v1?ray=a64fb4a2bc1abdc4",
+                "text": "Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+              },
+              {
+                "origin": "site",
+                "source": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array",
+                "text": "Not signed in with the identity provider."
+              }
+            ],
+            "blocked": [
+              "https://stackoverflow.com/px.js?ch=1",
+              "https://stackoverflow.com/px.js?ch=2",
+              "https://www.googletagmanager.com/gtag/js?id=G-WCZ03SZFCQ",
+              "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+              "https://htlbid.com/v3/mapping.base/htlbid.js?v=1.4",
+              "https://stackoverflow-privacy.my.onetrust.com/request/v1/consentreceipts/anonymous"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Why is conditional processing of a sorted array faster than "
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "stackoverflow-question",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 167,
+            "probe": {
+              "url": "https://stackoverflow.com/questions/11227809/why-is-conditional-processing-of-a-sorted-array-faster-than-of-an-unsorted-array",
+              "title": "java - Why is conditional processing of a sorted array faster than of an unsorted array? - Stack Overflow",
+              "ready": "interactive",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 101937,
+              "expect": [
+                {
+                  "selector": "#question-header h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                },
+                {
+                  "selector": ".js-post-body",
+                  "found": 26,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 490,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [
+              {
+                "origin": "site",
+                "source": "https://stackoverflow.com/questions?tab=Votes",
+                "text": "Failed to load resource: the server responded with a status of 403 ()"
+              }
+            ],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked Why is conditional processing of a sorted array faster than "
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "mdn-guide",
+        "kind": "dev",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+        "expect": [
+          "h1"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "click": "a[href$='/docs/Web/JavaScript/Guide']",
+            "navigates": true
+          },
+          {
+            "scroll": 2
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "mdn-guide",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 700,
+            "probe": {
+              "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+              "title": "JavaScript Guide - JavaScript | MDN",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 5048,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 4,
+              "hidden": {
+                "rules": 430,
+                "elements": 1,
+                "shown_without": 1,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 43,
+            "console": [],
+            "blocked": [
+              "https://developer.mozilla.org/pong/get"
+            ],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked JavaScript guide"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1560 of 6145"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "mdn-guide",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 804,
+            "probe": {
+              "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+              "title": "JavaScript Guide - JavaScript | MDN",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 5048,
+              "expect": [
+                {
+                  "selector": "h1",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 0,
+              "frames": 0,
+              "visuals": 4,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "clicked JavaScript guide"
+              },
+              {
+                "ok": true,
+                "detail": "scrolled to 1164 of 6354"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    },
+    {
+      "site": {
+        "name": "hacker-news-story",
+        "kind": "social",
+        "url": "https://news.ycombinator.com/",
+        "expect": [
+          "body"
+        ],
+        "media": null,
+        "signin": false,
+        "known": null,
+        "step": null,
+        "shallow": false,
+        "journey": [
+          {
+            "expect": [
+              ".titleline > a"
+            ]
+          },
+          {
+            "click": ".subline a[href^='item?id=']",
+            "navigates": true
+          },
+          {
+            "expect": [
+              ".comment-tree, .fatitem"
+            ]
+          }
+        ]
+      },
+      "visits": [
+        {
+          "observation": {
+            "site": "hacker-news-story",
+            "mode": "on",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 1064,
+            "probe": {
+              "url": "https://news.ycombinator.com/item?id=50768834",
+              "title": "My OpenAI Dot made a discovery without me asking | Hacker News",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+              "text_chars": 25987,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 1,
+              "hidden": {
+                "rules": 428,
+                "elements": 0,
+                "shown_without": 0,
+                "text_chars": 0,
+                "flagged": [],
+                "expect_without": []
+              },
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": 139,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed .titleline > a"
+              },
+              {
+                "ok": true,
+                "detail": "clicked 2 hours ago"
+              },
+              {
+                "ok": true,
+                "detail": "showed .comment-tree, .fatitem"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        },
+        {
+          "observation": {
+            "site": "hacker-news-story",
+            "mode": "chrome",
+            "run": 0,
+            "nav_error": null,
+            "load_ms": 926,
+            "probe": {
+              "url": "https://news.ycombinator.com/item?id=50768834",
+              "title": "My OpenAI Dot made a discovery without me asking | Hacker News",
+              "ready": "complete",
+              "visibility": "visible",
+              "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "text_chars": 26106,
+              "expect": [
+                {
+                  "selector": "body",
+                  "found": 1,
+                  "visible": true,
+                  "invalid": false
+                }
+              ],
+              "problem": null,
+              "wall": null,
+              "consent": false,
+              "loaders": 0,
+              "inputs": 1,
+              "frames": 0,
+              "visuals": 1,
+              "hidden": null,
+              "media": null,
+              "feature": null
+            },
+            "probe_error": null,
+            "snapshot_lines": null,
+            "console": [],
+            "blocked": [],
+            "crashed": false,
+            "hung": false,
+            "step": null,
+            "journey": [
+              {
+                "ok": true,
+                "detail": "showed .titleline > a"
+              },
+              {
+                "ok": true,
+                "detail": "clicked 2 hours ago"
+              },
+              {
+                "ok": true,
+                "detail": "showed .comment-tree, .fatitem"
+              }
+            ]
+          },
+          "assessment": {
+            "verdict": "works",
+            "reasons": [],
+            "known": false
+          }
+        }
+      ],
+      "blocking": null
+    }
+  ]
+}

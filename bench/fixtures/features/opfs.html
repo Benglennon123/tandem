@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Origin private file system</title></head>
+<body><main><h1>Origin private file system</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+window.check = async function () {
+  const root = await navigator.storage.getDirectory();
+  const fh = await root.getFileHandle('feature.txt', { create: true });
+  const w = await fh.createWritable(); await w.write('hello'); await w.close();
+  const text = await (await fh.getFile()).text();
+  await root.removeEntry('feature.txt');
+  expect(text === 'hello', 'read back ' + text);
+  return 'file written and read';
+};
+</script></body></html>

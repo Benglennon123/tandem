@@ -70,7 +70,7 @@ tandem-only today:
 - `fixtures/`: the fixture sites.
 - `files/`: files a task asks the agent to upload.
 - `size/`: tier 1 scripts and their budgets, for tandem.
-- `sites/`: the site compatibility suite's site list, in-page probe and Chrome driver. Not an agent benchmark: it checks that real sites work in tandem. See [site compatibility](../docs/site-compat.md).
+- `sites/`: the site compatibility suite: the site list, the local feature list, the journeys, the wide pass's Tranco list, the in-page probe, the journey step, the Chrome driver, and the bot detection comparison (`fingerprint.mjs`). Not an agent benchmark: it checks that sites work in tandem as in Chrome. `just site-compat`, `just site-features`, `just site-journeys`, `just site-wide` and `just fingerprint`. See [site compatibility](../docs/site-compat.md).
 - `probe/`: scripts `just bench-size --probe` runs with no budgets. `probe/signals/` checks how automated an agent's input looks to a page.
 - `baselines/`: kept results, with a Markdown summary of each. `baselines/gap/` holds the gap check's references.
 - `baselines/web/`: `just web-bench` results, the browserbench.org speed benchmarks in tandem and Chrome. See the Web benchmarks section of [performance](../docs/performance.md).
