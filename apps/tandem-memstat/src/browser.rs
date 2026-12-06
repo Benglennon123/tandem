@@ -54,6 +54,21 @@ pub struct Launch {
     pub env: Vec<String>,
     /// Command-line arguments.
     pub args: Vec<String>,
+    /// How the window shows.
+    pub show: Show,
+}
+
+/// How a launched browser's window shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Show {
+    /// On screen but without taking focus, as `open -g`. The human keeps working.
+    #[default]
+    Background,
+    /// Hidden and without focus, as `open -g -j`. Never on screen.
+    Hidden,
+    /// In front and focused, for benchmarks a hidden or unfocused window would
+    /// throttle. Takes the screen, so only the human runs it.
+    Front,
 }
 
 impl Launch {

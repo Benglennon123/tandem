@@ -1,5 +1,5 @@
-//! The little of the DevTools protocol the benchmark needs: list and open tabs over
-//! HTTP, and send commands to one page over its WebSocket.
+//! The little of the DevTools protocol the benchmarks need: the browser's version,
+//! list and open tabs over HTTP, and send commands to one page over its WebSocket.
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
@@ -36,6 +36,14 @@ pub fn pages(port: u16) -> anyhow::Result<Vec<Target>> {
 /// One request to the DevTools server's HTTP side, such as `/json/version`.
 pub fn get(port: u16, path: &str) -> anyhow::Result<String> {
     request(port, "GET", path)
+}
+
+/// The browser's product and version, such as `Chrome/158.0.8127.108`, as
+/// `/json/version` gives it.
+pub fn version(port: u16) -> anyhow::Result<String> {
+    let body: Value = serde_json::from_str(&request(port, "GET", "/json/version")?)
+        .context("reading the version")?;
+    Ok(body["Browser"].as_str().unwrap_or_default().to_owned())
 }
 
 /// Opens `url` in a new tab in front, as a person opening a tab does.

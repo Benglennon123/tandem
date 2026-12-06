@@ -73,6 +73,7 @@ tandem-only today:
 - `sites/`: the site compatibility suite's site list, in-page probe and Chrome driver. Not an agent benchmark: it checks that real sites work in tandem. See [site compatibility](../docs/site-compat.md).
 - `probe/`: scripts `just bench-size --probe` runs with no budgets. `probe/signals/` checks how automated an agent's input looks to a page.
 - `baselines/`: kept results, with a Markdown summary of each. `baselines/gap/` holds the gap check's references.
+- `baselines/web/`: `just web-bench` results, the browserbench.org speed benchmarks in tandem and Chrome. See the Web benchmarks section of [performance](../docs/performance.md).
 - `scripts/`: the online task importer and the WebArena-Verified Docker setup.
 - `release/protocol.toml`: the release benchmark's protocol, fixed before each run.
 - `docs/release.md`: how the release benchmark makes claims that hold.

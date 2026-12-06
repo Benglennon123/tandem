@@ -24,8 +24,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context as _, bail};
 use clap::Parser;
 use serde::Serialize;
+use tandem_memstat::fixtures;
 use tandem_memstat::pages::read_pages;
-use tandem_memstat::{cdp, fixtures};
 use tandem_responsiveness::{daily, report};
 use tracing_subscriber::EnvFilter;
 
@@ -273,7 +273,7 @@ fn measure_pages(
         if let (Some(started), true) = (opener, i > 0) {
             let at = started + gap * u32::try_from(i).unwrap_or(u32::MAX);
             std::thread::sleep(at.saturating_duration_since(Instant::now()));
-            if let Err(error) = cdp::open(port, url) {
+            if let Err(error) = tandem_memstat::cdp::open(port, url) {
                 failures.push(format!("{url}: {error:#}"));
                 continue;
             }

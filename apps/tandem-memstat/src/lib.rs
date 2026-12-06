@@ -4,9 +4,10 @@
 //! the fixture pages and their server, the schedule, the Mac they run on, and a
 //! small WebSocket client for talking to browsers.
 //!
-//! `tandem-membench` measures memory, `tandem-energybench` energy and
-//! `tandem-respbench` responsiveness and `tandem-instantbench` how instant
-//! navigations feel. See docs/performance.md.
+//! `tandem-membench` measures memory, `tandem-energybench` energy,
+//! `tandem-respbench` responsiveness, `tandem-instantbench` how instant navigations
+//! feel and `tandem-webbench` the standard browser speed benchmarks. See
+//! docs/performance.md.
 
 pub mod browser;
 pub mod cdp;
