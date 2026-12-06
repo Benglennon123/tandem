@@ -36,6 +36,9 @@ pub(crate) struct NavTiming {
     pub(crate) dns: f64,
     /// Time opening the connection.
     pub(crate) connect: f64,
+    /// `deliveryType`, such as `navigational-prefetch`.
+    #[serde(default)]
+    pub(crate) delivery: String,
 }
 
 /// The page's clock minus the benchmark's, in ms, from a reading of the page's
@@ -79,6 +82,8 @@ pub(crate) fn shown(reading: &Reading, offset: f64, input: f64) -> Option<Shown>
 pub(crate) fn served(nav: &NavTiming) -> Served {
     if nav.activation > 0.0 {
         Served::Ahead
+    } else if nav.delivery == "navigational-prefetch" {
+        Served::Prefetch
     } else if nav.transfer == 0.0 && nav.decoded > 0.0 {
         Served::HttpCache
     } else if nav.dns == 0.0 && nav.connect == 0.0 {
@@ -86,6 +91,18 @@ pub(crate) fn served(nav: &NavTiming) -> Served {
     } else {
         Served::Cold
     }
+}
+
+/// Pages loaded ahead, and how many of them were opened, from the statuses of
+/// Chromium's `Preload` reports: `Ready` once loaded, `Success` once used.
+pub(crate) fn count_ahead(statuses: impl IntoIterator<Item = String>) -> (usize, usize) {
+    statuses
+        .into_iter()
+        .fold((0, 0), |(loaded, opened), s| match s.as_str() {
+            "Ready" => (loaded + 1, opened),
+            "Success" => (loaded, opened + 1),
+            _ => (loaded, opened),
+        })
 }
 
 #[cfg(test)]
@@ -99,6 +116,7 @@ mod tests {
             decoded: 1000.0,
             dns: 0.0,
             connect,
+            delivery: String::new(),
         }
     }
 
@@ -159,5 +177,11 @@ mod tests {
         assert_eq!(served(&nav(0.0, 0.0, 0.0)), Served::HttpCache);
         assert_eq!(served(&nav(0.0, 900.0, 0.0)), Served::Warm);
         assert_eq!(served(&nav(0.0, 900.0, 12.0)), Served::Cold);
+    }
+
+    #[test]
+    fn pages_ahead_count_when_ready_and_open_when_used() {
+        let statuses = ["Running", "Ready", "Success", "Running", "Ready", "Failure"];
+        assert_eq!(count_ahead(statuses.map(str::to_owned)), (2, 1));
     }
 }

@@ -11,6 +11,7 @@
     if (!n) return null;
     return {
       type: n.type,
+      delivery: n.deliveryType || '',
       activation: n.activationStart || 0,
       transfer: n.transferSize,
       decoded: n.decodedBodySize,

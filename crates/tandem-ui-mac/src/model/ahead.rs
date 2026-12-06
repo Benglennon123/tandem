@@ -182,59 +182,10 @@ fn starts_address(typed: &str, url: &Url) -> bool {
     bare.to_lowercase().starts_with(typed)
 }
 
-/// Words in a path or query that say a page does something when it loads.
-const ACTION_WORDS: &[&str] = &[
-    "logout",
-    "logoff",
-    "signout",
-    "signoff",
-    "delete",
-    "remove",
-    "unsubscribe",
-    "cancel",
-    "checkout",
-    "purchase",
-    "pay",
-    "buy",
-    "order",
-    "confirm",
-    "approve",
-    "accept",
-    "decline",
-    "reset",
-    "verify",
-    "activate",
-    "deactivate",
-    "revoke",
-    "disconnect",
-    "send",
-    "submit",
-];
-
-/// Word pairs that say the same, such as `log-out`.
-const ACTION_PAIRS: &[(&str, &str)] = &[("log", "out"), ("sign", "out"), ("log", "off")];
-
-/// Query keys that carry a one-time code. Loading such a page uses it up.
-const ONE_TIME_KEYS: &[&str] = &["token", "code", "otp", "nonce", "ticket", "key", "sig"];
-
 /// True when loading `url` may do something: sign out, buy, delete, use up a
 /// one-time link. Read from its path and query, never its host.
 fn acts(url: &Url) -> bool {
-    let path = url.path().to_lowercase();
-    let query = url.query().unwrap_or_default().to_lowercase();
-    let words: Vec<&str> = path
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .chain(query.split(|c: char| !c.is_ascii_alphanumeric()))
-        .filter(|w| !w.is_empty())
-        .collect();
-    let word = words.iter().any(|w| ACTION_WORDS.contains(w));
-    let pair = words
-        .windows(2)
-        .any(|p| ACTION_PAIRS.contains(&(p[0], p[1])));
-    let one_time = url
-        .query_pairs()
-        .any(|(k, _)| ONE_TIME_KEYS.contains(&k.to_lowercase().as_str()));
-    word || pair || one_time
+    tandem_core::acting::acts(url.path(), url.query().unwrap_or_default())
 }
 
 /// Something for the chrome to do.

@@ -49,7 +49,24 @@ pub(crate) fn prepare(page: &mut Page) -> anyhow::Result<()> {
         json!({ "source": PROBE }),
     )?;
     page.evaluate(PROBE).context("adding the probe")?;
+    // Counts pages the browser loads ahead, from Chromium's own reports.
+    page.keep_events();
+    let _ = page.call("Preload.enable", json!({}));
     Ok(())
+}
+
+/// Pages loaded ahead and pages opened from them since the last call, from the
+/// `Preload` events the browser sent. Takes the page's kept events.
+pub(crate) fn ahead_since(page: &mut Page) -> (usize, usize) {
+    let statuses = page.take_events().into_iter().filter_map(|e| {
+        let method = e["method"].as_str()?;
+        let preload = matches!(
+            method,
+            "Preload.prefetchStatusUpdated" | "Preload.prerenderStatusUpdated"
+        );
+        preload.then(|| e["params"]["status"].as_str().map(str::to_owned))?
+    });
+    timing::count_ahead(statuses)
 }
 
 /// One read of the probe, with the page clock's offset from ours.
