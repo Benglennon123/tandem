@@ -248,3 +248,29 @@ Not tried: `auto` with the `intent` rule, which cut the slow network's waste by 
 Status: merged into the nightly branch, off by default. The setting to use is `TANDEM_LINK_AHEAD=auto`. The other values stay for tuning.
 
 Later: `auto` shipped on for everyone, with stronger safety rules, and the flag and its other values were removed. See [ADR 0062](../adr/0062-link-ahead-for-everyone.md).
+
+## Seen frames: a page opened again shows as it looked, 2026-12-06
+
+`TANDEM_SEEN_FRAMES=1`, default off. The last frame (ADR 0061) belongs to a tab. A seen frame belongs to an address: the top of a page, captured 300 ms after it finishes loading in a shown human tab, and when its tab leaves the screen at the top. When a tab later opens that address afresh, by a link, the command bar or a bookmark, the frame covers the tab until the new page paints. History steps, reloads, form posts and redirects are never covered. The rules are in `tandem_ui_mac::model::seen_frame`: the same privacy rules as last frames, memory only, 24 frames at most, 30 minutes at most, one profile, and only in a view of the same width, height and appearance.
+
+The instant bench gained two sources for it, in both browsers: `link again`, the same link clicked again after a second on its page and going back, and `typed revisit`, the second typed visit, before load ahead takes over. `--keep-logs` keeps every run's log.
+
+`just instant-bench --rounds 3 --sites 6 --tab-sites 4 --ab "TANDEM_SEEN_FRAMES=0" "TANDEM_SEEN_FRAMES=1"`, release bundle, 6 runs, none failed:
+
+| | A, off | B, on | B minus A, median over rounds (range) |
+| --- | --- | --- | --- |
+| link again p50 | 55 ms | 24 ms | -30 ms (-30 to -24) |
+| link again p95 | 154 ms | 32 ms | |
+| link again under 50 ms | 39% | 100% | +67 pts (+50 to +67) |
+| typed revisit p50 | 115 ms | 45 ms | -67 ms (-70 to -42) |
+| typed revisit under 50 ms | 0% | 92% | +100 pts (+75 to +100) |
+| first visits, back, forward, tab returns | | | within noise |
+| memory end | 752 MB | 832 MB | +80 MB (+58 to +89) |
+
+- Every revisit in B showed its seen frame. A first visit, back, forward and the load ahead path are unchanged.
+- The first try matched the frame's width to the view's and never showed one: the page's viewport leaves out the 15 pt scroll bar. Frames now keep the view's size at capture.
+- The cost is memory, about +11% here. ADR 0061 traced the same cost to the capture's readback. Seen frames add one readback per page load in a shown tab.
+
+Next: read the cost by process role, and capture on load only addresses the human has visited before, so first visits cost nothing. Then `just mem-tabs` against Chrome, the bar ADR 0061 set.
+
+Found on the way: two crashes in the hang watch, in runs with the flag on and off. Its tick read the view of a browser that had started closing, before CEF reported the close. A browser now leaves the hang watch when it is asked to close or its view is removed.

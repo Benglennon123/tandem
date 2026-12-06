@@ -68,6 +68,10 @@ struct Args {
     /// Visit the first N sites of `bench/instant-sites.txt`.
     #[arg(long, default_value_t = 6)]
     sites: usize,
+    /// Keep every browser's log in `target/instantbench/logs`, not only a failed
+    /// run's.
+    #[arg(long)]
+    keep_logs: bool,
     /// Visit only sites whose start page contains this. Repeat for more.
     #[arg(long)]
     site: Vec<String>,
@@ -155,6 +159,7 @@ fn main() -> anyhow::Result<()> {
         sites: &all,
         replay_switches,
         log_dir: &log_dir,
+        keep_logs: args.keep_logs,
         tabs: args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
         links: args.phases.iter().any(|p| p == "links"),

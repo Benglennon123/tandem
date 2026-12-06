@@ -195,6 +195,15 @@ pub const LOAD_AHEAD: Flag = flag(
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );
+/// Shows a page opened again as it looked on an earlier visit while it loads.
+pub const SEEN_FRAMES: Flag = flag(
+    "TANDEM_SEEN_FRAMES",
+    Kind::Product,
+    "A page opened again shows its frame from an earlier visit, kept in memory, until it paints.",
+    Unset::Off,
+    "apps/tandem-shell/src/seen_frames.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -486,6 +495,7 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
+    SEEN_FRAMES,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

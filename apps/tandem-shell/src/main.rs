@@ -67,6 +67,8 @@ mod replay;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod responsiveness;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod seen_frames;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod settings;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod tailor_menu;

@@ -23,6 +23,7 @@ use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSImage, NSImageScaling, NSImageView, NSView, NSWindowOrderingMode,
 };
 use objc2_foundation::{NSData, NSPoint, NSRect};
+use objc2_quartz_core::CADisplayLink;
 
 use super::style::{FADE_DURATION, animate, animate_then, reduce_motion};
 use super::views::{EventView, Fill, Pointer, Source, Surface, ViewEvent};
@@ -39,6 +40,14 @@ pub(crate) fn frame_covers() -> u64 {
     FRAME_COVERS.with(std::cell::Cell::get)
 }
 
+/// True when `page`, a view a browser fills, shows in dark mode, so its pages
+/// draw their dark look.
+#[must_use]
+pub fn appears_dark(page: &NSView) -> bool {
+    use objc2_app_kit::NSAppearanceCustomization as _;
+    super::style::is_dark(&page.effectiveAppearance())
+}
+
 /// The page sheet over a browser that has not shown a page yet.
 pub struct PageVeil {
     /// The view the browser fills.
@@ -47,6 +56,8 @@ pub struct PageVeil {
     view: Option<Retained<Surface>>,
     /// The last frame over the sheet, if it shows one.
     picture: Option<Retained<EventView>>,
+    /// Stamps the frame that showed the picture, until the veil ends.
+    stamp: Option<Retained<CADisplayLink>>,
 }
 
 impl std::fmt::Debug for PageVeil {
@@ -73,6 +84,7 @@ impl PageVeil {
             page: page.retain(),
             view: Some(view),
             picture: None,
+            stamp: None,
         }
     }
 
@@ -128,6 +140,7 @@ impl PageVeil {
         sheet.addSubview(&picture);
         veil.picture = Some(picture);
         FRAME_COVERS.with(|n| n.set(n.get() + 1));
+        veil.stamp = super::cover_watch::covered(page);
         veil
     }
 
@@ -152,6 +165,7 @@ impl PageVeil {
     /// Takes the picture away and leaves the plain sheet, which lifts as for
     /// any new page. The sheet lets clicks through again.
     pub fn drop_frame(&mut self) {
+        self.end_stamp();
         let Some(picture) = self.picture.take() else {
             return;
         };
@@ -182,6 +196,7 @@ impl PageVeil {
 
     /// Fades the veil out and removes it.
     pub fn lift(mut self) {
+        self.end_stamp();
         let Some(view) = self.view.take() else { return };
         // The short fade keeps the light canvas from popping in. Reduce Motion
         // removes the veil at once.
@@ -199,8 +214,18 @@ impl PageVeil {
     }
 }
 
+impl PageVeil {
+    /// Ends the link stamping the picture's frame, so it never outlives the view.
+    fn end_stamp(&mut self) {
+        if let Some(link) = self.stamp.take() {
+            link.invalidate();
+        }
+    }
+}
+
 impl Drop for PageVeil {
     fn drop(&mut self) {
+        self.end_stamp();
         if let Some(view) = &self.view {
             view.removeFromSuperview();
         }

@@ -7,8 +7,9 @@
 //! 2. Each tab but the front one comes to the front again: `tab return`.
 //! 3. Each tab but the front one is unloaded, then returned to: `unloaded return`.
 //! 4. The tabs close. Each address is typed twice more in a new tab that closes
-//!    after it loads. The third visit is `typed again`: tandem's command bar
-//!    loads a page ahead once the human visited it twice.
+//!    after it loads. The second visit is `typed revisit`. The third is `typed
+//!    again`: tandem's command bar loads a page ahead once the human visited it
+//!    twice.
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -45,7 +46,7 @@ pub(crate) fn run(
     for site in sites {
         let (opened, tab) = open_typed(hands, port, site)?;
         if let Some(mut tab) = tab {
-            push(navs, &mut tab, Source::Typed, opened);
+            push(navs, hands, &mut tab, Source::Typed, opened);
             tabs.push(tab);
         }
     }
@@ -60,6 +61,7 @@ pub(crate) fn run(
         let input = hands.select(&tab.host, &tab.id)?;
         push(
             navs,
+            hands,
             tab,
             Source::TabReturn,
             Opened {
@@ -85,7 +87,7 @@ pub(crate) fn run(
         drive::prepare(&mut page)?;
         tab.page = page;
         tab.id = target.id;
-        push(navs, tab, Source::UnloadedReturn, opened);
+        push(navs, hands, tab, Source::UnloadedReturn, opened);
         front.clone_from(&tab.host);
     }
     for tab in tabs.iter().rev() {
@@ -93,15 +95,11 @@ pub(crate) fn run(
         hands.close(&tab.id)?;
     }
     drop(tabs);
-    for pass in [Source::Typed, Source::TypedAgain] {
+    for pass in [Source::TypedRevisit, Source::TypedAgain] {
         for site in sites {
             let (opened, tab) = open_typed(hands, port, site)?;
             if let Some(mut tab) = tab {
-                if pass == Source::TypedAgain {
-                    push(navs, &mut tab, pass, opened);
-                } else {
-                    drive::settle(&mut tab.page);
-                }
+                push(navs, hands, &mut tab, pass, opened);
                 hands.close(&tab.id)?;
             }
         }
@@ -136,14 +134,35 @@ fn open_typed(
 }
 
 /// Waits for `tab` to show after `opened`, records it as `source`, and lets
-/// the page settle.
-fn push(navs: &mut Vec<Nav>, tab: &mut Tab, source: Source, opened: Opened) {
+/// the page settle. A typed page counts as shown first by its seen frame if
+/// one covered it after the input: tandem covers a page opening in a new tab
+/// from a page event, after the Return's reply, so it is asked for here.
+fn push(
+    navs: &mut Vec<Nav>,
+    hands: &mut dyn Hands,
+    tab: &mut Tab,
+    source: Source,
+    mut opened: Opened,
+) {
     let nav = match drive::wait_shown(&mut tab.page, opened.input) {
         Ok((shown, reading, offset)) => {
+            let typed = matches!(
+                source,
+                Source::Typed | Source::TypedRevisit | Source::TypedAgain
+            );
+            if typed
+                && !opened.ahead
+                && !opened.last_frame
+                && let Ok(Some(frame)) = hands.covered(opened.input)
+            {
+                opened.frame = Some(frame);
+                opened.last_frame = true;
+            }
             // A page loaded ahead in tandem painted while hidden and may never
             // turn visible, so the chrome's frame that showed it counts. A tab
-            // covered with its last frame counts from the frame that showed it,
-            // and the live page's paint is kept beside it.
+            // covered with its last frame, or a page with its seen frame, counts
+            // from the frame that showed it, and the live page's paint is kept
+            // beside it.
             let framed = opened.frame.map(|f| f - opened.input);
             let live_ms = shown.map(|s| s.ms);
             let ms = if opened.last_frame {
@@ -157,7 +176,8 @@ fn push(navs: &mut Vec<Nav>, tab: &mut Tab, source: Source, opened: Opened) {
                 url: reading.url.clone(),
                 ms,
                 served: ms.map(|_| match shown {
-                    _ if opened.last_frame => Served::LastFrame,
+                    _ if opened.last_frame && source == Source::UnloadedReturn => Served::LastFrame,
+                    _ if opened.last_frame => Served::SeenFrame,
                     Some(s) if !opened.ahead => s.served,
                     _ => Served::Ahead,
                 }),

@@ -6,18 +6,32 @@
 //! frame (see [`crate::last_frames`]) shows that frame instead, until the page
 //! first paints, finishes loading or fails. If the page is late the frame dims,
 //! then gives way to the sheet. A press, scroll or key on it gives way at once.
-//! The timings are in [`tandem_ui_mac::model::last_frame`]. Everything runs on
-//! the main thread.
+//! The timings are in [`tandem_ui_mac::model::last_frame`].
+//!
+//! A tab opening a page afresh can also be covered with that page's seen frame
+//! (see [`crate::seen_frames`]), over the page it is leaving. That veil lifts
+//! the same way, except that giving way shows the page being left, not the
+//! sheet. Everything runs on the main thread.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use objc2::MainThreadMarker;
+use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::NSView;
 use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui_after;
 use tandem_ui_mac::mac::PageVeil;
 use tandem_ui_mac::model::last_frame::{GIVE_UP_AFTER, Look, STALE_AFTER};
+
+/// What a veil covers the tab with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Cover {
+    /// The page sheet, or the tab's last frame over it, on a new browser.
+    New,
+    /// The seen frame of `url`, which the tab is opening. With `over_live`, the
+    /// tab still shows the page it is leaving under it.
+    Seen { url: String, over_live: bool },
+}
 
 /// A tab's veil.
 struct Veil {
@@ -26,6 +40,22 @@ struct Veil {
     id: u64,
     /// A real page committed under it.
     committed: bool,
+    cover: Cover,
+}
+
+/// A new veil's id.
+fn next_id() -> u64 {
+    NEXT.with(|n| {
+        n.set(n.get() + 1);
+        n.get()
+    })
+}
+
+/// Dims, then drops, the frame on veil `id` while the live page is late.
+fn start_timers(tab: TabId, id: u64) {
+    for after in [STALE_AFTER, GIVE_UP_AFTER] {
+        post_to_ui_after(after, move || timed(tab, id, Look::after(after)));
+    }
 }
 
 thread_local! {
@@ -41,15 +71,10 @@ fn is_blank(url: &str) -> bool {
 /// Covers `view`, the one the tab's new browser fills, with the tab's last
 /// frame if one was kept. Replaces any older veil.
 pub(crate) fn cover(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
-    let id = NEXT.with(|n| {
-        n.set(n.get() + 1);
-        n.get()
-    });
+    let id = next_id();
     let veil = match crate::last_frames::take(tab) {
         Some(jpeg) => {
-            for after in [STALE_AFTER, GIVE_UP_AFTER] {
-                post_to_ui_after(after, move || timed(tab, id, Look::after(after)));
-            }
+            start_timers(tab, id);
             PageVeil::cover_with_frame(mtm, view, &jpeg, move || reveal(tab))
         }
         None => PageVeil::cover(mtm, view),
@@ -58,7 +83,58 @@ pub(crate) fn cover(tab: TabId, view: &NSView, mtm: MainThreadMarker) {
         veil,
         id,
         committed: false,
+        cover: Cover::New,
     };
+    let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
+    drop(old);
+}
+
+/// The tab started opening `url` afresh. Covers it with the page's seen frame,
+/// if one fits, until the new page paints. A seen frame left from an older
+/// navigation gives way, since it shows another page. A last frame on a
+/// browser loading again stays.
+pub(crate) fn navigating(tab: TabId, url: &str) {
+    tracing::debug!(%tab, "page opening afresh");
+    let current = VEILS.with(|v| {
+        v.borrow()
+            .get(&tab)
+            .map(|veil| (veil.veil.shows_frame(), veil.cover.clone()))
+    });
+    match &current {
+        Some((true, Cover::New)) => return,
+        Some((true, Cover::Seen { url: shown, .. })) if shown == url => return,
+        _ => {}
+    }
+    let Some((jpeg, view)) = crate::seen_frames::frame_for(tab, url) else {
+        if matches!(current, Some((true, Cover::Seen { .. }))) {
+            reveal(tab);
+        }
+        return;
+    };
+    let id = next_id();
+    start_timers(tab, id);
+    let veil = PageVeil::cover_with_frame(view.mtm(), &view, &jpeg, move || reveal(tab));
+    // A page on screen stays under the picture until the new one commits. A
+    // browser yet to show a page keeps the sheet under it.
+    let over_live = current.is_none_or(|(_, cover)| {
+        matches!(
+            cover,
+            Cover::Seen {
+                over_live: true,
+                ..
+            }
+        )
+    });
+    let veil = Veil {
+        veil,
+        id,
+        committed: false,
+        cover: Cover::Seen {
+            url: url.to_owned(),
+            over_live,
+        },
+    };
+    tracing::debug!(%tab, over_live, "seen frame shown");
     let old = VEILS.with(|v| v.borrow_mut().insert(tab, veil));
     drop(old);
 }
@@ -93,16 +169,25 @@ fn timed(tab: TabId, id: u64, look: Look) {
     }
 }
 
-/// The frame gives way to what is really there: the page if it committed, or
-/// the sheet until it does.
+/// The frame gives way to what is really there: the page if it committed, the
+/// page being left under a seen frame, or the sheet until a page commits.
 fn reveal(tab: TabId) {
-    let committed = VEILS.with(|v| {
+    let showing = VEILS.with(|v| {
         let mut veils = v.borrow_mut();
         let veil = veils.get_mut(&tab)?;
-        veil.veil.drop_frame();
-        Some(veil.committed)
+        let over_live = matches!(
+            veil.cover,
+            Cover::Seen {
+                over_live: true,
+                ..
+            }
+        );
+        if !over_live {
+            veil.veil.drop_frame();
+        }
+        Some(veil.committed || over_live)
     });
-    if committed == Some(true) {
+    if showing == Some(true) {
         lift(tab);
     }
 }

@@ -47,6 +47,7 @@ pub mod quick;
 pub mod replay;
 pub mod saved;
 pub mod scripted_session;
+pub mod seen_frame;
 pub mod settings_page;
 pub mod settings_preview;
 pub mod shortcuts_page;

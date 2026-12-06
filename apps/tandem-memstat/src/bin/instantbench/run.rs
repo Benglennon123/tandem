@@ -15,7 +15,7 @@ use tandem_memstat::schedule::Schedule;
 
 use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
-use crate::record::{Ahead, Memory, Nav, Run, Source};
+use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
 use crate::{drive, replay, tabs};
 
@@ -40,6 +40,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) replay_switches: Vec<String>,
     /// Where logs go.
     pub(crate) log_dir: &'a std::path::Path,
+    /// Keep the log of a run that went well too.
+    pub(crate) keep_logs: bool,
     /// Run the tab phase, on the sites after the first.
     pub(crate) tabs: bool,
     /// Sites in the tab phase, at most.
@@ -104,7 +106,7 @@ pub(crate) fn run(
         })
         .unwrap_or_default();
     launch::quit(pid, &name, &tree);
-    if result.is_err() {
+    if result.is_err() || plan.keep_logs {
         let _ = std::fs::create_dir_all(plan.log_dir);
         let _ = std::fs::copy(&log, plan.log_dir.join(format!("{label}-{round}.log")));
     }
@@ -301,17 +303,41 @@ fn visit(
         let _ = replay::take_requests();
         let clicked = visit_site(&mut page, site, &mut hand, &mut navs);
         let requests = replay::take_requests();
-        if let Some(clicked) = clicked {
+        if let Some(clicked) = &clicked {
             ahead.add_click(
                 requests.iter().map(|r| (r.url.as_str(), r.prefetch)),
-                &clicked,
+                clicked,
             );
+            // Its own requests are not the first click's to count.
+            link_again(&mut page, site, &mut hand, hands.as_mut(), &mut navs);
+            let _ = replay::take_requests();
         }
         let (loaded, opened) = drive::ahead_since(&mut page);
         ahead.loaded += loaded;
         ahead.opened += opened;
     }
     Ok((navs, launch_ms, ahead))
+}
+
+/// How long a person reads the linked page before going back to click the
+/// link again.
+const READ: Duration = Duration::from_secs(1);
+
+/// Clicks `site`'s link, with a human pointer seeded by `salt` if the hand is
+/// human. Returns the address and the input time.
+fn click(
+    page: &mut Page,
+    site: &Site,
+    hand: &mut Hand,
+    salt: u64,
+) -> anyhow::Result<(String, f64)> {
+    match hand.human {
+        Some(seed) => {
+            let mut rng = Rng::new(seed + salt, &site.start);
+            drive::click_link_human(page, &site.link, &mut rng, &mut hand.at)
+        }
+        None => drive::click_link(page, &site.link),
+    }
 }
 
 /// On a site's start page: click its link, go back, go forward. Returns the
@@ -326,19 +352,10 @@ fn visit_site(
     let mut clicked = None;
     for source in Source::PAGE {
         let act = match source {
-            Source::Link => {
-                let click = match hand.human {
-                    Some(seed) => {
-                        let mut rng = Rng::new(seed, &site.start);
-                        drive::click_link_human(page, &site.link, &mut rng, &mut hand.at)
-                    }
-                    None => drive::click_link(page, &site.link),
-                };
-                click.map(|(href, t)| {
-                    clicked = Some(href);
-                    t
-                })
-            }
+            Source::Link => click(page, site, hand, 0).map(|(href, t)| {
+                clicked = Some(href);
+                t
+            }),
             Source::Back => drive::history(page, -1),
             Source::Forward => drive::history(page, 1),
             _ => continue,
@@ -388,6 +405,57 @@ fn visit_site(
         }
     }
     clicked
+}
+
+/// On the linked page after forward: read it, go back, and click the same link
+/// again.
+fn link_again(
+    page: &mut Page,
+    site: &Site,
+    hand: &mut Hand,
+    hands: &mut dyn Hands,
+    navs: &mut Vec<Nav>,
+) {
+    let host = site.host();
+    std::thread::sleep(READ);
+    let back = drive::history(page, -1).and_then(|input| drive::wait_shown(page, input));
+    if let Err(error) = back {
+        tracing::warn!(site = host, error = %format!("{error:#}"), "going back to click again failed");
+        return;
+    }
+    drive::settle(page);
+    let nav = click(page, site, hand, 1_000).and_then(|(_, input)| {
+        let (shown, reading, offset) = drive::wait_shown(page, input)?;
+        // A seen frame counts from the chrome's frame that showed it, and the
+        // live page's paint is kept beside it.
+        let seen = hands.covered(input)?.map(|frame| frame - input);
+        let live_ms = shown.map(|s| s.ms);
+        Ok(Nav {
+            site: host.clone(),
+            source: Source::LinkAgain,
+            url: reading.url.clone(),
+            ms: seen.or(live_ms),
+            served: match seen {
+                Some(_) => Some(Served::SeenFrame),
+                None => shown.map(|s| s.served),
+            },
+            visible: reading.vis == "visible",
+            clock_offset_ms: offset,
+            error: shown.is_none().then(|| "never showed".to_owned()),
+            live_ms: seen.and(live_ms),
+            sent: true,
+        })
+    });
+    match nav {
+        Ok(nav) => {
+            tracing::debug!(site = host, ms = ?nav.ms, served = ?nav.served, "link again");
+            navs.push(nav);
+            drive::settle(page);
+        }
+        Err(error) => {
+            tracing::warn!(site = host, error = %format!("{error:#}"), "link again failed");
+        }
+    }
 }
 
 fn free_port() -> anyhow::Result<u16> {

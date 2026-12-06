@@ -59,6 +59,7 @@ use crate::prompts::OwnerSlot;
 pub(crate) use self::blocking::{PopupLoads, PopupRequests};
 pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
+pub use self::last_frame::PageFrame;
 pub use self::live::{BrowserHandle, LiveBrowser};
 
 /// Asks the app whether a clicked link to this URL leaves the tab's start page.
@@ -128,6 +129,10 @@ pub enum PageEvent {
     Responsive,
     /// The main frame's document first painted something.
     Painted,
+    /// The main frame started opening a page afresh at this URL: a link, a typed
+    /// address or a bookmark. Not history, reloads, form posts or redirects, and
+    /// never for a page loaded ahead. Sent before any request goes out.
+    Navigating(String),
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
     LoadStarted {
