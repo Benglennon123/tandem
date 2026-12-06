@@ -196,6 +196,33 @@ scripts/dev/ahead-test.sh                                            # 8 sites, 
 scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on"   # wasted loads
 ```
 
+### Instant navigations
+
+`just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
+
+Each run launches the browser in the background on a fresh profile, as `just responsiveness-bench` does, with DevTools on a free port, and visits the sites of `apps/tandem-memstat/bench/instant-sites.txt` in one tab. On each it:
+
+1. Opens the start page and waits for it to load. This is not timed.
+2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser.
+3. Goes back, then forward, as the buttons do, through the tab's history.
+
+A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first frame after `pageshow`. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
+
+Sites are replayed by default, so runs repeat and need no network. `--record` visits the live sites once in Chrome and keeps every response in `~/Library/Caches/tandem-instant-bench/archive`, shared by every checkout. The replay is each browser's HTTP proxy. It answers TLS itself with a key both browsers trust by its hash, as Chromium's Web Page Replay does. Each request waits a fixed round trip, 50 ms by default (`--rtt-ms`), and each new connection two more for the handshakes. `--live` loads the live sites instead, for checking now and then.
+
+```sh
+just instant-bench                                   # tandem, 6 sites, one run
+just instant-bench --browser tandem --browser chrome --rounds 3 --sites 12
+just instant-bench --ab "FLAG=0" "FLAG=1" --rounds 3   # B minus A per round
+just instant-bench --record                          # record the sites again
+```
+
+It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, A then B, then B then A, for each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Compare variants this way, in one session, never against a number from earlier.
+
+The recipe holds `~/Library/Caches/tandem-instant-bench.lock` while it measures, so only one browser measurement runs on the Mac at a time.
+
+Fairness: same sites, same order, same pace, same DevTools input and the same probe in both browsers. Both get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, and the occluded window switch the other benchmarks give. Chrome's window shows on screen like tandem's, since an off screen window may draw differently. tandem keeps its ad blocking on, as it ships. Each record says whether the page was `visible` when read. Sites with bot checks or consent overlays over their links, and sites whose links change pages without a new document, are left out, since no first paint follows.
+
 ### Agent calls
 
 Each DevTools call an agent's page makes logs `devtools call answered` at debug under `tandem_engine_cef::embed::devtools`, with `method` and `elapsed_us` from sending the call to its reply. To see where an agent's time goes:

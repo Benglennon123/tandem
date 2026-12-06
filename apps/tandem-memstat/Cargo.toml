@@ -1,6 +1,6 @@
 [package]
 name = "tandem-memstat"
-description = "Measures how tandem performs: `tandem-memstat` reads a running tandem's memory, `tandem-membench` compares browsers' memory and `tandem-energybench` their energy on the same pages, `tandem-responsiveness` sums up kept responsiveness and `tandem-respbench` measures it the same way every run."
+description = "Measures how tandem performs: `tandem-memstat` reads a running tandem's memory, `tandem-membench` compares browsers' memory and `tandem-energybench` their energy on the same pages, `tandem-responsiveness` sums up kept responsiveness and `tandem-respbench` measures it the same way every run, and `tandem-instantbench` how instant navigations feel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,6 +25,10 @@ name = "tandem-respbench"
 path = "src/bin/respbench/main.rs"
 
 [[bin]]
+name = "tandem-instantbench"
+path = "src/bin/instantbench/main.rs"
+
+[[bin]]
 name = "tandem-responsiveness"
 path = "src/bin/responsiveness.rs"
 
@@ -34,6 +38,8 @@ tandem-memory.workspace = true
 tandem-energy.workspace = true
 tandem-core.workspace = true
 anyhow.workspace = true
+base64.workspace = true
+rustls.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
