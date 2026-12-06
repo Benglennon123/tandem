@@ -23,6 +23,18 @@ use tandem_responsiveness::{ACTION_BUDGET, Action, micros, recorder};
 
 use crate::model::frame_timing::{FrameTimer, Timed};
 
+thread_local! {
+    /// The target time of the last frame any window's link saw, in seconds
+    /// since boot.
+    static LAST_FRAME: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// The target time of the last timed frame, in seconds since boot. The instant
+/// benchmark's driver reads it.
+pub(crate) fn last_frame() -> f64 {
+    LAST_FRAME.with(std::cell::Cell::get)
+}
+
 /// Instance variables of [`FrameTicker`].
 struct TickerIvars {
     timer: Rc<RefCell<FrameTimer>>,
@@ -40,7 +52,9 @@ define_class!(
     impl FrameTicker {
         #[unsafe(method(tick:))]
         fn tick(&self, link: &CADisplayLink) {
-            let done = self.ivars().timer.borrow_mut().frame(link.targetTimestamp());
+            let target = link.targetTimestamp();
+            LAST_FRAME.with(|f| f.set(target));
+            let done = self.ivars().timer.borrow_mut().frame(target);
             report(done);
             if !self.ivars().timer.borrow().is_waiting() {
                 link.setPaused(true);

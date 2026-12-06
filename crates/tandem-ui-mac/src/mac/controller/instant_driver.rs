@@ -1,0 +1,267 @@
+//! The instant benchmark's driver: works the chrome from a socket, for timing the
+//! command bar and returning to tabs in a background run.
+//!
+//! With `TANDEM_INSTANT_DRIVER` naming a socket path, the first window listens
+//! there for one client. Each line it sends is one act, run on the main thread
+//! inside an input stamp, through the same model path as the human's shortcut or
+//! click, so the chrome times it to its frame as theirs. Nothing is simulated at
+//! the OS level and focus is never taken. After each act the driver writes one
+//! line back: `ok <epoch ms>` with the time the act ran, or `err <why>`. A
+//! Return that opened the page loaded ahead replies `ok <epoch ms> ahead <frame
+//! epoch ms>`, with the frame that showed it: that page painted while hidden, so
+//! the page itself cannot tell when it came on screen.
+//!
+//! Acts: `open` opens the command bar for a new tab, `type <text>` sets its input
+//! as typing does, `return` picks the top row, `escape` closes the bar, `select
+//! <text>` brings the first tab whose URL contains `<text>` to the front, as
+//! clicking its row does, `unload <text>` unloads that tab as idle unloading
+//! does, and `close` closes the front tab.
+
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use objc2_foundation::NSProcessInfo;
+use tandem_responsiveness::recorder;
+
+use crate::model::UnloadReason;
+
+use super::*;
+
+/// The variable naming the socket.
+const DRIVER_VAR: &str = "TANDEM_INSTANT_DRIVER";
+
+/// One act the benchmark asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Act {
+    Open,
+    Type(String),
+    Return,
+    Escape,
+    Select(String),
+    Unload(String),
+    Close,
+}
+
+/// Reads one line of the protocol. None for a line it does not know.
+fn parse(line: &str) -> Option<Act> {
+    let line = line.trim_end_matches(['\r', '\n']);
+    let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+    let needs = |rest: &str| (!rest.is_empty()).then(|| rest.to_owned());
+    Some(match word {
+        "open" => Act::Open,
+        "type" => Act::Type(rest.to_owned()),
+        "return" => Act::Return,
+        "escape" => Act::Escape,
+        "select" => Act::Select(needs(rest)?),
+        "unload" => Act::Unload(needs(rest)?),
+        "close" => Act::Close,
+        _ => return None,
+    })
+}
+
+/// Starts the driver for `controller`'s window if `TANDEM_INSTANT_DRIVER` is set.
+pub(crate) fn schedule_from_env(controller: &ChromeController) {
+    let Some(path) = std::env::var_os(DRIVER_VAR).map(PathBuf::from) else {
+        return;
+    };
+    let _ = std::fs::remove_file(&path);
+    let listener = match UnixListener::bind(&path) {
+        Ok(l) => l,
+        Err(error) => {
+            tracing::warn!(%error, "instant driver socket unavailable");
+            return;
+        }
+    };
+    tracing::info!(path = %path.display(), "instant driver listening");
+    let weak = Weak::from(controller);
+    crate::mac::main_queue::spawn(
+        "tandem-instant-driver",
+        move || {
+            let stream = listener.accept().ok()?.0;
+            let writer = stream.try_clone().ok()?;
+            Some((BufReader::new(stream), writer))
+        },
+        move |conn| {
+            if let Some((reader, writer)) = conn {
+                next(weak, reader, writer);
+            }
+        },
+    );
+}
+
+/// Reads the next line off the main thread, then runs it on the main thread.
+fn next(controller: Weak<ChromeController>, mut reader: BufReader<UnixStream>, writer: UnixStream) {
+    crate::mac::main_queue::spawn(
+        "tandem-instant-driver",
+        move || {
+            let mut line = String::new();
+            let read = reader.read_line(&mut line).unwrap_or(0);
+            (reader, (read > 0).then_some(line))
+        },
+        move |(reader, line)| {
+            let Some(line) = line else {
+                tracing::info!("instant driver done");
+                return;
+            };
+            let Some(this) = controller.load() else {
+                return;
+            };
+            let (reply, frame) = match parse(&line) {
+                Some(act) => run(&this, &act),
+                None => (format!("err unknown act {}", line.trim()), None),
+            };
+            drop(this);
+            reply_after_frame(controller, reader, writer, reply, frame, 0);
+        },
+    );
+}
+
+/// Most polls for the frame that shows an act, 2 ms apart.
+const FRAME_POLLS: u32 = 250;
+
+/// Sends `reply`, once a frame after `frame` (input uptime and epoch ms) showed,
+/// with that frame's time, then reads the next act.
+fn reply_after_frame(
+    controller: Weak<ChromeController>,
+    reader: BufReader<UnixStream>,
+    mut writer: UnixStream,
+    mut reply: String,
+    frame: Option<(f64, f64)>,
+    polls: u32,
+) {
+    if let Some((uptime, epoch)) = frame {
+        let last = crate::mac::frame_watch::last_frame();
+        if last <= uptime && polls < FRAME_POLLS {
+            crate::mac::main_queue::spawn(
+                "tandem-instant-driver",
+                || std::thread::sleep(std::time::Duration::from_millis(2)),
+                move |()| reply_after_frame(controller, reader, writer, reply, frame, polls + 1),
+            );
+            return;
+        }
+        if last > uptime {
+            reply.push_str(&format!(" {:.3}", epoch + (last - uptime) * 1000.0));
+        }
+    }
+    if writeln!(writer, "{reply}").is_err() {
+        return;
+    }
+    next(controller, reader, writer);
+}
+
+/// Milliseconds since the epoch.
+fn epoch_ms() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+}
+
+/// Runs `act` as an input stamped now. Returns the reply line, and the input's
+/// uptime and epoch ms when the reply waits for the frame that shows it.
+fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
+    tracing::debug!(?act, "instant driver");
+    let at = epoch_ms();
+    let uptime = NSProcessInfo::processInfo().systemUptime();
+    let done = recorder::with_input(uptime, || {
+        this.with_state(|s| match act {
+            Act::Open => {
+                s.perform(Command::NewTab);
+                Ok("")
+            }
+            Act::Type(text) => {
+                s.driver_type(text);
+                Ok("")
+            }
+            Act::Return => {
+                let ahead = s.ahead.tab();
+                s.driver_key(sel!(insertNewline:));
+                let used = ahead.is_some_and(|t| s.browser.tab(t).is_some());
+                Ok(if used { " ahead" } else { "" })
+            }
+            Act::Escape => {
+                s.driver_key(sel!(cancelOperation:));
+                Ok("")
+            }
+            Act::Select(text) => s.driver_select(text).map(|()| ""),
+            Act::Unload(text) => s.driver_unload(text).map(|()| ""),
+            Act::Close => {
+                s.perform(Command::CloseTab);
+                Ok("")
+            }
+        })
+    });
+    this.flush_requests();
+    this.feed_command();
+    match done {
+        Some(Ok(note)) => {
+            let frame = (!note.is_empty()).then_some((uptime, at));
+            (format!("ok {at:.3}{note}"), frame)
+        }
+        Some(Err(why)) => (format!("err {why}"), None),
+        None => ("err busy".to_owned(), None),
+    }
+}
+
+impl State {
+    /// Sets the command bar's input as typing would.
+    fn driver_type(&mut self, text: &str) {
+        if !self.command.is_open() {
+            return;
+        }
+        self.ui
+            .command
+            .field
+            .setStringValue(&NSString::from_str(text));
+        self.command_text_changed();
+    }
+
+    /// Sends the command bar a key, as its text field does.
+    fn driver_key(&mut self, selector: Sel) {
+        self.command_key(selector);
+    }
+
+    /// The first tab in the active window whose URL contains `text`.
+    fn driver_tab(&self, text: &str) -> Result<TabId, String> {
+        self.browser
+            .tabs()
+            .find(|t| t.url.contains(text))
+            .map(|t| t.id)
+            .ok_or_else(|| format!("no tab at {text}"))
+    }
+
+    /// Brings the tab at `text` to the front, as clicking its row does.
+    fn driver_select(&mut self, text: &str) -> Result<(), String> {
+        let tab = self.driver_tab(text)?;
+        self.browser.activate(tab).map_err(|e| format!("{e:?}"))?;
+        self.render(0.0);
+        Ok(())
+    }
+
+    /// Unloads the tab at `text`, as idle unloading does.
+    fn driver_unload(&mut self, text: &str) -> Result<(), String> {
+        let tab = self.driver_tab(text)?;
+        if self.unload_now(tab, UnloadReason::Idle) {
+            Ok(())
+        } else {
+            Err(format!("tab at {text} cannot unload"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_read_as_acts() {
+        assert_eq!(parse("open\n"), Some(Act::Open));
+        assert_eq!(parse("type go.dev\n"), Some(Act::Type("go.dev".into())));
+        assert_eq!(parse("type \n"), Some(Act::Type(String::new())));
+        assert_eq!(parse("select bbc.co"), Some(Act::Select("bbc.co".into())));
+        assert_eq!(parse("unload x y"), Some(Act::Unload("x y".into())));
+        assert_eq!(parse("select"), None);
+        assert_eq!(parse("jump"), None);
+    }
+}

@@ -12,11 +12,31 @@ pub(crate) enum Source {
     Back,
     /// The forward button.
     Forward,
+    /// An address typed in the command bar, or omnibox, of a new tab, then
+    /// Return. The first visit.
+    Typed,
+    /// The same, on the third visit, once tandem may load the page ahead.
+    TypedAgain,
+    /// Returning to a tab still loaded.
+    TabReturn,
+    /// Returning to a tab the browser unloaded.
+    UnloadedReturn,
 }
 
 impl Source {
     /// Every source, in the order the table lists them.
-    pub(crate) const ALL: [Source; 3] = [Source::Link, Source::Back, Source::Forward];
+    pub(crate) const ALL: [Source; 7] = [
+        Source::Link,
+        Source::Back,
+        Source::Forward,
+        Source::Typed,
+        Source::TypedAgain,
+        Source::TabReturn,
+        Source::UnloadedReturn,
+    ];
+
+    /// The sources of one page's link, back and forward.
+    pub(crate) const PAGE: [Source; 3] = [Source::Link, Source::Back, Source::Forward];
 
     /// Its name in the table.
     pub(crate) fn label(self) -> &'static str {
@@ -24,6 +44,10 @@ impl Source {
             Source::Link => "link click",
             Source::Back => "back",
             Source::Forward => "forward",
+            Source::Typed => "typed",
+            Source::TypedAgain => "typed again",
+            Source::TabReturn => "tab return",
+            Source::UnloadedReturn => "unloaded return",
         }
     }
 }
@@ -36,6 +60,8 @@ pub(crate) enum Served {
     Ahead,
     /// Restored from the back/forward cache.
     BackForwardCache,
+    /// A page still loaded, shown again: a tab returned to.
+    Live,
     /// The document came from the HTTP cache.
     HttpCache,
     /// Fetched over a connection that was already open, or opened ahead.
@@ -50,6 +76,7 @@ impl Served {
         match self {
             Served::Ahead => "ahead",
             Served::BackForwardCache => "bfcache",
+            Served::Live => "live",
             Served::HttpCache => "cache",
             Served::Warm => "warm",
             Served::Cold => "cold",

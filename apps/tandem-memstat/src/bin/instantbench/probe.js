@@ -4,7 +4,7 @@
 // the page's clock as milliseconds since the epoch.
 (() => {
   if (globalThis.__instant) return;
-  const s = (globalThis.__instant = { fcp: null, shows: [], nav: null });
+  const s = (globalThis.__instant = { fcp: null, shows: [], unhides: [], marks: [], nav: null });
   const origin = performance.timeOrigin;
   const nav = () => {
     const n = performance.getEntriesByType('navigation')[0];
@@ -29,6 +29,21 @@
       }
     }).observe({ type: 'paint', buffered: true });
   } catch (_) {}
+  // A hidden page shown again: a tab returned to, or a page loaded ahead moved
+  // into its tab. The first frame after it turns visible counts. A probe added
+  // after that still finds the moment it turned visible, buffered.
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.name === 'visible' && e.startTime > 0) s.marks.push(origin + e.startTime);
+      }
+    }).observe({ type: 'visibility-state', buffered: true });
+  } catch (_) {}
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      requestAnimationFrame(() => s.unhides.push(origin + performance.now()));
+    }
+  }, true);
   // The frame's own timestamp is when it began, which can be before the
   // restore, so the time the callback runs counts, as the frame is drawn.
   addEventListener('pageshow', (e) => {
