@@ -335,6 +335,12 @@ site-compat *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites {{ARGS}}
 
+# Public ad block and privacy test pages in one browser: --browser tandem, tandem-off or
+# chrome, in the background, about 4 minutes. Writes target/privacy/<browser>.json. Needs
+# the network and a bundle (just bundle-shell). See docs/privacy-tests.md.
+privacy-tests *ARGS:
+    node bench/sites/privacy.mjs {{ARGS}}
+
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
 # the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.
 # A few minutes and well under $1. Pass --accept to keep this run as the accepted one,

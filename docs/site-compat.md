@@ -1,6 +1,6 @@
 # Site compatibility
 
-"Sites just work" is the top reason people stay with a browser or leave it. Chromium covers most of it. tandem adds layers that can still break a site: ad and tracker blocking and its hiding stylesheet (ADR 0048), tailors (ADR 0052), Chromium features tandem turns off (`crates/tandem-engine-cef/src/switches.rs`), scripts tandem injects, and gaps in CEF. The site compatibility suite checks real sites against those layers, so we hear about a broken site before a user does.
+"Sites just work" is the top reason people stay with a browser or leave it. Chromium covers most of it. tandem adds layers that can still break a site: ad and tracker blocking and its hiding stylesheet (ADR 0048), tailors (ADR 0052), Chromium features tandem turns off (`crates/tandem-engine-cef/src/switches.rs`), scripts tandem injects, and gaps in CEF. The site compatibility suite checks real sites against those layers, so we hear about a broken site before a user does. What blocking catches on the public ad block and privacy test pages is in [privacy-tests.md](privacy-tests.md).
 
 ## Run it
 
