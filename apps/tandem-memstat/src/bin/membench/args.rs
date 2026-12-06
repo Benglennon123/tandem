@@ -76,6 +76,13 @@ pub(crate) struct Args {
     /// Where to write the JSON results. Defaults to target/membench/<time>.json.
     #[arg(long)]
     pub(crate) out: Option<PathBuf>,
+    /// Keep every window off screen and never activate a browser, as the energy
+    /// benchmark does, so a run with Chrome can go on beside the human's work.
+    /// tandem gets `TANDEM_BENCH_OFF_SCREEN=1`, a Chromium browser
+    /// `--window-position` and a move over DevTools. Tabs open with
+    /// `PUT /json/new` alone. Each run prints how many pages said they were visible.
+    #[arg(long)]
+    off_screen: bool,
     /// Start without asking first. On with --quick when only tandem runs.
     #[arg(long, short)]
     yes: bool,
@@ -116,6 +123,8 @@ pub(crate) struct Plan {
     pub(crate) rest: Duration,
     /// Whether to ask before starting.
     pub(crate) ask: bool,
+    /// Whether windows stay off screen and no browser is activated.
+    pub(crate) off_screen: bool,
 }
 
 impl Args {
@@ -168,7 +177,10 @@ impl Args {
             rest: Duration::from_secs(pick(self.rest, 10, 3)),
             // The quick loop runs in the background, so it asks only when another
             // browser, which takes focus, is in it.
-            ask: !self.yes && !(quick && subjects.iter().all(|s| s.kind == Kind::Tandem)),
+            ask: !self.yes
+                && !(quick
+                    && (self.off_screen || subjects.iter().all(|s| s.kind == Kind::Tandem))),
+            off_screen: self.off_screen,
             subjects,
         })
     }
