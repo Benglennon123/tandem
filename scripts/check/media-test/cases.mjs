@@ -34,6 +34,18 @@ export const CASES = [
   file('FLAC', 'flac.flac', 'audio'),
   file('H.264 and AAC in MP4', 'h264-aac.mp4', 'video', ['codecs']),
   file('AAC in M4A', 'aac.m4a', 'audio', ['codecs']),
+  file('HE-AAC in M4A', 'he-aac.m4a', 'audio', ['codecs']),
+  file('HE-AAC v2 in M4A', 'he-aac-v2.m4a', 'audio', ['codecs']),
+  file('H.264 High in MP4', 'h264-high.mp4', 'video', ['codecs']),
+  file('H.264 at 32 by 32, under the hardware minimum', 'h264-tiny.mp4', 'video', ['codecs']),
+  {
+    suite: 'local', name: 'HE-AAC through Media Source', needs: ['codecs'],
+    call: ['playMse', '/fixtures/he-aac-frag.mp4', 'audio/mp4; codecs="mp4a.40.5"'],
+  },
+  {
+    suite: 'local', name: 'AAC in ADTS through Media Source', needs: ['codecs'],
+    call: ['playMse', '/fixtures/aac.adts', 'audio/aac'],
+  },
   {
     suite: 'local', name: 'H.264 and AAC through Media Source', needs: ['codecs'],
     call: ['playMse', '/fixtures/h264-aac-frag.mp4', 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"'],

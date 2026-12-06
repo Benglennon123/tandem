@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Builds CEF from source with proprietary codecs (H.264, AAC), for tandem's visible tabs.
+# Builds CEF from source with H.264 and AAC decoded by macOS, for tandem's visible tabs.
 #
 #   scripts/release/build-cef-codecs.sh [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
 #
 # The official CEF download has no proprietary codecs, so Twitch, X, Vimeo and plain
 # .mp4 files fail. This builds the same CEF release that cef-rs pins, with
-# proprietary_codecs=true ffmpeg_branding=Chrome, and installs it where cef-dll-sys
-# can use it. See docs/cef-codecs.md.
+# proprietary_codecs=true but FFmpeg's Chromium config and no OpenH264, so H.264 and
+# AAC decode only through VideoToolbox and AudioToolbox. The patches in cef-patches/
+# make that work. It installs the result where cef-dll-sys can use it.
+# See docs/cef-codecs.md and docs/adr/0060-h264-and-aac-through-macos.md.
 #
 # Phases, each safe to re-run:
-#   sync     depot_tools, Chromium and CEF at the pinned commit, CEF patches applied
-#   gen      gn gen of out/Release_GN_arm64 with our GN_DEFINES
+#   sync     depot_tools, Chromium and CEF at the pinned commit, CEF's patches and ours
+#   gen      our patches checked, then gn gen of out/Release_GN_arm64 with GN_DEFINES
 #   build    autoninja of cefclient, which builds the framework and helpers
 #   distrib  the minimal distribution archive, and its SHA-256
 #   install  the archive laid out as <install dir>/<cef version>/cef_macos_aarch64
@@ -21,6 +23,8 @@
 #
 # Everything big goes under the work dir: sources, build output, depot_tools and its
 # caches, logs. Default /Volumes/External-ssd/cef-build, or CEF_BUILD_DIR.
+# Our Chromium patches are read from cef-patches/ next to this script, or
+# CEF_CODECS_PATCHES.
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
 set -euo pipefail
 
@@ -40,7 +44,7 @@ while [[ $# -gt 0 ]]; do
     --jobs) jobs="$2"; shift 2 ;;
     --from) from="$2"; shift 2 ;;
     --only) only="$2"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -58,7 +62,11 @@ fi
 # PGO). No symbols and no dSYMs, to save hours and tens of GB. Warnings stay
 # warnings, since this Xcode is newer than the one Chromium tests with.
 # Chromium sizes the link pool from RAM itself, and refuses concurrent_links with ThinLTO.
-gn_defines="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome"
+# proprietary_codecs turns on the MP4, ADTS and MPEG-2 TS parsers and the OS decoder
+# paths. ffmpeg_branding=Chromium leaves FFmpeg's H.264 and AAC decoders out, and
+# media_use_openh264=false leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
+gn_defines="is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium"
+gn_defines+=" media_use_openh264=false"
 gn_defines+=" symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 enable_dsyms=false"
 gn_defines+=" treat_warnings_as_errors=false"
 gn_defines+="${CEF_CODECS_EXTRA_GN_DEFINES:+ $CEF_CODECS_EXTRA_GN_DEFINES}"
@@ -71,6 +79,7 @@ logs="$work/logs"
 artifacts="$work/distrib"
 install_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
 tools="$work/tools"
+patches="${CEF_CODECS_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cef-patches}"
 
 log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -167,6 +176,10 @@ phase_sync() {
   # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
   # Re-runs fetch only what changed. A new CEF commit on the same branch is a small
   # update, and a new Chromium tag a bigger one.
+  # --force-update: with --no-chromium-history a checkout cannot move to a new
+  # Chromium tag, so on a CEF branch bump automate-git deletes it and checks the new
+  # tag out from the git cache. Without the flag it stops instead. On the same tag it
+  # only re-runs gclient sync, which resets the tree, and our patches go back on below.
   python3 "$tools/automate-git-$cef_commit.py" \
     --download-dir="$download_dir" \
     --depot-tools-dir="$depot_tools" \
@@ -176,6 +189,7 @@ phase_sync() {
     --with-pgo-profiles \
     --arm64-build \
     --no-debug-build \
+    --force-update \
     --no-build \
     --no-distrib \
     2>&1 | tee "$logs/sync.log"
@@ -183,6 +197,30 @@ phase_sync() {
   local head
   head="$(git -C "$src/cef" rev-parse HEAD)"
   [[ "$head" == "$cef_commit" ]] || die "CEF is at $head, expected $cef_commit"
+  apply_patches
+}
+
+# Applies cef-patches/*.patch to the Chromium tree, after CEF's own. A patch already
+# applied is skipped, so re-runs are safe. One that applies neither way stops the
+# build here, before hours of compiling. After a CEF bump, refresh it by hand.
+apply_patches() {
+  [[ -d "$patches" ]] || die "no patches folder at $patches. Copy cef-patches/ next to the script."
+  local patch name count=0
+  for patch in "$patches"/*.patch; do
+    [[ -e "$patch" ]] || continue
+    name="$(basename "$patch")"
+    if git -C "$src" apply --reverse --check "$patch" 2>/dev/null; then
+      log "patch $name: already applied"
+    elif git -C "$src" apply --check "$patch" 2>/dev/null; then
+      git -C "$src" apply "$patch"
+      log "patch $name: applied"
+    else
+      git -C "$src" apply --check "$patch" 2>&1 | sed 's/^/  /' >&2 || true
+      die "patch $name does not apply to this Chromium. Refresh it for the new CEF."
+    fi
+    count=$((count + 1))
+  done
+  [[ "$count" -gt 0 ]] || die "no patches in $patches"
 }
 
 # DEPOT_TOOLS_UPDATE=0 also skips depot_tools' own Python setup, which gn and
@@ -196,6 +234,7 @@ bootstrap_depot_tools() {
 
 phase_gen() {
   [[ -d "$src/cef" ]] || die "no checkout at $src. Run the sync phase first."
+  apply_patches
   bootstrap_depot_tools
   # gclient_hook.py translates CEF's API, applies CEF's patches (skipping ones already
   # applied) and runs gn gen for each config in GN_OUT_CONFIGS.

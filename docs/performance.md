@@ -1095,7 +1095,7 @@ Verdict:
 Chromium's subresource filter (`components/subresource_filter`) matches requests in the renderer against an indexed ruleset that every renderer maps from one file. It would take tandem's call off the IO thread. But CEF's proxy hop stays, since CEF installs it for every browser, and what it would save is the 2 ms per page measured above. It also costs:
 
 - A patch to CEF's Alloy runtime, which does not create the subresource filter's throttle manager or renderer agent, plus our own activation in place of Safe Browsing's.
-- Our own CEF build for releases. Releases use the official CEF today (ADR 0030), so this waits on the codec licensing question too. Every cef-rs bump means rebasing the patch and a build of several hours.
+- Another Chromium patch. Releases ship our own CEF build since ADR 0060, so the build is there, but every patch is rebased on each cef-rs bump.
 - Rules the indexed format cannot hold: no regular expressions, and less of EasyList's options than adblock-rust reads. Hiding rules would still come from tandem.
 
 At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `slow frame` lines start to follow loads.

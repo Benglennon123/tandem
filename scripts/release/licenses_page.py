@@ -108,7 +108,8 @@ def link(url, text=None):
 def source_page(src):
     """The source page: where the source of each part of this build is.
 
-    src holds cef_version, cef_commit, chromium_version, adblock_version and codecs.
+    src holds cef_version, cef_commit, chromium_version, adblock_version and cef_build,
+    one of official, macos or ffmpeg (see licenses.sh).
     """
     chromium = src["chromium_version"]
     cef = src["cef_version"]
@@ -118,11 +119,21 @@ def source_page(src):
     cef_file = f"source-cef-{cef.split('+')[0]}.tar.gz"
     adblock_file = f"source-adblock-{adblock}.crate"
     releases = f"{REPO}/releases"
-    built = ("built from that commit by scripts/release/build-cef-codecs.sh"
-             if src["codecs"] else "the official build")
-    if src["codecs"]:
+    cef_build = src["cef_build"]
+    patches_file = f"source-cef-patches-{cef.split('+')[0]}.tar.gz"
+    if cef_build == "official":
+        built = "the official build"
+    else:
+        built = ("built from that commit by scripts/release/build-cef-codecs.sh, with "
+                 "tandem's small Chromium patches. Each tandem release carries the script "
+                 f"and the patches as {patches_file}")
+    if cef_build == "ffmpeg":
         decoders = ("This build uses Chrome's FFmpeg settings, with H.264 and AAC. It is a "
                     "development build, made with scripts/release/build-cef-codecs.sh.")
+    elif cef_build == "macos":
+        decoders = ("This build uses Chromium's FFmpeg settings: FLAC, MP3, Opus, Vorbis and "
+                    "PCM audio. H.264 and AAC are decoded by macOS, through VideoToolbox and "
+                    "AudioToolbox, not by FFmpeg.")
     else:
         decoders = ("This build uses Chromium's FFmpeg settings: FLAC, MP3, Opus, Vorbis and "
                     "PCM audio, with no H.264 or AAC.")

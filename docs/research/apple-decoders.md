@@ -1,6 +1,6 @@
 # H.264 and AAC through Apple's decoders
 
-Research, December 2026. No code changed yet. It answers the follow-up in [cef-codecs.md](../cef-codecs.md): can tandem play H.264 and AAC with no patented decoder of its own, by decoding through VideoToolbox and AudioToolbox?
+Research, December 2026. Done since, in [ADR 0060](../adr/0060-h264-and-aac-through-macos.md) and `scripts/release/cef-patches/`, which also strip ADTS headers and decode HE-AAC at full rate. It answers the follow-up in [cef-codecs.md](../cef-codecs.md): can tandem play H.264 and AAC with no patented decoder of its own, by decoding through VideoToolbox and AudioToolbox?
 
 Short answer: yes, with a small Chromium patch. H.264 video needs a one-line patch. AAC audio needs about 40 lines. Whether that clears the patent question is for a lawyer, and the questions to ask are listed at the end.
 

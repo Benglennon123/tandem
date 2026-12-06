@@ -6,11 +6,14 @@
 #   source-ffmpeg-chromium-<chromium>.tar.gz  Chromium's FFmpeg, at the revision the
 #                                             Chromium tag's DEPS pins. LGPL 2.1+.
 #   source-cef-<cef>.tar.gz                   CEF at the commit of the build shipped.
+#   source-cef-patches-<cef>.tar.gz           build-cef-codecs.sh and cef-patches/, how
+#                                             tandem built the framework from CEF.
 #   source-adblock-<version>.crate            adblock-rust, as crates.io serves it.
 #                                             MPL-2.0. Checked against Cargo.lock.
 #
-# It stops if Chromium's FFmpeg config for this Mac is not LGPL, or if a release build
-# would ship H.264 or AAC decoders.
+# It stops if Chromium's FFmpeg config for this Mac is not LGPL, if a release build
+# would ship FFmpeg's H.264 or AAC decoders, or if CEF_DIR is not our build that
+# decodes them through macOS (docs/adr/0060-h264-and-aac-through-macos.md).
 #
 # Usage: scripts/release/sources.sh OUT_DIR CEF_DIR
 #   CEF_DIR  the CEF distribution the app was built with, holding include/cef_version.h
@@ -66,6 +69,19 @@ if grep -Eq 'ff_(h264|hevc|aac)_decoder' "$work/ffmpeg/$config/libavcodec/codec_
   echo "sources: Chromium's FFmpeg config now decodes H.264, HEVC or AAC. See docs/licenses.md." >&2
   exit 1
 fi
+
+# The framework is our build, with FFmpeg's Chromium config and no OpenH264. The
+# marker records the GN args it was built with.
+marker="$cef_dir/tandem-codecs.txt"
+if [[ ! -s "$marker" ]] || ! grep -q 'ffmpeg_branding=Chromium' "$marker" \
+  || ! grep -q 'media_use_openh264=false' "$marker"; then
+  echo "sources: $cef_dir is not our CEF build that decodes H.264 and AAC through macOS." >&2
+  echo "sources: run just build-cef-codecs. See docs/cef-codecs.md." >&2
+  exit 1
+fi
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tar -czf "$out/source-cef-patches-${cef_version%%+*}.tar.gz" -C "$here" \
+  build-cef-codecs.sh cef-patches
 
 curl -fsSL -o "$out/source-cef-${cef_version%%+*}.tar.gz" \
   "https://codeload.github.com/chromiumembedded/cef/tar.gz/$cef_commit"
