@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in tandem doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time. Please don't report a security problem here. See SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+  - type: input
+    id: tandem-version
+    attributes:
+      label: tandem version
+      description: From Settings, Updates. For a build from source, the commit (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: From Apple menu, About This Mac. Say whether it's Apple silicon or Intel.
+      placeholder: macOS 15.2, Apple silicon
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Whose tab
+      options:
+        - My tab
+        - An agent's tab
+        - Both
+        - Not about a tab
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, if one was involved
+      placeholder: Claude Code, Codex, Cursor ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Leave out anything private, such as URLs you'd rather not share.
