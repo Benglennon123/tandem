@@ -12,11 +12,14 @@
 //! `https` links only, never one that opens elsewhere or downloads, never an
 //! address that looks like it acts (`tandem_core::acting`), never a press with
 //! a modifier key, one page at a time. A page whose Content-Security-Policy
-//! forbids inline scripts also refuses the rule, so nothing loads ahead there.
+//! forbids inline scripts refuses the rule. There the script falls back to a
+//! `<link rel=prefetch>`, which the policy allows for the page's own origin.
+//! That puts the document in the HTTP cache, so it helps only where the
+//! document may be cached.
 //!
 //! Chromium's prerendering would show the page at once, but Alloy browsers
-//! refuse it (`PreloadingDisabled`): their delegate does not support it. See
-//! `docs/research/instant-experiments.md`.
+//! refuse it (`PreloadingDisabled`): CEF's delegate returns that. See
+//! `docs/research/instant-prerender.md`.
 
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
@@ -126,5 +129,9 @@ mod tests {
         assert!(js.contains(r#"["log","out"]"#));
         assert!(js.contains(r#""token""#));
         assert!(script(-1).contains("const HOVER_MS = -1;"));
+        assert!(
+            js.contains("securitypolicyviolation"),
+            "no fallback for a strict policy"
+        );
     }
 }

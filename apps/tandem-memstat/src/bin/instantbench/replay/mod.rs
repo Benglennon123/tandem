@@ -170,6 +170,7 @@ impl Replay<'_> {
             Some(host) => format!("https://{host}{target}"),
             None => target.to_owned(),
         };
+        tracing::trace!(url, purpose = header(head, "sec-purpose"), "request");
         std::thread::sleep(self.rtt);
         let found = self
             .archive
