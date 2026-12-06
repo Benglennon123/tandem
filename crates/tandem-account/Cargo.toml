@@ -1,0 +1,33 @@
+[package]
+name = "tandem-account"
+description = "The free, optional tandem account: WorkOS sign-in with PKCE, token refresh and the Keychain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tandem-core.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+tandem-workspace-hack.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework.workspace = true
+block2.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSError", "NSOperation", "NSString", "NSURL", "block2"] }
+objc2-app-kit = { workspace = true, features = ["NSWindow"] }
+objc2-authentication-services = { workspace = true, features = ["block2", "ASFoundation", "ASWebAuthenticationSession"] }
+
+[lints]
+workspace = true

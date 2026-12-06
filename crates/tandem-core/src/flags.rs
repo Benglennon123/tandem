@@ -159,6 +159,15 @@ pub const RECIPES: Flag = flag(
     "crates/tandem-recipes/src/lib.rs",
     Some(29),
 );
+/// The free, optional tandem account, signed in through WorkOS.
+pub const ACCOUNT: Flag = flag(
+    "TANDEM_ACCOUNT",
+    Kind::Product,
+    "The tandem account: sign in through WorkOS, kept in the Keychain.",
+    Unset::Off,
+    "crates/tandem-account/src/lib.rs",
+    Some(63),
+);
 /// Tailors: CSS and JavaScript the human keeps per site.
 pub const TAILORS: Flag = flag(
     "TANDEM_TAILORS",
@@ -473,6 +482,7 @@ pub const APP: Flag = flag(
 /// Every variable, in the order `docs/flags.md` lists them within each kind.
 pub const ALL: &[Flag] = &[
     RECIPES,
+    ACCOUNT,
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
@@ -507,6 +517,14 @@ pub const ALL: &[Flag] = &[
     CEF_CACHE,
     SOCKET,
     APP,
+    flag(
+        "TANDEM_WORKOS_CLIENT_ID",
+        Kind::Build,
+        "The WorkOS client ID the tandem account signs in with. Public, not a secret.",
+        Unset::Means("The staging client"),
+        "crates/tandem-account/src/config.rs",
+        Some(63),
+    ),
     flag(
         "TANDEM_TELEMETRY_KEY",
         Kind::Build,
@@ -810,6 +828,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (52, "0052-tailors-fit-a-site-to-you.md"),
     (53, "0053-hardened-runtime-entitlements-per-process.md"),
     (54, "0054-load-ahead-from-the-command-bar.md"),
+    (63, "0063-a-tandem-account-through-workos.md"),
 ];
 
 #[cfg(test)]

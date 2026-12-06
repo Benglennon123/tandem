@@ -33,6 +33,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
+| `TANDEM_ACCOUNT` | The tandem account: sign in through WorkOS, kept in the Keychain. | Off | `crates/tandem-account/src/lib.rs` | [0063](adr/0063-a-tandem-account-through-workos.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
@@ -87,6 +88,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
+| `TANDEM_WORKOS_CLIENT_ID` | The WorkOS client ID the tandem account signs in with. Public, not a secret. | The staging client | `crates/tandem-account/src/config.rs` | [0063](adr/0063-a-tandem-account-through-workos.md) |
 | `TANDEM_TELEMETRY_KEY` | The PostHog project key. Without it a release build sends nothing. Debug builds never send. | Sends nothing | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_TELEMETRY_CHANNEL` | `release` marks every event from a build made for people to use. `just release` sets it. | Events say `dev` | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |
 | `TANDEM_TELEMETRY_HOST` | The PostHog host. | The EU host | `crates/tandem-telemetry/src/consent.rs` | [0021](adr/0021-telemetry-you-can-read-and-turn-off.md) |

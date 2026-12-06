@@ -11,6 +11,7 @@
 // Each `unsafe` block says why it is sound.
 #![allow(unsafe_code)]
 
+mod account;
 mod app_delegate;
 mod choice_menu;
 mod content;
@@ -47,6 +48,7 @@ use objc2_app_kit::{
 };
 use tandem_core::{Control, TabId};
 
+pub use self::account::set_account_handler;
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};

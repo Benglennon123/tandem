@@ -2994,6 +2994,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-account"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "block2",
+ "getrandom 0.4.3",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-authentication-services",
+ "objc2-foundation",
+ "reqwest",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "tandem-adblock"
 version = "0.0.0"
 dependencies = [
@@ -3360,6 +3383,7 @@ dependencies = [
  "plist",
  "serde_json",
  "tandem-access",
+ "tandem-account",
  "tandem-adblock",
  "tandem-broker",
  "tandem-core",
@@ -3514,6 +3538,7 @@ dependencies = [
  "num-traits",
  "objc2",
  "objc2-app-kit",
+ "objc2-authentication-services",
  "objc2-av-foundation",
  "objc2-core-foundation",
  "objc2-core-graphics",

@@ -242,6 +242,10 @@ impl ChromeController {
             open_settings(self.mtm(), sel!(showSettings:));
             return;
         }
+        if matches!(command, Command::SignIn | Command::SignOut) {
+            crate::mac::account::run(command);
+            return;
+        }
         if command == Command::OpenAgents {
             open_settings(self.mtm(), sel!(showAgents:));
             return;

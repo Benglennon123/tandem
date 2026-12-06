@@ -1,0 +1,165 @@
+//! The tandem account in the app. On only with `TANDEM_ACCOUNT=1` for now. See
+//! `docs/adr/0063-a-tandem-account-through-workos.md`.
+//!
+//! The account lives behind one lock. Network calls run on their own threads, and the
+//! chrome hears the outcome on the main thread. The sign-in page opens in the system
+//! sheet over the front window.
+
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use objc2::MainThreadMarker;
+use objc2_app_kit::NSApplication;
+use tandem_account::authorize::Screen;
+use tandem_account::secrets::Keychain;
+use tandem_account::workos::WorkOs;
+use tandem_account::{Account, AccountError, Config, SignIn, sheet};
+use tandem_engine_cef::embed::post_to_ui;
+use tandem_ui_mac::model::Command;
+use tandem_ui_mac::model::account::{AccountState, set_state};
+
+type Live = Account<WorkOs, Keychain>;
+
+static ACCOUNT: OnceLock<Mutex<Live>> = OnceLock::new();
+
+/// Turns the account on when the flag asks, and picks up a kept session in the
+/// background. Call once at startup on the main thread.
+pub(crate) fn start() {
+    if !tandem_account::enabled() {
+        return;
+    }
+    let config = match Config::built_in() {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::warn!(%error, "account off: no client");
+            return;
+        }
+    };
+    set_state(AccountState::SignedOut);
+    tandem_ui_mac::mac::set_account_handler(command);
+    spawn("tandem-account-restore", move || {
+        let auth = match WorkOs::new(config.clone()) {
+            Ok(auth) => auth,
+            Err(error) => {
+                tracing::warn!(%error, "account off: no HTTP client");
+                return;
+            }
+        };
+        let profile = tandem_core::paths::default_profile_dir();
+        let secrets = Keychain::for_profile(&profile.to_string_lossy());
+        let account = ACCOUNT.get_or_init(|| Mutex::new(Account::new(config, auth, secrets)));
+        let restored = lock(account).restore().map(|user| user.is_some());
+        match restored {
+            Ok(true) => {
+                tracing::info!("account session restored");
+                post_state(AccountState::SignedIn);
+            }
+            Ok(false) => tracing::info!("account signed out"),
+            Err(error) => tracing::warn!(%error, "account session not restored yet"),
+        }
+    });
+}
+
+/// Runs [`Command::SignIn`] or [`Command::SignOut`]. Main thread.
+fn command(command: Command) {
+    match command {
+        Command::SignIn => sign_in(),
+        Command::SignOut => spawn("tandem-account-sign-out", || {
+            let Some(account) = ACCOUNT.get() else { return };
+            if let Err(error) = lock(account).sign_out() {
+                tracing::warn!(%error, "account sign-out");
+            }
+            post_state(AccountState::SignedOut);
+        }),
+        _ => {}
+    }
+}
+
+fn sign_in() {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(account) = ACCOUNT.get() else {
+        tracing::info!("account not ready yet");
+        return;
+    };
+    // Never wait on the lock here: a refresh may hold it over the network.
+    let started = match account.try_lock() {
+        Ok(account) => account.start_sign_in(Screen::SignIn),
+        Err(_) => {
+            tracing::info!("account busy, sign-in not started");
+            return;
+        }
+    };
+    let sign_in = match started {
+        Ok(sign_in) => sign_in,
+        Err(error) => {
+            tracing::warn!(%error, "account sign-in");
+            return;
+        }
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let Some(window) = app.keyWindow().or_else(|| app.mainWindow()) else {
+        tracing::warn!("account sign-in: no window to show the sheet over");
+        return;
+    };
+    let url = sign_in.url.clone();
+    let opened = sheet::open(
+        mtm,
+        &url,
+        &window,
+        Box::new(move |redirect| finish(sign_in, redirect)),
+    );
+    if let Err(error) = opened {
+        tracing::warn!(%error, "account sign-in sheet");
+    }
+}
+
+/// Swaps the redirect for a session, off the main thread.
+fn finish(sign_in: SignIn, redirect: Result<String, AccountError>) {
+    let redirect = match redirect {
+        Ok(redirect) => redirect,
+        Err(AccountError::Cancelled) => {
+            tracing::info!("account sign-in cancelled");
+            return;
+        }
+        Err(error) => {
+            tracing::warn!(%error, "account sign-in sheet");
+            return;
+        }
+    };
+    spawn("tandem-account-sign-in", move || {
+        let Some(account) = ACCOUNT.get() else { return };
+        match lock(account).finish_sign_in(&sign_in, &redirect) {
+            Ok(_) => post_state(AccountState::SignedIn),
+            Err(error) => tracing::warn!(%error, "account sign-in"),
+        }
+    });
+}
+
+/// A fresh access token for tandem's own services, refreshing if needed. Blocking:
+/// call it off the main thread.
+#[allow(dead_code)] // Sync calls this once it lands.
+pub(crate) fn access_token() -> Result<String, AccountError> {
+    let account = ACCOUNT.get().ok_or(AccountError::SignedOut)?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    lock(account).access_token(now)
+}
+
+fn lock(account: &Mutex<Live>) -> std::sync::MutexGuard<'_, Live> {
+    account
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn post_state(state: AccountState) {
+    post_to_ui(move || set_state(state));
+}
+
+fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {
+    if let Err(error) = std::thread::Builder::new().name(name.to_owned()).spawn(f) {
+        tracing::warn!(%error, name, "account thread did not start");
+    }
+}

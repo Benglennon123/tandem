@@ -3,6 +3,7 @@
 //! Typing "pin" offers "Pin tab". Choosing it runs the same [`Command`] the
 //! menu item runs. Actions rank below a strong tab or history match.
 
+use super::super::account::{self, AccountState};
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
 use super::super::keys::{Command, active};
@@ -40,6 +41,10 @@ enum Needs {
     Split,
     /// An active tab, with tailors on. See ADR 0052.
     Tailors,
+    /// The account on, with nobody signed in. See ADR 0063.
+    SignedOut,
+    /// The account on, with someone signed in.
+    SignedIn,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,
     /// An active tab on a site that blocks ads and trackers.
@@ -93,6 +98,8 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
     (Command::OpenAgents, "Agents", Needs::Nothing),
+    (Command::SignIn, "Sign in to tandem", Needs::SignedOut),
+    (Command::SignOut, "Sign out of tandem", Needs::SignedIn),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
@@ -195,6 +202,8 @@ pub(super) fn match_actions(
             }),
             Needs::Split => browser.active_split().is_some(),
             Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
+            Needs::SignedOut => account::state() == AccountState::SignedOut,
+            Needs::SignedIn => account::state() == AccountState::SignedIn,
             Needs::StorePage => browser
                 .active_tab()
                 .is_some_and(|t| offers_add_extension(&t.url)),
@@ -341,6 +350,22 @@ mod tests {
             Command::from_tag(Command::OpenSettings.tag()),
             Some(Command::OpenSettings)
         );
+    }
+
+    /// The only test that sets the account state, so tests never race on it.
+    #[test]
+    fn account_actions_follow_the_account() {
+        use crate::model::account::{AccountState, set_state, state};
+        let b = Browser::default();
+        assert!(titles("sign", &b).is_empty());
+        set_state(AccountState::SignedOut);
+        let out = titles("sign", &b);
+        set_state(AccountState::SignedIn);
+        let signed_in = titles("sign", &b);
+        assert_eq!(state(), AccountState::SignedIn);
+        set_state(AccountState::Off);
+        assert_eq!(out, ["Sign in to tandem"]);
+        assert_eq!(signed_in, ["Sign out of tandem"]);
     }
 
     #[test]
