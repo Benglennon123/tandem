@@ -9,10 +9,13 @@
 //! A tab loading again after it was unloaded can instead be covered with its
 //! last frame, so the human sees the page at once. That veil lifts when the new
 //! page first paints, not when it commits, so the page sheet never flashes in
-//! between. See `TANDEM_LAST_FRAME`.
+//! between. See `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
-//! The veil paints only. Clicks fall through to the browser. It lives in the
-//! tab's view, so it hides and comes back with the tab.
+//! The plain veil paints only. Clicks fall through to the browser. The picture
+//! catches every click and scroll instead, since they would land on a page the
+//! human cannot see yet, and reports them so the picture gives way. It dims
+//! when the live page is late, then gives way to the sheet. The veil lives in
+//! the tab's view, so it hides and comes back with the tab.
 
 use objc2::rc::Retained;
 use objc2::{AnyThread as _, MainThreadMarker, MainThreadOnly as _, Message as _};
@@ -21,9 +24,10 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSData, NSPoint, NSRect};
 
-use super::style::{FADE_DURATION, animate_then, reduce_motion};
-use super::views::{Fill, Surface};
-use crate::tokens::motion::Ease;
+use super::style::{FADE_DURATION, animate, animate_then, reduce_motion};
+use super::views::{EventView, Fill, Pointer, Source, Surface, ViewEvent};
+use crate::tokens::last_frame::DIM_OPACITY;
+use crate::tokens::motion::{BASE, Ease};
 
 thread_local! {
     /// How many veils showed a last frame, for the instant benchmark's driver.
@@ -41,12 +45,15 @@ pub struct PageVeil {
     page: Retained<NSView>,
     /// None once lifted.
     view: Option<Retained<Surface>>,
+    /// The last frame over the sheet, if it shows one.
+    picture: Option<Retained<EventView>>,
 }
 
 impl std::fmt::Debug for PageVeil {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PageVeil")
             .field("lifted", &self.view.is_none())
+            .field("picture", &self.picture.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -65,40 +72,103 @@ impl PageVeil {
         Self {
             page: page.retain(),
             view: Some(view),
+            picture: None,
         }
     }
 
     /// Covers `page` with its last frame, `jpeg`, over the page sheet, drawn
     /// from the top left at one point per image pixel. Falls back to the plain
-    /// sheet if the image does not read.
+    /// sheet if the image does not read. The picture keeps every click and
+    /// scroll from the page below, and calls `touched` on a press or a scroll.
     #[must_use]
-    pub fn cover_with_frame(mtm: MainThreadMarker, page: &NSView, jpeg: &[u8]) -> Self {
-        let veil = Self::cover(mtm, page);
+    pub fn cover_with_frame(
+        mtm: MainThreadMarker,
+        page: &NSView,
+        jpeg: &[u8],
+        touched: impl Fn() + 'static,
+    ) -> Self {
+        let mut veil = Self::cover(mtm, page);
         let data = NSData::with_bytes(jpeg);
         let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
             return veil;
         };
-        if let Some(sheet) = &veil.view {
-            let bounds = sheet.bounds();
-            let size = image.size();
-            // Pinned to the top left, as the page lays out.
-            let (y, pin) = if sheet.isFlipped() {
-                (0.0, NSAutoresizingMaskOptions::ViewMaxYMargin)
-            } else {
-                (
-                    bounds.size.height - size.height,
-                    NSAutoresizingMaskOptions::ViewMinYMargin,
-                )
-            };
-            let frame = NSRect::new(NSPoint::new(0.0, y), size);
-            let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), frame);
-            view.setImage(Some(&image));
-            view.setImageScaling(NSImageScaling::ScaleNone);
-            view.setAutoresizingMask(pin | NSAutoresizingMaskOptions::ViewMaxXMargin);
-            sheet.addSubview(&view);
-            FRAME_COVERS.with(|n| n.set(n.get() + 1));
-        }
+        let Some(sheet) = &veil.view else {
+            return veil;
+        };
+        let fill = NSAutoresizingMaskOptions::ViewWidthSizable
+            | NSAutoresizingMaskOptions::ViewHeightSizable;
+        // The sheet takes hits now, so its picture sees them.
+        sheet.set_passive(false);
+        let picture = EventView::new(mtm, Source::LastFrame, true, false);
+        picture.setFrame(sheet.bounds());
+        picture.setAutoresizingMask(fill);
+        picture.set_handler(Box::new(move |_, event| {
+            let press = matches!(
+                event,
+                ViewEvent::Pointer {
+                    kind: Pointer::Down | Pointer::Secondary | Pointer::Middle,
+                    ..
+                } | ViewEvent::Scroll { .. }
+            );
+            if press {
+                touched();
+            }
+            // Nothing passes on: it would act on a page not yet seen.
+            true
+        }));
+        // The event view is flipped, so the picture pins to its top left.
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), image.size());
+        let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), frame);
+        view.setImage(Some(&image));
+        view.setImageScaling(NSImageScaling::ScaleNone);
+        view.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewMaxYMargin | NSAutoresizingMaskOptions::ViewMaxXMargin,
+        );
+        picture.addSubview(&view);
+        sheet.addSubview(&picture);
+        veil.picture = Some(picture);
+        FRAME_COVERS.with(|n| n.set(n.get() + 1));
         veil
+    }
+
+    /// True while the veil shows a last frame.
+    #[must_use]
+    pub fn shows_frame(&self) -> bool {
+        self.picture.is_some()
+    }
+
+    /// The live page is late: dims the picture into the sheet, so it cannot
+    /// pass for the page. With Reduce Motion it dims at once.
+    pub fn dim(&self) {
+        let Some(picture) = &self.picture else { return };
+        if reduce_motion() {
+            picture.setAlphaValue(DIM_OPACITY);
+            return;
+        }
+        let picture = picture.clone();
+        animate(BASE, move || picture.setAlphaValue(DIM_OPACITY));
+    }
+
+    /// Takes the picture away and leaves the plain sheet, which lifts as for
+    /// any new page. The sheet lets clicks through again.
+    pub fn drop_frame(&mut self) {
+        let Some(picture) = self.picture.take() else {
+            return;
+        };
+        if let Some(sheet) = &self.view {
+            sheet.set_passive(true);
+        }
+        if reduce_motion() {
+            picture.removeFromSuperview();
+            return;
+        }
+        let fading = picture.clone();
+        animate_then(
+            FADE_DURATION,
+            Ease::In,
+            move || fading.setAlphaValue(0.0),
+            move || picture.removeFromSuperview(),
+        );
     }
 
     /// Puts the veil back on top. The browser adds its own view after the veil

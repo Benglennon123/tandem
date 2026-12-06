@@ -1,17 +1,19 @@
 //! A page's last frame, kept as a small JPEG when its tab leaves the screen, so
 //! the chrome can show it at once if the tab is unloaded and the human comes
-//! back. See `TANDEM_LAST_FRAME` in `tandem_core::flags`.
+//! back. See `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
 //! The capture goes through in-process DevTools, the one way to read a windowed
 //! browser's pixels, from the page's compositor surface. The observer it needs is
-//! removed again at once, so a human's page keeps no DevTools session.
+//! removed again at once, so a human's page keeps no DevTools session. Pages
+//! that must never be kept are refused, see [`crate::frame_guard`].
 
 use std::time::Duration;
 
 use serde_json::json;
 
-use super::{BrowserHandle, devtools, post_to_ui};
+use super::{BrowserHandle, devtools, no_store, post_to_ui};
 use crate::agent::capture;
+use crate::frame_guard;
 
 /// How long a capture may take before it is given up.
 const TIMEOUT: Duration = Duration::from_millis(400);
@@ -25,28 +27,32 @@ const MAX_WIDTH: f64 = 1600.0;
 impl super::EmbeddedBrowser {
     /// Captures the page as it is on screen now, at one image pixel per CSS
     /// pixel, then tells Chromium the page is hidden if `still_hidden` says so.
-    /// Calls `done` on the UI thread with the JPEG, or with `None` if it failed,
-    /// took too long, or an agent drives the page. Hiding waits for the capture,
-    /// since a hidden page drops its frame.
+    /// Calls `done` on the UI thread with the JPEG and the page's URL, or with
+    /// `None` if it failed, took too long, an agent drives the page, the page
+    /// said `no-store`, or a password or one-time code field is in use. Hiding
+    /// waits for the capture, since a hidden page drops its frame.
     pub fn hide_after_capture(
         &self,
         still_hidden: impl FnOnce() -> bool + Send + 'static,
-        done: impl FnOnce(Option<Vec<u8>>) + Send + 'static,
+        done: impl FnOnce(Option<(Vec<u8>, String)>) + Send + 'static,
     ) {
         let handle = self.handle();
         let owned = handle.owner.lock().map(|o| o.is_some()).unwrap_or(true);
+        let no_store = handle.slot.live().is_none_or(|b| no_store::marked(b.id()));
         let finish = move |handle: BrowserHandle, jpeg: Option<Vec<u8>>| {
             let slot = handle.slot.clone();
             post_to_ui(move || {
+                // The page's address, read here on the UI thread, goes with it.
+                let url = slot.live().and_then(|live| live.url());
                 slot.run(move |live| {
                     if still_hidden() {
                         live.set_hidden(true);
                     }
                 });
-                done(jpeg);
+                done(jpeg.zip(url));
             });
         };
-        if owned {
+        if owned || no_store {
             finish(handle, None);
             return;
         }
@@ -75,6 +81,14 @@ impl super::EmbeddedBrowser {
 
 async fn capture_now(handle: BrowserHandle) -> Option<Vec<u8>> {
     let tools = devtools::DevTools::attach(handle).await.ok()?;
+    let check = tools
+        .call("Runtime.evaluate", frame_guard::secret_check())
+        .await
+        .ok()?;
+    if frame_guard::shows_secret(&check) {
+        tracing::debug!("last frame refused: a secret field is in use");
+        return None;
+    }
     let metrics = tools.call("Page.getLayoutMetrics", json!({})).await.ok()?;
     let layout = capture::layout(&metrics)?;
     let reply = tools

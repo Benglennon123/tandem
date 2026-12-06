@@ -97,6 +97,13 @@ pub trait ContentSource {
     /// throttle until [`ContentSource::tab_shown`].
     fn tab_hidden(&mut self, _tab: TabId) {}
 
+    /// The human pressed a key or a mouse button in the tab's shown page. A
+    /// picture standing in for the page gives way to the live one.
+    fn page_input(&mut self, _tab: TabId) {}
+
+    /// History was cleared. Drop anything kept from the pages visited.
+    fn history_cleared(&mut self) {}
+
     /// The tab gave its page back, for `reason`. Drop its page but keep what is
     /// needed to load it again: the chrome asks [`ContentSource::view_for_tab`] when
     /// it is next shown.

@@ -25,6 +25,17 @@ wrap_resource_request_handler! {
             }
             ReturnValue::CONTINUE
         }
+
+        fn on_resource_response(
+            &self,
+            browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _request: Option<&mut Request>,
+            response: Option<&mut Response>,
+        ) -> ::std::os::raw::c_int {
+            super::no_store::record(browser.as_deref(), response.as_deref());
+            0
+        }
     }
 }
 

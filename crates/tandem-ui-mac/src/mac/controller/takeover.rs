@@ -96,6 +96,7 @@ impl State {
             }
             _ => return,
         };
+        self.content.page_input(tab);
         if let Some(control) = self.browser.human_input(tab, input) {
             self.content.control_changed(tab, &control);
             self.render(FADE_DURATION);

@@ -27,6 +27,7 @@ pub mod icon_fit;
 pub mod import_setup;
 pub mod input;
 pub mod keys;
+pub mod last_frame;
 pub mod layout;
 pub mod licenses;
 pub mod link;

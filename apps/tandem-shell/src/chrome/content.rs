@@ -178,6 +178,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::LoadStarted { url } => {
                     super::reloads::committed(tab);
                     crate::veils::load_started(tab, &url);
+                    crate::last_frames::navigated(&url);
                     crate::launch::page_committed(tab);
                     problems::load_started(tab);
                     protected_media::load_started(tab, &url);
@@ -434,6 +435,10 @@ impl ContentSource for CefContent {
         if !self.kind.is_private() {
             super::reloads::unloaded(tab, reason);
         }
+        if reason == UnloadReason::Profile {
+            // It loads again in another profile: its picture belongs to this one.
+            crate::last_frames::forget(tab);
+        }
         self.drop_page(tab);
     }
 
@@ -462,17 +467,18 @@ impl ContentSource for CefContent {
             super::reloads::hidden(tab);
         }
         lock(&self.shown).remove(&tab);
-        if crate::last_frames::enabled() && !self.kind.is_private() {
+        // Private windows keep no picture of their pages.
+        if !self.kind.is_private() {
             if let Some(page) = self.pages.borrow().get(&tab) {
                 page.with_live(LiveBrowser::ask_place);
                 // Keep the frame on screen now, in case the tab unloads.
                 let (shown, again) = (Arc::clone(&self.shown), Arc::clone(&self.shown));
                 page.hide_after_capture(
                     move || !lock(&shown).contains(&tab),
-                    move |jpeg| {
+                    move |frame| {
                         // Shown again meanwhile: the tab is live, keep nothing.
-                        if let Some(jpeg) = jpeg.filter(|_| !lock(&again).contains(&tab)) {
-                            crate::last_frames::keep(tab, jpeg);
+                        if let Some((jpeg, url)) = frame.filter(|_| !lock(&again).contains(&tab)) {
+                            crate::last_frames::keep(tab, jpeg, &url);
                         }
                     },
                 );
@@ -484,6 +490,14 @@ impl ContentSource for CefContent {
             page.ask_place();
             page.set_hidden(true);
         });
+    }
+
+    fn page_input(&mut self, tab: TabId) {
+        crate::veils::touched(tab);
+    }
+
+    fn history_cleared(&mut self) {
+        crate::last_frames::forget_all("history cleared");
     }
 
     fn find(&mut self, tab: TabId, request: &FindRequest) {

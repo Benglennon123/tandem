@@ -134,6 +134,14 @@ PR #346, not merged: the fix does not work yet.
 - Agent screenshots in `agent/capture.rs` use the same clip and scale, so each one makes the page draw again. Worth a memory check of its own.
 - Not followed up: the ad blocker's hiding lookup, `blocking::hide`, takes 0.2 to 0.55 ms on the UI thread at each main frame commit. That is too small to explain the 6 ms back and forward gap with Chrome, which this round did not look into.
 
+### On for everyone, 2026-12-06
+
+Shipped with its flag removed, ADR 0061. It now refuses `no-store` pages and pages with a password or one-time code in use, keeps the 12 newest frames for 30 minutes at most, and dims, then drops, a picture whose page is late.
+
+- `just instant-bench --phases tabs --sites 5 --rounds 3`: unloaded return p50 98 ms on main, 16 ms with frames, 106 ms in Chrome. Every return in the run showed its frame.
+- `just mem-tabs 20,60 --runs 2`, main, this change and Chrome interleaved: 2390, 2456 and 2818 MB at 20 tabs; 5668, 5825 and 7092 MB at 60. +3% over main, all of it in renderers. The GPU process was level this time, where #346 saw +90 MB. tandem stays 13% and 18% below Chrome.
+- Not tried again: capturing at unload (#346's view lifetime problem) and shrinking on the capture thread (same cost in #346).
+
 ## Links loaded ahead on sites whose policy refuses the rule
 
 What: a fallback in `TANDEM_LINK_AHEAD`'s script. MDN, go.dev and postgresql.org have a Content-Security-Policy without `unsafe-inline`, so they refuse the inline speculation rule and got nothing ahead. When the policy refuses tandem's rule, the page fires `securitypolicyviolation` on it. The script then switches that page to a `<link rel=prefetch>` for the current link and every later one. All three policies allow `'self'`, and the script only loads same-origin links, so the policy lets the fetch through. The rest of the script's rules stay: one link at a time, chosen by tandem, dropped when the page hides.
