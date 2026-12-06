@@ -251,7 +251,7 @@ The suites now use a Vimeo video served clear. In tandem and Chrome alike:
 | Local features, 25 cases with `mse-playback` | 25 work | 25 work |
 | `just media-test --suite all` | 25 of 25, Vimeo played 5 s, 150 frames | |
 
-A Vimeo video that needs Widevine stays a known limit, as Netflix and Spotify are.
+A Vimeo video served only with Widevine stays a known limit, with Netflix and Spotify. We plan to apply to Google for a Widevine agreement in the future.
 
 ### 2026-12-06, the fast runner
 
@@ -263,7 +263,7 @@ The first run with every browser at once, on main with CEF 158, took 116 seconds
 | tandem, blocking off | 55 | 4 | 2 |
 | Chrome | 55 | 1 | 5 |
 
-- **Netflix and Spotify**: no Widevine, since main keeps the CDM out. Their known limit.
+- **Netflix and Spotify**: no Widevine, since main keeps the CDM out. Their known limit, as for Vimeo videos served only with Widevine. We plan to apply for a Google agreement in the future.
 - **Discord sign-in**: a navigation timeout under load. Visited again, it works.
 - **Stack Overflow**: a Cloudflare check. Visited again, Chrome got it too, after many visits that day.
 - **Vimeo**: the video loaded its metadata and `play()` never settled, in agent tabs, blocking on and off. Not CEF 158 and not agent tabs. Vimeo serves the suite's old video, 76979871, only encrypted, for Widevine and PlayReady, and tandem keeps the Widevine CDM out since the evening of 2026-12-05, after that day's runs. With no key system the player still appends the encrypted segments, so 6 seconds buffer and nothing decodes. `just media-test --suite all` passed because that suite turns Widevine on. With `TANDEM_WIDEVINE=1` the same agent tab plays it. The site suite, the `vimeo-watch` journey and media-test now use 22439234, which Vimeo serves clear, and the feature suite has `mse-playback`, a local stream played in the agent's tab. Fixed, see above.

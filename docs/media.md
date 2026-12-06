@@ -61,9 +61,9 @@ tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to 
 
 `just media-test --suite sites` shows the current state. In December 2026, Twitch, X, Reddit, TikTok and a live Kick channel played. Vimeo serves some public videos only with Widevine, which tandem keeps off, such as 76979871, the suites' video until 2026-12-06. Others it serves clear, so the suites now use 22439234, which plays. Kick's home page, logged out, no longer plays a stream, so its case finds no video.
 
-## DRM: Spotify and Netflix
+## DRM: Spotify, Netflix and some Vimeo videos
 
-Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays. See Widevine in [licenses](licenses.md). We will look at bringing it back if enough people use tandem and ask for it. `TANDEM_WIDEVINE=1` lets it back in for testing. The rest of this section is what we found while it was on, kept for when it comes back.
+Widevine is off for now, by decision. tandem keeps the CDM out, so no DRM plays: Netflix, Spotify, and Vimeo videos served only with Widevine, such as 76979871. These are known limits. See Widevine in [licenses](licenses.md). We plan to apply to Google for a Widevine agreement in the future. It also brings VMP, so Spotify and Netflix would play. `TANDEM_WIDEVINE=1` lets it back in for testing. The rest of this section is what we found while it was on, kept for when it comes back.
 
 ### What works
 
