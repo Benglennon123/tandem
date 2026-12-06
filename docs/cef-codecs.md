@@ -1,6 +1,6 @@
 # CEF with H.264 and AAC
 
-The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on, decoded by macOS. tandem ships no H.264 or AAC decoder of its own: VideoToolbox decodes H.264 and AudioToolbox decodes AAC, as in Safari and Firefox. See ADR 0030 and ADR 0060.
+The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on, decoded by macOS. tandem ships no H.264 or AAC decoder of its own: VideoToolbox decodes H.264 and AudioToolbox decodes AAC, as in Safari and Firefox. See ADR 0030 and ADR 0062.
 
 Dev builds and releases both use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it, and `release-macos.sh` builds from the same place.
 
@@ -118,7 +118,7 @@ A patch release on the same branch reuses the checkout and the build output, so 
 
 ## Licensing
 
-H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Our build ships no H.264 or AAC decoder either. It hands both to macOS, which is licensed for them, as Firefox and Safari do on a Mac. See ADR 0060 and [Licenses](licenses.md), under H.264 and AAC.
+H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Our build ships no H.264 or AAC decoder either. It hands both to macOS, which is licensed for them, as Firefox and Safari do on a Mac. See ADR 0062 and [Licenses](licenses.md), under H.264 and AAC.
 
 `release-macos.sh` refuses a CEF without this build's marker, `tandem-codecs.txt`, naming `ffmpeg_branding=Chromium` and `media_use_openh264=false`. `sources.sh` refuses it too, and still refuses an FFmpeg config that decodes H.264, HEVC or AAC.
 

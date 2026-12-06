@@ -372,7 +372,7 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
-/// A tab's last frame, shown while its page loads again. See ADR 0061.
+/// A tab's last frame, shown while its page loads again. See ADR 0062.
 pub mod last_frame {
     /// Opacity of the picture over `sheet` once the live page is late.
     pub const DIM_OPACITY: f64 = 0.55;

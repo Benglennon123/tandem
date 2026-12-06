@@ -231,7 +231,7 @@ The replay counts what each click costs the site: every request from the start o
 
 `--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
 
-A tab covered with its last frame (ADR 0061) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
+A tab covered with its last frame (ADR 0062) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
 
 It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, in a rotating order each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Give it up to eight sets, labelled A to H, and each is compared with A. Compare variants this way, in one session, never against a number from earlier.
 
@@ -1158,7 +1158,7 @@ Verdict:
 Chromium's subresource filter (`components/subresource_filter`) matches requests in the renderer against an indexed ruleset that every renderer maps from one file. It would take tandem's call off the IO thread. But CEF's proxy hop stays, since CEF installs it for every browser, and what it would save is the 2 ms per page measured above. It also costs:
 
 - A patch to CEF's Alloy runtime, which does not create the subresource filter's throttle manager or renderer agent, plus our own activation in place of Safe Browsing's.
-- Another Chromium patch. Releases ship our own CEF build since ADR 0060, so the build is there, but every patch is rebased on each cef-rs bump.
+- Another Chromium patch. Releases ship our own CEF build since ADR 0062, so the build is there, but every patch is rebased on each cef-rs bump.
 - Rules the indexed format cannot hold: no regular expressions, and less of EasyList's options than adblock-rust reads. Hiding rules would still come from tandem.
 
 At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `slow frame` lines start to follow loads.

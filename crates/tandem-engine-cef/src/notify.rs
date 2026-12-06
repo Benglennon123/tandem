@@ -106,11 +106,15 @@ wrap_render_process_handler! {
 
         fn on_context_released(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             context: Option<&mut V8Context>,
         ) {
             crate::passkeys::renderer::on_context_released(context.as_deref());
+            crate::link_ahead::renderer::on_context_released(
+                browser.as_deref(),
+                context.as_deref(),
+            );
         }
 
         fn on_process_message_received(
@@ -125,6 +129,7 @@ wrap_render_process_handler! {
                 || crate::renderer_pid::on_process_message(frame.as_deref(), message)
                 || crate::place::on_process_message(frame.as_deref(), message)
                 || crate::passkeys::renderer::on_process_message(message)
+                || crate::link_ahead::renderer::on_process_message(browser.as_deref(), message)
                 || crate::tailors::renderer::on_process_message(
                     browser.as_deref(),
                     frame.as_deref(),

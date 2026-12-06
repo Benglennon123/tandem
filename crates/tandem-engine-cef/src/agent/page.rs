@@ -116,6 +116,8 @@ impl AgentPage {
     #[must_use]
     pub fn new(browser: BrowserHandle, owner: PageOwner) -> Self {
         browser.set_owner(owner);
+        // An agent's clicks land at once, so its tab loads no link ahead.
+        crate::link_ahead::browser::hold(&browser, true);
         Self {
             browser,
             devtools: None,

@@ -136,7 +136,7 @@ PR #346, not merged: the fix does not work yet.
 
 ### On for everyone, 2026-12-06
 
-Shipped with its flag removed, ADR 0061. It now refuses `no-store` pages and pages with a password or one-time code in use, keeps the 12 newest frames for 30 minutes at most, and dims, then drops, a picture whose page is late.
+Shipped with its flag removed, ADR 0062. It now refuses `no-store` pages and pages with a password or one-time code in use, keeps the 12 newest frames for 30 minutes at most, and dims, then drops, a picture whose page is late.
 
 - `just instant-bench --phases tabs --sites 5 --rounds 3`: unloaded return p50 98 ms on main, 16 ms with frames, 106 ms in Chrome. Every return in the run showed its frame.
 - `just mem-tabs 20,60 --runs 2`, main, this change and Chrome interleaved: 2390, 2456 and 2818 MB at 20 tabs; 5668, 5825 and 7092 MB at 60. +3% over main, all of it in renderers. The GPU process was level this time, where #346 saw +90 MB. tandem stays 13% and 18% below Chrome.
@@ -246,3 +246,5 @@ Chrome, with the same pointer and seeds, 50 ms round trip, 2 rounds, 24 link cli
 Not tried: `auto` with the `intent` rule, which cut the slow network's waste by about a tenth in the sweep. Cross-origin links warmed on hover: not built, since the replay serves only the recorded sites' own pages.
 
 Status: merged into the nightly branch, off by default. The setting to use is `TANDEM_LINK_AHEAD=auto`. The other values stay for tuning.
+
+Later: `auto` shipped on for everyone, with stronger safety rules, and the flag and its other values were removed. See [ADR 0062](../adr/0062-link-ahead-for-everyone.md).
