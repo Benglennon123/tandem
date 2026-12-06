@@ -228,6 +228,15 @@ instant-bench *ARGS:
     cargo build -q --release -p tandem-memstat --bin tandem-instantbench
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" target/release/tandem-instantbench "$@"
 
+# Replay a history file through the load-ahead predictors, in seconds, with no browser:
+# hit rate, wasted loads and memory per predictor. Opens the file read-only and prints
+# only counts and rates, never a URL. --from 0.5 --to 0.75 counts only that part of the
+# visits, to tune on one part and check on another. --all prints every setting tried.
+# See crates/tandem-ui-mac/src/model/predict/.
+[positional-arguments]
+predict-replay DB *ARGS:
+    cargo run -q --release -p tandem-ui-mac --example predict_replay -- "$@"
+
 # The day benchmark: tandem and its variants replay a sped-up day of browsing in the
 # background, on local fixture pages, and it prints memory next to the reloads and
 # back steps it cost. Agents may run it. Takes --day-hours, --day-scale, --day-seed,
