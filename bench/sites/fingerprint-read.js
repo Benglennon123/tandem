@@ -32,6 +32,18 @@
       out.creep[key] = { score: score ? Number(score[1]) : null, hits };
     }
   }
+  // Whether the page has finished, so a run can read it as soon as it has instead of
+  // after a fixed wait. The probe sets done. sannysoft fills its last results after
+  // a permission query, a broken image's error and its fingerprint scan. CreepJS
+  // draws its scores when every check is in.
+  if (out.probe) out.ready = out.probe.done === true;
+  else if (document.getElementById('broken-image-dimensions')) {
+    const classed = (id) => ['failed', 'passed'].some((c) => document.getElementById(id)?.classList.contains(c));
+    out.ready = classed('broken-image-dimensions') && classed('webgl-vendor')
+      && !!document.getElementById('permissions-result')?.textContent.trim()
+      && !!document.querySelector('#fp2 tr') && !!document.getElementById('fp')?.textContent.trim();
+  } else if (headless) out.ready = ['headless', 'like headless', 'stealth'].every((k) => typeof out.creep[k]?.score === 'number');
+  else out.ready = false;
   if (!out.probe && !out.creep && !out.rows) out.text = (document.body ? document.body.innerText : '').slice(0, 40000);
   return JSON.stringify(out);
 }

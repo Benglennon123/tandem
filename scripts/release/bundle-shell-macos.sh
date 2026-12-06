@@ -87,6 +87,32 @@ clone() {
 }
 
 app="$out_dir/$name.app"
+
+# A debug bundle whose inputs have not changed since the last one is left as it is,
+# which saves a few seconds on every benchmark and check that bundles first. The stamp
+# covers this script, the settings above, the binaries cargo just built, the CEF
+# framework and the files copied in. Release, update and signed builds always bundle,
+# and so does a bundle made elsewhere than target/bundle, such as the image's, which
+# is signed after.
+stamp=""
+if [[ "$profile" == debug && "$out_dir" == target/bundle && -z "$sparkle_dir" \
+  && "${TANDEM_PASSKEYS_ENTITLED:-}" != 1 ]]; then
+  stamp="$(
+    {
+      printf '%s\n' "$bundle_id" "$display_name" "$icon_name" "$version" "$build" \
+        "${TANDEM_LICENSES_RUST:-}" "$framework" "$bin_dir"
+      stat -f '%N %m %z' "$bin_dir/$name" "$bin_dir/$helper_bin" "$bin_dir/tandem-mcp-stdio" \
+        "$framework" "$0" scripts/release/licenses.sh
+      find apps/tandem-shell/bundle "apps/tandem-shell/$icon_name.icon" -type f -exec stat -f '%N %m %z' {} + | sort
+    } | shasum -a 256 | cut -d' ' -f1
+  )"
+  if [[ -f "$app.stamp" && "$(cat "$app.stamp")" == "$stamp" ]]; then
+    echo "$app"
+    exit 0
+  fi
+fi
+
+rm -f "$app.stamp"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 
@@ -240,6 +266,11 @@ if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$app/Contents/MacOS/tandem-mcp"
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" \
     --entitlements apps/tandem-shell/bundle/tandem-shell.entitlements "$app"
+fi
+
+# Written last, so a bundle cut short is never taken as current.
+if [[ -n "$stamp" ]]; then
+  echo "$stamp" > "$app.stamp"
 fi
 
 echo "$app"
