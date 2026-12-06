@@ -164,6 +164,14 @@ impl State {
         self.render(ROWS_DURATION);
     }
 
+    /// Closes a tab tandem opened for itself, such as the account sign-in tab.
+    pub(crate) fn close_own_tab(&mut self, tab: TabId) {
+        if self.browser.tab(tab).is_some() {
+            self.close_tab(tab);
+            self.render(ROWS_DURATION);
+        }
+    }
+
     /// Closes an agent's tab because the agent closed it, or its page went away. A
     /// tab the agent took from the human is never closed here.
     pub(crate) fn close_agent_tab(&mut self, tab: TabId) {

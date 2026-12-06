@@ -268,6 +268,7 @@ fn section(cx: &Rc<Cx>, pane: SettingsPane) -> Rc<dyn Section> {
         SettingsPane::Updates => super::updates::UpdatesSection::new(cx),
         SettingsPane::Privacy => super::privacy::PrivacySection::new(cx),
         SettingsPane::Permissions => super::permissions::PermissionsSection::new(cx),
+        SettingsPane::Account => super::account::AccountSection::new(cx),
     }
 }
 

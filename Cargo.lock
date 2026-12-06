@@ -2994,6 +2994,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "tandem-account"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "getrandom 0.4.3",
+ "reqwest",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tandem-core",
+ "tandem-workspace-hack",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "tandem-adblock"
 version = "0.0.0"
 dependencies = [
@@ -3360,6 +3378,7 @@ dependencies = [
  "plist",
  "serde_json",
  "tandem-access",
+ "tandem-account",
  "tandem-adblock",
  "tandem-broker",
  "tandem-core",

@@ -40,6 +40,10 @@ pub(crate) fn external_scheme(url: &str) -> Option<String> {
     (!WEB_SCHEMES.contains(&scheme.as_str())).then_some(scheme)
 }
 
+/// tandem's own scheme. A page going to a `tandem://` URL goes to the app, never to
+/// another app, as the account sign-in redirect does. See ADR 0063.
+pub(crate) const APP_SCHEME: &str = "tandem";
+
 /// True when a link to another app may open without asking: a quiet scheme, from
 /// a click. Pages that open apps on their own always ask.
 #[must_use]
@@ -166,6 +170,18 @@ mod tests {
         ] {
             assert_eq!(external_scheme(url), None, "{url}");
         }
+    }
+
+    #[test]
+    fn tandem_links_are_tandem_scheme() {
+        assert_eq!(
+            external_scheme("tandem://auth/callback?code=a&state=b").as_deref(),
+            Some(APP_SCHEME)
+        );
+        assert_eq!(
+            external_scheme("TANDEM://auth").as_deref(),
+            Some(APP_SCHEME)
+        );
     }
 
     #[test]

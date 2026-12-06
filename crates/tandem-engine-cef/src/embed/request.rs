@@ -6,7 +6,7 @@
 //! crashed page blank for good, and waits on a hung page forever.
 
 use super::*;
-use crate::requests::{TRUSTED, external_scheme};
+use crate::requests::{APP_SCHEME, TRUSTED, external_scheme};
 
 // The app words an ended page from these numbers. See
 // `tandem_ui_mac::model::problem::termination`, which must match.
@@ -85,6 +85,13 @@ wrap_request_handler! {
             let Some(scheme) = external_scheme(&url) else {
                 return 0;
             };
+            if scheme == APP_SCHEME {
+                if main_frame {
+                    tracing::info!("page went to a tandem link");
+                    (self.events)(PageEvent::AppLink(url));
+                }
+                return 1;
+            }
             if crate::ahead::refuse(browser.identifier(), crate::ahead::Holdback::OtherApp) {
                 return 1;
             }

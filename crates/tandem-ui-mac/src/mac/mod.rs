@@ -11,6 +11,7 @@
 // Each `unsafe` block says why it is sound.
 #![allow(unsafe_code)]
 
+mod account;
 mod app_delegate;
 mod choice_menu;
 mod content;
@@ -47,6 +48,7 @@ use objc2_app_kit::{
 };
 use tandem_core::{Control, TabId};
 
+pub use self::account::set_account_handler;
 pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
@@ -288,6 +290,11 @@ impl BrowserChrome {
         self.controller
             .with_state(|s| s.open_agent_tab(tab, agent, url))
             .is_some()
+    }
+
+    /// Closes a tab tandem opened for itself, such as the account sign-in tab.
+    pub fn close_tab(&self, tab: TabId) {
+        self.controller.with_state(|s| s.close_own_tab(tab));
     }
 
     /// Closes an agent's tab, once the agent closed it. Does nothing to the human's tabs.

@@ -78,6 +78,10 @@ pub enum Command {
     TailorsMenu,
     /// Reload the page without tailors.
     ReloadWithoutTailors,
+    /// Sign in to the tandem account. See ADR 0063.
+    SignIn,
+    /// Sign out of the tandem account.
+    SignOut,
     /// Add the extension on the active Chrome Web Store page to tandem. It loads
     /// after a restart. See ADR 0047.
     AddExtension,
@@ -172,6 +176,8 @@ impl Command {
             Self::DevConsole => 46,
             Self::TailorsMenu => 60,
             Self::ReloadWithoutTailors => 61,
+            Self::SignIn => 62,
+            Self::SignOut => 63,
             Self::AddExtension => 47,
             Self::ShowHistory => 20,
             Self::ShowClosedTabs => 34,
@@ -231,6 +237,8 @@ impl Command {
             46 => Self::DevConsole,
             60 => Self::TailorsMenu,
             61 => Self::ReloadWithoutTailors,
+            62 => Self::SignIn,
+            63 => Self::SignOut,
             47 => Self::AddExtension,
             20 => Self::ShowHistory,
             34 => Self::ShowClosedTabs,
@@ -303,6 +311,8 @@ mod tests {
             Command::DevConsole,
             Command::TailorsMenu,
             Command::ReloadWithoutTailors,
+            Command::SignIn,
+            Command::SignOut,
             Command::ShowHistory,
             Command::ShowClosedTabs,
             Command::ShowDownloads,
@@ -362,6 +372,8 @@ mod tests {
                 | Command::DevConsole
                 | Command::TailorsMenu
                 | Command::ReloadWithoutTailors
+                | Command::SignIn
+                | Command::SignOut
                 | Command::AddExtension
                 | Command::ShowHistory
                 | Command::ShowClosedTabs
@@ -387,9 +399,11 @@ mod tests {
     /// Commands the human reaches some other way than a key: the command bar,
     /// the tab menu or the space menu. Settings has ⌘, through the app menu's
     /// standard item, not through this table.
-    const NO_SHORTCUT: [Command; 10] = [
+    const NO_SHORTCUT: [Command; 12] = [
         Command::TailorsMenu,
         Command::ReloadWithoutTailors,
+        Command::SignIn,
+        Command::SignOut,
         Command::ToggleEssential,
         Command::AddExtension,
         Command::AddPanel,

@@ -431,6 +431,23 @@ pub(crate) fn close_agent_tab(tab: TabId) {
     }
 }
 
+/// Opens a tab tandem needs for itself, such as the account sign-in, in the normal
+/// window the human used last, and brings that window forward.
+pub(crate) fn open_own_tab(url: &str) -> Option<TabId> {
+    let windows = windows()?;
+    let chrome = windows.most_recent_normal()?;
+    let tab = chrome.open_tab(url)?;
+    chrome.show();
+    Some(tab)
+}
+
+/// Closes a tab [`open_own_tab`] opened, in whichever window holds it.
+pub(crate) fn close_own_tab(tab: TabId) {
+    if let Some(windows) = windows() {
+        windows.with_tab(tab, |chrome| chrome.close_tab(tab));
+    }
+}
+
 /// Opens URLs from other apps as tabs in the normal window the human used last, or
 /// in a new normal window. Never in a private window.
 pub(crate) fn open_urls(urls: &[String]) {

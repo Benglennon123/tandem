@@ -42,6 +42,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-v8` | The one V8 platform per process, for code mode. |
 | `tandem-recipes` | Recipes: code mode scripts that worked, kept per site in `<profile>/recipes/` and run again without the model. The format, the store, `locate`, the save rules and what a run may do. Plain data. Behind `TANDEM_RECIPES=1`. |
 | `tandem-tailors` | Tailors: CSS and JavaScript the human keeps per site, kept in `<profile>/tailors/`. The format, the store, sites turned off, the lint and the fingerprint. Plain data. Behind `TANDEM_TAILORS=1`. See [ADR 0052](adr/0052-tailors-fit-a-site-to-you.md). |
+| `tandem-account` | The free, optional tandem account through WorkOS AuthKit: PKCE sign-in in a tab of its own, whose `tandem://` redirect the engine hands to the app, token refresh, and the refresh token in the login Keychain. Browsing never needs it. Behind `TANDEM_ACCOUNT=1`. See [ADR 0063](adr/0063-a-tandem-account-through-workos.md). |
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |

@@ -172,6 +172,9 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::NearbySignIn => {
                     nearby_sign_in::started(tab, super::human_drives(chrome, tab));
                 }
+                PageEvent::AppLink(url) => {
+                    post_to_ui(move || crate::account::app_link(tab, &url));
+                }
                 PageEvent::TailorsMenu => {
                     post_to_ui(move || crate::tailor_menu::show(tab));
                 }

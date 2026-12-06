@@ -20,6 +20,8 @@ use tracing_subscriber::util::SubscriberInitExt as _;
 use tracing_subscriber::{EnvFilter, Layer as _};
 
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod account;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod agent_center;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod agent_tabs;
@@ -191,6 +193,7 @@ fn run() -> anyhow::Result<()> {
         launch::step("startup blocking", blocking::install);
         launch::step("startup passkeys", passkeys::install);
         launch::step("startup tailors", tailors::start);
+        launch::step("startup account", account::start);
         extensions::check_updates_in_background();
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");

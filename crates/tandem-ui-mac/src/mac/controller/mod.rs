@@ -360,6 +360,8 @@ impl State {
             // The controller handles these before they reach the state.
             Command::OpenSettings
             | Command::OpenAgents
+            | Command::SignIn
+            | Command::SignOut
             | Command::ClearBrowsingData
             | Command::NewSpace
             | Command::RenameSpace

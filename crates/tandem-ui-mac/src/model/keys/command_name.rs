@@ -46,6 +46,8 @@ impl Command {
             Self::DevConsole => "dev_console",
             Self::TailorsMenu => "tailors_menu",
             Self::ReloadWithoutTailors => "reload_without_tailors",
+            Self::SignIn => "sign_in",
+            Self::SignOut => "sign_out",
             Self::AddExtension => "add_extension",
             Self::ShowHistory => "show_history",
             Self::ShowClosedTabs => "show_closed_tabs",

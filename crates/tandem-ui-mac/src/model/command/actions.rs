@@ -3,6 +3,7 @@
 //! Typing "pin" offers "Pin tab". Choosing it runs the same [`Command`] the
 //! menu item runs. Actions rank below a strong tab or history match.
 
+use super::super::account::{self, AccountState};
 use super::super::browser::{Browser, Section};
 use super::super::fuzzy::fuzzy_match;
 use super::super::keys::{Command, active};
@@ -40,6 +41,10 @@ enum Needs {
     Split,
     /// An active tab, with tailors on. See ADR 0052.
     Tailors,
+    /// The account on, with nobody signed in. See ADR 0063.
+    SignedOut,
+    /// The account on, with someone signed in.
+    SignedIn,
     /// An active tab on an extension's Chrome Web Store page, with extensions on.
     StorePage,
     /// An active tab on a site that blocks ads and trackers.
@@ -93,6 +98,8 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     ),
     (Command::OpenSettings, "Settings", Needs::Nothing),
     (Command::OpenAgents, "Agents", Needs::Nothing),
+    (Command::SignIn, "Sign in to tandem", Needs::SignedOut),
+    (Command::SignOut, "Sign out of tandem", Needs::SignedIn),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
     (Command::NewSpace, "New space", Needs::Nothing),
@@ -179,6 +186,7 @@ pub(super) fn match_actions(
         return Vec::new();
     }
     let lower = q.to_lowercase();
+    let account = account::state();
     let active = browser.active_tab().map(|t| t.id);
     let section = active.and_then(|t| browser.position(t)).map(|(s, _)| s);
     ACTIONS
@@ -195,6 +203,7 @@ pub(super) fn match_actions(
             }),
             Needs::Split => browser.active_split().is_some(),
             Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
+            Needs::SignedOut | Needs::SignedIn => account_allows(*needs, account),
             Needs::StorePage => browser
                 .active_tab()
                 .is_some_and(|t| offers_add_extension(&t.url)),
@@ -255,6 +264,16 @@ pub fn tool_tip(label: &str, command: Command) -> String {
     match shortcut_label(command) {
         Some(keys) => format!("{label}  {keys}"),
         None => label.to_owned(),
+    }
+}
+
+/// Whether the account stands as an account action needs: sign in when signed out,
+/// sign out when signed in, neither while the account is off.
+fn account_allows(needs: Needs, account: AccountState) -> bool {
+    match needs {
+        Needs::SignedOut => account == AccountState::SignedOut,
+        Needs::SignedIn => account == AccountState::SignedIn,
+        _ => false,
     }
 }
 
@@ -341,6 +360,24 @@ mod tests {
             Command::from_tag(Command::OpenSettings.tag()),
             Some(Command::OpenSettings)
         );
+    }
+
+    #[test]
+    fn account_actions_follow_the_account() {
+        use super::account_allows;
+        use crate::model::account::AccountState::{Off, SignedIn, SignedOut};
+        assert!(account_allows(Needs::SignedOut, SignedOut));
+        assert!(!account_allows(Needs::SignedOut, SignedIn));
+        assert!(account_allows(Needs::SignedIn, SignedIn));
+        assert!(!account_allows(Needs::SignedIn, SignedOut));
+        assert!(!account_allows(Needs::SignedOut, Off));
+        assert!(!account_allows(Needs::SignedIn, Off));
+        let titles: Vec<&str> = ACTIONS
+            .iter()
+            .filter(|(_, _, n)| matches!(n, Needs::SignedIn | Needs::SignedOut))
+            .map(|(_, t, _)| *t)
+            .collect();
+        assert_eq!(titles, ["Sign in to tandem", "Sign out of tandem"]);
     }
 
     #[test]
