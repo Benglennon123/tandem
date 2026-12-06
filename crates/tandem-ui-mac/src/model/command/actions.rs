@@ -197,7 +197,7 @@ pub(super) fn match_actions(
             Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
             Needs::StorePage => browser
                 .active_tab()
-                .is_some_and(|t| offers_add_extension(&t.url, tandem_extensions::enabled())),
+                .is_some_and(|t| offers_add_extension(&t.url)),
             Needs::BlockingOn => active.is_some() && site_blocking == Some(true),
             Needs::BlockingOff => active.is_some() && site_blocking == Some(false),
             Needs::WebPage => browser.active_tab().is_some_and(|t| {
@@ -229,8 +229,8 @@ pub(super) fn match_actions(
 /// True if each word of `q` starts a word of `title`, in order.
 /// True when "Add extension to tandem" fits a tab at `url`: an extension's page
 /// in the Chrome Web Store, while extensions are `enabled`.
-fn offers_add_extension(url: &str, enabled: bool) -> bool {
-    enabled && tandem_extensions::ExtensionId::from_store_url(url).is_some()
+fn offers_add_extension(url: &str) -> bool {
+    tandem_extensions::ExtensionId::from_store_url(url).is_some()
 }
 
 fn words_start(q: &str, title: &str) -> bool {
@@ -284,13 +284,9 @@ mod tests {
     fn add_extension_shows_only_on_store_pages_with_extensions_on() {
         let store =
             "https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb";
-        assert!(offers_add_extension(store, true));
-        assert!(!offers_add_extension(store, false));
-        assert!(!offers_add_extension(
-            "https://chromewebstore.google.com/",
-            true
-        ));
-        assert!(!offers_add_extension("https://a.test/", true));
+        assert!(offers_add_extension(store));
+        assert!(!offers_add_extension("https://chromewebstore.google.com/"));
+        assert!(!offers_add_extension("https://a.test/"));
         assert_eq!(
             Command::from_tag(Command::AddExtension.tag()),
             Some(Command::AddExtension)

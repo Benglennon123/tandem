@@ -1,4 +1,4 @@
-//! Chrome extensions from the Web Store, behind `TANDEM_EXTENSIONS=1`.
+//! Chrome extensions from the Web Store.
 //!
 //! Before CEF starts, the installed extensions are named for Chromium and the
 //! helper that turns them on is loaded. "Add extension to tandem" on a Web Store
@@ -25,11 +25,8 @@ const FAILED: &str = "Could not add extension";
 static ADDING: AtomicBool = AtomicBool::new(false);
 
 /// Names the installed extensions for Chromium and loads the helper. Call once,
-/// before CEF starts. Does nothing unless extensions are on.
+/// before CEF starts.
 pub(crate) fn prepare(cache: &Path) {
-    if !tandem_extensions::enabled() {
-        return;
-    }
     let profile = tandem_core::paths::default_profile_dir();
     match tandem_extensions::prepare(&profile, cache) {
         Ok(helper) => tandem_engine_cef::runtime::load_extensions(vec![helper]),
@@ -38,11 +35,8 @@ pub(crate) fn prepare(cache: &Path) {
 }
 
 /// Downloads newer versions of the installed extensions, on a thread of its own.
-/// They apply after a restart. Does nothing unless extensions are on.
+/// They apply after a restart.
 pub(crate) fn check_updates_in_background() {
-    if !tandem_extensions::enabled() {
-        return;
-    }
     spawn("tandem-extension-updates", || {
         let profile = tandem_core::paths::default_profile_dir();
         let result = store().and_then(|store| tandem_extensions::update_all(&profile, &store));
@@ -60,9 +54,6 @@ pub(crate) fn check_updates_in_background() {
 /// Adds the extension whose Web Store page `tab` shows at `url`, then tells the
 /// human in that tab's window.
 pub(crate) fn add_from_tab(tab: TabId, url: &str) {
-    if !tandem_extensions::enabled() {
-        return;
-    }
     let Some(id) = ExtensionId::from_store_url(url) else {
         tracing::debug!("add extension asked off a store page");
         return;

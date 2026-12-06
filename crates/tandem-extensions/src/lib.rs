@@ -14,8 +14,6 @@
 //! - [`installed`]: the extensions tandem installed, kept in the profile.
 //! - [`launch`]: the files Chromium and the helper read at launch.
 //! - [`fetch`]: asks the Web Store and downloads CRX files.
-//!
-//! Everything is behind `TANDEM_EXTENSIONS=1` while it is being built. See [`enabled`].
 
 pub mod crx;
 pub mod fetch;
@@ -25,22 +23,11 @@ pub mod launch;
 pub mod update;
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 pub use fetch::{Added, WebStore, add, update_all};
 pub use id::ExtensionId;
 pub use installed::{Installed, InstalledExtension};
 pub use launch::prepare;
-
-/// The environment variable that turns extensions on while they are being built.
-pub const ENV: &str = tandem_core::flags::EXTENSIONS.name;
-
-/// True when `TANDEM_EXTENSIONS` is on. Read once per process.
-#[must_use]
-pub fn enabled() -> bool {
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| tandem_core::flags::EXTENSIONS.is_on())
-}
 
 /// Errors from installing, updating and loading extensions.
 #[derive(Debug, thiserror::Error)]

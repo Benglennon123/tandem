@@ -34,7 +34,6 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | --- | --- | --- | --- | --- |
 | `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
-| `TANDEM_EXTENSIONS` | Chrome extensions from the Web Store, the helper extension and "Add extension to tandem". | Off | `crates/tandem-extensions/src/lib.rs` | [0047](adr/0047-extensions-run-in-alloy-tabs.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
@@ -137,7 +136,7 @@ Set in code for every build, release included:
 - `--use-mock-keychain`, in `tandem-engine-cef/src/runtime.rs`. Its comment says "until the app is signed", and the README says dev builds. In fact it is unconditional, so signed releases store Chromium's cookie key in the mock keychain too. See [not ready yet](#not-ready-yet).
 - `--disable-features=MacAppCodeSignClone,UserMediaElement,UserMediaElementLegacy,GeolocationElement,WebAppInstallation,FedCm`, in `switches.rs`.
 - `--enable-features=BackForwardCacheSize:cache_size/2`, in `switches.rs`.
-- `--load-extension` with the helper and installed extensions, only with `TANDEM_EXTENSIONS=1`.
+- `--load-extension` with the helper and installed extensions.
 
 Anything in `TANDEM_CHROMIUM_SWITCHES` is added on top.
 
