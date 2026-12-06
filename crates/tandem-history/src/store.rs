@@ -11,7 +11,7 @@ use crate::frecency::frecency;
 use crate::{HistoryEntry, HistoryError, Visitor};
 
 /// File name inside the profile directory.
-const FILE: &str = "history.sqlite";
+pub(crate) const FILE: &str = "history.sqlite";
 
 /// Schema version, kept in `PRAGMA user_version`.
 pub const SCHEMA_VERSION: i64 = 3;

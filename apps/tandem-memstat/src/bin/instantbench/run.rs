@@ -45,6 +45,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) tab_sites: usize,
     /// Run the link phase.
     pub(crate) links: bool,
+    /// A history file each tandem profile starts with a copy of.
+    pub(crate) seed_history: Option<&'a std::path::Path>,
 }
 
 /// Runs `browser` once over every site.
@@ -63,7 +65,12 @@ pub(crate) fn run(
         port,
         dir,
         browser,
-    } = start(browser, &first.start, &plan.replay_switches)?;
+    } = start(
+        browser,
+        &first.start,
+        &plan.replay_switches,
+        plan.seed_history,
+    )?;
     let log = dir.path().join("browser.log");
     let peak = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
@@ -125,7 +132,12 @@ pub(crate) struct Started {
 
 /// Starts `browser` in the background on a fresh profile with DevTools on a
 /// free port, showing `url`, with `switches` on top of the shared ones.
-pub(crate) fn start(browser: &Browser, url: &str, switches: &[String]) -> anyhow::Result<Started> {
+pub(crate) fn start(
+    browser: &Browser,
+    url: &str,
+    switches: &[String],
+    seed_history: Option<&std::path::Path>,
+) -> anyhow::Result<Started> {
     let dir = tempfile::Builder::new().prefix("instantbench").tempdir()?;
     let port = free_port()?;
     let mut extra: Vec<String> = SWITCHES.iter().map(|s| (*s).to_owned()).collect();
@@ -154,6 +166,11 @@ pub(crate) fn start(browser: &Browser, url: &str, switches: &[String]) -> anyhow
     };
     let mut launch_with = browser.launch(dir.path(), &[url.to_owned()], &schedule, driver)?;
     launch_with.env.retain(|v| !v.ends_with('='));
+    if let (Kind::Tandem, Some(from)) = (browser.kind, seed_history) {
+        let visits = tandem_history::sequence::copy_into(from, &dir.path().join("profile"))
+            .context("seeding the profile's history")?;
+        tracing::info!(visits, "seeded the profile's history");
+    }
     if browser.kind == Kind::Chromium {
         // Before the page to open, which comes last.
         let at = launch_with.args.len().saturating_sub(1);

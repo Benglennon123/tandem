@@ -198,7 +198,9 @@ scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on
 
 #### Predicting what to load ahead
 
-`tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md).
+`tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md). It also prints the model's heap for that history, counted by an allocator.
+
+`just instant-bench --seed-history <history.sqlite>` starts each tandem run's fresh profile with a copy of that history, so the predictor and ADR 0054's rule have something to go on. The copy stays in the run's temp profile, and only its visit count is logged.
 
 ### Instant navigations
 

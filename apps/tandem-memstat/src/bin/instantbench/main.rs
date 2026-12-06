@@ -83,6 +83,11 @@ struct Args {
     /// Sites in the tab phase, at most, from the second.
     #[arg(long, default_value_t = 4)]
     tab_sites: usize,
+    /// Seeds each tandem run's fresh profile with a copy of this history file,
+    /// so history-based loading ahead has something to go on. Local only: the
+    /// copy lives in the run's temp profile and only its visit count is logged.
+    #[arg(long)]
+    seed_history: Option<PathBuf>,
     /// Where to write the results. Defaults to `target/instantbench/<time>.json`.
     #[arg(long)]
     out: Option<PathBuf>,
@@ -138,6 +143,7 @@ fn main() -> anyhow::Result<()> {
         tabs: args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
         links: args.phases.iter().any(|p| p == "links"),
+        seed_history: args.seed_history.as_deref(),
     };
     // Each entry: label, browser.
     let mut entries: Vec<(String, Browser)> = Vec::new();
