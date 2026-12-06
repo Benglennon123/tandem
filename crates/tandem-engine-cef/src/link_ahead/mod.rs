@@ -1,4 +1,4 @@
-//! Links loaded ahead in the human's tabs. See ADR 0062.
+//! Links loaded ahead in the human's tabs. See ADR 0062 and ADR 0064.
 //!
 //! A person rests the pointer on a link and holds the button down before the
 //! click lands. The human's tabs get `ahead.js` in each main frame of a page
@@ -17,13 +17,13 @@
 //! forbids inline scripts refuses the rule. There the script falls back to a
 //! `<link rel=prefetch>`, which the policy allows for the page's own origin.
 //!
-//! Never in a private window, and off while an agent holds the tab: `browser`
-//! tells the renderer, which flips the script's switch.
+//! The script also prerenders a link the pointer rests on for 120 ms, or
+//! presses, so the click shows a page already laid out. See `prerender`.
 //!
-//! Chromium's prerendering would show the page at once, but Alloy browsers
-//! refuse it (`PreloadingDisabled`): CEF's delegate returns that. A CEF patched
-//! to allow it prerenders from the hover or press, behind
-//! `TANDEM_LINK_PRERENDER`, an experiment. See `prerender`.
+//! Never in a private window, and off while an agent holds the tab: `browser`
+//! tells the renderer, which flips the script's switch. Before it prerenders,
+//! the script asks `browser` whether the tab would open the link in a new tab,
+//! as a pinned tab does. Then it only prefetches.
 
 #[cfg(feature = "cef")]
 pub(crate) mod browser;
@@ -43,9 +43,16 @@ const EXTRA_KEY: &str = "tandem.link_ahead";
 /// one argument is a bool.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const HELD_MESSAGE: &str = "tandem.link_ahead.held";
+/// Process message asking the browser process whether a link may be
+/// prerendered. Its one argument is the link.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const ASK_MESSAGE: &str = "tandem.link_ahead.ask";
+/// The answer: the link, and whether it may be prerendered.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const ANSWER_MESSAGE: &str = "tandem.link_ahead.answer";
 
-/// Name of the native function the renderer gives a prerendering script, for
-/// the browser side route. The script takes it and deletes it before the
+/// Name of the native function the renderer gives the script, for the browser
+/// side route. The script takes it and deletes it before the
 /// page's scripts run.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const NATIVE: &str = "__tandemLinkAhead";
@@ -53,9 +60,9 @@ const NATIVE: &str = "__tandemLinkAhead";
 /// The script, before its lists are filled in.
 const TEMPLATE: &str = include_str!("ahead.js");
 
-/// The page's script. It evaluates to a function that turns it on or off.
-/// `prerender` adds prerendering, an experiment.
-pub(crate) fn script(prerender: Option<prerender::Mode>) -> String {
+/// The page's script. It evaluates to a function that turns it on or off, or
+/// takes the answer to whether a link may be prerendered.
+pub(crate) fn script() -> String {
     let list = |items: &[&str]| serde_json::to_string(items).unwrap_or_else(|_| "[]".into());
     let pairs: Vec<[&str; 2]> = ACTION_PAIRS.iter().map(|(a, b)| [*a, *b]).collect();
     TEMPLATE
@@ -69,18 +76,13 @@ pub(crate) fn script(prerender: Option<prerender::Mode>) -> String {
         .replace("__FILES__", &list(rules::FILE_TYPES))
         .replace("__OPT_OUT__", &list(rules::OPT_OUT_CLASSES))
         .replace(
-            "__PRERENDER_MS__",
-            &prerender
-                .map_or(-1, |m| i64::from(m.script_ms()))
-                .to_string(),
-        )
-        .replace(
             "__NATIVE__",
             &serde_json::to_string(NATIVE).unwrap_or_default(),
         )
 }
 
-/// Flags a new human tab for the script. Never for a private window.
+/// Flags a new human tab for the script, and lets the patched CEF prerender in
+/// it. Never for a private window.
 #[cfg(feature = "cef")]
 pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>, private: bool) {
     if private {
@@ -91,10 +93,7 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>, private: bool)
     }
     if let Some(extra) = extra.as_ref() {
         extra.set_bool(Some(&CefString::from(EXTRA_KEY)), 1);
-        if let Some(mode) = prerender::mode() {
-            let ms = i32::try_from(mode.script_ms()).unwrap_or(i32::MAX);
-            extra.set_int(Some(&CefString::from(prerender::EXTRA_KEY)), ms);
-        }
+        extra.set_bool(Some(&CefString::from(prerender::EXTRA_KEY)), 1);
     }
 }
 
@@ -104,7 +103,7 @@ mod tests {
 
     #[test]
     fn the_script_gets_every_list() {
-        let js = script(None);
+        let js = script();
         let left = js
             .split("__")
             .skip(1)
@@ -116,9 +115,6 @@ mod tests {
         assert!(js.contains(r#""dmg""#));
         assert!(js.contains(r#""no-prefetch""#));
         assert!(js.contains("const SECRET_RUN = 16;"));
-        assert!(js.contains("const PRERENDER_MS = -1;"));
-        assert!(script(Some(prerender::Mode::Press)).contains("const PRERENDER_MS = 0;"));
-        assert!(script(Some(prerender::Mode::Hover(120))).contains("const PRERENDER_MS = 120;"));
         assert!(js.contains(r#"const NATIVE = "__tandemLinkAhead";"#));
         assert!(
             js.contains("securitypolicyviolation"),
@@ -129,7 +125,7 @@ mod tests {
     /// The script checks every attribute `rules::Link` holds.
     #[test]
     fn the_script_reads_what_the_rules_read() {
-        let js = script(None);
+        let js = script();
         for needle in [
             "'download'",
             "base[target]",

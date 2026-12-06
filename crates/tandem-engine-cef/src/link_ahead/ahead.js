@@ -1,4 +1,4 @@
-// Links loaded ahead in the human's tabs. See ADR 0062. Runs in each main frame
+// Links loaded ahead in the human's tabs. See ADR 0062 and 0064. Runs in each main frame
 // before the page's scripts, only on pages that allow it. When the button goes
 // down on a link, or the pointer rests on it where the network is slow, and the
 // link is safe to load ahead, Chromium is asked to prefetch it with one
@@ -7,9 +7,13 @@
 // Content-Security-Policy refuses the inline rule gets a `<link rel=prefetch>`
 // instead, which its policy allows for its own pages: the document goes into
 // the HTTP cache, where the click finds it. Nothing else of the page is
-// touched.
+// touched. A link the pointer rests on for 120 ms, or presses, is prerendered
+// too, on tandem's patched CEF. A page whose policy refuses the rule hands
+// links to the browser process, which adds the rule itself.
 // The script evaluates to a function that turns it on or off, which the
-// renderer calls while an agent holds the tab. The page never sees it.
+// renderer calls while an agent holds the tab, and which takes the browser
+// process's answer to whether a link may be prerendered. The page never sees
+// it.
 // `safe` mirrors tandem_engine_cef::link_ahead::rules::address, and `acts` and
 // `secret` mirror tandem_core::acting. The Rust side fills in the lists. See
 // crates/tandem-engine-cef/src/link_ahead/mod.rs.
@@ -20,19 +24,17 @@
   const SECRET_RUN = __SECRET_RUN__;
   const FILES = new Set(__FILES__);
   const OPT_OUT = __OPT_OUT__;
-  // An experiment, TANDEM_LINK_PRERENDER, on a CEF patched to allow it: -1
-  // never prerenders, 0 on press only, else also once the pointer has rested
-  // this many ms on the link. See docs/research/instant-experiments.md.
-  const PRERENDER_MS = __PRERENDER_MS__;
+  // How long the pointer rests on a link before it prerenders, in ms. A press
+  // prerenders too. Tuned on the instant bench, see ADR 0064.
+  const PRERENDER_MS = 120;
   // A prerender the pointer left drops back to a prefetch after this long, in
   // ms, unless the pointer comes back, as after an overshoot.
   const LEAVE_MS = 400;
-  // Only a prerendering script gets this native function, which sends a link
-  // to the browser process for a page whose policy refuses the rule. Taken
-  // out of the page's reach before its scripts run.
+  // A native function that sends a link to the browser process, for a page
+  // whose policy refuses the rule, or asks whether a link may be prerendered.
+  // Taken out of the page's reach before its scripts run.
   const NATIVE = __NATIVE__;
-  const native = PRERENDER_MS >= 0 && typeof globalThis[NATIVE] === 'function'
-    ? globalThis[NATIVE] : null;
+  const native = typeof globalThis[NATIVE] === 'function' ? globalThis[NATIVE] : null;
   delete globalThis[NATIVE];
   // How long the pointer rests on a link before it loads ahead, in ms.
   const HOVER_MS = 80;
@@ -56,6 +58,8 @@
   };
 
   let on = true;
+  // Links asked about and not yet answered.
+  const asking = new Set();
   let rule = null;
   let current = '';
   // How far the current link is loaded ahead: 0 not, 1 prefetch, 2 prerender.
@@ -121,7 +125,7 @@
     return url.href;
   };
 
-  const element = (href, deeper) => {
+  const element = (href, prerender) => {
     if (cached) {
       const link = document.createElement('link');
       link.rel = 'prefetch';
@@ -131,7 +135,7 @@
     const script = document.createElement('script');
     script.type = 'speculationrules';
     const rules = { prefetch: [{ source: 'list', urls: [href] }] };
-    if (deeper) rules.prerender = [{ source: 'list', urls: [href] }];
+    if (prerender) rules.prerender = [{ source: 'list', urls: [href] }];
     script.textContent = JSON.stringify(rules);
     return script;
   };
@@ -152,7 +156,7 @@
 
   // Loads `href` ahead to at least `lvl`.
   const ahead = (href, lvl) => {
-    if (PRERENDER_MS < 0 || cached) lvl = 1;
+    if (cached) lvl = 1;
     if (!on || !href || (href === current && level >= lvl)) return;
     place(href, lvl);
   };
@@ -172,6 +176,17 @@
     if (current) place(current, cached ? 1 : level);
   }, { capture: true, passive: true });
 
+  // Asks the browser process whether `href` may be prerendered: not where the
+  // tab would open it in a new tab, as a pinned tab does, since a click on a
+  // prerendered link skips that check. Asked each time, since a tab may be
+  // pinned at any moment. The answer comes back through the switch.
+  const deepen = (href) => {
+    if (!on || !href || cached || !native || asking.has(href)) return;
+    if (href === current && level === 2) return;
+    asking.add(href);
+    native(href, false, true);
+  };
+
   const stop = () => {
     clearTimeout(timer);
     clearTimeout(deep);
@@ -181,6 +196,7 @@
   const drop = () => {
     stop();
     clearTimeout(leave);
+    asking.clear();
     hovered = '';
     if (rule) rule.remove();
     rule = null;
@@ -206,7 +222,7 @@
     timer = setTimeout(() => {
       if (slow()) ahead(hovered, 1);
     }, HOVER_MS);
-    if (PRERENDER_MS > 0) deep = setTimeout(() => ahead(hovered, 2), PRERENDER_MS);
+    deep = setTimeout(() => deepen(hovered), PRERENDER_MS);
   }, opts);
   // A prerender the pointer leaves for good drops back to a prefetch.
   addEventListener('pointerout', (e) => {
@@ -225,10 +241,18 @@
     stop();
     clearTimeout(leave);
     hovered = safe(e.target);
-    ahead(hovered, 2);
+    ahead(hovered, 1);
+    deepen(hovered);
   }, opts);
 
-  return (next) => {
+  // `next` turns it all on or off. With `href`, the browser process answers
+  // whether that link may be prerendered: the pointer must still be on it.
+  return (next, href, may) => {
+    if (typeof href === 'string') {
+      asking.delete(href);
+      if (may && on && href === hovered) ahead(href, 2);
+      return;
+    }
     on = !!next;
     if (!on) drop();
   };

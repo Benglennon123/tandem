@@ -1,13 +1,14 @@
 //! Links loaded ahead, browser side: tells a tab's renderer when an agent takes
 //! it and gives it back, and again on each new document, which may be in a
-//! renderer that has not heard. UI thread only.
+//! renderer that has not heard. Answers whether a link may be prerendered.
+//! UI thread only.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 
 use cef::*;
 
-use super::HELD_MESSAGE;
+use super::{ANSWER_MESSAGE, ASK_MESSAGE, HELD_MESSAGE};
 use crate::embed::{BrowserHandle, LiveBrowser};
 
 thread_local! {
@@ -54,4 +55,35 @@ fn send(browser: &Browser, held: bool) {
         args.set_bool(0, i32::from(held));
     }
     frame.send_process_message(ProcessId::RENDERER, Some(&mut message));
+}
+
+/// Answers a renderer asking whether a link may be prerendered: not when the
+/// tab would open it in a new tab, as a pinned tab does, since a click on a
+/// prerendered link skips that check. `leaves` is the tab's start page check.
+/// Returns true if the message was this module's.
+pub(crate) fn on_process_message(
+    frame: Option<&Frame>,
+    message: Option<&ProcessMessage>,
+    leaves: impl FnOnce(&str) -> bool,
+) -> bool {
+    let Some(message) = message else {
+        return false;
+    };
+    if CefString::from(&message.name()).to_string() != ASK_MESSAGE {
+        return false;
+    }
+    let (Some(frame), Some(args)) = (frame, message.argument_list()) else {
+        return true;
+    };
+    let href = CefString::from(&args.string(0)).to_string();
+    let may = !href.is_empty() && !leaves(&href);
+    let Some(mut answer) = process_message_create(Some(&CefString::from(ANSWER_MESSAGE))) else {
+        return true;
+    };
+    if let Some(list) = answer.argument_list() {
+        list.set_string(0, Some(&CefString::from(href.as_str())));
+        list.set_bool(1, i32::from(may));
+    }
+    frame.send_process_message(ProcessId::RENDERER, Some(&mut answer));
+    true
 }
