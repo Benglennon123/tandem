@@ -32,6 +32,10 @@ fn main() {
         return;
     };
     let Some(dir) = framework_dir(&root) else {
+        // cef-dll-sys may download the framework into CEF_PATH in this same build.
+        // Run again once it changes, or every build while it does not exist, so the
+        // next build links it. The bundle script builds again when that happens.
+        println!("cargo::rerun-if-changed={}", root.display());
         println!(
             "cargo::warning=no {FRAMEWORK} under {}, so CEF loads with dlopen alone",
             root.display()

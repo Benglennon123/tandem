@@ -230,7 +230,7 @@ pub(crate) fn run(args: &Args) -> anyhow::Result<()> {
                 .push(format!("TANDEM_BENCH_TIME_SCALE={}", args.day_scale));
             // A run lasts minutes, so its window stays behind the human's.
             browser.env.push("TANDEM_BENCH_BEHIND=1".to_owned());
-            match crate::run::run_once(&browser, run, &pages[..1], &schedule, &mut out) {
+            match crate::run::run_once(&browser, run, &pages[..1], (&schedule, false), &mut out) {
                 Ok(result) => {
                     if let Some(day) = &result.day {
                         writeln!(out, "  {}", one_run(day))?;

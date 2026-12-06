@@ -599,6 +599,23 @@ Keep in mind:
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
 - A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
 
+### A quick check at many tabs
+
+`just mem-tabs N` checks a change's memory at many tabs, in under a minute a browser. It opens the first N session fixtures one by one, 1 s each, waits 30 s, and measures the whole process tree by role. It is `tandem-membench --quick --off-screen`: every window stays off screen and no browser is activated, so agents may run it with Chrome too. It holds the measurement lock.
+
+```sh
+just bundle-shell --release
+just mem-tabs 20                                            # tandem alone
+just mem-tabs 20 --browser chrome --browser tandem          # against Chrome
+just mem-tabs 30 --variant b= --variant-env b=FLAG=1   # a TANDEM_ flag, against tandem without it
+just mem-tabs 60 --browser chrome --browser tandem --runs 2
+```
+
+- `--off-screen` puts tandem off screen with `TANDEM_BENCH_OFF_SCREEN=1`, and Chrome with `--window-position` and a move over DevTools, as the energy benchmark does. Tabs open with `PUT /json/new` alone. Each run prints how many fixture pages said they were `visible` at the end. It must be 1.
+- A later flag replaces an earlier one, so `--runs 2` or `--hold 60` override the recipe's. `--steps` adds to the list, so pass the tab count as N instead.
+- 20 tabs takes about 51 s a browser, 60 tabs about 90 s.
+- On December 6 2026 tandem used 13% less than Chrome at 20 tabs and 21% less at 60, less in every role. See [instant memory](research/instant-memory.md).
+
 ### Energy
 
 On a laptop, battery and heat matter more than memory. `tandem-energy` reads, for each process in a browser's tree, what macOS counts for it: the energy its threads spent on the CPU (`ri_energy_nj`), its CPU time, its interrupt wakeups and the wakeups that took the whole chip out of idle. It reads them with `proc_pid_rusage` and `RUSAGE_INFO_V6`, which needs no root and no `powermetrics`. Roles come from `tandem-memory`, as for memory. Counters only grow, so a rate is the growth between two readings over the time between them. A window adds up each pair of readings, so a helper that exits keeps what it used up to the last reading.
@@ -826,7 +843,7 @@ Until December 2026 every tandem process held about 12.5 MB that the same proces
 
 `vmmap` found it: the CEF framework's `__DATA_CONST`, 12.4 MB dirty in each tandem process and 0 in Chrome's. These are pointers fixed up for the address the framework loads at. macOS can apply them in the kernel as each page comes in, which keeps the pages clean and shared, but dyld only does it while loading a process. tandem opened the framework with `dlopen` from `main`, so dyld applied the fixups itself. Chrome's browser and its renderer helpers link the framework at launch. The app and helper now do too. See [ADR 0042](adr/0042-link-the-cef-framework-at-launch.md).
 
-To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty.
+To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty. The bundle script refuses a helper that does not link the framework, after one more build, since `build.rs` misses a framework cef-dll-sys downloads in the same build.
 
 Measured on December 1 2026:
 

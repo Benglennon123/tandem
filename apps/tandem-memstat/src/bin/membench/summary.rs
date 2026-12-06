@@ -255,6 +255,7 @@ mod tests {
                 })
                 .collect(),
             viewport: Some((1280, if browser == "chrome" { 700 } else { 740 })),
+            visible_pages: None,
             sites: Vec::new(),
             last: MemoryReport {
                 root: 1,
