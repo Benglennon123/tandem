@@ -104,6 +104,7 @@ wrap_life_span_handler! {
                 hang::untrack(browser.identifier());
                 crate::ahead::release(browser.identifier());
                 load::forget(browser.identifier());
+                crate::link_ahead::browser::forget(browser.identifier());
                 process_sites::forget(browser.identifier());
                 place::forget(browser.identifier());
                 no_store::forget(browser.identifier());

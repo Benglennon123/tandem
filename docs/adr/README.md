@@ -67,3 +67,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0059](0059-approvals-ask-in-the-agent-panel.md) | Approvals ask in the agent panel | Proposed |
 | [0060](0060-h264-and-aac-through-macos.md) | H.264 and AAC through macOS | Accepted |
 | [0061](0061-last-frame-on-for-everyone.md) | Last frame on for everyone | Proposed |
+| [0062](0062-link-ahead-for-everyone.md) | Link ahead for everyone | Accepted |

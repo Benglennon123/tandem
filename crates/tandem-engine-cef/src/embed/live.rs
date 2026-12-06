@@ -45,6 +45,13 @@ impl BrowserHandle {
         rx.await.map_err(|_| tandem_engine::EngineError::Closed)
     }
 
+    /// Runs `f` on the browser on the UI thread, once it has arrived, without
+    /// waiting for it.
+    pub(crate) fn run_on_ui(&self, f: impl FnOnce(&LiveBrowser) + Send + 'static) {
+        let slot = self.slot.clone();
+        post_to_ui(move || slot.run(f));
+    }
+
     /// Sets the agent driving this page.
     pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
         *self.owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);

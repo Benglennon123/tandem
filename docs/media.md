@@ -52,7 +52,7 @@ Not confirmed in the running app yet, for the same reason. To check, play a vide
 
 The prebuilt CEF distribution is built without proprietary codecs, so it cannot play H.264 video or AAC audio. Most sites serve those: Twitch, Kick, Vimeo, X, Reddit, TikTok and any plain H.264 `.mp4`. YouTube works anyway because it also serves VP9, AV1 and Opus.
 
-tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to VideoToolbox and AAC to AudioToolbox, and ships no decoder of its own for either, as Safari and Firefox do on a Mac. See ADR 0060.
+tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to VideoToolbox and AAC to AudioToolbox, and ships no decoder of its own for either, as Safari and Firefox do on a Mac. See ADR 0062.
 
 - H.264 plays in hardware, and in Apple's software decoder for what the hardware rejects, such as video under 64 pixels. Baseline, Main and High, 8-bit 4:2:0, up to 4096 by 4096.
 - AAC LC, HE-AAC, HE-AAC v2 and xHE-AAC play through AudioToolbox, in files, through Media Source, and in ADTS.
