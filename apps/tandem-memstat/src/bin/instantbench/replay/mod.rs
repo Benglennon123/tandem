@@ -15,8 +15,8 @@ use std::io::{BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context as _, bail};
@@ -29,6 +29,26 @@ pub(crate) const DEFAULT_RTT_MS: u64 = 50;
 
 /// Requests the recording lacked, for the log.
 static MISSES: AtomicUsize = AtomicUsize::new(0);
+
+/// Every request so far, until taken.
+static REQUESTS: Mutex<Vec<Request>> = Mutex::new(Vec::new());
+
+/// One request a browser sent the site.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Request {
+    /// Its full address.
+    pub(crate) url: String,
+    /// Whether it was a prefetch: `Sec-Purpose: prefetch`.
+    pub(crate) prefetch: bool,
+}
+
+/// The requests since the last call.
+pub(crate) fn take_requests() -> Vec<Request> {
+    REQUESTS
+        .lock()
+        .map(|mut r| std::mem::take(&mut *r))
+        .unwrap_or_default()
+}
 
 /// Where the benchmark keeps what it shares across checkouts.
 fn cache_dir() -> PathBuf {
@@ -170,7 +190,14 @@ impl Replay<'_> {
             Some(host) => format!("https://{host}{target}"),
             None => target.to_owned(),
         };
-        tracing::trace!(url, purpose = header(head, "sec-purpose"), "request");
+        let purpose = header(head, "sec-purpose");
+        tracing::trace!(url, purpose, "request");
+        if let Ok(mut log) = REQUESTS.lock() {
+            log.push(Request {
+                url: url.clone(),
+                prefetch: purpose.is_some_and(|p| p.contains("prefetch")),
+            });
+        }
         std::thread::sleep(self.rtt);
         let found = self
             .archive

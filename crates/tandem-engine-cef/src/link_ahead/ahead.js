@@ -7,16 +7,45 @@
 // instead, which its policy allows for its own pages: the document goes into
 // the HTTP cache, where the click finds it. Nothing else of the page is
 // touched.
-// The Rust side fills in the lists and the hover delay. See
+// With INTENT, only rest counts: each fast move on the link starts the hover
+// wait again, so a pointer sweeping past on its way elsewhere loads nothing.
+// With SLOW_ONLY, the hover counts only where a press would not leave time:
+// when this page's own document took longer to its first byte than a person
+// holds the button.
+// The Rust side fills in the lists, the hover delay, INTENT and SLOW_ONLY. See
 // crates/tandem-engine-cef/src/link_ahead/mod.rs.
 (() => {
   const WORDS = new Set(__WORDS__);
   const PAIRS = __PAIRS__;
   const KEYS = new Set(__KEYS__);
   const HOVER_MS = __HOVER_MS__;
+  const INTENT = __INTENT__;
+  const SLOW_ONLY = __SLOW_ONLY__;
+  // Faster than this, in CSS px per ms, the pointer is passing, not resting.
+  const FAST = 0.3;
+  // A round trip at least this long, in ms, outlasts a press: a person holds
+  // the button about 100 ms.
+  const SLOW_RTT = 100;
+
+  // Whether a fetch takes longer than a press leaves: this page's document
+  // took that long to its first byte. A document from the cache or loaded
+  // ahead says nothing of the network, so Chromium's estimate stands in. It
+  // starts at 100 ms before it has seen enough, so only above that counts.
+  const slow = () => {
+    const n = performance.getEntriesByType('navigation')[0];
+    if (n && n.transferSize > 0 && !n.deliveryType) {
+      return n.responseStart - n.requestStart >= SLOW_RTT;
+    }
+    const c = navigator.connection;
+    return !!c && c.rtt > SLOW_RTT;
+  };
+
   let rule = null;
   let current = '';
   let timer = 0;
+  // The safe link under the pointer, while a hover may load it.
+  let hovered = '';
+  let last = null;
   // Set once the page's policy refused a rule: links go through the cache.
   let cached = false;
 
@@ -87,6 +116,7 @@
   // A tab in the background holds nothing ahead.
   const drop = () => {
     clearTimeout(timer);
+    hovered = '';
     if (rule) rule.remove();
     rule = null;
     current = '';
@@ -98,16 +128,39 @@
     if (document.visibilityState === 'hidden') drop();
   }, opts);
   if (HOVER_MS >= 0) {
-    addEventListener('pointerover', (e) => {
+    const wait = () => {
       clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!SLOW_ONLY || slow()) ahead(hovered);
+      }, HOVER_MS);
+    };
+    // Moving between parts of one link keeps its wait going.
+    addEventListener('pointerover', (e) => {
       const href = safe(e.target);
-      if (href) timer = setTimeout(() => ahead(href), HOVER_MS);
+      if (href === hovered) return;
+      clearTimeout(timer);
+      hovered = href;
+      if (href) wait();
     }, opts);
-    addEventListener('pointerout', () => clearTimeout(timer), opts);
+    addEventListener('pointerout', (e) => {
+      if (e.relatedTarget && safe(e.relatedTarget) === hovered) return;
+      clearTimeout(timer);
+      hovered = '';
+    }, opts);
+    if (INTENT) {
+      addEventListener('pointermove', (e) => {
+        const prev = last;
+        last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+        if (!hovered || !prev || e.timeStamp <= prev.t) return;
+        const speed = Math.hypot(e.clientX - prev.x, e.clientY - prev.y) / (e.timeStamp - prev.t);
+        if (speed > FAST) wait();
+      }, opts);
+    }
   }
   addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     clearTimeout(timer);
+    hovered = '';
     ahead(safe(e.target));
   }, opts);
 })();

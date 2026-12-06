@@ -148,3 +148,63 @@ Findings:
 - A wasted fallback prefetch costs what a speculation-rules prefetch costs: one GET of the document with the page's cookies. It is kept in the HTTP cache, not in memory.
 
 Status: merged into the nightly branch, behind `TANDEM_LINK_AHEAD`, off by default.
+
+## Links loaded ahead with a person's pointer, and the trigger tuned
+
+What: `just instant-bench --pointer human`, a pointer that takes a person's way to the link, and two new `TANDEM_LINK_AHEAD` values, `hover:N` and `intent:N`, then `auto`. The straight pointer goes right to the link, so the first runs saw no waste. The human pointer, in `instantbench/pointer.rs`, is seeded and the same in every browser of a round. It starts where it was left, sometimes scrolls first with the wheel, moves along a curve in the time Fitts's law gives, stops on another link on the way on 4 clicks in 10 (150 ms to 1 s), overshoots on 3 in 10, rests 50 to 250 ms on the link and holds the button 70 to 140 ms. The replay now counts every request from the start of each click to the end of its back and forward, and the prefetches among them by `Sec-Purpose: prefetch`. A prefetch of anything but the clicked link, or a second one of it, is wasted. `docs/performance.md` has the details.
+
+Variants:
+
+- `hover:N`: the hover delay, 80 ms for `1`.
+- `intent:N`: the hover wait starts again on each move faster than 0.3 px per ms on the link, so only rest counts.
+- `press`: only the button going down.
+- `auto:N`, `auto` for 80 ms: always on press, and on an N ms hover only when this page's own document took 100 ms or more to its first byte, longer than a person holds the button. A document from the cache or loaded ahead says nothing of the network, so Chromium's estimate (`navigator.connection.rtt`) stands in, above 100 ms only, since it starts at 100 ms before it has seen enough.
+
+The hover also changed for every value: moving between parts of one link keeps its wait going, where before each part started it again.
+
+Sweep, `just instant-bench --phases links --sites 12 --rounds 3 --pointer human --ab ...`, all variants interleaved in one session, 36 link clicks each. Wasted and requests are per click.
+
+| 50 ms round trip | Under 50 ms | p50 | p95 | Mean, B minus off | Prefetches | Wasted | Requests |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| off | 0% | 114 ms | 234 ms | | 0.14 | 0.06 | 18.5 |
+| `press` | 25% | 107 ms | 198 ms | -50 ms | 1.14 | 0.14 | 18.9 |
+| `hover:50` | 25% | 106 ms | 182 ms | -50 ms | 2.22 | 1.22 | 19.7 |
+| `1` (80 ms) | 25% | 106 ms | 186 ms | -47 ms | 1.83 | 0.83 | 19.2 |
+| `hover:120` | 25% | 106 ms | 179 ms | -51 ms | 1.67 | 0.67 | 18.9 |
+| `hover:200` | 25% | 109 ms | 182 ms | -48 ms | 1.53 | 0.53 | 18.9 |
+| `intent:50` | 28% | 107 ms | 185 ms | -48 ms | 1.83 | 0.83 | 19.1 |
+| `intent:80` | 25% | 105 ms | 186 ms | -51 ms | 1.72 | 0.72 | 19.2 |
+
+With `--rtt-ms 150`, a slower network, in a second session:
+
+| 150 ms round trip | Under 50 ms | p50 | p95 | Mean, B minus off | Wasted |
+| --- | --- | --- | --- | --- | --- |
+| off | 0% | 242 ms | 541 ms | | 0.06 |
+| `press` | 0% | 203 ms | 442 ms | -87 ms | 0.14 |
+| `1` (80 ms) | 25% | 150 ms | 386 ms | -129 ms | 0.86 |
+| `hover:200` | 22% | 203 ms | 398 ms | -114 ms | 0.53 |
+| `intent:80` | 25% | 151 ms | 385 ms | -129 ms | 0.75 |
+
+Then `auto` against them, at both round trips, one session each:
+
+| | Under 50 ms, 50 ms rtt | Mean vs off | Wasted | Under 50 ms, 150 ms rtt | Mean vs off | Wasted |
+| --- | --- | --- | --- | --- | --- | --- |
+| off | 0% | | 0.06 | 0% | | 0.06 |
+| `press` | 25% | -50 ms | 0.14 | 0% | -87 ms | 0.14 |
+| `1` | 25% | -49 ms | 0.83 | 25% | -131 ms | 0.81 |
+| `auto` | 25% | -50 ms | 0.14 | 25% | -133 ms | 0.86 |
+
+Memory end and peak moved within plus or minus 13 MB of off for every variant, within noise.
+
+Findings:
+
+- **With a person's pointer, hover at 80 ms wastes 0.8 prefetches a click.** That is 0.77 above off, where the pages' own prefetch hints cost 0.06. Nearly all of it is the pointer stopping on another link on the way. A pass over a link at speed is too short for any delay tried. The cost to the site is about 0.7 more requests a click out of 19, mostly to pages it then serves for nothing.
+- **On a 50 ms round trip, press alone is as fast as any hover.** A press starts the fetch 70 to 140 ms before the click, which covers one round trip. What is left after that is render-blocking CSS and layout, which no fetch ahead removes. A hover's earlier start buys nothing there and costs 0.7 wasted prefetches a click.
+- **On a 150 ms round trip, the hover is what reaches 50 ms.** A press no longer covers the fetch: 0% under 50 ms against 25% with a hover, and 40 to 50 ms slower at the median.
+- **`intent` cut little waste.** The waste is from rests on other links, which look like intent. A longer delay, 200 ms, cut waste a third but lost a fifth of the gain on the slow network.
+- **`auto` takes each case's winner.** Press waste where the network is fast, hover speed where it is slow, read from the page's own document.
+- `navigator.connection.rtt` read 100 ms on both round trips at first, Chromium's starting value, so on its own it cannot tell them apart. The document's own time to first byte can: 58 against 158 ms.
+
+Chrome, with the same pointer and seed: see below.
+
+Status: see the PR.

@@ -6,11 +6,11 @@ use std::collections::HashMap;
 
 use cef::*;
 
-use super::{EXTRA_KEY, script};
+use super::{EXTRA_KEY, INTENT_KEY, SLOW_KEY, Trigger, script};
 
 thread_local! {
-    /// Flagged browsers in this renderer, with their hover delay.
-    static FLAGGED: RefCell<HashMap<i32, i32>> = RefCell::new(HashMap::new());
+    /// Flagged browsers in this renderer, with their trigger.
+    static FLAGGED: RefCell<HashMap<i32, Trigger>> = RefCell::new(HashMap::new());
 }
 
 /// Remembers whether the browser process flagged this browser.
@@ -20,8 +20,12 @@ pub(crate) fn on_browser_created(browser: Option<&Browser>, extra: Option<&Dicti
         return;
     };
     if let Some(browser) = browser {
-        let ms = extra.int(Some(&key));
-        FLAGGED.with(|f| f.borrow_mut().insert(browser.identifier(), ms));
+        let trigger = Trigger {
+            hover_ms: extra.int(Some(&key)),
+            intent: extra.bool(Some(&CefString::from(INTENT_KEY))) != 0,
+            slow_only: extra.bool(Some(&CefString::from(SLOW_KEY))) != 0,
+        };
+        FLAGGED.with(|f| f.borrow_mut().insert(browser.identifier(), trigger));
     }
 }
 
@@ -38,14 +42,14 @@ pub(crate) fn on_context_created(
     frame: Option<&Frame>,
     context: Option<&V8Context>,
 ) {
-    let ms = browser.and_then(|b| FLAGGED.with(|f| f.borrow().get(&b.identifier()).copied()));
+    let trigger = browser.and_then(|b| FLAGGED.with(|f| f.borrow().get(&b.identifier()).copied()));
     let main = frame.is_some_and(|f| f.is_main() != 0);
-    let (Some(ms), true, Some(context)) = (ms, main, context) else {
+    let (Some(trigger), true, Some(context)) = (trigger, main, context) else {
         return;
     };
     let (mut retval, mut exception) = (None, None);
     context.eval(
-        Some(&CefString::from(script(ms).as_str())),
+        Some(&CefString::from(script(trigger).as_str())),
         None,
         0,
         Some(&mut retval),
