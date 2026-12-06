@@ -64,3 +64,22 @@ Checked with an empty `CEF_PATH`: the first build linked nothing and downloaded 
 - Fixture pages, not live sites. Pages get 1280x820 in tandem and 1280x733 in Chrome, so tandem's pages paint about 12% more area.
 - tandem's ad blocking is off on fixtures, as in every memory benchmark.
 - A 1 or 2 s dwell is faster than mem-bench's 5 s. Confirm before quoting on the website, with `just mem-bench` and 3 runs.
+
+## After the round, with link ahead and last frame on
+
+Measured again on main at 25fe1407, after link ahead (ADR 0062) and last frame (ADR 0061) shipped on for everyone. `just mem-tabs 20,60 --browser chrome --browser tandem --runs 2`, every window off screen, one page `visible` in each browser at the end. Same Mac, CEF 158.0.6 against Chrome 158.0.8127.108.
+
+| Tabs | tandem | Chrome | tandem vs Chrome |
+| --- | --- | --- | --- |
+| 20 | 2345 (2319 to 2372) | 2826 (2824 to 2827) | -480, -17% |
+| 60 | 5536 (5527 to 5546) | 7113 (7043 to 7183) | -1577, -22% |
+| Peak | 6161 | 7849 | -1688 |
+
+By role at 60 tabs: browser 1006 against 1893, renderers 3180 against 3726, GPU 1193 against 1190, utility 31 against 38.
+
+What it says:
+
+- The speed work kept tandem well below Chrome. Last frame's ADR run read 2456 and 5825 MB. This one reads lower, within the 100 MB the headline total moves between sessions.
+- Last frame is fully exercised here: each tab hides as the next opens, so its capture runs.
+- Link ahead is not. The benchmark opens tabs over DevTools and never points at a link, so nothing is prefetched. Its cost is at most one document per visible page, measured on `just instant-bench`.
+- Pages get 1280x820 in tandem and 1280x733 in Chrome, so tandem paints about 12% more area.

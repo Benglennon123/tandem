@@ -631,7 +631,7 @@ just mem-tabs 60 --browser chrome --browser tandem --runs 2
 - `--off-screen` puts tandem off screen with `TANDEM_BENCH_OFF_SCREEN=1`, and Chrome with `--window-position` and a move over DevTools, as the energy benchmark does. Tabs open with `PUT /json/new` alone. Each run prints how many fixture pages said they were `visible` at the end. It must be 1.
 - A later flag replaces an earlier one, so `--runs 2` or `--hold 60` override the recipe's. `--steps` adds to the list, so pass the tab count as N instead.
 - 20 tabs takes about 51 s a browser, 60 tabs about 90 s.
-- On December 6 2026 tandem used 13% less than Chrome at 20 tabs and 21% less at 60, less in every role. See [instant memory](research/instant-memory.md).
+- On December 6 2026, with link ahead and last frame on, tandem used 17% less than Chrome at 20 tabs and 22% less at 60. See [instant memory](research/instant-memory.md).
 
 ### Energy
 
