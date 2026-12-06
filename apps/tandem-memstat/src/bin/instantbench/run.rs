@@ -65,7 +65,12 @@ pub(crate) fn run(
         port,
         dir,
         browser,
-    } = start(browser, &first.start, &plan.replay_switches, plan.seed_history)?;
+    } = start(
+        browser,
+        &first.start,
+        &plan.replay_switches,
+        plan.seed_history,
+    )?;
     let log = dir.path().join("browser.log");
     let peak = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));

@@ -37,4 +37,23 @@ Notes:
 - One decision takes 0.24 ms in a debug build over 40,000 visits, and about 5 µs on average in release in the replay.
 - Not measured: whether the hover worker's link load-ahead gains from the predictor. Neither the predictor nor the replay has a link under the pointer to learn from. The blend trusts it at 0.6, more when history agrees.
 
-Status: the predictor and replay are merged. It is not wired into the chrome yet. The command bar still runs ADR 0054's rule, and `just instant-bench` measures link clicks, not the bar.
+Status: merged in #339.
+
+### Wired into the command bar, behind `TANDEM_PREDICT_AHEAD=1`
+
+What: with the flag on, the blend's confidence decides whether the command bar loads its top match ahead, in place of ADR 0054's visits and frecency rule. The other gates of 0054 stay: a new tab, two characters typed that start the address, no action words. Off, 0054's rule decides, as before. One model serves every window. A worker builds it from the human's last 10,000 visits at launch, each new human visit joins it, and clearing history clears it and builds it again. Until it is ready, 0054's rule decides.
+
+Memory: the model for the 4149 visit history (3822 pages) holds 2.9 MB of heap, counted by an allocator in `just predict-replay`, and builds in 3 to 4 ms. About 750 bytes a page, so at most about 7.5 MB at launch with the 10,000 visit cap. Each new page in a session adds about 750 bytes.
+
+Bench: `just instant-bench --phases tabs --ab "TANDEM_PREDICT_AHEAD=0" "TANDEM_PREDICT_AHEAD=1" --rounds 3 --seed-history <history>`, each profile seeded with a copy of the same history, 4 tab sites, 12 navigations per source per arm.
+
+| | typed p50 | typed again p50 | typed again served | memory end | memory peak |
+| --- | --- | --- | --- | --- | --- |
+| A, 0054 rule | 461 ms | 26 ms | ahead 12 of 12 | 469 MB | 732 MB |
+| B, predictor | 445 ms | 26 ms | ahead 12 of 12 | 478 MB | 735 MB |
+
+B minus A: typed again +0 ms at p50 (-5 to +4), memory end +6 MB (+5 to +10), peak +2 MB (-0 to +3). Typed loads nothing ahead in either arm, since the bench's sites are not in the seeded history.
+
+Why level: both rules load the same pages on the bench. A site typed for the third time has 2 visits, so 0054 loads it, and its share, 200 against 1000 set aside for new pages, clears the blend's 0.1 too. The predictor's gain is the pages it does not load, the wasted loads the replay counts, and the bench has no wasted loads to save. The bench shows it costs nothing in speed. Memory is about 6 MB more at the end, the model plus the history read the allocator kept.
+
+Verdict: not merged on the bench, which shows no gain, as the shared rules ask. The branch stays pushed. The replay's case stands: as many hits as 0054 with a third fewer loads ahead. Turning it on is the human's call. The hook for other loads ahead, such as a link under the pointer, is `State::predict_confidence(None, url)` in `mac/controller/predict.rs`.

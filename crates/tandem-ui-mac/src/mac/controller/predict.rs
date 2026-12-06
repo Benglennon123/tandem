@@ -88,16 +88,18 @@ impl State {
         }
     }
 
-    /// The blend's confidence that the human opens `url` after typing `typed`,
-    /// from the page they are on. `None` while the model loads, so ADR 0054's
-    /// rule decides meanwhile.
-    pub(super) fn predict_confidence(&self, typed: &str, url: &str) -> Option<f32> {
+    /// The blend's confidence, from 0 to 1, that the human opens `url` next from
+    /// the page they are on: after typing `typed` in the command bar, or with
+    /// `None`, from what they opened after this page before. The hook for any
+    /// load ahead, such as a link under the pointer. `None` while the model
+    /// loads or when the predictor is off, so the caller's own rule decides.
+    pub(super) fn predict_confidence(&self, typed: Option<&str>, url: &str) -> Option<f32> {
         let live = self.ahead.predict()?;
         let current = self.browser.active_tab().map(|t| t.url.as_str());
         live.with(|learned| {
             let ctx = Context {
                 current,
-                typed: Some(typed),
+                typed,
                 hovered: None,
                 now: SystemTime::now(),
                 learned,

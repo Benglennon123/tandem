@@ -127,7 +127,7 @@ impl State {
             _ => false,
         };
         let private = self.kind().is_private();
-        let predict = |typed: &str, url: &str| self.predict_confidence(typed, url);
+        let predict = |typed: &str, url: &str| self.predict_confidence(Some(typed), url);
         let predict: Option<&crate::model::ahead::Predict<'_>> =
             self.ahead.predict().is_some().then_some(&predict);
         let target = self
