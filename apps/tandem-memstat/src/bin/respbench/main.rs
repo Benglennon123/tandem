@@ -24,8 +24,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context as _, bail};
 use clap::Parser;
 use serde::Serialize;
+use tandem_memstat::fixtures;
 use tandem_memstat::pages::read_pages;
-use tandem_memstat::{cdp, fixtures};
 use tandem_responsiveness::{daily, report};
 use tracing_subscriber::EnvFilter;
 
