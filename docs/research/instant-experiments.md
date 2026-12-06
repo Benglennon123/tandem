@@ -205,6 +205,16 @@ Findings:
 - **`auto` takes each case's winner.** Press waste where the network is fast, hover speed where it is slow, read from the page's own document.
 - `navigator.connection.rtt` read 100 ms on both round trips at first, Chromium's starting value, so on its own it cannot tell them apart. The document's own time to first byte can: 58 against 158 ms.
 
-Chrome, with the same pointer and seed: see below.
+Rerun with another seed (`--seed 11`), `1` against `auto`, one session per round trip:
 
-Status: see the PR.
+| | Under 50 ms, 50 ms rtt | Mean vs off | Wasted | Under 50 ms, 150 ms rtt | Mean vs off | Wasted |
+| --- | --- | --- | --- | --- | --- | --- |
+| off | 0% | | 0.03 | 0% | | 0.03 |
+| `1` | 25% | -56 ms | 1.03 | 25% | -130 ms | 0.97 |
+| `auto` | 25% | -53 ms | 0.11 | 22% | -126 ms | 0.97 |
+
+Chrome, with the same pointer and seeds, 50 ms round trip, 2 rounds, 24 link clicks: 4% under 50 ms, p50 122 ms, p95 224 ms, 0.04 wasted prefetches a click (the pages' own hints), memory end 840 MB, peak 1128 MB. tandem off in the same session: 0%, 119 ms, 245 ms, 0.04, 587 MB, 832 MB. So tandem with `auto` is at 25% under 50 ms against Chrome's 4%, for 0.07 more wasted prefetches a click on a fast network.
+
+Not tried: `auto` with the `intent` rule, which cut the slow network's waste by about a tenth in the sweep. Cross-origin links warmed on hover: not built, since the replay serves only the recorded sites' own pages.
+
+Status: merged into the nightly branch, off by default. The setting to use is `TANDEM_LINK_AHEAD=auto`. The other values stay for tuning.
