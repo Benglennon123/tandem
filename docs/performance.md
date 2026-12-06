@@ -196,6 +196,10 @@ scripts/dev/ahead-test.sh                                            # 8 sites, 
 scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on"   # wasted loads
 ```
 
+#### Predicting what to load ahead
+
+`tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md).
+
 ### Instant navigations
 
 `just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run on the default six sites, 25 on all twelve. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
@@ -275,6 +279,9 @@ Measured in a debug build on an Apple silicon MacBook, November 2026, with the m
 | Action, new tab then close it | 0.02 ms | 5 ms |
 | Action, split on and off | 0.01 to 0.03 ms | 5 ms |
 | Action, sidebar off and on with layout | under 0.01 ms | 2 ms |
+| Load-ahead prediction, typed, 40,000 visits | 0.24 ms | 1 ms |
+| Load-ahead prediction, typed, three times the matches | 0.80 ms | 3 ms |
+| Load-ahead prediction, on a page | under 0.01 ms | 1 ms |
 
 A release build is many times faster. The budgets are for the debug build `just ci` runs.
 
