@@ -123,7 +123,13 @@ fn main() -> anyhow::Result<()> {
         // Each round starts with a different browser, so none always runs first,
         // straight after the rest, or last, on a Mac warm from the others.
         for browser in host::rotated(&plan.subjects, run - 1) {
-            match run::run_once(browser, run, pages, (&plan.schedule, plan.off_screen), &mut out) {
+            match run::run_once(
+                browser,
+                run,
+                pages,
+                (&plan.schedule, plan.off_screen),
+                &mut out,
+            ) {
                 Ok(result) => results.push(result),
                 Err(error) => {
                     let failure = format!("{} run {run}: {error:#}", browser.name);

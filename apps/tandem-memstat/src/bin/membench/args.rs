@@ -19,7 +19,7 @@ use crate::schedule::Schedule;
 
 /// Compare the memory tandem and other browsers use under the same load.
 #[derive(Debug, Parser)]
-#[command(version, about)]
+#[command(version, about, args_override_self = true)]
 pub(crate) struct Args {
     /// A browser to run: tandem, chrome, brave, edge, vivaldi, chromium, firefox, zen,
     /// or a path to an .app, such as another tandem build. Repeat for each. The first
@@ -178,8 +178,7 @@ impl Args {
             // The quick loop runs in the background, so it asks only when another
             // browser, which takes focus, is in it.
             ask: !self.yes
-                && !(quick
-                    && (self.off_screen || subjects.iter().all(|s| s.kind == Kind::Tandem))),
+                && !(quick && (self.off_screen || subjects.iter().all(|s| s.kind == Kind::Tandem))),
             off_screen: self.off_screen,
             subjects,
         })
