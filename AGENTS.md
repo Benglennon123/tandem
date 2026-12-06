@@ -125,7 +125,7 @@ The human is almost always working on the same Mac at the same time. Work in the
 
 ## Speed
 
-The goal is the web feeling like a native Mac app, with less memory than other browsers. Fix speed and feel in tandem first. Patch CEF only when a measured limit sits inside CEF. Keep each patch small and behind a switch where possible, measure its speed and memory, and record it in an ADR.
+The goal is the web feeling like a native Mac app, with less memory than other browsers. Fix speed and feel in tandem first. Patch CEF only when a measured limit sits inside CEF. Keep each patch small and behind a switch where possible and measure its speed and memory.
 
 ## Benchmarks
 
