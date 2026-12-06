@@ -18,6 +18,11 @@ pub enum SidebarMode {
 
 /// Pointer distance from the window's left edge that starts a peek, in points.
 pub const PEEK_EDGE: f64 = 6.0;
+/// How near the sidebar's edge the pointer may leave the window and still
+/// start a peek, in points. A quick flick to the edge often skips the
+/// [`PEEK_EDGE`] strip between two moves, so leaving through that edge counts
+/// too, as in Zen's compact mode.
+pub const PEEK_EXIT_EDGE: f64 = 10.0;
 /// How far past the sidebar's right edge the pointer may go before the peek ends, in points.
 pub const PEEK_RELEASE: f64 = 24.0;
 /// Narrowest sidebar.
@@ -153,13 +158,11 @@ impl Sidebar {
         self.set_peeking(peek)
     }
 
-    /// The pointer left the window, at a distance from the sidebar's edge. Ends
-    /// the peek unless it left past that edge.
+    /// The pointer left the window, at a distance from the sidebar's edge.
+    /// Leaving through that edge, or within [`PEEK_EXIT_EDGE`] of it, starts or
+    /// keeps the peek. Leaving anywhere else ends it.
     pub fn pointer_left_window(&mut self, x: f64) -> bool {
-        if x <= 0.0 {
-            return false;
-        }
-        self.set_peeking(false)
+        self.set_peeking(x <= PEEK_EXIT_EDGE)
     }
 
     /// Shows or hides the peek directly. Ignored outside compact mode. Returns true if it changed.
@@ -249,6 +252,31 @@ mod tests {
         assert!(!s.pointer_left_window(-3.0));
         assert!(s.is_peeking());
         assert!(s.pointer_left_window(500.0));
+        assert!(!s.is_peeking());
+    }
+
+    #[test]
+    fn a_flick_out_through_the_edge_starts_the_peek() {
+        // The last move landed short of the edge strip, then the pointer left.
+        for side in [SidebarSide::Left, SidebarSide::Right, SidebarSide::Top] {
+            let mut s = Sidebar::first_run();
+            s.set_side(side);
+            assert!(!s.pointer_moved(40.0));
+            assert!(s.pointer_left_window(-12.0), "{side:?}");
+            assert!(s.is_peeking());
+        }
+        // Just inside the edge counts too, a little further in does not.
+        let mut s = Sidebar::first_run();
+        assert!(s.pointer_left_window(PEEK_EXIT_EDGE));
+        let mut s = Sidebar::first_run();
+        assert!(!s.pointer_left_window(PEEK_EXIT_EDGE + 1.0));
+        assert!(!s.is_peeking());
+    }
+
+    #[test]
+    fn leaving_elsewhere_never_peeks_an_expanded_sidebar() {
+        let mut s = Sidebar::default();
+        assert!(!s.pointer_left_window(-5.0));
         assert!(!s.is_peeking());
     }
 
