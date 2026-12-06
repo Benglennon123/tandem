@@ -80,6 +80,13 @@ kind = "media"
 url = "{{BASE}}/features/codecs.html"
 expect = ["h1"]
 
+# A stream through Media Source Extensions, played in the agent's tab.
+[[site]]
+name = "mse-playback"
+kind = "media"
+url = "{{BASE}}/features/mse-playback.html"
+expect = ["h1"]
+
 [[site]]
 name = "web-audio"
 kind = "media"

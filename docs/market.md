@@ -101,7 +101,7 @@ Extensions come first. They are what stops a developer making tandem their defau
 | 4 | Picture in picture | Talks and tutorials beside the editor. | Our own floating window, ADR 0043. See [media](media.md#picture-in-picture). |
 | 5 | Handoff to iPhone | Carry on reading a page on the phone. | macOS Handoff. About a day of work. |
 | 6 | Translate a page | Docs and issues in other languages. Lower for developers. | Not chosen yet. |
-| 7 | Netflix and Spotify | Music while working. | Widevine is off for now. We will look at a Google agreement if enough people ask for it. See Widevine in [licenses](licenses.md). |
+| 7 | Netflix and Spotify | Music while working. | Widevine is off for now, so Netflix, Spotify and some Vimeo videos do not play. We plan to apply for a Google agreement in the future. See Widevine in [licenses](licenses.md). |
 
 ## Open questions
 

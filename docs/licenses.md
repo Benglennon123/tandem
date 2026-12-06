@@ -124,7 +124,7 @@ Until 2026-12-05 tandem did what Zen does: it kept Chromium's download on with n
 
 So tandem keeps the CDM out instead. `crates/tandem-engine-cef/src/widevine.rs` puts a link to nowhere where Chromium would keep it, so Chromium never registers the component. A copy an earlier build downloaded is removed at launch. The rest of the component updater stays on, so certificate revocation and Certificate Transparency lists stay fresh. Sites that need Widevine say their own "not supported" message. `TANDEM_WIDEVINE=1` lets the download back in, for `just media-test --suite drm`.
 
-We will look at bringing Widevine back if enough people use tandem and ask for it. That means applying to Google for an agreement, which also brings VMP, so Spotify and Netflix would play. Then delete `widevine.rs` and sign the CDM in the release script. See [media](media.md).
+We plan to apply to Google for a Widevine agreement in the future. It also brings VMP, so Spotify and Netflix would play, along with Vimeo videos served only with Widevine. Then delete `widevine.rs` and sign the CDM in the release script. See [media](media.md).
 
 ### EasyList and EasyPrivacy
 

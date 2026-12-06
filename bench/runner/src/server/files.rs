@@ -235,6 +235,8 @@ fn content_type(ext: &str) -> &'static str {
         "png" => "image/png",
         "ico" => "image/x-icon",
         "pdf" => "application/pdf",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
         _ => "application/octet-stream",
     }
 }
@@ -257,6 +259,13 @@ mod tests {
         assert!(!is_safe(".git/config"));
         assert!(!is_safe("/etc/passwd"));
         assert!(!is_safe("a\\b"));
+    }
+
+    #[test]
+    fn media_files_are_served_as_media() {
+        assert_eq!(content_type("mp4"), "video/mp4");
+        assert_eq!(content_type("webm"), "video/webm");
+        assert_eq!(content_type("bin"), "application/octet-stream");
     }
 
     #[test]
