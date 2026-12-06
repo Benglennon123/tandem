@@ -408,7 +408,7 @@ The runner has `tandem`, `playwright`, `chrome-devtools` and `browser-use`. Each
 
 ### How the harnesses run
 
-- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/dev/launch-test.sh` does. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Its window shows while it runs, so runs are serial.
+- tandem: the runner launches the app bundle for each task run, in the background on a temp profile, socket and CEF cache, as `scripts/dev/launch-test.sh` does, and hidden (`open -g -j`), so its window never shows. The agent reaches it through the bundle's `tandem-mcp --no-launch`. The app quits with SIGTERM after the run. Runs are serial.
 - The tandem tasks need a human channel. A harness without one skips them.
 
 ### Stopping a run
@@ -439,7 +439,7 @@ A suite run writes `target/agentbench/<time>.json`, which a clean of `target/` d
 
 `20261130T213001Z` is the first baseline of tandem with code mode as the only way in. Baselines from before code mode were removed. The gap check's references are in `bench/baselines/gap/`, and `bench/results/` charts the kept runs.
 
-The harnesses of one baseline may run as separate processes at once, since only tandem shows a window. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
+The harnesses of one baseline may run as separate processes at once. Each writes its own results file, and the files are merged into one, keeping each harness's summaries.
 
 ## Layout
 
@@ -449,7 +449,7 @@ The harnesses of one baseline may run as separate processes at once, since only 
 - `bench/tasks/`: one TOML file per task, plus the online subset lists.
 - `just agentbench-serve`: start the fixture server. `just agentbench-tasks` checks and lists the tasks.
 - `bench/scripts/webarena.sh`: the WebArena-Verified sites in Docker. `just bench-webarena` runs its subset. See [WebArena-Verified](#webarena-verified).
-- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` (Sonnet 5.5 otherwise) and `--replay`. Each tandem run shows a window for a few seconds. The baselines need `npx` and `uvx`.
+- `just agentbench`: run the suite. Build the app first with `just bundle-shell`. Pass `--harness tandem --harness playwright --harness chrome-devtools --harness browser-use`, `--task nav-links`, `--tag forms`, `--runs 1`, `--model claude-opus-5-5` (Sonnet 5.5 otherwise) and `--replay`. The baselines need `npx` and `uvx`.
 - `just agentbench-report <file>`: print a results file as its Markdown summary.
 - `just agentbench-reanalyse <file>`: recompute a results file from its runs' kept streams and logs.
 - `bench/baselines/`: the baselines we keep. See [Results](#results).

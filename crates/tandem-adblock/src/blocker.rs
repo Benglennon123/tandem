@@ -7,7 +7,7 @@ use tandem_core::ResourceKind;
 
 use crate::AdblockError;
 
-/// EasyList and EasyPrivacy, compiled by `build.rs`.
+/// EasyList, EasyPrivacy and `lists/tandem.txt`, compiled by `build.rs`.
 pub(crate) const BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/engine.dat"));
 
 /// A compiled set of filter lists. Read only once made, and shared across threads.
@@ -44,7 +44,7 @@ impl Blocker {
         Ok(Self { engine })
     }
 
-    /// The lists built into the app: EasyList and EasyPrivacy.
+    /// The lists built into the app: EasyList, EasyPrivacy and tandem's exceptions.
     ///
     /// # Errors
     /// Same as [`Blocker::from_compiled`].
@@ -217,6 +217,43 @@ news.example#@#div[data-ad-slot]
             ResourceKind::Script,
             "GET",
             PAGE
+        ));
+    }
+
+    #[test]
+    fn bot_protection_runs_and_trackers_stay_blocked() {
+        let b = Blocker::builtin().unwrap();
+        let nyt = "https://www.nytimes.com/";
+        for (url, kind) in [
+            ("https://js.datadome.co/tags.js", ResourceKind::Script),
+            ("https://api-js.datadome.co/js/", ResourceKind::Xhr),
+            ("https://dd.nytimes.com/js/", ResourceKind::Xhr),
+            (
+                "https://geo.captcha-delivery.com/captcha/",
+                ResourceKind::Subdocument,
+            ),
+            (
+                "https://client.perimeterx.net/PXabc/main.min.js",
+                ResourceKind::Script,
+            ),
+            (
+                "https://collector-pxabc.px-cloud.net/api/v2/collector",
+                ResourceKind::Xhr,
+            ),
+        ] {
+            assert!(!b.blocks(url, kind, "GET", nyt), "{url} is blocked");
+        }
+        assert!(b.blocks(
+            "https://www.google-analytics.com/analytics.js",
+            ResourceKind::Script,
+            "GET",
+            nyt
+        ));
+        assert!(b.blocks(
+            "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+            ResourceKind::Script,
+            "GET",
+            nyt
         ));
     }
 }

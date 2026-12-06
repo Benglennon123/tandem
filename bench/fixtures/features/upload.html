@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upload</title></head>
+<body><main><h1>Upload</h1><p><label for="file">Pick a file</label> <input id="file" type="file"></p></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// The runner puts bench/files/cv-ada-lovelace.txt in the file input. The page reads it.
+window.check = async function () {
+  const input = document.getElementById('file');
+  expect(input.files.length === 1, input.files.length + ' files picked');
+  const text = await input.files[0].text();
+  expect(text.includes('Ada'), 'the file read as: ' + text.slice(0, 40));
+  return input.files[0].name + ', ' + text.length + ' characters';
+};
+</script></body></html>

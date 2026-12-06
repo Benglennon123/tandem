@@ -1,0 +1,1079 @@
+{
+  "date": "2026-12-06T00:08:51.465Z",
+  "results": {
+    "chrome": {
+      "version": "Chrome/158.0.8127.108",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 25,
+              "hits": [
+                "hasKnownBgColor",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 0,
+              "hits": []
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "passed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "passed",
+              "value": "missing (passed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": false,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              1280,
+              820
+            ],
+            "inner": [
+              1280,
+              733
+            ],
+            "screen": [
+              1512,
+              982,
+              1512,
+              949,
+              30
+            ],
+            "screenXY": [
+              0,
+              33
+            ],
+            "devicePixelRatio": 2,
+            "hasFocus": true,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 0,
+            "prefersDark": true,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": true,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Chromium 158",
+              "Not.A/Brand 24",
+              "Google Chrome 158"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Chromium 158.0.8127.108",
+              "Not.A/Brand 24.0.0.0",
+              "Google Chrome 158.0.8127.108"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    },
+    "tandem-human": {
+      "version": "0.0.0",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 25,
+              "hits": [
+                "hasKnownBgColor",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 0,
+              "hits": []
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "passed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "passed",
+              "value": "missing (passed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": false,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              0,
+              0
+            ],
+            "inner": [
+              1512,
+              949
+            ],
+            "screen": [
+              1512,
+              982,
+              1512,
+              949,
+              30
+            ],
+            "screenXY": [
+              0,
+              0
+            ],
+            "devicePixelRatio": 2,
+            "hasFocus": false,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 100,
+            "prefersDark": true,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": true,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Not:A-Brand 8",
+              "Chromium 156"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Not:A-Brand 8.0.0.0",
+              "Chromium 156.0.8078.100"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    },
+    "tandem-agent": {
+      "version": "0.0.0",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 25,
+              "hits": [
+                "hasKnownBgColor",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 0,
+              "hits": []
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "passed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "passed",
+              "value": "missing (passed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": false,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              0,
+              0
+            ],
+            "inner": [
+              1512,
+              949
+            ],
+            "screen": [
+              1512,
+              982,
+              1512,
+              949,
+              30
+            ],
+            "screenXY": [
+              0,
+              0
+            ],
+            "devicePixelRatio": 2,
+            "hasFocus": true,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 0,
+            "prefersDark": true,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": true,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Not:A-Brand 8",
+              "Chromium 156"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Not:A-Brand 8.0.0.0",
+              "Chromium 156.0.8078.100"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    },
+    "playwright": {
+      "version": "@playwright/mcp@0.0.86",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 44,
+              "hits": [
+                "hasKnownBgColor",
+                "prefersLightColor",
+                "noTaskbar",
+                "hasVvpScreenRes",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 67,
+              "hits": [
+                "hasHeadlessUA",
+                "hasHeadlessWorkerUA"
+              ]
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "failed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "passed",
+              "value": "missing (passed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": false,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              0,
+              0
+            ],
+            "inner": [
+              1280,
+              720
+            ],
+            "screen": [
+              1280,
+              720,
+              1280,
+              720,
+              24
+            ],
+            "screenXY": [
+              0,
+              0
+            ],
+            "devicePixelRatio": 1,
+            "hasFocus": true,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 100,
+            "prefersDark": false,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": false,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Chromium 158",
+              "Not.A/Brand 24",
+              "Google Chrome 158"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Chromium 158.0.8127.108",
+              "Not.A/Brand 24.0.0.0",
+              "Google Chrome 158.0.8127.108"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    },
+    "chrome-devtools": {
+      "version": "chrome-devtools-mcp@1.14.0",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 31,
+              "hits": [
+                "hasKnownBgColor",
+                "noTaskbar",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 100,
+              "hits": [
+                "webDriverIsOn",
+                "hasHeadlessUA",
+                "hasHeadlessWorkerUA"
+              ]
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "failed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "failed",
+              "value": "present (failed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": true,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              0,
+              0
+            ],
+            "inner": [
+              1200,
+              2029
+            ],
+            "screen": [
+              3840,
+              2160,
+              3840,
+              2160,
+              24
+            ],
+            "screenXY": [
+              0,
+              0
+            ],
+            "devicePixelRatio": 1,
+            "hasFocus": true,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 0,
+            "prefersDark": true,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": false,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Chromium 158",
+              "Not.A/Brand 24",
+              "Google Chrome 158"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Chromium 158.0.8127.108",
+              "Not.A/Brand 24.0.0.0",
+              "Google Chrome 158.0.8127.108"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    },
+    "browser-use": {
+      "version": "browser-use[cli]==1.0.9",
+      "pages": {
+        "creepjs": {
+          "url": "https://abrahamjuliot.github.io/creepjs/",
+          "title": "CreepJS",
+          "creep": {
+            "like headless": {
+              "score": 31,
+              "hits": [
+                "hasKnownBgColor",
+                "noTaskbar",
+                "noContentIndex",
+                "noContactsManager",
+                "noDownlinkMax"
+              ]
+            },
+            "headless": {
+              "score": 100,
+              "hits": [
+                "webDriverIsOn",
+                "hasHeadlessUA",
+                "hasHeadlessWorkerUA"
+              ]
+            },
+            "stealth": {
+              "score": 0,
+              "hits": []
+            }
+          }
+        },
+        "sannysoft": {
+          "url": "https://bot.sannysoft.com/",
+          "title": "Antibot",
+          "rows": [
+            {
+              "test": "User Agent (Old)",
+              "result": "failed",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+            },
+            {
+              "test": "WebDriver (New)",
+              "result": "failed",
+              "value": "present (failed)"
+            },
+            {
+              "test": "WebDriver Advanced",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Chrome (New)",
+              "result": "passed",
+              "value": "present (passed)"
+            },
+            {
+              "test": "Permissions (New)",
+              "result": "passed",
+              "value": "prompt"
+            },
+            {
+              "test": "Plugins Length (Old)",
+              "result": "passed",
+              "value": "5"
+            },
+            {
+              "test": "Plugins is of type PluginArray",
+              "result": "passed",
+              "value": "passed"
+            },
+            {
+              "test": "Languages (Old)",
+              "result": "passed",
+              "value": "en-GB,en-US,en"
+            },
+            {
+              "test": "WebGL Vendor",
+              "result": "passed",
+              "value": "Google Inc. (Apple)"
+            },
+            {
+              "test": "WebGL Renderer",
+              "result": "passed",
+              "value": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)"
+            },
+            {
+              "test": "Broken Image Dimensions",
+              "result": "passed",
+              "value": "16x16"
+            }
+          ]
+        },
+        "probe": {
+          "url": "http://127.0.0.1:62322/fingerprint-probe.html",
+          "title": "fingerprint probe",
+          "probe": {
+            "runtimeLeak": false,
+            "leakChecks": 9,
+            "done": true,
+            "webdriver": true,
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "platform": "MacIntel",
+            "vendor": "Google Inc.",
+            "languages": [
+              "en-GB",
+              "en-US",
+              "en"
+            ],
+            "intlLocale": "en-GB",
+            "timeZone": "Europe/London",
+            "hardwareConcurrency": 12,
+            "deviceMemory": 16,
+            "plugins": [
+              "PDF Viewer",
+              "Chrome PDF Viewer",
+              "Chromium PDF Viewer",
+              "Microsoft Edge PDF Viewer",
+              "WebKit built-in PDF"
+            ],
+            "mimeTypes": 2,
+            "pdfViewerEnabled": true,
+            "chromeKeys": [
+              "app",
+              "csi",
+              "loadTimes"
+            ],
+            "outer": [
+              0,
+              0
+            ],
+            "inner": [
+              1440,
+              813
+            ],
+            "screen": [
+              800,
+              600,
+              800,
+              600,
+              24
+            ],
+            "screenXY": [
+              0,
+              0
+            ],
+            "devicePixelRatio": 1,
+            "hasFocus": false,
+            "visibility": "visible",
+            "notification": "default",
+            "connectionRtt": 0,
+            "prefersDark": true,
+            "webShare": true,
+            "contacts": false,
+            "taskbar": false,
+            "webglVendor": "Google Inc. (Apple)",
+            "webglRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+            "codecs": {
+              "h264": "probably",
+              "aac": "probably",
+              "vp9": "probably"
+            },
+            "functionToString": "function query() { [native code] }",
+            "brands": [
+              "Chromium 158",
+              "Not.A/Brand 24",
+              "Google Chrome 158"
+            ],
+            "mobile": false,
+            "fullVersionList": [
+              "Chromium 158.0.8127.108",
+              "Not.A/Brand 24.0.0.0",
+              "Google Chrome 158.0.8127.108"
+            ],
+            "platformVersion": "27.2.1",
+            "architecture": "arm",
+            "notificationQuery": "prompt",
+            "workerUserAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+          }
+        }
+      }
+    }
+  }
+}

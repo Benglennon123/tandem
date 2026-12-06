@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Service worker</title></head>
+<body><main><h1>Service worker</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Registers a worker, waits for it to control the page, and fetches a reply it makes.
+window.check = async function () {
+  const reg = await navigator.serviceWorker.register('{{BASE}}/features/sw.js', { scope: '{{BASE}}/features/' });
+  await within(5000, navigator.serviceWorker.ready, 'the worker');
+  if (!navigator.serviceWorker.controller) {
+    await within(3000, new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok)), 'the worker taking control');
+  }
+  const text = await (await fetch('{{BASE}}/features/from-worker')).text();
+  await reg.unregister();
+  expect(text === 'made by the worker', 'got ' + text.slice(0, 40));
+  return 'worker answered';
+};
+</script></body></html>

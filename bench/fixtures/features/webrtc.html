@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WebRTC</title></head>
+<body><main><h1>WebRTC</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Two peer connections in the page, joined by a data channel. No devices.
+window.check = async function () {
+  const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+  a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
+  b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+  const got = new Promise((ok) => { b.ondatachannel = (e) => { e.channel.onmessage = (m) => ok(m.data); }; });
+  const ch = a.createDataChannel('t');
+  ch.onopen = () => ch.send('ping');
+  await a.setLocalDescription(await a.createOffer());
+  await b.setRemoteDescription(a.localDescription);
+  await b.setLocalDescription(await b.createAnswer());
+  await a.setRemoteDescription(b.localDescription);
+  const msg = await within(6000, got, 'the data channel');
+  a.close(); b.close();
+  expect(msg === 'ping', 'got ' + msg);
+  return 'data channel open';
+};
+</script></body></html>

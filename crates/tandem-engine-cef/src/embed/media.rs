@@ -1,5 +1,5 @@
-//! Media glue: HTML fullscreen, the audio watcher and muting. The watcher itself
-//! lives in [`crate::media`].
+//! Media glue: HTML fullscreen, the audio watcher's reports and muting. The watcher
+//! itself lives in [`crate::media`], and the renderer runs it.
 
 use super::*;
 use crate::media::{self, Audible};
@@ -24,15 +24,6 @@ impl LiveBrowser {
     }
 }
 
-/// Runs the media watcher in a frame that finished loading.
-pub(super) fn watch_media(frame: &Frame) {
-    let id = CefString::from(&frame.identifier()).to_string();
-    match media::watcher_script(&id, media::marker()) {
-        Some(script) => frame.execute_java_script(Some(&CefString::from(script.as_str())), None, 0),
-        None => tracing::debug!(frame = id, "media watcher skipped: unexpected frame id"),
-    }
-}
-
 /// Reads a console message. Returns true if it came from the watcher, after
 /// reporting any change in whether the page plays sound.
 pub(super) fn audio_message(audible: &PageAudio, events: &PageEvents, message: &str) -> bool {
@@ -44,6 +35,7 @@ pub(super) fn audio_message(audible: &PageAudio, events: &PageEvents, message: &
         .unwrap_or_else(PoisonError::into_inner)
         .set(frame, on);
     if let Some(playing) = changed {
+        tracing::debug!(target: "tandem::media", playing, "page audio changed");
         events(PageEvent::Audio(playing));
     }
     true

@@ -109,6 +109,32 @@ clone() {
 }
 
 app="$out_dir/$name.app"
+
+# A debug bundle whose inputs have not changed since the last one is left as it is,
+# which saves a few seconds on every benchmark and check that bundles first. The stamp
+# covers this script, the settings above, the binaries cargo just built, the CEF
+# framework and the files copied in. Release, update and signed builds always bundle,
+# and so does a bundle made elsewhere than target/bundle, such as the image's, which
+# is signed after.
+stamp=""
+if [[ "$profile" == debug && "$out_dir" == target/bundle && -z "$sparkle_dir" \
+  && "${TANDEM_PASSKEYS_ENTITLED:-}" != 1 ]]; then
+  stamp="$(
+    {
+      printf '%s\n' "$bundle_id" "$display_name" "$icon_name" "$version" "$build" \
+        "${TANDEM_LICENSES_RUST:-}" "$framework" "$bin_dir"
+      stat -f '%N %m %z' "$bin_dir/$name" "$bin_dir/$helper_bin" "$bin_dir/tandem-mcp-stdio" \
+        "$framework" "$0" scripts/release/licenses.sh
+      find apps/tandem-shell/bundle "apps/tandem-shell/$icon_name.icon" -type f -exec stat -f '%N %m %z' {} + | sort
+    } | shasum -a 256 | cut -d' ' -f1
+  )"
+  if [[ -f "$app.stamp" && "$(cat "$app.stamp")" == "$stamp" ]]; then
+    echo "$app"
+    exit 0
+  fi
+fi
+
+rm -f "$app.stamp"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 
@@ -194,10 +220,18 @@ clone apps/tandem-shell/bundle/Fonts/*.ttf apps/tandem-shell/bundle/Fonts/OFL-ge
 clone "$bin_dir/tandem-mcp-stdio" "$app/Contents/MacOS/tandem-mcp"
 
 clone -R "$framework" "$app/Contents/Frameworks/"
-# tandem is in English only, so the other 200 or so locale folders are 50 MB of nothing.
-# The engine takes the languages pages see from macOS instead (languages.rs).
-find "$app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources" \
-  -maxdepth 1 -type d -name '*.lproj' ! -name 'en.lproj' -exec rm -rf {} +
+# tandem is in English only, so the other 200 or so locale files are 50 MB of nothing.
+# Each language's folder stays, holding a link to the English strings, so Chromium can
+# take the macOS language as its locale and pages format dates and numbers in it. The
+# gendered variants go. The engine picks the locale and languages (languages.rs).
+resources="$app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources"
+rm -rf "$resources"/*_FEMININE.lproj "$resources"/*_MASCULINE.lproj "$resources"/*_NEUTER.lproj
+for dir in "$resources"/*.lproj; do
+  [[ "$dir" == "$resources/en.lproj" ]] && continue
+  rm -rf "$dir"
+  mkdir "$dir"
+  ln -s ../en.lproj/locale.pak "$dir/locale.pak"
+done
 if [[ -n "$sparkle_dir" ]]; then
   # ditto keeps the framework's symlinks, which its signature covers.
   ditto "$sparkle_dir/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
@@ -254,6 +288,11 @@ if [[ "${TANDEM_PASSKEYS_ENTITLED:-}" == 1 ]]; then
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" "$app/Contents/MacOS/tandem-mcp"
   codesign --force --sign "$TANDEM_SIGN_IDENTITY" \
     --entitlements apps/tandem-shell/bundle/tandem-shell.entitlements "$app"
+fi
+
+# Written last, so a bundle cut short is never taken as current.
+if [[ -n "$stamp" ]]; then
+  echo "$stamp" > "$app.stamp"
 fi
 
 echo "$app"

@@ -28,7 +28,15 @@ pub async fn visit(
     let output = work.join("chrome-observations.json");
     let list: Vec<_> = sites
         .iter()
-        .map(|s| json!({ "name": s.name, "url": s.url, "expect": s.expect, "media": s.media }))
+        .map(|s| {
+            json!({
+                "name": s.name, "url": s.url, "expect": s.expect, "media": s.media,
+                "step": s.step,
+                "journey": s.journey,
+                "upload": crate::bench_dir().join("files").join(super::list::UPLOAD_FILE),
+                "want": super::list::DOWNLOAD_TEXT,
+            })
+        })
         .collect();
     write(&input, &serde_json::to_string(&list).unwrap_or_default())?;
     let script = crate::bench_dir().join("sites/chrome.mjs");

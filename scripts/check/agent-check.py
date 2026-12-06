@@ -16,14 +16,14 @@ result. Example:
     scripts/check/agent-check.py 'js:tandem.navigate(tab, "http://127.0.0.1:8765/read/table.html");
         return tandem.snapshot(tab).text' 'screenshot:{"tab":"$tab"}'
 
-The app runs on a temp profile, socket and CEF cache, launched with `open -g` and
+The app runs on a temp profile, socket and CEF cache, launched hidden with `open -g -j` and
 TANDEM_LAUNCH_BACKGROUND=1 as scripts/dev/launch-test.sh does, so it never takes focus.
 Calls start once CEF is up, or with --early as soon as the socket exists, as the
 benchmark runner does. A CALL written `!js:` or `!tool` must fail, and the run fails if
 it doesn't. --url opens a tab of the human's at launch, as a link from another app
-would. TANDEM_UPLOAD_DIRS passes through to the app. It quits with SIGTERM. Each call
-prints its time, and its result cut to 2,000 characters. The app log is printed when a
-call fails or times out.
+would. TANDEM_UPLOAD_DIRS and TANDEM_CHROMIUM_SWITCHES pass through to the app. It
+quits with SIGTERM. Each call prints its time, and its result cut to 2,000 characters.
+The app log is printed when a call fails or times out.
 """
 
 import argparse
@@ -55,9 +55,10 @@ def launch(app, dir_, early, urls=()):
         "NO_COLOR": "1",
         "RUST_LOG": os.environ.get("RUST_LOG", "info"),
     }
-    if os.environ.get("TANDEM_UPLOAD_DIRS"):
-        env["TANDEM_UPLOAD_DIRS"] = os.environ["TANDEM_UPLOAD_DIRS"]
-    args = ["open", "-g", "-n", "-a", app, "--stdout", log, "--stderr", log]
+    for key in ("TANDEM_UPLOAD_DIRS", "TANDEM_CHROMIUM_SWITCHES"):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+    args = ["open", "-g", "-j", "-n", "-a", app, "--stdout", log, "--stderr", log]
     for k, v in env.items():
         args += ["--env", f"{k}={v}"]
     if urls:

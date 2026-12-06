@@ -11,9 +11,13 @@
 pub mod chrome;
 pub mod diff;
 pub mod list;
+pub mod local;
 pub mod logscan;
 pub mod observe;
+pub mod regress;
 pub mod report;
+pub mod runs;
+pub mod tailor;
 pub mod tandem;
 pub mod verdict;
 
@@ -25,6 +29,9 @@ use observe::{Mode, Observation};
 
 /// The in-page probe, `bench/sites/probe.js`.
 pub const PROBE: &str = include_str!("../../../sites/probe.js");
+
+/// One journey step, run in the page, `bench/sites/journey.js`.
+pub const JOURNEY: &str = include_str!("../../../sites/journey.js");
 
 /// What a run does.
 #[derive(Debug, Clone)]
@@ -46,11 +53,29 @@ pub struct Options {
     /// Judge these saved results again instead of visiting: results files, or the
     /// file one leg writes, merged.
     pub from: Vec<PathBuf>,
+    /// How many times each browser visits each site.
+    pub runs: u32,
+    /// A kept results file to compare with, reporting only what changed.
+    pub baseline: Option<PathBuf>,
+    /// Variables for tandem's environment, such as `RUST_LOG=debug`.
+    pub env: Vec<(String, String)>,
+    /// Tailor files to put in tandem's profile, so they apply to the pages visited.
+    pub tailors: Vec<PathBuf>,
 }
 
-/// Runs the suite and writes `<out>/<time>.json` and `.md`. Returns the JSON's path
-/// and the summary.
-pub async fn run(opts: &Options) -> Result<(PathBuf, String), AgentbenchError> {
+/// What a run wrote.
+pub struct Written {
+    /// The results file.
+    pub json: PathBuf,
+    /// The summary.
+    pub summary: String,
+    /// What changed against the baseline, when there was one.
+    pub changes: Option<String>,
+}
+
+/// Runs the suite and writes `<out>/<time>.json` and `.md`, and with a baseline
+/// `<time>-changes.md`.
+pub async fn run(opts: &Options) -> Result<Written, AgentbenchError> {
     let sites = list::load(&opts.sites)?;
     let sites = list::only(sites, &opts.only).map_err(AgentbenchError::Runner)?;
     let secs = SystemTime::now()
@@ -59,7 +84,19 @@ pub async fn run(opts: &Options) -> Result<(PathBuf, String), AgentbenchError> {
     let stamp = crate::run::results::utc_stamp(secs);
     mkdir(&opts.out)?;
     let (when, observations) = if opts.from.is_empty() {
-        (stamp.clone(), visit(opts, &sites, &stamp).await?)
+        // Local feature pages are served here, on 127.0.0.1, while the run lasts.
+        let server = if sites.iter().any(list::Site::is_local) {
+            Some(local::Server::start().await?)
+        } else {
+            None
+        };
+        let visiting: Vec<list::Site> = match &server {
+            Some(server) => sites.iter().map(|s| server.place(s)).collect(),
+            None => sites.clone(),
+        };
+        let seen = visit(opts, &visiting, &stamp).await;
+        drop(server);
+        (stamp.clone(), seen?)
     } else {
         let mut when = String::new();
         let mut all = Vec::new();
@@ -69,9 +106,12 @@ pub async fn run(opts: &Options) -> Result<(PathBuf, String), AgentbenchError> {
             if when.is_empty() {
                 when = w.unwrap_or_else(|| stamp.clone());
             }
-            // A later file's visit to a site, in the same browser, replaces an earlier one.
+            // A later file's visit to a site, in the same browser and run, replaces an
+            // earlier one.
             all.retain(|o: &Observation| {
-                !seen.iter().any(|n| n.site == o.site && n.mode == o.mode)
+                !seen
+                    .iter()
+                    .any(|n| n.site == o.site && n.mode == o.mode && n.run == o.run)
             });
             all.extend(seen);
         }
@@ -85,7 +125,22 @@ pub async fn run(opts: &Options) -> Result<(PathBuf, String), AgentbenchError> {
         &serde_json::to_string_pretty(&results).unwrap_or_default(),
     )?;
     write(&json.with_extension("md"), &summary)?;
-    Ok((json, summary))
+    let changes = match &opts.baseline {
+        Some(path) => {
+            let (when, seen) = saved(&read(path)?)
+                .map_err(|e| AgentbenchError::Runner(format!("{}: {e}", path.display())))?;
+            let before = report::assemble(when.as_deref().unwrap_or("baseline"), &sites, seen);
+            let text = regress::markdown(&before, &results);
+            write(&opts.out.join(format!("{stamp}-changes.md")), &text)?;
+            Some(text)
+        }
+        None => None,
+    };
+    Ok(Written {
+        json,
+        summary,
+        changes,
+    })
 }
 
 async fn visit(
@@ -94,27 +149,86 @@ async fn visit(
     stamp: &str,
 ) -> Result<Vec<Observation>, AgentbenchError> {
     let mut all = Vec::new();
-    for mode in &opts.modes {
-        tracing::info!(mode = mode.label(), sites = sites.len(), "visiting");
-        let seen = match mode {
-            Mode::On | Mode::Off => {
-                let launch = tandem::Launch {
-                    app: &opts.app,
-                    blocking: *mode == Mode::On,
-                    settle: opts.settle,
-                    keep_log: opts.out.join(format!("{stamp}-{}.log", name(*mode))),
-                };
-                tandem::visit(&launch, sites).await?
-            }
-            Mode::Chrome => chrome::visit(&opts.chrome, sites, opts.settle, &opts.out).await?,
-        };
-        // Each leg is kept as it finishes, so a later leg that fails loses nothing.
-        let leg = opts.out.join(format!("{stamp}-{}.json", name(*mode)));
-        write(&leg, &serde_json::to_string(&seen).unwrap_or_default())?;
-        tracing::info!(path = %leg.display(), "leg kept");
-        all.extend(seen);
+    // Each run visits every site in every browser before the next starts, so a site's
+    // visits are spread out and each browser meets the site at about the same time.
+    for run in 0..opts.runs.max(1) {
+        for mode in &opts.modes {
+            let seen = visit_leg(opts, sites, stamp, *mode, run).await?;
+            all.extend(seen);
+            // Each leg is kept as it finishes, so a later leg that fails loses nothing.
+            let leg = opts.out.join(format!("{stamp}-{}.json", name(*mode)));
+            let mine: Vec<&Observation> = all.iter().filter(|o| o.mode == *mode).collect();
+            write(&leg, &serde_json::to_string(&mine).unwrap_or_default())?;
+            tracing::info!(path = %leg.display(), run, "leg kept");
+        }
     }
     Ok(all)
+}
+
+/// One browser's visit to every site, in run `run`.
+async fn visit_leg(
+    opts: &Options,
+    sites: &[list::Site],
+    stamp: &str,
+    mode: Mode,
+    run: u32,
+) -> Result<Vec<Observation>, AgentbenchError> {
+    tracing::info!(mode = mode.label(), run, sites = sites.len(), "visiting");
+    let suffix = if run == 0 {
+        String::new()
+    } else {
+        format!("-{}", run + 1)
+    };
+    let mut seen = match mode {
+        Mode::On | Mode::Off => {
+            let launch = tandem::Launch {
+                app: &opts.app,
+                blocking: mode == Mode::On,
+                settle: opts.settle,
+                env: &opts.env,
+                tailors: &opts.tailors,
+                keep_log: opts.out.join(format!("{stamp}-{}{suffix}.log", name(mode))),
+            };
+            tandem::visit(&launch, sites).await?
+        }
+        Mode::Chrome => chrome::visit(&opts.chrome, sites, opts.settle, &opts.out).await?,
+    };
+    for obs in &mut seen {
+        obs.run = run;
+    }
+    Ok(seen)
+}
+
+/// The newest kept results file of the main list in `<bench>/baselines/sites/`, named
+/// by its date alone, such as `2026-12-05.json`. The other suites' files, such as
+/// `2026-12-05-wide.json.gz`, carry a suffix and are passed by name.
+pub fn newest_baseline(bench: &Path) -> Option<PathBuf> {
+    let dir = bench.join("baselines/sites");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| is_dated(p))
+        .collect();
+    files.sort();
+    files.pop()
+}
+
+/// Whether `path` is named `YYYY-MM-DD.json`.
+fn is_dated(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let Some(date) = name.strip_suffix(".json") else {
+        return false;
+    };
+    date.len() == 10
+        && date.char_indices().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                c == '-'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
 }
 
 /// Observations from saved text: a whole results file, with its time, or the
@@ -158,6 +272,15 @@ fn write(path: &Path, text: &str) -> Result<(), AgentbenchError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_main_list_baseline_is_the_default() {
+        let newest = newest_baseline(&crate::bench_dir()).unwrap();
+        let name = newest.file_name().unwrap().to_str().unwrap();
+        assert!(is_dated(&newest), "{name}");
+        assert!(!is_dated(Path::new("2026-12-05-features.json")));
+        assert!(!is_dated(Path::new("2026-12-05.md")));
+    }
 
     #[test]
     fn saved_legs_and_results_both_read() {

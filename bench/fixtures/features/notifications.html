@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Notifications</title></head>
+<body><main><h1>Notifications</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Whether the page can ask. Asking would wait on a person, so the check never does.
+window.check = async function () {
+  expect(typeof Notification === 'function', 'no Notification');
+  expect(['default', 'granted', 'denied'].includes(Notification.permission), 'permission ' + Notification.permission);
+  const state = (await within(3000, navigator.permissions.query({ name: 'notifications' }), 'the permission query')).state;
+  return 'permission ' + Notification.permission + ', query ' + state;
+};
+</script></body></html>

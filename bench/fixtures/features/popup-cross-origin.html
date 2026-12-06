@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Cross-origin popup reply</title></head>
+<body><main><h1>Cross-origin popup reply</h1></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// The same, with the popup on another origin, as a real sign-in provider is.
+window.check = async function () {
+  const got = new Promise((ok) => addEventListener('message', (e) => { if (e.data && e.data.from === 'popup') ok(e); }));
+  const w = window.open('{{XORIGIN}}{{BASE}}/features/popup-child.html', 'feature-xpopup', 'width=500,height=600');
+  expect(w, 'window.open returned null');
+  const e = await within(5000, got, 'the popup reply');
+  expect(e.origin === '{{XORIGIN}}', 'the reply came from ' + e.origin);
+  return 'replied from ' + e.origin;
+};
+</script></body></html>

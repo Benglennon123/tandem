@@ -127,6 +127,22 @@ enum Command {
         /// Where results go.
         #[arg(long, default_value = "target/site-compat")]
         out: PathBuf,
+        /// Visit each site this many times in each browser. A site works if most runs
+        /// do, and is marked flaky when they disagree.
+        #[arg(long, default_value_t = 1)]
+        runs: u32,
+        /// Compare with a kept results file and report only what changed. With no
+        /// file, or `latest`, the newest in `bench/baselines/sites/`.
+        #[arg(long, num_args = 0..=1, default_missing_value = "latest")]
+        baseline: Option<PathBuf>,
+        /// A variable for tandem's environment, as KEY=VALUE, such as
+        /// RUST_LOG=debug. Repeat for several.
+        #[arg(long = "env", value_parser = key_value)]
+        env: Vec<(String, String)>,
+        /// A tailor to approve in tandem's profile, as a JSON body. Repeat for several.
+        /// `bench/sites/tailors/` holds the kept ones.
+        #[arg(long = "tailor")]
+        tailor: Vec<PathBuf>,
         /// Judge saved results again, with the current site list, without visiting.
         /// A results file or one leg's file. Repeat to merge legs run apart.
         #[arg(long)]
@@ -348,6 +364,10 @@ async fn main() -> anyhow::Result<()> {
             settle,
             out,
             from,
+            runs,
+            baseline,
+            env,
+            tailor,
         } => {
             use tandem_agentbench::sites::{self, observe::Mode};
             let mut modes = vec![Mode::On, Mode::Off];
@@ -367,10 +387,33 @@ async fn main() -> anyhow::Result<()> {
                 chrome: chrome_app,
                 out,
                 from,
+                runs,
+                baseline: match baseline {
+                    Some(path) if path.as_os_str() == "latest" => Some(
+                        sites::newest_baseline(&tandem_agentbench::bench_dir())
+                            .context("no results file in bench/baselines/sites")?,
+                    ),
+                    other => other,
+                },
+                env,
+                tailors: tailor,
             };
-            let (json, summary) = sites::run(&opts).await?;
+            let written = sites::run(&opts).await?;
             let mut stdout = std::io::stdout().lock();
-            writeln!(stdout, "{summary}\nResults: {}", json.display())?;
+            match &written.changes {
+                Some(changes) => writeln!(
+                    stdout,
+                    "{changes}\nSummary: {}\nResults: {}",
+                    written.json.with_extension("md").display(),
+                    written.json.display()
+                )?,
+                None => writeln!(
+                    stdout,
+                    "{}\nResults: {}",
+                    written.summary,
+                    written.json.display()
+                )?,
+            }
         }
         Command::Size { app, update, probe } => {
             commands::size(&app, update, probe.as_deref()).await?
@@ -438,4 +481,12 @@ pub(crate) fn git_build(root: &std::path::Path) -> String {
         .filter(|out| out.status.success())
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
         .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// Reads `KEY=VALUE`.
+fn key_value(text: &str) -> Result<(String, String), String> {
+    text.split_once('=')
+        .filter(|(k, _)| !k.is_empty())
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .ok_or_else(|| format!("`{text}` is not KEY=VALUE"))
 }

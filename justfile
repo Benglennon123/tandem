@@ -275,7 +275,7 @@ visual-check *ARGS:
     scripts/check/visual-check.sh {{ARGS}}
 
 # Check which audio and video formats the visible tabs play, on a temp profile,
-# muted, without taking focus. A window shows while it runs. Build first with
+# muted and hidden, so no window shows. Build first with
 # `just bundle-shell`. Pass --suite local|drm|sites|all, --only TEXT,
 # --require codecs, --app PATH. See docs/media.md.
 media-test *ARGS:
@@ -371,7 +371,8 @@ bench-size *ARGS: seed
 # The site compatibility suite: about 60 real sites, logged out, in tandem with blocking
 # on and then off, judged works, degraded or broken. Needs the network. Takes about 20
 # minutes, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
-# --mode on|off|chrome for one leg, or --from FILE to judge saved legs again.
+# --mode on|off|chrome for one leg, --from FILE to judge saved legs again, --runs N to
+# visit each site N times, or --baseline [FILE] to report only what changed.
 # Writes target/site-compat/<time>.json and .md. See docs/site-compat.md.
 site-compat *ARGS: seed
     scripts/release/bundle-shell-macos.sh
@@ -382,6 +383,37 @@ site-compat *ARGS: seed
 # the network and a bundle (just bundle-shell). See docs/privacy-tests.md.
 privacy-tests *ARGS:
     node bench/sites/privacy.mjs {{ARGS}}
+
+# The local feature suite: popups, downloads, uploads, storage, workers, WebGL, Wasm and
+# more, on fixture pages served on 127.0.0.1, in tandem and in Chrome. No network, about
+# two minutes, all in the background. Pass --tailor
+# bench/sites/tailors/feature-pages.json for a tailor on every page. See docs/site-compat.md.
+site-features *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/features.toml --mode on --mode chrome --settle 1 --out target/site-features {{ARGS}}
+
+# Short logged-out journeys on about 15 key sites, in tandem and in Chrome: search and
+# open a result, read an article, play a video, pan a map, open a product. Needs the
+# network, about 10 minutes. See docs/site-compat.md.
+site-journeys *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/journeys.toml --mode on --mode chrome --settle 3 --out target/site-journeys {{ARGS}}
+
+# The wide pass: about 400 of the Tranco top sites, checked only for crashes, hangs,
+# error pages, bot checks and blank pages, in tandem and in Chrome. Needs the network,
+# about two hours. Run it at most once a night. See docs/site-compat.md.
+site-wide *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    cargo run -q -p tandem-agentbench -- sites --sites bench/sites/wide.toml --mode on --mode chrome --settle 3 --out target/site-wide {{ARGS}}
+
+# How automated each browser looks on CreepJS, bot.sannysoft.com and a probe page of our
+# own: tandem's human and agent tabs, Chrome, and the agent tools agentbench compares,
+# headless as agentbench runs them. All in the background, needs the network, about 15
+# seconds. --quick reads only the local probe page, in under 10. Pass --only or --pages
+# to narrow it. See docs/site-compat.md.
+fingerprint *ARGS: seed
+    scripts/release/bundle-shell-macos.sh
+    node bench/sites/fingerprint.mjs --app target/bundle/tandem-shell.app --out target/fingerprint {{ARGS}}
 
 # Tier 2 of the quick benchmark: four gap tasks, one Sonnet run each on tandem, against
 # the kept browser-use reference and tandem's last accepted run in bench/baselines/gap/.

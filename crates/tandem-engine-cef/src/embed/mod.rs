@@ -283,6 +283,8 @@ impl EmbeddedBrowser {
         crate::link_ahead::add_extra_info(&mut extra, private);
         // The human's sign-ins may ask macOS for Bluetooth. See `nearby_sign_in`.
         crate::nearby_sign_in::add_extra_info(&mut extra);
+        // Every frame gets the media watcher as its script context is made. See `media`.
+        crate::media::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.
         let settings = BrowserSettings {
             background_color: background,
