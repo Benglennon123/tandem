@@ -15,11 +15,13 @@
 //! See `tabs.rs`.
 //!
 //! `--ab "FLAG=0" "FLAG=1" --rounds 3` runs two tandem variants in turn
-//! and prints B minus A per round. Callers hold the measurement lock, which
+//! and prints B minus A per round. More variants run as C, D and on, each
+//! compared with A. Callers hold the measurement lock, which
 //! `just instant-bench` takes. See docs/performance.md, Instant navigations.
 
 mod drive;
 mod hands;
+mod pointer;
 mod record;
 mod replay;
 mod run;
@@ -40,6 +42,9 @@ use tracing_subscriber::EnvFilter;
 
 use crate::record::Run;
 
+/// A/B labels, in order.
+const LABELS: [&str; 8] = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
 /// The repo root.
 const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -52,10 +57,10 @@ struct Args {
     /// Browsers to run, in turn: `tandem`, `chrome`, or a path to a Chromium app.
     #[arg(long = "browser", default_value = "tandem")]
     browsers: Vec<String>,
-    /// Two tandem variants to compare, each a space separated list of
+    /// Two or more tandem variants to compare, each a space separated list of
     /// `NAME=value`, such as `--ab "FLAG=0" "FLAG=1"`. Empty quotes run
-    /// tandem as it ships.
-    #[arg(long, num_args = 2, value_names = ["A", "B"], allow_hyphen_values = true)]
+    /// tandem as it ships. Labelled A, B, C and on; each is compared with A.
+    #[arg(long, num_args = 2..=8, value_names = ["A", "B"], allow_hyphen_values = true)]
     ab: Option<Vec<String>>,
     /// Rounds. Each runs every browser, or A and B, once, in a rotating order.
     #[arg(long, visible_alias = "runs", default_value_t = 1)]
@@ -88,6 +93,14 @@ struct Args {
     /// copy lives in the run's temp profile and only its visit count is logged.
     #[arg(long)]
     seed_history: Option<PathBuf>,
+    /// The pointer in the link phase: `straight` moves to the link and rests
+    /// 120 ms, `human` follows a seeded person's path (see `pointer.rs`).
+    #[arg(long, default_value = "straight", value_parser = ["straight", "human"])]
+    pointer: String,
+    /// The seed of the human pointer's paths in the first round. Each later
+    /// round adds one, the same for every browser in it.
+    #[arg(long, default_value_t = 1)]
+    seed: u64,
     /// Where to write the results. Defaults to `target/instantbench/<time>.json`.
     #[arg(long)]
     out: Option<PathBuf>,
@@ -99,11 +112,13 @@ struct Output<'a> {
     started: u64,
     machine: Machine,
     mode: &'static str,
+    pointer: &'a str,
     rtt_ms: Option<u64>,
     sites: Vec<&'a str>,
     summary: Vec<summary::LabelSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    diff: Option<summary::Diff>,
+    /// Each variant after A, minus A.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    diffs: Vec<(String, summary::Diff)>,
     runs: &'a [Run],
 }
 
@@ -144,11 +159,12 @@ fn main() -> anyhow::Result<()> {
         tab_sites: args.tab_sites,
         links: args.phases.iter().any(|p| p == "links"),
         seed_history: args.seed_history.as_deref(),
+        human: (args.pointer == "human").then_some(args.seed),
     };
     // Each entry: label, browser.
     let mut entries: Vec<(String, Browser)> = Vec::new();
     if let Some(ab) = &args.ab {
-        for (label, env) in ["A", "B"].iter().zip(ab) {
+        for (label, env) in LABELS.iter().zip(ab) {
             let mut tandem = Browser::resolve("tandem", &args.app)?;
             tandem.env = env.split_whitespace().map(str::to_owned).collect();
             entries.push(((*label).to_owned(), tandem));
@@ -193,7 +209,12 @@ fn main() -> anyhow::Result<()> {
         bail!("no run finished");
     }
     let summaries = summary::summarize(&runs);
-    let diff = args.ab.as_ref().map(|_| summary::diff(&runs, "A", "B"));
+    let diffs: Vec<(String, summary::Diff)> = args.ab.as_ref().map_or_else(Vec::new, |ab| {
+        LABELS[1..ab.len()]
+            .iter()
+            .map(|b| ((*b).to_owned(), summary::diff(&runs, "A", b)))
+            .collect()
+    });
     let out = args
         .out
         .clone()
@@ -202,17 +223,18 @@ fn main() -> anyhow::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let mut text = summary::render(&summaries);
-    if let Some(diff) = &diff {
-        text.push_str(&summary::render_diff(diff, "A", "B"));
+    for (b, diff) in &diffs {
+        text.push_str(&summary::render_diff(diff, "A", b));
     }
     let output = Output {
         started,
         machine: host::machine(),
         mode: if args.live { "live" } else { "replay" },
+        pointer: &args.pointer,
         rtt_ms: (!args.live).then_some(args.rtt_ms),
         sites: all.iter().map(|s| s.start.as_str()).collect(),
         summary: summaries,
-        diff,
+        diffs,
         runs: &runs,
     };
     std::fs::write(&out, serde_json::to_string_pretty(&output)?)

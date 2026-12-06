@@ -14,9 +14,10 @@ use tandem_memstat::open::Driver;
 use tandem_memstat::schedule::Schedule;
 
 use crate::hands::{Chrome, Hands, Tandem};
+use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Source};
 use crate::sites::Site;
-use crate::{drive, tabs};
+use crate::{drive, replay, tabs};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -47,6 +48,16 @@ pub(crate) struct Plan<'a> {
     pub(crate) links: bool,
     /// A history file each tandem profile starts with a copy of.
     pub(crate) seed_history: Option<&'a std::path::Path>,
+    /// The seed of a human pointer's paths, or `None` for the straight one.
+    pub(crate) human: Option<u64>,
+}
+
+/// The pointer in the link phase.
+struct Hand {
+    /// The seed of a human pointer's paths, or `None` for the straight one.
+    human: Option<u64>,
+    /// Where a human pointer was left.
+    at: Option<Point>,
 }
 
 /// Runs `browser` once over every site.
@@ -79,7 +90,7 @@ pub(crate) fn run(
         Kind::Tandem if plan.tabs => Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?),
         _ => Box::new(Chrome { port }),
     };
-    let result = visit(port, plan, hands, launched);
+    let result = visit(port, plan, hands, launched, round);
     let end = tandem_memory::measure(pid).ok();
     stop.store(true, Ordering::Relaxed);
     let _ = sampler.join();
@@ -246,6 +257,7 @@ fn visit(
     plan: &Plan<'_>,
     mut hands: Box<dyn Hands>,
     launched: f64,
+    round: usize,
 ) -> anyhow::Result<(Vec<Nav>, Option<f64>, Ahead)> {
     let sites = plan.sites;
     let mut page = first_page(port)?;
@@ -275,13 +287,26 @@ fn visit(
     }
     // Count only what the link phase loads ahead.
     let _ = drive::ahead_since(&mut page);
+    let mut hand = Hand {
+        human: plan.human.map(|seed| seed + round as u64 - 1),
+        at: None,
+    };
     for (i, site) in sites.iter().enumerate() {
         if i > 0 {
             let input = drive::open(&mut page, &site.start)?;
             let _ = drive::wait_shown(&mut page, input)?;
             drive::settle(&mut page);
         }
-        visit_site(&mut page, site, &mut navs);
+        // Count only what the site gets from the click on.
+        let _ = replay::take_requests();
+        let clicked = visit_site(&mut page, site, &mut hand, &mut navs);
+        let requests = replay::take_requests();
+        if let Some(clicked) = clicked {
+            ahead.add_click(
+                requests.iter().map(|r| (r.url.as_str(), r.prefetch)),
+                &clicked,
+            );
+        }
         let (loaded, opened) = drive::ahead_since(&mut page);
         ahead.loaded += loaded;
         ahead.opened += opened;
@@ -289,12 +314,31 @@ fn visit(
     Ok((navs, launch_ms, ahead))
 }
 
-/// On a site's start page: click its link, go back, go forward.
-fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
+/// On a site's start page: click its link, go back, go forward. Returns the
+/// address clicked, if the click was sent.
+fn visit_site(
+    page: &mut Page,
+    site: &Site,
+    hand: &mut Hand,
+    navs: &mut Vec<Nav>,
+) -> Option<String> {
     let host = site.host();
+    let mut clicked = None;
     for source in Source::PAGE {
         let act = match source {
-            Source::Link => drive::click_link(page, &site.link).map(|(_, t)| t),
+            Source::Link => {
+                let click = match hand.human {
+                    Some(seed) => {
+                        let mut rng = Rng::new(seed, &site.start);
+                        drive::click_link_human(page, &site.link, &mut rng, &mut hand.at)
+                    }
+                    None => drive::click_link(page, &site.link),
+                };
+                click.map(|(href, t)| {
+                    clicked = Some(href);
+                    t
+                })
+            }
             Source::Back => drive::history(page, -1),
             Source::Forward => drive::history(page, 1),
             _ => continue,
@@ -322,7 +366,7 @@ fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
                 drive::settle(page);
                 if failed {
                     // Back and forward depend on the click, so a miss ends the site.
-                    return;
+                    return clicked;
                 }
             }
             Err(error) => {
@@ -339,10 +383,11 @@ fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
                     live_ms: None,
                     sent: false,
                 });
-                return;
+                return clicked;
             }
         }
     }
+    clicked
 }
 
 fn free_port() -> anyhow::Result<u16> {

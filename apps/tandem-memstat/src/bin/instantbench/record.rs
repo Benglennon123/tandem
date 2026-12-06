@@ -153,10 +153,93 @@ pub(crate) struct Run {
 }
 
 /// Pages loaded ahead in a run: prefetched or prerendered before an input.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Ahead {
-    /// Pages loaded ahead.
+    /// Pages loaded ahead, as Chromium reports them.
     pub(crate) loaded: usize,
     /// Of those, pages a navigation used.
     pub(crate) opened: usize,
+    /// Links clicked, as the replay counted them.
+    #[serde(default)]
+    pub(crate) clicks: usize,
+    /// Requests the site got from the start of each click to the end of its
+    /// back and forward.
+    #[serde(default)]
+    pub(crate) requests: usize,
+    /// Of those, prefetches: `Sec-Purpose: prefetch`.
+    #[serde(default)]
+    pub(crate) prefetches: usize,
+    /// Prefetches of anything but the clicked link, and repeats of it.
+    #[serde(default)]
+    pub(crate) wasted: usize,
+}
+
+impl Ahead {
+    /// Adds one click's requests: `urls` with whether each was a prefetch,
+    /// and the clicked address.
+    pub(crate) fn add_click<'a>(
+        &mut self,
+        requests: impl IntoIterator<Item = (&'a str, bool)>,
+        clicked: &str,
+    ) {
+        let clicked = clicked.split('#').next().unwrap_or_default();
+        let mut used = false;
+        self.clicks += 1;
+        for (url, prefetch) in requests {
+            self.requests += 1;
+            if !prefetch {
+                continue;
+            }
+            self.prefetches += 1;
+            if !used && url == clicked {
+                used = true;
+            } else {
+                self.wasted += 1;
+            }
+        }
+    }
+
+    /// Both added up.
+    pub(crate) fn plus(self, other: Ahead) -> Ahead {
+        Ahead {
+            loaded: self.loaded + other.loaded,
+            opened: self.opened + other.opened,
+            clicks: self.clicks + other.clicks,
+            requests: self.requests + other.requests,
+            prefetches: self.prefetches + other.prefetches,
+            wasted: self.wasted + other.wasted,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_prefetch_of_anything_but_the_click_is_wasted() {
+        let mut ahead = Ahead::default();
+        ahead.add_click(
+            [
+                ("https://a.test/other", true),
+                ("https://a.test/next", true),
+                ("https://a.test/next", true),
+                ("https://a.test/style.css", false),
+            ],
+            "https://a.test/next#part",
+        );
+        assert_eq!(
+            ahead,
+            Ahead {
+                clicks: 1,
+                requests: 4,
+                prefetches: 3,
+                wasted: 2,
+                ..Ahead::default()
+            }
+        );
+        ahead.add_click([], "https://a.test/x");
+        assert_eq!(ahead.clicks, 2);
+        assert_eq!(ahead.plus(ahead).wasted, 4);
+    }
 }

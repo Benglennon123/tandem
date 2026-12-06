@@ -8,6 +8,7 @@ use anyhow::{Context as _, bail};
 use serde_json::{Value, json};
 use tandem_memstat::cdp::Page;
 
+use crate::pointer::{self, Act, Point, Rect, Rng};
 use crate::timing::{self, Reading, Shown};
 
 /// The probe, run in every document before its own scripts.
@@ -196,6 +197,119 @@ pub(crate) fn click_link(page: &mut Page, selector: &str) -> anyhow::Result<(Str
     let input = now_ms();
     mouse(page, "mouseReleased", x, y)?;
     Ok((href, input))
+}
+
+/// Where a human pointer finds its link without scrolling: the link's box,
+/// the other links in view, and the view's size.
+#[derive(Debug, serde::Deserialize)]
+struct Scene {
+    /// The first link matching the selector, in view and not covered.
+    #[serde(default)]
+    target: Option<Rect>,
+    /// Its address.
+    #[serde(default)]
+    href: String,
+    /// The first matching link, wherever it is, when none is in view.
+    #[serde(default)]
+    first: Option<Rect>,
+    /// Other links in view.
+    #[serde(default)]
+    others: Vec<Rect>,
+    /// The view.
+    vw: f64,
+    vh: f64,
+}
+
+/// Reads the scene for `selector`, never scrolling.
+fn scene(page: &mut Page, selector: &str) -> anyhow::Result<Scene> {
+    let script = format!(
+        r#"(() => {{
+  const here = location.href.split('#')[0];
+  const vw = innerWidth, vh = innerHeight;
+  const box = (r) => ({{ x: r.left, y: r.top, w: r.width, h: r.height }});
+  let target = null, href = '', first = null, el = null;
+  for (const a of document.querySelectorAll({sel})) {{
+    if (!a.href || !a.href.startsWith('http') || a.href.split('#')[0] === here) continue;
+    if (a.target && a.target !== '_self') continue;
+    const r = a.getClientRects()[0];
+    if (!r || r.width < 2 || r.height < 2) continue;
+    if (!first) first = box(r);
+    if (r.top < vh * 0.12 || r.bottom > vh * 0.88 || r.left < 0 || r.right > vw) continue;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || !(hit === a || a.contains(hit))) continue;
+    target = box(r); href = a.href; el = a;
+    break;
+  }}
+  const others = [];
+  for (const a of document.querySelectorAll('a[href]')) {{
+    if (a === el || others.length >= 300) continue;
+    const r = a.getClientRects()[0];
+    if (!r || r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+    others.push(box(r));
+  }}
+  return {{ target, href, first, others, vw, vh }};
+}})()"#,
+        sel = serde_json::to_string(selector)?
+    );
+    Ok(serde_json::from_value(page.evaluate(&script)?)?)
+}
+
+/// Clicks the link `selector` finds as a person does, on a seeded human path:
+/// a scroll first sometimes, a curved move from where the pointer was left,
+/// sometimes a stop on another link, a rest, then the press and release.
+/// `at` is where the pointer is, and is left where it clicked. Returns the
+/// link's address and the time the button went up.
+pub(crate) fn click_link_human(
+    page: &mut Page,
+    selector: &str,
+    rng: &mut Rng,
+    at: &mut Option<Point>,
+) -> anyhow::Result<(String, f64)> {
+    let mut found = scene(page, selector)?;
+    let start = at.unwrap_or(Point {
+        x: found.vw / 2.0,
+        y: found.vh / 2.0,
+    });
+    let link = found.target.or(found.first);
+    let wheel = link.map_or_else(Vec::new, |r| pointer::scroll(rng, r.y, r.h, found.vh));
+    if !wheel.is_empty() {
+        for dy in wheel {
+            page.call(
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mouseWheel", "x": start.x, "y": start.y, "deltaX": 0, "deltaY": dy }),
+            )?;
+            std::thread::sleep(MOVE_GAP);
+        }
+        // Let the scroll settle and the page notice the content under the pointer.
+        std::thread::sleep(Duration::from_millis(400));
+        found = scene(page, selector)?;
+    }
+    if found.target.is_none() {
+        // Still not in view, or covered: as the straight pointer does.
+        locate(page, selector)?;
+        std::thread::sleep(Duration::from_millis(100));
+        found = scene(page, selector)?;
+    }
+    let target = found
+        .target
+        .with_context(|| format!("no visible link matches {selector}"))?;
+    let steps = pointer::path(rng, start, target, &found.others);
+    let begun = Instant::now();
+    let mut input = now_ms();
+    for (t, act) in steps {
+        let due = begun + Duration::from_secs_f64(t / 1000.0);
+        std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        match act {
+            Act::Move(p) => mouse(page, "mouseMoved", p.x, p.y)?,
+            Act::Press(p) => mouse(page, "mousePressed", p.x, p.y)?,
+            Act::Release(p) => {
+                input = now_ms();
+                mouse(page, "mouseReleased", p.x, p.y)?;
+                *at = Some(p);
+            }
+        }
+    }
+    Ok((found.href, input))
 }
 
 /// Goes `delta` steps through the tab's history, as the back and forward

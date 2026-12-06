@@ -209,7 +209,7 @@ scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on
 Each run launches the browser in the background on a fresh profile, as `just responsiveness-bench` does, with DevTools on a free port, and visits the sites of `apps/tandem-memstat/bench/instant-sites.txt` in one tab. On each it:
 
 1. Opens the start page and waits for it to load. This is not timed.
-2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser.
+2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser. With `--pointer human` the pointer takes a person's way instead, below.
 3. Goes back, then forward, as the buttons do, through the tab's history.
 
 A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first animation frame callback after `pageshow`, stamped when it runs. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `prefetch` for a document fetched ahead, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
@@ -222,13 +222,18 @@ just instant-bench --browser tandem --browser chrome --rounds 3 --sites 12
 just instant-bench --ab "FLAG=0" "FLAG=1" --rounds 3   # B minus A per round
 just instant-bench --site mozilla --site go.dev      # only these sites
 just instant-bench --record                          # record the sites again
+just instant-bench --pointer human --ab "" "FLAG=1" "FLAG=2"  # B and C minus A
 ```
+
+`--pointer human` is for loading ahead on hover. The straight pointer goes right to the link, so it never hovers another one, and nothing is wasted. A person's pointer sweeps across links on its way. The human pointer, in `pointer.rs`, starts where it was left. Sometimes it scrolls first with the wheel, if the link is out of view, and three times in ten when it is in view. It moves along a gentle curve, slow, fast, then slow, in the time Fitts's law gives a link that size, about 0.5 to 1 s. Four clicks in ten stop on another link on the way, for 150 ms to 1 s. Three in ten overshoot and come back. It rests 50 to 250 ms on the link, then holds the button 70 to 140 ms. The path is seeded (`--seed`, plus one each round), so every browser in a round gets the same one.
+
+The replay counts what each click costs the site: every request from the start of the pointer's way to the end of back and forward, and of those the prefetches, by their `Sec-Purpose: prefetch` header. A prefetch of anything but the clicked link, or a second one of it, is wasted. It prints these per click. A prefetch that Chromium cancels before it is sent costs the site nothing and is not counted.
 
 `--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
 
 A tab covered with its last frame (`TANDEM_LAST_FRAME`) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
 
-It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, A then B, then B then A, for each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Compare variants this way, in one session, never against a number from earlier.
+It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, in a rotating order each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Give it up to eight sets, labelled A to H, and each is compared with A. Compare variants this way, in one session, never against a number from earlier.
 
 The recipe holds `~/Library/Caches/tandem-instant-bench.lock` while it measures, so only one browser measurement runs on the Mac at a time.
 
