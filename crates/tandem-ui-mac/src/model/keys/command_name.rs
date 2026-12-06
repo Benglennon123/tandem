@@ -64,6 +64,7 @@ impl Command {
             Self::SiteBlocking(true) => "site_blocking_on",
             Self::AddPanel => "add_panel",
             Self::TogglePanel => "toggle_panel",
+            Self::ToggleAgentPanel => "toggle_agent_panel",
             Self::Split(SplitCommand::Toggle) => "split_toggle",
             Self::Split(SplitCommand::Swap) => "split_swap",
             Self::Split(SplitCommand::FocusOther) => "split_focus_other",

@@ -3,8 +3,11 @@
 //!
 //! The panel is always Ink, a charcoal sheet in both appearances, so it reads
 //! against any page. The page sheet narrows to make room for it, see
-//! [`crate::model::layout::dock`]. Folded, it is a rail of icons. The steps are
-//! drawn by `trail`, over the panel's lower part.
+//! [`crate::model::layout::dock`]. Folded, it is a rail of icons with the open
+//! button at its top, and a press anywhere on the rail opens it. The fold
+//! button sits at the same spot open or folded, so it stays under the pointer.
+//! ⌥⌘B does the same from the keyboard. The steps are drawn by `trail`, over
+//! the panel's lower part.
 
 pub(super) mod button;
 pub(super) mod mark;
@@ -15,9 +18,10 @@ use self::button::{BUTTON, Button, Kind};
 use self::mark::MarkView;
 use super::*;
 use crate::model::agent_mark::{mark_for, title_for};
+use crate::model::command::tool_tip;
 use crate::model::layout::{Dock, PanelSide, dock};
-use crate::model::pill::{Part, Press, hit};
-use crate::tokens::agent_panel::{ACTION, PAD, WIDTH};
+use crate::model::pill::{Part, Press, fold_x, hit, rail_spots};
+use crate::tokens::agent_panel::{ACTION, PAD, RAIL, WIDTH};
 
 /// The panel's views and what the pointer is doing to its controls.
 pub(super) struct PillViews {
@@ -32,8 +36,10 @@ pub(super) struct PillViews {
     status: Retained<NSTextField>,
     /// The agent's task in its own words, one line under the header.
     task: Retained<NSTextField>,
-    /// Folds the panel to a rail and opens it again.
+    /// Folds the open panel to a rail.
     fold: Button,
+    /// Opens the panel from the rail, on `wash` so it reads at a glance.
+    unfold: Button,
     /// "Take over" or "Hand back", across the panel.
     action: Button,
     /// The same, as an icon on the rail.
@@ -89,6 +95,11 @@ impl State {
     /// Top of the steps in the open panel, under the task when there is one.
     pub(super) fn steps_top(&self) -> f64 {
         STEPS_TOP + self.task_shift()
+    }
+
+    /// True when the active tab shows the agent panel, open or folded.
+    pub(super) fn has_agent_panel(&self) -> bool {
+        self.wanted_dock().is_some()
     }
 
     /// How the active tab wants its panel: `None` on a tab no agent owns.
@@ -156,6 +167,7 @@ impl State {
         let press = pill.press.get();
         pill.replay.set_on(self.replay_showing());
         pill.fold.show(press, Part::Fold);
+        pill.unfold.show(press, Part::Fold);
         pill.replay.show(press, Part::Replay);
         pill.action.show(press, Part::Action);
         pill.action_icon.show(press, Part::Action);
@@ -268,26 +280,44 @@ impl State {
         pill.action_icon.body.setHidden(open || !acts);
         // The fold's icon shows the panel's own edge, so it mirrors with the panel.
         let on_right = PanelSide::across_from(self.sidebar.side()) == PanelSide::Right;
-        pill.fold.set_icon(if open == on_right {
+        pill.fold.set_icon(if on_right {
             "sidebar.right"
         } else {
             "sidebar.left"
         });
-        pill.fold.set_word(if open { "Fold" } else { "Show steps" });
+        pill.fold
+            .set_word(&tool_tip("Fold panel", Command::ToggleAgentPanel));
+        // The rail's open button points the way the panel opens: toward the page.
+        pill.unfold.set_icon(if on_right {
+            "chevron.left"
+        } else {
+            "chevron.right"
+        });
+        pill.unfold
+            .set_word(&tool_tip("Open panel", Command::ToggleAgentPanel));
+        pill.fold.body.setHidden(!open);
+        pill.unfold.body.setHidden(open);
+        // The fold sits on the panel's outer edge, where the rail centres it.
+        let fold_left = |width: f64| fold_x(width, BUTTON, RAIL, on_right);
         let mut spots = Vec::new();
         let mark = mark_for(&agent.name);
         let (fold, action, replay) = if open {
-            // The mark, then the name in the serif, then the status line under it.
-            pill.mark.show(self.mtm, mark, PAD, PAD, MARK);
-            let text_x = PAD + MARK + space::S12;
-            let fold = Rect::new(w - PAD - BUTTON + space::S4, PAD, BUTTON, BUTTON);
-            place_at(
-                &pill.name,
-                text_x,
-                PAD - 2.0,
-                fold.x - text_x - space::S8,
-                30.0,
-            );
+            // The mark, then the name in the serif, then the status line under
+            // it. The fold takes the outer corner, so on the left it comes first.
+            let fold = Rect::new(fold_left(w), PAD, BUTTON, BUTTON);
+            let mark_x = if on_right {
+                PAD
+            } else {
+                fold.max_x() + space::S8
+            };
+            pill.mark.show(self.mtm, mark, mark_x, PAD, MARK);
+            let text_x = mark_x + MARK + space::S12;
+            let name_end = if on_right {
+                fold.x - space::S8
+            } else {
+                w - PAD
+            };
+            place_at(&pill.name, text_x, PAD - 2.0, name_end - text_x, 30.0);
             let status_y = PAD + 28.0;
             pill.dot.setFrame(ns_rect(Rect::new(
                 text_x,
@@ -336,20 +366,22 @@ impl State {
             pill.action.place_box(action);
             (fold, action, replay)
         } else {
-            // The rail: the mark, the dot, then fold, the action and replay.
-            let x = ((w - BUTTON) / 2.0).round();
+            // The rail: the open button first, where the open panel's fold
+            // was, then the mark, the dot, the action and replay.
+            let x = fold_left(w);
+            let fold = Rect::new(x, PAD, BUTTON, BUTTON);
             let rail_mark = MARK - space::S4;
             let mark_x = ((w - rail_mark) / 2.0).round();
-            pill.mark.show(self.mtm, mark, mark_x, PAD, rail_mark);
-            let dot_y = PAD + rail_mark + space::S12;
+            let mark_y = fold.max_y() + space::S12;
+            pill.mark.show(self.mtm, mark, mark_x, mark_y, rail_mark);
+            let dot_y = mark_y + rail_mark + space::S12;
             pill.dot.setFrame(ns_rect(Rect::new(
                 ((w - STATUS_DOT) / 2.0).round(),
                 dot_y,
                 STATUS_DOT,
                 STATUS_DOT,
             )));
-            let fold = Rect::new(x, dot_y + STATUS_DOT + space::S16, BUTTON, BUTTON);
-            let action = Rect::new(x, fold.max_y() + space::S12, BUTTON, BUTTON);
+            let action = Rect::new(x, dot_y + STATUS_DOT + space::S16, BUTTON, BUTTON);
             // A done tab has no action, so replay takes its place.
             let replay = if acts {
                 Rect::new(x, action.max_y() + space::S12, BUTTON, BUTTON)
@@ -360,6 +392,7 @@ impl State {
             (fold, action, replay)
         };
         pill.fold.place_box(fold);
+        pill.unfold.place_box(fold);
         pill.replay.place_box(replay);
         spots.push((Part::Fold, fold));
         if acts {
@@ -367,6 +400,10 @@ impl State {
         }
         if can_replay {
             spots.push((Part::Replay, replay));
+        }
+        if !open {
+            // Anywhere else on the rail opens it, and lights the open button.
+            spots = rail_spots(spots, Rect::new(0.0, 0.0, w, h));
         }
         *pill.spots.borrow_mut() = spots;
         self.show_pill_buttons();
@@ -415,7 +452,14 @@ pub(super) fn build_pill(
     task.setSelectable(false);
     task.setLineBreakMode(objc2_app_kit::NSLineBreakMode::ByWordWrapping);
     body.addSubview(&task);
-    let fold = Button::new(mtm, &body, Kind::Icon, Some("sidebar.right"), "Fold");
+    let fold = Button::new(mtm, &body, Kind::Icon, Some("sidebar.right"), "Fold panel");
+    let unfold = Button::new(
+        mtm,
+        &body,
+        Kind::WashIcon,
+        Some("chevron.left"),
+        "Open panel",
+    );
     let action = Button::new(
         mtm,
         &body,
@@ -448,6 +492,7 @@ pub(super) fn build_pill(
         status,
         task,
         fold,
+        unfold,
         action,
         action_icon,
         replay,

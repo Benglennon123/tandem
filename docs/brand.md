@@ -368,7 +368,10 @@ An agent tab's controls, trail and replay sit in one panel docked beside the pag
 - Steps in the panel use the interface face. The status line and the sidebar rows keep mono.
 - When the agent asks you to approve something, the ask sits in the steps, right under the line "asked you to approve: click "Complete booking"". That line's marker is a still `needs-you` dot and its text is `ink`. Under it, in `small` `ink-2`, the reason, such as "On opentable.co.uk. This can't be undone.", then the buttons: Allow filled with `ink`, then "Allow on this site" and "Don't allow" on `wash`. They flow onto a second row when the panel is too narrow. A payment has no "Allow on this site". The buttons never take keyboard focus. Nothing covers the page. See [ADR 0059](adr/0059-approvals-ask-in-the-agent-panel.md).
 - Once you answer, the ask goes and the steps say what you chose: "you allowed: click "Complete booking"", "you allowed it on this site" or "you didn't allow it".
-- Folded, the panel becomes a rail: the mark, the dot, then fold, take over and replay.
+- Folded, the panel becomes a rail: the open button at its top, a chevron toward the page in `ink` on `wash`, so it reads at a glance, then the mark, the dot, take over and replay. A press anywhere else on the rail opens it, and the pointer anywhere on the rail lights the open button.
+- The fold button keeps one spot, open or folded: the panel's outer top corner, the same distance from the window's edge. Fold and open without moving the pointer. On a left panel the fold comes before the mark.
+- ⌥⌘B opens or folds the panel, as ⌘B shows or hides the sidebar. The fold button's tooltip names it.
+- In a window too narrow for the page beside the open panel, the page keeps the rail's room and the open panel floats over the page's edge, with the one shadow. Opening always works.
 - The marks are their makers' trademarks, from Simple Icons. They only say which agent is at work.
 
 ### The agents page

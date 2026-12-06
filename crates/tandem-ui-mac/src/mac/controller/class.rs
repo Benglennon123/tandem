@@ -62,6 +62,9 @@ define_class!(
                 Some(Command::AddPanel | Command::TogglePanel) => {
                     self.with_state(|s| s.has_panels()).unwrap_or(false)
                 }
+                Some(Command::ToggleAgentPanel) => self
+                    .with_state(|s| s.has_agent_panel())
+                    .unwrap_or(false),
                 _ => true,
             }
         }

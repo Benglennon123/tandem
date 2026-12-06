@@ -93,6 +93,13 @@ pub fn default_shortcuts() -> Vec<Shortcut> {
         shortcut(C::ToggleCompact, "b", M::CMD, "Toggle Sidebar", G::View),
         shortcut(C::OpenAgents, "a", M::CMD_SHIFT, "Agents", G::View),
         shortcut(
+            C::ToggleAgentPanel,
+            "b",
+            M::CMD_OPTION,
+            "Toggle Agent Panel",
+            G::View,
+        ),
+        shortcut(
             C::TogglePanel,
             "p",
             M::CMD_OPTION,

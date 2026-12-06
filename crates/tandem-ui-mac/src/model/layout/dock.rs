@@ -3,7 +3,9 @@
 //! second sheet with its own corners.
 //!
 //! Open, the panel holds the agent's state, "Take over" and its steps. Folded, it
-//! is a rail of icons. Too narrow a window folds it, and narrower still hides it.
+//! is a rail of icons. In a window too narrow for the open panel beside the
+//! page, the page keeps the rail's room and the open panel floats over the
+//! page's edge, so opening it always works. Narrower still hides it.
 
 use super::{CONTENT_INSET, CONTENT_RADIUS, ChromeLayout, Rect};
 use crate::model::sidebar::SidebarSide;
@@ -61,9 +63,10 @@ pub struct Docked {
     pub dock: Option<Dock>,
 }
 
-/// Docks the panel, shown as `want`, on `side` of `chrome`'s page. Folds it
-/// when the page would get narrower than [`MIN_PAGE`] beside it, and leaves it
-/// out when even the rail does not fit. A page that fills the window is inset
+/// Docks the panel, shown as `want`, on `side` of `chrome`'s page. When the
+/// page would get narrower than [`MIN_PAGE`] beside the open panel, the page
+/// makes room for the rail only and the open panel floats over its edge. The
+/// panel is left out when even the rail does not fit. A page that fills the window is inset
 /// first, so the panel and the page sit on the desk side by side.
 #[must_use]
 pub fn dock(chrome: ChromeLayout, want: Option<Dock>, side: PanelSide) -> Docked {
@@ -89,18 +92,26 @@ pub fn dock(chrome: ChromeLayout, want: Option<Dock>, side: PanelSide) -> Docked
     }
     let c = out.content;
     let fits = |d: Dock| c.width - d.width() - GAP >= MIN_PAGE;
-    let dock = match want {
+    // The room the page gives up: the open panel's when it fits, else the rail's.
+    let room = match want {
         Dock::Open if fits(Dock::Open) => Dock::Open,
         _ if fits(Dock::Rail) => Dock::Rail,
         _ => return none,
     };
-    let w = dock.width();
-    let page_w = c.width - w - GAP;
-    let (page_x, panel_x) = match side {
-        PanelSide::Right => (c.x, c.max_x() - w),
-        PanelSide::Left => (c.x + w + GAP, c.x),
+    let page_w = c.width - room.width() - GAP;
+    let page_x = match side {
+        PanelSide::Right => c.x,
+        PanelSide::Left => c.x + room.width() + GAP,
     };
     out.content = Rect::new(page_x, c.y, page_w, c.height);
+    // Opened in a narrow window, the panel keeps its width and floats over the
+    // page's edge instead of refusing to open.
+    let dock = want;
+    let w = dock.width().min(c.width);
+    let panel_x = match side {
+        PanelSide::Right => c.max_x() - w,
+        PanelSide::Left => c.x,
+    };
     Docked {
         chrome: out,
         panel: Some(Rect::new(panel_x, c.y, w, c.height)),
@@ -156,12 +167,20 @@ mod tests {
     }
 
     #[test]
-    fn a_narrow_page_folds_the_panel_then_drops_it() {
+    fn a_narrow_page_floats_the_open_panel_then_drops_it() {
         let rail = MIN_PAGE + GAP + RAIL + 1.0;
-        assert_eq!(
-            dock(inset(rail), Some(Dock::Open), PanelSide::Right).dock,
-            Some(Dock::Rail)
-        );
+        // Opened, it still opens: the page keeps the rail's room and the panel
+        // floats over its edge.
+        let open = dock(inset(rail), Some(Dock::Open), PanelSide::Right);
+        let panel = open.panel.unwrap();
+        assert_eq!(open.dock, Some(Dock::Open));
+        assert_eq!(panel.width, WIDTH);
+        assert_eq!(panel.max_x(), 240.0 + rail);
+        assert_eq!(open.chrome.content.width, rail - RAIL - GAP);
+        assert!(panel.x < open.chrome.content.max_x());
+        let left = dock(inset(rail), Some(Dock::Open), PanelSide::Left);
+        assert_eq!(left.panel.unwrap().x, 240.0);
+        assert_eq!(left.chrome.content.x, 240.0 + RAIL + GAP);
         assert_eq!(
             dock(inset(rail), Some(Dock::Rail), PanelSide::Right).dock,
             Some(Dock::Rail)

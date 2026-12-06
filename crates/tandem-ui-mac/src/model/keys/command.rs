@@ -118,6 +118,8 @@ pub enum Command {
     AddPanel,
     /// Close the open web panel, or open the one shown last.
     TogglePanel,
+    /// Open the active agent tab's panel, or fold it to its rail.
+    ToggleAgentPanel,
 }
 
 impl Command {
@@ -199,6 +201,7 @@ impl Command {
             Self::AddPanel => 55,
             Self::TogglePanel => 56,
             Self::OpenAgents => 57,
+            Self::ToggleAgentPanel => 58,
             Self::Split(c) => c.tag(),
             Self::SelectTab(n) => 100 + isize::from(n),
             Self::SelectSpace(n) => 200 + isize::from(n),
@@ -256,6 +259,7 @@ impl Command {
             55 => Self::AddPanel,
             56 => Self::TogglePanel,
             57 => Self::OpenAgents,
+            58 => Self::ToggleAgentPanel,
             25 => Self::CopyUrl,
             33 => Self::CopyMarkdownUrl,
             26 => Self::ToggleEssential,
@@ -331,6 +335,7 @@ mod tests {
             Command::AddExtension,
             Command::AddPanel,
             Command::TogglePanel,
+            Command::ToggleAgentPanel,
             Command::Split(SplitCommand::Toggle),
             Command::Split(SplitCommand::Swap),
             Command::Split(SplitCommand::FocusOther),
@@ -394,6 +399,7 @@ mod tests {
                 | Command::SiteBlocking(_)
                 | Command::AddPanel
                 | Command::TogglePanel
+                | Command::ToggleAgentPanel
                 | Command::Split(
                     SplitCommand::Toggle | SplitCommand::Swap | SplitCommand::FocusOther,
                 ) => {}
