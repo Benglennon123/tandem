@@ -10,7 +10,8 @@
 //! The human's tabs get `watch.js` in every frame before page scripts run. It wraps
 //! `navigator.credentials.create` and `get`, sends a summary of each `publicKey`
 //! request, and runs the request unchanged. The browser process decides with
-//! [`may_reach_nearby`] and raises [`crate::embed::PageEvent::NearbySignIn`].
+//! [`may_reach_nearby`] and raises [`crate::embed::PageEvent::NearbySignIn`], unless
+//! the page is loading ahead. The app asks macOS only for the focused page in front.
 //! Agents' tabs never get the script. Tabs with the passkey bridge do not need it,
 //! since the system sheet reaches phones and keys on its own.
 
@@ -48,9 +49,18 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>) {
 }
 
 /// Reads a start message from a renderer. Returns `None` when the message is
-/// another one, `Some(true)` when the request may reach a phone or a key nearby.
+/// another one, `Some(None)` when there is nothing to ask, and the asking frame's
+/// and the main frame's URLs when the request may reach a phone or a key nearby.
+///
+/// The URLs are the browser process's own, never the page's. A page loading ahead
+/// is refused with [`crate::ahead::Holdback::Passkey`], so the chrome drops it. The
+/// app decides the rest with its sign-in gate.
 #[cfg(feature = "cef")]
-pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<bool> {
+pub(crate) fn on_process_message(
+    browser: Option<&Browser>,
+    frame: Option<&Frame>,
+    message: Option<&ProcessMessage>,
+) -> Option<Option<(String, String)>> {
     let message = message?;
     if CefString::from(&message.name()).to_string() != START_MESSAGE {
         return None;
@@ -59,7 +69,17 @@ pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<boo
         .argument_list()
         .map(|args| CefString::from(&args.string(0)).to_string())
         .unwrap_or_default();
-    Some(may_reach_nearby(&json))
+    let (Some(browser), Some(frame)) = (browser, frame) else {
+        return Some(None);
+    };
+    if !may_reach_nearby(&json)
+        || crate::ahead::refuse(browser.identifier(), crate::ahead::Holdback::Passkey)
+    {
+        return Some(None);
+    }
+    let url_of = |f: &Frame| CefString::from(&f.url()).to_string();
+    let top_url = browser.main_frame().map(|f| url_of(&f)).unwrap_or_default();
+    Some(Some((url_of(frame), top_url)))
 }
 
 /// What the script reports about one `publicKey` request.

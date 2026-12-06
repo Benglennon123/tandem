@@ -55,6 +55,7 @@ pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverMode;
 pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
+pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::menu::apply_shortcuts;
@@ -114,6 +115,15 @@ impl BrowserChrome {
         if let Some(window) = self.window() {
             on_screen::when_on_screen(&window, then);
         }
+    }
+
+    /// Where `tab`'s page sits, for a passkey or nearby sign-in it started. `None`
+    /// if this window does not hold it. See [`crate::model::sign_in_gate`].
+    #[must_use]
+    pub fn sign_in_spot(&self, tab: TabId) -> Option<SignInSpot> {
+        self.controller
+            .with_state(|s| s.sign_in_spot(tab))
+            .flatten()
     }
 
     /// The page loading ahead in `tab` asked for something it may not have

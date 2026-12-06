@@ -8,7 +8,8 @@
 //! Settings, we say so in a card over the page, once per site, with a button to the
 //! Bluetooth pane. The card does not block the page or take keyboard focus.
 //!
-//! Tabs an agent drives never ask. Everything runs on the main thread.
+//! Only the focused page in front of the key window, driven by the human, asks. A
+//! background tab, a page loading ahead or a tab an agent drives never does. Everything runs on the main thread.
 //!
 //! [`PageEvent::NearbySignIn`]: tandem_engine_cef::embed::PageEvent::NearbySignIn
 
@@ -21,6 +22,7 @@ use tandem_core::TabId;
 use tandem_engine_cef::embed::LiveBrowser;
 use tandem_ui_mac::mac::{Choice, PromptSpec, TabPrompt, open_system_settings};
 use tandem_ui_mac::model::nearby_sign_in::{self, Step};
+use tandem_ui_mac::model::sign_in_gate::Refusal;
 use tandem_ui_mac::model::site_notices::{self, Notices};
 
 #[derive(Default)]
@@ -80,10 +82,10 @@ pub(crate) fn detach(tab: TabId) {
 }
 
 /// The tab's page started a sign-in that may reach a phone or a security key.
-/// `human` is true when the human drives the tab.
-pub(crate) fn started(tab: TabId, human: bool) {
-    if !human {
-        tracing::debug!(%tab, "nearby sign-in in a tab an agent drives. not asking");
+/// `refused` says why it may not ask, when the gate refused it. See `chrome::sign_in`.
+pub(crate) fn started(tab: TabId, refused: Option<Refusal>) {
+    if let Some(refusal) = refused {
+        tracing::info!(%tab, why = refusal.name(), "nearby sign-in. not asking");
         return;
     }
     tandem_access::check(Access::Bluetooth, move |state| {

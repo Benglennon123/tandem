@@ -6,8 +6,8 @@
 //!
 //! - Its main request says so with `Sec-Purpose: prefetch;prerender`, so a
 //!   server can refuse it or not count it as a visit.
-//! - A dialog, popup, download, login prompt, permission request or another app
-//!   it asks for is refused, and so is the page: [`refuse`] tells the chrome,
+//! - A dialog, popup, download, login prompt, permission request, passkey or
+//!   another app it asks for is refused, and so is the page: [`refuse`] tells the chrome,
 //!   which drops it. It stays held until then, so nothing gets through meanwhile.
 //!
 //! Handlers ask [`holds`] by browser ID, on whichever CEF thread they run.
@@ -39,6 +39,9 @@ pub enum Holdback {
     Permission,
     /// Another app, through a link such as `mailto:`.
     OtherApp,
+    /// A passkey or a sign-in with a phone or security key nearby, which shows a
+    /// system sheet or prompt.
+    Passkey,
 }
 
 impl Holdback {
@@ -52,6 +55,7 @@ impl Holdback {
             Self::Login => "login",
             Self::Permission => "permission",
             Self::OtherApp => "other app",
+            Self::Passkey => "passkey",
         }
     }
 }
@@ -136,5 +140,23 @@ mod tests {
     fn other_pages_are_never_refused() {
         assert!(!holds(9002));
         assert!(!refuse(9002, Holdback::Download));
+    }
+
+    #[test]
+    fn a_held_page_asking_for_a_passkey_is_refused() {
+        let told = Arc::new(Mutex::new(None));
+        let seen = Arc::clone(&told);
+        hold(
+            9003,
+            Arc::new(move |what| {
+                *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(what);
+            }),
+        );
+        assert!(refuse(9003, Holdback::Passkey));
+        assert_eq!(
+            *told.lock().unwrap_or_else(PoisonError::into_inner),
+            Some(Holdback::Passkey)
+        );
+        release(9003);
     }
 }

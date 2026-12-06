@@ -175,8 +175,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     }
                 }
                 PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
-                PageEvent::NearbySignIn => {
-                    nearby_sign_in::started(tab, super::human_drives(chrome, tab));
+                PageEvent::NearbySignIn { frame_url, top_url } => {
+                    let allowed = super::sign_in::check(tab, &frame_url, &top_url);
+                    nearby_sign_in::started(tab, allowed.err());
                 }
                 PageEvent::AppLink(url) => {
                     post_to_ui(move || crate::account::app_link(tab, &url));

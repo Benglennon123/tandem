@@ -8,6 +8,10 @@
 //!
 //! Only the human's tabs in the chrome are flagged for the shim, and only once the app
 //! has called [`install`]. Pages agents drive in their own windows never get it.
+//!
+//! A page loading ahead is refused here, with [`crate::ahead::Holdback::Passkey`], so
+//! the chrome drops it. The app then refuses any page that is not the focused one in
+//! front of the key window, since the system sheet would show over the human's work.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -137,12 +141,17 @@ pub(crate) fn on_process_message(
         frame: CefString::from(&frame.identifier()).to_string(),
         request: arg(1),
     };
+    let kind = arg(0);
+    if kind != "cancel" && crate::ahead::refuse(key.browser, crate::ahead::Holdback::Passkey) {
+        WAITING.with(|w| w.borrow_mut().insert(key.clone(), frame.clone()));
+        reply(&key, Err(not_allowed("the document is not focused")));
+        return true;
+    }
     let Some(host) = host() else {
         WAITING.with(|w| w.borrow_mut().insert(key.clone(), frame.clone()));
         reply(&key, Err(not_allowed("passkeys are off in this build")));
         return true;
     };
-    let kind = arg(0);
     if kind == "cancel" {
         host.cancel(&key);
         return true;
