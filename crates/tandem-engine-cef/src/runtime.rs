@@ -286,7 +286,14 @@ fn append_browser_switches(command_line: &mut CommandLine) {
             })
         })
         .collect();
-    let switches = crate::switches::for_browser(present, crate::switches::from_env());
+    let mut extra = crate::switches::from_env();
+    if crate::link_ahead::prerender::mode().is_some() {
+        extra.push(crate::switches::Switch {
+            name: crate::link_ahead::prerender::SWITCH.to_owned(),
+            value: None,
+        });
+    }
+    let switches = crate::switches::for_browser(present, extra);
     let extensions = EXTENSION_DIRS.get().map(Vec::as_slice).unwrap_or_default();
     for switch in crate::switches::with_extensions(switches, extensions) {
         tracing::info!(name = %switch.name, value = ?switch.value, "chromium switch");

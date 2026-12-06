@@ -304,3 +304,88 @@ Live sites, 2 rounds, `paint` against `content`: +45 ms (+43 to +47) to the lift
 So the shipped rule stays: lift at first paint over `fast`. Worth trying only with a site whose first paint is clearly partial, such as text waiting on a web font, and then with a signal the page sends, not a capture.
 
 Shipped from it: the pointer over a frame is the plain arrow, so the hand of the link just clicked does not stay over a picture that cannot be clicked.
+
+## Links prerendered on hover, 2026-12-06
+
+What: `TANDEM_LINK_PRERENDER`, a `Test` flag, off by default, on a CEF built with [`prerender-behind-a-switch.patch`](../../scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch). Follows [should tandem patch CEF to prerender link clicks](prerender-decision.md), which measured prerender on press and asked for two things: the missed clicks explained, and prerender from the hover.
+
+- **Tiered hover.** Link ahead's script keeps prefetch as it is: on press, and on an 80 ms hover where the network is slow. It now also prerenders once the pointer has rested on a link for 120 ms (`1`), or N ms (`hover:N`), and on press (`press` does only that). One link at a time per page, as before: a newer link replaces the rule, and a hidden page drops it. A prerendered link the pointer leaves for 400 ms drops back to a prefetch, which frees its renderer. An overshoot that comes back keeps it. The safety rules are the same: same origin, no action words or one-time keys, no modifier keys, never in a private window or a tab an agent holds.
+- **Pages whose policy refuses the rule.** MDN, go.dev and postgresql.org refuse an inline speculation rule. The script now hands those links to the browser process instead. The renderer gives the script a native function, taken before the page's scripts run, which sends a `cef-speculation` message with the link. The patched CEF reads it in `CefFrameHostImpl::SendMessage` and sets that frame's speculation candidates itself, through Chromium's `PreloadingDecider`. It takes only a same-origin `http` or `https` link of the tab's active main frame, and only with the switch. Its candidates replace the page's own, which matters only on a page with a strict policy and rules of its own. Without the flag those pages keep the `<link rel=prefetch>` fallback.
+- **In-process DevTools was not used.** Chromium refuses to prerender in a page with a DevTools session that has no tab target, which is how CEF attaches. Speculation rules sent that way would turn prerendering off on the page they were meant for.
+- The patch grows from 3 files to 4, about 60 lines more, all behind `--enable-cef-prerender`. The rebuild took 2 min build, 1 min distrib.
+
+### The missed clicks were the benchmark
+
+The prerender decision saw 4 of 36 clicks never show. Logging the tab's targets on a miss showed the tab on the clicked page every time, in the primary main frame. The benchmark had lost it: the page it followed detached before the prerendered page took its place, and it then followed the prerender, or kept a session the browser no longer knew. A call sent to the old page just before it detached never got a reply and waited 30 s.
+
+The benchmark now attaches the tab target again and follows its shown page when that happens, and a call to a page that gave way is sent again to the new one. Attaching the page on its own is not enough: Chromium then turns prerendering off for the rest of the run. In the two sessions below, 0 of 288 link clicks were missed, and 0 of 576 back and forward. The browser showed the right page in every case.
+
+The benchmark also now counts prerenders apart (started, shown, wasted), counts only a prerender's document as a page loaded ahead, not its subresources, and reports the CPU time of the process tree.
+
+### Numbers
+
+`just instant-bench --phases links --sites 12 --rounds 3 --pointer human --ab "" "TANDEM_LINK_PRERENDER=press" "TANDEM_LINK_PRERENDER=hover:60" "TANDEM_LINK_PRERENDER=1" "TANDEM_LINK_PRERENDER=hover:200"`, interleaved, 36 link clicks each, 50 ms round trip:
+
+| | Under 50 ms | Under 100 ms | p50 | p95 | Memory end | Memory peak | CPU per run | Missed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Link ahead today | 22% | 47% | 102 ms | 186 ms | 599 MB | 837 MB | 9.4 s | 0 |
+| `press` | 44% | 75% | 76 ms | 145 ms | 612 MB | 857 MB | 9.0 s | 0 |
+| `hover:60` | 69% | 94% | 41 ms | 110 ms | 630 MB | 880 MB | 9.3 s | 0 |
+| `1` (120 ms) | 78% | 89% | 41 ms | 110 ms | 611 MB | 874 MB | 9.6 s | 0 |
+| `hover:200` | 67% | 86% | 31 ms | 114 ms | 613 MB | 878 MB | 9.5 s | 0 |
+
+B minus A per round, link clicks:
+
+| | p50 | Mean | Under 50 ms | Memory end | Memory peak | CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| `press` | -26 ms (-56 to -21) | -26 ms | +25 pts (+17 to +25) | +21 MB | +22 MB | -0.4 s |
+| `hover:60` | -53 ms (-63 to -52) | -46 ms | +50 pts (+33 to +58) | +24 MB | +43 MB | -0.1 s |
+| `1` | -60 ms (-64 to -57) | -52 ms | +58 pts (+42 to +67) | +20 MB | +34 MB | +0.2 s |
+| `hover:200` | -67 ms (-72 to -63) | -48 ms | +50 pts (+33 to +50) | +21 MB | +41 MB | +0.3 s |
+
+Back and forward did not change.
+
+Prerenders over the 36 clicks of each variant:
+
+| | Started | Shown | Wasted | Wasted per click | Wasted prefetches per click |
+| --- | --- | --- | --- | --- | --- |
+| `press` | 36 | 32 | 4 | 0.11 | 0.22 |
+| `hover:60` | 70 | 32 | 38 | 1.06 | 1.03 |
+| `1` | 56 | 32 | 24 | 0.67 | 0.64 |
+| `hover:200` | 52 | 32 | 20 | 0.56 | 0.53 |
+
+4 of the 36 clicks are served from the HTTP cache in every variant, with nothing to load ahead.
+
+With a 150 ms round trip (`--rtt-ms 150`), one session, `""`, `press` and `1`:
+
+| | Under 50 ms | Under 100 ms | p50 | p95 | Memory end | Memory peak |
+| --- | --- | --- | --- | --- | --- | --- |
+| Link ahead today | 25% | 39% | 151 ms | 369 ms | 591 MB | 828 MB |
+| `press` | 50% | 64% | 48 ms | 257 ms | 622 MB | 845 MB |
+| `1` | 67% | 83% | 41 ms | 198 ms | 625 MB | 875 MB |
+
+`1` minus today: p50 -100 ms (-119 to -96), under 50 ms +50 pts (+17 to +58), memory end +33 MB, peak +46 MB, CPU +0.1 s (-0.9 to +1.2). 0 of 108 link clicks missed.
+
+Chrome, same pointer and sites, 2 rounds against tandem as it ships: Chrome 0% under 50 ms, p50 136 ms, p95 228 ms, memory end 877 MB, peak 1217 MB, CPU 13.4 s a run. tandem as it ships in the same session: 8%, 103 ms, 191 ms, 593 MB, 840 MB, 9.2 s. So with `1`, tandem is at 78% under 50 ms and about 610 MB at the end, against Chrome's 0% and 877 MB.
+
+At 60 tabs, `just mem-tabs 60 --browser tandem --browser chrome --variant b= --variant-env b=TANDEM_LINK_PRERENDER=1`, one run each, by process role:
+
+| | 60 tabs | Peak | Browser | Renderers | GPU | Utility |
+| --- | --- | --- | --- | --- | --- | --- |
+| tandem, off | 5742 MB | 6689 MB | 1034 MB | 3438 MB | 1131 MB | 31 MB |
+| tandem, `1` | 5534 MB | 6561 MB | 1035 MB | 3284 MB | 1095 MB | 31 MB |
+| Chrome | 7279 MB | 8385 MB | 1937 MB | 3730 MB | 1178 MB | 38 MB |
+
+The 208 MB between off and on is noise: the benchmark opens pages and never rests the pointer on a link, so nothing is prerendered. The browser process, where the flag's switch and script could cost anything, is level. Chrome's viewport was 1280x733 against tandem's 1280x820, so its pages painted a little less. With prerendering, at most one page per visible tab is held, so at many tabs the cost stays one renderer, about 35 MB. tandem stays 21% below Chrome.
+
+Findings:
+
+- **The hover is what prerender needed.** On press, a prerender has the 70 to 140 ms the button is held. After a 120 ms rest it has the rest of the rest plus the press. Under 50 ms went from 44% on press to 78%, and p95 fell to about 110 ms, where prefetch had left it at 186 ms.
+- **120 ms is the best threshold measured.** 60 ms wastes half again as many prerenders (1.06 a click against 0.67) for no more clicks under 50 ms. 200 ms misses links the pointer rests on only briefly, and under 50 ms falls back to 67%.
+- **Two thirds of a wasted prerender per click, at little CPU cost here.** Nearly all of the waste is the human pointer stopping on another link on its way, for 150 ms to 1 s, which looks like a rest. The process tree's CPU time moved within the noise of the runs (+0.2 s a run of 12 clicks, range -0.2 to +2.0). It leaves out renderers that exited, so a cancelled prerender's last work is not counted. Each wasted prerender is a page's scripts run for a page never shown, which an analytics script that ignores `document.prerendering` would count.
+- **Memory is about +20 MB at the end and +35 MB at peak**, one prerendered page per visible tab. tandem stays about 270 MB below Chrome at the end.
+- **The policy route works.** MDN, go.dev and postgresql.org went from 101 ms at the median, none under 50 ms, to 27 ms, all under 50 ms, in a first 3-site check.
+
+Not done: predicting the link from the pointer's path, to start before the hover settles. With 78% under 50 ms, what is left is mostly the heaviest pages and links the pointer rests on for under 120 ms.
+
+Status: PR open, not merged. Shipping it needs the patch in `cef-patches/` and the human's call on a day of real use first, since the frame tracking hunks are only probed on one page.

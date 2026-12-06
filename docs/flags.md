@@ -45,6 +45,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | Variable | What it does | Unset | Read in | ADR |
 | --- | --- | --- | --- | --- |
 | `TANDEM_LOAD_AHEAD` | `0` stops the command bar loading its top match ahead. `lookup` and `warm` stop early, for measuring. | On | `crates/tandem-ui-mac/src/model/ahead.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
+| `TANDEM_LINK_PRERENDER` | `1` prerenders a link the pointer rests on for 120 ms, or presses, and passes CEF `--enable-cef-prerender`. `hover:N` rests N ms instead, `press` only on press. Pages whose policy refuses the inline rule get it from the browser side. Needs a CEF built with `scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch`. See docs/research/instant-experiments.md. | Off | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` |  |
 | `TANDEM_CHROMIUM_SWITCHES` | Adds Chromium switches, such as `--show-fps-counter`, and merges feature lists with tandem's own. | None | `crates/tandem-engine-cef/src/switches.rs` |  |
 | `TANDEM_MEMORY_PRESSURE` | Pretends macOS reports `warn` or `critical` memory pressure. | The kernel's level | `crates/tandem-memory/src/pressure.rs` |  |
 | `TANDEM_WIDEVINE` | Lets Chromium download and run Google's Widevine CDM, for `just media-test --suite drm`. Off, tandem keeps it out. | Off | `crates/tandem-engine-cef/src/widevine.rs` |  |

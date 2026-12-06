@@ -20,6 +20,20 @@
   const SECRET_RUN = __SECRET_RUN__;
   const FILES = new Set(__FILES__);
   const OPT_OUT = __OPT_OUT__;
+  // An experiment, TANDEM_LINK_PRERENDER, on a CEF patched to allow it: -1
+  // never prerenders, 0 on press only, else also once the pointer has rested
+  // this many ms on the link. See docs/research/instant-experiments.md.
+  const PRERENDER_MS = __PRERENDER_MS__;
+  // A prerender the pointer left drops back to a prefetch after this long, in
+  // ms, unless the pointer comes back, as after an overshoot.
+  const LEAVE_MS = 400;
+  // Only a prerendering script gets this native function, which sends a link
+  // to the browser process for a page whose policy refuses the rule. Taken
+  // out of the page's reach before its scripts run.
+  const NATIVE = __NATIVE__;
+  const native = PRERENDER_MS >= 0 && typeof globalThis[NATIVE] === 'function'
+    ? globalThis[NATIVE] : null;
+  delete globalThis[NATIVE];
   // How long the pointer rests on a link before it loads ahead, in ms.
   const HOVER_MS = 80;
   // A round trip at least this long, in ms, outlasts a press: a person holds
@@ -44,11 +58,18 @@
   let on = true;
   let rule = null;
   let current = '';
+  // How far the current link is loaded ahead: 0 not, 1 prefetch, 2 prerender.
+  let level = 0;
   let timer = 0;
+  // The prerender wait and the wait after the pointer leaves.
+  let deep = 0;
+  let leave = 0;
   // The safe link under the pointer, while a hover may load it.
   let hovered = '';
   // Set once the page's policy refused a rule: links go through the cache.
   let cached = false;
+  // Set instead when the browser process can add the rule.
+  let routed = false;
 
   const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   // Mirrors tandem_core::acting::acts.
@@ -100,7 +121,7 @@
     return url.href;
   };
 
-  const element = (href) => {
+  const element = (href, deeper) => {
     if (cached) {
       const link = document.createElement('link');
       link.rel = 'prefetch';
@@ -109,39 +130,63 @@
     }
     const script = document.createElement('script');
     script.type = 'speculationrules';
-    script.textContent = JSON.stringify({ prefetch: [{ source: 'list', urls: [href] }] });
+    const rules = { prefetch: [{ source: 'list', urls: [href] }] };
+    if (deeper) rules.prerender = [{ source: 'list', urls: [href] }];
+    script.textContent = JSON.stringify(rules);
     return script;
   };
 
-  const place = (href) => {
-    const next = element(href);
+  // Loads `href` ahead to exactly `lvl`, replacing what was there.
+  const place = (href, lvl) => {
+    current = href;
+    level = lvl;
+    if (routed) {
+      native(href, lvl === 2);
+      return;
+    }
+    const next = element(href, lvl === 2);
     (document.head || document.documentElement).append(next);
     if (rule) rule.remove();
     rule = next;
   };
 
-  const ahead = (href) => {
-    if (!on || !href || href === current) return;
-    current = href;
-    place(href);
+  // Loads `href` ahead to at least `lvl`.
+  const ahead = (href, lvl) => {
+    if (PRERENDER_MS < 0 || cached) lvl = 1;
+    if (!on || !href || (href === current && level >= lvl)) return;
+    place(href, lvl);
   };
 
-  // The policy refused the rule: load the current link through the cache, and
-  // every later one.
+  // The policy refused the rule: send the current link and every later one to
+  // the browser process if it can take them, or else through the cache.
   document.addEventListener('securitypolicyviolation', (e) => {
     const t = e.target;
-    if (cached || !t || t.type !== 'speculationrules' || t !== rule) return;
-    cached = true;
-    if (current) place(current);
+    if (cached || routed || !t || t.type !== 'speculationrules' || t !== rule) return;
+    if (native) {
+      routed = true;
+      rule.remove();
+      rule = null;
+    } else {
+      cached = true;
+    }
+    if (current) place(current, cached ? 1 : level);
   }, { capture: true, passive: true });
+
+  const stop = () => {
+    clearTimeout(timer);
+    clearTimeout(deep);
+  };
 
   // A tab in the background, or one an agent holds, holds nothing ahead.
   const drop = () => {
-    clearTimeout(timer);
+    stop();
+    clearTimeout(leave);
     hovered = '';
     if (rule) rule.remove();
     rule = null;
+    if (routed && current) native('', false);
     current = '';
+    level = 0;
   };
 
   const opts = { capture: true, passive: true };
@@ -154,24 +199,33 @@
     if (!on) return;
     const href = safe(e.target);
     if (href === hovered) return;
-    clearTimeout(timer);
+    stop();
     hovered = href;
-    if (href) {
-      timer = setTimeout(() => {
-        if (slow()) ahead(hovered);
-      }, HOVER_MS);
-    }
+    if (!href) return;
+    if (href === current) clearTimeout(leave);
+    timer = setTimeout(() => {
+      if (slow()) ahead(hovered, 1);
+    }, HOVER_MS);
+    if (PRERENDER_MS > 0) deep = setTimeout(() => ahead(hovered, 2), PRERENDER_MS);
   }, opts);
+  // A prerender the pointer leaves for good drops back to a prefetch.
   addEventListener('pointerout', (e) => {
     if (e.relatedTarget && safe(e.relatedTarget) === hovered) return;
-    clearTimeout(timer);
+    stop();
+    if (hovered && hovered === current && level === 2) {
+      clearTimeout(leave);
+      leave = setTimeout(() => {
+        if (level === 2 && hovered !== current) place(current, 1);
+      }, LEAVE_MS);
+    }
     hovered = '';
   }, opts);
   addEventListener('pointerdown', (e) => {
     if (!on || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    clearTimeout(timer);
-    hovered = '';
-    ahead(safe(e.target));
+    stop();
+    clearTimeout(leave);
+    hovered = safe(e.target);
+    ahead(hovered, 2);
   }, opts);
 
   return (next) => {

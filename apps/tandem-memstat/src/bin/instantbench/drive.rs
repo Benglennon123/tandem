@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use tandem_memstat::cdp::Page;
 
 use crate::pointer::{self, Act, Point, Rect, Rng};
+use crate::record::Ahead;
 use crate::timing::{self, Reading, Shown};
 
 /// The probe, run in every document before its own scripts.
@@ -56,18 +57,34 @@ pub(crate) fn prepare(page: &mut Page) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Pages loaded ahead and pages opened from them since the last call, from the
-/// `Preload` events the browser sent. Takes the page's kept events.
-pub(crate) fn ahead_since(page: &mut Page) -> (usize, usize) {
-    let statuses = page.take_events().into_iter().filter_map(|e| {
-        let method = e["method"].as_str()?;
-        let preload = matches!(
-            method,
-            "Preload.prefetchStatusUpdated" | "Preload.prerenderStatusUpdated"
-        );
-        preload.then(|| e["params"]["status"].as_str().map(str::to_owned))?
-    });
-    timing::count_ahead(statuses)
+/// Pages loaded ahead and pages opened from them since the last call, and of
+/// those the prerenders, from the `Preload` events the browser sent. Takes the
+/// page's kept events.
+pub(crate) fn ahead_since(page: &mut Page) -> Ahead {
+    let statuses: Vec<(bool, String)> = page
+        .take_events()
+        .into_iter()
+        .filter_map(|e| {
+            let prerender = match e["method"].as_str()? {
+                "Preload.prefetchStatusUpdated" => false,
+                "Preload.prerenderStatusUpdated" => true,
+                _ => return None,
+            };
+            Some((prerender, e["params"]["status"].as_str()?.to_owned()))
+        })
+        .collect();
+    let (loaded, opened) = timing::count_ahead(statuses.iter().map(|(_, s)| s.clone()));
+    let prerenders = timing::count_prerenders(
+        statuses
+            .into_iter()
+            .filter_map(|(prerender, s)| prerender.then_some(s)),
+    );
+    Ahead {
+        loaded,
+        opened,
+        prerenders,
+        ..Ahead::default()
+    }
 }
 
 /// One read of the probe, with the page clock's offset from ours.

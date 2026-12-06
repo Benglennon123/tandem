@@ -6,6 +6,12 @@ With the switch, a prerendered page stays out of the browser's main frame and
 its load and address callbacks until it is shown. Without it nothing changes.
 See docs/research/prerender-decision.md.
 
+With the switch, a `cef-speculation` process message from a main frame's
+renderer also sets that frame's speculation candidates from the browser side:
+one same-origin link to prefetch, and maybe prerender. tandem's link ahead uses
+it on pages whose Content-Security-Policy refuses its inline rule. See
+docs/research/instant-experiments.md.
+
 diff --git a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
 index 83bbddd59..30d7297ef 100644
 --- a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
@@ -122,3 +128,81 @@ index b23d2e879..ddae21d25 100644
        SetMainFrame(browser_, frame_info->frame_);
      }
  
+diff --git a/cef/libcef/browser/frame_host_impl.cc b/cef/libcef/browser/frame_host_impl.cc
+index a9bd3397e..7e5d5c0a8 100644
+--- a/cef/libcef/browser/frame_host_impl.cc
++++ b/cef/libcef/browser/frame_host_impl.cc
+@@ -24,8 +24,59 @@
+ #include "content/public/browser/web_contents.h"
+ #include "services/service_manager/public/cpp/interface_provider.h"
+ 
++// tandem: for the browser side speculation route below.
++#include "base/command_line.h"
++#include "content/browser/preloading/preloading_decider.h"
++#include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
++
+ namespace {
+ 
++// tandem: link ahead asks for a link to be prefetched, and maybe prerendered,
++// from the browser side on a page whose Content-Security-Policy refuses its
++// inline speculation rule. Arguments: the URL, empty to drop it, and whether
++// to prerender. Only a same-origin http or https link of an active primary
++// main frame, and only with --enable-cef-prerender. The candidates replace
++// the page's own. See tandem's docs/research/instant-experiments.md.
++constexpr char kTandemSpeculationMessage[] = "cef-speculation";
++
++void ApplyTandemSpeculation(content::RenderFrameHost* host,
++                            const base::ListValue& arguments) {
++  if (!host || !host->IsActive() || !host->IsInPrimaryMainFrame()) {
++    return;
++  }
++  std::vector<blink::mojom::SpeculationCandidatePtr> candidates;
++  const std::string* spec =
++      arguments.size() > 0 ? arguments[0].GetIfString() : nullptr;
++  if (spec && !spec->empty()) {
++    const GURL url(*spec);
++    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() ||
++        !host->GetLastCommittedOrigin().IsSameOriginWith(url)) {
++      return;
++    }
++    const bool prerender =
++        arguments.size() > 1 && arguments[1].GetIfBool().value_or(false);
++    GURL::Replacements no_ref;
++    no_ref.ClearRef();
++    const GURL referrer = host->GetLastCommittedURL().ReplaceComponents(no_ref);
++    for (auto action : {blink::mojom::SpeculationAction::kPrefetch,
++                        blink::mojom::SpeculationAction::kPrerender}) {
++      if (action == blink::mojom::SpeculationAction::kPrerender && !prerender) {
++        continue;
++      }
++      auto candidate = blink::mojom::SpeculationCandidate::New();
++      candidate->url = url;
++      candidate->action = action;
++      candidate->referrer = blink::mojom::Referrer::New(
++          referrer, network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin);
++      candidate->eagerness = blink::mojom::SpeculationEagerness::kImmediate;
++      candidate->tags = {std::nullopt};
++      candidates.push_back(std::move(candidate));
++    }
++  }
++  content::PreloadingDecider::GetOrCreateForCurrentDocument(host)
++      ->UpdateSpeculationCandidates(candidates);
++}
++
+ void StringVisitCallback(CefRefPtr<CefStringVisitor> visitor,
+                          base::ReadOnlySharedMemoryRegion response) {
+   string_util::ExecuteWithScopedCefString(
+@@ -668,6 +719,13 @@ void CefFrameHostImpl::OnRenderFrameDisconnect() {
+ 
+ void CefFrameHostImpl::SendMessage(const std::string& name,
+                                    base::ListValue arguments) {
++  // tandem: link ahead's browser side speculation route. See above.
++  if (name == kTandemSpeculationMessage &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "enable-cef-prerender")) {
++    ApplyTandemSpeculation(render_frame_host_, arguments);
++    return;
++  }
+   if (auto browser = GetBrowserHostBase()) {
+     if (auto client = browser->GetClient()) {
+       CefRefPtr<CefProcessMessageImpl> message(

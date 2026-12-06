@@ -137,6 +137,10 @@ pub(crate) struct Memory {
     pub(crate) end_mb: f64,
     /// The most seen during the run, sampled every 250 ms.
     pub(crate) peak_mb: f64,
+    /// CPU time the tree used, user and system, in seconds, from launch to the
+    /// end of the run. A process that exited before the end is left out.
+    #[serde(default)]
+    pub(crate) cpu_s: f64,
 }
 
 /// One run of one browser, or one variant of tandem.
@@ -183,6 +187,13 @@ pub(crate) struct Ahead {
     /// Prefetches of anything but the clicked link, and repeats of it.
     #[serde(default)]
     pub(crate) wasted: usize,
+    /// Prerenders started, as Chromium reports them.
+    #[serde(default)]
+    pub(crate) prerenders: usize,
+    /// Link clicks shown from a page loaded ahead, which with prerendering on
+    /// is a prerender activated.
+    #[serde(default)]
+    pub(crate) prerenders_shown: usize,
 }
 
 impl Ahead {
@@ -219,6 +230,8 @@ impl Ahead {
             requests: self.requests + other.requests,
             prefetches: self.prefetches + other.prefetches,
             wasted: self.wasted + other.wasted,
+            prerenders: self.prerenders + other.prerenders,
+            prerenders_shown: self.prerenders_shown + other.prerenders_shown,
         }
     }
 }

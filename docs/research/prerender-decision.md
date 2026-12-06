@@ -11,6 +11,8 @@ Not as it stands. The patch works and is cheap to carry, but prerender on press 
 
 Ship only if links under 50 ms rise well above prefetch's level, with no missed clicks.
 
+Both follow-ups are done, in [links prerendered on hover](instant-experiments.md#links-prerendered-on-hover-2026-12-06). The missed clicks were the benchmark losing the tab's page, not the browser. Prerender after a 120 ms hover took links under 50 ms from 22% to 78%, with no missed clicks, for about 20 MB at the end.
+
 Measured on 2026-12-06, `just instant-bench --rounds 3 --phases links --sites 12 --pointer human`, prerender on press against today's link ahead (prefetch), 36 link clicks each, interleaved:
 
 | | Under 50 ms | Under 100 ms | p50 | p95 | Memory end | Memory peak |

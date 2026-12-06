@@ -21,11 +21,13 @@
 //! tells the renderer, which flips the script's switch.
 //!
 //! Chromium's prerendering would show the page at once, but Alloy browsers
-//! refuse it (`PreloadingDisabled`): CEF's delegate returns that. See
-//! `docs/research/instant-prerender.md`.
+//! refuse it (`PreloadingDisabled`): CEF's delegate returns that. A CEF patched
+//! to allow it prerenders from the hover or press, behind
+//! `TANDEM_LINK_PRERENDER`, an experiment. See `prerender`.
 
 #[cfg(feature = "cef")]
 pub(crate) mod browser;
+pub(crate) mod prerender;
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
 pub(crate) mod rules;
@@ -42,11 +44,18 @@ const EXTRA_KEY: &str = "tandem.link_ahead";
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const HELD_MESSAGE: &str = "tandem.link_ahead.held";
 
+/// Name of the native function the renderer gives a prerendering script, for
+/// the browser side route. The script takes it and deletes it before the
+/// page's scripts run.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const NATIVE: &str = "__tandemLinkAhead";
+
 /// The script, before its lists are filled in.
 const TEMPLATE: &str = include_str!("ahead.js");
 
 /// The page's script. It evaluates to a function that turns it on or off.
-pub(crate) fn script() -> String {
+/// `prerender` adds prerendering, an experiment.
+pub(crate) fn script(prerender: Option<prerender::Mode>) -> String {
     let list = |items: &[&str]| serde_json::to_string(items).unwrap_or_else(|_| "[]".into());
     let pairs: Vec<[&str; 2]> = ACTION_PAIRS.iter().map(|(a, b)| [*a, *b]).collect();
     TEMPLATE
@@ -59,6 +68,16 @@ pub(crate) fn script() -> String {
         .replace("__SECRET_RUN__", &SECRET_RUN.to_string())
         .replace("__FILES__", &list(rules::FILE_TYPES))
         .replace("__OPT_OUT__", &list(rules::OPT_OUT_CLASSES))
+        .replace(
+            "__PRERENDER_MS__",
+            &prerender
+                .map_or(-1, |m| i64::from(m.script_ms()))
+                .to_string(),
+        )
+        .replace(
+            "__NATIVE__",
+            &serde_json::to_string(NATIVE).unwrap_or_default(),
+        )
 }
 
 /// Flags a new human tab for the script. Never for a private window.
@@ -72,6 +91,10 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>, private: bool)
     }
     if let Some(extra) = extra.as_ref() {
         extra.set_bool(Some(&CefString::from(EXTRA_KEY)), 1);
+        if let Some(mode) = prerender::mode() {
+            let ms = i32::try_from(mode.script_ms()).unwrap_or(i32::MAX);
+            extra.set_int(Some(&CefString::from(prerender::EXTRA_KEY)), ms);
+        }
     }
 }
 
@@ -81,14 +104,22 @@ mod tests {
 
     #[test]
     fn the_script_gets_every_list() {
-        let js = script();
-        assert!(!js.contains("__"), "a placeholder is left");
+        let js = script(None);
+        let left = js
+            .split("__")
+            .skip(1)
+            .any(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()));
+        assert!(!left, "a placeholder is left");
         assert!(js.contains(r#""logout""#));
         assert!(js.contains(r#"["mark","read"]"#));
         assert!(js.contains(r#""signature""#));
         assert!(js.contains(r#""dmg""#));
         assert!(js.contains(r#""no-prefetch""#));
         assert!(js.contains("const SECRET_RUN = 16;"));
+        assert!(js.contains("const PRERENDER_MS = -1;"));
+        assert!(script(Some(prerender::Mode::Press)).contains("const PRERENDER_MS = 0;"));
+        assert!(script(Some(prerender::Mode::Hover(120))).contains("const PRERENDER_MS = 120;"));
+        assert!(js.contains(r#"const NATIVE = "__tandemLinkAhead";"#));
         assert!(
             js.contains("securitypolicyviolation"),
             "no fallback for a strict policy"
@@ -98,7 +129,7 @@ mod tests {
     /// The script checks every attribute `rules::Link` holds.
     #[test]
     fn the_script_reads_what_the_rules_read() {
-        let js = script();
+        let js = script(None);
         for needle in [
             "'download'",
             "base[target]",

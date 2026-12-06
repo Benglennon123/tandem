@@ -195,7 +195,7 @@ impl Replay<'_> {
         if let Ok(mut log) = REQUESTS.lock() {
             log.push(Request {
                 url: url.clone(),
-                prefetch: purpose.is_some_and(|p| p.contains("prefetch")),
+                prefetch: loads_ahead(purpose, header(head, "sec-fetch-dest")),
             });
         }
         std::thread::sleep(self.rtt);
@@ -273,6 +273,16 @@ fn request_line(head: &str) -> anyhow::Result<(&str, &str)> {
 }
 
 /// A header's value in a request head.
+/// Whether a request loads a page ahead: a prefetch, or the document of a
+/// prerender. A prerendered page's own subresources say `prefetch;prerender`
+/// too, but they are part of that one page.
+fn loads_ahead(purpose: Option<&str>, dest: Option<&str>) -> bool {
+    let Some(purpose) = purpose else {
+        return false;
+    };
+    purpose.contains("prefetch") && (!purpose.contains("prerender") || dest == Some("document"))
+}
+
 fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     head.lines().skip(1).find_map(|line| {
         let (key, value) = line.split_once(':')?;
@@ -313,6 +323,14 @@ openssl x509 -in cert.pem -pubkey -noout | openssl pkey -pubin -outform DER | op
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_prerenders_subresources_are_not_pages_ahead() {
+        assert!(loads_ahead(Some("prefetch"), Some("document")));
+        assert!(loads_ahead(Some("prefetch;prerender"), Some("document")));
+        assert!(!loads_ahead(Some("prefetch;prerender"), Some("script")));
+        assert!(!loads_ahead(None, Some("document")));
+    }
     use super::*;
 
     #[test]
