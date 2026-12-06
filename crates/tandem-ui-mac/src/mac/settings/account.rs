@@ -17,6 +17,8 @@ use crate::tokens::{Color, space, text};
 pub(super) struct AccountSection {
     view: Retained<Flipped>,
     status: Retained<NSTextField>,
+    /// What went wrong last, hidden when nothing did.
+    problem: Retained<NSTextField>,
     button: Retained<NSButton>,
     hint: Retained<NSTextField>,
 }
@@ -38,6 +40,7 @@ impl AccountSection {
             Self {
                 view: Flipped::new(cx.mtm),
                 status: cx.label("", text::BODY, Color::Ink),
+                problem: cx.paragraph("", text::SMALL, Color::Ink2),
                 button,
                 hint: cx.paragraph(
                     "Signing in opens a tab. Signing out keeps everything on this Mac.",
@@ -46,7 +49,12 @@ impl AccountSection {
                 ),
             }
         });
-        for view in [&*this.status, &*this.button as &NSView, &*this.hint] {
+        for view in [
+            &*this.status,
+            &*this.problem,
+            &*this.button as &NSView,
+            &*this.hint,
+        ] {
             this.view.addSubview(view);
         }
         this.refresh();
@@ -60,6 +68,9 @@ impl AccountSection {
             NSSize::new(BODY_WIDTH, text::BODY.line),
         ));
         y += text::BODY.line + space::S12;
+        if !self.problem.isHidden() {
+            y += place_text(&self.problem, 0.0, y, BODY_WIDTH) + space::S12;
+        }
         let width = self.button.fittingSize().width.ceil();
         self.button.setFrame(NSRect::new(
             NSPoint::new(0.0, y),
@@ -79,6 +90,9 @@ impl Section for AccountSection {
     fn refresh(&self) {
         let email = account::email();
         set_text(&self.status, &account::status_line(email.as_deref()));
+        let problem = account::problem();
+        set_text(&self.problem, problem.map_or("", account::Problem::message));
+        self.problem.setHidden(problem.is_none());
         let title = if email.is_some() {
             "Sign out"
         } else {

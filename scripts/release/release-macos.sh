@@ -24,6 +24,9 @@
 #   TANDEM_TELEMETRY_KEY    the PostHog project key. A real release refuses to build
 #                           without it, since a release that sends nothing tells us
 #                           nothing. See docs/telemetry.md.
+#   TANDEM_WORKOS_CLIENT_ID the production WorkOS client the tandem account signs in
+#                           with. A real release refuses to build without it, or with
+#                           the staging client. See docs/adr/0063.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned | --try]}"
@@ -56,6 +59,12 @@ fi
 # Only a real release counts as one in telemetry. --try and --unsigned builds say dev.
 if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   : "${TANDEM_TELEMETRY_KEY:?set TANDEM_TELEMETRY_KEY to the PostHog project key. See docs/telemetry.md.}"
+  : "${TANDEM_WORKOS_CLIENT_ID:?set TANDEM_WORKOS_CLIENT_ID to the production WorkOS client. See docs/adr/0063-a-tandem-account-through-workos.md.}"
+  staging_client="$(sed -n 's/^pub const STAGING_CLIENT_ID: &str = "\(.*\)";$/\1/p' crates/tandem-account/src/config.rs)"
+  if [[ -z "$staging_client" || "$TANDEM_WORKOS_CLIENT_ID" == "$staging_client" ]]; then
+    echo "TANDEM_WORKOS_CLIENT_ID is the staging client. A release signs in with production." >&2
+    exit 1
+  fi
   export TANDEM_TELEMETRY_CHANNEL=release
 else
   export TANDEM_TELEMETRY_CHANNEL=dev

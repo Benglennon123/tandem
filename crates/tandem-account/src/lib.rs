@@ -67,5 +67,14 @@ pub enum AccountError {
     Random(String),
 }
 
+impl AccountError {
+    /// True when trying again later may work: the network failed. A Keychain error
+    /// is not, since trying again could ask the human again.
+    #[must_use]
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Self::Network(_))
+    }
+}
+
 /// Results in this crate.
 pub type Result<T> = std::result::Result<T, AccountError>;
