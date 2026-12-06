@@ -14,7 +14,7 @@ use tandem_memstat::open::Driver;
 use tandem_memstat::schedule::Schedule;
 
 use crate::hands::{Chrome, Hands, Tandem};
-use crate::record::{Memory, Nav, Run, Source};
+use crate::record::{Ahead, Memory, Nav, Run, Source};
 use crate::sites::Site;
 use crate::{drive, tabs};
 
@@ -90,7 +90,7 @@ pub(crate) fn run(
         let _ = std::fs::create_dir_all(plan.log_dir);
         let _ = std::fs::copy(&log, plan.log_dir.join(format!("{label}-{round}.log")));
     }
-    let (navs, launch_ms) = result?;
+    let (navs, launch_ms, ahead) = result?;
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
     let end_mb = end.map_or(0.0, |r| mb(r.total()));
     Ok(Run {
@@ -105,6 +105,7 @@ pub(crate) fn run(
             end_mb,
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
         },
+        ahead,
     })
 }
 
@@ -221,13 +222,14 @@ fn spawn_sampler(
 
 /// Waits for the browser's first web page, then runs the tab phase on the
 /// sites after the first, then visits every site in the first tab.
-/// Returns the navigations and the time from launch to the first page's paint.
+/// Returns the navigations, the time from launch to the first page's paint, and
+/// the pages loaded ahead in the first tab.
 fn visit(
     port: u16,
     plan: &Plan<'_>,
     mut hands: Box<dyn Hands>,
     launched: f64,
-) -> anyhow::Result<(Vec<Nav>, Option<f64>)> {
+) -> anyhow::Result<(Vec<Nav>, Option<f64>, Ahead)> {
     let sites = plan.sites;
     let mut page = first_page(port)?;
     let first_id = cdp::pages(port)?
@@ -242,6 +244,7 @@ fn visit(
     let launch_ms = shown.map(|s| s.ms);
     drive::settle(&mut page);
     let mut navs = Vec::new();
+    let mut ahead = Ahead::default();
     if plan.tabs {
         let tab_sites = &sites[1.min(sites.len())..sites.len().min(plan.tab_sites + 1)];
         if let Err(error) = tabs::run(hands.as_mut(), port, tab_sites, &mut navs) {
@@ -251,8 +254,10 @@ fn visit(
         drive::settle(&mut page);
     }
     if !plan.links {
-        return Ok((navs, launch_ms));
+        return Ok((navs, launch_ms, ahead));
     }
+    // Count only what the link phase loads ahead.
+    let _ = drive::ahead_since(&mut page);
     for (i, site) in sites.iter().enumerate() {
         if i > 0 {
             let input = drive::open(&mut page, &site.start)?;
@@ -260,8 +265,11 @@ fn visit(
             drive::settle(&mut page);
         }
         visit_site(&mut page, site, &mut navs);
+        let (loaded, opened) = drive::ahead_since(&mut page);
+        ahead.loaded += loaded;
+        ahead.opened += opened;
     }
-    Ok((navs, launch_ms))
+    Ok((navs, launch_ms, ahead))
 }
 
 /// On a site's start page: click its link, go back, go forward.

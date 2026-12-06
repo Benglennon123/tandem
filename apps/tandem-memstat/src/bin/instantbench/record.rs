@@ -60,6 +60,8 @@ pub(crate) enum Served {
     Ahead,
     /// Restored from the back/forward cache.
     BackForwardCache,
+    /// The document was fetched ahead, then loaded.
+    Prefetch,
     /// A page still loaded, shown again: a tab returned to.
     Live,
     /// The document came from the HTTP cache.
@@ -76,6 +78,7 @@ impl Served {
         match self {
             Served::Ahead => "ahead",
             Served::BackForwardCache => "bfcache",
+            Served::Prefetch => "prefetch",
             Served::Live => "live",
             Served::HttpCache => "cache",
             Served::Warm => "warm",
@@ -137,4 +140,16 @@ pub(crate) struct Run {
     pub(crate) navs: Vec<Nav>,
     /// The whole process tree's memory.
     pub(crate) memory: Memory,
+    /// Pages the browser loaded ahead, as Chromium reports them.
+    #[serde(default)]
+    pub(crate) ahead: Ahead,
+}
+
+/// Pages loaded ahead in a run: prefetched or prerendered before an input.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub(crate) struct Ahead {
+    /// Pages loaded ahead.
+    pub(crate) loaded: usize,
+    /// Of those, pages a navigation used.
+    pub(crate) opened: usize,
 }
