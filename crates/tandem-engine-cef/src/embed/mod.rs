@@ -275,6 +275,8 @@ impl EmbeddedBrowser {
         crate::tailors::add_extra_info(&mut extra);
         // The human's pages are timed for responsiveness. See `page_timing`.
         crate::page_timing::add_extra_info(&mut extra);
+        // The human's links may load ahead. See `link_ahead`.
+        crate::link_ahead::add_extra_info(&mut extra, private);
         // The human's sign-ins may ask macOS for Bluetooth. See `nearby_sign_in`.
         crate::nearby_sign_in::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.

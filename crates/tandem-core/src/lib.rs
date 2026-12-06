@@ -4,6 +4,7 @@
 //! It holds plain data only: identifiers, snapshots, agent actions and tab control
 //! state. No I/O, no async, no engine code.
 
+pub mod acting;
 pub mod action;
 pub mod agents;
 pub mod approval;

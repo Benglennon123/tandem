@@ -221,12 +221,22 @@ responsiveness-bench *ARGS:
 # round trip, a link clicked as a person does, then back and forward, timed from the
 # input to the new page's first frame, plus memory. Launches in the background, so agents
 # may run it. Build first with `just bundle-shell --release`. --browser tandem --browser
-# chrome, --rounds 3, --sites 12, --live, --record, and --ab "FLAG=0" "FLAG=1"
+# chrome, --rounds 3, --sites 12, --live, --record, --seed-history <history.sqlite> to
+# start each tandem profile with a copy of that history, and --ab "FLAG=0" "FLAG=1"
 # for a variant against another. Holds the measurement lock. See docs/performance.md.
 [positional-arguments]
 instant-bench *ARGS:
     cargo build -q --release -p tandem-memstat --bin tandem-instantbench
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" target/release/tandem-instantbench "$@"
+
+# Replay a history file through the load-ahead predictors, in seconds, with no browser:
+# hit rate, wasted loads and memory per predictor. Opens the file read-only and prints
+# only counts and rates, never a URL. --from 0.5 --to 0.75 counts only that part of the
+# visits, to tune on one part and check on another. --all prints every setting tried.
+# See crates/tandem-ui-mac/src/model/predict/.
+[positional-arguments]
+predict-replay DB *ARGS:
+    cargo run -q --release -p tandem-ui-mac --example predict_replay -- "$@"
 
 # The day benchmark: tandem and its variants replay a sped-up day of browsing in the
 # background, on local fixture pages, and it prints memory next to the reloads and

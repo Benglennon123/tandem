@@ -196,6 +196,12 @@ scripts/dev/ahead-test.sh                                            # 8 sites, 
 scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on"   # wasted loads
 ```
 
+#### Predicting what to load ahead
+
+`tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md). It also prints the model's heap for that history, counted by an allocator.
+
+`just instant-bench --seed-history <history.sqlite>` starts each tandem run's fresh profile with a copy of that history, so the predictor and ADR 0054's rule have something to go on. The copy stays in the run's temp profile, and only its visit count is logged.
+
 ### Instant navigations
 
 `just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run on the default six sites, 25 on all twelve. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
@@ -206,7 +212,7 @@ Each run launches the browser in the background on a fresh profile, as `just res
 2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser.
 3. Goes back, then forward, as the buttons do, through the tab's history.
 
-A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first animation frame callback after `pageshow`, stamped when it runs. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
+A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first animation frame callback after `pageshow`, stamped when it runs. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `prefetch` for a document fetched ahead, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
 
 Sites are replayed by default, so runs repeat and need no network. `--record` visits the live sites once in Chrome and keeps every response in `~/Library/Caches/tandem-instant-bench/archive`, shared by every checkout. The replay is each browser's HTTP proxy. It answers TLS itself with a key both browsers trust by its hash, as Chromium's Web Page Replay does. Each request waits a fixed round trip, 50 ms by default (`--rtt-ms`), and each new connection two more for the handshakes. `--live` loads the live sites instead, for checking now and then.
 
@@ -221,7 +227,7 @@ just instant-bench --record                          # record the sites again
 
 A tab covered with its last frame (`TANDEM_LAST_FRAME`) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
 
-It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, A then B, then B then A, for each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Compare variants this way, in one session, never against a number from earlier.
+It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, A then B, then B then A, for each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Compare variants this way, in one session, never against a number from earlier.
 
 The recipe holds `~/Library/Caches/tandem-instant-bench.lock` while it measures, so only one browser measurement runs on the Mac at a time.
 
@@ -279,6 +285,9 @@ Measured in a debug build on an Apple silicon MacBook, November 2026, with the m
 | Action, new tab then close it | 0.02 ms | 5 ms |
 | Action, split on and off | 0.01 to 0.03 ms | 5 ms |
 | Action, sidebar off and on with layout | under 0.01 ms | 2 ms |
+| Load-ahead prediction, typed, 40,000 visits | 0.24 ms | 1 ms |
+| Load-ahead prediction, typed, three times the matches | 0.80 ms | 3 ms |
+| Load-ahead prediction, on a page | under 0.01 ms | 1 ms |
 
 A release build is many times faster. The budgets are for the debug build `just ci` runs.
 

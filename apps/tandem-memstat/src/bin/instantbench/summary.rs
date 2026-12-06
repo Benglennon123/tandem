@@ -127,6 +127,10 @@ pub(crate) struct LabelSummary {
     pub(crate) memory_end_mb: Option<Spread>,
     /// The peak of each run, in MB.
     pub(crate) memory_peak_mb: Option<Spread>,
+    /// Pages loaded ahead over every run.
+    pub(crate) ahead_loaded: usize,
+    /// Of those, pages opened.
+    pub(crate) ahead_opened: usize,
 }
 
 /// Labels in the order they first ran.
@@ -161,6 +165,8 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                 sources,
                 memory_end_mb: Spread::of(mine.iter().map(|r| r.memory.end_mb).collect()),
                 memory_peak_mb: Spread::of(mine.iter().map(|r| r.memory.peak_mb).collect()),
+                ahead_loaded: mine.iter().map(|r| r.ahead.loaded).sum(),
+                ahead_opened: mine.iter().map(|r| r.ahead.opened).sum(),
                 label,
             }
         })
@@ -325,6 +331,17 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
             s.runs
         );
     }
+    let _ = writeln!(out, "\npages loaded ahead, every run");
+    for s in summaries {
+        let _ = writeln!(
+            out,
+            "{:<10} loaded {}, opened {}, not opened {}",
+            s.label,
+            s.ahead_loaded,
+            s.ahead_opened,
+            s.ahead_loaded.saturating_sub(s.ahead_opened)
+        );
+    }
     out
 }
 
@@ -387,6 +404,7 @@ mod tests {
                 end_mb,
                 peak_mb: end_mb + 10.0,
             },
+            ahead: crate::record::Ahead::default(),
         }
     }
 

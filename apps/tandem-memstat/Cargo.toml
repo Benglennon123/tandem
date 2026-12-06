@@ -37,6 +37,7 @@ tandem-responsiveness.workspace = true
 tandem-memory.workspace = true
 tandem-energy.workspace = true
 tandem-core.workspace = true
+tandem-history.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 rustls.workspace = true

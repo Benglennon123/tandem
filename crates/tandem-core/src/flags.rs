@@ -195,6 +195,15 @@ pub const LOAD_AHEAD: Flag = flag(
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );
+/// Loads links in the human's tabs ahead, on hover or press.
+pub const LINK_AHEAD: Flag = flag(
+    "TANDEM_LINK_AHEAD",
+    Kind::Product,
+    "Prefetches a safe same-origin link in the human's tabs. `1` on a short hover or on press, `press` only on press.",
+    Unset::Means("off"),
+    "crates/tandem-engine-cef/src/link_ahead/mod.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -486,6 +495,7 @@ pub const ALL: &[Flag] = &[
     WEB_PANELS,
     LOAD_AHEAD,
     LAST_FRAME,
+    LINK_AHEAD,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
