@@ -3114,6 +3114,7 @@ dependencies = [
  "async-trait",
  "base64",
  "cef",
+ "image",
  "libc",
  "objc2",
  "objc2-app-kit",

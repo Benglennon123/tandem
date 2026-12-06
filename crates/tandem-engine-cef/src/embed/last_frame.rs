@@ -1,6 +1,5 @@
-//! A page's last frame, kept as a small JPEG when its tab leaves the screen, so
-//! the chrome can show it at once if the tab is unloaded and the human comes
-//! back. See `TANDEM_LAST_FRAME` in `tandem_core::flags`.
+//! A page's last frame, kept as a small JPEG when its tab unloads, so the
+//! chrome can show it at once when the human comes back. See `TANDEM_LAST_FRAME` in `tandem_core::flags`.
 //!
 //! The capture goes through in-process DevTools, the one way to read a windowed
 //! browser's pixels, from the page's compositor surface. The observer it needs is
@@ -12,37 +11,26 @@ use serde_json::json;
 
 use super::{BrowserHandle, devtools, post_to_ui};
 use crate::agent::capture;
+use crate::frame_shrink;
 
 /// How long a capture may take before it is given up.
 const TIMEOUT: Duration = Duration::from_millis(400);
 
-/// JPEG quality. The frame shows for a moment, until the page paints.
-const QUALITY: u32 = 70;
-
-/// The widest frame kept, in CSS pixels.
-const MAX_WIDTH: f64 = 1600.0;
-
 impl super::EmbeddedBrowser {
-    /// Captures the page as it is on screen now, at one image pixel per CSS
-    /// pixel, then tells Chromium the page is hidden if `still_hidden` says so.
-    /// Calls `done` on the UI thread with the JPEG, or with `None` if it failed,
-    /// took too long, or an agent drives the page. Hiding waits for the capture,
-    /// since a hidden page drops its frame.
-    pub fn hide_after_capture(
-        &self,
-        still_hidden: impl FnOnce() -> bool + Send + 'static,
-        done: impl FnOnce(Option<Vec<u8>>) + Send + 'static,
-    ) {
+    /// Shows the hidden page for a moment, captures it at one image pixel per
+    /// CSS pixel, and hides it again. Calls `done` on the UI thread with the
+    /// JPEG, or with `None` if it failed, took too long, or an agent drives the
+    /// page. Call it just before the page closes, as its tab unloads: whatever
+    /// the capture leaves in the renderer and the GPU process goes with the
+    /// page. Capturing at every tab switch instead cost about 90 MB of GPU
+    /// memory at 60 tabs.
+    pub fn capture_before_close(&self, done: impl FnOnce(Option<Vec<u8>>) + Send + 'static) {
         let handle = self.handle();
         let owned = handle.owner.lock().map(|o| o.is_some()).unwrap_or(true);
         let finish = move |handle: BrowserHandle, jpeg: Option<Vec<u8>>| {
             let slot = handle.slot.clone();
             post_to_ui(move || {
-                slot.run(move |live| {
-                    if still_hidden() {
-                        live.set_hidden(true);
-                    }
-                });
+                slot.run(|live| live.set_hidden(true));
                 done(jpeg);
             });
         };
@@ -50,6 +38,9 @@ impl super::EmbeddedBrowser {
             finish(handle, None);
             return;
         }
+        // A hidden page has no frame. Shown, it draws one, which the capture
+        // waits for.
+        handle.slot.run(|live| live.set_hidden(false));
         let spawned = std::thread::Builder::new()
             .name("tandem-last-frame".to_owned())
             .spawn(move || {
@@ -77,62 +68,19 @@ async fn capture_now(handle: BrowserHandle) -> Option<Vec<u8>> {
     let tools = devtools::DevTools::attach(handle).await.ok()?;
     let metrics = tools.call("Page.getLayoutMetrics", json!({})).await.ok()?;
     let layout = capture::layout(&metrics)?;
-    let reply = tools
-        .call("Page.captureScreenshot", params(&layout))
-        .await
-        .ok()?;
-    capture::image(&reply).ok()
+    let reply = tools.call("Page.captureScreenshot", params()).await.ok()?;
+    let jpeg = capture::image(&reply).ok()?;
+    frame_shrink::shrink(&jpeg, layout.device_scale)
 }
 
-/// The capture: the visible viewport, at most [`MAX_WIDTH`] CSS pixels wide, one
-/// image pixel per CSS pixel or fewer.
-fn params(layout: &capture::Layout) -> serde_json::Value {
-    let view = layout.viewport;
-    let device = if layout.device_scale > 0.0 {
-        layout.device_scale
-    } else {
-        1.0
-    };
-    let shrink = (MAX_WIDTH / view.width.max(1.0)).min(1.0);
+/// The capture: the surface as it is, at device pixels, with no clip. A clip
+/// would make Chromium draw the page again at another scale (see
+/// [`frame_shrink`]). The quality is high, since the frame is encoded again.
+fn params() -> serde_json::Value {
     json!({
         "format": "jpeg",
-        "quality": QUALITY,
-        "clip": {
-            "x": view.x, "y": view.y, "width": view.width, "height": view.height,
-            "scale": shrink / device,
-        },
+        "quality": 90,
         "fromSurface": true,
         "optimizeForSpeed": true,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_frame_is_the_viewport_at_one_pixel_per_css_pixel() {
-        let layout = capture::Layout {
-            viewport: capture::Area {
-                x: 0.0,
-                y: 300.0,
-                width: 1280.0,
-                height: 800.0,
-            },
-            content_width: 1280.0,
-            content_height: 4000.0,
-            device_scale: 2.0,
-        };
-        let p = params(&layout);
-        assert_eq!(p["clip"]["y"], 300.0);
-        assert_eq!(p["clip"]["scale"], 0.5);
-        let wide = capture::Layout {
-            viewport: capture::Area {
-                width: 3200.0,
-                ..layout.viewport
-            },
-            ..layout
-        };
-        assert_eq!(params(&wide)["clip"]["scale"], 0.25);
-    }
 }

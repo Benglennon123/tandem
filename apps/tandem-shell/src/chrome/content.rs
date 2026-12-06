@@ -434,6 +434,15 @@ impl ContentSource for CefContent {
         if !self.kind.is_private() {
             super::reloads::unloaded(tab, reason);
         }
+        if crate::last_frames::enabled() && !self.kind.is_private() {
+            // Keep the page until its last frame is read, then close it.
+            if let Some(page) = self.pages.borrow_mut().remove(&tab) {
+                let shown = Arc::clone(&self.shown);
+                crate::last_frames::capture_and_close(tab, page, move || {
+                    !lock(&shown).contains(&tab)
+                });
+            }
+        }
         self.drop_page(tab);
     }
 
@@ -462,23 +471,6 @@ impl ContentSource for CefContent {
             super::reloads::hidden(tab);
         }
         lock(&self.shown).remove(&tab);
-        if crate::last_frames::enabled() && !self.kind.is_private() {
-            if let Some(page) = self.pages.borrow().get(&tab) {
-                page.with_live(LiveBrowser::ask_place);
-                // Keep the frame on screen now, in case the tab unloads.
-                let (shown, again) = (Arc::clone(&self.shown), Arc::clone(&self.shown));
-                page.hide_after_capture(
-                    move || !lock(&shown).contains(&tab),
-                    move |jpeg| {
-                        // Shown again meanwhile: the tab is live, keep nothing.
-                        if let Some(jpeg) = jpeg.filter(|_| !lock(&again).contains(&tab)) {
-                            crate::last_frames::keep(tab, jpeg);
-                        }
-                    },
-                );
-            }
-            return;
-        }
         self.with_page(tab, |page| {
             // Read now, while the page is alive: it may unload while hidden.
             page.ask_place();

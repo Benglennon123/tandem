@@ -43,6 +43,8 @@ pub mod embed;
 pub(crate) mod favicon;
 pub(crate) mod file_name;
 pub mod filter;
+#[cfg(any(test, all(feature = "cef", target_os = "macos")))]
+mod frame_shrink;
 pub(crate) mod fullscreen_key;
 pub(crate) mod hang_watch;
 pub mod history_step;

@@ -181,7 +181,7 @@ pub const WEB_PANELS: Flag = flag(
 pub const LAST_FRAME: Flag = flag(
     "TANDEM_LAST_FRAME",
     Kind::Product,
-    "`1` keeps each hidden tab's last frame and shows it at once when an unloaded tab loads again.",
+    "`1` keeps each unloaded tab's last frame, read as it unloads, and shows it at once when the tab loads again.",
     Unset::Off,
     "apps/tandem-shell/src/last_frames.rs",
     None,
