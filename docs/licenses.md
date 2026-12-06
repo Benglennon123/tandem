@@ -42,15 +42,16 @@ When a new crate fails the check, don't add its license to `accepted`. Ask the h
 
 ## Source for each release
 
-Some of what tandem ships is under copyleft licenses that ask for its source to be available to users. `scripts/release/publish-macos.sh` runs `scripts/release/sources.sh`, which uploads three files to each GitHub release, next to `tandem.dmg`:
+Some of what tandem ships is under copyleft licenses that ask for its source to be available to users. `scripts/release/publish-macos.sh` runs `scripts/release/sources.sh`, which uploads four files to each GitHub release, next to `tandem.dmg`:
 
 | File | What |
 | --- | --- |
 | `source-ffmpeg-chromium-<chromium>.tar.gz` | Chromium's copy of FFmpeg, at the `ffmpeg_revision` the Chromium tag's `DEPS` pins |
 | `source-cef-<cef>.tar.gz` | CEF at the commit in the shipped build's `cef_version.h` |
+| `source-cef-patches-<cef>.tar.gz` | `build-cef-codecs.sh` and `cef-patches/`, how tandem built that CEF |
 | `source-adblock-<version>.crate` | adblock-rust from crates.io, checked against the checksum in `Cargo.lock` |
 
-The script stops if Chromium's FFmpeg config for macOS arm64 is not LGPL 2.1 or later, or if it decodes H.264, HEVC or AAC. For CEF 156.0.31 the files come to about 23 MB.
+The script stops if Chromium's FFmpeg config for macOS arm64 is not LGPL 2.1 or later, if it decodes H.264, HEVC or AAC, or if the framework is not our build that decodes them through macOS. For CEF 156.0.31 the files come to about 23 MB.
 
 The app's `source.html` names these files, links the Chromium tag and the CEF commit, and says how to swap in a rebuilt framework. tandem's own source is this repo, tagged per release.
 
@@ -75,7 +76,7 @@ What would change it: patching adblock-rust's files, through a fork or `[patch]`
 
 Decided: the release source files, `source.html`, `lgpl-2.1.txt` and the `NOTICE` line meet it. One part is a judgement call, below.
 
-What ships. The official CEF 156.0.31 build carries Chromium 156.0.8078.100. Its FFmpeg is Chromium's fork at revision `9db86ce5b5b454dfc96c435f9f0723012980c37f` ([DEPS](https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.100/DEPS)). The config for this build is `chromium/config/Chromium/mac/arm64/config.h` in [Chromium's FFmpeg](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f/chromium/config/Chromium/mac/arm64/config.h). It says `FFMPEG_LICENSE "LGPL version 2.1 or later"`, with no `--enable-gpl` or `--enable-nonfree`. Chromium sets `is_component_ffmpeg = is_component_build` in `ffmpeg_options.gni`, so in a release build FFmpeg is linked into the `Chromium Embedded Framework` binary, not a library of its own. That binary is itself a dynamic framework, which `tandem-shell` loads.
+What ships. Our build of CEF 158.0.6 carries Chromium 158.0.8127.89. Its FFmpeg is Chromium's fork at revision `42a2a7a2b2ceb0b1554af1e99a8cdaae189404bb` ([DEPS](https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.89/DEPS)). The config for this build is `chromium/config/Chromium/mac/arm64/config.h` in [Chromium's FFmpeg](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/42a2a7a2b2ceb0b1554af1e99a8cdaae189404bb/chromium/config/Chromium/mac/arm64/config.h). It says `FFMPEG_LICENSE "LGPL version 2.1 or later"`, with no `--enable-gpl` or `--enable-nonfree`. Chromium sets `is_component_ffmpeg = is_component_build` in `ffmpeg_options.gni`, so in a release build FFmpeg is linked into the `Chromium Embedded Framework` binary, not a library of its own. That binary is itself a dynamic framework, which `tandem-shell` loads.
 
 What [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) asks, and how tandem meets it:
 
@@ -93,23 +94,23 @@ Against [FFmpeg's checklist](https://ffmpeg.org/legal.html), which is advice, no
 
 The judgement call: the framework also holds Chromium, whose own LGPL parts, mainly Blink's files from WebKit, sit under the same terms. tandem points to Google's public tag for Chromium's source rather than hosting it, since Chromium's full source is many gigabytes and tandem does not change it. Chrome, CEF apps and Electron apps do the same. Vivaldi, which changes Chromium, hosts [its full source](https://vivaldi.com/source/). The strictest reading of "same place" would have tandem mirror Chromium's source too. The risk is low. The cheap fix, if it is ever needed, is a written offer in `source.html` with a contact address, valid three years, as Section 6(c) allows.
 
-Decided 2026-12-05, without a lawyer: point to Google's tag, as the open source Chromium browsers do. tandem will not hire a lawyer for this. Open source browsers built on Chromium publish their own changes and point to upstream Chromium for the rest. None of them mirrors Chromium's source with each release. [Brave](https://github.com/brave/brave-core) publishes brave-core and syncs Chromium from upstream at build time. [Helium](https://github.com/imputnet/helium) publishes its patches on top of ungoogled-chromium, and its macOS releases ship from [helium-macos](https://github.com/imputnet/helium-macos) on GitHub Releases. tandem does not change Chromium at all, so it has less to publish than either. If anyone asks for the exact Chromium or FFmpeg source of a release, send it, and add the written offer then.
+Decided 2026-12-05, without a lawyer: point to Google's tag, as the open source Chromium browsers do. tandem will not hire a lawyer for this. Open source browsers built on Chromium publish their own changes and point to upstream Chromium for the rest. None of them mirrors Chromium's source with each release. [Brave](https://github.com/brave/brave-core) publishes brave-core and syncs Chromium from upstream at build time. [Helium](https://github.com/imputnet/helium) publishes its patches on top of ungoogled-chromium, and its macOS releases ship from [helium-macos](https://github.com/imputnet/helium-macos) on GitHub Releases. tandem changes Chromium only by a few small patches, which each release carries, so it has less to publish than either. If anyone asks for the exact Chromium or FFmpeg source of a release, send it, and add the written offer then.
 
 How Spotify's desktop app handles this was not checked.
 
 ### H.264 and AAC
 
-Decided: the release build ships no patent-encumbered codecs. Nothing to license now.
+Decided 2026-12-05: tandem ships no patented decoder of its own. It plays H.264 and AAC by handing them to macOS, through VideoToolbox and AudioToolbox, as Firefox and Safari do on a Mac. Apple licenses those decoders for macOS. See ADR 0060.
 
-The official CEF build uses Chromium's FFmpeg branding. Its decoder list, `libavcodec/codec_list.c` in the config above, is FLAC, MP3, Vorbis, Opus and PCM. MP3's patents have expired. FLAC, Vorbis and Opus are royalty free. Video is VP8 and VP9 through libvpx and AV1 through dav1d, not FFmpeg. With `proprietary_codecs` off, Chromium does not use VideoToolbox for H.264 or HEVC either. `sources.sh` checks the decoder list on every release.
+Releases ship our CEF build (`docs/cef-codecs.md`), with Chromium's FFmpeg branding. Its decoder list, `libavcodec/codec_list.c` in the config above, is FLAC, MP3, Vorbis, Opus and PCM. MP3's patents have expired. FLAC, Vorbis and Opus are royalty free. Video is VP8 and VP9 through libvpx and AV1 through dav1d, not FFmpeg. H.264 goes to VideoToolbox and AAC to AudioToolbox. The build has no OpenH264. `sources.sh` checks the decoder list on every release, and refuses a framework that is not this build.
 
 One remaining note: Sisvel runs pools that claim patents on VP9 and AV1. Every browser ships them, and those pools have so far gone after device makers. Not a blocker.
 
-What changes with the codec build (`docs/cef-codecs.md`):
+What our build changes:
 
-- The config becomes `chromium/config/Chrome/mac/arm64`, which adds `ff_h264_decoder` and `ff_aac_decoder`. It is still LGPL 2.1 or later, so the steps above stay, but tandem builds the framework itself. The source to offer is then the CEF commit, the Chromium tag, and `build-cef-codecs.sh` with its build args, all in this repo. `sources.sh` would check the Chrome config instead, and must still refuse a GPL config.
-- H.264 and AAC are covered by patents, licensed through pools such as [Via LA](https://www.via-la.com/) for AVC and AAC. A decoder in a free app is still a licensed product. This needs a lawyer and the pools' current terms before any release ships it.
-- The way around it, in `cef-codecs.md`'s follow-ups: decode through Apple's VideoToolbox and AudioToolbox. Apple holds the licenses for its own decoders, and Chrome on a Mac uses VideoToolbox for H.264 already.
+- tandem builds the framework itself, with a small Chromium patch. The FFmpeg config is unchanged, so the steps above stay. The source to offer is the CEF commit, the Chromium tag, and `build-cef-codecs.sh` with its patches. Since this repo is private for now, each release also carries the script and patches as `source-cef-patches-<cef>.tar.gz`.
+- Chromium's own H.264 and AAC code ships: its MP4, ADTS and MPEG-2 TS parsers, and the H.264 header parsing and reference tracking that feeds VideoToolbox. It reconstructs no pixels and decodes no sound. Whether that, or the container formats, reaches a patent pool is a legal question, listed in [Apple decoders](research/apple-decoders.md). The human chose the Firefox model without a lawyer.
+- An older build of ours, with `ffmpeg_branding=Chrome`, ships FFmpeg's H.264 and AAC decoders. Never release one. `release-macos.sh` and `sources.sh` refuse it.
 
 ### Widevine
 

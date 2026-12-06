@@ -59,7 +59,8 @@ files=("$work/tandem.dmg" "$archive")
 # with. The app's source.html names these files. See docs/licenses.md.
 cef="$(unzip -p "$archive" "tandem.app/Contents/Frameworks/Chromium Embedded Framework.framework/Resources/Info.plist" |
   plutil -extract CFBundleShortVersionString raw -o - -)"
-scripts/release/sources.sh "$work/sources" "$HOME/.local/share/cef/${cef%.0}/cef_macos_aarch64"
+cef_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
+scripts/release/sources.sh "$work/sources" "$cef_root/${cef%.0}/cef_macos_aarch64"
 files+=("$work/sources"/*)
 shopt -s nullglob
 files+=("$releases/tandem$build-"*.delta)

@@ -81,9 +81,21 @@ if [[ "$try" == 1 && ! -s apps/tandem-shell/sparkle-public-key ]]; then
   echo "no update key yet, so this try build has no Sparkle. Run just update-keys first to test it." >&2
   updates=0
 fi
-# Releases ship the official CEF, without H.264 and AAC, until shipping those decoders
-# is cleared for licensing. See docs/cef-codecs.md.
-dmg="$(CEF_PATH="$HOME/.local/share/cef" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" TANDEM_RELEASE_SIGN="$sign" \
+# Releases ship our CEF build, which plays H.264 and AAC through macOS's VideoToolbox
+# and AudioToolbox and has no FFmpeg H.264 or AAC decoder and no OpenH264. See
+# docs/adr/0060-h264-and-aac-through-macos.md. Refuse any other build, such as the
+# official download or an older build of ours with FFmpeg's decoders.
+cef_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
+cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
+marker="$cef_root/$cef_version/cef_macos_aarch64/tandem-codecs.txt"
+if [[ ! -s "$marker" ]] || ! grep -q 'ffmpeg_branding=Chromium' "$marker" \
+  || ! grep -q 'media_use_openh264=false' "$marker"; then
+  echo "no CEF $cef_version build in $cef_root that decodes H.264 and AAC through macOS." >&2
+  echo "run just build-cef-codecs (docs/cef-codecs.md). A release never ships FFmpeg's" >&2
+  echo "H.264 or AAC decoders." >&2
+  exit 1
+fi
+dmg="$(CEF_PATH="$cef_root" TANDEM_VERSION="$version" TANDEM_UPDATES="$updates" TANDEM_RELEASE_SIGN="$sign" \
   scripts/release/make-dmg-macos.sh "$out")"
 app="$out/dmg-app/tandem-shell.app"
 

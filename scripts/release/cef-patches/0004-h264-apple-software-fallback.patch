@@ -1,0 +1,41 @@
+Lets VideoToolbox fall back to Apple's software H.264 decoder.
+
+On Apple Silicon Chromium requires hardware decode for H.264, and falls back
+to FFmpeg for anything the hardware rejects. There is no FFmpeg H.264 decoder
+here, so allow Apple's software decoder instead, as Chromium does for HEVC,
+and advertise sizes down to 16 by 16, which the hardware rejects.
+
+diff --git a/media/gpu/mac/video_toolbox_h264_accelerator.cc b/media/gpu/mac/video_toolbox_h264_accelerator.cc
+index 9263ebfd62..6cdb43aef2 100644
+--- a/media/gpu/mac/video_toolbox_h264_accelerator.cc
++++ b/media/gpu/mac/video_toolbox_h264_accelerator.cc
+@@ -172,13 +172,9 @@ VideoToolboxH264Accelerator::Status VideoToolboxH264Accelerator::SubmitDecode(
+   first_decode_ = false;
+ 
+   VideoToolboxDecompressionSessionMetadata session_metadata = {
+-#if defined(ARCH_CPU_X86_FAMILY)
+-      // Allow software decoding on Intel hardware where the cutoff is around
+-      // 480p and breaks tests.
++      // tandem: always allow Apple's software decoder, as for HEVC. There is
++      // no FFmpeg H.264 decoder to fall back to.
+       /*allow_software_decoding=*/true,
+-#else
+-      /*allow_software_decoding=*/false,
+-#endif  // defined(ARCH_CPU_X86_FAMILY)
+       /*bit_depth=*/8,
+       /*chroma_sampling=*/VideoChromaSampling::k420,
+       /*has_alpha=*/false,
+diff --git a/media/gpu/mac/video_toolbox_video_decoder.cc b/media/gpu/mac/video_toolbox_video_decoder.cc
+index afb7cf6b34..326b549e87 100644
+--- a/media/gpu/mac/video_toolbox_video_decoder.cc
++++ b/media/gpu/mac/video_toolbox_video_decoder.cc
+@@ -482,7 +482,8 @@ VideoToolboxVideoDecoder::GetSupportedVideoDecoderConfigs(
+     supported.emplace_back(
+         /*profile_min=*/H264PROFILE_BASELINE,
+         /*profile_max=*/H264PROFILE_HIGH,
+-        /*coded_size_min=*/kMinSize,
++        // tandem: Apple's software decoder takes sizes the hardware rejects.
++        /*coded_size_min=*/gfx::Size(16, 16),
+         /*coded_size_max=*/kLegacyMaxSize,
+         /*allow_encrypted=*/false,
+         /*require_encrypted=*/false);

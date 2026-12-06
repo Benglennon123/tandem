@@ -80,12 +80,17 @@ if [[ -z "$cef_version" || -z "$cef_commit" || "$chromium_version" == "$cef_vers
   echo "licenses: cannot read the CEF, Chromium or adblock-rust version for source.html" >&2
   exit 1
 fi
-codecs=false
-[[ -e "$cef_dir/tandem-codecs.txt" ]] && codecs=true
+# official: CEF's download. macos: ours, decoding H.264 and AAC through macOS.
+# ffmpeg: an older build of ours with FFmpeg's H.264 and AAC decoders, dev only.
+cef_build=official
+if [[ -e "$cef_dir/tandem-codecs.txt" ]]; then
+  cef_build=ffmpeg
+  grep -q 'ffmpeg_branding=Chromium' "$cef_dir/tandem-codecs.txt" && cef_build=macos
+fi
 cat >"$work/source.json" <<JSON
 {"cef_version": "$cef_version", "cef_commit": "$cef_commit",
  "chromium_version": "$chromium_version", "adblock_version": "$adblock_version",
- "codecs": $codecs}
+ "cef_build": "$cef_build"}
 JSON
 
 if [[ -n "$sparkle_dir" ]]; then

@@ -1,7 +1,7 @@
 # Where cef-dll-sys finds the CEF binary distribution: our build with H.264 and AAC,
 # from `just build-cef-codecs`. See docs/cef-codecs.md. Without that build, the official
 # download, which has no H.264 or AAC but runs everything else, benchmarks included.
-# Releases use the official download too, set in scripts/release/release-macos.sh.
+# Releases must use our build. scripts/release/release-macos.sh refuses any other.
 cef_codecs := env_var("HOME") / ".local/share/cef-codecs"
 export CEF_PATH := env_var_or_default("CEF_PATH", if path_exists(cef_codecs) == "true" { cef_codecs } else { env_var("HOME") / ".local/share/cef" })
 

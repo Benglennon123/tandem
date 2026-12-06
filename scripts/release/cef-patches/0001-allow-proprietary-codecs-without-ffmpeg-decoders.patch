@@ -1,0 +1,24 @@
+Lets proprietary_codecs=true build with ffmpeg_branding="Chromium".
+
+Chromium asserts the two are incompatible, because FFmpeg is then left with
+no H.264 or AAC decoder. tandem decodes both through macOS instead, so the
+assert goes. This is the patch the CEF maintainer tried in CEF issue 3559.
+
+diff --git a/media/BUILD.gn b/media/BUILD.gn
+index 1919962dd1..327e65f83c 100644
+--- a/media/BUILD.gn
++++ b/media/BUILD.gn
+@@ -87,11 +87,8 @@ buildflag_header("media_buildflags") {
+   }
+ }
+ 
+-if (proprietary_codecs && media_use_ffmpeg) {
+-  assert(
+-      ffmpeg_branding != "Chromium",
+-      "proprietary codecs and ffmpeg_branding set to Chromium are incompatible")
+-}
++# tandem: proprietary codecs with the Chromium FFmpeg config is supported. H.264
++# and AAC decode through VideoToolbox and AudioToolbox only. See CEF issue 3559.
+ 
+ # Common configuration for targets in the media directory; these must not be
+ # exported since things like USE_NEON have different meanings elsewhere in the

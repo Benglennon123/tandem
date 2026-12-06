@@ -24,7 +24,7 @@ On-off variables all read through `tandem_core::flags::Flag::is_on`: `1` turns o
 
 `scripts/dev/dev-env.sh` sets the path overrides per worktree, so dev builds never share the human's everyday profile. Every test launcher sets `TANDEM_PROFILE`, `TANDEM_CEF_CACHE` and `TANDEM_SOCKET` to a temp folder.
 
-Also built in: the cargo feature `cef`, which embeds Chromium and with it code mode, and `CEF_PATH`, which picks the CEF build. Releases use the official CEF, without H.264 and AAC. `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
+Also built in: the cargo feature `cef`, which embeds Chromium and with it code mode, and `CEF_PATH`, which picks the CEF build. Releases use our CEF build, which decodes H.264 and AAC through macOS (ADR 0060). `TANDEM_MCP_TOOLS` appears only in ADR 0031, as the switch that was removed.
 
 <!-- flags:start. Written by `just flags-doc` from tandem-core/src/flags.rs. -->
 
@@ -196,7 +196,7 @@ Should they be reachable? Test runs need them, and every test run uses a temp pr
 All of it runs on the release Mac by a human. CI builds and tests on Linux and macOS, and never builds a bundle, signs or publishes.
 
 1. One time: Developer ID certificate, notarytool profile `tandem`, `just update-keys`, and the exports in `~/.zshrc` listed in [releasing](releasing.md#one-time-setup).
-2. `just release <version>` runs `scripts/release/release-macos.sh`. It needs a clean tree and an untagged version. It calls `make-dmg-macos.sh` with `TANDEM_UPDATES=1`, `TANDEM_RELEASE_SIGN=1` and the official CEF, which calls `bundle-shell-macos.sh --release` then `sign-macos.sh`.
+2. `just release <version>` runs `scripts/release/release-macos.sh`. It needs a clean tree and an untagged version. It calls `make-dmg-macos.sh` with `TANDEM_UPDATES=1`, `TANDEM_RELEASE_SIGN=1` and our CEF build from `~/.local/share/cef-codecs`, which calls `bundle-shell-macos.sh --release` then `sign-macos.sh`.
 3. The disk image is signed, notarized with `notarytool --wait` and stapled, and the app is stapled.
 4. The app is zipped into `TANDEM_RELEASES_DIR`. Sparkle's `generate_appcast` writes deltas from the last three releases and signs `appcast.xml` with the key in the login keychain.
 5. The commit is tagged `v<version>`. Nothing leaves the Mac.

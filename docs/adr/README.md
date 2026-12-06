@@ -35,7 +35,7 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0027](0027-agent-actions-and-snapshots-on-chromium.md) | Agent actions and snapshots on Chromium | Proposed |
 | [0028](0028-agents-take-the-humans-tabs.md) | Agents take the human's tabs | Proposed |
 | [0029](0029-recipes-replay-a-task-without-the-model.md) | Recipes replay a task without the model | Proposed |
-| [0030](0030-cef-stays-with-our-own-codec-build.md) | CEF stays, with our own codec build | Proposed |
+| [0030](0030-cef-stays-with-our-own-codec-build.md) | CEF stays, with our own codec build | Proposed. Licensing superseded by 0060 |
 | [0031](0031-code-mode-is-the-only-way-in.md) | Code mode is the only way in | Accepted |
 | [0032](0032-page-fullscreen-stays-on-its-space.md) | Page fullscreen stays on its Space | Proposed |
 | [0033](0033-agent-tabs-show-their-trail.md) | Agent tabs show their trail | Proposed |
@@ -65,3 +65,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0057](0057-ask-for-bluetooth-when-a-sign-in-starts.md) | Ask for Bluetooth when a sign-in starts | Proposed |
 | [0058](0058-agents-read-a-tabs-console-and-requests.md) | Agents read a tab's console and requests | Proposed |
 | [0059](0059-approvals-ask-in-the-agent-panel.md) | Approvals ask in the agent panel | Proposed |
+| [0060](0060-h264-and-aac-through-macos.md) | H.264 and AAC through macOS | Accepted |

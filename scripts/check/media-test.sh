@@ -2,7 +2,7 @@
 # Checks which audio and video formats tandem's visible tabs play, without taking focus.
 #
 #   scripts/check/media-test.sh [--app PATH] [--suite local|drm|sites|all] [--only TEXT]
-#                         [--require codecs] [--json FILE] [--keep]
+#                         [--require codecs] [--json FILE] [--switches "..."] [--keep]
 #
 # Launches the app bundle on its own temp profile through Launch Services without
 # activating (`open -g`), muted, with Chromium's DevTools port open on localhost.
@@ -15,6 +15,7 @@
 #
 # Cases that need H.264 and AAC are known gaps on a CEF build without proprietary
 # codecs. --require codecs makes them failures, to check a codec build.
+# --switches adds Chromium switches, such as --disable-accelerated-video-decode.
 #
 # The Widevine CDM is kept in ~/Library/Caches/tandem-media-test between runs, so
 # only the first drm run waits for it to download. Exits 1 if any case failed.
@@ -22,13 +23,15 @@ set -euo pipefail
 
 app=target/bundle/tandem-shell.app
 keep=0
+extra=""
 pass=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --app) app="$2"; shift 2 ;;
     --keep) keep=1; shift ;;
+    --switches) extra="$2"; shift 2 ;;
     --suite|--only|--require|--json) pass+=("$1" "$2"); shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -47,6 +50,7 @@ port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0));
 # Muted, and kept playing while the window is in the background.
 switches="--remote-debugging-port=$port --mute-audio --autoplay-policy=no-user-gesture-required --disable-background-media-suspend"
 switches+=" --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-background-timer-throttling"
+switches+="${extra:+ $extra}"
 # Launch Services does not pass this shell's environment on, so each goes by --env.
 env_vars=(
   "TANDEM_PROFILE=$dir/profile" "TANDEM_SOCKET=$dir/tandem.sock" "TANDEM_CEF_CACHE=$dir/cef"

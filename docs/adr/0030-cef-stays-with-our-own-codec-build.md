@@ -1,6 +1,6 @@
 # 0030. CEF stays, with our own codec build
 
-- Status: proposed
+- Status: proposed. The licensing part is superseded by [0060](0060-h264-and-aac-through-macos.md)
 - Date: 2026-11-28
 
 ## Context

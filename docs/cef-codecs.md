@@ -1,8 +1,8 @@
 # CEF with H.264 and AAC
 
-The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on. See ADR 0030 for why.
+The official CEF download has no proprietary codecs. Without them, Twitch, X, Reddit, TikTok, Vimeo, Kick and any plain H.264 `.mp4` fail in visible tabs. `scripts/release/build-cef-codecs.sh` builds the same CEF release from source with H.264 and AAC turned on, decoded by macOS. tandem ships no H.264 or AAC decoder of its own: VideoToolbox decodes H.264 and AudioToolbox decodes AAC, as in Safari and Firefox. See ADR 0030 and ADR 0060.
 
-Dev builds use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it. Releases still ship the official build, until shipping H.264 and AAC is cleared for licensing (see below).
+Dev builds and releases both use our build. The justfile sets `CEF_PATH` to `~/.local/share/cef-codecs`, where the script installs it, and `release-macos.sh` builds from the same place.
 
 ## Build it
 
@@ -16,11 +16,12 @@ Run it in the background, since it takes hours:
 ```sh
 W=/Volumes/External-ssd/cef-build
 mkdir -p "$W/logs" "$W/tools"
-cp scripts/release/build-cef-codecs.sh "$W/tools/"
+rm -rf "$W/tools/cef-patches"
+cp -R scripts/release/build-cef-codecs.sh scripts/release/cef-patches "$W/tools/"
 nohup "$W/tools/build-cef-codecs.sh" --work "$W" > "$W/logs/run.log" 2>&1 < /dev/null &
 ```
 
-Run a copy, not the file in the checkout. Bash reads a script as it runs, so editing or switching branches mid-build can break it.
+Run a copy, not the file in the checkout, with the `cef-patches` folder beside it. Bash reads a script as it runs, so editing or switching branches mid-build can break it.
 
 The script runs five phases: `sync`, `gen`, `build`, `distrib` and `install`. Each is safe to run again. `--from build` resumes at a phase, and `--only distrib` runs one. Logs go to `$W/logs`, one per phase.
 
@@ -34,7 +35,7 @@ just bundle-shell
 
 Every shell recipe uses it through `CEF_PATH`. The bundle script stops if `CEF_PATH` holds no build of ours, which it marks with `tandem-codecs.txt`, so a build never falls back to the codec-free download by mistake. On a Mac without our build, run `just build-cef-codecs` first, or set `CEF_PATH=$HOME/.local/share/cef` to use the official download without H.264 and AAC.
 
-`just release` sets `CEF_PATH` to the official download itself, in `scripts/release/release-macos.sh`. Switching between the two rebuilds `cef-dll-sys` and the crates that link it, which takes a few minutes.
+`just release` uses the same build, and refuses to run without it. Switching `CEF_PATH` between our build and the official download rebuilds `cef-dll-sys` and the crates that link it, which takes a few minutes.
 
 Check it worked:
 
@@ -49,9 +50,25 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 - CEF 158.0.6, branch 8127, commit `23f1736`, the release cef-rs `=158.0.0` pins.
 - arm64, Release only, minimal distribution.
-- `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chrome`, with ThinLTO and PGO as Chrome ships.
+- `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
+- Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.
 - `symbol_level=0` and no dSYMs, to save hours and disk.
 - `treat_warnings_as_errors=false`, since our Xcode can be newer than the one Chromium tests with.
+
+## The patches
+
+Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback. It decodes AAC through FFmpeg, except xHE-AAC. Four small patches make macOS the only decoder. Each file starts with a note on what it changes and why.
+
+| Patch | What it does |
+| --- | --- |
+| `0001` | Drops the `media/BUILD.gn` assert that refuses `proprietary_codecs` with the `Chromium` FFmpeg config |
+| `0002` | Decodes every AAC profile through AudioToolbox, in the GPU process. HE-AAC and HE-AAC v2 at full rate. Strips ADTS headers first |
+| `0003` | Lets FFmpeg demux AAC in MP4 that it cannot decode, for a plain `<video src>` |
+| `0004` | Lets VideoToolbox use Apple's software H.264 decoder for what the hardware rejects, such as video under 64 pixels |
+
+The sync and gen phases apply them, and skip one already applied. A patch that applies neither way stops the build there, before hours of compiling.
+
+What still does not play, as in Safari: H.264 High 10, 4:2:2 and 4:4:4. H.264 needs the GPU process, so with `--disable-accelerated-video-decode` it does not play. A raw `.aac` file in a plain `<audio>` element does not play, since FFmpeg's ADTS demuxer is not in the `Chromium` config. AAC through Media Source does.
 
 ## Time and disk
 
@@ -64,7 +81,7 @@ Measured on an M4 Pro with 12 cores and 24 GB, 8 jobs, on a Thunderbolt SSD:
 | build | 2.5 h |
 | distrib and install | 1 min |
 
-A first build takes about 3 hours. The build was 149 and 152 minutes in two full runs.
+A first build takes about 3 hours. The build was 149 and 152 minutes in two full runs. With the macOS decoder args, which leave FFmpeg's decoders and OpenH264 out, two full builds in December 2026 took 101 and 110 minutes, and moving the checkout to a new CEF branch from the git cache took 7 minutes.
 
 Disk: 73 GB in the work dir. That is 44 GB of Chromium source with no history, 12 GB of build output and 27 GB of caches, mostly the git cache that speeds up later syncs. The installed distribution is 340 MB, the same as the official one. The script keeps depot_tools, vpython, CIPD, git and siso caches and logs in the work dir, off the home disk. Give a first build 150 GB free.
 
@@ -95,18 +112,20 @@ When cef-rs moves to a new CEF version:
 2. Update `cef_version`, `cef_branch` and `cef_commit` at the top of `scripts/release/build-cef-codecs.sh`, or pass `CEF_CODECS_VERSION`, `CEF_CODECS_BRANCH` and `CEF_CODECS_COMMIT`.
 3. Check the branch's Xcode needs on CEF's branches page.
 4. Run the script again with the same work dir.
+5. If a patch no longer applies, the sync phase stops. Make the same change by hand in `chromium/src`, write the patch again with `git -C chromium/src diff -- <files>` under its note, and run `--from gen`.
 
-A patch release on the same branch reuses the checkout and the build output, so only what changed compiles. A new branch moves Chromium too, which is close to a full build.
+A patch release on the same branch reuses the checkout and the build output, so only what changed compiles. A new branch moves Chromium too. The script passes `--force-update`, so CEF's `automate-git.py` deletes the old checkout and checks the new tag out from the git cache. That and the build are close to a full first build.
 
 ## Licensing
 
-H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Shipping our build to users means shipping FFmpeg's H.264 and AAC decoders, which needs patent licenses through pools such as Via LA. Get advice before a public release uses this build. Development use is not affected. [Licenses](licenses.md) says what else changes, under H.264 and AAC.
+H.264 and AAC are covered by patents. The official CEF build leaves them out for that reason. Our build ships no H.264 or AAC decoder either. It hands both to macOS, which is licensed for them, as Firefox and Safari do on a Mac. See ADR 0060 and [Licenses](licenses.md), under H.264 and AAC.
+
+`release-macos.sh` refuses a CEF without this build's marker, `tandem-codecs.txt`, naming `ffmpeg_branding=Chromium` and `media_use_openh264=false`. `sources.sh` refuses it too, and still refuses an FFmpeg config that decodes H.264, HEVC or AAC.
 
 ## Follow-ups
 
-- Decode AAC, and maybe H.264, through Apple's AudioToolbox and VideoToolbox instead of FFmpeg. macOS holds the licenses for those, so tandem would not ship patented decoders. [Apple decoders](research/apple-decoders.md) has the findings: doable with a small Chromium patch, pending a legal answer.
+- Offer the patches upstream, to CEF issue 3559 or to Chromium, so we stop carrying them.
 - Run the build on a CI Mac for each cef-rs bump, and publish the archive with its SHA-256 for release builds to download.
 - Host the archive, so other Macs and CI download it instead of building it.
-- Ship it in releases once the licensing question is answered, and drop the official path from `scripts/release/release-macos.sh`.
 
 DRM is separate. Widevine is off for now (see Widevine in `docs/licenses.md`). With `TANDEM_WIDEVINE=1` it works with either build, and some licenses need Verified Media Path signing. See `docs/media.md`.

@@ -50,9 +50,16 @@ Not confirmed in the running app yet, for the same reason. To check, play a vide
 
 ## H.264 and AAC
 
-The prebuilt CEF distribution is built without proprietary codecs, so tandem cannot play H.264 video or AAC audio. Most sites serve those, so their video fails: Twitch, Kick, Vimeo, X, Reddit, TikTok and any plain H.264 `.mp4`. YouTube works because it also serves VP9, AV1 and Opus. `just media-test --suite sites` shows the current state.
+The prebuilt CEF distribution is built without proprietary codecs, so it cannot play H.264 video or AAC audio. Most sites serve those: Twitch, Kick, Vimeo, X, Reddit, TikTok and any plain H.264 `.mp4`. YouTube works anyway because it also serves VP9, AV1 and Opus.
 
-The fix is our own CEF build with `proprietary_codecs=true ffmpeg_branding=Chrome`. With a codec build of the same branch swapped in, every site above plays.
+tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to VideoToolbox and AAC to AudioToolbox, and ships no decoder of its own for either, as Safari and Firefox do on a Mac. See ADR 0060.
+
+- H.264 plays in hardware, and in Apple's software decoder for what the hardware rejects, such as video under 64 pixels. Baseline, Main and High, 8-bit 4:2:0, up to 4096 by 4096.
+- AAC LC, HE-AAC, HE-AAC v2 and xHE-AAC play through AudioToolbox, in files, through Media Source, and in ADTS.
+- Not played, as in Safari: H.264 High 10, 4:2:2 and 4:4:4. A raw `.aac` file in a plain `<audio>` element does not play either.
+- H.264 needs the GPU process. With `--disable-accelerated-video-decode` it does not play.
+
+`just media-test --suite sites` shows the current state. In December 2026, Twitch, X, Reddit, TikTok and a live Kick channel played. Vimeo did not: it now serves even public videos with Widevine, which tandem keeps off. Kick's home page, logged out, no longer plays a stream, so its case finds no video.
 
 ## DRM: Spotify and Netflix
 
@@ -126,6 +133,6 @@ Chromium itself does not pause audible media in a hidden tab or an occluded wind
 - `--suite sites` opens real sites, logged out, and passes a site when its video decodes with no error. Sites change, so a failure here can be the site. Each one gets a second try.
 - `--suite all` runs all three.
 
-Cases that need H.264 and AAC are known gaps on a build without proprietary codecs, so the suite passes on today's build. Pass `--require codecs` to check a codec build: then those cases must play. `--only TEXT` runs matching cases, `--json FILE` writes the results, and `--app PATH` tests another bundle.
+Cases that need H.264 and AAC are known gaps on a build without proprietary codecs, such as the official download. Pass `--require codecs` to check our build: then those cases must play. They include HE-AAC, HE-AAC v2, AAC in ADTS through Media Source, H.264 High and a 32 by 32 H.264 video that only Apple's software decoder plays. `--only TEXT` runs matching cases, `--json FILE` writes the results, `--app PATH` tests another bundle, and `--switches "..."` adds Chromium switches. With `--switches --disable-accelerated-video-decode`, every H.264 case must fail, which shows no H.264 decoder of our own ships.
 
 Cases live in `scripts/check/media-test/cases.mjs`. Regenerate the media files with `scripts/check/media-test/make-fixtures.sh`, which needs ffmpeg.
