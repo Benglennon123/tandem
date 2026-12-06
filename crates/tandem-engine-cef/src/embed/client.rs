@@ -91,7 +91,12 @@ wrap_client! {
                 || crate::passkeys::on_process_message(browser.as_deref(), frame, message)
                 || process_sites::on_process_message(browser.as_deref(), frame, message)
                 || place::on_process_message(frame, message, &self.events)
-                || crate::page_timing::on_process_message(message)
+                || crate::page_timing::on_process_message(message).is_some_and(|painted| {
+                    if painted {
+                        (self.events)(PageEvent::Painted);
+                    }
+                    true
+                })
                 || crate::nearby_sign_in::on_process_message(message).is_some_and(|nearby| {
                     if nearby {
                         (self.events)(PageEvent::NearbySignIn);

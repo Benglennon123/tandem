@@ -1,7 +1,8 @@
 // Page responsiveness for tandem: Event Timing and long animation frames.
 // Runs before the page's scripts. Reads one native function and deletes it, so the
 // page never sees it. Reports what it saw each time the page hides or goes away,
-// then starts over, so each visible stretch of a page is one view.
+// then starts over, so each visible stretch of a page is one view. Also notes
+// the first paint once.
 // The same file runs in other browsers for the benchmark, over DevTools.
 (() => {
   const send = globalThis.__tandemPageTiming;
@@ -48,6 +49,16 @@
     if (view.count === 0 && view.long_frames === 0) return;
     try { send(JSON.stringify(view)); } catch (_) {}
   };
+  // Tells the browser when the page first painted, so a cover over a page
+  // loading again can lift. Sent once, before any view.
+  try {
+    const paint = new PerformanceObserver((list) => {
+      if (!list.getEntriesByName('first-contentful-paint').length) return;
+      paint.disconnect();
+      try { send('"painted"'); } catch (_) {}
+    });
+    paint.observe({ type: 'paint', buffered: true });
+  } catch (_) {}
   addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush();
   }, true);

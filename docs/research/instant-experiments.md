@@ -88,7 +88,7 @@ Status: merged into the nightly branch, off by default. Turn on with `TANDEM_LIN
 
 ## Show an unloaded tab's last frame at once, 2026-12-06
 
-`TANDEM_LAST_FRAME=1`, default off. PR #343, not merged: memory went up a little.
+`TANDEM_LAST_FRAME=1`, default off. PR #343, merged into the nightly branch by the round's orchestrator: memory went up a little, but tandem stays well below Chrome and the flag is off. Making it free is the follow-up below.
 
 When a tab leaves the screen, tandem captures its page as a JPEG at one pixel per CSS pixel, about 100 KB, through in-process DevTools, then tells Chromium the page is hidden. If the tab is unloaded and the human comes back, the veil over the new browser shows that frame instead of the page sheet. It lifts when the new page first paints, from a note `timing.js` now sends at first contentful paint, or when loading ends. The page never shows the sheet or a light canvas in between.
 
@@ -113,6 +113,26 @@ Why not merged: the shared rules ask for memory at or below the baseline, and bo
 - Find what grows in the GPU process after a readback, and whether it is freed.
 
 To see it, a human should check: return to a tab unloaded after a while (or set `TANDEM_BENCH_UNLOAD_AFTER_SECS=5`) in light and dark mode. The frame should appear at once, at the right scroll position, with no flash of the sheet before the live page fades in.
+
+### Making the last frame free, 2026-12-06
+
+PR #346, not merged: the fix does not work yet.
+
+`just mem-tabs 60`, 3 runs each, A and B interleaved. Medians per role, at the end:
+
+| | Renderers | GPU | Browser |
+| --- | --- | --- | --- |
+| off | 3103 MB | 1156 MB | 1056 MB |
+| on, capture at every hide | 3224 MB | 1246 MB | 1071 MB |
+| off, second session | 3094 MB | 1183 MB | 1058 MB |
+| DevTools attached, no screenshot | 3086 MB | 1158 MB | 1061 MB |
+
+- The screenshot is the cost, not the DevTools session. The GPU process gains about 90 MB in all 3 runs. Renderers vary more, from 20 to 150 MB.
+- A capture with no clip, so Chromium does not draw the page again at another scale, then shrunk to CSS pixels with the `image` crate on the capture thread: the same +90 MB in the GPU process. The readback itself leaves the memory.
+- The headline total of `mem-tabs` comes from a different moment than the per-role figures and moves 100 MB between runs. Compare roles.
+- Capture just before unload instead, so what the readback leaves goes with the page: it fails. `tab_views.release` drops the last owner of a hidden tab's NSView, and CEF closes the browser about 5 ms later, before the capture runs. To finish it, the model has to keep the view until the capture ends. A view with no window may not draw a frame, so test that first.
+- Agent screenshots in `agent/capture.rs` use the same clip and scale, so each one makes the page draw again. Worth a memory check of its own.
+- Not followed up: the ad blocker's hiding lookup, `blocking::hide`, takes 0.2 to 0.55 ms on the UI thread at each main frame commit. That is too small to explain the 6 ms back and forward gap with Chrome, which this round did not look into.
 
 ## Links loaded ahead on sites whose policy refuses the rule
 

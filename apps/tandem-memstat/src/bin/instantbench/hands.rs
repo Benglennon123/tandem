@@ -34,8 +34,23 @@ pub(crate) struct Opened {
     pub(crate) input: f64,
     /// tandem opened the page it loaded ahead.
     pub(crate) ahead: bool,
-    /// For a page loaded ahead, the frame that showed it, from tandem's chrome.
+    /// For a page loaded ahead, or a tab covered with its last frame, the
+    /// frame that showed it, from tandem's chrome.
     pub(crate) frame: Option<f64>,
+    /// tandem covered the tab loading again with its last frame.
+    pub(crate) last_frame: bool,
+}
+
+/// Reads a reply's note: `ahead` or `frame`, then the frame's time.
+fn opened(input: f64, note: &str) -> Opened {
+    let mut words = note.split_whitespace();
+    let what = words.next();
+    Opened {
+        input,
+        ahead: what == Some("ahead"),
+        last_frame: what == Some("frame"),
+        frame: words.next().and_then(|w| w.parse().ok()),
+    }
 }
 
 /// The acts the tab phase needs.
@@ -47,7 +62,7 @@ pub(crate) trait Hands {
     /// Unloads the hidden tab showing `host`.
     fn unload(&mut self, host: &str, id: &str) -> anyhow::Result<()>;
     /// Returns to the unloaded tab that showed `url`.
-    fn return_unloaded(&mut self, host: &str, url: &str) -> anyhow::Result<f64>;
+    fn return_unloaded(&mut self, host: &str, url: &str) -> anyhow::Result<Opened>;
     /// Closes the front tab, `id`.
     fn close(&mut self, id: &str) -> anyhow::Result<()>;
 }
@@ -107,13 +122,7 @@ impl Hands for Tandem {
         }
         std::thread::sleep(THINK);
         let (input, note) = self.act("return")?;
-        let mut words = note.split_whitespace();
-        let ahead = words.next() == Some("ahead");
-        Ok(Opened {
-            input,
-            ahead,
-            frame: words.next().and_then(|w| w.parse().ok()),
-        })
+        Ok(opened(input, &note))
     }
 
     fn select(&mut self, host: &str, _id: &str) -> anyhow::Result<f64> {
@@ -125,8 +134,9 @@ impl Hands for Tandem {
         Ok(())
     }
 
-    fn return_unloaded(&mut self, host: &str, _url: &str) -> anyhow::Result<f64> {
-        self.select(host, "")
+    fn return_unloaded(&mut self, host: &str, _url: &str) -> anyhow::Result<Opened> {
+        let (input, note) = self.act(&format!("select {host}"))?;
+        Ok(opened(input, &note))
     }
 
     fn close(&mut self, _id: &str) -> anyhow::Result<()> {
@@ -173,10 +183,13 @@ impl Hands for Chrome {
         cdp::close(self.port, id)
     }
 
-    fn return_unloaded(&mut self, _host: &str, url: &str) -> anyhow::Result<f64> {
+    fn return_unloaded(&mut self, _host: &str, url: &str) -> anyhow::Result<Opened> {
         let input = drive::now_ms();
         cdp::new_tab(self.port, url)?;
-        Ok(input)
+        Ok(Opened {
+            input,
+            ..Opened::default()
+        })
     }
 
     fn close(&mut self, id: &str) -> anyhow::Result<()> {
@@ -187,6 +200,15 @@ impl Hands for Chrome {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reply_note_says_how_the_page_showed() {
+        let o = opened(10.0, "frame 25.5");
+        assert!(o.last_frame && !o.ahead);
+        assert_eq!(o.frame, Some(25.5));
+        assert!(opened(10.0, "ahead 12").ahead);
+        assert_eq!(opened(10.0, "").frame, None);
+    }
 
     #[test]
     fn an_address_is_typed_without_its_scheme_or_www() {
