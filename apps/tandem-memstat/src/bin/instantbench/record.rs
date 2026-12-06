@@ -12,9 +12,13 @@ pub(crate) enum Source {
     Back,
     /// The forward button.
     Forward,
+    /// The same link clicked again, after reading its page and going back.
+    LinkAgain,
     /// An address typed in the command bar, or omnibox, of a new tab, then
     /// Return. The first visit.
     Typed,
+    /// The same, on the second visit, in a new tab after the first closed.
+    TypedRevisit,
     /// The same, on the third visit, once tandem may load the page ahead.
     TypedAgain,
     /// Returning to a tab still loaded.
@@ -25,11 +29,13 @@ pub(crate) enum Source {
 
 impl Source {
     /// Every source, in the order the table lists them.
-    pub(crate) const ALL: [Source; 7] = [
+    pub(crate) const ALL: [Source; 9] = [
         Source::Link,
         Source::Back,
         Source::Forward,
+        Source::LinkAgain,
         Source::Typed,
+        Source::TypedRevisit,
         Source::TypedAgain,
         Source::TabReturn,
         Source::UnloadedReturn,
@@ -44,7 +50,9 @@ impl Source {
             Source::Link => "link click",
             Source::Back => "back",
             Source::Forward => "forward",
+            Source::LinkAgain => "link again",
             Source::Typed => "typed",
+            Source::TypedRevisit => "typed revisit",
             Source::TypedAgain => "typed again",
             Source::TabReturn => "tab return",
             Source::UnloadedReturn => "unloaded return",
@@ -66,6 +74,8 @@ pub(crate) enum Served {
     Live,
     /// The tab's last frame, shown while its page loads again.
     LastFrame,
+    /// The page's frame from an earlier visit, shown while it loads.
+    SeenFrame,
     /// The document came from the HTTP cache.
     HttpCache,
     /// Fetched over a connection that was already open, or opened ahead.
@@ -83,6 +93,7 @@ impl Served {
             Served::Prefetch => "prefetch",
             Served::Live => "live",
             Served::LastFrame => "frame",
+            Served::SeenFrame => "seen",
             Served::HttpCache => "cache",
             Served::Warm => "warm",
             Served::Cold => "cold",
@@ -110,7 +121,7 @@ pub(crate) struct Nav {
     pub(crate) clock_offset_ms: f64,
     /// What went wrong, if anything.
     pub(crate) error: Option<String>,
-    /// For a tab shown first as its last frame, when the live page painted,
+    /// For a page shown first as a frame kept by tandem, when the live page painted,
     /// from the input, in ms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) live_ms: Option<f64>,

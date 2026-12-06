@@ -16,6 +16,7 @@ mod app_delegate;
 mod choice_menu;
 mod content;
 mod controller;
+mod cover_watch;
 mod frame_watch;
 mod input_field;
 mod latest;
@@ -57,7 +58,7 @@ pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, T
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
 pub use self::menu::apply_shortcuts;
-pub use self::page_veil::PageVeil;
+pub use self::page_veil::{PageVeil, appears_dark};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;

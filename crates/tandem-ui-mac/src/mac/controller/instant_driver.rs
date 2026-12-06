@@ -11,7 +11,13 @@
 //! epoch ms>`, with the frame that showed it: that page painted while hidden, so
 //! the page itself cannot tell when it came on screen. A select that covered a
 //! tab loading again with its last frame replies `ok <epoch ms> frame <frame
-//! epoch ms>` the same way.
+//! epoch ms>` the same way, as does a Return that covered the page with its seen
+//! frame.
+//!
+//! `covered <epoch ms>` asks whether a seen frame covered a page since that
+//! time, as after a link click sent over DevTools. It replies `ok <epoch ms>
+//! frame <frame epoch ms>` with the frame that showed the cover, or `ok <epoch
+//! ms>` if none did.
 //!
 //! Acts: `open` opens the command bar for a new tab, `type <text>` sets its input
 //! as typing does, `return` picks the top row, `escape` closes the bar, `select
@@ -35,7 +41,7 @@ use super::*;
 const DRIVER_VAR: &str = "TANDEM_INSTANT_DRIVER";
 
 /// One act the benchmark asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Act {
     Open,
     Type(String),
@@ -44,6 +50,7 @@ enum Act {
     Select(String),
     Unload(String),
     Close,
+    Covered(f64),
 }
 
 /// Reads one line of the protocol. None for a line it does not know.
@@ -59,6 +66,7 @@ fn parse(line: &str) -> Option<Act> {
         "select" => Act::Select(needs(rest)?),
         "unload" => Act::Unload(needs(rest)?),
         "close" => Act::Close,
+        "covered" => Act::Covered(rest.trim().parse().ok()?),
         _ => return None,
     })
 }
@@ -153,6 +161,18 @@ fn reply_after_frame(
     next(controller, reader, writer);
 }
 
+/// The reply to `covered <since>`, asked at `at` epoch ms and `uptime`: the
+/// frame that showed the last seen frame cover, if it was made since `since`.
+fn covered_since(since: f64, at: f64, uptime: f64) -> String {
+    let epoch = |t: f64| at - (uptime - t) * 1000.0;
+    match crate::mac::cover_watch::last_cover() {
+        Some((made, Some(frame))) if epoch(made) >= since => {
+            format!("ok {at:.3} frame {:.3}", epoch(frame))
+        }
+        _ => format!("ok {at:.3}"),
+    }
+}
+
 /// Milliseconds since the epoch.
 fn epoch_ms() -> f64 {
     SystemTime::now()
@@ -166,6 +186,10 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
     tracing::debug!(?act, "instant driver");
     let at = epoch_ms();
     let uptime = NSProcessInfo::processInfo().systemUptime();
+    if let Act::Covered(since) = act {
+        return (covered_since(*since, at, uptime), None);
+    }
+    let covers = crate::mac::page_veil::frame_covers();
     let done = recorder::with_input(uptime, || {
         this.with_state(|s| match act {
             Act::Open => {
@@ -197,10 +221,19 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 s.perform(Command::CloseTab);
                 Ok("")
             }
+            Act::Covered(_) => Ok(""),
         })
     });
     this.flush_requests();
     this.feed_command();
+    // A Return whose page opened under its seen frame.
+    let covered = crate::mac::page_veil::frame_covers() > covers;
+    let done = done.map(|done| {
+        done.map(|note| match note {
+            "" if *act == Act::Return && covered => " frame",
+            note => note,
+        })
+    });
     match done {
         Some(Ok(note)) => {
             let frame = (!note.is_empty()).then_some((uptime, at));
@@ -268,6 +301,8 @@ mod tests {
         assert_eq!(parse("type \n"), Some(Act::Type(String::new())));
         assert_eq!(parse("select bbc.co"), Some(Act::Select("bbc.co".into())));
         assert_eq!(parse("unload x y"), Some(Act::Unload("x y".into())));
+        assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
+        assert_eq!(parse("covered x"), None);
         assert_eq!(parse("select"), None);
         assert_eq!(parse("jump"), None);
     }

@@ -52,6 +52,12 @@ impl BrowserHandle {
         post_to_ui(move || slot.run(f));
     }
 
+    /// The main frame's URL, once the browser has arrived. UI thread only.
+    #[must_use]
+    pub fn url(&self) -> Option<String> {
+        self.slot.live().and_then(|live| live.url())
+    }
+
     /// Sets the agent driving this page.
     pub(crate) fn set_owner(&self, owner: tandem_engine::PageOwner) {
         *self.owner.lock().unwrap_or_else(PoisonError::into_inner) = Some(owner);
@@ -239,6 +245,7 @@ impl LiveBrowser {
     /// Takes the browser's view out of the app view it was made in. CEF finishes
     /// closing only once that view is freed.
     pub(super) fn remove_view(&self) {
+        hang::untrack(self.id());
         let Some(host) = self.browser.host() else {
             return;
         };
@@ -271,6 +278,9 @@ impl LiveBrowser {
     /// Closes the browser without unload prompts. The tab is already gone from the
     /// chrome.
     pub(super) fn close(&self) {
+        // Its view may go before CEF reports the close, so the hang watch must
+        // stop reading it now.
+        hang::untrack(self.id());
         if let Some(host) = self.browser.host() {
             host.close_browser(1);
         }

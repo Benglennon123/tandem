@@ -73,6 +73,7 @@ pub(super) fn relieve(windows: &BrowserWindows, reading: Option<&Reading>) -> us
         return 0;
     }
     crate::last_frames::forget_all("memory pressure");
+    crate::seen_frames::forget_all("memory pressure");
     let mut unloaded = 0;
     windows.each(|chrome| unloaded += chrome.unload_largest_tabs(&reading.sizes, count));
     unloaded

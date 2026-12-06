@@ -65,6 +65,9 @@ pub(crate) trait Hands {
     fn return_unloaded(&mut self, host: &str, url: &str) -> anyhow::Result<Opened>;
     /// Closes the front tab, `id`.
     fn close(&mut self, id: &str) -> anyhow::Result<()>;
+    /// The frame that showed a seen frame covering a page since `since`, as
+    /// after a link click, if one did.
+    fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>>;
 }
 
 /// tandem, through its instant driver.
@@ -143,6 +146,11 @@ impl Hands for Tandem {
         self.act("close")?;
         Ok(())
     }
+
+    fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>> {
+        let (_, note) = self.act(&format!("covered {since:.3}"))?;
+        Ok(opened(since, &note).frame)
+    }
 }
 
 /// Chrome over DevTools. Its omnibox and tab strip are out of reach, so a typed
@@ -194,6 +202,10 @@ impl Hands for Chrome {
 
     fn close(&mut self, id: &str) -> anyhow::Result<()> {
         cdp::close(self.port, id)
+    }
+
+    fn covered(&mut self, _since: f64) -> anyhow::Result<Option<f64>> {
+        Ok(None)
     }
 }
 

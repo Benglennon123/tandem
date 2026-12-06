@@ -83,6 +83,12 @@ wrap_request_handler! {
                 return 1;
             }
             let Some(scheme) = external_scheme(&url) else {
+                if crate::new_page::opens_new_page(transition, is_redirect != 0, main_frame)
+                    && !crate::ahead::holds(browser.identifier())
+                {
+                    tracing::debug!(transition = format!("{transition:#x}"), "page opening afresh");
+                    (self.events)(PageEvent::Navigating(url));
+                }
                 return 0;
             };
             if scheme == APP_SCHEME {

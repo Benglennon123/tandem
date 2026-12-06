@@ -285,6 +285,7 @@ pub(crate) fn start_unloader() {
                         let squeezed = pressure::relieve(&windows, squeeze.as_ref());
                         live::after_unload([idle, squeezed]);
                         crate::last_frames::expire();
+                        crate::seen_frames::expire();
                         live::check(&windows);
                         relief::check(minute);
                         if let Some(memory) = sample {
