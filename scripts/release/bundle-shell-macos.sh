@@ -74,6 +74,24 @@ cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-mcp-stdio
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
 bin_dir="$target_dir/$profile"
 
+# The app and helper must link the framework at launch (apps/tandem-shell/build.rs,
+# ADR 0042). If the framework was not under CEF_PATH when the build script ran, as when
+# cef-dll-sys downloads it in the same build, they fall back to dlopen and every
+# process holds 12.5 MB more. The build script reruns once the framework is there, so
+# build once more, then refuse to bundle a helper that still does not link it.
+links_framework() {
+  otool -L "$bin_dir/tandem-shell-helper" | grep -qF "Chromium Embedded Framework.framework"
+}
+if ! links_framework; then
+  echo "the helper does not link the CEF framework at launch yet, building again" >&2
+  cargo build ${cargo_flags[@]+"${cargo_flags[@]}"} -p tandem-shell --features cef --bins
+fi
+if ! links_framework; then
+  echo "the helper still loads the CEF framework with dlopen, which costs 12.5 MB in" >&2
+  echo "every process. Check that CEF_PATH holds the framework. See ADR 0042." >&2
+  exit 1
+fi
+
 # cef-dll-sys puts the distribution at $CEF_PATH/<cef version>/cef_macos_<arch>, or uses
 # $CEF_PATH directly if it already holds one. Take the version the binaries were built
 # against: after a CEF bump both versions sit side by side, and a framework of the other
