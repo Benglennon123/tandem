@@ -97,12 +97,13 @@ wrap_client! {
                     }
                     true
                 })
-                || crate::nearby_sign_in::on_process_message(message).is_some_and(|nearby| {
-                    if nearby {
-                        (self.events)(PageEvent::NearbySignIn);
-                    }
-                    true
-                });
+                || crate::nearby_sign_in::on_process_message(browser.as_deref(), frame, message)
+                    .is_some_and(|nearby| {
+                        if let Some((frame_url, top_url)) = nearby {
+                            (self.events)(PageEvent::NearbySignIn { frame_url, top_url });
+                        }
+                        true
+                    });
             i32::from(handled)
         }
     }

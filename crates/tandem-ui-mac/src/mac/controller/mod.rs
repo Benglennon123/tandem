@@ -97,6 +97,7 @@ mod scripted;
 mod session;
 mod sidebar;
 mod sidebar_input;
+pub(crate) mod sign_in;
 mod site_icons;
 mod space_name;
 mod spaces;

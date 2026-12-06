@@ -117,6 +117,11 @@ impl State {
         self.quick.links.holds(tab)
     }
 
+    /// The quick window showing `tab`, if one does.
+    pub(super) fn quick_window(&self, tab: TabId) -> Option<Retained<NSWindow>> {
+        self.quick.windows.get(&tab).map(|q| q.window.clone())
+    }
+
     /// Takes a page report for a quick window's page. Returns false if `tab` is
     /// not one.
     pub(super) fn quick_report(&mut self, tab: TabId, report: PageReport<'_>) -> bool {

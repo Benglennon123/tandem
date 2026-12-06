@@ -1,8 +1,9 @@
 //! Passkeys through the macOS system manager. See ADR 0011.
 //!
-//! The engine forwards each page's WebAuthn request here. We refuse it while an agent
-//! drives the tab, check it with `tandem-passkeys`, and run it in the system passkey
-//! sheet over the browser window. Keys never leave iCloud Keychain.
+//! The engine forwards each page's WebAuthn request here. We refuse it unless the page
+//! is the focused one in front of the key window and the human drives it (see
+//! `chrome::sign_in`), check it with `tandem-passkeys`, and run it in the system
+//! passkey sheet over that window. Keys never leave iCloud Keychain.
 //!
 //! Passkeys are on only when the app is signed with Apple's browser passkey
 //! entitlement. `TANDEM_PASSKEYS=1` turns the bridge on anyway, for development.
@@ -19,6 +20,7 @@ use tandem_core::TabId;
 use tandem_engine_cef::passkeys::{self, PasskeyHost, PasskeyKey, PasskeyRequest};
 use tandem_passkeys::system::{self, Handle};
 use tandem_passkeys::{Ceremony, Kind, PasskeysError};
+use tandem_ui_mac::model::sign_in_gate::Refusal;
 
 use crate::chrome;
 
@@ -59,13 +61,6 @@ pub(crate) fn untrack(tab: TabId) {
     TABS.with(|t| t.borrow_mut().retain(|_, v| *v != tab));
 }
 
-/// True when the human may run a passkey ceremony in this browser: a tab with no
-/// agent, or one the human controls now. Agents ask for the human with
-/// `tandem.requestHuman` instead.
-fn human_may_sign_in(tab: TabId) -> bool {
-    chrome::with_tab(tab, |chrome| chrome::human_drives(chrome, tab)).unwrap_or(false)
-}
-
 fn fail(key: &PasskeyKey, error: &PasskeysError) {
     passkeys::reply(key, Err(error.to_json()));
 }
@@ -81,16 +76,23 @@ impl PasskeyHost for Host {
             frame_url,
             top_url,
         } = request;
+        // Only the focused page in front of the key window, driven by the human,
+        // may raise the system sheet. Anything else would pop it over their work.
         let tab = TABS.with(|t| t.borrow().get(&key.browser()).copied());
-        let Some(tab) = tab.filter(|tab| human_may_sign_in(*tab)) else {
-            tracing::info!(
-                browser = key.browser(),
-                "passkey refused. an agent drives this tab"
-            );
-            let error = PasskeysError::NotAllowed(
-                "agents cannot use passkeys. Ask the human with tandem.requestHuman".into(),
-            );
-            return fail(&key, &error);
+        let window = match tab.map(|tab| chrome::sign_in::check(tab, &frame_url, &top_url)) {
+            Some(Ok(window)) => window,
+            refused => {
+                let refusal = match refused {
+                    Some(Err(refusal)) => refusal,
+                    _ => Refusal::NotFront,
+                };
+                tracing::info!(
+                    browser = key.browser(),
+                    why = refusal.name(),
+                    "passkey refused"
+                );
+                return fail(&key, &PasskeysError::NotAllowed(refusal.message().into()));
+            }
         };
         let kind_name = kind.clone();
         let Some(kind) = Kind::parse(&kind) else {
@@ -107,9 +109,8 @@ impl PasskeyHost for Host {
             );
             return fail(&key, &error);
         }
-        // The sheet opens over the window that holds the tab.
-        let window = chrome::with_tab(tab, |chrome| chrome.window()).flatten();
-        let (Some(mtm), Some(window)) = (MainThreadMarker::new(), window) else {
+        // The sheet opens over the window that shows the page.
+        let Some(mtm) = MainThreadMarker::new() else {
             return fail(&key, &PasskeysError::NotAllowed("no browser window".into()));
         };
         let finished = Rc::new(Cell::new(false));

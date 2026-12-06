@@ -154,8 +154,14 @@ pub enum PageEvent {
     /// how often to say so. See [`crate::drm`].
     ProtectedMediaRefused,
     /// A frame started a WebAuthn request that may reach a phone or a security key
-    /// nearby, over Bluetooth. Sent each time. See [`crate::nearby_sign_in`].
-    NearbySignIn,
+    /// nearby, over Bluetooth. Sent each time, but never for a page loading ahead.
+    /// See [`crate::nearby_sign_in`].
+    NearbySignIn {
+        /// The asking frame's committed URL, as the browser process read it.
+        frame_url: String,
+        /// The main frame's committed URL.
+        top_url: String,
+    },
     /// The page asked for picture in picture or left it, or the video an automatic
     /// picture in picture would show changed. See [`crate::pip`].
     PictureInPicture(crate::pip::PipReport),

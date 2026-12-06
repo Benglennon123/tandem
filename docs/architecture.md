@@ -517,7 +517,7 @@ Passkeys use the macOS system manager. See [ADR 0011](adr/0011-passwords-and-pas
 
 1. A page in a chrome tab calls `navigator.credentials.create` or `get` with `publicKey`.
 2. A renderer shim sends the options to the browser process. The browser adds the frame's URL itself.
-3. The shell refuses if an agent controls the tab. The agent calls `tandem.requestHuman` instead.
+3. The browser process refuses a page loading ahead, and the chrome drops it. The shell refuses unless the page is the focused one in front of the key window and the human drives it (`model::sign_in_gate`). The page gets `NotAllowedError`. An agent calls `tandem.requestHuman` instead.
 4. `tandem-passkeys` checks the origin and RP ID, then runs the request in the system passkey sheet.
 5. The page gets a `PublicKeyCredential`. Keys stay in iCloud Keychain.
 
