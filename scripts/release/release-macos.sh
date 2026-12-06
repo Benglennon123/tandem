@@ -89,7 +89,8 @@ cef_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
 cef_version="$(awk '/^name = "cef-dll-sys"$/ { getline; sub(/.*\+/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
 marker="$cef_root/$cef_version/cef_macos_aarch64/tandem-codecs.txt"
 if [[ ! -s "$marker" ]] || ! grep -q 'ffmpeg_branding=Chromium' "$marker" \
-  || ! grep -q 'media_use_openh264=false' "$marker"; then
+  || ! grep -q 'media_use_openh264=false' "$marker" \
+  || grep -q 'development build' "$marker"; then
   echo "no CEF $cef_version build in $cef_root that decodes H.264 and AAC through macOS." >&2
   echo "run just build-cef-codecs (docs/cef-codecs.md). A release never ships FFmpeg's" >&2
   echo "H.264 or AAC decoders." >&2

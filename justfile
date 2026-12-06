@@ -301,7 +301,7 @@ site:
 bundle-shell *ARGS: seed
     scripts/release/bundle-shell-macos.sh {{ARGS}}
 
-# Build CEF from source with H.264 and AAC, in the background for hours. Takes --work DIR, --jobs N, --from PHASE. See docs/cef-codecs.md.
+# Build CEF from source with H.264 and AAC. A full build takes nearly 2 hours, a patch change with --from gen about 3 minutes. Takes --work DIR, --jobs N, --from PHASE, --dev. See docs/cef-codecs.md.
 build-cef-codecs *ARGS:
     scripts/release/build-cef-codecs.sh {{ARGS}}
 

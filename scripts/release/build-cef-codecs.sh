@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Builds CEF from source with H.264 and AAC decoded by macOS, for tandem's visible tabs.
 #
-#   scripts/release/build-cef-codecs.sh [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
+#   scripts/release/build-cef-codecs.sh [--dev] [--work DIR] [--jobs N] [--from PHASE] [--only PHASE]
+#
+# --dev builds a development CEF for iterating on a patch: not official, so no ThinLTO,
+# no PGO and no DCHECKs, in its own out dir, out/Dev_GN_arm64, and only the framework.
+# It installs to ~/.local/share/cef-codecs-dev, or CEF_CODECS_INSTALL. Its speed and
+# memory are not what we ship, and release builds refuse it.
 #
 # The official CEF download has no proprietary codecs, so Twitch, X, Vimeo and plain
 # .mp4 files fail. This builds the same CEF release that cef-rs pins, with
@@ -12,17 +17,25 @@
 #
 # Phases, each safe to re-run:
 #   sync     depot_tools, Chromium and CEF at the pinned commit, CEF's patches and ours
+#            Skipped when CEF is already at the pinned commit, since gclient sync
+#            resets the tree and the next build recompiles what it touched.
+#            CEF_CODECS_FORCE_SYNC=1 runs it anyway.
 #   gen      our patches checked, then gn gen of out/Release_GN_arm64 with GN_DEFINES
 #   build    autoninja of cefclient, which builds the framework and helpers
 #   distrib  the minimal distribution archive, and its SHA-256
 #   install  the archive laid out as <install dir>/<cef version>/cef_macos_aarch64
+# With --dev, gen also writes out/Dev_GN_arm64, build makes only the framework,
+# distrib does nothing, and install copies the framework next to the headers of the
+# release install.
 #
 # The install dir is ~/.local/share/cef-codecs, or CEF_CODECS_INSTALL. It is the
 # justfile's default CEF_PATH, so every dev build uses it. It holds only the 340 MB
 # distribution, so builds work with the work disk unplugged.
 #
 # Everything big goes under the work dir: sources, build output, depot_tools and its
-# caches, logs. Default /Volumes/External-ssd/cef-build, or CEF_BUILD_DIR.
+# caches, logs. CEF_BUILD_DIR, or /Volumes/cef-build, an APFS image that the script
+# attaches when /Volumes/External-ssd/cef-build.sparsebundle exists, or else
+# /Volumes/External-ssd/cef-build. Rebuilds are incremental only on APFS.
 # Our Chromium patches are read from cef-patches/ next to this script, or
 # CEF_CODECS_PATCHES.
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
@@ -33,18 +46,23 @@ cef_version="${CEF_CODECS_VERSION:-158.0.6}"
 cef_branch="${CEF_CODECS_BRANCH:-8127}"
 cef_commit="${CEF_CODECS_COMMIT:-23f1736e2d5e65155607a588e09ab3efd254dd38}"
 
-work="${CEF_BUILD_DIR:-/Volumes/External-ssd/cef-build}"
+apfs_image=/Volumes/External-ssd/cef-build.sparsebundle
+apfs_work=/Volumes/cef-build
+hfs_work=/Volumes/External-ssd/cef-build
 # 8 of 12 cores keeps a 24 GB Mac out of swap and leaves room for the human.
 jobs="${CEF_BUILD_JOBS:-8}"
 from=sync
 only=""
+dev=0
+work="${CEF_BUILD_DIR:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --dev) dev=1; shift ;;
     --work) work="$2"; shift 2 ;;
     --jobs) jobs="$2"; shift 2 ;;
     --from) from="$2"; shift 2 ;;
     --only) only="$2"; shift 2 ;;
-    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -70,14 +88,44 @@ gn_defines+=" media_use_openh264=false"
 gn_defines+=" symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 enable_dsyms=false"
 gn_defines+=" treat_warnings_as_errors=false"
 gn_defines+="${CEF_CODECS_EXTRA_GN_DEFINES:+ $CEF_CODECS_EXTRA_GN_DEFINES}"
-out_config=Release_GN_arm64
+release_config=Release_GN_arm64
+out_config="$release_config"
+# cefclient pulls in the framework and every helper. On macOS make_distrib.py copies
+# the framework out of cefclient.app, so cefsimple is not enough.
+target=cefclient
+install_default="$HOME/.local/share/cef-codecs"
+# The development build: the release args with these on top. Not official turns off
+# ThinLTO, PGO and the official-only optimizations. DCHECKs default on in a build that
+# is not official, which is slower and stops on checks the release never runs.
+# CEF builds the release out dir through gclient_hook.py, which knows only
+# Release_GN_* and Debug_GN_*, so gen writes this one itself. tandem needs only the
+# framework, which links much less than cefclient's helpers and test code.
+dev_gn_defines="is_official_build=false dcheck_always_on=false"
+if [[ "$dev" == 1 ]]; then
+  out_config=Dev_GN_arm64
+  target=cef_framework
+  install_default="$HOME/.local/share/cef-codecs-dev"
+fi
+
+# The work dir. An APFS image keeps sub-second file times, so siso rebuilds only what
+# changed. On HFS+ every run is a full build. See docs/cef-codecs.md, Build speed.
+if [[ -z "$work" ]]; then
+  if [[ -d "$apfs_work/chromium_git" ]] || mount | grep -qF " on $apfs_work ("; then
+    work="$apfs_work"
+  elif [[ -d "$apfs_image" ]]; then
+    hdiutil attach -nobrowse "$apfs_image" >/dev/null || { echo "could not attach $apfs_image" >&2; exit 1; }
+    work="$apfs_work"
+  else
+    work="$hfs_work"
+  fi
+fi
 
 download_dir="$work/chromium_git"
 depot_tools="$work/depot_tools"
 src="$download_dir/chromium/src"
 logs="$work/logs"
 artifacts="$work/distrib"
-install_root="${CEF_CODECS_INSTALL:-$HOME/.local/share/cef-codecs}"
+install_root="${CEF_CODECS_INSTALL:-$install_default}"
 tools="$work/tools"
 patches="${CEF_CODECS_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cef-patches}"
 
@@ -155,7 +203,7 @@ setup_env() {
   export TMPDIR="$work/tmp"
   mkdir -p "$TMPDIR"
   export GN_DEFINES="$gn_defines"
-  export GN_OUT_CONFIGS="$out_config"
+  export GN_OUT_CONFIGS="$release_config"
   export CEF_ARCHIVE_FORMAT=tar.bz2
   mkdir -p "$XDG_CACHE_HOME" "$CIPD_CACHE_DIR" "$GIT_CACHE_PATH" "$PYTHONPYCACHEPREFIX"
 }
@@ -171,6 +219,15 @@ fetch_automate() {
 }
 
 phase_sync() {
+  # gclient sync on the same commit resets every file CEF and we patch, and the next
+  # build recompiles all that includes them. Skip it when nothing moved.
+  if [[ "${CEF_CODECS_FORCE_SYNC:-0}" != 1 ]] && [[ -d "$src/cef" ]] \
+    && [[ "$(git -C "$src/cef" rev-parse HEAD 2>/dev/null)" == "$cef_commit" ]] \
+    && [[ -f "$work/.done-sync" ]]; then
+    log "CEF already at ${cef_commit:0:7}, skipping gclient sync (CEF_CODECS_FORCE_SYNC=1 runs it)"
+    apply_patches
+    return 0
+  fi
   fetch_automate
   # --no-build and --no-distrib: this phase only syncs and patches. The later phases
   # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
@@ -239,18 +296,35 @@ phase_gen() {
   # gclient_hook.py translates CEF's API, applies CEF's patches (skipping ones already
   # applied) and runs gn gen for each config in GN_OUT_CONFIGS.
   (cd "$src/cef" && python3 tools/gclient_hook.py) 2>&1 | tee "$logs/gen.log"
-  [[ -f "$src/out/$out_config/args.gn" ]] || die "gn gen wrote no $out_config/args.gn"
+  [[ -f "$src/out/$release_config/args.gn" ]] || die "gn gen wrote no $release_config/args.gn"
+  if [[ "$dev" == 1 ]]; then
+    gen_dev
+  fi
   log "args.gn:"
   sed 's/^/  /' "$src/out/$out_config/args.gn"
+}
+
+# The development out dir: the args CEF worked out for the release, with
+# dev_gn_defines on top. gn gen leaves the files alone when the args have not changed.
+gen_dev() {
+  local dir="$src/out/$out_config" args kv
+  args="$(grep -vE "^($(echo "$dev_gn_defines" | sed -E 's/=[^ ]*//g; s/ /|/g')) *=" \
+    "$src/out/$release_config/args.gn")"
+  for kv in $dev_gn_defines; do
+    args+=$'\n'"$kv"
+  done
+  mkdir -p "$dir"
+  if [[ ! -f "$dir/args.gn" ]] || [[ "$(cat "$dir/args.gn")" != "$args" ]]; then
+    printf '%s\n' "$args" > "$dir/args.gn"
+  fi
+  (cd "$src" && gn gen "out/$out_config") 2>&1 | tee -a "$logs/gen.log"
 }
 
 phase_build() {
   [[ -f "$src/out/$out_config/args.gn" ]] || die "no $out_config. Run the gen phase first."
   bootstrap_depot_tools
-  # cefclient pulls in the framework and every helper. On macOS make_distrib.py
-  # copies the framework out of cefclient.app, so cefsimple is not enough.
   # autoninja hands -j to siso or ninja.
-  (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" cefclient) 2>&1 \
+  (cd "$src" && autoninja -j "$jobs" -C "out/$out_config" "$target") 2>&1 \
     | tee "$logs/build.log"
 }
 
@@ -259,6 +333,10 @@ framework_dir() {
 }
 
 phase_distrib() {
+  if [[ "$dev" == 1 ]]; then
+    log "the development build has no distribution archive"
+    return 0
+  fi
   [[ -d "$(framework_dir)" ]] || die "no built framework. Run the build phase first."
   [[ -d "$src/out/$out_config/cefclient.app" ]] || die "no cefclient.app. Run the build phase first."
   rm -rf "$artifacts"
@@ -285,6 +363,10 @@ phase_distrib() {
 # Lays the archive out the way cef-dll-sys finds it:
 # $CEF_PATH/<cef version>/cef_macos_aarch64, with an archive.json naming the archive.
 phase_install() {
+  if [[ "$dev" == 1 ]]; then
+    install_dev
+    return 0
+  fi
   local archive
   archive="$(find "$artifacts" -maxdepth 1 -name 'cef_binary_*_macosarm64_minimal.tar.bz2' | head -n 1)"
   [[ -n "$archive" ]] || die "no archive in $artifacts. Run the distrib phase first."
@@ -340,9 +422,30 @@ JSON
   log "dev builds use it through the justfile's CEF_PATH. Run just bundle-shell."
 }
 
+# The development install: the release install's headers, wrapper sources and CMake
+# files, which our patches never change, with the development framework. rsync copies
+# only the files that changed, so an unchanged one keeps its time.
+install_dev() {
+  local release_tree="${CEF_CODECS_RELEASE_INSTALL:-$HOME/.local/share/cef-codecs}/$cef_version/cef_macos_aarch64"
+  local built="$(framework_dir)/Versions/A"
+  local dest="$install_root/$cef_version/cef_macos_aarch64"
+  [[ -f "$release_tree/archive.json" ]] \
+    || die "no release install at $release_tree for the headers. Build the release once first."
+  [[ -f "$built/Chromium Embedded Framework" ]] || die "no built framework. Run the build phase first."
+  mkdir -p "$dest/Chromium Embedded Framework.framework"
+  rsync -a --delete --exclude "/Chromium Embedded Framework.framework" \
+    --exclude /tandem-codecs.txt "$release_tree/" "$dest/"
+  rsync -a --delete "$built/" "$dest/Chromium Embedded Framework.framework/"
+  # The release scripts refuse a framework whose marker says development build.
+  printf 'CEF %s development build, not for release, built with %s\n' "$cef_version" \
+    "$(grep -v '^#' "$src/out/$out_config/args.gn" | tr '\n' ' ')" > "$dest/tandem-codecs.txt"
+  log "installed $dest"
+  log "build tandem against it with CEF_PATH=$install_root just bundle-shell"
+}
+
 check_host
 setup_env
-log "CEF $cef_version, branch $cef_branch, commit ${cef_commit:0:7}, $jobs jobs"
+log "CEF $cef_version, branch $cef_branch, commit ${cef_commit:0:7}, $jobs jobs, out/$out_config, target $target"
 log "GN_DEFINES=$GN_DEFINES"
 for phase in "${phases[@]}"; do
   run_phase "$phase"
