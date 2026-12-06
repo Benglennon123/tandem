@@ -132,6 +132,54 @@ Still different, each needing a decision:
 - **Replaced functions.** The media watcher's replacements read as native code, but without their names, as `function () { [native code] }`. Making them exact means replacing `Function.prototype.toString`, which checks also look for.
 - **Agent input.** The bot signals probe (`just bench-size --probe bench/probe/signals`) still flags how agents type and click: text arrives in one input event with no key presses, a click holds the button for 0 to 2 ms, and the first action comes within 100 ms of load. These are tandem's agent tools, not the browser, and affect only agent tabs.
 
+## Bot detection pages
+
+`just fingerprint` opens the public bot detection pages, CreepJS (`abrahamjuliot.github.io/creepjs`) and `bot.sannysoft.com`, and a probe page of our own (`bench/sites/fingerprint-probe.html`, served on 127.0.0.1), in six setups:
+
+- **chrome**: stock Chrome, hidden and off screen, the site suite's switches. No DevTools client touches the tab until the page has loaded and settled.
+- **tandem-human**: a human's tab in tandem, opened from the command line as a link from another app is. The agent takes it only to read it, after it settled.
+- **tandem-agent**: an agent tab, opened and loaded through `execute`, with DevTools on from before the load, as in every agent task.
+- **playwright**, **chrome-devtools** and **browser-use**: Playwright MCP, Chrome DevTools MCP and browser-use, each run as agentbench runs them (`bench/runner/src/run/harness.rs`, the same pins, a test keeps them in step), which is headless. Each opens the page with its own navigate tool and reads it with its own evaluate tool, which is what an agent told "open this page and report what it says" does. No model runs, so the run is free and repeatable.
+
+Every browser runs in the background, and tandem and Chrome quit with SIGTERM. tandem runs with blocking on, as it ships. The script is `bench/sites/fingerprint.mjs`, the reader that runs in every page is `bench/sites/fingerprint-read.js`. It writes `target/fingerprint/<time>.md` and `.json`. It takes about 6 minutes.
+
+The tools' own defaults are headed: Playwright MCP and Chrome DevTools MCP start a visible Chrome, and browser-use shows a window when a display exists. Those windows come to the front, so they were not run. `just fingerprint --headed --only playwright,chrome-devtools,browser-use` runs them, for the human to start when they are away from the Mac.
+
+### 2026-12-06
+
+Two runs, the same in all but one value. Kept as `bench/baselines/sites/2026-12-06-fingerprint.md`. tandem was a dev build of `25d28fc8` on `nightly/site-reliability-20261205`, Chromium 156.0.8078.100. Chrome was 158.0.8127.108. The tools were `@playwright/mcp@0.0.86`, `chrome-devtools-mcp@1.14.0` and `browser-use[cli]==1.0.9`, each on HeadlessChrome 158.
+
+| Setup | CreepJS headless | CreepJS like headless | CreepJS stealth | sannysoft fails |
+|---|---:|---:|---:|---|
+| Chrome | 0% | 25% | 0% | none |
+| tandem, human tab | 0% | 25% | 0% | none |
+| tandem, agent tab | 0% | 25% | 0% | none |
+| Playwright MCP | 67% | 44% | 0% | HeadlessChrome user agent |
+| Chrome DevTools MCP | 100% | 31% | 0% | HeadlessChrome user agent, webdriver |
+| browser-use | 100% | 31% | 0% | HeadlessChrome user agent, webdriver |
+
+Chrome's 25% "like headless" is four checks every Chrome on a Mac trips (`hasKnownBgColor`, `noContentIndex`, `noContactsManager`, `noDownlinkMax`). tandem trips the same four and no others, in both kinds of tab. The headless tools add `HeadlessChrome` in the user agent, in a page and in a worker, and Chrome DevTools MCP and browser-use add `navigator.webdriver` true. Their screens are made up (1280 by 720, 3840 by 2160, 800 by 600) with no menu bar, and Playwright's page has no `prefers-color-scheme` of its own. The probe agrees with all of this.
+
+What tandem raises that Chrome does not:
+
+- **Agent tabs have no window size.** `outerWidth` and `outerHeight` are 0 in an agent tab, while the tab says it is visible and focused. An agent tab's page view is made when the agent opens it, but it goes into a window only when the human opens the tab (`open_agent_tab` in `crates/tandem-ui-mac/src/mac/controller/updates.rs`), and Chromium reads the outer size from the view's window. Chrome's own background tabs read 0 too, but say they are hidden. A visible page with no outer size is an old headless tell. CreepJS and sannysoft do not score it, and the headless tools show it too. The honest fix is to give an agent tab's view a real window while the human is not looking at it, such as an off screen holder the size of the window the tab belongs to. That is a change to how agent tabs draw, which has had frame timing trouble before, so it is a proposal, not done here.
+- **A human tab opened at launch can read no window size either.** In one of two runs, the page loaded before its view was in the window, and read 0. It is the same cause, at launch only. A tab the human opens reads its window.
+- **Brands and version**, as above: `Chromium` 156 and no `Google Chrome`. No page here scored it.
+- The human tab's `document.hasFocus()` was false because the app was launched in the background, so its window was never key. That is true of the human's tandem too when they are in another app, and is not a flag.
+
+What tandem does not raise: `navigator.webdriver` is false in both tabs, the user agent and client hints match each other and a worker's, plugins, `window.chrome`, codecs, the WebGL renderer, screen, languages and `Intl` locale are a real Mac's and match Chrome's.
+
+DevTools side effects: tandem's agent tabs never turn on the `Runtime` domain, which leaks to a page through a console call that reads an error's stack. The probe checks for it, but that check fired nowhere, not even in the tools that turn `Runtime` on, so Chromium 156 and 158 no longer give it away this way. Agent tabs do turn on focus emulation (`Emulation.setFocusEmulationEnabled`) so key and text input reach a page in the background, as the site suite's Chrome does. A page reads that as a focused tab.
+
+### Decisions for the human
+
+- **Agent tabs say they are not automated.** Chrome sets `navigator.webdriver` true when DevTools or WebDriver drives it, and the W3C WebDriver spec means it for a browser under remote control. tandem drives agent tabs through in-process DevTools, which does not set it, so agent tabs say false. tandem hides nothing on purpose here: there is no code that clears it. But an agent tab is under remote control, so declaring it would be the plain reading of the spec. Declaring it would also get agent tabs blocked where the human's tabs are not, on the same profile. Options: keep false, as now; set it true in agent tabs (the `AutomationControlled` Blink feature, per tab, if CEF allows it); or tell sites through the site rules the human keeps. A site's terms that forbid automated access apply to an agent whatever this flag says.
+- **The window size of agent tabs**, above. A real window, not a made up size.
+
+### Possible claim
+
+For the human to judge. Honest: "Agents work in tandem's real, visible browser, in your profile, so sites see the same browser you use. On CreepJS and bot.sannysoft.com, tandem's agent tabs score like Chrome. The headless setups agent tools run by default in agentbench show HeadlessChrome and, for two of them, navigator.webdriver." Not to claim: that tandem gets past bot detection, CAPTCHAs or a site's rules, or that it is undetectable. Agent input still reads as automated (see Agent input above), and the tools' headed modes, not yet measured, may score closer to Chrome. Measure those before comparing with them in public.
+
 ## Code
 
 The runner is `tandem-agentbench sites`, in `bench/runner/src/sites/`. The pure parts have unit tests that need no network or CEF:

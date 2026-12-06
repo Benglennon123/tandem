@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fingerprint probe</title>
+<!--
+  The fingerprint comparison's own page, served on 127.0.0.1 by fingerprint.mjs. It
+  reads the signals bot checks are known to read, the same way in every browser, and
+  keeps them in window.__fp for the reader. It sends nothing anywhere.
+-->
+<pre id="out">reading</pre>
+<script>
+(() => {
+  const fp = { runtimeLeak: false, leakChecks: 0, done: false };
+  window.__fp = fp;
+
+  // A DevTools client with the Runtime domain on serialises console arguments, which
+  // reads an error's stack. A page sees that read through a getter. A person's browser
+  // has no client, so the getter never runs. Checked again for 4 s, so a client that
+  // attaches after load is caught too.
+  const leakCheck = () => {
+    fp.leakChecks += 1;
+    const e = new Error('probe');
+    Object.defineProperty(e, 'stack', { configurable: true, get() { fp.runtimeLeak = true; return ''; } });
+    console.debug(e);
+  };
+  leakCheck();
+  const timer = setInterval(leakCheck, 500);
+  setTimeout(() => clearInterval(timer), 4000);
+
+  const n = navigator;
+  fp.webdriver = n.webdriver;
+  fp.userAgent = n.userAgent;
+  fp.appVersion = n.appVersion;
+  fp.platform = n.platform;
+  fp.vendor = n.vendor;
+  fp.languages = [...(n.languages || [])];
+  fp.intlLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+  fp.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  fp.hardwareConcurrency = n.hardwareConcurrency;
+  fp.deviceMemory = n.deviceMemory;
+  fp.plugins = [...(n.plugins || [])].map((p) => p.name);
+  fp.mimeTypes = n.mimeTypes ? n.mimeTypes.length : null;
+  fp.pdfViewerEnabled = n.pdfViewerEnabled;
+  fp.chromeKeys = window.chrome ? Object.keys(window.chrome).sort() : null;
+  fp.outer = [window.outerWidth, window.outerHeight];
+  fp.inner = [window.innerWidth, window.innerHeight];
+  fp.screen = [screen.width, screen.height, screen.availWidth, screen.availHeight, screen.colorDepth];
+  fp.screenXY = [window.screenX, window.screenY];
+  fp.devicePixelRatio = window.devicePixelRatio;
+  fp.hasFocus = document.hasFocus();
+  fp.visibility = document.visibilityState;
+  fp.notification = typeof Notification === 'undefined' ? 'none' : Notification.permission;
+  fp.connectionRtt = n.connection ? n.connection.rtt : null;
+  fp.prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  fp.webShare = typeof n.share === 'function';
+  fp.contacts = 'contacts' in n;
+  fp.taskbar = screen.height !== screen.availHeight || screen.width !== screen.availWidth;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    fp.webglVendor = info ? gl.getParameter(info.UNMASKED_VENDOR_WEBGL) : null;
+    fp.webglRenderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
+  } catch (e) { fp.webglError = String(e); }
+  const media = document.createElement('video');
+  fp.codecs = {
+    h264: media.canPlayType('video/mp4; codecs="avc1.42E01E"'),
+    aac: media.canPlayType('audio/mp4; codecs="mp4a.40.2"'),
+    vp9: media.canPlayType('video/webm; codecs="vp9"'),
+  };
+  fp.functionToString = Function.prototype.toString.call(navigator.permissions.query);
+
+  const later = [];
+  if (n.userAgentData) {
+    fp.brands = n.userAgentData.brands.map((b) => `${b.brand} ${b.version}`);
+    fp.mobile = n.userAgentData.mobile;
+    later.push(n.userAgentData.getHighEntropyValues(['platformVersion', 'architecture', 'fullVersionList', 'model'])
+      .then((v) => { fp.fullVersionList = (v.fullVersionList || []).map((b) => `${b.brand} ${b.version}`); fp.platformVersion = v.platformVersion; fp.architecture = v.architecture; }));
+  }
+  later.push(n.permissions.query({ name: 'notifications' }).then((p) => { fp.notificationQuery = p.state; }));
+  // A worker reports its own user agent, which headless browsers have been caught
+  // leaving unpatched.
+  later.push(new Promise((resolve) => {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(['postMessage(navigator.userAgent)'], { type: 'text/javascript' })));
+      w.onmessage = (m) => { fp.workerUserAgent = m.data; resolve(); };
+      setTimeout(resolve, 2000);
+    } catch (e) { resolve(); }
+  }));
+  Promise.all(later).finally(() => setTimeout(() => {
+    fp.done = true;
+    document.getElementById('out').textContent = JSON.stringify(fp, null, 2);
+  }, 4200));
+})();
+</script>
