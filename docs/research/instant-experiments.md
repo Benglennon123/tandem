@@ -38,3 +38,31 @@ Notes:
 - Not measured: whether the hover worker's link load-ahead gains from the predictor. Neither the predictor nor the replay has a link under the pointer to learn from. The blend trusts it at 0.6, more when history agrees.
 
 Status: the predictor and replay are merged. It is not wired into the chrome yet. The command bar still runs ADR 0054's rule, and `just instant-bench` measures link clicks, not the bar.
+
+## Links loaded ahead on hover and press
+
+What: `TANDEM_LINK_AHEAD`, off by default. The human's tabs get a small script, `crates/tandem-engine-cef/src/link_ahead/ahead.js`, in each main frame before the page's scripts. After an 80 ms hover on a link, or when the button goes down on it, it asks Chromium to prefetch the link with one speculation rule. `1` does both, `press` only the press. It keeps to safe links: same origin, `http` or `https`, no `target` other than `_self`, no `download`, no address with an action word or one-time key (`tandem_core::acting`, shared with ADR 0054), no press with a modifier key. One page at a time: a newer link replaces the rule, and a hidden page drops it. Never in a private window.
+
+Numbers: `just instant-bench --ab "" "TANDEM_LINK_AHEAD=1" --rounds 3 --sites 12`, twice, interleaved. Link clicks:
+
+| | Under 50 ms | p50 | p95 | Memory end | Memory peak |
+| --- | --- | --- | --- | --- | --- |
+| off | 8% | 115 ms | 238 ms | 685 MB | 825 MB |
+| `1` | 33% | 98 ms | 242 ms | 678 MB | 824 MB |
+
+B minus A per round: p50 -12 ms (-18 to -10), mean -41 ms (-44 to -37), under 50 ms +25 points, in both sessions. Memory end -2 MB and +8 MB, peak +8 MB and -5 MB: within noise. Back and forward did not change. Chrome on the baseline: 6% under 50 ms, 141 ms at the median, 981 MB at the end.
+
+With a 150 ms round trip (`--rtt-ms 150`), as on a slower network: p50 241 ms to 114 ms, under 50 ms 0% to 33%, memory end +4 MB, peak +23 MB. There hover matters: press only was 48 ms slower at the median, since 100 ms of press no longer covers the fetch. At 50 ms press only and hover were level.
+
+Cost: a prefetch makes no renderer. It holds one document, 17 KB to 1 MB on these sites, while the page is visible. At many tabs that is at most one document per visible page, since a hidden page drops its rule. Pages loaded ahead but not opened: 0 of 27 per session, but the benchmark's pointer never rests on another link, so this says nothing of real reading. A hover of 80 ms will waste more in real use. A wasted prefetch is a GET with the page's cookies and `Sec-Purpose: prefetch`. No script runs, so analytics does not count it, unlike ADR 0054's hidden page.
+
+Findings:
+
+- **Chromium's prerendering is off in tandem.** Every prerender fails with `PreloadingDisabled`: Alloy browsers' delegate does not support it. It needs a Chromium patch. Chrome under DevTools refuses it too, with `PrerenderingDisabledByDevTools`, so the benchmark could not measure it there either. Prefetch works in both.
+- **Prefetch fixes the fetch, not the render.** A prefetched document arrives 3 to 6 ms after the click. What is left is render blocking CSS not in the cache (Wikipedia 60 ms, Kubernetes 65 ms) and layout of large pages (the 970 KB news.ycombinator.com item page paints about 100 ms after it is parsed). Only prerendering would take those under 50 ms, so p95 did not move.
+- **3 of 12 sites refuse the rule.** MDN, go.dev and postgresql.org have a Content-Security-Policy without `unsafe-inline`, which also blocks an inline speculation rule added from the renderer. Nothing loads ahead there.
+- **Hover warming of the connection, alone, is not built.** Every link the benchmark clicks is same origin and its connection is already open, so it would show nothing here. Cross-origin links would need it, through `tandem_engine_cef::preconnect` as in ADR 0054, and a site to measure it on.
+- **A hidden page handed over on click (ADR 0054 style) is not built for links.** Swapping the tab's browser for the hidden one would lose the tab's back history and its back/forward cache, which make back and forward 12 ms today. Chromium's prerendering keeps both, so it is the way to go once patched.
+- A speculation rule with `eagerness: moderate` on every same-origin link, tried first through the benchmark, did about as well. The script was picked instead for its own rules: the action words, one page at a time, and dropping in hidden pages.
+
+Status: merged into the nightly branch, off by default. Turn on with `TANDEM_LINK_AHEAD=1`.
