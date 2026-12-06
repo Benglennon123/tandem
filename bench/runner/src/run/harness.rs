@@ -259,4 +259,19 @@ mod tests {
             assert!(!harness.has_human_channel());
         }
     }
+
+    #[test]
+    fn the_fingerprint_comparison_runs_the_same_pinned_tools() {
+        // bench/sites/fingerprint.mjs runs each tool as agentbench does, at the same pins.
+        let path = crate::bench_dir().join("sites/fingerprint.mjs");
+        let script = std::fs::read_to_string(&path).unwrap();
+        for pin in [
+            PLAYWRIGHT_MCP,
+            CHROME_DEVTOOLS_MCP,
+            BROWSER_USE,
+            BROWSER_USE_LAUNCH,
+        ] {
+            assert!(script.contains(pin), "{} lacks {pin}", path.display());
+        }
+    }
 }
