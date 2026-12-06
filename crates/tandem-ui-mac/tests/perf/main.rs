@@ -14,6 +14,7 @@ mod actions;
 mod command;
 mod favicon;
 mod fixtures;
+mod predict;
 mod session;
 mod sidebar;
 
