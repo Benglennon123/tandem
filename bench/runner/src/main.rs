@@ -121,9 +121,13 @@ enum Command {
         /// The Chrome app.
         #[arg(long, default_value = "/Applications/Google Chrome.app")]
         chrome_app: PathBuf,
-        /// Seconds each page settles after it loads.
+        /// The most seconds a page may take, after it loads, to be ready to read.
         #[arg(long, default_value_t = 5)]
         settle: u64,
+        /// How many apps, or Chromes, share each browser's sites. Every browser runs
+        /// at once.
+        #[arg(long, default_value_t = 4)]
+        jobs: usize,
         /// Where results go.
         #[arg(long, default_value = "target/site-compat")]
         out: PathBuf,
@@ -362,6 +366,7 @@ async fn main() -> anyhow::Result<()> {
             mode,
             chrome_app,
             settle,
+            jobs,
             out,
             from,
             runs,
@@ -384,6 +389,7 @@ async fn main() -> anyhow::Result<()> {
                 only,
                 modes,
                 settle: Duration::from_secs(settle),
+                jobs,
                 chrome: chrome_app,
                 out,
                 from,

@@ -11,12 +11,13 @@ use super::observe::Observation;
 use crate::error::AgentbenchError;
 
 /// Visits every site in `sites` with the Chrome app at `chrome`. `work` holds the
-/// script's input and output.
+/// script's input and output, named by `tag`, so several can run at once.
 pub async fn visit(
     chrome: &Path,
     sites: &[Site],
     settle: Duration,
     work: &Path,
+    tag: &str,
 ) -> Result<Vec<Observation>, AgentbenchError> {
     if !chrome.exists() {
         return Err(AgentbenchError::Runner(format!(
@@ -24,8 +25,8 @@ pub async fn visit(
             chrome.display()
         )));
     }
-    let input = work.join("chrome-sites.json");
-    let output = work.join("chrome-observations.json");
+    let input = work.join(format!("{tag}-sites.json"));
+    let output = work.join(format!("{tag}-observations.json"));
     let list: Vec<_> = sites
         .iter()
         .map(|s| {

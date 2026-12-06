@@ -5,8 +5,9 @@
 ## Run it
 
 ```sh
-just site-compat                     # every site, blocking on then off, about 20 minutes
-just site-compat --chrome            # and stock Chrome as a baseline, about 30 minutes
+just site-compat                     # every site, blocking on and off, about 1.5 minutes
+just site-compat --chrome            # and stock Chrome as a baseline, about 2 minutes
+just site-compat --chrome --jobs 1   # one app per browser, for a slow or busy Mac
 just site-compat --only youtube --only cnn --mode on
 just site-compat --mode chrome       # one leg alone: on, off or chrome
 just site-compat --from target/site-compat/<time>.json   # judge a run again, no network
@@ -18,6 +19,17 @@ just site-compat --only bbc --baseline bench/baselines/sites/2026-12-04.json
 
 Three more suites sit beside it, each described below: `just site-features` for web platform features on local pages, `just site-journeys` for a few steps on 15 key sites, and `just site-wide` for a shallow pass over about 360 top sites.
 
+## How it is quick
+
+The main list in all three browsers took about 30 minutes, one site at a time with a fixed 5 second wait on each, one browser after another. Since 2026-12-06 it takes about 2 minutes, the bundle check included.
+
+- Every browser runs at once: tandem with blocking on, tandem with blocking off and Chrome.
+- Each browser is split across `--jobs` apps, 4 by default, each on its own temp profile with its own share of the sites. A tandem app's log holds only its own visits, so console errors and blocked requests stay with their site.
+- Each browser starts at a different point in the list, so a site never gets its three visits at the same moment. A run still visits each site once per browser, as before, so the suite asks no more of a site than it did.
+- A page is read when it is ready, not after a fixed wait: it has loaded, every expected selector shows, and its text held still for two reads 250 ms apart (`bench/sites/ready.js`). `--settle` is now the most it waits, 5 seconds for the main list. The same script runs in both browsers, so neither gets more time than the other.
+
+The local feature suite takes under a minute and the journeys about a minute. The wide pass has not been timed since.
+
 It builds the bundle, then writes `target/site-compat/<time>.json`, a summary beside it as `.md`, and each app's log. Each leg is also kept as `<time>-on.json`, `-off.json` or `-chrome.json` as soon as it finishes, so a leg that fails loses nothing before it. It needs the network. Sites change, so a result can move between runs with no change in tandem.
 
 Nothing comes in front of your work. tandem launches the way `scripts/dev/launch-test.sh` does, and hidden as well: `open -g -j`, `TANDEM_LAUNCH_BACKGROUND=1`, a temp profile, socket and CEF cache, and SIGTERM to quit. Chrome launches through Launch Services hidden and without activating (`open -g -j`), its window placed off screen, on a temp profile, and each site opens in a background tab. It quits with SIGTERM.
@@ -26,7 +38,7 @@ Nothing comes in front of your work. tandem launches the way `scripts/dev/launch
 
 The sites live in `bench/sites/sites.toml`: about 60 across search, mail, office, chat, social, video, news, shopping, checkout, banking style sign-in, maps, developer tools, AI chat and media players. Each lists CSS selectors that must show, such as a search box, a heading or a player. Checks are logged out only. The suite never signs in, types, submits a form or buys anything.
 
-For each site, tandem opens an agent tab over MCP `execute`, loads the page, waits 5 seconds and runs one probe in the page (`bench/sites/probe.js`). The same probe runs in Chrome, so both browsers are read by the same code. It reads:
+For each site, tandem opens an agent tab over MCP `execute`, loads the page, waits until it is ready, at most 5 seconds, and runs one probe in the page (`bench/sites/probe.js`). The same probe runs in Chrome, so both browsers are read by the same code. It reads:
 
 - whether the page loaded, or showed a browser error page
 - whether the site showed a bot check or block page instead of itself
@@ -54,7 +66,7 @@ A site can carry a known limit in the list, such as Spotify's Widevine licence. 
 
 ## The local feature suite
 
-`just site-features` checks the web platform features real sites lean on, on fixture pages the runner serves on 127.0.0.1. It needs no network and takes about a minute. tandem runs with blocking on, and Chrome runs with the same probe.
+`just site-features` checks the web platform features real sites lean on, on fixture pages the runner serves on 127.0.0.1. It needs no network and takes under a minute. tandem runs with blocking on, and Chrome runs with the same probe.
 
 ```sh
 just site-features                                   # tandem and Chrome
@@ -72,13 +84,13 @@ Nothing in it asks for a person, so nothing shows on the screen. It never asks f
 
 ## Journeys
 
-`just site-journeys` takes a few steps on 15 key sites, logged out, in tandem and in Chrome: open a search's results and then a result, open a news article and scroll, play a video, pan a map with the keyboard, open a product from a search, open a repository's issues, a question, a guide and a story. The list is `bench/sites/journeys.toml`. Each step is a `click`, `scroll`, `press`, `expect` or `play`, run in the page by `bench/sites/journey.js`, the same code in both browsers. A step marked `navigates` must change the page's address. The journey stops at the first step that fails, and `expect` is checked on the page it ends on. A journey never signs in, submits a form or adds to a cart. Searches open by their results address. It takes about 5 minutes.
+`just site-journeys` takes a few steps on 15 key sites, logged out, in tandem and in Chrome: open a search's results and then a result, open a news article and scroll, play a video, pan a map with the keyboard, open a product from a search, open a repository's issues, a question, a guide and a story. The list is `bench/sites/journeys.toml`. Each step is a `click`, `scroll`, `press`, `expect` or `play`, run in the page by `bench/sites/journey.js`, the same code in both browsers. A step marked `navigates` must change the page's address. The journey stops at the first step that fails, and `expect` is checked on the page it ends on. A journey never signs in, submits a form or adds to a cart. Searches open by their results address. It takes about a minute.
 
 YouTube's player stops a video a script starts, in Chrome too, so its journey checks only that the player and title show. Vimeo's plays one.
 
 ## The wide pass
 
-`just site-wide` opens about 360 of the most visited sites, the Tranco top 400 of 2026-12-04, in tandem and in Chrome. It checks each only for what breaks a site outright: a crash, a hang, a browser error page, a bot check or a blank page. A blank page shows no text, no image, drawing or player, and no frame. It takes about an hour per browser, so run it at most once a night. Many of the top sites are CDNs and APIs with no page for a person. Those fail in Chrome too, so only sites tandem fails and Chrome passes matter.
+`just site-wide` opens about 360 of the most visited sites, the Tranco top 400 of 2026-12-04, in tandem and in Chrome. It checks each only for what breaks a site outright: a crash, a hang, a browser error page, a bot check or a blank page. A blank page shows no text, no image, drawing or player, and no frame. It took about an hour per browser before every browser ran at once, and has not been timed since. Run it at most once a night. Many of the top sites are CDNs and APIs with no page for a person. Those fail in Chrome too, so only sites tandem fails and Chrome passes matter.
 
 `bench/sites/wide.py` writes the list, `bench/sites/wide.toml`, from `bench/sites/tranco-top1000.csv`. It skips adult sites, machine-made host names, and every site `sites.toml` visits, so the wide pass never adds visits to the sites that bot check. A site in the list is `shallow`: it needs no expected selectors.
 
@@ -227,6 +239,23 @@ To add a site, add it to `sites.toml` with selectors that show logged out, run `
 ## Results
 
 Kept runs live in `bench/baselines/sites/`: `2026-12-04.md` and `2026-12-05.md` for the main list, and `2026-12-05-features.md`, `-journeys.md` and `-wide.md` for the other suites. The wide pass's JSON is kept gzipped. Judge a kept run again with `--from`, or compare a new run with it with `--baseline FILE`.
+
+### 2026-12-06, the fast runner
+
+The first run with every browser at once, on main with CEF 158, took 116 seconds for all three browsers.
+
+| | Works | Degraded | Broken |
+|---|---:|---:|---:|
+| tandem, blocking on | 54 | 5 | 2 |
+| tandem, blocking off | 55 | 4 | 2 |
+| Chrome | 55 | 1 | 5 |
+
+- **Netflix and Spotify**: no Widevine, since main keeps the CDM out. Their known limit.
+- **Discord sign-in**: a navigation timeout under load. Visited again, it works.
+- **Stack Overflow**: a Cloudflare check. Visited again, Chrome got it too, after many visits that day.
+- **Vimeo, in agent tabs only**: the video loads its metadata and `play()` never settles, blocking on and off, and with the old fixed 5 second wait too. It played on 2026-12-05 on CEF 156. `just media-test --suite all`, which plays in a human's tab, plays Vimeo and passes all 25 cases on the same build. So it is how an agent tab plays video on CEF 158, not the human's tabs. The `vimeo-watch` journey fails the same way. Not fixed yet.
+
+The journeys took 51 seconds: 12 of 15 work in tandem, against 14 in Chrome. Vimeo is the case above, Stack Overflow the same bot check, and Bing's result page failed in Chrome too when visited again.
 
 ### 2026-12-05, overnight
 

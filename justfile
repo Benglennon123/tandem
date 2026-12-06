@@ -369,10 +369,11 @@ bench-size *ARGS: seed
     cargo run -q -p tandem-agentbench -- size {{ARGS}}
 
 # The site compatibility suite: about 60 real sites, logged out, in tandem with blocking
-# on and then off, judged works, degraded or broken. Needs the network. Takes about 20
-# minutes, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
+# on and off, judged works, degraded or broken. Needs the network. Takes about two
+# minutes with Chrome, all in the background. Pass --chrome for a stock Chrome baseline, --only NAME,
 # --mode on|off|chrome for one leg, --from FILE to judge saved legs again, --runs N to
-# visit each site N times, or --baseline [FILE] to report only what changed.
+# visit each site N times, --jobs N for apps per browser, or --baseline [FILE] to report
+# only what changed.
 # Writes target/site-compat/<time>.json and .md. See docs/site-compat.md.
 site-compat *ARGS: seed
     scripts/release/bundle-shell-macos.sh
@@ -394,14 +395,14 @@ site-features *ARGS: seed
 
 # Short logged-out journeys on about 15 key sites, in tandem and in Chrome: search and
 # open a result, read an article, play a video, pan a map, open a product. Needs the
-# network, about 10 minutes. See docs/site-compat.md.
+# network, about a minute. See docs/site-compat.md.
 site-journeys *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites --sites bench/sites/journeys.toml --mode on --mode chrome --settle 3 --out target/site-journeys {{ARGS}}
 
 # The wide pass: about 400 of the Tranco top sites, checked only for crashes, hangs,
 # error pages, bot checks and blank pages, in tandem and in Chrome. Needs the network,
-# about two hours. Run it at most once a night. See docs/site-compat.md.
+# not yet timed since every browser runs at once. Run it at most once a night. See docs/site-compat.md.
 site-wide *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     cargo run -q -p tandem-agentbench -- sites --sites bench/sites/wide.toml --mode on --mode chrome --settle 3 --out target/site-wide {{ARGS}}

@@ -1,8 +1,9 @@
 //! Visits each site in tandem, over MCP `execute`, on an app launched in the background.
 //!
 //! One app per mode, on a fresh temp profile whose settings turn blocking on or off.
-//! Sites run one at a time in a new agent tab each: open and load, wait for the page to
-//! settle, run the probe, close the tab. The app's log for that stretch gives the
+//! Sites run one at a time in a new agent tab each: open and load, wait until the page
+//! is ready to read, run the probe, close the tab. The suite runs several apps at once
+//! for speed, each with its own share of the sites. The app's log for that stretch gives the
 //! console errors, blocked requests, crashes and hangs.
 
 use std::path::{Path, PathBuf};
@@ -70,6 +71,32 @@ catch (e) {{ return {{ ok: false, detail: String((e && e.message) || e), url: nu
 ",
         super::JOURNEY.trim().trim_end_matches(';')
     )
+}
+
+/// Waits in the page until it is ready to read, `bench/sites/ready.js`.
+fn ready_code() -> String {
+    format!(
+        r"
+const ready = ({});
+try {{ return tandem.evaluate(params.tab, ready, params.expect, params.max); }}
+catch (e) {{ return null; }}
+",
+        super::READY.trim().trim_end_matches(';')
+    )
+}
+
+/// Waits until the page in `tab` shows `expect` and its text holds still, at most
+/// `max`. A page that cannot answer is read anyway, as after a fixed wait.
+async fn wait_ready(
+    client: &mut Client,
+    tab: &str,
+    expect: &[String],
+    max: Duration,
+) -> Result<(), AgentbenchError> {
+    let max_ms = u64::try_from(max.as_millis()).unwrap_or(u64::MAX);
+    let params = params(json!({ "tab": tab, "expect": expect, "max": max_ms }));
+    result(client.execute(&ready_code(), params).await?)?;
+    Ok(())
 }
 
 /// The page's address, or null while it cannot answer.
@@ -181,7 +208,7 @@ async fn visit_one(
     let Some(tab) = opened.get("tab").and_then(Value::as_str) else {
         return Err(AgentbenchError::Runner("no tab opened".to_owned()));
     };
-    tokio::time::sleep(settle).await;
+    wait_ready(client, tab, &site.expect, settle).await?;
     if let Some(step) = site.step {
         let path = crate::bench_dir()
             .join("files")
@@ -250,7 +277,7 @@ async fn journey(
             detail: format!("the step's answer: {e}"),
         });
         if action.click.is_some() || action.press.is_some() {
-            tokio::time::sleep(settle).await;
+            wait_ready(client, tab, &[], settle).await?;
         }
         if action.navigates && check.ok {
             let mut after = Value::Null;

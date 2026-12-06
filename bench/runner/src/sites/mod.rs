@@ -22,6 +22,7 @@ pub mod tandem;
 pub mod verdict;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::error::AgentbenchError;
@@ -29,6 +30,9 @@ use observe::{Mode, Observation};
 
 /// The in-page probe, `bench/sites/probe.js`.
 pub const PROBE: &str = include_str!("../../../sites/probe.js");
+
+/// Waits until a page is ready to read, `bench/sites/ready.js`.
+pub const READY: &str = include_str!("../../../sites/ready.js");
 
 /// One journey step, run in the page, `bench/sites/journey.js`.
 pub const JOURNEY: &str = include_str!("../../../sites/journey.js");
@@ -44,8 +48,10 @@ pub struct Options {
     pub only: Vec<String>,
     /// The browsers to run, in order.
     pub modes: Vec<Mode>,
-    /// How long each page settles after it loads.
+    /// The longest a page may take, after it loads, to be ready to read.
     pub settle: Duration,
+    /// How many apps, or Chromes, share each browser's sites.
+    pub jobs: usize,
     /// The Chrome app, for the baseline.
     pub chrome: PathBuf,
     /// Where results go.
@@ -148,14 +154,42 @@ async fn visit(
     sites: &[list::Site],
     stamp: &str,
 ) -> Result<Vec<Observation>, AgentbenchError> {
+    let opts = Arc::new(opts.clone());
+    let sites: Arc<[list::Site]> = sites.into();
     let mut all = Vec::new();
-    // Each run visits every site in every browser before the next starts, so a site's
-    // visits are spread out and each browser meets the site at about the same time.
+    // Each run visits every site in every browser before the next starts. Within a
+    // run, every browser runs at once, each split into `jobs` apps or Chromes with a
+    // share of the sites. Each browser starts at a different point in the list, so a
+    // site does not get several visits at the same moment.
     for run in 0..opts.runs.max(1) {
+        let mut set = tokio::task::JoinSet::new();
+        for (m, mode) in opts.modes.iter().copied().enumerate() {
+            for (shard, picks) in shards(sites.len(), opts.jobs, m, opts.modes.len())
+                .into_iter()
+                .enumerate()
+            {
+                let (opts, sites, stamp) =
+                    (Arc::clone(&opts), Arc::clone(&sites), stamp.to_owned());
+                set.spawn(async move {
+                    let part: Vec<list::Site> = picks.iter().map(|&i| sites[i].clone()).collect();
+                    let seen = visit_leg(&opts, &part, &stamp, mode, run, shard).await;
+                    (m, picks, seen)
+                });
+            }
+        }
+        let mut found: Vec<(usize, usize, Observation)> = Vec::new();
+        while let Some(done) = set.join_next().await {
+            let (m, picks, seen) =
+                done.map_err(|e| AgentbenchError::Runner(format!("a leg stopped: {e}")))?;
+            for (i, obs) in picks.into_iter().zip(seen?) {
+                found.push((m, i, obs));
+            }
+        }
+        // Back in list order, one browser after another, as a run one at a time gives.
+        found.sort_by_key(|(m, i, _)| (*m, *i));
+        all.extend(found.into_iter().map(|(_, _, obs)| obs));
         for mode in &opts.modes {
-            let seen = visit_leg(opts, sites, stamp, *mode, run).await?;
-            all.extend(seen);
-            // Each leg is kept as it finishes, so a later leg that fails loses nothing.
+            // Each browser's visits are kept as the run finishes.
             let leg = opts.out.join(format!("{stamp}-{}.json", name(*mode)));
             let mine: Vec<&Observation> = all.iter().filter(|o| o.mode == *mode).collect();
             write(&leg, &serde_json::to_string(&mine).unwrap_or_default())?;
@@ -165,20 +199,42 @@ async fn visit(
     Ok(all)
 }
 
-/// One browser's visit to every site, in run `run`.
+/// Splits `len` sites into at most `jobs` shares, as indexes into the list, for
+/// browser `m` of `modes`. The list is turned so each browser starts a different part
+/// of it, then dealt out in turn, so each share is a spread of the list.
+fn shards(len: usize, jobs: usize, m: usize, modes: usize) -> Vec<Vec<usize>> {
+    let jobs = jobs.clamp(1, len.max(1));
+    let turn = len * m / modes.max(1);
+    let mut out = vec![Vec::new(); jobs];
+    for k in 0..len {
+        out[k % jobs].push((k + turn) % len);
+    }
+    out.retain(|s| !s.is_empty());
+    out
+}
+
+/// One browser's visit to `sites`, in run `run`, as share `shard` of the list.
 async fn visit_leg(
     opts: &Options,
     sites: &[list::Site],
     stamp: &str,
     mode: Mode,
     run: u32,
+    shard: usize,
 ) -> Result<Vec<Observation>, AgentbenchError> {
-    tracing::info!(mode = mode.label(), run, sites = sites.len(), "visiting");
+    tracing::info!(
+        mode = mode.label(),
+        run,
+        shard,
+        sites = sites.len(),
+        "visiting"
+    );
     let suffix = if run == 0 {
         String::new()
     } else {
         format!("-{}", run + 1)
     };
+    let tag = format!("{}{suffix}-{shard}", name(mode));
     let mut seen = match mode {
         Mode::On | Mode::Off => {
             let launch = tandem::Launch {
@@ -187,11 +243,11 @@ async fn visit_leg(
                 settle: opts.settle,
                 env: &opts.env,
                 tailors: &opts.tailors,
-                keep_log: opts.out.join(format!("{stamp}-{}{suffix}.log", name(mode))),
+                keep_log: opts.out.join(format!("{stamp}-{tag}.log")),
             };
             tandem::visit(&launch, sites).await?
         }
-        Mode::Chrome => chrome::visit(&opts.chrome, sites, opts.settle, &opts.out).await?,
+        Mode::Chrome => chrome::visit(&opts.chrome, sites, opts.settle, &opts.out, &tag).await?,
     };
     for obs in &mut seen {
         obs.run = run;
@@ -272,6 +328,20 @@ fn write(path: &Path, text: &str) -> Result<(), AgentbenchError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shares_cover_every_site_once_and_browsers_start_apart() {
+        for (len, jobs) in [(61, 4), (3, 4), (1, 1), (10, 3)] {
+            for m in 0..3 {
+                let mut seen: Vec<usize> = shards(len, jobs, m, 3).concat();
+                seen.sort_unstable();
+                assert_eq!(seen, (0..len).collect::<Vec<_>>());
+            }
+        }
+        let first = |m| shards(61, 4, m, 3)[0][0];
+        assert_eq!((first(0), first(1), first(2)), (0, 20, 40));
+        assert!(shards(0, 4, 0, 1).is_empty());
+    }
 
     #[test]
     fn the_newest_main_list_baseline_is_the_default() {

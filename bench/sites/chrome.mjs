@@ -148,6 +148,15 @@ async function step(browser, s, site, downloads) {
   return null;
 }
 
+// Waits in the page until it is ready to read, by `ready.js`, the rule tandem's runner
+// waits by too. At most `max` ms, and a page that cannot answer is read anyway.
+const READY = readFileSync(join(here, 'ready.js'), 'utf8').trim().replace(/;$/, '');
+async function ready(s, expect, max) {
+  await timeout(s.send('Runtime.evaluate', {
+    expression: `(${READY})(${JSON.stringify(expect)}, ${max})`, awaitPromise: true, returnByValue: true,
+  }), max + 5000, 'ready').catch(() => null);
+}
+
 // A site's journey, as tandem's runner takes it: each step runs journey.js in the page,
 // then the page settles after a click or key press. Stops at the first failed step.
 async function journey(s, site, settle) {
@@ -162,7 +171,7 @@ async function journey(s, site, settle) {
     const check = r.result?.exceptionDetails
       ? { ok: false, detail: clip(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text) }
       : { ok: !!r.result?.result?.value?.ok, detail: String(r.result?.result?.value?.detail ?? 'no answer') };
-    if (action.click || action.press) await sleep(settle);
+    if (action.click || action.press) await ready(s, [], settle);
     if (action.navigates && check.ok) {
       let after = null;
       for (let i = 0; i < 5 && after === null; i++) { after = await where().catch(() => null); if (after === null) await sleep(1000); }
@@ -208,7 +217,7 @@ async function visit(browser, port, site, probe, settle, downloads) {
     if (nav.result?.errorText) obs.nav_error = nav.result.errorText;
     await timeout(load, 30000, 'load').catch((e) => { obs.nav_error = obs.nav_error || e.message; });
     obs.load_ms = Date.now() - started;
-    await sleep(settle);
+    await ready(s, site.expect, settle);
     if (site.step) obs.step = await step(browser, s, site, downloads).catch((e) => ({ ok: false, detail: clip(e.message) }));
     if (site.journey && site.journey.length) obs.journey = await journey(s, site, settle);
     const expression = `(${probe})(${JSON.stringify(site.expect)}, ${JSON.stringify({ media: site.media ?? null })})`;
