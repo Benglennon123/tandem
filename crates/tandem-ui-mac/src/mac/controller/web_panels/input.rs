@@ -1,12 +1,10 @@
 //! The pointer on a web panel: its header buttons, the grip that drags its width,
 //! and the bar of icons, with its menu. Also frames and fills the bar.
 
-use objc2::runtime::AnyObject;
-use objc2::{class, msg_send};
-
 use super::super::tab_menu::MenuTarget;
 use super::super::{ROWS_DURATION, State};
 use super::views::IconLook;
+use crate::mac::cursor::{Cursor, set_cursor};
 use crate::mac::views::Pointer;
 use crate::model::layout::Rect;
 use crate::model::web_panel::layout::{
@@ -240,31 +238,5 @@ impl State {
     ) {
         self.panel_action(id, action);
         self.render(ROWS_DURATION);
-    }
-}
-
-/// The pointer's look over the grip.
-#[derive(Clone, Copy)]
-enum Cursor {
-    /// The plain arrow.
-    Arrow,
-    /// Left and right arrows: the grip drags.
-    Resize,
-}
-
-/// Sets the pointer's look. `NSCursor` is reached through the runtime, as the
-/// app kit bindings are built without it.
-fn set_cursor(cursor: Cursor) {
-    let cls = class!(NSCursor);
-    // SAFETY: both are NSCursor class methods taking no arguments and returning
-    // a shared cursor, and `set` takes none. Runs on the main thread, in an event.
-    unsafe {
-        let shared: *mut AnyObject = match cursor {
-            Cursor::Arrow => msg_send![cls, arrowCursor],
-            Cursor::Resize => msg_send![cls, resizeLeftRightCursor],
-        };
-        if let Some(shared) = shared.as_ref() {
-            let () = msg_send![shared, set];
-        }
     }
 }

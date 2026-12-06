@@ -14,8 +14,10 @@
 //! The plain veil paints only. Clicks fall through to the browser. The picture
 //! catches every click and scroll instead, since they would land on a page the
 //! human cannot see yet, and reports them so the picture gives way. It dims
-//! when the live page is late, then gives way to the sheet. The veil lives in
-//! the tab's view, so it hides and comes back with the tab.
+//! when the live page is late, then gives way to the sheet. The pointer over it
+//! is the plain arrow, never a link's hand, since nothing under it can be
+//! clicked yet. The veil lives in the tab's view, so it hides and comes back
+//! with the tab.
 
 use objc2::rc::Retained;
 use objc2::{AnyThread as _, MainThreadMarker, MainThreadOnly as _, Message as _};
@@ -25,6 +27,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSData, NSPoint, NSRect};
 use objc2_quartz_core::CADisplayLink;
 
+use super::cursor::{Cursor, set_cursor};
 use super::style::{FADE_DURATION, animate, animate_then, reduce_motion};
 use super::views::{EventView, Fill, Pointer, Source, Surface, ViewEvent};
 use crate::tokens::last_frame::DIM_OPACITY;
@@ -115,6 +118,15 @@ impl PageVeil {
         picture.setFrame(sheet.bounds());
         picture.setAutoresizingMask(fill);
         picture.set_handler(Box::new(move |_, event| {
+            if matches!(
+                event,
+                ViewEvent::Pointer {
+                    kind: Pointer::Moved,
+                    ..
+                }
+            ) {
+                set_cursor(Cursor::Arrow);
+            }
             let press = matches!(
                 event,
                 ViewEvent::Pointer {
@@ -138,6 +150,10 @@ impl PageVeil {
         );
         picture.addSubview(&view);
         sheet.addSubview(&picture);
+        picture.track_pointer();
+        if pointer_inside(page) {
+            set_cursor(Cursor::Arrow);
+        }
         veil.picture = Some(picture);
         FRAME_COVERS.with(|n| n.set(n.get() + 1));
         veil.stamp = super::cover_watch::covered(page);
@@ -221,6 +237,15 @@ impl PageVeil {
             link.invalidate();
         }
     }
+}
+
+/// True when the pointer is over `page`.
+fn pointer_inside(page: &NSView) -> bool {
+    let Some(window) = page.window() else {
+        return false;
+    };
+    let at = page.convertPoint_fromView(window.mouseLocationOutsideOfEventStream(), None);
+    page.mouse_inRect(at, page.bounds())
 }
 
 impl Drop for PageVeil {

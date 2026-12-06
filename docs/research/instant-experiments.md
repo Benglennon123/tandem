@@ -274,3 +274,33 @@ The instant bench gained two sources for it, in both browsers: `link again`, the
 Next: read the cost by process role, and capture on load only addresses the human has visited before, so first visits cost nothing. Then `just mem-tabs` against Chrome, the bar ADR 0061 set.
 
 Found on the way: two crashes in the hang watch, in runs with the flag on and off. Its tick read the view of a browser that had started closing, before CEF reported the close. A browser now leaves the hang watch when it is asked to close or its view is removed.
+
+## Seen frame swap: lifting later did not match better, 2026-12-06
+
+The experiment branch was kept local. The idea: first paint is often only a header or text before web fonts, so lifting a seen frame then might read as the page going backwards. The branch tried lifting it later and fading longer when the live page differs from the picture.
+
+What the branch built:
+
+- `timing.js` also notes each largest contentful paint candidate, a few at most.
+- Three lift rules behind `TANDEM_SEEN_FRAME_LIFT`: `paint`, the shipped rule. `content`, once the largest contentful paint is quiet for 100 ms, or at load end, capped at 400 ms after first paint. `match`, at first paint if the page already looks like the picture, else as `content`.
+- A glimpse: a 64 px wide DevTools capture of the live page, compared with the picture on a 32 cell wide brightness grid. A lift with more than 15% of cells off by more than 8% faded over `base`, else over `fast`.
+- The instant bench recorded, for each seen frame navigation, when the picture lifted and how different the page looked then.
+
+`just instant-bench --rounds 3 --sites 6 --tab-sites 4 --ab "TANDEM_SEEN_FRAMES=1 TANDEM_SEEN_FRAME_LIFT=paint" "… content" "… match"`, replay, release bundle, 30 seen frame navigations per arm, none failed:
+
+| | paint | content | match |
+| --- | --- | --- | --- |
+| lift from input, p50 | 71 ms | 120 ms | 129 ms |
+| lift from input, p95 | 239 ms | 170 ms | 170 ms |
+| cells differing at the lift, p50 / p90 | 10% / 21% | 10% / 20% | 10% / 20% |
+| lift minus paint's, per round | | +50 ms (+42 to +57) | +54 ms (+49 to +59) |
+
+Live sites, 2 rounds, `paint` against `content`: +45 ms (+43 to +47) to the lift, cells differing p50 10% in both, p90 20% against 41%.
+
+- The difference at the lift is a fixed number per site, the same in every rule and round: Wikipedia 4%, Hacker News 0 to 1%, BBC 21 to 26%. It is content that changed between visits, not a page half drawn. On these sites the first paint already looks as complete as the page gets.
+- The glimpse costs 20 to 45 ms before a lift can start, so `match` lifted no sooner than `content`. Any rule that compares before it lifts pays this.
+- The first frame shown, memory and every other source were within noise.
+
+So the shipped rule stays: lift at first paint over `fast`. Worth trying only with a site whose first paint is clearly partial, such as text waiting on a web font, and then with a signal the page sends, not a capture.
+
+Shipped from it: the pointer over a frame is the plain arrow, so the hand of the link just clicked does not stay over a picture that cannot be clicked.
