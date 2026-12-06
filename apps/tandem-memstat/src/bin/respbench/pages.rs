@@ -13,7 +13,7 @@ use anyhow::{Context as _, bail};
 use serde_json::{Value, json};
 use tandem_responsiveness::PageView;
 
-use crate::cdp::{self, Page};
+use tandem_memstat::cdp::{self, Page};
 
 /// tandem's page timing script, the one its human tabs run.
 const SCRIPT: &str = include_str!(concat!(

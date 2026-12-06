@@ -9,32 +9,37 @@ use anyhow::{Context as _, bail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use tandem_memstat::ws::Socket;
+use crate::ws::Socket;
 
 /// A tab, as `/json/list` gives it.
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct Target {
+pub struct Target {
     /// Its DevTools ID.
-    pub(crate) id: String,
+    pub id: String,
     /// `page` for a tab.
     #[serde(rename = "type")]
-    pub(crate) kind: String,
+    pub kind: String,
     /// Its URL now. A new tab lists `about:blank` until its page commits.
-    pub(crate) url: String,
+    pub url: String,
     /// Where to reach it.
     #[serde(rename = "webSocketDebuggerUrl", default)]
-    pub(crate) socket: String,
+    pub socket: String,
 }
 
 /// Every tab the browser lists.
-pub(crate) fn pages(port: u16) -> anyhow::Result<Vec<Target>> {
+pub fn pages(port: u16) -> anyhow::Result<Vec<Target>> {
     let all: Vec<Target> =
         serde_json::from_str(&request(port, "GET", "/json/list")?).context("reading targets")?;
     Ok(all.into_iter().filter(|t| t.kind == "page").collect())
 }
 
+/// One request to the DevTools server's HTTP side, such as `/json/version`.
+pub fn get(port: u16, path: &str) -> anyhow::Result<String> {
+    request(port, "GET", path)
+}
+
 /// Opens `url` in a new tab in front, as a person opening a tab does.
-pub(crate) fn open(port: u16, url: &str) -> anyhow::Result<()> {
+pub fn open(port: u16, url: &str) -> anyhow::Result<()> {
     let target: Target = serde_json::from_str(&request(port, "PUT", &format!("/json/new?{url}"))?)
         .context("reading the new tab")?;
     request(port, "GET", &format!("/json/activate/{}", target.id))?;
@@ -87,14 +92,18 @@ fn request(port: u16, method: &str, path: &str) -> anyhow::Result<String> {
 }
 
 /// A DevTools session on one page.
-pub(crate) struct Page {
+pub struct Page {
     socket: Socket,
     next: u64,
+    /// Events that arrived while waiting for replies, kept once
+    /// [`Page::keep_events`] is on.
+    events: Vec<Value>,
+    keep: bool,
 }
 
 impl Page {
     /// Connects to `target`.
-    pub(crate) fn attach(port: u16, target: &Target) -> anyhow::Result<Page> {
+    pub fn attach(port: u16, target: &Target) -> anyhow::Result<Page> {
         let path = target
             .socket
             .split_once(&format!("127.0.0.1:{port}"))
@@ -109,11 +118,23 @@ impl Page {
         Ok(Page {
             socket: Socket::connect(port, &path)?,
             next: 1,
+            events: Vec::new(),
+            keep: false,
         })
     }
 
+    /// Keeps the events that arrive from now on, for [`Page::take_events`].
+    pub fn keep_events(&mut self) {
+        self.keep = true;
+    }
+
+    /// The events kept since the last call, in order.
+    pub fn take_events(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.events)
+    }
+
     /// Sends `method` and waits for its reply, skipping events.
-    pub(crate) fn call(&mut self, method: &str, params: Value) -> anyhow::Result<Value> {
+    pub fn call(&mut self, method: &str, params: Value) -> anyhow::Result<Value> {
         let id = self.next;
         self.next += 1;
         self.socket
@@ -122,6 +143,9 @@ impl Page {
         while Instant::now() < deadline {
             let reply: Value = serde_json::from_str(&self.socket.receive()?)?;
             if reply["id"].as_u64() != Some(id) {
+                if self.keep && reply.get("method").is_some() {
+                    self.events.push(reply);
+                }
                 continue;
             }
             if let Some(error) = reply.get("error") {
@@ -133,7 +157,7 @@ impl Page {
     }
 
     /// Runs `expression` in the page and returns its value.
-    pub(crate) fn evaluate(&mut self, expression: &str) -> anyhow::Result<Value> {
+    pub fn evaluate(&mut self, expression: &str) -> anyhow::Result<Value> {
         let result = self.call(
             "Runtime.evaluate",
             json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
