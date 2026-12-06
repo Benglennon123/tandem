@@ -53,6 +53,8 @@ enum Needs {
     BlockingOff,
     /// An active tab of yours on a web page, which can be a web panel.
     WebPage,
+    /// An active tab an agent drives or drove, which has the agent panel.
+    AgentTab,
 }
 
 /// The actions the bar offers, with the words that find them.
@@ -102,6 +104,11 @@ const ACTIONS: &[(Command, &str, Needs)] = &[
     (Command::SignOut, "Sign out of tandem", Needs::SignedIn),
     (Command::AddPanel, "Add page to web panels", Needs::WebPage),
     (Command::TogglePanel, "Toggle web panel", Needs::Nothing),
+    (
+        Command::ToggleAgentPanel,
+        "Show or fold agent panel",
+        Needs::AgentTab,
+    ),
     (Command::NewSpace, "New space", Needs::Nothing),
     (Command::RenameSpace, "Rename space", Needs::Nothing),
     (Command::NextSpace, "Next space", Needs::Nothing),
@@ -212,6 +219,7 @@ pub(super) fn match_actions(
             Needs::WebPage => browser.active_tab().is_some_and(|t| {
                 t.agent.is_none() && super::super::web_panel::menu::can_be_panel(&t.url)
             }),
+            Needs::AgentTab => browser.active_tab().is_some_and(|t| t.agent.is_some()),
         })
         .filter_map(|&(command, title, _)| {
             let m = fuzzy_match(q, title)?;
@@ -440,6 +448,20 @@ mod tests {
         let agent = b.open_agent_tab("claude", "https://x.test/", "");
         assert!(b.activate(agent).is_ok());
         assert!(titles("add to ess", &b).is_empty());
+    }
+
+    #[test]
+    fn the_agent_panel_action_shows_only_on_an_agent_tab() {
+        let mut b = Browser::default();
+        b.open_tab("https://a.test/", "A");
+        assert!(titles("agent panel", &b).is_empty());
+        let agent = b.open_agent_tab("claude", "https://x.test/", "");
+        assert!(b.activate(agent).is_ok());
+        assert_eq!(titles("agent panel", &b), ["Show or fold agent panel"]);
+        assert_eq!(
+            shortcut_label(Command::ToggleAgentPanel).as_deref(),
+            Some("⌥⌘B")
+        );
     }
 
     #[test]

@@ -16,6 +16,9 @@ pub(in crate::mac::controller) enum Kind {
     Icon,
     /// On `wash` at rest, its word in `ink`.
     Wash,
+    /// An icon in a circle, as the wash: the rail's open button, which has to
+    /// read at a glance.
+    WashIcon,
     /// Filled with `ink`, its icon and word in `sheet`.
     Primary,
     /// An icon in a circle, as the primary.
@@ -24,7 +27,7 @@ pub(in crate::mac::controller) enum Kind {
 
 impl Kind {
     fn icon_only(self) -> bool {
-        matches!(self, Self::Icon | Self::PrimaryIcon)
+        matches!(self, Self::Icon | Self::PrimaryIcon | Self::WashIcon)
     }
 }
 
@@ -59,7 +62,7 @@ impl Button {
         parent.addSubview(&body);
         let tint = match kind {
             Kind::Primary | Kind::PrimaryIcon => Color::Sheet,
-            Kind::Wash => Color::Ink,
+            Kind::Wash | Kind::WashIcon => Color::Ink,
             Kind::Ghost | Kind::Icon => Color::Ink2,
         };
         let icon = icon.map(|name| {
@@ -153,7 +156,7 @@ impl Button {
         let on = self.on.get();
         let fill = match self.kind {
             Kind::Primary | Kind::PrimaryIcon => Fill::Primary { hovered, pressed },
-            Kind::Wash => Fill::Wash { hovered, pressed },
+            Kind::Wash | Kind::WashIcon => Fill::Wash { hovered, pressed },
             Kind::Ghost | Kind::Icon => Fill::Ghost {
                 hovered,
                 pressed,
@@ -180,7 +183,7 @@ fn rest(kind: Kind) -> Fill {
     let (hovered, pressed) = (false, false);
     match kind {
         Kind::Primary | Kind::PrimaryIcon => Fill::Primary { hovered, pressed },
-        Kind::Wash => Fill::Wash { hovered, pressed },
+        Kind::Wash | Kind::WashIcon => Fill::Wash { hovered, pressed },
         Kind::Ghost | Kind::Icon => Fill::Ghost {
             hovered,
             pressed,

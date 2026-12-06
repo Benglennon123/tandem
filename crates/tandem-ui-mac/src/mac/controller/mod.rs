@@ -399,6 +399,12 @@ impl State {
                 self.toggle_any_panel();
                 return;
             }
+            Command::ToggleAgentPanel => {
+                if self.has_agent_panel() {
+                    self.toggle_trail();
+                }
+                return;
+            }
             // Back, forward, reload, stop, zoom, print and DevTools: the page's job.
             page => {
                 debug_assert!(page.is_page_command());

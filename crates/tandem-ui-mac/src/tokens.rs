@@ -415,7 +415,8 @@ pub mod agent_panel {
     pub const RAIL: f64 = 52.0;
     /// Between the page sheet and the panel. The desk shows through.
     pub const GAP: f64 = 8.0;
-    /// The narrowest the page gets beside the panel before the panel folds.
+    /// The narrowest the page gets beside the open panel. Narrower, the open
+    /// panel floats over the page's edge.
     pub const MIN_PAGE: f64 = 480.0;
     /// Room inside the panel's edges.
     pub const PAD: f64 = 16.0;
