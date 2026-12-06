@@ -47,6 +47,7 @@ impl State {
             tracing::warn!(%error, "could not clear history");
         }
         self.command.forget_history();
+        self.content.history_cleared();
         if self.command.is_open() {
             let query = self.command.query().to_owned();
             self.command.set_query(query, &self.browser);

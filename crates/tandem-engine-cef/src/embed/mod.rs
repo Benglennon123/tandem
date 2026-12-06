@@ -39,6 +39,7 @@ mod life_span;
 mod live;
 mod load;
 mod media;
+mod no_store;
 mod pip;
 mod place;
 mod process_sites;
@@ -364,6 +365,15 @@ pub fn post_to_ui(f: impl FnOnce() + Send + 'static) -> bool {
     let job: Box<dyn FnOnce() + Send> = Box::new(f);
     let mut task = UiTask::new(Arc::new(std::sync::Mutex::new(Some(job))));
     post_task(ThreadId::UI, Some(&mut task)) != 0
+}
+
+/// Runs `f` on the CEF UI thread after `delay`. Returns false if CEF is not
+/// running.
+pub fn post_to_ui_after(delay: std::time::Duration, f: impl FnOnce() + Send + 'static) -> bool {
+    let job: Box<dyn FnOnce() + Send> = Box::new(f);
+    let mut task = UiTask::new(Arc::new(std::sync::Mutex::new(Some(job))));
+    let ms = i64::try_from(delay.as_millis()).unwrap_or(i64::MAX);
+    post_delayed_task(ThreadId::UI, Some(&mut task), ms) != 0
 }
 
 type Job = Box<dyn FnOnce() + Send>;

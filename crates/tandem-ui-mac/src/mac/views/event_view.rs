@@ -49,6 +49,8 @@ pub(crate) enum Source {
     PanelGrip,
     /// The bar of web panel icons.
     PanelBar,
+    /// A tab's last frame, over its page while the page loads again.
+    LastFrame,
 }
 
 /// Kind of pointer event.

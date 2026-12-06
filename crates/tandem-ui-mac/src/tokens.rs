@@ -372,6 +372,12 @@ pub mod prompt {
     pub const SCRIM_OPACITY: f64 = 0.72;
 }
 
+/// A tab's last frame, shown while its page loads again. See ADR 0061.
+pub mod last_frame {
+    /// Opacity of the picture over `sheet` once the live page is late.
+    pub const DIM_OPACITY: f64 = 0.55;
+}
+
 /// The quick window: a link from another app, in a small window of its own.
 pub mod quick {
     /// Width of a new quick window.

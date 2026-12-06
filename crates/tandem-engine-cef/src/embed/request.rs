@@ -96,6 +96,7 @@ wrap_request_handler! {
 
         // Blocked requests get a resource handler that cancels them, see `blocking`.
         // License requests get one that logs how they end, see `license_watch`.
+        // Main documents get one that notes `no-store`, see `no_store`.
         fn resource_request_handler(
             &self,
             browser: Option<&mut Browser>,
@@ -112,7 +113,8 @@ wrap_request_handler! {
             {
                 return Some(ahead);
             }
-            blocking::for_request(browser.as_deref(), request.as_deref(), self.private)
+            no_store::for_request(frame.as_deref(), is_navigation != 0)
+                .or_else(|| blocking::for_request(browser.as_deref(), request.as_deref(), self.private))
                 .or_else(|| license_watch::for_request(request, &self.events))
         }
 
