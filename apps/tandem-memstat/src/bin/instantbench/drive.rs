@@ -16,7 +16,7 @@ const PROBE: &str = include_str!("probe.js");
 /// Reads what the probe saw, with the page's clock.
 const READ: &str = "(() => { const s = globalThis.__instant || {}; return {\
  now: performance.timeOrigin + performance.now(), url: location.href,\
- vis: document.visibilityState, fcp: s.fcp ?? null, shows: s.shows || [], nav: s.nav || null }; })()";
+ vis: document.visibilityState, fcp: s.fcp ?? null, shows: s.shows || [], unhides: s.unhides || [], marks: s.marks || [], nav: s.nav || null }; })()";
 
 /// How long a page gets to show after the input.
 pub(crate) const SHOW_WAIT: Duration = Duration::from_secs(5);

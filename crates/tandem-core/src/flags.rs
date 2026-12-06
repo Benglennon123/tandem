@@ -287,6 +287,15 @@ pub const TYPE_SCRIPT: Flag = flag(
     "crates/tandem-ui-mac/src/mac/controller/type_probe.rs",
     Some(54),
 );
+/// The instant benchmark's driver socket.
+pub const INSTANT_DRIVER: Flag = flag(
+    "TANDEM_INSTANT_DRIVER",
+    Kind::Hook,
+    "Listens on this socket for the instant benchmark's acts: the command bar and switching tabs.",
+    Unset::Means("No driver"),
+    "crates/tandem-ui-mac/src/mac/controller/instant_driver.rs",
+    None,
+);
 /// The memory benchmark's window size.
 pub const BENCH_WINDOW: Flag = flag(
     "TANDEM_BENCH_WINDOW",
@@ -478,6 +487,7 @@ pub const ALL: &[Flag] = &[
     LAUNCH_BACKGROUND,
     PROBE_DIR,
     TYPE_SCRIPT,
+    INSTANT_DRIVER,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
     BENCH_OFF_SCREEN,

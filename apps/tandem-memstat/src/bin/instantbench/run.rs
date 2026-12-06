@@ -13,9 +13,10 @@ use tandem_memstat::launch;
 use tandem_memstat::open::Driver;
 use tandem_memstat::schedule::Schedule;
 
-use crate::drive;
+use crate::hands::{Chrome, Hands, Tandem};
 use crate::record::{Memory, Nav, Run, Source};
 use crate::sites::Site;
+use crate::{drive, tabs};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -23,6 +24,9 @@ const SWITCHES: [&str; 2] = [
     "--disable-renderer-backgrounding",
     "--disable-background-timer-throttling",
 ];
+
+/// The instant driver's socket in tandem's run folder.
+const DRIVER_SOCKET: &str = "driver.sock";
 
 /// How long the browser gets to show its first tab.
 const FIRST_TAB_WAIT: Duration = Duration::from_secs(20);
@@ -35,6 +39,12 @@ pub(crate) struct Plan<'a> {
     pub(crate) replay_switches: Vec<String>,
     /// Where logs go.
     pub(crate) log_dir: &'a std::path::Path,
+    /// Run the tab phase, on the sites after the first.
+    pub(crate) tabs: bool,
+    /// Sites in the tab phase, at most.
+    pub(crate) tab_sites: usize,
+    /// Run the link phase.
+    pub(crate) links: bool,
 }
 
 /// Runs `browser` once over every site.
@@ -58,7 +68,11 @@ pub(crate) fn run(
     let peak = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
     let sampler = spawn_sampler(pid, Arc::clone(&peak), Arc::clone(&stop));
-    let result = visit(port, plan.sites, launched);
+    let hands: Box<dyn Hands> = match browser.kind {
+        Kind::Tandem if plan.tabs => Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?),
+        _ => Box::new(Chrome { port }),
+    };
+    let result = visit(port, plan, hands, launched);
     let end = tandem_memory::measure(pid).ok();
     stop.store(true, Ordering::Relaxed);
     let _ = sampler.join();
@@ -119,6 +133,10 @@ pub(crate) fn start(browser: &Browser, url: &str, switches: &[String]) -> anyhow
     let mut driver = None;
     match browser.kind {
         Kind::Tandem => {
+            let socket = dir.path().join(DRIVER_SOCKET);
+            browser
+                .env
+                .push(format!("TANDEM_INSTANT_DRIVER={}", socket.display()));
             extra.push(format!("--remote-debugging-port={port}"));
             extra.push("--remote-allow-origins=*".into());
             browser.switches = Some(extra.join(" "));
@@ -201,18 +219,40 @@ fn spawn_sampler(
     })
 }
 
-/// Waits for the browser's first web page, then visits every site in it.
+/// Waits for the browser's first web page, then runs the tab phase on the
+/// sites after the first, then visits every site in the first tab.
 /// Returns the navigations and the time from launch to the first page's paint.
-fn visit(port: u16, sites: &[Site], launched: f64) -> anyhow::Result<(Vec<Nav>, Option<f64>)> {
+fn visit(
+    port: u16,
+    plan: &Plan<'_>,
+    mut hands: Box<dyn Hands>,
+    launched: f64,
+) -> anyhow::Result<(Vec<Nav>, Option<f64>)> {
+    let sites = plan.sites;
     let mut page = first_page(port)?;
+    let first_id = cdp::pages(port)?
+        .into_iter()
+        .find(|t| t.url.starts_with("http"))
+        .map(|t| t.id)
+        .unwrap_or_default();
     drive::prepare(&mut page)?;
-    let (shown, _, offset) = drive::wait_shown(&mut page, launched)?;
+    let (shown, _, _) = drive::wait_shown(&mut page, launched)?;
     // The first page loaded before the probe was in it, so its paint is read
     // from the buffered entry, on the page's clock.
     let launch_ms = shown.map(|s| s.ms);
-    let _ = offset;
     drive::settle(&mut page);
     let mut navs = Vec::new();
+    if plan.tabs {
+        let tab_sites = &sites[1.min(sites.len())..sites.len().min(plan.tab_sites + 1)];
+        if let Err(error) = tabs::run(hands.as_mut(), port, tab_sites, &mut navs) {
+            tracing::warn!(error = %format!("{error:#}"), "tab phase failed");
+        }
+        hands.select(&sites[0].host(), &first_id)?;
+        drive::settle(&mut page);
+    }
+    if !plan.links {
+        return Ok((navs, launch_ms));
+    }
     for (i, site) in sites.iter().enumerate() {
         if i > 0 {
             let input = drive::open(&mut page, &site.start)?;
@@ -227,11 +267,12 @@ fn visit(port: u16, sites: &[Site], launched: f64) -> anyhow::Result<(Vec<Nav>, 
 /// On a site's start page: click its link, go back, go forward.
 fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
     let host = site.host();
-    for source in Source::ALL {
+    for source in Source::PAGE {
         let act = match source {
             Source::Link => drive::click_link(page, &site.link).map(|(_, t)| t),
             Source::Back => drive::history(page, -1),
             Source::Forward => drive::history(page, 1),
+            _ => continue,
         };
         let nav = act.and_then(|input| {
             let (shown, reading, offset) = drive::wait_shown(page, input)?;
