@@ -94,6 +94,9 @@ pub(crate) fn run(
     };
     let result = visit(port, plan, hands, launched, round);
     let end = tandem_memory::measure(pid).ok();
+    let cpu_s = tandem_energy::snapshot(pid).map_or(0.0, |s| {
+        s.processes.iter().map(|p| p.counters.cpu_ns).sum::<u64>() as f64 / 1e9
+    });
     stop.store(true, Ordering::Relaxed);
     let _ = sampler.join();
     let tree: Vec<(i32, String)> = end
@@ -124,6 +127,7 @@ pub(crate) fn run(
         memory: Memory {
             end_mb,
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
+            cpu_s,
         },
         ahead,
     })
@@ -301,7 +305,12 @@ fn visit(
         }
         // Count only what the site gets from the click on.
         let _ = replay::take_requests();
+        let before = navs.len();
         let clicked = visit_site(&mut page, site, &mut hand, &mut navs);
+        ahead.prerenders_shown += navs[before..]
+            .iter()
+            .filter(|n| n.source == Source::Link && n.served == Some(Served::Ahead))
+            .count();
         let requests = replay::take_requests();
         if let Some(clicked) = &clicked {
             ahead.add_click(
@@ -312,9 +321,7 @@ fn visit(
             link_again(&mut page, site, &mut hand, hands.as_mut(), &mut navs);
             let _ = replay::take_requests();
         }
-        let (loaded, opened) = drive::ahead_since(&mut page);
-        ahead.loaded += loaded;
-        ahead.opened += opened;
+        ahead = ahead.plus(drive::ahead_since(&mut page));
     }
     Ok((navs, launch_ms, ahead))
 }
@@ -362,6 +369,9 @@ fn visit_site(
         };
         let nav = act.and_then(|input| {
             let (shown, reading, offset) = drive::wait_shown(page, input)?;
+            if shown.is_none() {
+                tracing::warn!(site = %host, ?source, state = %page.describe(), "never showed");
+            }
             Ok(Nav {
                 site: host.clone(),
                 source,

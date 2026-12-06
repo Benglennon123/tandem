@@ -11,6 +11,8 @@ Not as it stands. The patch works and is cheap to carry, but prerender on press 
 
 Ship only if links under 50 ms rise well above prefetch's level, with no missed clicks.
 
+Both follow-ups are done, in [links prerendered on hover](instant-experiments.md#links-prerendered-on-hover-2026-12-06). The missed clicks were the benchmark losing the tab's page, not the browser. Prerender after a 120 ms hover took links under 50 ms from 22% to 78%, with no missed clicks, for about 20 MB at the end. It shipped on for everyone in [ADR 0064](../adr/0064-prerender-links-on-hover.md).
+
 Measured on 2026-12-06, `just instant-bench --rounds 3 --phases links --sites 12 --pointer human`, prerender on press against today's link ahead (prefetch), 36 link clicks each, interleaved:
 
 | | Under 50 ms | Under 100 ms | p50 | p95 | Memory end | Memory peak |
@@ -51,7 +53,7 @@ Read in `libcef/browser/browser_info.cc` and `browser_contents_delegate.cc` at c
 
 ## 2. Cost of carrying the patch
 
-The patch is [`scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch`](../../scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch), 38 lines over 3 files. It does nothing without `--enable-cef-prerender`. It is not in `cef-patches/`, since `build-cef-codecs.sh` applies every patch there. To ship, it would become `0005` after the four macOS decoder patches.
+The patch was `scripts/release/cef-patches-experimental/prerender-behind-a-switch.patch`, since shipped as [`cef-patches/0005-prerender-links-on-hover.patch`](../../scripts/release/cef-patches/0005-prerender-links-on-hover.patch) (ADR 0064), 38 lines over 3 files. It does nothing without `--enable-cef-prerender`. It is not in `cef-patches/`, since `build-cef-codecs.sh` applies every patch there. To ship, it would become `0005` after the four macOS decoder patches.
 
 - `alloy/alloy_browser_host_impl.cc`: the gate, behind the switch.
 - `browser_info.cc`: no `SetMainFrame` for a frame in the prerendering lifecycle state. Activation already sets it.
@@ -71,7 +73,7 @@ What exists:
 
 - **Prerender on press**, behind `TANDEM_LINK_PRERENDER=1`, a `Test` flag on the branch `t3/prerender-experiment`, not merged. A press asks for a prerender as well as the prefetch, in one speculation rule, and the app passes `--enable-cef-prerender`. On a CEF without the patch, Chromium refuses the prerender and the prefetch carries on.
 - **The instant bench attaches as Puppeteer does.** It used to connect to each page's own DevTools socket. Chromium refuses prerendering in such a page (`PrerenderingDisabledByDevTools`), in Chrome as much as tandem. Now it goes through the browser socket to the tab target, follows the tab to a prerendered page when it is shown, and adds its probe there too. This also lets Chrome prerender in the bench where sites ask for it, which it could not before.
-- **A probe for side effects**, [`scripts/check/prerender-probe.mjs`](../../scripts/check/prerender-probe.mjs). It drives a background run over DevTools on `localtest.me`, a name for this machine that link ahead does not treat as a local network. It presses on a link and drags off, then clicks, then loads a page with its own prerender rule in a human tab and an agent tab. It reports Chromium's preload statuses, the tab's URL as tandem's broker sees it, every request the local server got, and crash lines in the log.
+- **A probe for side effects**, `scripts/check/prerender-probe.mjs`, since replaced by `just prerender-check`. It drives a background run over DevTools on `localtest.me`, a name for this machine that link ahead does not treat as a local network. It presses on a link and drags off, then clicks, then loads a page with its own prerender rule in a human tab and an agent tab. It reports Chromium's preload statuses, the tab's URL as tandem's broker sees it, every request the local server got, and crash lines in the log.
 
 ### What the probe found, with the patched CEF and the flag
 

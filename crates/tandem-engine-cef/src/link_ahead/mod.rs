@@ -1,4 +1,4 @@
-//! Links loaded ahead in the human's tabs. See ADR 0062.
+//! Links loaded ahead in the human's tabs. See ADR 0062 and ADR 0064.
 //!
 //! A person rests the pointer on a link and holds the button down before the
 //! click lands. The human's tabs get `ahead.js` in each main frame of a page
@@ -17,15 +17,17 @@
 //! forbids inline scripts refuses the rule. There the script falls back to a
 //! `<link rel=prefetch>`, which the policy allows for the page's own origin.
 //!
-//! Never in a private window, and off while an agent holds the tab: `browser`
-//! tells the renderer, which flips the script's switch.
+//! The script also prerenders a link the pointer rests on for 120 ms, or
+//! presses, so the click shows a page already laid out. See `prerender`.
 //!
-//! Chromium's prerendering would show the page at once, but Alloy browsers
-//! refuse it (`PreloadingDisabled`): CEF's delegate returns that. See
-//! `docs/research/instant-prerender.md`.
+//! Never in a private window, and off while an agent holds the tab: `browser`
+//! tells the renderer, which flips the script's switch. Before it prerenders,
+//! the script asks `browser` whether the tab would open the link in a new tab,
+//! as a pinned tab does. Then it only prefetches.
 
 #[cfg(feature = "cef")]
 pub(crate) mod browser;
+pub(crate) mod prerender;
 #[cfg(feature = "cef")]
 pub(crate) mod renderer;
 pub(crate) mod rules;
@@ -41,11 +43,25 @@ const EXTRA_KEY: &str = "tandem.link_ahead";
 /// one argument is a bool.
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const HELD_MESSAGE: &str = "tandem.link_ahead.held";
+/// Process message asking the browser process whether a link may be
+/// prerendered. Its one argument is the link.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const ASK_MESSAGE: &str = "tandem.link_ahead.ask";
+/// The answer: the link, and whether it may be prerendered.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const ANSWER_MESSAGE: &str = "tandem.link_ahead.answer";
+
+/// Name of the native function the renderer gives the script, for the browser
+/// side route. The script takes it and deletes it before the
+/// page's scripts run.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+const NATIVE: &str = "__tandemLinkAhead";
 
 /// The script, before its lists are filled in.
 const TEMPLATE: &str = include_str!("ahead.js");
 
-/// The page's script. It evaluates to a function that turns it on or off.
+/// The page's script. It evaluates to a function that turns it on or off, or
+/// takes the answer to whether a link may be prerendered.
 pub(crate) fn script() -> String {
     let list = |items: &[&str]| serde_json::to_string(items).unwrap_or_else(|_| "[]".into());
     let pairs: Vec<[&str; 2]> = ACTION_PAIRS.iter().map(|(a, b)| [*a, *b]).collect();
@@ -59,9 +75,14 @@ pub(crate) fn script() -> String {
         .replace("__SECRET_RUN__", &SECRET_RUN.to_string())
         .replace("__FILES__", &list(rules::FILE_TYPES))
         .replace("__OPT_OUT__", &list(rules::OPT_OUT_CLASSES))
+        .replace(
+            "__NATIVE__",
+            &serde_json::to_string(NATIVE).unwrap_or_default(),
+        )
 }
 
-/// Flags a new human tab for the script. Never for a private window.
+/// Flags a new human tab for the script, and lets the patched CEF prerender in
+/// it. Never for a private window.
 #[cfg(feature = "cef")]
 pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>, private: bool) {
     if private {
@@ -72,6 +93,7 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>, private: bool)
     }
     if let Some(extra) = extra.as_ref() {
         extra.set_bool(Some(&CefString::from(EXTRA_KEY)), 1);
+        extra.set_bool(Some(&CefString::from(prerender::EXTRA_KEY)), 1);
     }
 }
 
@@ -82,13 +104,18 @@ mod tests {
     #[test]
     fn the_script_gets_every_list() {
         let js = script();
-        assert!(!js.contains("__"), "a placeholder is left");
+        let left = js
+            .split("__")
+            .skip(1)
+            .any(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()));
+        assert!(!left, "a placeholder is left");
         assert!(js.contains(r#""logout""#));
         assert!(js.contains(r#"["mark","read"]"#));
         assert!(js.contains(r#""signature""#));
         assert!(js.contains(r#""dmg""#));
         assert!(js.contains(r#""no-prefetch""#));
         assert!(js.contains("const SECRET_RUN = 16;"));
+        assert!(js.contains(r#"const NATIVE = "__tandemLinkAhead";"#));
         assert!(
             js.contains("securitypolicyviolation"),
             "no fallback for a strict policy"

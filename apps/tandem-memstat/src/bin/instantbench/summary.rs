@@ -127,6 +127,8 @@ pub(crate) struct LabelSummary {
     pub(crate) memory_end_mb: Option<Spread>,
     /// The peak of each run, in MB.
     pub(crate) memory_peak_mb: Option<Spread>,
+    /// CPU time of each run, in seconds.
+    pub(crate) cpu_s: Option<Spread>,
     /// Pages loaded ahead and the requests clicks cost, over every run.
     pub(crate) ahead: Ahead,
 }
@@ -163,6 +165,7 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                 sources,
                 memory_end_mb: Spread::of(mine.iter().map(|r| r.memory.end_mb).collect()),
                 memory_peak_mb: Spread::of(mine.iter().map(|r| r.memory.peak_mb).collect()),
+                cpu_s: Spread::of(mine.iter().map(|r| r.memory.cpu_s).collect()),
                 ahead: mine
                     .iter()
                     .fold(Ahead::default(), |sum, r| sum.plus(r.ahead)),
@@ -194,6 +197,8 @@ pub(crate) struct Diff {
     pub(crate) memory_end_mb: Option<Spread>,
     /// The change in peak memory, in MB.
     pub(crate) memory_peak_mb: Option<Spread>,
+    /// The change in CPU time, in seconds.
+    pub(crate) cpu_s: Option<Spread>,
 }
 
 /// B minus A in each round both ran, labels `a` and `b`.
@@ -262,6 +267,12 @@ pub(crate) fn diff(runs: &[Run], a: &str, b: &str) -> Diff {
                 .map(|(ra, rb)| rb.memory.peak_mb - ra.memory.peak_mb)
                 .collect(),
         ),
+        cpu_s: Spread::of(
+            pairs
+                .iter()
+                .map(|(ra, rb)| rb.memory.cpu_s - ra.memory.cpu_s)
+                .collect(),
+        ),
     }
 }
 
@@ -323,10 +334,14 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
         };
         let _ = writeln!(
             out,
-            "{:<10} end {}, peak {}, {} runs",
+            "{:<10} end {}, peak {}, cpu {}, {} runs",
             s.label,
             mb(s.memory_end_mb),
             mb(s.memory_peak_mb),
+            s.cpu_s.map_or_else(
+                || "-".into(),
+                |x| format!("{:.1} s ({:.1} to {:.1})", x.median, x.min, x.max)
+            ),
             s.runs
         );
     }
@@ -335,11 +350,14 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
         let a = s.ahead;
         let _ = writeln!(
             out,
-            "{:<10} loaded {}, opened {}, not opened {}",
+            "{:<10} loaded {}, opened {}, not opened {}; prerendered {}, shown {}, wasted {}",
             s.label,
             a.loaded,
             a.opened,
-            a.loaded.saturating_sub(a.opened)
+            a.loaded.saturating_sub(a.opened),
+            a.prerenders,
+            a.prerenders_shown,
+            a.prerenders.saturating_sub(a.prerenders_shown)
         );
     }
     let _ = writeln!(
@@ -391,6 +409,15 @@ pub(crate) fn render_diff(diff: &Diff, a: &str, b: &str) -> String {
         spread(diff.memory_end_mb, " MB"),
         spread(diff.memory_peak_mb, " MB")
     );
+    let _ = writeln!(
+        out,
+        "{:<11} {}",
+        "cpu",
+        diff.cpu_s.map_or_else(
+            || "-".into(),
+            |s| format!("{:+.1} s ({:+.1} to {:+.1})", s.median, s.min, s.max)
+        )
+    );
     out
 }
 
@@ -424,6 +451,7 @@ mod tests {
             wall_ms: 0.0,
             navs: link.iter().map(|&t| nav(Source::Link, Some(t))).collect(),
             memory: Memory {
+                cpu_s: 0.0,
                 end_mb,
                 peak_mb: end_mb + 10.0,
             },

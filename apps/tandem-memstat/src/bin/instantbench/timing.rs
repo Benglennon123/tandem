@@ -119,6 +119,15 @@ pub(crate) fn count_ahead(statuses: impl IntoIterator<Item = String>) -> (usize,
         })
 }
 
+/// Prerenders started, from the statuses of Chromium's
+/// `Preload.prerenderStatusUpdated` reports: `Running` once started. A
+/// prerender cancelled before it ran never says it. Its `Success` goes to the
+/// page it became, which the tab's session may not hear, so shown prerenders
+/// are counted from the navigations instead.
+pub(crate) fn count_prerenders(statuses: impl IntoIterator<Item = String>) -> usize {
+    statuses.into_iter().filter(|s| s == "Running").count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,5 +226,13 @@ mod tests {
     fn pages_ahead_count_when_ready_and_open_when_used() {
         let statuses = ["Running", "Ready", "Success", "Running", "Ready", "Failure"];
         assert_eq!(count_ahead(statuses.map(str::to_owned)), (2, 1));
+    }
+
+    #[test]
+    fn prerenders_count_when_running() {
+        let statuses = [
+            "Pending", "Running", "Ready", "Success", "Running", "Failure",
+        ];
+        assert_eq!(count_prerenders(statuses.map(str::to_owned)), 2);
     }
 }

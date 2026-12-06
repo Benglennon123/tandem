@@ -38,7 +38,7 @@ fn transition_of(request: &Request) -> u32 {
 
 /// Asks the app whether `url` leaves the page's start page. False until the app
 /// made the page a start point.
-fn leaves_start_page(slot: &StartPageSlot, url: &str) -> bool {
+pub(super) fn leaves_start_page(slot: &StartPageSlot, url: &str) -> bool {
     let leaves = slot
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)

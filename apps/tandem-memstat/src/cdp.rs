@@ -137,6 +137,9 @@ pub struct Page {
     others: Vec<(String, String)>,
     /// Commands every page in the tab gets, as it attaches.
     setup: Vec<(String, Value)>,
+    /// Set when the followed page detached and no shown page took its place.
+    /// The next call attaches the tab's shown page afresh.
+    lost: bool,
 }
 
 impl Page {
@@ -162,6 +165,7 @@ impl Page {
             tab_session: None,
             others: Vec::new(),
             setup: Vec::new(),
+            lost: false,
         })
     }
 
@@ -199,6 +203,7 @@ impl Page {
             tab_session: None,
             others: Vec::new(),
             setup: Vec::new(),
+            lost: false,
         };
         page.call("Target.setDiscoverTargets", json!({ "discover": true }))?;
         let tabs = page.call(
@@ -300,17 +305,17 @@ impl Page {
                     let (_, session) = self.others.remove(at);
                     tracing::debug!(%session, "page shown, following it");
                     self.session = Some(session);
+                    self.lost = false;
                 }
             }
             Some("Target.detachedFromTarget") => {
                 let gone = params["sessionId"].as_str();
                 tracing::debug!(gone = ?gone, current = ?self.session, others = self.others.len(), "page detached");
                 self.others.retain(|(_, s)| Some(s.as_str()) != gone);
-                if gone.is_some()
-                    && gone == self.session.as_deref()
-                    && let Some((_, session)) = self.others.pop()
-                {
-                    self.session = Some(session);
+                // The pages left in `others` are prerenders not yet shown, so
+                // none of them is the tab's page. Find the shown one afresh.
+                if gone.is_some() && gone == self.session.as_deref() {
+                    self.lost = true;
                 }
             }
             _ => {}
@@ -328,8 +333,107 @@ impl Page {
         std::mem::take(&mut self.events)
     }
 
-    /// Sends `method` and waits for its reply, skipping events.
+    /// Attaches the tab's shown page afresh, after the followed one detached.
+    /// Goes through the tab target again, as [`Page::attach_tab`] does, since
+    /// Chromium refuses to prerender in a page attached on its own. Each page
+    /// the tab attaches gets the setup commands. Takes the first tab, so a run
+    /// with several tabs can follow the wrong one.
+    fn reattach(&mut self) -> anyhow::Result<()> {
+        self.lost = false;
+        self.session = None;
+        let tabs = self.call(
+            "Target.getTargets",
+            json!({ "filter": [{ "type": "tab" }] }),
+        )?;
+        let tab = tabs["targetInfos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find_map(|t| t["targetId"].as_str())
+            .context("no tab to attach")?
+            .to_owned();
+        if let Some(old) = self.tab_session.take() {
+            let _ = self.call("Target.detachFromTarget", json!({ "sessionId": old }));
+        }
+        self.others.clear();
+        let attached = self.call(
+            "Target.attachToTarget",
+            json!({ "targetId": tab, "flatten": true }),
+        )?;
+        let tab_session = attached["sessionId"]
+            .as_str()
+            .context("no tab session")?
+            .to_owned();
+        self.tab_session = Some(tab_session.clone());
+        self.session = Some(tab_session);
+        self.call(
+            "Target.setAutoAttach",
+            json!({ "autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true }),
+        )?;
+        self.session = None;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            let targets = self.call("Target.getTargets", json!({}))?;
+            let shown = |id: &str| {
+                targets["targetInfos"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|t| {
+                        t["targetId"] == id
+                            && t["type"] == "page"
+                            && t["subtype"].as_str().unwrap_or_default().is_empty()
+                    })
+            };
+            if let Some(at) = self.others.iter().position(|(id, _)| shown(id)) {
+                let (target, session) = self.others.remove(at);
+                tracing::debug!(%target, %session, "page lost, followed the tab's shown page");
+                self.session = Some(session);
+                // A script for new documents also runs in this one, which
+                // loaded before the attach.
+                for (method, params) in self.setup.clone() {
+                    if method == "Page.addScriptToEvaluateOnNewDocument" {
+                        let source = params["source"].clone();
+                        self.call("Runtime.evaluate", json!({ "expression": source }))?;
+                    }
+                }
+                return Ok(());
+            }
+        }
+        bail!("the tab attached no shown page")
+    }
+
+    /// Sends `method` and waits for its reply, skipping events. A page session
+    /// the browser no longer knows, with no detach seen, is lost too: the tab's
+    /// shown page is attached afresh and the call sent again, once. Input is
+    /// never sent twice: input to a page that gave way did its work there.
     pub fn call(&mut self, method: &str, params: Value) -> anyhow::Result<Value> {
+        let before = self.session.clone();
+        match self.call_once(method, params.clone()) {
+            Err(error)
+                if self.tab_session.is_some()
+                    && before != self.tab_session
+                    && error
+                        .to_string()
+                        .contains("Session with given id not found") =>
+            {
+                tracing::debug!(method, "page session gone");
+                if self.session == before {
+                    self.lost = true;
+                }
+                if method.starts_with("Input.") {
+                    return Ok(Value::Null);
+                }
+                self.call_once(method, params)
+            }
+            result => result,
+        }
+    }
+
+    fn call_once(&mut self, method: &str, params: Value) -> anyhow::Result<Value> {
+        if self.lost {
+            self.reattach()?;
+        }
         let id = self.next;
         self.next += 1;
         let mut message = json!({ "id": id, "method": method, "params": params });
@@ -337,10 +441,24 @@ impl Page {
             message["sessionId"] = json!(session);
         }
         self.socket.send(&message.to_string())?;
-        let deadline = Instant::now() + Duration::from_secs(30);
+        let sent_to = self.session.clone();
+        let mut deadline = Instant::now() + Duration::from_secs(30);
+        let mut lost_at = None;
         while Instant::now() < deadline {
             let reply: Value = serde_json::from_str(&self.socket.receive()?)?;
             self.follow(&reply)?;
+            // The page this went to gave way to a prerendered one, and may never
+            // reply. `call` sends it again to the new page.
+            let page = sent_to.is_some() && sent_to != self.tab_session;
+            if page && self.session != sent_to {
+                bail!("{method}: Session with given id not found (the followed page changed)");
+            }
+            // It detached: wait a moment for the page that takes its place.
+            if page && self.lost && lost_at.is_none() {
+                let at = Instant::now() + Duration::from_secs(1);
+                lost_at = Some(at);
+                deadline = deadline.min(at);
+            }
             if reply["id"].as_u64() != Some(id) {
                 let ours = self.session.is_none()
                     || reply["method"] == "Target.attachedToTarget"
@@ -355,7 +473,43 @@ impl Page {
             }
             return Ok(reply["result"].clone());
         }
+        if lost_at.is_some() {
+            bail!("{method}: Session with given id not found (the followed page detached)");
+        }
         bail!("{method}: no reply")
+    }
+
+    /// The tab's page targets as the browser lists them, and the sessions this
+    /// side follows, for a log line when a page goes missing.
+    pub fn describe(&mut self) -> String {
+        let session = self.session.take();
+        let targets = self.call("Target.getTargets", json!({}));
+        self.session = session;
+        let pages: Vec<String> = targets
+            .map(|t| {
+                t["targetInfos"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|t| t["type"] == "page")
+                    .map(|t| {
+                        format!(
+                            "{} {} {} attached={}",
+                            t["targetId"].as_str().unwrap_or_default(),
+                            t["subtype"].as_str().unwrap_or("-"),
+                            t["url"].as_str().unwrap_or_default(),
+                            t["attached"]
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        format!(
+            "session {:?}, others {:?}, pages [{}]",
+            self.session,
+            self.others,
+            pages.join("; ")
+        )
     }
 
     /// Runs `expression` in the page and returns its value.

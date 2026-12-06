@@ -1,0 +1,273 @@
+Lets Alloy browsers prerender, for tandem's links prerendered on hover.
+
+CEF refuses prerendering in every browser (CEF issues #3664 and #3846), since
+its frame tracking took a prerendered page's main frame for the browser's.
+With --enable-cef-prerender:
+
+- A browser whose extra info has `cef.prerender` set may prerender. tandem
+  sets it on the human's tabs, never on private windows or agent tabs.
+- A prerendered page stays out of the browser's main frame and its load and
+  address callbacks until it is shown.
+- A prerendered page's navigations never reach the client's OnBeforeBrowse,
+  which CEF would report as the main frame's. One to a scheme a page cannot
+  load is cancelled. A prerendered page opens no popup.
+- A `cef-speculation` process message from a main frame's renderer sets that
+  frame's speculation candidates from the browser side: one same-origin link
+  to prefetch, and maybe prerender. tandem uses it on pages whose
+  Content-Security-Policy refuses its inline rule.
+
+Without the switch nothing changes. See docs/adr/0064-prerender-links-on-hover.md.
+
+diff --git a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
+index 83bbddd59..2f30be70f 100644
+--- a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
++++ b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
+@@ -1140,6 +1140,20 @@ bool AlloyBrowserHostImpl::IsBackForwardCacheSupported(
+ content::PreloadingEligibility AlloyBrowserHostImpl::IsPrerender2Supported(
+     content::WebContents& web_contents,
+     content::PreloadingTriggerType trigger_type) {
++  // tandem: --enable-cef-prerender opts in. The frame tracking changes in
++  // browser_info.cc and browser_contents_delegate.cc keep a prerendered page
++  // out of the browser's main frame and its load and address callbacks until
++  // it is shown. See tandem's docs/research/prerender-decision.md.
++  // Only a browser the client marked with `cef.prerender` in its extra info,
++  // so the client keeps it out of private windows and automated tabs.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "enable-cef-prerender")) {
++    auto extra_info = browser_info()->extra_info();
++    if (extra_info && extra_info->HasKey("cef.prerender") &&
++        extra_info->GetBool("cef.prerender")) {
++      return content::PreloadingEligibility::kEligible;
++    }
++  }
+   // Prerender is not supported in CEF. See issue #3664.
+   return content::PreloadingEligibility::kPreloadingDisabled;
+ }
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 33632d26b..a8695b499 100644
+--- a/cef/libcef/browser/browser_contents_delegate.cc
++++ b/cef/libcef/browser/browser_contents_delegate.cc
+@@ -21,6 +21,7 @@
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/page_navigator.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/render_widget_host_observer.h"
+@@ -608,6 +609,14 @@ void CefBrowserContentsDelegate::DidFinishNavigation(
+     return;
+   }
+ 
++  // tandem: a prerendered page is not on screen. Its activation reports it.
++  if (navigation_handle->IsInPrerenderedMainFrame() ||
++      (navigation_handle->HasCommitted() &&
++       navigation_handle->GetRenderFrameHost()->IsInLifecycleState(
++           content::RenderFrameHost::LifecycleState::kPrerendering))) {
++    return;
++  }
++
+   if (navigation_handle->IsInPrimaryMainFrame() &&
+       navigation_handle->HasCommitted()) {
+     // A primary main frame navigation has occured.
+@@ -641,7 +650,10 @@ void CefBrowserContentsDelegate::DidFinishNavigation(
+     // history state).
+     if (!navigation_handle->IsSameDocument()) {
+       OnLoadStart(frame.get(), navigation_handle->GetPageTransition());
+-      if (navigation_handle->IsServedFromBackForwardCache()) {
++      if (navigation_handle->IsServedFromBackForwardCache() ||
++          (navigation_handle->IsPrerenderedPageActivation() &&
++           navigation_handle->GetRenderFrameHost()
++               ->IsDocumentOnLoadCompletedInMainFrame())) {
+         // We won't get an OnLoadEnd notification from anywhere else.
+         OnLoadEnd(frame.get(), navigation_handle->GetURL(), 0);
+       }
+@@ -664,6 +676,11 @@ void CefBrowserContentsDelegate::DidFailLoad(
+     content::RenderFrameHost* render_frame_host,
+     const GURL& validated_url,
+     int error_code) {
++  // tandem: nothing is reported for a prerendered page.
++  if (render_frame_host->IsInLifecycleState(
++          content::RenderFrameHost::LifecycleState::kPrerendering)) {
++    return;
++  }
+   // The navigation failed after commit. OnLoadStart was called so we also
+   // call OnLoadEnd.
+   auto frame = browser_info_->GetFrameForHost(render_frame_host);
+@@ -675,6 +692,12 @@ void CefBrowserContentsDelegate::DidFailLoad(
+ void CefBrowserContentsDelegate::DidFinishLoad(
+     content::RenderFrameHost* render_frame_host,
+     const GURL& validated_url) {
++  // tandem: nothing is reported for a prerendered page. A page that finished
++  // loading before it was shown gets OnLoadEnd on activation.
++  if (render_frame_host->IsInLifecycleState(
++          content::RenderFrameHost::LifecycleState::kPrerendering)) {
++    return;
++  }
+   auto frame = browser_info_->GetFrameForHost(render_frame_host);
+   if (!frame) {
+     return;
+diff --git a/cef/libcef/browser/browser_info.cc b/cef/libcef/browser/browser_info.cc
+index b23d2e879..ddae21d25 100644
+--- a/cef/libcef/browser/browser_info.cc
++++ b/cef/libcef/browser/browser_info.cc
+@@ -141,6 +141,10 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+   // frame/routing ID. However, we won't replace the main frame with a
+   // speculative RFH until after it's swapped in, and we'll generally prefer to
+   // return a non-speculative RFH for the same node ID if one exists.
++  // tandem: a prerendered page's main frame never becomes the browser's main
++  // frame until it is shown. FrameHostStateChanged sets it on activation.
++  const bool is_prerendering = host->IsInLifecycleState(
++      content::RenderFrameHost::LifecycleState::kPrerendering);
+   const bool is_speculative = (static_cast<content::RenderFrameHostImpl*>(host)
+                                    ->frame_tree_node()
+                                    ->render_manager()
+@@ -165,7 +169,7 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+ 
+       if (info->is_speculative_ && !is_speculative) {
+         // Upgrade the frame info from speculative to non-speculative.
+-        if (info->is_main_frame_) {
++        if (info->is_main_frame_ && !is_prerendering) {
+           // Set the main frame object.
+           SetMainFrame(browser_, info->frame_);
+         }
+@@ -182,7 +186,7 @@ void CefBrowserInfo::MaybeCreateFrame(content::RenderFrameHost* host) {
+     // Create a new frame object.
+     frame_info->frame_ = new CefFrameHostImpl(this, host);
+     MaybeNotifyFrameCreated(frame_info->frame_);
+-    if (is_main_frame && !is_speculative) {
++    if (is_main_frame && !is_speculative && !is_prerendering) {
+       SetMainFrame(browser_, frame_info->frame_);
+     }
+ 
+diff --git a/cef/libcef/browser/browser_info_manager.cc b/cef/libcef/browser/browser_info_manager.cc
+index 0ad39d1e5..65806fb02 100644
+--- a/cef/libcef/browser/browser_info_manager.cc
++++ b/cef/libcef/browser/browser_info_manager.cc
+@@ -121,6 +121,12 @@ bool CefBrowserInfoManager::CanCreateWindow(
+     bool* no_javascript_access) {
+   CEF_REQUIRE_UIT();
+ 
++  // tandem: a prerendered page opens nothing until it is shown.
++  if (opener && opener->IsInLifecycleState(
++                    content::RenderFrameHost::LifecycleState::kPrerendering)) {
++    return false;
++  }
++
+   content::OpenURLParams params(target_url, referrer, disposition,
+                                 ui::PAGE_TRANSITION_LINK,
+                                 /*is_renderer_initiated=*/true);
+diff --git a/cef/libcef/browser/frame_host_impl.cc b/cef/libcef/browser/frame_host_impl.cc
+index a9bd3397e..7e5d5c0a8 100644
+--- a/cef/libcef/browser/frame_host_impl.cc
++++ b/cef/libcef/browser/frame_host_impl.cc
+@@ -24,8 +24,59 @@
+ #include "content/public/browser/web_contents.h"
+ #include "services/service_manager/public/cpp/interface_provider.h"
+ 
++// tandem: for the browser side speculation route below.
++#include "base/command_line.h"
++#include "content/browser/preloading/preloading_decider.h"
++#include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
++
+ namespace {
+ 
++// tandem: link ahead asks for a link to be prefetched, and maybe prerendered,
++// from the browser side on a page whose Content-Security-Policy refuses its
++// inline speculation rule. Arguments: the URL, empty to drop it, and whether
++// to prerender. Only a same-origin http or https link of an active primary
++// main frame, and only with --enable-cef-prerender. The candidates replace
++// the page's own. See tandem's docs/research/instant-experiments.md.
++constexpr char kTandemSpeculationMessage[] = "cef-speculation";
++
++void ApplyTandemSpeculation(content::RenderFrameHost* host,
++                            const base::ListValue& arguments) {
++  if (!host || !host->IsActive() || !host->IsInPrimaryMainFrame()) {
++    return;
++  }
++  std::vector<blink::mojom::SpeculationCandidatePtr> candidates;
++  const std::string* spec =
++      arguments.size() > 0 ? arguments[0].GetIfString() : nullptr;
++  if (spec && !spec->empty()) {
++    const GURL url(*spec);
++    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() ||
++        !host->GetLastCommittedOrigin().IsSameOriginWith(url)) {
++      return;
++    }
++    const bool prerender =
++        arguments.size() > 1 && arguments[1].GetIfBool().value_or(false);
++    GURL::Replacements no_ref;
++    no_ref.ClearRef();
++    const GURL referrer = host->GetLastCommittedURL().ReplaceComponents(no_ref);
++    for (auto action : {blink::mojom::SpeculationAction::kPrefetch,
++                        blink::mojom::SpeculationAction::kPrerender}) {
++      if (action == blink::mojom::SpeculationAction::kPrerender && !prerender) {
++        continue;
++      }
++      auto candidate = blink::mojom::SpeculationCandidate::New();
++      candidate->url = url;
++      candidate->action = action;
++      candidate->referrer = blink::mojom::Referrer::New(
++          referrer, network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin);
++      candidate->eagerness = blink::mojom::SpeculationEagerness::kImmediate;
++      candidate->tags = {std::nullopt};
++      candidates.push_back(std::move(candidate));
++    }
++  }
++  content::PreloadingDecider::GetOrCreateForCurrentDocument(host)
++      ->UpdateSpeculationCandidates(candidates);
++}
++
+ void StringVisitCallback(CefRefPtr<CefStringVisitor> visitor,
+                          base::ReadOnlySharedMemoryRegion response) {
+   string_util::ExecuteWithScopedCefString(
+@@ -668,6 +719,13 @@ void CefFrameHostImpl::OnRenderFrameDisconnect() {
+ 
+ void CefFrameHostImpl::SendMessage(const std::string& name,
+                                    base::ListValue arguments) {
++  // tandem: link ahead's browser side speculation route. See above.
++  if (name == kTandemSpeculationMessage &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "enable-cef-prerender")) {
++    ApplyTandemSpeculation(render_frame_host_, arguments);
++    return;
++  }
+   if (auto browser = GetBrowserHostBase()) {
+     if (auto client = browser->GetClient()) {
+       CefRefPtr<CefProcessMessageImpl> message(
+diff --git a/cef/libcef/browser/net/throttle_handler.cc b/cef/libcef/browser/net/throttle_handler.cc
+index d609766fe..399cbc6c1 100644
+--- a/cef/libcef/browser/net/throttle_handler.cc
++++ b/cef/libcef/browser/net/throttle_handler.cc
+@@ -13,6 +13,7 @@
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/page_navigator.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/web_contents.h"
+ 
+ namespace throttle {
+@@ -27,6 +28,23 @@ void NavigationOnUIThread(
+   CEF_REQUIRE_UIT();
+   CHECK(!should_run_async);
+ 
++  // tandem: a navigation in a prerendered page is not the tab's. CEF would
++  // report it as the browser's main frame, so the client never sees it, and
++  // nothing it handles, such as another app or a new tab, starts from a page
++  // not on screen. One to a scheme a page cannot load is cancelled, which
++  // cancels the prerender. See tandem's docs/adr/0064-prerender-links-on-hover.md.
++  content::RenderFrameHost* parent =
++      navigation_handle->GetParentFrameOrOuterDocument();
++  if (navigation_handle->IsInPrerenderedMainFrame() ||
++      (parent && parent->IsInLifecycleState(
++                     content::RenderFrameHost::LifecycleState::kPrerendering))) {
++    const GURL& url = navigation_handle->GetURL();
++    const bool web = url.SchemeIsHTTPOrHTTPS() || url.SchemeIs("about") ||
++                     url.SchemeIs("data") || url.SchemeIsBlob();
++    std::move(result_callback).Run(/*ignore_navigation=*/!web);
++    return;
++  }
++
+   const bool is_main_frame = navigation_handle->IsInMainFrame();
+   const auto global_id = frame_util::GetGlobalId(navigation_handle);
+ 

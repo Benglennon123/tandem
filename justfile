@@ -262,6 +262,12 @@ mem-day *ARGS:
 launch-test *ARGS:
     scripts/dev/launch-test.sh {{ARGS}}
 
+# Check links prerendered on hover in a background run: the address bar shows the
+# right page, a prerendered page opens nothing, an agent tab never prerenders. A
+# window shows for about 15 seconds. Build first with `just bundle-shell`. See ADR 0064.
+prerender-check APP="target/bundle/tandem-shell.app":
+    lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" node scripts/check/prerender-check.mjs {{APP}}
+
 # Kill tandem at random moments in background runs and check no session is lost.
 # Also kills the renderers and the GPU process. Windows show for a few seconds each.
 # Build first with `just bundle-shell`. Pass --rounds 20, --seed N, --keep, --app PATH.
