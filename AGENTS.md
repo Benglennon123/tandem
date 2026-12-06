@@ -33,7 +33,7 @@ Any change to UI, copy, colors, fonts, icons or motion must follow `docs/brand.m
 - `crates/tandem-site-rules`: the human's site rules for agents, in SQLite. The broker tells agents a site's rules and lets them add one. See `docs/adr/0051-site-rules-for-agents.md`.
 - `crates/tandem-tailors`: tailors, CSS and optional JavaScript the human keeps per site and tandem applies on every visit. The stored form, the store in the profile, review and approval, and the lint the review card shows. Plain data, no async, no engine. Which pages a tailor matches lives in `tandem_core::tailor`. See `docs/adr/0052-tailors-fit-a-site-to-you.md`.
 - `crates/tandem-import`: reads other browsers' bookmarks and history.
-- `crates/tandem-extensions`: Chrome extensions from the Web Store. Installs, updates, and the files Chromium and tandem's helper extension read at launch. Behind `TANDEM_EXTENSIONS=1`. See `docs/adr/0047-extensions-run-in-alloy-tabs.md`.
+- `crates/tandem-extensions`: Chrome extensions from the Web Store. Installs, updates, and the files Chromium and tandem's helper extension read at launch. See `docs/adr/0047-extensions-run-in-alloy-tabs.md`.
 - `crates/tandem-favicons`: site icons fetched before a first visit, cached by origin in the profile, and made to read on their tile.
 - `crates/tandem-telemetry`: anonymous usage, error and crash reports. Every event is listed in `docs/telemetry.md`. A new event gets a row there, and never carries a URL, title, search, typed text or path.
 - `crates/tandem-memory`: the memory a browser's process tree holds, by process role.

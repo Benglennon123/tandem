@@ -45,7 +45,7 @@ tandem is one browser shared by a human and their agents. One engine, Chromium t
 | `tandem-settings` | The human's settings: one versioned file at `<profile>/settings.json`. Search engine, import records, idle tab unloading, the telemetry switches and whether the welcome was shown. |
 | `tandem-history` | Browsing history in `<profile>/history.sqlite`: visits by the human and by agents, frecency ranking. |
 | `tandem-import` | One-time import of bookmarks and history from Safari, Chrome, Arc, Brave, Zen and Firefox into `<profile>/import/`, then merged into `tandem-history`. Counts saved passwords for setup without reading them. |
-| `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. Behind `TANDEM_EXTENSIONS=1`. See [extensions](#extensions). |
+| `tandem-extensions` | Chrome extensions from the Web Store: the installed list in `<profile>/extensions/`, the update check, CRX downloads, and the files Chromium and the helper read at launch. See [extensions](#extensions). |
 | `tandem-favicons` | Site icons for Essentials and pinned tabs before their first visit: icon links from the HTML head, then `/favicon.ico`, cached by origin in `<profile>/favicons/`. Also measures how well an icon reads on its tile, and tints or plates it when it does not. |
 | `tandem-telemetry` | Anonymous usage, error and crash reports to PostHog, only while the human allows it. A closed list of events, a local log of what was sent, and nothing from release builds made without a key. See [telemetry](telemetry.md). |
 | `tandem-energy` | How much CPU energy, CPU time and wakeups a browser's process tree uses, by role, from `proc_pid_rusage`. Backs `just energy` and `just energy-now`. See [performance](performance.md#energy). |
@@ -152,7 +152,7 @@ A tailor is CSS, and optional JavaScript, the human keeps on a site. It runs on 
 
 ## Extensions
 
-Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md). It is a prototype, on only with `TANDEM_EXTENSIONS=1`.
+Chrome extensions run in tandem's own tabs, which stay Alloy style. Chrome style cannot sit in our views on macOS. See [ADR 0047](adr/0047-extensions-run-in-alloy-tabs.md). It is on for everyone. Installing from the Web Store works. The management pane, popups and the agent guard are still to come.
 
 1. On an extension's Chrome Web Store page, the command bar offers "Add extension to tandem" (`Command::AddExtension`, a page command). `apps/tandem-shell/src/extensions.rs` asks the store's update URL for the newest version on a thread of its own, downloads the CRX into `<profile>/extensions/crx/`, and adds it to `installed.json`. The tab says "Restart to apply".
 2. Before CEF starts, `tandem_extensions::prepare` writes `<cef cache>/External Extensions/<id>.json` for each installed extension, and removes the file of one no longer installed. Chromium installs, updates or removes it at launch, under its store ID, and checks its signature.

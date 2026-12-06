@@ -168,15 +168,6 @@ pub const TAILORS: Flag = flag(
     "crates/tandem-tailors/src/lib.rs",
     Some(52),
 );
-/// Chrome extensions from the Web Store.
-pub const EXTENSIONS: Flag = flag(
-    "TANDEM_EXTENSIONS",
-    Kind::Product,
-    "Chrome extensions from the Web Store, the helper extension and \"Add extension to tandem\".",
-    Unset::Off,
-    "crates/tandem-extensions/src/lib.rs",
-    Some(47),
-);
 /// Web panels beside the page.
 pub const WEB_PANELS: Flag = flag(
     "TANDEM_WEB_PANELS",
@@ -474,7 +465,6 @@ pub const APP: Flag = flag(
 pub const ALL: &[Flag] = &[
     RECIPES,
     TAILORS,
-    EXTENSIONS,
     WEB_PANELS,
     LOAD_AHEAD,
     PASSKEYS,
