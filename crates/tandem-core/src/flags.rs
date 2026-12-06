@@ -177,6 +177,15 @@ pub const WEB_PANELS: Flag = flag(
     "crates/tandem-settings/src/panels.rs",
     Some(49),
 );
+/// Shows an unloaded tab's last frame at once when the human comes back to it.
+pub const LAST_FRAME: Flag = flag(
+    "TANDEM_LAST_FRAME",
+    Kind::Product,
+    "`1` keeps each hidden tab's last frame and shows it at once when an unloaded tab loads again.",
+    Unset::Off,
+    "apps/tandem-shell/src/last_frames.rs",
+    None,
+);
 /// Turns loading the command bar's top match ahead off, or down, for measuring.
 pub const LOAD_AHEAD: Flag = flag(
     "TANDEM_LOAD_AHEAD",
@@ -476,6 +485,7 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
+    LAST_FRAME,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

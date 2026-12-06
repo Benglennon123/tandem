@@ -62,6 +62,8 @@ pub(crate) enum Served {
     BackForwardCache,
     /// A page still loaded, shown again: a tab returned to.
     Live,
+    /// The tab's last frame, shown while its page loads again.
+    LastFrame,
     /// The document came from the HTTP cache.
     HttpCache,
     /// Fetched over a connection that was already open, or opened ahead.
@@ -77,6 +79,7 @@ impl Served {
             Served::Ahead => "ahead",
             Served::BackForwardCache => "bfcache",
             Served::Live => "live",
+            Served::LastFrame => "frame",
             Served::HttpCache => "cache",
             Served::Warm => "warm",
             Served::Cold => "cold",
@@ -104,6 +107,10 @@ pub(crate) struct Nav {
     pub(crate) clock_offset_ms: f64,
     /// What went wrong, if anything.
     pub(crate) error: Option<String>,
+    /// For a tab shown first as its last frame, when the live page painted,
+    /// from the input, in ms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) live_ms: Option<f64>,
     /// Whether the input was sent. A link the page lacks sends none, and the
     /// navigation does not count.
     pub(crate) sent: bool,

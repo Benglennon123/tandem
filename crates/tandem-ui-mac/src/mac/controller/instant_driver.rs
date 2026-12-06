@@ -9,7 +9,9 @@
 //! line back: `ok <epoch ms>` with the time the act ran, or `err <why>`. A
 //! Return that opened the page loaded ahead replies `ok <epoch ms> ahead <frame
 //! epoch ms>`, with the frame that showed it: that page painted while hidden, so
-//! the page itself cannot tell when it came on screen.
+//! the page itself cannot tell when it came on screen. A select that covered a
+//! tab loading again with its last frame replies `ok <epoch ms> frame <frame
+//! epoch ms>` the same way.
 //!
 //! Acts: `open` opens the command bar for a new tab, `type <text>` sets its input
 //! as typing does, `return` picks the top row, `escape` closes the bar, `select
@@ -184,7 +186,12 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 s.driver_key(sel!(cancelOperation:));
                 Ok("")
             }
-            Act::Select(text) => s.driver_select(text).map(|()| ""),
+            Act::Select(text) => {
+                let covers = crate::mac::page_veil::frame_covers();
+                s.driver_select(text)?;
+                let covered = crate::mac::page_veil::frame_covers() > covers;
+                Ok(if covered { " frame" } else { "" })
+            }
             Act::Unload(text) => s.driver_unload(text).map(|()| ""),
             Act::Close => {
                 s.perform(Command::CloseTab);

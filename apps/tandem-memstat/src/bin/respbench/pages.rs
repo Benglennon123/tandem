@@ -152,8 +152,9 @@ fn drive(page: &mut Page) -> anyhow::Result<()> {
 fn sum(reports: &Value) -> anyhow::Result<PageView> {
     let list: Vec<String> = serde_json::from_str(reports.as_str().unwrap_or("[]"))?;
     let mut total = PageView::default();
-    for json in list {
-        let view: PageView = serde_json::from_str(&json)?;
+    // The script's first paint note carries no view.
+    for json in list.iter().filter(|j| j.as_str() != "\"painted\"") {
+        let view: PageView = serde_json::from_str(json)?;
         total.count += view.count;
         total.interactions.extend(view.interactions);
         total.long_frames += view.long_frames;
