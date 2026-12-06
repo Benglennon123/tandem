@@ -123,6 +123,10 @@ The human is almost always working on the same Mac at the same time. Work in the
 - To check for stray dialogs or clipped and overlapping text, run `just bundle-shell` then `just visual-check`. It draws each welcome step from inside a background run, with no screen permission. See `docs/visual-checks.md`.
 - If a task truly needs the desktop, stop and ask first. Say what you will do and for how long. A yes covers that one task only.
 
+## Speed
+
+The goal is the web feeling like a native Mac app, with less memory than other browsers. Fix speed and feel in tandem first. Patch CEF only when a measured limit sits inside CEF. Keep each patch small and behind a switch where possible and measure its speed and memory.
+
 ## Benchmarks
 
 - After every change to agent tools, run `just bench-size`. It needs no model and takes seconds.

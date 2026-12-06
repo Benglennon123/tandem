@@ -26,7 +26,7 @@ I can watch them, and I can take over at any moment.
 ## Why
 
 - **Agents browse blind.** They get hidden browsers I can't see. They can't get past logins without me, and I can't step in without breaking my flow. The browser built into T3 Code fixed a lot of this for me, but I want it closer to where I actually browse and work.
-- **Browsers are heavy.** They eat memory. This one is built to be fast from day one, for developers to use every day. It's Mac only for now, since that's where most people who care about performance work. If enough people ask, Linux is likely next.
+- **Browsers are heavy.** They eat memory. tandem should make the web feel like a native Mac app, while using less memory than other browsers. It's built for developers to use every day. It's Mac only for now, since that's where most people who care about performance work. If enough people ask, Linux is likely next.
 - **Agent browsing is wasteful.** Dumping a full Wikipedia page into context is slow and burns tokens. Agents should use the browser the way we do.
 - **No "AI browser".** No random AI features, nothing moving on its own, no tabs renamed for you. Light, calm and clean, built on strong primitives.
 
