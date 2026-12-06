@@ -186,6 +186,7 @@ pub(super) fn match_actions(
         return Vec::new();
     }
     let lower = q.to_lowercase();
+    let account = account::state();
     let active = browser.active_tab().map(|t| t.id);
     let section = active.and_then(|t| browser.position(t)).map(|(s, _)| s);
     ACTIONS
@@ -202,8 +203,7 @@ pub(super) fn match_actions(
             }),
             Needs::Split => browser.active_split().is_some(),
             Needs::Tailors => active.is_some() && super::super::tailors::enabled(),
-            Needs::SignedOut => account::state() == AccountState::SignedOut,
-            Needs::SignedIn => account::state() == AccountState::SignedIn,
+            Needs::SignedOut | Needs::SignedIn => account_allows(*needs, account),
             Needs::StorePage => browser
                 .active_tab()
                 .is_some_and(|t| offers_add_extension(&t.url)),
@@ -264,6 +264,16 @@ pub fn tool_tip(label: &str, command: Command) -> String {
     match shortcut_label(command) {
         Some(keys) => format!("{label}  {keys}"),
         None => label.to_owned(),
+    }
+}
+
+/// Whether the account stands as an account action needs: sign in when signed out,
+/// sign out when signed in, neither while the account is off.
+fn account_allows(needs: Needs, account: AccountState) -> bool {
+    match needs {
+        Needs::SignedOut => account == AccountState::SignedOut,
+        Needs::SignedIn => account == AccountState::SignedIn,
+        _ => false,
     }
 }
 
@@ -352,20 +362,22 @@ mod tests {
         );
     }
 
-    /// The only test that sets the account state, so tests never race on it.
     #[test]
     fn account_actions_follow_the_account() {
-        use crate::model::account::{AccountState, set_state, state};
-        let b = Browser::default();
-        assert!(titles("sign", &b).is_empty());
-        set_state(AccountState::SignedOut);
-        let out = titles("sign", &b);
-        set_state(AccountState::SignedIn);
-        let signed_in = titles("sign", &b);
-        assert_eq!(state(), AccountState::SignedIn);
-        set_state(AccountState::Off);
-        assert_eq!(out, ["Sign in to tandem"]);
-        assert_eq!(signed_in, ["Sign out of tandem"]);
+        use super::account_allows;
+        use crate::model::account::AccountState::{Off, SignedIn, SignedOut};
+        assert!(account_allows(Needs::SignedOut, SignedOut));
+        assert!(!account_allows(Needs::SignedOut, SignedIn));
+        assert!(account_allows(Needs::SignedIn, SignedIn));
+        assert!(!account_allows(Needs::SignedIn, SignedOut));
+        assert!(!account_allows(Needs::SignedOut, Off));
+        assert!(!account_allows(Needs::SignedIn, Off));
+        let titles: Vec<&str> = ACTIONS
+            .iter()
+            .filter(|(_, _, n)| matches!(n, Needs::SignedIn | Needs::SignedOut))
+            .map(|(_, t, _)| *t)
+            .collect();
+        assert_eq!(titles, ["Sign in to tandem", "Sign out of tandem"]);
     }
 
     #[test]

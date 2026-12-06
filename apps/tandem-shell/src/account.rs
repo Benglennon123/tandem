@@ -15,7 +15,8 @@ use tandem_account::{Account, AccountError, Config, SignIn};
 use tandem_core::TabId;
 use tandem_engine_cef::embed::post_to_ui;
 use tandem_ui_mac::model::Command;
-use tandem_ui_mac::model::account::{AccountState, set_state};
+use tandem_ui_mac::model::account::{AccountState, set_signed_in, set_state};
+use tandem_ui_mac::model::settings_page::SettingsPane;
 
 type Live = Account<WorkOs, Keychain>;
 
@@ -47,13 +48,18 @@ pub(crate) fn start() {
         let profile = tandem_core::paths::default_profile_dir();
         let secrets = Keychain::for_profile(&profile.to_string_lossy());
         let account = ACCOUNT.get_or_init(|| Mutex::new(Account::new(config, auth, secrets)));
-        let restored = lock(account).restore().map(|user| user.is_some());
+        let restored = lock(account)
+            .restore()
+            .map(|user| user.map(|u| u.email.clone()));
         match restored {
-            Ok(true) => {
+            Ok(Some(email)) => {
                 tracing::info!("account session restored");
-                post_state(AccountState::SignedIn);
+                post_to_ui(move || {
+                    set_signed_in(email);
+                    crate::settings::refresh();
+                });
             }
-            Ok(false) => tracing::info!("account signed out"),
+            Ok(None) => tracing::info!("account signed out"),
             Err(error) => tracing::warn!(%error, "account session not restored yet"),
         }
     });
@@ -68,7 +74,10 @@ fn command(command: Command) {
             if let Err(error) = lock(account).sign_out() {
                 tracing::warn!(%error, "account sign-out");
             }
-            post_state(AccountState::SignedOut);
+            post_to_ui(|| {
+                set_state(AccountState::SignedOut);
+                crate::settings::refresh();
+            });
         }),
         _ => {}
     }
@@ -128,9 +137,22 @@ pub(crate) fn app_link(tab: TabId, url: &str) {
     let redirect = url.to_owned();
     spawn("tandem-account-sign-in", move || {
         let Some(account) = ACCOUNT.get() else { return };
-        match lock(account).finish_sign_in(&sign_in, &redirect) {
-            Ok(_) => post_state(AccountState::SignedIn),
-            Err(error) => tracing::warn!(%error, "account sign-in"),
+        let signed_in = lock(account)
+            .finish_sign_in(&sign_in, &redirect)
+            .map(|user| user.email.clone());
+        match signed_in {
+            // Show the human it worked: the Account pane, with who is signed in.
+            Ok(email) => {
+                post_to_ui(move || {
+                    set_signed_in(email);
+                    crate::settings::show_pane(SettingsPane::Account);
+                    crate::settings::refresh();
+                });
+            }
+            Err(error) => {
+                tracing::warn!(%error, "account sign-in");
+                post_to_ui(crate::settings::refresh);
+            }
         }
     });
 }
@@ -150,10 +172,6 @@ fn lock(account: &Mutex<Live>) -> std::sync::MutexGuard<'_, Live> {
     account
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-fn post_state(state: AccountState) {
-    post_to_ui(move || set_state(state));
 }
 
 fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {

@@ -49,11 +49,14 @@ pub enum SettingsPane {
     Privacy,
     /// What macOS lets tandem use for sites.
     Permissions,
+    /// The tandem account: who is signed in, and signing in or out. Listed only while
+    /// the account is on. See ADR 0063.
+    Account,
 }
 
 impl SettingsPane {
     /// Every pane, in list order, listed or not.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Appearance,
         Self::Search,
         Self::Tabs,
@@ -64,18 +67,21 @@ impl SettingsPane {
         Self::Updates,
         Self::Privacy,
         Self::Permissions,
+        Self::Account,
     ];
 
-    /// The panes the list shows, in order. Tailors shows only while they are on.
+    /// The panes the list shows, in order. Tailors and Account show only while on.
     #[must_use]
     pub fn shown() -> Vec<Self> {
-        Self::listed(crate::model::tailors::enabled())
+        let account = crate::model::account::state() != crate::model::account::AccountState::Off;
+        Self::listed(crate::model::tailors::enabled(), account)
     }
 
-    fn listed(tailors: bool) -> Vec<Self> {
+    fn listed(tailors: bool, account: bool) -> Vec<Self> {
         Self::ALL
             .into_iter()
             .filter(|p| tailors || *p != Self::Tailors)
+            .filter(|p| account || *p != Self::Account)
             .collect()
     }
 
@@ -120,6 +126,7 @@ impl SettingsPane {
             Self::Updates => "Updates",
             Self::Privacy => "Privacy",
             Self::Permissions => "Permissions",
+            Self::Account => "Account",
         }
     }
 
@@ -137,6 +144,7 @@ impl SettingsPane {
             Self::Updates => "Keep tandem current without coming back for a download.",
             Self::Privacy => "What tandem shares to get better, and never your pages or searches.",
             Self::Permissions => "What the sites you allow can use through tandem.",
+            Self::Account => "Your tandem account, free and never needed to browse.",
         }
     }
 }
@@ -260,10 +268,24 @@ mod tests {
 
     #[test]
     fn tailors_are_listed_only_while_on() {
-        assert!(!SettingsPane::listed(false).contains(&SettingsPane::Tailors));
-        let on = SettingsPane::listed(true);
+        assert!(!SettingsPane::listed(false, true).contains(&SettingsPane::Tailors));
+        let on = SettingsPane::listed(true, true);
         assert_eq!(on.len(), SettingsPane::ALL.len());
         assert_eq!(on[3], SettingsPane::Tailors);
+    }
+
+    #[test]
+    fn account_is_listed_only_while_on_and_last() {
+        assert!(!SettingsPane::listed(true, false).contains(&SettingsPane::Account));
+        let on = SettingsPane::listed(false, true);
+        assert_eq!(on.last(), Some(&SettingsPane::Account));
+    }
+
+    #[test]
+    fn account_status_names_who_is_signed_in() {
+        use crate::model::account::status_line;
+        assert_eq!(status_line(Some("a@b.c")), "Signed in as a@b.c.");
+        assert_eq!(status_line(None), "You are not signed in.");
     }
 
     #[test]
