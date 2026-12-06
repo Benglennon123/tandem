@@ -12,6 +12,7 @@
 //! Plain data. No engine, no clock of its own.
 
 pub mod learned;
+pub mod live;
 pub mod predictors;
 pub mod sim;
 
@@ -20,6 +21,7 @@ use std::time::SystemTime;
 use url::Url;
 
 pub use learned::Learned;
+pub use live::Live;
 pub use predictors::{Blend, CommandBar, Share};
 
 /// One megabyte, in bytes.

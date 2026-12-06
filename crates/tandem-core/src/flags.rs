@@ -186,6 +186,15 @@ pub const LOAD_AHEAD: Flag = flag(
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );
+/// Lets the load-ahead predictor decide which typed match loads ahead.
+pub const PREDICT_AHEAD: Flag = flag(
+    "TANDEM_PREDICT_AHEAD",
+    Kind::Product,
+    "`1` lets the predictor's blend decide whether the command bar loads its top match ahead, in place of ADR 0054's visits and frecency rule.",
+    Unset::Off,
+    "crates/tandem-ui-mac/src/mac/controller/predict.rs",
+    Some(54),
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -476,6 +485,7 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
+    PREDICT_AHEAD,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

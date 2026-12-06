@@ -43,17 +43,20 @@ impl HistoryLink {
         &self.writer
     }
 
-    /// Records a visit when a tab's page commits a new URL.
-    pub fn url_committed(&mut self, browser: &Browser, tab: TabId) {
+    /// Records a visit when a tab's page commits a new URL. Returns the URL when
+    /// it recorded a visit by the human.
+    pub fn url_committed(&mut self, browser: &Browser, tab: TabId) -> Option<String> {
         self.recorded.retain(|id, _| browser.tab(*id).is_some());
-        let Some(t) = browser.tab(tab) else { return };
+        let t = browser.tab(tab)?;
         if !is_recordable(&t.url) || self.recorded.get(&tab) == Some(&t.url) {
-            return;
+            return None;
         }
         // The title still belongs to the previous page. The new one arrives later.
+        let who = visitor(t);
         self.writer
-            .record_visit(&t.url, "", &visitor(t), SystemTime::now());
+            .record_visit(&t.url, "", &who, SystemTime::now());
         self.recorded.insert(tab, t.url.clone());
+        (!who.is_agent()).then(|| t.url.clone())
     }
 
     /// Stores the title a tab's page reported against the visit recorded for it.
@@ -106,9 +109,12 @@ mod tests {
         let mut link = link()?;
         let mut b = Browser::default();
         let tab = b.open_tab("https://a.test/", "");
-        link.url_committed(&b, tab);
+        assert_eq!(
+            link.url_committed(&b, tab).as_deref(),
+            Some("https://a.test/")
+        );
         // The same URL reported again, as a redirect echo would, is not a second visit.
-        link.url_committed(&b, tab);
+        assert_eq!(link.url_committed(&b, tab), None);
         b.set_title(tab, "A page")?;
         link.title_changed(&b, tab);
         let e = link.flushed().get("https://a.test/")?;

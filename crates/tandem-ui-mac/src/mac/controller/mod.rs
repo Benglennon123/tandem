@@ -87,6 +87,7 @@ mod pill;
 mod pinned_marker;
 mod pip;
 mod pointer;
+mod predict;
 mod profiles;
 mod quick;
 mod recent;

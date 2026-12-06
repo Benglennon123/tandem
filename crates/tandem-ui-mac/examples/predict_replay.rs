@@ -4,13 +4,42 @@
 //! `just predict-replay <path/to/history.sqlite> [--from 0.5] [--to 1] [--all]`.
 //! The file is opened read-only.
 
+// A counting allocator measures the model's heap. It is the only unsafe here.
+#![allow(unsafe_code)]
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime};
 
 use anyhow::Context as _;
 use tandem_ui_mac::model::predict::sim::{Moment, Report, replay_counting};
-use tandem_ui_mac::model::predict::{Blend, Budget, CommandBar, PAGE_BYTES, Predictor, Share};
+use tandem_ui_mac::model::predict::{
+    Blend, Budget, CommandBar, Learned, PAGE_BYTES, Predictor, Share,
+};
+
+/// Counts live heap bytes, so the model's memory is measured, not guessed.
+struct Counting;
+
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+// SAFETY: forwards to the system allocator unchanged and only counts.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        LIVE.fetch_add(layout.size(), Ordering::Relaxed);
+        // SAFETY: the caller's contract, passed on.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        LIVE.fetch_sub(layout.size(), Ordering::Relaxed);
+        // SAFETY: the caller's contract, passed on.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOC: Counting = Counting;
 
 /// Pages at once and the least confidence loaded, for each replay.
 const BUDGETS: [(usize, f32); 9] = [
@@ -33,6 +62,20 @@ fn main() -> anyhow::Result<()> {
     let visits = tandem_history::sequence::human_visits(&path).context("reading history")?;
     let refs: Vec<(&str, SystemTime)> = visits.iter().map(|v| (v.url.as_str(), v.at)).collect();
     let mut out = std::io::stdout().lock();
+    // The model the app keeps, built as the app builds it, and its heap.
+    let before = LIVE.load(Ordering::Relaxed);
+    let start = Instant::now();
+    let learned = Learned::from_visits(refs.iter().copied());
+    let built = start.elapsed();
+    let heap = LIVE.load(Ordering::Relaxed).saturating_sub(before);
+    writeln!(
+        out,
+        "model: {} pages, {:.2} MB of heap, built in {} ms",
+        learned.pages().len(),
+        heap as f64 / (1024.0 * 1024.0),
+        built.as_millis()
+    )?;
+    drop(learned);
     writeln!(
         out,
         "{} human visits. cover: hits per visit to a page seen before. prec: hits per load.",

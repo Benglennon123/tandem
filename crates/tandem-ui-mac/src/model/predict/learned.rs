@@ -4,6 +4,7 @@
 //! Built one visit at a time, so a replay learns only from the past.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tandem_history::frecency::recency_weight;
@@ -20,8 +21,8 @@ pub const DAY_PARTS: usize = 6;
 /// A page, as the predictors see it.
 #[derive(Debug, Clone)]
 pub struct Page {
-    /// Its URL.
-    pub url: String,
+    /// Its URL, shared with the lookup by URL.
+    pub url: Arc<str>,
     /// Visits by the human.
     pub visits: u32,
     /// The last visit.
@@ -60,7 +61,7 @@ pub fn day_part(at: SystemTime) -> usize {
 /// Pages and the moves between them.
 #[derive(Debug, Default)]
 pub struct Learned {
-    ids: HashMap<String, u32>,
+    ids: HashMap<Arc<str>, u32>,
     pages: Vec<Page>,
     /// Pages by their address as typed, see [`address`], for prefix lookups.
     by_address: BTreeSet<(String, u32)>,
@@ -108,15 +109,22 @@ impl Learned {
             return id;
         }
         let id = u32::try_from(self.pages.len()).unwrap_or(u32::MAX);
-        self.ids.insert(url.to_owned(), id);
+        let shared: Arc<str> = Arc::from(url);
+        self.ids.insert(Arc::clone(&shared), id);
         self.by_address.insert((address(url), id));
         self.pages.push(Page {
-            url: url.to_owned(),
+            url: shared,
             visits: 0,
             last: at,
             day_parts: [0; DAY_PARTS],
         });
         id
+    }
+
+    /// When the last visit was made, if any.
+    #[must_use]
+    pub fn last_visit(&self) -> Option<SystemTime> {
+        self.last.map(|(_, at)| at)
     }
 
     /// Every page seen, in the order first seen.
@@ -196,10 +204,7 @@ mod tests {
             ("https://map.test/", at(1)),
             ("https://news.test/", at(2)),
         ]);
-        let found: Vec<&str> = learned
-            .starting_with("ma")
-            .map(|(_, p)| p.url.as_str())
-            .collect();
+        let found: Vec<&str> = learned.starting_with("ma").map(|(_, p)| &*p.url).collect();
         assert_eq!(found, ["https://www.mail.test/", "https://map.test/"]);
         assert_eq!(learned.starting_with("x").count(), 0);
     }

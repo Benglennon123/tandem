@@ -21,13 +21,18 @@ impl State {
         self.command.set_history(Some(Arc::clone(writer.store())));
         // Read history on a worker thread, so typing never waits on SQLite.
         self.command.set_deferred_history(true);
+        self.predict_attach(writer.store());
         self.history = Some(HistoryLink::new(writer));
     }
 
     /// Records a visit after a tab's page commits a URL.
     pub(super) fn history_url_committed(&mut self, tab: TabId) {
-        if let Some(history) = &mut self.history {
-            history.url_committed(&self.browser, tab);
+        let human = match &mut self.history {
+            Some(history) => history.url_committed(&self.browser, tab),
+            None => None,
+        };
+        if let Some(url) = human {
+            self.predict_visit(&url);
         }
     }
 
@@ -46,6 +51,7 @@ impl State {
         {
             tracing::warn!(%error, "could not clear history");
         }
+        self.predict_cleared();
         self.command.forget_history();
         if self.command.is_open() {
             let query = self.command.query().to_owned();

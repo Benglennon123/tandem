@@ -163,7 +163,12 @@ impl Blend {
         }
     }
 
-    fn typed(&self, ctx: &Context<'_>, typed: &str, part: usize) -> Vec<Candidate> {
+    fn typed_scores<'a>(
+        &self,
+        ctx: &Context<'a>,
+        typed: &str,
+        part: usize,
+    ) -> Vec<(u32, f64, &'a Page)> {
         let shares = typed_shares(ctx, typed, self.novelty, |p| self.lift(p, part));
         let moves = ctx
             .current
@@ -182,21 +187,25 @@ impl Blend {
         } else {
             0.0
         };
-        let scored = shares
+        shares
             .into_iter()
             .map(|(id, share, p)| {
                 let next = moved(id) / (moved_total + self.next_prior);
                 (id, (1.0 - w) * share + w * next, p)
             })
-            .collect();
-        top(scored, Reason::Typed)
+            .collect()
     }
 
-    fn next(&self, ctx: &Context<'_>, current: &str, part: usize) -> Vec<Candidate> {
+    fn next_scores<'a>(
+        &self,
+        ctx: &Context<'a>,
+        current: &str,
+        part: usize,
+    ) -> Vec<(u32, f64, &'a Page)> {
         let moves = ctx.learned.next_after(current);
         let total: u32 = moves.iter().map(|(_, n)| n).sum();
         let prior = f64::from(total) + self.next_prior;
-        let scored = moves
+        moves
             .iter()
             .filter(|(_, n)| *n >= self.min_moves)
             .filter_map(|&(id, n)| {
@@ -207,8 +216,25 @@ impl Blend {
                     page,
                 ))
             })
-            .collect();
-        top(scored, Reason::Next)
+            .collect()
+    }
+
+    /// How likely the human opens `url` next, from 0 to 1, by the same scores
+    /// [`Predictor::candidates`] gives: from the typed text when enough is typed,
+    /// otherwise from the current page. 0 for a page never seen. Leaves out the
+    /// link under the pointer, so a caller that has one can weigh it itself.
+    #[must_use]
+    pub fn confidence(&self, ctx: &Context<'_>, url: &str) -> f32 {
+        let part = day_part(ctx.now);
+        let scores = match (ctx.typed, ctx.current) {
+            (Some(t), _) if t.chars().count() >= self.min_typed => self.typed_scores(ctx, t, part),
+            (None, Some(current)) => self.next_scores(ctx, current, part),
+            _ => Vec::new(),
+        };
+        scores
+            .iter()
+            .find(|(_, _, p)| super::same_page(&p.url, url))
+            .map_or(0.0, |(_, s, _)| (*s as f32).clamp(0.0, 1.0))
     }
 }
 
@@ -220,9 +246,11 @@ impl Predictor for Blend {
     fn candidates(&self, ctx: &Context<'_>) -> Vec<Candidate> {
         let part = day_part(ctx.now);
         let mut out = match (ctx.typed, ctx.current) {
-            (Some(t), _) if t.chars().count() >= self.min_typed => self.typed(ctx, t, part),
+            (Some(t), _) if t.chars().count() >= self.min_typed => {
+                top(self.typed_scores(ctx, t, part), Reason::Typed)
+            }
             (Some(_), _) | (None, None) => Vec::new(),
-            (None, Some(current)) => self.next(ctx, current, part),
+            (None, Some(current)) => top(self.next_scores(ctx, current, part), Reason::Next),
         };
         if let Some(link) = ctx.hovered {
             let known = out
@@ -322,6 +350,21 @@ mod tests {
                 .candidates(&ctx(&learned, Some("https://news.test/"), None))
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn confidence_matches_the_candidates() {
+        let learned = routine();
+        let blend = Blend::default();
+        for c in [
+            ctx(&learned, Some("https://mail.test/"), None),
+            ctx(&learned, None, Some("ma")),
+        ] {
+            for cand in blend.candidates(&c) {
+                assert!((blend.confidence(&c, &cand.url) - cand.confidence).abs() < 1e-6);
+            }
+            assert_eq!(blend.confidence(&c, "https://never.test/"), 0.0);
+        }
     }
 
     #[test]

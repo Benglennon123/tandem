@@ -93,6 +93,10 @@ pub struct Target {
     pub load: bool,
 }
 
+/// The predictor's confidence in a page, given the typed text and the page's URL.
+/// `None` when it cannot say yet.
+pub type Predict<'a> = dyn Fn(&str, &str) -> Option<f32> + 'a;
+
 /// Everything [`target`] reads about the bar.
 #[derive(Debug, Clone, Copy)]
 pub struct Inputs<'a> {
@@ -110,6 +114,10 @@ pub struct Inputs<'a> {
     pub agent_tab: bool,
     /// Now, for frecency.
     pub now: SystemTime,
+    /// The predictor's confidence that the human opens this page, when
+    /// `TANDEM_PREDICT_AHEAD` is on. It then decides loading in place of the
+    /// visits and frecency rule. See [`super::predict`].
+    pub predicted: Option<f32>,
 }
 
 /// What the highlighted row offers, or `None` when nothing should be warmed.
@@ -147,9 +155,12 @@ pub fn target(input: &Inputs<'_>) -> Option<Target> {
     // A new tab only: loading ahead in place would cost the tab its history.
     let load = input.mode == CommandMode::NewTab
         && input.typed.chars().count() >= MIN_TYPED
-        && visited.is_some_and(|e| {
-            e.human_visits >= MIN_VISITS && frecency(e, input.now) >= MIN_FRECENCY
-        })
+        && match input.predicted {
+            Some(confidence) => confidence >= super::predict::Budget::TYPED.min_confidence,
+            None => visited.is_some_and(|e| {
+                e.human_visits >= MIN_VISITS && frecency(e, input.now) >= MIN_FRECENCY
+            }),
+        }
         && starts_address(input.typed, &parsed)
         && !acts(&parsed);
     Some(Target {
@@ -433,7 +444,30 @@ mod tests {
             private: false,
             agent_tab: false,
             now: SystemTime::UNIX_EPOCH + DAY * 1000,
+            predicted: None,
         }
+    }
+
+    #[test]
+    fn the_predictor_decides_loading_when_on() {
+        // Visited once: the visits rule says no, a sure prediction says yes.
+        let history = [entry("https://once.test/", 1, 0, now())];
+        let mut i = inputs("onc", "https://once.test/", &history);
+        assert!(!target(&i).unwrap().load);
+        i.predicted = Some(0.4);
+        assert!(target(&i).unwrap().load);
+        // Visited often: a doubtful prediction says no.
+        let history = [entry("https://github.com/", 12, 1, now())];
+        let mut i = inputs("git", "https://github.com/", &history);
+        i.predicted = Some(0.05);
+        assert!(!target(&i).unwrap().load);
+        // The other gates still hold.
+        let mut i = inputs("g", "https://github.com/", &history);
+        i.predicted = Some(1.0);
+        assert!(!target(&i).unwrap().load);
+        let mut i = inputs("mail", "https://mail.test/logout", &history);
+        i.predicted = Some(1.0);
+        assert!(!target(&i).unwrap().load);
     }
 
     fn now() -> SystemTime {

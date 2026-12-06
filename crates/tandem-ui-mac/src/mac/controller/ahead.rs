@@ -49,6 +49,8 @@ pub(super) struct AheadRunner {
     opened: Option<Opened>,
     controller: Weak<ChromeController>,
     timer: Option<Retained<NSTimer>>,
+    /// The predictor's model, when `TANDEM_PREDICT_AHEAD` is on. See `predict.rs`.
+    predict: Option<Arc<crate::model::predict::Live>>,
 }
 
 impl AheadRunner {
@@ -65,7 +67,18 @@ impl AheadRunner {
             opened: None,
             controller: Weak::from(controller),
             timer: None,
+            predict: None,
         }
+    }
+
+    /// Lets the predictor decide which top matches load ahead.
+    pub(super) fn set_predict(&mut self, live: Option<Arc<crate::model::predict::Live>>) {
+        self.predict = live;
+    }
+
+    /// The predictor's model, if it decides.
+    pub(super) fn predict(&self) -> Option<&Arc<crate::model::predict::Live>> {
+        self.predict.as_ref()
     }
 
     /// The hidden page's tab, if one is loading ahead.
@@ -114,9 +127,12 @@ impl State {
             _ => false,
         };
         let private = self.kind().is_private();
+        let predict = |typed: &str, url: &str| self.predict_confidence(typed, url);
+        let predict: Option<&crate::model::ahead::Predict<'_>> =
+            self.ahead.predict().is_some().then_some(&predict);
         let target = self
             .command
-            .ahead_target(private, agent_tab, SystemTime::now());
+            .ahead_target(private, agent_tab, SystemTime::now(), predict);
         let target = self.ahead.mode.limit(target);
         if self.ahead.ahead.aims_at(target.as_ref()) {
             return;

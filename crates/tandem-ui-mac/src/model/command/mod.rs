@@ -295,14 +295,16 @@ impl CommandBar {
     }
 
     /// What the highlighted row offers to warm or load ahead. `private` for a
-    /// private window, `agent_tab` when Command L edits an agent's tab. See
-    /// [`super::ahead`].
+    /// private window, `agent_tab` when Command L edits an agent's tab. With
+    /// `predict`, the predictor's confidence in a page, given the typed text,
+    /// decides whether it loads. See [`super::ahead`].
     #[must_use]
     pub fn ahead_target(
         &self,
         private: bool,
         agent_tab: bool,
         now: SystemTime,
+        predict: Option<&super::ahead::Predict<'_>>,
     ) -> Option<super::ahead::Target> {
         let url = match &self.items.get(self.selected)?.action {
             CommandAction::Open(url) => url.as_str(),
@@ -316,6 +318,7 @@ impl CommandBar {
             private,
             agent_tab,
             now,
+            predicted: predict.and_then(|p| p(self.query.trim(), url)),
         })
     }
 
@@ -720,14 +723,14 @@ mod tests {
         bar.set_history(Some(history));
         bar.open(CommandMode::NewTab, &b);
         bar.set_query("oft", &b);
-        let target = bar.ahead_target(false, false, SystemTime::now());
+        let target = bar.ahead_target(false, false, SystemTime::now(), None);
         let target = target.ok_or_else(|| anyhow::anyhow!("no target"))?;
         assert_eq!(target.url, "https://often.test/");
         assert!(target.load && target.connect);
-        assert_eq!(bar.ahead_target(true, false, SystemTime::now()), None);
+        assert_eq!(bar.ahead_target(true, false, SystemTime::now(), None), None);
         // A search warms its engine and loads nothing.
         bar.set_query("quiet words", &b);
-        let search = bar.ahead_target(false, false, SystemTime::now());
+        let search = bar.ahead_target(false, false, SystemTime::now(), None);
         assert!(search.is_some_and(|t| !t.load));
         Ok(())
     }
