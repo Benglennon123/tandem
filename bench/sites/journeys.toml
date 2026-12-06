@@ -80,7 +80,7 @@ journey = [
 [[site]]
 name = "vimeo-watch"
 kind = "video"
-url = "https://vimeo.com/76979871"
+url = "https://vimeo.com/22439234"
 expect = ["video"]
 journey = [
   { play = "video" },

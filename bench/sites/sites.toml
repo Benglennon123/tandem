@@ -178,7 +178,7 @@ expect = ["#movie_player, ytd-player, video"]
 [[site]]
 name = "vimeo"
 kind = "video"
-url = "https://vimeo.com/76979871"
+url = "https://vimeo.com/22439234"
 media = "video"
 expect = ["video, iframe[src*='player.vimeo.com'], [class*=player]"]
 

@@ -87,7 +87,7 @@ export const CASES = [
   { suite: 'sites', name: 'YouTube', needs: [], url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' },
   { suite: 'sites', name: 'Twitch', needs: ['codecs'], url: 'https://www.twitch.tv/' },
   { suite: 'sites', name: 'Kick', needs: ['codecs'], url: 'https://kick.com/' },
-  { suite: 'sites', name: 'Vimeo', needs: ['codecs'], url: 'https://vimeo.com/76979871' },
+  { suite: 'sites', name: 'Vimeo', needs: ['codecs'], url: 'https://vimeo.com/22439234' },
   { suite: 'sites', name: 'X', needs: ['codecs'], url: 'https://x.com/NASA' },
   { suite: 'sites', name: 'Reddit', needs: ['codecs'], url: 'https://www.reddit.com/r/nextfuckinglevel/top/?t=week' },
   { suite: 'sites', name: 'TikTok', needs: ['codecs'], url: 'https://www.tiktok.com/@scout2015/video/6718335390845095173' },

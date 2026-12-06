@@ -76,7 +76,7 @@ just site-features --only popup --only download
 
 The pages live in `bench/fixtures/features/`, the list in `bench/sites/features.toml`. Each page checks its feature itself in `window.__feature()`, which the probe calls in both browsers, and a page whose check fails is broken. Two need the runner first: `download` clicks a link and reads the saved file back, through `tandem.click` and `readDownload` in tandem and DevTools in Chrome, and `upload` puts `bench/files/cv-ada-lovelace.txt` in a file input for the page to read.
 
-It covers popups that answer their opener, same origin, cross origin and from a `target=_blank` link, a popup with no click, which must be blocked as Chrome blocks it, the permission states a fresh profile reports, which must all be `prompt` as in Chrome, downloads, uploads, the clipboard and notification permissions, the camera and microphone API, codecs, Web Audio, cookies and storage, IndexedDB, a service worker, the origin private file system, fullscreen, picture in picture, print, WebGL 2, WebGPU, WebAssembly with SIMD, workers and Web Crypto.
+It covers popups that answer their opener, same origin, cross origin and from a `target=_blank` link, a popup with no click, which must be blocked as Chrome blocks it, the permission states a fresh profile reports, which must all be `prompt` as in Chrome, downloads, uploads, the clipboard and notification permissions, the camera and microphone API, codecs, a stream through Media Source Extensions played in the agent's tab, Web Audio, cookies and storage, IndexedDB, a service worker, the origin private file system, fullscreen, picture in picture, print, WebGL 2, WebGPU, WebAssembly with SIMD, workers and Web Crypto.
 
 Nothing in it asks for a person, so nothing shows on the screen. It never asks for a camera, microphone, location or notification, never goes fullscreen, opens picture in picture or prints, and never writes the clipboard. Those checks read only whether the page may ask. WebRTC between two peers in one page needs mDNS, which needs macOS's Local Network permission, and a browser without it may get a macOS prompt. So it has its own list, `bench/sites/features-webrtc.toml`, to run when the human is there.
 
@@ -240,6 +240,19 @@ To add a site, add it to `sites.toml` with selectors that show logged out, run `
 
 Kept runs live in `bench/baselines/sites/`: `2026-12-04.md` and `2026-12-05.md` for the main list, and `2026-12-05-features.md`, `-journeys.md` and `-wide.md` for the other suites. The wide pass's JSON is kept gzipped. Judge a kept run again with `--from`, or compare a new run with it with `--baseline FILE`.
 
+### 2026-12-06, Vimeo plays again
+
+The suites now use a Vimeo video served clear. In tandem and Chrome alike:
+
+| Suite | tandem | Chrome |
+|---|---|---|
+| `vimeo`, blocking on and off | works, playing, ready state 4 | works |
+| `vimeo-watch` journey | played to 2.5 s | played to 2.5 s |
+| Local features, 25 cases with `mse-playback` | 25 work | 25 work |
+| `just media-test --suite all` | 25 of 25, Vimeo played 5 s, 150 frames | |
+
+A Vimeo video that needs Widevine stays a known limit, as Netflix and Spotify are.
+
 ### 2026-12-06, the fast runner
 
 The first run with every browser at once, on main with CEF 158, took 116 seconds for all three browsers.
@@ -253,7 +266,7 @@ The first run with every browser at once, on main with CEF 158, took 116 seconds
 - **Netflix and Spotify**: no Widevine, since main keeps the CDM out. Their known limit.
 - **Discord sign-in**: a navigation timeout under load. Visited again, it works.
 - **Stack Overflow**: a Cloudflare check. Visited again, Chrome got it too, after many visits that day.
-- **Vimeo, in agent tabs only**: the video loads its metadata and `play()` never settles, blocking on and off, and with the old fixed 5 second wait too. It played on 2026-12-05 on CEF 156. `just media-test --suite all`, which plays in a human's tab, plays Vimeo and passes all 25 cases on the same build. So it is how an agent tab plays video on CEF 158, not the human's tabs. The `vimeo-watch` journey fails the same way. Not fixed yet.
+- **Vimeo**: the video loaded its metadata and `play()` never settled, in agent tabs, blocking on and off. Not CEF 158 and not agent tabs. Vimeo serves the suite's old video, 76979871, only encrypted, for Widevine and PlayReady, and tandem keeps the Widevine CDM out since the evening of 2026-12-05, after that day's runs. With no key system the player still appends the encrypted segments, so 6 seconds buffer and nothing decodes. `just media-test --suite all` passed because that suite turns Widevine on. With `TANDEM_WIDEVINE=1` the same agent tab plays it. The site suite, the `vimeo-watch` journey and media-test now use 22439234, which Vimeo serves clear, and the feature suite has `mse-playback`, a local stream played in the agent's tab. Fixed, see above.
 
 The journeys took 51 seconds: 12 of 15 work in tandem, against 14 in Chrome. Vimeo is the case above, Stack Overflow the same bot check, and Bing's result page failed in Chrome too when visited again.
 

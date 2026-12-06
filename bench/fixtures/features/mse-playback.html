@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Stream playback</title></head>
+<body><main><h1>Stream playback</h1><video muted playsinline width="320" height="180"></video></main>
+<script src="{{BASE}}/features/feature.js"></script>
+<script>
+
+// Plays a fragmented H.264 and AAC file through Media Source Extensions, as video
+// sites stream, and needs time to pass and frames to draw. An agent's tab must play
+// a stream as a human's tab does. Clear media only: a site that encrypts its stream
+// needs a key system, a separate limit.
+window.check = async function () {
+  const mime = 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"';
+  expect(window.MediaSource && MediaSource.isTypeSupported(mime), 'MediaSource rejects ' + mime);
+  const data = await (await fetch('{{BASE}}/features/h264-aac-frag.mp4')).arrayBuffer();
+  const video = document.querySelector('video');
+  const source = new MediaSource();
+  video.src = URL.createObjectURL(source);
+  await within(3000, new Promise((r) => source.addEventListener('sourceopen', r, { once: true })), 'sourceopen');
+  const buffer = source.addSourceBuffer(mime);
+  await within(3000, new Promise((r, no) => {
+    buffer.addEventListener('updateend', r, { once: true });
+    buffer.addEventListener('error', () => no(new Error('appending to the SourceBuffer failed')), { once: true });
+    buffer.appendBuffer(data);
+  }), 'the append');
+  source.endOfStream();
+  await within(4000, video.play(), 'play()');
+  await within(4000, new Promise((r) => {
+    const tick = () => (video.currentTime >= 0.5 ? r() : setTimeout(tick, 50));
+    tick();
+  }), 'half a second of playback');
+  const frames = video.getVideoPlaybackQuality().totalVideoFrames;
+  expect(frames > 0, 'no frames drawn');
+  return 'played ' + video.currentTime.toFixed(1) + ' s, ' + frames + ' frames, readyState ' + video.readyState;
+};
+</script></body></html>

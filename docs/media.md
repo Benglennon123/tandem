@@ -59,7 +59,7 @@ tandem uses its own CEF build instead (`docs/cef-codecs.md`). It hands H.264 to 
 - Not played, as in Safari: H.264 High 10, 4:2:2 and 4:4:4. A raw `.aac` file in a plain `<audio>` element does not play either.
 - H.264 needs the GPU process. With `--disable-accelerated-video-decode` it does not play.
 
-`just media-test --suite sites` shows the current state. In December 2026, Twitch, X, Reddit, TikTok and a live Kick channel played. Vimeo did not: it now serves even public videos with Widevine, which tandem keeps off. Kick's home page, logged out, no longer plays a stream, so its case finds no video.
+`just media-test --suite sites` shows the current state. In December 2026, Twitch, X, Reddit, TikTok and a live Kick channel played. Vimeo serves some public videos only with Widevine, which tandem keeps off, such as 76979871, the suites' video until 2026-12-06. Others it serves clear, so the suites now use 22439234, which plays. Kick's home page, logged out, no longer plays a stream, so its case finds no video.
 
 ## DRM: Spotify and Netflix
 
