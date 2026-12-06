@@ -4,5 +4,5 @@
 <tandem_mcp::server::TandemServer as rmcp::handler::server::ServerHandler>::get_tool  # rmcp's tool_handler macro writes it
 <tandem_settings::appearance::Density as tandem_settings::appearance::Choice>::label  # Choice needs it; density is planned in docs/brand.md
 <tandem_ui_mac::model::space::Space>::is_empty  # clippy wants is_empty beside a public len
-tandem_core::acting::carries_secret  # the tested reference ahead.js mirrors; the page script runs the rule (ADR 0061)
+tandem_core::acting::carries_secret  # the tested reference ahead.js mirrors; the page script runs the rule (ADR 0062)
 tandem_core::acting::has_uuid  # part of carries_secret, mirrored by ahead.js
