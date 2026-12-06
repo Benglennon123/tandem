@@ -183,6 +183,16 @@ mem-bench *ARGS:
 mem-quick *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
 
+# A quick memory check at many tabs, in under a minute a browser: the first N session
+# fixtures, 1 s each, then 30 s to settle, every window off screen and none activated, so
+# agents may run it with Chrome too. Holds the measurement lock. Pass --browser tandem
+# --browser chrome, or --variant b= --variant-env b=FLAG=1 for a TANDEM_ flag, --runs 2.
+# Build first with `just bundle-shell --release`. See docs/performance.md.
+[positional-arguments]
+mem-tabs N="20" *ARGS:
+    cargo build -q --release -p tandem-memstat --bin tandem-membench
+    lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" target/release/tandem-membench --quick --off-screen --pages apps/tandem-memstat/bench/fixtures/session.txt --steps "$1" --hold 30 --runs 1 "${@:2}"
+
 # Compare the energy tandem and Chrome use: 20 tabs idle, minimized, a video, a page
 # scrolling and a news page with ads, each measured for 3 minutes on a fresh profile,
 # 3 runs each, about 2.5 hours. Launches in the background, so agents may run it.
@@ -217,6 +227,15 @@ responsiveness-bench *ARGS:
 instant-bench *ARGS:
     cargo build -q --release -p tandem-memstat --bin tandem-instantbench
     lockf -k "$HOME/Library/Caches/tandem-instant-bench.lock" target/release/tandem-instantbench "$@"
+
+# Replay a history file through the load-ahead predictors, in seconds, with no browser:
+# hit rate, wasted loads and memory per predictor. Opens the file read-only and prints
+# only counts and rates, never a URL. --from 0.5 --to 0.75 counts only that part of the
+# visits, to tune on one part and check on another. --all prints every setting tried.
+# See crates/tandem-ui-mac/src/model/predict/.
+[positional-arguments]
+predict-replay DB *ARGS:
+    cargo run -q --release -p tandem-ui-mac --example predict_replay -- "$@"
 
 # The day benchmark: tandem and its variants replay a sped-up day of browsing in the
 # background, on local fixture pages, and it prints memory next to the reloads and

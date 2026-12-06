@@ -125,6 +125,13 @@ impl BrowserChrome {
         controller::schedule_type_probe(&self.controller);
     }
 
+    /// Starts the instant benchmark's driver in this window if
+    /// `TANDEM_INSTANT_DRIVER` names a socket. A dev tool for timing the command
+    /// bar and returning to tabs in a background run.
+    pub fn schedule_instant_driver(&self) {
+        controller::schedule_instant_driver(&self.controller);
+    }
+
     /// Draws the window and hands its first frame to the window server now,
     /// instead of when the run loop next goes idle. At launch the window is built
     /// before the run loop starts, and Chromium's first tasks would otherwise run

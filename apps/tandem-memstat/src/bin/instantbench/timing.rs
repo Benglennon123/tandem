@@ -19,6 +19,13 @@ pub(crate) struct Reading {
     /// Each first frame after a restore from the back/forward cache.
     #[serde(default)]
     pub(crate) shows: Vec<f64>,
+    /// Each first frame after the page turned visible again.
+    #[serde(default)]
+    pub(crate) unhides: Vec<f64>,
+    /// Each time the page turned visible again, from the buffered entries. A
+    /// probe added after the change sees only these.
+    #[serde(default)]
+    pub(crate) marks: Vec<f64>,
     /// The document's navigation timing, read at its first paint.
     pub(crate) nav: Option<NavTiming>,
 }
@@ -59,7 +66,9 @@ pub(crate) struct Shown {
 /// The new page's first frame after `input`, both on the benchmark's clock, if
 /// one has shown. The page's times convert with `offset`. A restore from the
 /// back/forward cache shows the old document again, so its first frame after
-/// the input counts. A new document counts from its first paint.
+/// the input counts. A new document counts from its first paint. A page that
+/// painted before the input and was hidden counts from its first frame after
+/// it turned visible again, or failing that from the moment it turned visible.
 pub(crate) fn shown(reading: &Reading, offset: f64, input: f64) -> Option<Shown> {
     let local = |t: f64| t - offset;
     if let Some(&t) = reading.shows.iter().find(|&&t| local(t) >= input) {
@@ -70,7 +79,12 @@ pub(crate) fn shown(reading: &Reading, offset: f64, input: f64) -> Option<Shown>
     }
     let fcp = local(reading.fcp?);
     if fcp < input {
-        return None;
+        let after = |times: &[f64]| times.iter().map(|&t| local(t)).find(|&t| t >= input);
+        let t = after(&reading.unhides).or_else(|| after(&reading.marks))?;
+        return Some(Shown {
+            ms: t - input,
+            served: Served::Live,
+        });
     }
     Some(Shown {
         ms: fcp - input,
@@ -169,6 +183,26 @@ mod tests {
                 served: Served::BackForwardCache
             })
         );
+    }
+
+    #[test]
+    fn a_page_shown_again_counts_from_its_first_frame_once_visible() {
+        let reading = Reading {
+            fcp: Some(500.0),
+            unhides: vec![700.0, 1_009.0],
+            marks: vec![1_002.0],
+            ..Reading::default()
+        };
+        let want = Some(Shown {
+            ms: 9.0,
+            served: Served::Live,
+        });
+        assert_eq!(shown(&reading, 0.0, 1_000.0), want);
+        let late_probe = Reading {
+            unhides: Vec::new(),
+            ..reading
+        };
+        assert_eq!(shown(&late_probe, 0.0, 1_000.0).map(|s| s.ms), Some(2.0));
     }
 
     #[test]

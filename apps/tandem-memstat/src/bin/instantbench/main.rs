@@ -10,16 +10,22 @@
 //! the run. Sites are replayed from a local recording by default, with a fixed
 //! round trip added, so runs are repeatable and need no network.
 //!
+//! Before that, the tab phase types addresses in new tabs and returns to tabs
+//! loaded and unloaded, through tandem's instant driver or Chrome's DevTools.
+//! See `tabs.rs`.
+//!
 //! `--ab "FLAG=0" "FLAG=1" --rounds 3` runs two tandem variants in turn
 //! and prints B minus A per round. Callers hold the measurement lock, which
 //! `just instant-bench` takes. See docs/performance.md, Instant navigations.
 
 mod drive;
+mod hands;
 mod record;
 mod replay;
 mod run;
 mod sites;
 mod summary;
+mod tabs;
 mod timing;
 
 use std::path::{Path, PathBuf};
@@ -70,6 +76,13 @@ struct Args {
     /// waits two more, for the TCP and TLS handshakes.
     #[arg(long, default_value_t = replay::DEFAULT_RTT_MS)]
     rtt_ms: u64,
+    /// Phases to run: `links` (a link, back, forward in one tab) and `tabs`
+    /// (addresses typed in new tabs, returning to loaded and unloaded tabs).
+    #[arg(long, value_delimiter = ',', default_value = "tabs,links")]
+    phases: Vec<String>,
+    /// Sites in the tab phase, at most, from the second.
+    #[arg(long, default_value_t = 4)]
+    tab_sites: usize,
     /// Where to write the results. Defaults to `target/instantbench/<time>.json`.
     #[arg(long)]
     out: Option<PathBuf>,
@@ -123,6 +136,9 @@ fn main() -> anyhow::Result<()> {
         sites: &all,
         replay_switches,
         log_dir: &log_dir,
+        tabs: args.phases.iter().any(|p| p == "tabs"),
+        tab_sites: args.tab_sites,
+        links: args.phases.iter().any(|p| p == "links"),
     };
     // Each entry: label, browser.
     let mut entries: Vec<(String, Browser)> = Vec::new();

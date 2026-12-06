@@ -46,6 +46,26 @@ pub fn open(port: u16, url: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Opens `url` in a new tab in front and returns it, without waiting for it.
+pub fn new_tab(port: u16, url: &str) -> anyhow::Result<Target> {
+    let target: Target = serde_json::from_str(&request(port, "PUT", &format!("/json/new?{url}"))?)
+        .context("reading the new tab")?;
+    request(port, "GET", &format!("/json/activate/{}", target.id))?;
+    Ok(target)
+}
+
+/// Brings the tab `id` to the front, as clicking it does.
+pub fn activate(port: u16, id: &str) -> anyhow::Result<()> {
+    request(port, "GET", &format!("/json/activate/{id}"))?;
+    Ok(())
+}
+
+/// Closes the tab `id`.
+pub fn close(port: u16, id: &str) -> anyhow::Result<()> {
+    request(port, "GET", &format!("/json/close/{id}"))?;
+    Ok(())
+}
+
 /// One request to the DevTools server, returning the body.
 fn request(port: u16, method: &str, path: &str) -> anyhow::Result<String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).context("connecting to devtools")?;

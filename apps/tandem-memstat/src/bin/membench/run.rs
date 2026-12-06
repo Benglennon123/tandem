@@ -65,6 +65,10 @@ pub(crate) struct RunResult {
     pub(crate) last: MemoryReport,
     /// The page viewport the fixture pages reported, in CSS pixels, if any did.
     pub(crate) viewport: Option<(u32, u32)>,
+    /// With `--off-screen`, how many fixture pages last said they were visible.
+    /// One, the front tab, is right. More means hidden tabs kept painting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) visible_pages: Option<usize>,
     /// tandem's largest renderers in the last sample it kept, with their sites.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) sites: Vec<TopProcess>,
@@ -106,9 +110,15 @@ pub(crate) fn run_once(
     browser: &Browser,
     run: usize,
     urls: &[String],
-    schedule: &Schedule,
+    (schedule, off_screen): (&Schedule, bool),
     out: &mut impl std::io::Write,
 ) -> anyhow::Result<RunResult> {
+    let mut browser = browser.clone();
+    if off_screen && browser.kind == Kind::Tandem {
+        // Off screen, as Chrome's window, never in front of the human's.
+        browser.env.push("TANDEM_BENCH_OFF_SCREEN=1".into());
+    }
+    let browser = &browser;
     let dir = tempfile::Builder::new()
         .prefix("tandem-membench-")
         .tempdir()
@@ -121,9 +131,19 @@ pub(crate) fn run_once(
     };
     let gaps = schedule.gaps();
     let name = browser.process_name()?;
-    let launch = browser.launch(dir.path(), urls, schedule, driver)?;
-    // Only this run's pages report their viewport.
+    let mut launch = browser.launch(dir.path(), urls, schedule, driver)?;
+    if off_screen && browser.kind == Kind::Chromium {
+        let (x, y) = crate::open::OFF_SCREEN;
+        let at = launch
+            .args
+            .iter()
+            .position(|a| !a.starts_with("--"))
+            .unwrap_or(launch.args.len());
+        launch.args.insert(at, format!("--window-position={x},{y}"));
+    }
+    // Only this run's pages report their viewport and visibility.
     tandem_memstat::fixtures::take_viewports();
+    tandem_memstat::fixtures::take_reports();
     let log = dir.path().join("browser.log");
     let pid = crate::launch::start(browser, &launch, &log)
         .with_context(|| format!("starting {}", browser.name))?;
@@ -135,7 +155,18 @@ pub(crate) fn run_once(
         let (rest, stop) = (urls[1..].to_vec(), Arc::clone(&stop));
         let gaps = gaps.clone();
         std::thread::spawn(move || {
-            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop, true);
+            if off_screen {
+                // Chrome may clamp `--window-position` on screen. Move it away.
+                match crate::open::keep_off_screen(driver, &stop) {
+                    Ok(at) => tracing::info!(?at, "window kept off screen"),
+                    Err(error) => {
+                        tracing::warn!(error = format!("{error:#}"), "window not moved");
+                    }
+                }
+            }
+            // Off screen, new tabs come to the front of the window without
+            // activating it, so the browser never comes in front of the human's.
+            let opened = crate::open::open_tabs(driver, &rest, &gaps, &stop, !off_screen);
             // Say so now: the run itself only fails once its schedule ends.
             if let Err(error) = &opened {
                 tracing::error!(error = format!("{error:#}"), "tabs stopped opening");
@@ -164,8 +195,15 @@ pub(crate) fn run_once(
                 .collect()
         })
         .unwrap_or_default();
+    // Read before quitting: tandem hides its windows as it quits.
+    let reports = tandem_memstat::fixtures::take_reports();
     crate::launch::quit(pid, &name, &tree);
     if let Ok(result) = &mut result {
+        if off_screen {
+            let visible = visible_pages(&reports);
+            writeln!(out, "  pages visible at the end: {visible}")?;
+            result.visible_pages = Some(visible);
+        }
         result.viewport = typical(&tandem_memstat::fixtures::take_viewports());
         result.sites = renderer_sites(&dir.path().join("profile"));
         if browser.kind == Kind::Tandem {
@@ -176,6 +214,17 @@ pub(crate) fn run_once(
     // The profile dir goes once the browser is gone.
     drop(dir);
     result
+}
+
+/// How many pages last said they were visible.
+fn visible_pages(reports: &[tandem_memstat::fixtures::PageReport]) -> usize {
+    let mut last = std::collections::BTreeMap::new();
+    for report in reports {
+        if let tandem_memstat::fixtures::PageReport::Visibility { host, state } = report {
+            last.insert(host.as_str(), state.as_str());
+        }
+    }
+    last.values().filter(|s| **s == "visible").count()
 }
 
 fn sample(
@@ -241,6 +290,7 @@ fn sample(
         samples,
         last,
         viewport: None,
+        visible_pages: None,
         sites: Vec::new(),
         day: None,
     })

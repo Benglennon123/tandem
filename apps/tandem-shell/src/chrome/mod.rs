@@ -161,6 +161,7 @@ pub(crate) fn open(url: Option<&str>, reporter: ControlReporter) -> anyhow::Resu
     crate::unattended::bring_to_front(&app, chrome.window().as_deref());
     crate::unattended::minimize_from_env();
     chrome.schedule_type_probe();
+    chrome.schedule_instant_driver();
     if let Ok(store) = session {
         restore_more_windows(&windows, &store, more_windows);
         save_new_windows(&windows, &store);

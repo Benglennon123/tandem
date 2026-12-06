@@ -172,7 +172,7 @@ fn same_origin(url: &str, origin: &str) -> bool {
 
 /// True when `typed` starts the page's address, past its scheme and `www.`:
 /// the human is typing their way to this page, not a word in its title.
-fn starts_address(typed: &str, url: &Url) -> bool {
+pub(crate) fn starts_address(typed: &str, url: &Url) -> bool {
     let full = url.as_str();
     let rest = full.split_once("://").map_or(full, |(_, r)| r);
     let bare = rest.strip_prefix("www.").unwrap_or(rest);
@@ -184,7 +184,7 @@ fn starts_address(typed: &str, url: &Url) -> bool {
 
 /// True when loading `url` may do something: sign out, buy, delete, use up a
 /// one-time link. Read from its path and query, never its host.
-fn acts(url: &Url) -> bool {
+pub(crate) fn acts(url: &Url) -> bool {
     tandem_core::acting::acts(url.path(), url.query().unwrap_or_default())
 }
 
