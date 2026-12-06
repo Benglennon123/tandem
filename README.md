@@ -12,7 +12,7 @@
 I browse in my tabs. My agents work in theirs, right beside me.<br>
 I can watch them, and I can take over at any moment.
 
-[Website](https://tandem-browser.com) · [Download](https://github.com/Benglennon123/tandem/releases/latest) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://tandem-browser.com) · [Build from source](docs/setup.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
 ![macOS](https://img.shields.io/badge/macOS-11%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
 ![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
@@ -91,7 +91,7 @@ Native AppKit around Chromium. It feels like a Mac app, and the sites I use beha
 
 ## Get started
 
-**1. Install.** Download the disk image from [Releases](https://github.com/Benglennon123/tandem/releases/latest), open it and drag tandem to Applications. It updates itself.
+**1. Install.** The first release is on its way. Until then, build tandem from source with [setup](docs/setup.md).
 
 **2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
 

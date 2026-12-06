@@ -156,7 +156,7 @@ The pages build their content in script from a fixed seed (`bench/fixtures/_shar
 
 ### Holdout tier
 
-Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan in [launch](../../docs/launch.md): signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
+Six tasks kept out of tuning. Agent tools are never changed to pass them, so they show whether a gain carries over to work it was not shaped on. They follow the browser-bench plan: signed-in apps, long jobs over paged data, state across many steps, and pages that fight automation. All have the `holdout` tag. Run them with `just agentbench --tag holdout --harness tandem --runs 1`, and the same with `--harness browser-use`.
 
 | ID | What it takes | Size |
 |---|---|---|

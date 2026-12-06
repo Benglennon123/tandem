@@ -46,4 +46,4 @@ Harder:
 - Profiles VideoToolbox does not take do not play: H.264 High 10, 4:2:2 and 4:4:4. They are rare on the web. Safari does not play them either.
 - A raw `.aac` file in a plain `<audio>` element does not play, since FFmpeg's ADTS demuxer is in the `Chrome` config only. AAC in MP4, and ADTS through Media Source, play.
 - WebCodecs and WebRTC H.264 work only through VideoToolbox. `VideoDecoder.isConfigSupported` with `hardwareAcceleration: "prefer-software"` says no for H.264.
-- Whether calling the OS decoders fully settles the patent question for a free app is a legal question. The human chose the Firefox model, as Firefox and Safari ship it, without a lawyer. [Apple decoders](../research/apple-decoders.md) lists the questions.
+- Whether calling the OS decoders fully settles the patent question for a free app is a legal question. The human chose the Firefox model, as Firefox and Safari ship it. [Apple decoders](../research/apple-decoders.md) lists the questions.
