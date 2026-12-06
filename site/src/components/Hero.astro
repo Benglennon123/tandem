@@ -1,18 +1,12 @@
 ---
-// The headline: why use tandem. Your agents browse in your own browser, signed in and in plain view.
-// Then the window in split view, you reading on one side and Claude working on the other,
-// on a flat laptop drawn in CSS. It runs wider than the text, up to 1360 px.
+// The window comes first: a one line headline, then tandem itself on a flat laptop drawn in
+// CSS, sized so the whole laptop fits the first view. It runs wider than the text, up to
+// 1360 px. The lede, actions and proof follow below it.
 import HeroWindow from './HeroWindow.astro';
 const agents = ['Claude Code', 'Codex', 'Cursor'];
 ---
 <div class="wrap hero">
-  <a class="tag" href="/how-it-works#open-source">Open source<span aria-hidden="true">·</span>Apache 2.0<span aria-hidden="true">·</span>For macOS</a>
   <h1>Let your agents use your browser.</h1>
-  <p class="lede">tandem is a calm Mac browser where Claude Code, Codex and Cursor work in tabs beside yours. Signed in as you, in plain view, and they ask before anything that can't be undone.</p>
-  <div class="actions">
-    <a class="button" href="/agents">See how it works</a>
-    <span class="later">Coming soon</span>
-  </div>
 
   <div class="shot">
     <div class="laptop">
@@ -21,20 +15,27 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     </div>
   </div>
 
+  <p class="lede">tandem is an open source Mac browser that any agent can use: Claude Code, Codex, Cursor or your own. Pages are ready before you expect them, and it stays light on memory. We measure every change to keep making it quicker, and what people ask for shapes what comes next.</p>
+  <div class="actions">
+    <a class="button" href="/agents">See how it works</a>
+    <span class="later">Coming soon</span>
+  </div>
+  <p class="phone">tandem is for the Mac today. A phone version is on its way.</p>
+
   <p class="proof">
+    <a class="tag" href="/how-it-works#open-source">Open source<span aria-hidden="true">·</span>Apache 2.0<span aria-hidden="true">·</span>For macOS</a>
     <span>Brings your tabs from Safari, Chrome, Arc and more</span>
-    <span class="agents"><span class="dot"></span>Works with {agents.join(', ')}</span>
+    <span class="agents"><span class="dot"></span>Works with {agents.join(', ')} and any MCP agent</span>
   </p>
 </div>
 
 <style>
-  .hero { padding-top: 56px; padding-bottom: 96px; text-align: center; }
+  .hero { padding-top: 32px; padding-bottom: 96px; text-align: center; }
   .tag {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     height: 32px;
-    margin-bottom: 24px;
     padding: 0 14px;
     border: 1px solid var(--rule);
     border-radius: var(--r-row);
@@ -49,14 +50,14 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
   .tag:hover { color: var(--ink); border-color: var(--ink-3); }
   h1 {
     margin: 0 auto;
-    max-width: 820px;
-    font: 400 clamp(44px, 6.4vw, 72px)/1.04 var(--serif);
+    max-width: 1000px;
+    font: 400 clamp(36px, 5vw, 56px)/1.04 var(--serif);
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
   .lede {
-    max-width: 520px;
-    margin: 24px auto 32px;
+    max-width: 600px;
+    margin: 40px auto 32px;
     color: var(--ink-2);
     font-size: 19px;
     text-wrap: balance;
@@ -68,11 +69,19 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     gap: 20px;
   }
   .later { color: var(--ink-3); font-size: 15px; font-weight: 500; }
+  /* On a phone there is nothing to get yet, so it says a phone version is coming instead. */
+  .phone { display: none; margin: 16px 0 0; color: var(--ink-3); font-size: 14px; }
+  @media (max-width: 760px) {
+    .later { display: none; }
+    .phone { display: block; }
+  }
   .shot {
     position: relative;
     left: 50%;
-    width: min(1360px, 100vw - 32px);
-    margin-top: 56px;
+    /* The laptop is about 0.61 of its width tall. Above it sit the nav, the padding and the
+       headline, about 216 px, so this width fits the whole laptop in the first view. */
+    width: clamp(min(720px, 100vw - 32px), (100svh - 216px) * 1.64, min(1360px, 100vw - 32px));
+    margin-top: 28px;
     translate: -50% 0;
     text-align: left;
   }
@@ -116,12 +125,22 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     background: var(--rule);
     translate: -50% 0;
   }
+  /* On a phone the laptop runs almost edge to edge, and the words around it step down a
+     size, so the whole MacBook stays in the first view. */
+  @media (max-width: 640px) {
+    .hero { padding-top: 24px; padding-bottom: 64px; }
+    h1 { font-size: 32px; }
+    .shot { width: calc(100vw - 16px); margin-top: 20px; }
+    .lede { margin: 28px auto 24px; font-size: 16px; }
+    .hero .proof { gap: 6px 20px; margin-top: 28px; font-size: 13px; }
+  }
   .proof {
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px 32px;
-    margin: 32px 0 0;
+    margin: 40px 0 0;
     font-size: 14px;
     color: var(--ink-3);
   }
