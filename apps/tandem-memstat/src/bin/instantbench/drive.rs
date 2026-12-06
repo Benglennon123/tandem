@@ -44,15 +44,15 @@ pub(crate) fn now_ms() -> f64 {
 
 /// Puts the probe in every document the tab loads from now on, and in this one.
 pub(crate) fn prepare(page: &mut Page) -> anyhow::Result<()> {
-    page.call("Page.enable", json!({}))?;
-    page.call(
+    page.call_on_every_page("Page.enable", json!({}))?;
+    page.call_on_every_page(
         "Page.addScriptToEvaluateOnNewDocument",
         json!({ "source": PROBE }),
     )?;
     page.evaluate(PROBE).context("adding the probe")?;
     // Counts pages the browser loads ahead, from Chromium's own reports.
     page.keep_events();
-    let _ = page.call("Preload.enable", json!({}));
+    let _ = page.call_on_every_page("Preload.enable", json!({}));
     Ok(())
 }
 

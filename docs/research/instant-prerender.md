@@ -1,6 +1,6 @@
 # What prerendering would take
 
-Research from the feels-instant round, 2026-12-06. No code changed.
+Research from the feels-instant round, 2026-12-06. No code changed. The decision that followed is in [should tandem patch CEF to prerender link clicks](prerender-decision.md).
 
 With `TANDEM_LINK_AHEAD`, a link's document arrives 3 to 6 ms after the click. What is left at the 95th percentile, about 240 ms, is rendering: render-blocking CSS not in the cache, and layout of very large pages. Only prerendering removes that wait, since the page is laid out and painted before the click. In tandem's tabs every prerender fails with `PreloadingDisabled`.
 
