@@ -4,7 +4,7 @@ What each worker tried in the feels-instant round, with numbers, kept or not. Sh
 
 ## Show an unloaded tab's last frame at once, 2026-12-06
 
-`TANDEM_LAST_FRAME=1`, default off. PR #339, not merged: memory went up a little.
+`TANDEM_LAST_FRAME=1`, default off. PR #343, not merged: memory went up a little.
 
 When a tab leaves the screen, tandem captures its page as a JPEG at one pixel per CSS pixel, about 100 KB, through in-process DevTools, then tells Chromium the page is hidden. If the tab is unloaded and the human comes back, the veil over the new browser shows that frame instead of the page sheet. It lifts when the new page first paints, from a note `timing.js` now sends at first contentful paint, or when loading ends. The page never shows the sheet or a light canvas in between.
 
