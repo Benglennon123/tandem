@@ -1,0 +1,24 @@
+Lets Alloy browsers prerender when tandem passes --enable-cef-prerender.
+
+CEF refuses prerendering in every browser (CEF issue #3664, #3846), since its
+frame tracking assumes one main frame per browser. This opens it behind a
+switch, for an experiment only. Without the switch nothing changes.
+See docs/research/prerender-decision.md.
+
+diff --git a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
+index 83bbddd59..de9ee2aca 100644
+--- a/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
++++ b/cef/libcef/browser/alloy/alloy_browser_host_impl.cc
+@@ -1140,6 +1140,12 @@ bool AlloyBrowserHostImpl::IsBackForwardCacheSupported(
+ content::PreloadingEligibility AlloyBrowserHostImpl::IsPrerender2Supported(
+     content::WebContents& web_contents,
+     content::PreloadingTriggerType trigger_type) {
++  // tandem: --enable-cef-prerender opts in, for an experiment only. See
++  // tandem's docs/research/prerender-decision.md.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "enable-cef-prerender")) {
++    return content::PreloadingEligibility::kEligible;
++  }
+   // Prerender is not supported in CEF. See issue #3664.
+   return content::PreloadingEligibility::kPreloadingDisabled;
+ }

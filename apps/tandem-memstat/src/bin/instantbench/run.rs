@@ -229,7 +229,7 @@ pub(crate) fn first_page(port: u16) -> anyhow::Result<Page> {
         }
         std::thread::sleep(Duration::from_millis(50));
     };
-    Page::attach(port, &target)
+    Page::attach_tab(port, &target)
 }
 
 /// Samples the tree's memory every 250 ms, keeping the peak, until `stop`.
