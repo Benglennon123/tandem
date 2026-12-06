@@ -198,7 +198,7 @@ scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on
 
 ### Instant navigations
 
-`just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
+`just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run on the default six sites, 25 on all twelve. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
 
 Each run launches the browser in the background on a fresh profile, as `just responsiveness-bench` does, with DevTools on a free port, and visits the sites of `apps/tandem-memstat/bench/instant-sites.txt` in one tab. On each it:
 
@@ -206,7 +206,7 @@ Each run launches the browser in the background on a fresh profile, as `just res
 2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser.
 3. Goes back, then forward, as the buttons do, through the tab's history.
 
-A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first frame after `pageshow`. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
+A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first animation frame callback after `pageshow`, stamped when it runs. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
 
 Sites are replayed by default, so runs repeat and need no network. `--record` visits the live sites once in Chrome and keeps every response in `~/Library/Caches/tandem-instant-bench/archive`, shared by every checkout. The replay is each browser's HTTP proxy. It answers TLS itself with a key both browsers trust by its hash, as Chromium's Web Page Replay does. Each request waits a fixed round trip, 50 ms by default (`--rtt-ms`), and each new connection two more for the handshakes. `--live` loads the live sites instead, for checking now and then.
 

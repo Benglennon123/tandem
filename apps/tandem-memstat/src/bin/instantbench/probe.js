@@ -1,6 +1,6 @@
 // The instant benchmark's probe. Runs in every document before its scripts, in
 // tandem and Chrome alike, over DevTools. Notes when the page first painted, and
-// when a page restored from the back/forward cache drew its first frame, both on
+// when a page restored from the back/forward cache made its first frame, both on
 // the page's clock as milliseconds since the epoch.
 (() => {
   if (globalThis.__instant) return;
@@ -29,7 +29,9 @@
       }
     }).observe({ type: 'paint', buffered: true });
   } catch (_) {}
+  // The frame's own timestamp is when it began, which can be before the
+  // restore, so the time the callback runs counts, as the frame is drawn.
   addEventListener('pageshow', (e) => {
-    if (e.persisted) requestAnimationFrame((t) => s.shows.push(origin + t));
+    if (e.persisted) requestAnimationFrame(() => s.shows.push(origin + performance.now()));
   }, true);
 })();
