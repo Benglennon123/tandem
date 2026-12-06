@@ -36,6 +36,8 @@ mod control;
 mod extensions;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod last_frames;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 mod launch;
 #[cfg(all(feature = "cef", target_os = "macos"))]

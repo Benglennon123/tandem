@@ -177,6 +177,15 @@ pub const WEB_PANELS: Flag = flag(
     "crates/tandem-settings/src/panels.rs",
     Some(49),
 );
+/// Shows an unloaded tab's last frame at once when the human comes back to it.
+pub const LAST_FRAME: Flag = flag(
+    "TANDEM_LAST_FRAME",
+    Kind::Product,
+    "`1` keeps each hidden tab's last frame and shows it at once when an unloaded tab loads again.",
+    Unset::Off,
+    "apps/tandem-shell/src/last_frames.rs",
+    None,
+);
 /// Turns loading the command bar's top match ahead off, or down, for measuring.
 pub const LOAD_AHEAD: Flag = flag(
     "TANDEM_LOAD_AHEAD",
@@ -185,6 +194,15 @@ pub const LOAD_AHEAD: Flag = flag(
     Unset::On,
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
+);
+/// Loads links in the human's tabs ahead, on hover or press.
+pub const LINK_AHEAD: Flag = flag(
+    "TANDEM_LINK_AHEAD",
+    Kind::Product,
+    "Prefetches a safe same-origin link in the human's tabs. `1` on an 80 ms hover or on press, `hover:N` after N ms, `intent:N` after N ms resting without fast moves, `auto:N` on press and after N ms only on a slow network, `press` only on press.",
+    Unset::Means("off"),
+    "crates/tandem-engine-cef/src/link_ahead/mod.rs",
+    None,
 );
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
@@ -286,6 +304,15 @@ pub const TYPE_SCRIPT: Flag = flag(
     Unset::Means("No probe"),
     "crates/tandem-ui-mac/src/mac/controller/type_probe.rs",
     Some(54),
+);
+/// The instant benchmark's driver socket.
+pub const INSTANT_DRIVER: Flag = flag(
+    "TANDEM_INSTANT_DRIVER",
+    Kind::Hook,
+    "Listens on this socket for the instant benchmark's acts: the command bar and switching tabs.",
+    Unset::Means("No driver"),
+    "crates/tandem-ui-mac/src/mac/controller/instant_driver.rs",
+    None,
 );
 /// The memory benchmark's window size.
 pub const BENCH_WINDOW: Flag = flag(
@@ -467,6 +494,8 @@ pub const ALL: &[Flag] = &[
     TAILORS,
     WEB_PANELS,
     LOAD_AHEAD,
+    LAST_FRAME,
+    LINK_AHEAD,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -478,6 +507,7 @@ pub const ALL: &[Flag] = &[
     LAUNCH_BACKGROUND,
     PROBE_DIR,
     TYPE_SCRIPT,
+    INSTANT_DRIVER,
     BENCH_WINDOW,
     BENCH_FRONT_SECS,
     BENCH_OFF_SCREEN,

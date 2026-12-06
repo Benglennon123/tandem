@@ -50,6 +50,8 @@ pub mod history_step;
 mod input_watch;
 #[cfg(any(test, feature = "cef"))]
 pub(crate) mod languages;
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod link_ahead;
 pub mod live;
 pub(crate) mod load_timing;
 #[cfg(all(feature = "cef", target_os = "macos"))]

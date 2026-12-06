@@ -37,6 +37,7 @@ pub mod permissions;
 pub mod pill;
 pub mod pip;
 pub mod pointer;
+pub mod predict;
 pub mod problem;
 pub mod profile;
 pub mod protected_media;

@@ -59,6 +59,18 @@ impl State {
         })
     }
 
+    /// Unloads `tab` now for `reason`, as if it were due. False if it cannot
+    /// unload, such as the tab on screen. The instant benchmark uses it.
+    pub(super) fn unload_now(&mut self, tab: TabId, reason: UnloadReason) -> bool {
+        let loaded = self.tab_views.contains(tab);
+        loaded
+            && self.unload(
+                vec![tab],
+                reason,
+                |tab| tracing::info!(%tab, "tab unloaded now"),
+            ) == 1
+    }
+
     /// Unloads `tabs` for `reason`, except the one mounted, a split's other half and
     /// a tab in picture in picture. Calls `log` for each. Returns how many unloaded.
     fn unload(&mut self, tabs: Vec<TabId>, reason: UnloadReason, log: impl Fn(TabId)) -> usize {

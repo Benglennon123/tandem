@@ -17,6 +17,7 @@ mod error;
 pub mod fixtures;
 pub mod frecency;
 mod imported;
+pub mod sequence;
 mod store;
 mod writer;
 

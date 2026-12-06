@@ -196,6 +196,49 @@ scripts/dev/ahead-test.sh                                            # 8 sites, 
 scripts/dev/ahead-test.sh --script scripts/dev/ahead-session.txt --modes "off on"   # wasted loads
 ```
 
+#### Predicting what to load ahead
+
+`tandem_ui_mac::model::predict` decides which pages are worth loading ahead, from history alone. `just predict-replay <history.sqlite>` replays a history file through its predictors in seconds, with no browser, and prints hit rate, wasted loads and memory for each. It opens the file read-only and prints only counts and rates, never a URL. `--from 0.75 --to 0.875` counts only that part of the visits, to tune on one part and check on a later part. The findings are in [the instant experiments](research/instant-experiments.md). It also prints the model's heap for that history, counted by an allocator.
+
+`just instant-bench --seed-history <history.sqlite>` starts each tandem run's fresh profile with a copy of that history, so the predictor and ADR 0054's rule have something to go on. The copy stays in the run's temp profile, and only its visit count is logged.
+
+### Instant navigations
+
+`just instant-bench` measures how instant navigations feel, in tandem and Chrome, in about 15 seconds a run on the default six sites, 25 on all twelve. The bar is a page on screen within 50 ms of the human's intent. Build first with `just bundle-shell --release`. Agents may run it: windows show for the run but never take focus. The code is `apps/tandem-memstat/src/bin/instantbench`.
+
+Each run launches the browser in the background on a fresh profile, as `just responsiveness-bench` does, with DevTools on a free port, and visits the sites of `apps/tandem-memstat/bench/instant-sites.txt` in one tab. On each it:
+
+1. Opens the start page and waits for it to load. This is not timed.
+2. Clicks a link as a person does: the pointer moves to it in six steps 16 ms apart, hovers 120 ms, presses, and lets go 100 ms later. The time counts from the button going up. Hover and press based loading ahead get a fair chance in every browser. With `--pointer human` the pointer takes a person's way instead, below.
+3. Goes back, then forward, as the buttons do, through the tab's history.
+
+A probe in every document, `probe.js`, notes the new document's first contentful paint, or for a page restored from the back/forward cache the first animation frame callback after `pageshow`, stamped when it runs. A page loaded ahead counts from its activation. The probe reads the page's clock, and the benchmark converts it to its own from a reading taken with each result. Each navigation is a typed record: its source (`link`, `back`, `forward`), the time, and how it was served (`ahead`, `bfcache`, `prefetch` for a document fetched ahead, `cache`, `warm` for a reused or preopened connection, `cold`). The whole process tree's memory is sampled every 250 ms for the peak and read once at the end, through `tandem-memory`, the same way for both browsers.
+
+Sites are replayed by default, so runs repeat and need no network. `--record` visits the live sites once in Chrome and keeps every response in `~/Library/Caches/tandem-instant-bench/archive`, shared by every checkout. The replay is each browser's HTTP proxy. It answers TLS itself with a key both browsers trust by its hash, as Chromium's Web Page Replay does. Each request waits a fixed round trip, 50 ms by default (`--rtt-ms`), and each new connection two more for the handshakes. `--live` loads the live sites instead, for checking now and then.
+
+```sh
+just instant-bench                                   # tandem, 6 sites, one run
+just instant-bench --browser tandem --browser chrome --rounds 3 --sites 12
+just instant-bench --ab "FLAG=0" "FLAG=1" --rounds 3   # B minus A per round
+just instant-bench --site mozilla --site go.dev      # only these sites
+just instant-bench --record                          # record the sites again
+just instant-bench --pointer human --ab "" "FLAG=1" "FLAG=2"  # B and C minus A
+```
+
+`--pointer human` is for loading ahead on hover. The straight pointer goes right to the link, so it never hovers another one, and nothing is wasted. A person's pointer sweeps across links on its way. The human pointer, in `pointer.rs`, starts where it was left. Sometimes it scrolls first with the wheel, if the link is out of view, and three times in ten when it is in view. It moves along a gentle curve, slow, fast, then slow, in the time Fitts's law gives a link that size, about 0.5 to 1 s. Four clicks in ten stop on another link on the way, for 150 ms to 1 s. Three in ten overshoot and come back. It rests 50 to 250 ms on the link, then holds the button 70 to 140 ms. The path is seeded (`--seed`, plus one each round), so every browser in a round gets the same one.
+
+The replay counts what each click costs the site: every request from the start of the pointer's way to the end of back and forward, and of those the prefetches, by their `Sec-Purpose: prefetch` header. A prefetch of anything but the clicked link, or a second one of it, is wasted. It prints these per click. A prefetch that Chromium cancels before it is sent costs the site nothing and is not counted.
+
+`--phases tabs,links` picks the phases, both by default. The tab phase runs first, on the sites after the first, `--tab-sites 4` at most. Each opens in a new tab, typed (`typed`). Each tab then comes to the front again (`tab return`). Each is unloaded and returned to (`unloaded return`). The tabs close, and each address is typed twice more, the third time as `typed again`, once tandem's command bar may load it ahead. tandem is worked through its instant driver, `TANDEM_INSTANT_DRIVER`, a socket into its chrome, since DevTools cannot reach it. Chrome is driven over DevTools, the closest it allows. [The baseline](research/instant-baseline.md#where-tandem-and-chrome-take-different-paths) says where the two paths differ.
+
+A tab covered with its last frame (`TANDEM_LAST_FRAME`) counts from the chrome's frame that showed it, served `frame`, and keeps the live page's first paint as `live_ms`.
+
+It prints, per browser and source, the share under 50 ms and 100 ms, the median, the 95th percentile and how pages were served, then memory at the end and at peak, then the pages each browser loaded ahead and how many were not opened, from Chromium's own `Preload` reports. It writes every run to `target/instantbench/<time>.json`. `--ab` runs tandem with each set of variables in turn, in a rotating order each round, and prints B minus A per round: median, mean and share under 50 ms, with the range over rounds. Give it up to eight sets, labelled A to H, and each is compared with A. Compare variants this way, in one session, never against a number from earlier.
+
+The recipe holds `~/Library/Caches/tandem-instant-bench.lock` while it measures, so only one browser measurement runs on the Mac at a time.
+
+Fairness: same sites, same order, same pace, same DevTools input and the same probe in both browsers. Both get `--disable-renderer-backgrounding` and `--disable-background-timer-throttling`, and the occluded window switch the other benchmarks give. Chrome's window shows on screen like tandem's, since an off screen window may draw differently. tandem keeps its ad blocking on, as it ships. Each record says whether the page was `visible` when read. Sites with bot checks or consent overlays over their links, and sites whose links change pages without a new document, are left out, since no first paint follows.
+
 ### Agent calls
 
 Each DevTools call an agent's page makes logs `devtools call answered` at debug under `tandem_engine_cef::embed::devtools`, with `method` and `elapsed_us` from sending the call to its reply. To see where an agent's time goes:
@@ -248,6 +291,9 @@ Measured in a debug build on an Apple silicon MacBook, November 2026, with the m
 | Action, new tab then close it | 0.02 ms | 5 ms |
 | Action, split on and off | 0.01 to 0.03 ms | 5 ms |
 | Action, sidebar off and on with layout | under 0.01 ms | 2 ms |
+| Load-ahead prediction, typed, 40,000 visits | 0.24 ms | 1 ms |
+| Load-ahead prediction, typed, three times the matches | 0.80 ms | 3 ms |
+| Load-ahead prediction, on a page | under 0.01 ms | 1 ms |
 
 A release build is many times faster. The budgets are for the debug build `just ci` runs.
 
@@ -570,6 +616,23 @@ Keep in mind:
 - At the default 30 s hold, the app page's renderer is still shrinking. It reads 200 to 290 MB at 30 s and about 120 MB by 75 s, so renderers total about 750 MB at 30 s and 455 MB at 75 s. For a change that may touch renderers or the V8 heap, pass `--hold 75` or more, or the app page's swing hides it.
 - A variant can only pass switches. To try code, build it, copy the old bundle aside with `cp -cR`, and compare the two with `--browser`.
 
+### A quick check at many tabs
+
+`just mem-tabs N` checks a change's memory at many tabs, in under a minute a browser. It opens the first N session fixtures one by one, 1 s each, waits 30 s, and measures the whole process tree by role. It is `tandem-membench --quick --off-screen`: every window stays off screen and no browser is activated, so agents may run it with Chrome too. It holds the measurement lock.
+
+```sh
+just bundle-shell --release
+just mem-tabs 20                                            # tandem alone
+just mem-tabs 20 --browser chrome --browser tandem          # against Chrome
+just mem-tabs 30 --variant b= --variant-env b=FLAG=1   # a TANDEM_ flag, against tandem without it
+just mem-tabs 60 --browser chrome --browser tandem --runs 2
+```
+
+- `--off-screen` puts tandem off screen with `TANDEM_BENCH_OFF_SCREEN=1`, and Chrome with `--window-position` and a move over DevTools, as the energy benchmark does. Tabs open with `PUT /json/new` alone. Each run prints how many fixture pages said they were `visible` at the end. It must be 1.
+- A later flag replaces an earlier one, so `--runs 2` or `--hold 60` override the recipe's. `--steps` adds to the list, so pass the tab count as N instead.
+- 20 tabs takes about 51 s a browser, 60 tabs about 90 s.
+- On December 6 2026 tandem used 13% less than Chrome at 20 tabs and 21% less at 60, less in every role. See [instant memory](research/instant-memory.md).
+
 ### Energy
 
 On a laptop, battery and heat matter more than memory. `tandem-energy` reads, for each process in a browser's tree, what macOS counts for it: the energy its threads spent on the CPU (`ri_energy_nj`), its CPU time, its interrupt wakeups and the wakeups that took the whole chip out of idle. It reads them with `proc_pid_rusage` and `RUSAGE_INFO_V6`, which needs no root and no `powermetrics`. Roles come from `tandem-memory`, as for memory. Counters only grow, so a rate is the growth between two readings over the time between them. A window adds up each pair of readings, so a helper that exits keeps what it used up to the last reading.
@@ -797,7 +860,7 @@ Until December 2026 every tandem process held about 12.5 MB that the same proces
 
 `vmmap` found it: the CEF framework's `__DATA_CONST`, 12.4 MB dirty in each tandem process and 0 in Chrome's. These are pointers fixed up for the address the framework loads at. macOS can apply them in the kernel as each page comes in, which keeps the pages clean and shared, but dyld only does it while loading a process. tandem opened the framework with `dlopen` from `main`, so dyld applied the fixups itself. Chrome's browser and its renderer helpers link the framework at launch. The app and helper now do too. See [ADR 0042](adr/0042-link-the-cef-framework-at-launch.md).
 
-To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty.
+To check it in a running tandem, `vmmap <pid> | grep '__DATA_CONST.*Chromium Embedded'` should show 0K dirty. The bundle script refuses a helper that does not link the framework, after one more build, since `build.rs` misses a framework cef-dll-sys downloads in the same build.
 
 Measured on December 1 2026:
 

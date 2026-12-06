@@ -33,6 +33,7 @@ mod find;
 mod hang;
 pub(crate) mod jsdialog;
 mod keyboard;
+mod last_frame;
 mod license_watch;
 mod life_span;
 mod live;
@@ -121,6 +122,8 @@ pub enum PageEvent {
     Unresponsive,
     /// A page that was [`PageEvent::Unresponsive`] answers again.
     Responsive,
+    /// The main frame's document first painted something.
+    Painted,
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
     LoadStarted {
@@ -272,6 +275,8 @@ impl EmbeddedBrowser {
         crate::tailors::add_extra_info(&mut extra);
         // The human's pages are timed for responsiveness. See `page_timing`.
         crate::page_timing::add_extra_info(&mut extra);
+        // The human's links may load ahead. See `link_ahead`.
+        crate::link_ahead::add_extra_info(&mut extra, private);
         // The human's sign-ins may ask macOS for Bluetooth. See `nearby_sign_in`.
         crate::nearby_sign_in::add_extra_info(&mut extra);
         // Popups this page opens inherit these settings, background included.

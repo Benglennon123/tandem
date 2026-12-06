@@ -1,0 +1,224 @@
+//! The tab phase: addresses typed in new tabs, then returning to tabs still
+//! loaded and to tabs the browser unloaded, then the same addresses typed again
+//! until tandem may load them ahead. Each is timed from its input to the frame
+//! that shows the page, read by the probe, as the link phase is.
+//!
+//! 1. Each site opens in a new tab, typed: `typed`.
+//! 2. Each tab but the front one comes to the front again: `tab return`.
+//! 3. Each tab but the front one is unloaded, then returned to: `unloaded return`.
+//! 4. The tabs close. Each address is typed twice more in a new tab that closes
+//!    after it loads. The third visit is `typed again`: tandem's command bar
+//!    loads a page ahead once the human visited it twice.
+
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use anyhow::bail;
+use tandem_memstat::cdp::{self, Page, Target};
+
+use crate::drive;
+use crate::hands::{Hands, Opened};
+use crate::record::{Nav, Served, Source};
+use crate::sites::Site;
+
+/// How long a new tab's page gets to appear in the list.
+const APPEAR_WAIT: Duration = Duration::from_secs(10);
+/// After unloading, before returning, so the renderer is gone.
+const AFTER_UNLOAD: Duration = Duration::from_millis(300);
+
+/// A tab the phase opened.
+struct Tab {
+    host: String,
+    url: String,
+    id: String,
+    page: Page,
+}
+
+/// Runs the phase over `sites`, each a new tab, with `hands`.
+pub(crate) fn run(
+    hands: &mut dyn Hands,
+    port: u16,
+    sites: &[Site],
+    navs: &mut Vec<Nav>,
+) -> anyhow::Result<()> {
+    let mut tabs = Vec::new();
+    for site in sites {
+        let (opened, tab) = open_typed(hands, port, site)?;
+        if let Some(mut tab) = tab {
+            push(navs, &mut tab, Source::Typed, opened);
+            tabs.push(tab);
+        }
+    }
+    let Some(last) = tabs.last() else {
+        bail!("no tab opened");
+    };
+    let mut front = last.host.clone();
+    for tab in &mut tabs {
+        if tab.host == front {
+            continue;
+        }
+        let input = hands.select(&tab.host, &tab.id)?;
+        push(
+            navs,
+            tab,
+            Source::TabReturn,
+            Opened {
+                input,
+                ..Opened::default()
+            },
+        );
+        front.clone_from(&tab.host);
+    }
+    for tab in &mut tabs {
+        if tab.host == front {
+            continue;
+        }
+        hands.unload(&tab.host, &tab.id)?;
+        std::thread::sleep(AFTER_UNLOAD);
+        let known = ids(port)?;
+        let opened = hands.return_unloaded(&tab.host, &tab.url)?;
+        let Some(target) = find_new(port, &known, &tab.host) else {
+            tracing::warn!(site = tab.host, "the unloaded tab never came back");
+            continue;
+        };
+        let mut page = Page::attach(port, &target)?;
+        drive::prepare(&mut page)?;
+        tab.page = page;
+        tab.id = target.id;
+        push(navs, tab, Source::UnloadedReturn, opened);
+        front.clone_from(&tab.host);
+    }
+    for tab in tabs.iter().rev() {
+        hands.select(&tab.host, &tab.id)?;
+        hands.close(&tab.id)?;
+    }
+    drop(tabs);
+    for pass in [Source::Typed, Source::TypedAgain] {
+        for site in sites {
+            let (opened, tab) = open_typed(hands, port, site)?;
+            if let Some(mut tab) = tab {
+                if pass == Source::TypedAgain {
+                    push(navs, &mut tab, pass, opened);
+                } else {
+                    drive::settle(&mut tab.page);
+                }
+                hands.close(&tab.id)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Types `site`'s address in a new tab and attaches to the page that opens.
+fn open_typed(
+    hands: &mut dyn Hands,
+    port: u16,
+    site: &Site,
+) -> anyhow::Result<(Opened, Option<Tab>)> {
+    let known = ids(port)?;
+    let opened = hands.typed(&site.start)?;
+    let host = site.host();
+    let Some(target) = find_new(port, &known, &host) else {
+        tracing::warn!(site = host, "the typed page never appeared");
+        return Ok((opened, None));
+    };
+    let mut page = Page::attach(port, &target)?;
+    drive::prepare(&mut page)?;
+    Ok((
+        opened,
+        Some(Tab {
+            host,
+            url: site.start.clone(),
+            id: target.id,
+            page,
+        }),
+    ))
+}
+
+/// Waits for `tab` to show after `opened`, records it as `source`, and lets
+/// the page settle.
+fn push(navs: &mut Vec<Nav>, tab: &mut Tab, source: Source, opened: Opened) {
+    let nav = match drive::wait_shown(&mut tab.page, opened.input) {
+        Ok((shown, reading, offset)) => {
+            // A page loaded ahead in tandem painted while hidden and may never
+            // turn visible, so the chrome's frame that showed it counts. A tab
+            // covered with its last frame counts from the frame that showed it,
+            // and the live page's paint is kept beside it.
+            let framed = opened.frame.map(|f| f - opened.input);
+            let live_ms = shown.map(|s| s.ms);
+            let ms = if opened.last_frame {
+                framed
+            } else {
+                live_ms.or(framed)
+            };
+            Nav {
+                site: tab.host.clone(),
+                source,
+                url: reading.url.clone(),
+                ms,
+                served: ms.map(|_| match shown {
+                    _ if opened.last_frame => Served::LastFrame,
+                    Some(s) if !opened.ahead => s.served,
+                    _ => Served::Ahead,
+                }),
+                live_ms: if opened.last_frame { live_ms } else { None },
+                visible: reading.vis == "visible",
+                clock_offset_ms: offset,
+                error: ms.is_none().then(|| {
+                    let local = |t: f64| t - offset - opened.input;
+                    format!(
+                        "never showed: ahead {}, fcp {:?}, marks {:?}, unhides {:?}, vis {}",
+                        opened.ahead,
+                        reading.fcp.map(local),
+                        reading.marks.iter().copied().map(local).collect::<Vec<_>>(),
+                        reading
+                            .unhides
+                            .iter()
+                            .copied()
+                            .map(local)
+                            .collect::<Vec<_>>(),
+                        reading.vis
+                    )
+                }),
+                sent: true,
+            }
+        }
+        Err(error) => Nav {
+            site: tab.host.clone(),
+            source,
+            url: String::new(),
+            ms: None,
+            served: None,
+            visible: false,
+            clock_offset_ms: 0.0,
+            error: Some(format!("{error:#}")),
+            live_ms: None,
+            sent: true,
+        },
+    };
+    tracing::debug!(site = tab.host, ?source, ms = ?nav.ms, served = ?nav.served, "navigation");
+    navs.push(nav);
+    drive::settle(&mut tab.page);
+}
+
+/// The IDs of every page the browser lists.
+fn ids(port: u16) -> anyhow::Result<HashSet<String>> {
+    Ok(cdp::pages(port)?.into_iter().map(|t| t.id).collect())
+}
+
+/// Waits for a page not in `known` whose address holds `host`.
+fn find_new(port: u16, known: &HashSet<String>, host: &str) -> Option<Target> {
+    let deadline = Instant::now() + APPEAR_WAIT;
+    while Instant::now() < deadline {
+        let found = cdp::pages(port).ok().and_then(|pages| {
+            pages
+                .into_iter()
+                .find(|t| !known.contains(&t.id) && t.url.contains(host) && !t.socket.is_empty())
+        });
+        if found.is_some() {
+            return found;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    None
+}

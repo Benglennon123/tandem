@@ -82,6 +82,8 @@ rmcp = { version = "3.11.0", default-features = false, features = ["server", "ma
 
 # HTTP for site icons, search suggestions and telemetry: rustls with the platform
 # verifier, and decompression.
+# The instant benchmark's replay answers TLS itself, with ring as reqwest uses.
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "system-proxy", "gzip", "brotli", "deflate", "zstd"] }
 # V8 for code mode, through tandem-v8.
 v8 = "152.2.0"

@@ -35,6 +35,8 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_RECIPES` | Recipes: saving a code mode script that worked and running it again without the model. | Off | `crates/tandem-recipes/src/lib.rs` | [0029](adr/0029-recipes-replay-a-task-without-the-model.md) |
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
+| `TANDEM_LAST_FRAME` | `1` keeps each hidden tab's last frame and shows it at once when an unloaded tab loads again. | Off | `apps/tandem-shell/src/last_frames.rs` |  |
+| `TANDEM_LINK_AHEAD` | Prefetches a safe same-origin link in the human's tabs. `1` on an 80 ms hover or on press, `hover:N` after N ms, `intent:N` after N ms resting without fast moves, `auto:N` on press and after N ms only on a slow network, `press` only on press. | off | `crates/tandem-engine-cef/src/link_ahead/mod.rs` |  |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 
@@ -57,6 +59,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_LAUNCH_BACKGROUND` | Launches without taking focus. | Off | `apps/tandem-shell/src/unattended.rs` |  |
 | `TANDEM_PROBE_DIR` | Writes each window as a PNG, and `probe.json`, to this folder after launch. | No probe | `crates/tandem-ui-mac/src/mac/probe.rs` |  |
 | `TANDEM_TYPE_SCRIPT` | Types each line of this file into the command bar and presses Return. | No probe | `crates/tandem-ui-mac/src/mac/controller/type_probe.rs` | [0054](adr/0054-load-ahead-from-the-command-bar.md) |
+| `TANDEM_INSTANT_DRIVER` | Listens on this socket for the instant benchmark's acts: the command bar and switching tabs. | No driver | `crates/tandem-ui-mac/src/mac/controller/instant_driver.rs` |  |
 | `TANDEM_BENCH_WINDOW` | Fixes the first window's size, such as `1280x820`, and keeps it out of the saved frame. | The saved frame | `crates/tandem-ui-mac/src/model/windows.rs` |  |
 | `TANDEM_BENCH_FRONT_SECS` | Counts the app as in front for this many seconds, so idle relief waits. | 0 | `apps/tandem-shell/src/chrome/relief.rs` |  |
 | `TANDEM_BENCH_OFF_SCREEN` | With a background launch, puts the first window far off screen instead of in front of other apps. | Off | `apps/tandem-shell/src/unattended.rs` |  |
