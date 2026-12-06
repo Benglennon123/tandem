@@ -342,8 +342,9 @@ site-wide *ARGS: seed
 
 # How automated each browser looks on CreepJS, bot.sannysoft.com and a probe page of our
 # own: tandem's human and agent tabs, Chrome, and the agent tools agentbench compares,
-# headless as agentbench runs them. All in the background, needs the network, about 6
-# minutes. Pass --only or --pages to narrow it. See docs/site-compat.md.
+# headless as agentbench runs them. All in the background, needs the network, about 15
+# seconds. --quick reads only the local probe page, in under 10. Pass --only or --pages
+# to narrow it. See docs/site-compat.md.
 fingerprint *ARGS: seed
     scripts/release/bundle-shell-macos.sh
     node bench/sites/fingerprint.mjs --app target/bundle/tandem-shell.app --out target/fingerprint {{ARGS}}

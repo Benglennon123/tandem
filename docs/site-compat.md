@@ -136,12 +136,24 @@ Still different, each needing a decision:
 
 `just fingerprint` opens the public bot detection pages, CreepJS (`abrahamjuliot.github.io/creepjs`) and `bot.sannysoft.com`, and a probe page of our own (`bench/sites/fingerprint-probe.html`, served on 127.0.0.1), in six setups:
 
-- **chrome**: stock Chrome, hidden and off screen, the site suite's switches. No DevTools client touches the tab until the page has loaded and settled.
+- **chrome**: stock Chrome, hidden and off screen, the site suite's switches. Each page opens in a background window, so Chrome never becomes the active app. No DevTools client touches the tab until the page has had time to finish.
 - **tandem-human**: a human's tab in tandem, opened from the command line as a link from another app is. The agent takes it only to read it, after it settled.
 - **tandem-agent**: an agent tab, opened and loaded through `execute`, with DevTools on from before the load, as in every agent task.
 - **playwright**, **chrome-devtools** and **browser-use**: Playwright MCP, Chrome DevTools MCP and browser-use, each run as agentbench runs them (`bench/runner/src/run/harness.rs`, the same pins, a test keeps them in step), which is headless. Each opens the page with its own navigate tool and reads it with its own evaluate tool, which is what an agent told "open this page and report what it says" does. No model runs, so the run is free and repeatable.
 
-Every browser runs in the background, and tandem and Chrome quit with SIGTERM. tandem runs with blocking on, as it ships. The script is `bench/sites/fingerprint.mjs`, the reader that runs in every page is `bench/sites/fingerprint-read.js`. It writes `target/fingerprint/<time>.md` and `.json`. It takes about 6 minutes.
+Every browser runs in the background, and tandem and Chrome quit with SIGTERM. tandem runs with blocking on, as it ships. The script is `bench/sites/fingerprint.mjs`, the reader that runs in every page is `bench/sites/fingerprint-read.js`. It writes `target/fingerprint/<time>.md` and `.json`.
+
+A full run takes 12 to 18 seconds. `just fingerprint --quick` reads only the probe page, visits no public page, and takes under 10 seconds, the bundle check included. Run the quick mode after a change that may alter what a page sees, and the full run before keeping a result.
+
+How it is quick:
+
+- Every setup runs at once, and every page in its own browser: a Chrome, a tandem or a tool's server per page. So no page shares a window or tab strip with another, and a public site gets one visit per setup, six at a time.
+- A page is read when it says it is done and two readings in a row agree, not after a fixed wait. The reader sets `ready`: the probe sets `done` 4.2 s after its last check, sannysoft when its last results are in (a permission query, a broken image from another site and its fingerprint scan), and CreepJS when it draws its three scores. Chrome and the human tab must not see DevTools while a page loads, so their first read waits a set time per page (`QUIET_FIRST_READ`), well past the longest any page took in the other setups. If a page is not ready by then it is read again, and the run says so.
+- Agent tabs open once the tools' browsers are up. A tool's browser launching while an agent tab opens can give the tab a screen with no menu bar, which CreepJS scores as `noTaskbar`.
+- npx runs the pinned tools from its cache without asking the registry (`prefer-offline`). The pin is exact, so it is the same package.
+- `scripts/release/bundle-shell-macos.sh` leaves a debug bundle in `target/bundle` alone when its inputs have not changed, about 0.5 s instead of 5.
+
+The first version took about 8.5 minutes from start to exit: 4 minutes of fixed 12 s waits, one page after another, then 4 more as Node waited out the MCP client's unanswered timeouts.
 
 The tools' own defaults are headed: Playwright MCP and Chrome DevTools MCP start a visible Chrome, and browser-use shows a window when a display exists. Those windows come to the front, so they were not run. `just fingerprint --headed --only playwright,chrome-devtools,browser-use` runs them, for the human to start when they are away from the Mac.
 
@@ -170,6 +182,18 @@ What tandem raises that Chrome does not:
 What tandem does not raise: `navigator.webdriver` is false in both tabs, the user agent and client hints match each other and a worker's, plugins, `window.chrome`, codecs, the WebGL renderer, screen, languages and `Intl` locale are a real Mac's and match Chrome's.
 
 DevTools side effects: tandem's agent tabs never turn on the `Runtime` domain, which leaks to a page through a console call that reads an error's stack. The probe checks for it, but that check fired nowhere, not even in the tools that turn `Runtime` on, so Chromium 156 and 158 no longer give it away this way. Agent tabs do turn on focus emulation (`Emulation.setFocusEmulationEnabled`) so key and text input reach a page in the background, as the site suite's Chrome does. A page reads that as a focused tab.
+
+### Since the parallel run
+
+The parallel run reads the same CreepJS scores, sannysoft results and probe values as the kept run, with two exceptions, both explained:
+
+- **Chrome's `document.hasFocus()` is now false.** The first version opened Chrome's tab in the foreground, and Chrome made itself the active app, in front of the human's work, even when launched with `open -g -j`. Chrome now opens its pages in background windows and is never active, so its page has no focus, like tandem's human tab launched in the background. The site suite's Chrome (`bench/sites/chrome.mjs`) still opens a startup window, which makes Chrome the active app at launch.
+- **The human tab's outer size** is the window's in most runs and 0 in some, the launch race described above.
+
+Two more things the parallel runs showed, about tandem, kept out of the results by the run's design:
+
+- Three agent tabs opened at once in one tandem can give one of them a 1024 by 768 view, not the window's size. Each agent page now gets its own app.
+- An agent tab opened while other browsers launch can read a screen with no menu bar (`screen.availHeight` equals `screen.height`).
 
 ### Decisions for the human
 
