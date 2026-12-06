@@ -21,6 +21,9 @@ const EXTRA_KEY: &str = "tandem.timing";
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]
 const REPORT_MESSAGE: &str = "tandem.timing";
 
+/// The script's note that the page first painted, sent in place of a view.
+pub const PAINTED: &str = "\"painted\"";
+
 /// The script, shared with the benchmark, which runs it in other browsers too.
 pub const SCRIPT: &str = include_str!("timing.js");
 
@@ -35,22 +38,24 @@ pub(crate) fn add_extra_info(extra: &mut Option<DictionaryValue>) {
     }
 }
 
-/// Records a report from a renderer. Returns true if the message was one.
+/// Records a report from a renderer. None if the message was not one, else
+/// whether it said the page first painted.
 #[cfg(feature = "cef")]
-pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> bool {
-    let Some(message) = message else {
-        return false;
-    };
+pub(crate) fn on_process_message(message: Option<&ProcessMessage>) -> Option<bool> {
+    let message = message?;
     if CefString::from(&message.name()).to_string() != REPORT_MESSAGE {
-        return false;
+        return None;
     }
     let Some(args) = message.argument_list() else {
-        return true;
+        return Some(false);
     };
-    let site = CefString::from(&args.string(0)).to_string();
     let json = CefString::from(&args.string(1)).to_string();
+    if json == PAINTED {
+        return Some(true);
+    }
+    let site = CefString::from(&args.string(0)).to_string();
     record(&site, &json);
-    true
+    Some(false)
 }
 
 /// Records one view on `site` from the script's JSON. Ignores a report that does
@@ -76,6 +81,12 @@ mod tests {
         assert!(view.is_ok_and(|v| v.count == 4 && v.interactions == [24, 180]));
         assert_eq!(record("", json), None);
         assert_eq!(record("example.com", "nope"), None);
+    }
+
+    #[test]
+    fn the_paint_note_is_what_the_script_sends() {
+        assert!(SCRIPT.contains(&format!("send('{PAINTED}')")));
+        assert_eq!(record("example.com", PAINTED), None);
     }
 
     #[test]

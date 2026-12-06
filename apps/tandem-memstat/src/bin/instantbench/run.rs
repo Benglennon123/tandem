@@ -310,6 +310,7 @@ fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
                 visible: reading.vis == "visible",
                 clock_offset_ms: offset,
                 error: shown.is_none().then(|| "never showed".to_owned()),
+                live_ms: None,
                 sent: true,
             })
         });
@@ -335,6 +336,7 @@ fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
                     visible: false,
                     clock_offset_ms: 0.0,
                     error: Some(format!("{error:#}")),
+                    live_ms: None,
                     sent: false,
                 });
                 return;

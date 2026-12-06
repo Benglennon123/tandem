@@ -167,6 +167,7 @@ fn events_for(tab: TabId) -> PageEvents {
                 PageEvent::Crashed { status, .. } => problems::crashed(tab, status),
                 PageEvent::Unresponsive => problems::unresponsive(tab),
                 PageEvent::Responsive => problems::responsive(tab),
+                PageEvent::Painted => crate::veils::painted(tab),
                 PageEvent::ProtectedMediaRefused => protected_media::refused(tab),
                 PageEvent::NearbySignIn => {
                     nearby_sign_in::started(tab, super::human_drives(chrome, tab));
@@ -189,6 +190,9 @@ fn events_for(tab: TabId) -> PageEvents {
                     can_go_forward,
                 } => {
                     problems::history_changed(tab, can_go_back);
+                    if !loading {
+                        crate::veils::loaded(tab);
+                    }
                     if !chrome.kind().is_private() {
                         super::report::loading_changed(tab, loading);
                         if !loading {
@@ -420,6 +424,7 @@ impl ContentSource for CefContent {
 
     fn tab_closed(&mut self, tab: TabId) {
         crate::places::forget(tab);
+        crate::last_frames::forget(tab);
         super::reloads::closed(tab);
         self.drop_page(tab);
     }
@@ -437,6 +442,7 @@ impl ContentSource for CefContent {
             super::reloads::shown(tab);
         }
         lock(&self.shown).insert(tab);
+        crate::last_frames::forget(tab);
         let shown = Arc::clone(&self.shown);
         self.with_page(tab, move |page| {
             if !lock(&shown).contains(&tab) {
@@ -456,6 +462,23 @@ impl ContentSource for CefContent {
             super::reloads::hidden(tab);
         }
         lock(&self.shown).remove(&tab);
+        if crate::last_frames::enabled() && !self.kind.is_private() {
+            if let Some(page) = self.pages.borrow().get(&tab) {
+                page.with_live(LiveBrowser::ask_place);
+                // Keep the frame on screen now, in case the tab unloads.
+                let (shown, again) = (Arc::clone(&self.shown), Arc::clone(&self.shown));
+                page.hide_after_capture(
+                    move || !lock(&shown).contains(&tab),
+                    move |jpeg| {
+                        // Shown again meanwhile: the tab is live, keep nothing.
+                        if let Some(jpeg) = jpeg.filter(|_| !lock(&again).contains(&tab)) {
+                            crate::last_frames::keep(tab, jpeg);
+                        }
+                    },
+                );
+            }
+            return;
+        }
         self.with_page(tab, |page| {
             // Read now, while the page is alive: it may unload while hidden.
             page.ask_place();

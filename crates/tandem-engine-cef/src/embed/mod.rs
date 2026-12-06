@@ -33,6 +33,7 @@ mod find;
 mod hang;
 pub(crate) mod jsdialog;
 mod keyboard;
+mod last_frame;
 mod license_watch;
 mod life_span;
 mod live;
@@ -121,6 +122,8 @@ pub enum PageEvent {
     Unresponsive,
     /// A page that was [`PageEvent::Unresponsive`] answers again.
     Responsive,
+    /// The main frame's document first painted something.
+    Painted,
     /// A new document committed in the main frame. Chromium's own error page, which
     /// follows a [`PageEvent::LoadFailed`], does not count.
     LoadStarted {

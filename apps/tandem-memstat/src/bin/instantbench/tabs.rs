@@ -76,7 +76,7 @@ pub(crate) fn run(
         hands.unload(&tab.host, &tab.id)?;
         std::thread::sleep(AFTER_UNLOAD);
         let known = ids(port)?;
-        let input = hands.return_unloaded(&tab.host, &tab.url)?;
+        let opened = hands.return_unloaded(&tab.host, &tab.url)?;
         let Some(target) = find_new(port, &known, &tab.host) else {
             tracing::warn!(site = tab.host, "the unloaded tab never came back");
             continue;
@@ -85,15 +85,7 @@ pub(crate) fn run(
         drive::prepare(&mut page)?;
         tab.page = page;
         tab.id = target.id;
-        push(
-            navs,
-            tab,
-            Source::UnloadedReturn,
-            Opened {
-                input,
-                ..Opened::default()
-            },
-        );
+        push(navs, tab, Source::UnloadedReturn, opened);
         front.clone_from(&tab.host);
     }
     for tab in tabs.iter().rev() {
@@ -149,24 +141,27 @@ fn push(navs: &mut Vec<Nav>, tab: &mut Tab, source: Source, opened: Opened) {
     let nav = match drive::wait_shown(&mut tab.page, opened.input) {
         Ok((shown, reading, offset)) => {
             // A page loaded ahead in tandem painted while hidden and may never
-            // turn visible, so the chrome's frame that showed it counts.
-            let ms = shown
-                .map(|s| s.ms)
-                .or(opened.frame.map(|f| f - opened.input));
+            // turn visible, so the chrome's frame that showed it counts. A tab
+            // covered with its last frame counts from the frame that showed it,
+            // and the live page's paint is kept beside it.
+            let framed = opened.frame.map(|f| f - opened.input);
+            let live_ms = shown.map(|s| s.ms);
+            let ms = if opened.last_frame {
+                framed
+            } else {
+                live_ms.or(framed)
+            };
             Nav {
                 site: tab.host.clone(),
                 source,
                 url: reading.url.clone(),
                 ms,
-                served: ms.map(|_| {
-                    shown.map_or(Served::Ahead, |s| {
-                        if opened.ahead {
-                            Served::Ahead
-                        } else {
-                            s.served
-                        }
-                    })
+                served: ms.map(|_| match shown {
+                    _ if opened.last_frame => Served::LastFrame,
+                    Some(s) if !opened.ahead => s.served,
+                    _ => Served::Ahead,
                 }),
+                live_ms: if opened.last_frame { live_ms } else { None },
                 visible: reading.vis == "visible",
                 clock_offset_ms: offset,
                 error: ms.is_none().then(|| {
@@ -197,6 +192,7 @@ fn push(navs: &mut Vec<Nav>, tab: &mut Tab, source: Source, opened: Opened) {
             visible: false,
             clock_offset_ms: 0.0,
             error: Some(format!("{error:#}")),
+            live_ms: None,
             sent: true,
         },
     };

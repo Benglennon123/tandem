@@ -386,6 +386,7 @@ mod tests {
             visible: true,
             clock_offset_ms: 0.0,
             error: None,
+            live_ms: None,
             sent: true,
         }
     }
