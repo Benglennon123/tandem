@@ -56,7 +56,7 @@ B minus A: typed again +0 ms at p50 (-5 to +4), memory end +6 MB (+5 to +10), pe
 
 Why level: both rules load the same pages on the bench. A site typed for the third time has 2 visits, so 0054 loads it, and its share, 200 against 1000 set aside for new pages, clears the blend's 0.1 too. The predictor's gain is the pages it does not load, the wasted loads the replay counts, and the bench has no wasted loads to save. The bench shows it costs nothing in speed. Memory is about 6 MB more at the end, the model plus the history read the allocator kept.
 
-Verdict: not merged, since the bench shows no gain and the shared rules ask for one. The branch `t3/instant-predictor-wired` stays pushed, PR #341. `--seed-history` for the bench is merged. The replay's case stands: as many hits as 0054 with a third fewer loads ahead. Turning it on is the human's call. On that branch, the hook for other loads ahead, such as `TANDEM_LINK_AHEAD`'s links, is `State::predict_confidence(None, url)` in `mac/controller/predict.rs`.
+Verdict: not merged, since the bench shows no gain and the shared rules ask for one. The branch `t3/instant-predictor-wired` lives only in the main checkout. Closed PR #341 keeps its commits. `--seed-history` for the bench is merged. The replay's case stands: as many hits as 0054 with a third fewer loads ahead. Turning it on is the human's call. On that branch, the hook for other loads ahead, such as `TANDEM_LINK_AHEAD`'s links, is `State::predict_confidence(None, url)` in `mac/controller/predict.rs`.
 
 ## Links loaded ahead on hover and press
 

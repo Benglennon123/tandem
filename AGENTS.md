@@ -135,7 +135,7 @@ The goal is the web feeling like a native Mac app, with less memory than other b
 - The full agentbench suite is for release benchmarks only: `just agentbench` on many tasks, several harnesses, Opus, or `--runs` above 1. Never run it unless the human asks for it by name. It is not for checking that something works, or that a change is faster or cheaper.
 - `just bench-release` runs the pre-registered release benchmark, the only source of public cost claims. Never run it unless the human asks for it by name. Never change `bench/release/protocol.toml` after a run to make a claim pass. See `bench/docs/release.md`.
 - Start at `bench/README.md`. The method is in `bench/docs/methodology.md`. Kept results go in `bench/baselines/`.
-- Before you try an idea for agent tools, read `bench/experiments/`. If your change is measured and doesn't win, add an entry there and push the branch.
+- Before you try an idea for agent tools, read `bench/experiments/`. If your change is measured and doesn't win, add an entry there. Keep the branch local and never push it. Only experiments that win reach GitHub.
 
 ## Before you finish
 

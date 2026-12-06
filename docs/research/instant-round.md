@@ -6,7 +6,7 @@ Read first: AGENTS.md, docs/performance.md (Responsiveness, Pages from the comma
 
 Branches:
 - Integration branch: `nightly/feels-instant-20261206` on origin. Open your PR against it, and merge it there yourself only if it wins on the instant bench AND memory stays at or below the baseline. Never merge or push to `main`.
-- A change that doesn't win: still push the branch, close or leave the PR unmerged, and add a short entry (what, numbers, why it lost) to `docs/research/instant-experiments.md` on the nightly branch.
+- A change that doesn't win: keep the branch local and open no PR, and add a short entry (what, numbers, why it lost) to `docs/research/instant-experiments.md` on the nightly branch.
 
 Speed of iteration (the human was explicit):
 - Prove things quickly. Long tests are bad tests. A measurement run should take seconds, not minutes. If you find yourself waiting minutes, make the test smaller.

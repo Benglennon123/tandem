@@ -7,7 +7,7 @@ One file per experiment, named `YYYY-MM-DD-short-name.md`. Write one when a chan
 ## What an entry holds
 
 - **Idea.** What changed and why we thought it would help.
-- **Branch.** Where the code lives. Push it and leave it open.
+- **Branch.** Where the code lives. Keep it local in the main checkout and never push it.
 - **Conditions.** Model, harness, tasks, runs, results files, and the baseline compared against.
 - **Result.** Pass rate, turns and dollars, before and after.
 - **Why it didn't win.** What the agent did, read from the streams.
