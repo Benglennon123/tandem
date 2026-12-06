@@ -37,6 +37,8 @@ impl State {
         self.bar_hover(kind, plus.contains(x, y), gear.contains(x, y));
         self.downloads_hover(kind, downloads.contains(x, y));
         self.agents_hover(kind, agents.contains(x, y));
+        let on_account = foot.account.is_some_and(|r| r.contains(x, y));
+        self.account_hover(kind, on_account);
         let in_bar = foot.contains(y);
         if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
             // The name sheet needs the state free, so it runs after this event.
@@ -48,6 +50,13 @@ impl State {
             if downloads.contains(x, y) {
                 let duration = self.show_downloads();
                 self.render(duration);
+                return true;
+            }
+            if on_account {
+                // Sign-in and settings need the state free, so they run after this event.
+                if let Some(command) = Self::account_command() {
+                    self.deferred.push((command, tandem_telemetry::Via::Mouse));
+                }
                 return true;
             }
             if agents.contains(x, y) {

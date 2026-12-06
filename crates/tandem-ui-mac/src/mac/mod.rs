@@ -559,6 +559,12 @@ impl BrowserChrome {
         self.controller.with_state(|s| s.set_agents_need_you(need));
     }
 
+    /// Redraws the account button on the tool shelf after a sign-in or
+    /// sign-out, or the account turning on. See [`crate::model::account`].
+    pub fn account_changed(&self) {
+        self.controller.with_state(|s| s.account_changed());
+    }
+
     /// Sets how long closed tabs stay in the Closed list. `None` keeps them until
     /// tandem quits.
     pub fn set_keep_closed(&self, keep: Option<std::time::Duration>) {

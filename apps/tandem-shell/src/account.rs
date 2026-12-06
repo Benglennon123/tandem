@@ -36,6 +36,7 @@ pub(crate) fn start() {
         }
     };
     set_state(AccountState::SignedOut);
+    // The windows open after this, so their shelves lay out with the account on.
     tandem_ui_mac::mac::set_account_handler(command);
     spawn("tandem-account-restore", move || {
         let auth = match WorkOs::new(config.clone()) {
@@ -56,7 +57,7 @@ pub(crate) fn start() {
                 tracing::info!("account session restored");
                 post_to_ui(move || {
                     set_signed_in(email);
-                    crate::settings::refresh();
+                    changed();
                 });
             }
             Ok(None) => tracing::info!("account signed out"),
@@ -65,7 +66,14 @@ pub(crate) fn start() {
     });
 }
 
-/// Runs [`Command::SignIn`] or [`Command::SignOut`]. Main thread.
+/// The account changed: the settings pane and every window's shelf show it.
+/// Main thread.
+fn changed() {
+    crate::settings::refresh();
+    crate::chrome::each_window(tandem_ui_mac::mac::BrowserChrome::account_changed);
+}
+
+/// Runs [`Command::SignIn`], [`Command::SignOut`] or [`Command::ShowAccount`]. Main thread.
 fn command(command: Command) {
     match command {
         Command::SignIn => sign_in(),
@@ -76,9 +84,10 @@ fn command(command: Command) {
             }
             post_to_ui(|| {
                 set_state(AccountState::SignedOut);
-                crate::settings::refresh();
+                changed();
             });
         }),
+        Command::ShowAccount => crate::settings::show_pane(SettingsPane::Account),
         _ => {}
     }
 }
@@ -146,7 +155,7 @@ pub(crate) fn app_link(tab: TabId, url: &str) {
                 post_to_ui(move || {
                     set_signed_in(email);
                     crate::settings::show_pane(SettingsPane::Account);
-                    crate::settings::refresh();
+                    changed();
                 });
             }
             Err(error) => {

@@ -4,7 +4,8 @@ use std::sync::OnceLock;
 
 use crate::model::Command;
 
-/// What the app does with [`Command::SignIn`] and [`Command::SignOut`].
+/// What the app does with [`Command::SignIn`], [`Command::SignOut`] and
+/// [`Command::ShowAccount`].
 type Handler = Box<dyn Fn(Command) + Send + Sync>;
 
 static HANDLER: OnceLock<Handler> = OnceLock::new();

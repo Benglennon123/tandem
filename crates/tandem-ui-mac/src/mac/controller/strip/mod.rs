@@ -166,6 +166,7 @@ impl State {
         self.place_downloads_button(None);
         // The strip has no agents button, so no dot either.
         ui.agents_dot.setAlphaValue(0.0);
+        self.place_account_button(None);
         ui.new_space.setHidden(true);
         ui.bar_tag.setHidden(true);
         ui.space_name.setHidden(true);
