@@ -2,8 +2,11 @@
 // page's scripts. When the pointer rests on a link, or the button goes down on
 // it, and the link is safe to load ahead, Chromium is asked to prefetch it with
 // one speculation rule. Only one page at a time: a newer link replaces the
-// rule, which cancels the older fetch, and a hidden page drops it. Nothing
-// else of the page is touched.
+// rule, which cancels the older fetch, and a hidden page drops it. A page whose
+// Content-Security-Policy refuses the inline rule gets a `<link rel=prefetch>`
+// instead, which its policy allows for its own pages: the document goes into
+// the HTTP cache, where the click finds it. Nothing else of the page is
+// touched.
 // The Rust side fills in the lists and the hover delay. See
 // crates/tandem-engine-cef/src/link_ahead/mod.rs.
 (() => {
@@ -14,6 +17,8 @@
   let rule = null;
   let current = '';
   let timer = 0;
+  // Set once the page's policy refused a rule: links go through the cache.
+  let cached = false;
 
   const split = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   // Mirrors tandem_core::acting::acts.
@@ -44,16 +49,40 @@
     return url.href;
   };
 
-  const ahead = (href) => {
-    if (!href || href === current) return;
-    current = href;
-    const next = document.createElement('script');
-    next.type = 'speculationrules';
-    next.textContent = JSON.stringify({ prefetch: [{ source: 'list', urls: [href] }] });
+  const element = (href) => {
+    if (cached) {
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = href;
+      return link;
+    }
+    const script = document.createElement('script');
+    script.type = 'speculationrules';
+    script.textContent = JSON.stringify({ prefetch: [{ source: 'list', urls: [href] }] });
+    return script;
+  };
+
+  const place = (href) => {
+    const next = element(href);
     (document.head || document.documentElement).append(next);
     if (rule) rule.remove();
     rule = next;
   };
+
+  const ahead = (href) => {
+    if (!href || href === current) return;
+    current = href;
+    place(href);
+  };
+
+  // The policy refused the rule: load the current link through the cache, and
+  // every later one.
+  document.addEventListener('securitypolicyviolation', (e) => {
+    const t = e.target;
+    if (cached || !t || t.type !== 'speculationrules' || t !== rule) return;
+    cached = true;
+    if (current) place(current);
+  }, { capture: true, passive: true });
 
   // A tab in the background holds nothing ahead.
   const drop = () => {

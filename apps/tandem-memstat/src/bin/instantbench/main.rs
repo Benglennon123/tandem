@@ -63,9 +63,9 @@ struct Args {
     /// Visit the first N sites of `bench/instant-sites.txt`.
     #[arg(long, default_value_t = 6)]
     sites: usize,
-    /// Visit only sites whose start page contains this.
+    /// Visit only sites whose start page contains this. Repeat for more.
     #[arg(long)]
-    site: Option<String>,
+    site: Vec<String>,
     /// Load the live sites instead of the recording.
     #[arg(long)]
     live: bool,
@@ -111,11 +111,10 @@ fn main() -> anyhow::Result<()> {
     let started = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let mut all =
         sites::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/instant-sites.txt"))?;
-    if let Some(filter) = &args.site {
-        all.retain(|s| s.start.contains(filter.as_str()));
-    }
-    if args.site.is_none() {
+    if args.site.is_empty() {
         all.truncate(args.sites);
+    } else {
+        all.retain(|s| args.site.iter().any(|f| s.start.contains(f.as_str())));
     }
     if all.is_empty() {
         bail!("no sites to visit");

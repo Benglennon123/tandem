@@ -66,3 +66,38 @@ Findings:
 - A speculation rule with `eagerness: moderate` on every same-origin link, tried first through the benchmark, did about as well. The script was picked instead for its own rules: the action words, one page at a time, and dropping in hidden pages.
 
 Status: merged into the nightly branch, off by default. Turn on with `TANDEM_LINK_AHEAD=1`.
+
+## Links loaded ahead on sites whose policy refuses the rule
+
+What: a fallback in `TANDEM_LINK_AHEAD`'s script. MDN, go.dev and postgresql.org have a Content-Security-Policy without `unsafe-inline`, so they refuse the inline speculation rule and got nothing ahead. When the policy refuses tandem's rule, the page fires `securitypolicyviolation` on it. The script then switches that page to a `<link rel=prefetch>` for the current link and every later one. All three policies allow `'self'`, and the script only loads same-origin links, so the policy lets the fetch through. The rest of the script's rules stay: one link at a time, chosen by tandem, dropped when the page hides.
+
+Routes looked at and not taken:
+
+- **The `Speculation-Rules` response header**, pointing at a rules file tandem serves. CEF cannot add a header to a response. `OnResourceResponse` sees it read-only, and a response filter changes only the body. Serving the document through tandem's own resource handler would put tandem in the path of every page load. Not worth it for this.
+- **An isolated world.** CEF gives no isolated world to an Alloy browser's renderer, short of DevTools, which the human's tabs do not use and which turns prerendering off where it works.
+- **A browser-side prefetch call.** Chromium has embedder prefetch in `content`, but CEF does not expose it. That needs a patch.
+
+Numbers: `just instant-bench --ab "" "TANDEM_LINK_AHEAD=1" --rounds 3 --phases links --site mozilla --site go.dev --site postgresql`, twice. `--site` can now be repeated. Link clicks, 9 per variant:
+
+| | p50 | p95 | Memory end | Memory peak |
+| --- | --- | --- | --- | --- |
+| off | 166 to 175 ms | 237 to 249 ms | 545 to 549 MB | 641 to 659 MB |
+| `1` | 103 to 110 ms | 178 to 182 ms | 547 to 548 MB | 653 MB |
+
+B minus A per round: p50 -62 ms (-64 to -58) and -65 ms (-68 to -61), mean -37 and -44 ms. Memory end -2 MB and +1 MB, peak -6 MB and +11 MB, within noise. Back and forward did not change. None of these three got a click under 50 ms. Before this change `1` did nothing on these sites, so off stands for the old behaviour.
+
+Per site, median of 3:
+
+| | off | `1` | Served with `1` |
+| --- | --- | --- | --- |
+| MDN | 166 ms | 103 ms | HTTP cache |
+| go.dev | 229 ms | 181 ms | warm |
+| postgresql.org | 85 ms | 89 ms | warm |
+
+Findings:
+
+- **The fallback helps only where the document may be cached.** The replay's log, now at trace level, shows every prefetch reaching the server with `Sec-Purpose: prefetch`. MDN's document has `max-age=3600` and the click reads it from the cache. go.dev's and postgresql.org's documents have no `Cache-Control`, `ETag` or `Last-Modified`. Chromium fetches them again on the click, so the prefetch is wasted. go.dev still saves one round trip: its link goes through a 301, and the redirect is cached. Only a speculation-rules prefetch, which keeps the document outside the HTTP cache, would help those two.
+- **Each such page sends the site one policy report**, for the first refused rule. Before, every hover sent one. The report carries the rule's first 40 characters on sites that ask for samples (MDN does), which shows a same-origin address the human pointed at.
+- A wasted fallback prefetch costs what a speculation-rules prefetch costs: one GET of the document with the page's cookies. It is kept in the HTTP cache, not in memory.
+
+Status: merged into the nightly branch, behind `TANDEM_LINK_AHEAD`, off by default.
