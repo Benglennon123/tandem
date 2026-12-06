@@ -6,8 +6,8 @@ use std::time::SystemTime;
 
 use rusqlite::{Connection, OpenFlags};
 
-use crate::HistoryError;
 use crate::store::from_millis;
+use crate::{HistoryError, HistoryStore};
 
 /// One visit the human made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +29,30 @@ pub fn human_visits(path: &Path) -> Result<Vec<Visit>, HistoryError> {
     read(&conn)
 }
 
-fn read(conn: &Connection) -> Result<Vec<Visit>, HistoryError> {
+/// Copies the history file at `from` into `profile`, where [`HistoryStore::open`]
+/// finds it, consistent even while a running tandem writes to `from`. Returns
+/// the human visits copied. For seeding a benchmark profile.
+pub fn copy_into(from: &Path, profile: &Path) -> Result<usize, HistoryError> {
+    std::fs::create_dir_all(profile)?;
+    let to = profile.join(crate::store::FILE);
+    let conn = Connection::open_with_flags(
+        from,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    conn.execute("VACUUM INTO ?1", [to.to_string_lossy()])?;
+    Ok(read(&conn)?.len())
+}
+
+impl HistoryStore {
+    /// Every visit the human made, oldest first. Agent visits are left out. Runs
+    /// on the caller's thread and holds the store while it reads, so call it off
+    /// the main thread.
+    pub fn human_visits(&self) -> Result<Vec<Visit>, HistoryError> {
+        read(&self.conn())
+    }
+}
+
+pub(crate) fn read(conn: &Connection) -> Result<Vec<Visit>, HistoryError> {
     let mut stmt = conn.prepare(
         "SELECT p.url, v.visited FROM visits v JOIN places p ON p.id = v.place
          WHERE v.agent IS NULL ORDER BY v.visited, v.id",
@@ -48,7 +71,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
-    use crate::{HistoryStore, Visitor};
+    use crate::Visitor;
 
     #[test]
     fn reads_human_visits_in_order() -> anyhow::Result<()> {
@@ -73,12 +96,24 @@ mod tests {
             )?;
         }
         let visits = human_visits(&dir.path().join("history.sqlite"))?;
+        assert_eq!(HistoryStore::open(dir.path())?.human_visits()?, visits);
         let urls: Vec<&str> = visits.iter().map(|v| v.url.as_str()).collect();
         assert_eq!(
             urls,
             ["https://a.test/", "https://b.test/", "https://a.test/"]
         );
         assert_eq!(visits[0].at, t0);
+        Ok(())
+    }
+
+    #[test]
+    fn copies_a_history_into_a_profile() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let t0 = UNIX_EPOCH + Duration::from_secs(1_000_000);
+        HistoryStore::open(dir.path())?.record_visit("https://a.test/", "", &Visitor::Human, t0)?;
+        let profile = dir.path().join("seeded");
+        assert_eq!(copy_into(&dir.path().join("history.sqlite"), &profile)?, 1);
+        assert_eq!(HistoryStore::open(&profile)?.human_visits()?.len(), 1);
         Ok(())
     }
 

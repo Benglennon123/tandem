@@ -31,7 +31,7 @@ pub(crate) fn record(chrome: &Browser, sites: &[Site], dir: &Path) -> anyhow::Re
     std::fs::create_dir_all(&bodies)?;
     let mut archive = Archive::read(dir).unwrap_or_default();
     let first = sites.first().context("no sites")?;
-    let started = run::start(chrome, &first.start, &[])?;
+    let started = run::start(chrome, &first.start, &[], None)?;
     let result = (|| -> anyhow::Result<()> {
         let mut page = run::first_page(started.port)?;
         page.keep_events();
