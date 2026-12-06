@@ -220,21 +220,28 @@ fn measure(
     };
     out.version = version;
     wait_until(&mut page, bench.ready(), READY_WAIT, "the page to be ready")?;
-    std::thread::sleep(SETTLE);
+    // A check's numbers don't count, so it skips the settling and polls more often.
+    let (settle, poll) = if mode.quick {
+        (Duration::from_secs(1), Duration::from_secs(1))
+    } else {
+        (SETTLE, POLL)
+    };
+    std::thread::sleep(settle);
     out.window = page.evaluate(suite::WINDOW)?;
     let mut visible = shown(&out.window);
     let started = Instant::now();
     page.evaluate(&bench.start(mode.quick))
         .context("starting the benchmark")?;
     loop {
-        std::thread::sleep(POLL);
+        std::thread::sleep(poll);
         let window = page.evaluate(suite::WINDOW)?;
         visible &= shown(&window);
         if page.evaluate(bench.done())?.as_bool() == Some(true) {
             break;
         }
-        if started.elapsed() > bench.limit() {
-            bail!("no score after {} minutes", bench.limit().as_secs() / 60);
+        let limit = bench.limit(mode.quick);
+        if started.elapsed() > limit {
+            bail!("no score after {} minutes", limit.as_secs() / 60);
         }
     }
     out.seconds = started.elapsed().as_secs_f64();

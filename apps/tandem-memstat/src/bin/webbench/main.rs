@@ -198,7 +198,8 @@ fn main() -> anyhow::Result<()> {
 }
 
 /// tandem with blocking on, as it ships, tandem with it off unless skipped, and
-/// Chrome.
+/// Chrome. A check skips tandem with blocking off: it runs the same automation, and
+/// unit tests cover the setting.
 fn contenders(args: &Args) -> anyhow::Result<Vec<Contender>> {
     let tandem = Browser::resolve("tandem", &args.app)?;
     let chrome = Browser::resolve(&args.chrome, &args.app)?;
@@ -210,7 +211,7 @@ fn contenders(args: &Args) -> anyhow::Result<Vec<Contender>> {
         browser: tandem.clone(),
         blocking: true,
     }];
-    if !args.no_unblocked {
+    if !args.no_unblocked && !args.check {
         all.push(Contender {
             name: "tandem-unblocked".into(),
             browser: tandem,

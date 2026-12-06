@@ -49,9 +49,13 @@ impl Bench {
         }
     }
 
-    /// The longest a full run may take, start to score, before it counts as failed.
-    /// About three times what each takes on an M-series Mac.
-    pub(crate) fn limit(self) -> Duration {
+    /// The longest a run may take, start to score, before it counts as failed. About
+    /// three times what each takes on an M-series Mac. A quick run gets 3 minutes, so
+    /// a stalled check fails fast.
+    pub(crate) fn limit(self, quick: bool) -> Duration {
+        if quick {
+            return Duration::from_secs(3 * 60);
+        }
         match self {
             Bench::Speedometer => Duration::from_secs(8 * 60),
             Bench::Jetstream => Duration::from_secs(15 * 60),
@@ -178,6 +182,13 @@ mod tests {
                 .start(true)
                 .contains("'test-interval'] = 5")
         );
+    }
+
+    #[test]
+    fn a_quick_run_fails_fast() {
+        for bench in Bench::ALL {
+            assert!(bench.limit(true) < bench.limit(false), "{bench:?}");
+        }
     }
 
     #[test]
