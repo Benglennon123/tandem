@@ -19,6 +19,11 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 /// prerendering does.
 pub const PURPOSE_HEADER: (&str, &str) = ("Sec-Purpose", "prefetch;prerender");
 
+/// The header the request that warms a site's connection sends, as Chromium's
+/// prefetch does. It loads nothing, so it is not a prerender. See
+/// [`crate::preconnect`].
+pub const WARM_PURPOSE_HEADER: (&str, &str) = ("Sec-Purpose", "prefetch");
+
 /// What a page loading ahead asked for, which refused it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Holdback {
@@ -119,6 +124,12 @@ mod tests {
         release(9001);
         assert!(!holds(9001));
         assert!(!refuse(9001, Holdback::Popup));
+    }
+
+    #[test]
+    fn requests_ahead_say_why_they_were_sent() {
+        assert_eq!(PURPOSE_HEADER, ("Sec-Purpose", "prefetch;prerender"));
+        assert_eq!(WARM_PURPOSE_HEADER, ("Sec-Purpose", "prefetch"));
     }
 
     #[test]

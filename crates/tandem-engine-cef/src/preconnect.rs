@@ -4,13 +4,15 @@
 //! profile the page will load in: `resolve_host` fills Chromium's host cache,
 //! and a `HEAD` request for the site's root, with the profile's cookies, leaves
 //! an open socket with TLS done in the pool a navigation draws from. The request
-//! reads no body and follows no redirect. At most one is in flight: a newer one
-//! replaces it. See ADR 0054.
+//! reads no body and follows no redirect. It says it is a prefetch, with
+//! `Sec-Purpose: prefetch`, so the server can tell it from a visit. At most one
+//! is in flight: a newer one replaces it. See ADR 0054.
 
 use std::cell::RefCell;
 
 use cef::*;
 
+use crate::ahead::WARM_PURPOSE_HEADER;
 use crate::profile::ProfileContext;
 
 thread_local! {
@@ -45,6 +47,12 @@ pub fn warm(origin: &str, connect: bool, profile: Option<&ProfileContext>) {
     // Cookies as a navigation sends them. A request without them would open its
     // socket in a separate pool, which a navigation never reuses.
     request.set_first_party_for_cookies(Some(&url));
+    let (name, value) = WARM_PURPOSE_HEADER;
+    request.set_header_by_name(
+        Some(&CefString::from(name)),
+        Some(&CefString::from(value)),
+        1,
+    );
     let flags = [
         sys::cef_urlrequest_flags_t::UR_FLAG_SKIP_CACHE,
         sys::cef_urlrequest_flags_t::UR_FLAG_ALLOW_STORED_CREDENTIALS,
