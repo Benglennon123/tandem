@@ -1,0 +1,2594 @@
+{
+  "started": 1796521958,
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1",
+    "on_battery": false
+  },
+  "mode": "replay",
+  "rtt_ms": 50,
+  "sites": [
+    "https://en.wikipedia.org/wiki/Web_browser",
+    "https://news.ycombinator.com/",
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "https://docs.rs/serde/latest/serde/",
+    "https://lobste.rs/",
+    "https://www.bbc.co.uk/news",
+    "https://doc.rust-lang.org/std/",
+    "https://docs.python.org/3/",
+    "https://go.dev/doc/",
+    "https://www.postgresql.org/docs/current/",
+    "https://www.sqlite.org/docs.html",
+    "https://kubernetes.io/docs/home/"
+  ],
+  "summary": [
+    {
+      "label": "tandem",
+      "runs": 3,
+      "sources": {
+        "link": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 0.08333333333333333,
+          "under_100": 0.19444444444444445,
+          "p50": 114.323486328125,
+          "p95": 237.6982421875,
+          "mean": 143.70387098524304,
+          "served": {
+            "warm": 36
+          }
+        },
+        "back": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 11.824462890625,
+          "p95": 21.591064453125,
+          "mean": 11.999925401475695,
+          "served": {
+            "back_forward_cache": 36
+          }
+        },
+        "forward": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 13.80712890625,
+          "p95": 17.766845703125,
+          "mean": 13.350633409288195,
+          "served": {
+            "back_forward_cache": 36
+          }
+        }
+      },
+      "memory_end_mb": {
+        "min": 669.4181289672852,
+        "median": 680.5744934082031,
+        "max": 684.6371078491211
+      },
+      "memory_peak_mb": {
+        "min": 807.3869934082031,
+        "median": 823.6681518554688,
+        "max": 829.3556747436523
+      }
+    },
+    {
+      "label": "chrome",
+      "runs": 3,
+      "sources": {
+        "link": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 0.05555555555555555,
+          "under_100": 0.1111111111111111,
+          "p50": 140.989501953125,
+          "p95": 228.9677734375,
+          "mean": 144.4944322374132,
+          "served": {
+            "warm": 36
+          }
+        },
+        "back": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 6.00830078125,
+          "p95": 9.598876953125,
+          "mean": 5.735663519965278,
+          "served": {
+            "back_forward_cache": 36
+          }
+        },
+        "forward": {
+          "n": 36,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 6.64453125,
+          "p95": 13.21630859375,
+          "mean": 7.130086263020833,
+          "served": {
+            "back_forward_cache": 36
+          }
+        }
+      },
+      "memory_end_mb": {
+        "min": 980.3302383422852,
+        "median": 980.7519302368164,
+        "max": 989.6581802368164
+      },
+      "memory_peak_mb": {
+        "min": 1172.8014602661133,
+        "median": 1194.5816345214844,
+        "max": 1205.5815200805664
+      }
+    }
+  ],
+  "runs": [
+    {
+      "label": "tandem",
+      "browser": "tandem",
+      "env": [],
+      "round": 1,
+      "launch_ms": 959.925048828125,
+      "wall_ms": 25469.064,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 161.802978515625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.16015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 21.591064453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -1.576171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 15.384521484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1416015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 206.956787109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.029296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 5.460205078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0380859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 12.845947265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.279052734375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 170.755615234375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.017578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 11.824462890625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.05615234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 17.41162109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.28466796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 186.104248046875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.114990234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 8.619140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.06298828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 14.12548828125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 33.407958984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.04296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 12.13330078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.021484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 14.713623046875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0654296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 110.24560546875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.198486328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 6.501708984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.983154296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.7626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.056396484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 110.292724609375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.09912109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 14.504638671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.10693359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 16.048095703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.077880859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 113.89990234375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.035888671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 25.8984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.094482421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 11.12060546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0146484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 237.6982421875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.106689453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 6.999267578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.008056640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 15.928955078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.10400390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 101.617919921875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.0419921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 12.984619140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.028564453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 15.830078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.054931640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 93.94384765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 13.296630859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0224609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 15.7626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.03173828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 189.15673828125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.04638671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 11.072021484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.001953125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 13.318115234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0419921875,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 680.5744934082031,
+        "peak_mb": 823.6681518554688
+      }
+    },
+    {
+      "label": "chrome",
+      "browser": "chrome",
+      "env": [],
+      "round": 1,
+      "launch_ms": 861.962890625,
+      "wall_ms": 25835.182,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 170.7783203125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.001708984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 6.780517578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1435546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 2.61572265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.3193359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 173.38134765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 13.20947265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 2.563232421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.012939453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 6.880615234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.427490234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 167.06396484375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.33203125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 3.52783203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.04931640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 8.09814453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0400390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 166.625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 3.335205078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.52880859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.77880859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 9.108642578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.8037109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 53.562744140625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.062744140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 7.357666015625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -2.125732421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 8.699951171875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.68603515625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 140.989501953125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.01025390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 6.2353515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.00537109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 8.740478515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.317626953125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 117.913330078125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.04150390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 3.615478515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.263671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 3.827880859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.80419921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 110.275146484375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.02294921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 9.175048828125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.240966796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 6.485595703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.79736328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 231.55615234375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.083984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 9.6982421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -1.051025390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 12.691650390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.05859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 121.138916015625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.015869140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 5.60693359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.744140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 4.296142578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.765869140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 105.81884765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.039794921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 9.0283203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.918701171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 5.298095703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.05908203125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 185.555419921875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 3.029541015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 6.0810546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.108642578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 15.69482421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.595458984375,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 980.7519302368164,
+        "peak_mb": 1172.8014602661133
+      }
+    },
+    {
+      "label": "chrome",
+      "browser": "chrome",
+      "env": [],
+      "round": 2,
+      "launch_ms": 810.775146484375,
+      "wall_ms": 25505.608041,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 182.81982421875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.025146484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 8.425048828125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.93310546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 7.158203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.57470703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 189.646484375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 13.099365234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 2.810546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.67041015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 6.69970703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.787353515625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 157.769775390625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.1142578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 2.454833984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.369140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 7.84912109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.06787109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 154.65185546875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 3.224365234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.259033203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.02587890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 5.427490234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.320556640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 45.354248046875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.105712890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 6.54833984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.612548828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 4.547607421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.42138671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 134.65966796875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.08544921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 6.43701171875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0810546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.5927734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.05029296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 114.0634765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.009521484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 4.679931640625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.6708984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 5.160400390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.486572265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 118.46728515625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.012451171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 6.466796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.1669921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 5.855224609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.960693359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 228.9677734375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.019287109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 9.598876953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.619140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 7.698486328125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.427490234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 113.127197265625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.16015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 7.972900390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.1767578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 4.305908203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.545166015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 97.95947265625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.030517578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 7.435302734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.382568359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 7.74951171875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.199462890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 184.953369140625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 2.48681640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 5.573486328125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.075439453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 13.21630859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.08056640625,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 980.3302383422852,
+        "peak_mb": 1194.5816345214844
+      }
+    },
+    {
+      "label": "tandem",
+      "browser": "tandem",
+      "env": [],
+      "round": 2,
+      "launch_ms": 728.207275390625,
+      "wall_ms": 24807.932,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 173.00048828125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.16064453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 13.5185546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.177734375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 15.322021484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.177734375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 210.419677734375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.025146484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 9.817626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.022216796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 19.30078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.037353515625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 178.822265625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.03271484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 14.114990234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.05078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 14.801513671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.702392578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 178.155517578125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.21044921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 6.726318359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0205078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 11.801025390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.051025390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 41.584716796875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.09326171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 15.189697265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0263671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 12.349365234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.177490234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 105.310546875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.0205078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 11.898681640625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.306396484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 9.573974609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.008056640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 110.022705078125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.090087890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 11.822021484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.714111328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 15.8359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.416015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 110.039306640625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.0068359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 11.095703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.618408203125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 11.736572265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.005615234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 232.9013671875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.213623046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 10.283935546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.01806640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 8.986572265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.160400390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 89.131591796875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.017578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 11.0869140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.01708984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 7.68896484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.074951171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 98.094482421875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.08154296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 13.17724609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.30078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 15.583740234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.316162109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 193.452880859375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.06298828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 7.081787109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0810546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 12.79736328125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.054443359375,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 669.4181289672852,
+        "peak_mb": 829.3556747436523
+      }
+    },
+    {
+      "label": "tandem",
+      "browser": "tandem",
+      "env": [],
+      "round": 3,
+      "launch_ms": 735.855712890625,
+      "wall_ms": 24947.653583,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 177.5244140625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.03466796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 12.8427734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.79248046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 14.53125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.089599609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 202.833984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.056884765625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 7.857177734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.15087890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 17.766845703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.013916015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 170.607666015625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.077392578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 14.06884765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1240234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 16.789306640625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.03759765625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 182.1220703125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.134765625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 9.07421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.22265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 8.26904296875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.93212890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 37.52294921875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.052978515625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 11.8798828125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.135986328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 13.37841796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1826171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 110.00634765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.092529296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 13.3876953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.17333984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 5.531982421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.093994140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 114.323486328125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.00341796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 9.597412109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.005615234375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 12.605224609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.324951171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 110.0830078125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.093017578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 15.81396484375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.027099609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 11.51953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 241.978759765625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.01123046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 19.811279296875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.110595703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 13.80712890625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.01806640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 101.3203125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.017578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 11.5263671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.033447265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 8.450439453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.076416015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 98.15478515625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.007080078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 15.584716796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.123779296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 15.934814453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.007080078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 190.04345703125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 3.306640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 3.85400390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.640869140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 17.008544921875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.035400390625,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 684.6371078491211,
+        "peak_mb": 807.3869934082031
+      }
+    },
+    {
+      "label": "chrome",
+      "browser": "chrome",
+      "env": [],
+      "round": 3,
+      "launch_ms": 839.3720703125,
+      "wall_ms": 25881.426709,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 170.053466796875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.084716796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 2.99755859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.512451171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 4.912109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.504150390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 183.91162109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 14.373291015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 2.677978515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.27197265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 6.137939453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.60986328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 162.14404296875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.04296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 2.4619140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.491943359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 9.69140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.237548828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 173.423583984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 4.4013671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.447265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.79736328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 6.232177734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.7958984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 49.566162109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.01220703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 5.70849609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.411376953125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 2.85009765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.23095703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 131.482421875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.03955078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.5244140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0673828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.64453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.00537109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "link",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 118.003662109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.04150390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "back",
+          "url": "https://doc.rust-lang.org/std/",
+          "ms": 2.8505859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.845458984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "doc.rust-lang.org",
+          "source": "forward",
+          "url": "https://doc.rust-lang.org/std/io/index.html",
+          "ms": 4.84716796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.65771484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "link",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 117.85595703125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.0380859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "back",
+          "url": "https://docs.python.org/3/",
+          "ms": 8.858642578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.128662109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.python.org",
+          "source": "forward",
+          "url": "https://docs.python.org/3/tutorial/index.html",
+          "ms": 9.038330078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -2.491455078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "link",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 224.302001953125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.076904296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "back",
+          "url": "https://go.dev/doc/",
+          "ms": 7.209228515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.60693359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "go.dev",
+          "source": "forward",
+          "url": "https://go.dev/doc/tutorial/getting-started",
+          "ms": 11.2109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.509033203125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "link",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 125.294677734375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.007568359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "back",
+          "url": "https://www.postgresql.org/docs/current/",
+          "ms": 7.7109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.51806640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "postgresql.org",
+          "source": "forward",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html",
+          "ms": 4.816650390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.21923828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "link",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 101.92333984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "back",
+          "url": "https://www.sqlite.org/docs.html",
+          "ms": 9.16796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.02001953125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "sqlite.org",
+          "source": "forward",
+          "url": "https://www.sqlite.org/lang.html",
+          "ms": 6.70849609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -1.20654296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "link",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 176.739501953125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 1.721435546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "back",
+          "url": "https://kubernetes.io/docs/home/",
+          "ms": 6.00830078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.04296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "kubernetes.io",
+          "source": "forward",
+          "url": "https://kubernetes.io/docs/concepts/",
+          "ms": 8.894775390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.8291015625,
+          "error": null,
+          "sent": true
+        }
+      ],
+      "memory": {
+        "end_mb": 989.6581802368164,
+        "peak_mb": 1205.5815200805664
+      }
+    }
+  ]
+}
