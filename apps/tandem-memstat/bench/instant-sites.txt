@@ -1,0 +1,19 @@
+# The instant benchmark's sites: a start page, then a CSS selector for the link
+# to click on it. The first visible match whose address differs from the page's
+# is clicked. Sites with bot checks or a consent overlay over their links, such
+# as arstechnica.com, for browsers driven over DevTools, or whose
+# links change pages without loading a new document, such as github.com, are
+# left out.
+# A run visits the first six by default, `--sites 12` all of them.
+https://en.wikipedia.org/wiki/Web_browser  p a[href*="/wiki/"][title]
+https://news.ycombinator.com/  a[href^="item?id="]
+https://developer.mozilla.org/en-US/docs/Web/JavaScript  main a[href^="/en-US/docs/Web/JavaScript/"]
+https://docs.rs/serde/latest/serde/  a[href*="trait."]
+https://lobste.rs/  a[href^="/s/"]
+https://www.bbc.co.uk/news  a[href^="/news/articles/"]
+https://doc.rust-lang.org/std/  main a[href$="index.html"]
+https://docs.python.org/3/  a[href="tutorial/index.html"]
+https://go.dev/doc/  a[href^="/doc/tutorial/"]
+https://www.postgresql.org/docs/current/  a[href$="tutorial.html"]
+https://www.sqlite.org/docs.html  a[href="lang.html"]
+https://kubernetes.io/docs/home/  a[href^="/docs/concepts/"]

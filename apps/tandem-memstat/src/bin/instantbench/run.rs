@@ -1,0 +1,283 @@
+//! One run: launch a browser in the background on a fresh profile, visit every
+//! site in one tab, time each navigation, sample the process tree's memory,
+//! then quit with SIGTERM.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, bail};
+use tandem_memstat::browser::{Browser, Kind};
+use tandem_memstat::cdp::{self, Page};
+use tandem_memstat::launch;
+use tandem_memstat::open::Driver;
+use tandem_memstat::schedule::Schedule;
+
+use crate::drive;
+use crate::record::{Memory, Nav, Run, Source};
+use crate::sites::Site;
+
+/// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
+/// throttling of a window the human's covers, as the shared rules ask.
+const SWITCHES: [&str; 2] = [
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+];
+
+/// How long the browser gets to show its first tab.
+const FIRST_TAB_WAIT: Duration = Duration::from_secs(20);
+
+/// What a run needs besides the browser.
+pub(crate) struct Plan<'a> {
+    /// The sites, in order.
+    pub(crate) sites: &'a [Site],
+    /// Switches that send every request to the replay server, if replaying.
+    pub(crate) replay_switches: Vec<String>,
+    /// Where logs go.
+    pub(crate) log_dir: &'a std::path::Path,
+}
+
+/// Runs `browser` once over every site.
+pub(crate) fn run(
+    browser: &Browser,
+    label: &str,
+    round: usize,
+    plan: &Plan<'_>,
+) -> anyhow::Result<Run> {
+    let started = Instant::now();
+    let first = plan.sites.first().context("no sites")?;
+    let launched = drive::now_ms();
+    let Started {
+        pid,
+        name,
+        port,
+        dir,
+        browser,
+    } = start(browser, &first.start, &plan.replay_switches)?;
+    let log = dir.path().join("browser.log");
+    let peak = Arc::new(AtomicU64::new(0));
+    let stop = Arc::new(AtomicBool::new(false));
+    let sampler = spawn_sampler(pid, Arc::clone(&peak), Arc::clone(&stop));
+    let result = visit(port, plan.sites, launched);
+    let end = tandem_memory::measure(pid).ok();
+    stop.store(true, Ordering::Relaxed);
+    let _ = sampler.join();
+    let tree: Vec<(i32, String)> = end
+        .as_ref()
+        .map(|r| {
+            r.processes
+                .iter()
+                .map(|p| (p.pid, p.name.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    launch::quit(pid, &name, &tree);
+    if result.is_err() {
+        let _ = std::fs::create_dir_all(plan.log_dir);
+        let _ = std::fs::copy(&log, plan.log_dir.join(format!("{label}-{round}.log")));
+    }
+    let (navs, launch_ms) = result?;
+    let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
+    let end_mb = end.map_or(0.0, |r| mb(r.total()));
+    Ok(Run {
+        label: label.to_owned(),
+        browser: browser.name.clone(),
+        env: browser.env.clone(),
+        round,
+        launch_ms,
+        wall_ms: started.elapsed().as_secs_f64() * 1000.0,
+        navs,
+        memory: Memory {
+            end_mb,
+            peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
+        },
+    })
+}
+
+/// A browser started for a run.
+pub(crate) struct Started {
+    /// Its main process.
+    pub(crate) pid: i32,
+    /// Its process name.
+    pub(crate) name: String,
+    /// Its DevTools port.
+    pub(crate) port: u16,
+    /// Its profile and log, removed when dropped.
+    pub(crate) dir: tempfile::TempDir,
+    /// The browser as started, with the switches it got.
+    pub(crate) browser: Browser,
+}
+
+/// Starts `browser` in the background on a fresh profile with DevTools on a
+/// free port, showing `url`, with `switches` on top of the shared ones.
+pub(crate) fn start(browser: &Browser, url: &str, switches: &[String]) -> anyhow::Result<Started> {
+    let dir = tempfile::Builder::new().prefix("instantbench").tempdir()?;
+    let port = free_port()?;
+    let mut extra: Vec<String> = SWITCHES.iter().map(|s| (*s).to_owned()).collect();
+    extra.extend(switches.iter().cloned());
+    let mut browser = browser.clone();
+    let mut driver = None;
+    match browser.kind {
+        Kind::Tandem => {
+            extra.push(format!("--remote-debugging-port={port}"));
+            extra.push("--remote-allow-origins=*".into());
+            browser.switches = Some(extra.join(" "));
+        }
+        Kind::Chromium => driver = Some(Driver::Devtools(port)),
+        Kind::Gecko => bail!("{} is not a Chromium browser", browser.name),
+    }
+    let schedule = Schedule {
+        dwell: Duration::ZERO,
+        steps: vec![1],
+        hold: Duration::from_secs(3600),
+        idle: Vec::new(),
+        interval: Duration::from_secs(60),
+    };
+    let mut launch_with = browser.launch(dir.path(), &[url.to_owned()], &schedule, driver)?;
+    launch_with.env.retain(|v| !v.ends_with('='));
+    if browser.kind == Kind::Chromium {
+        // Before the page to open, which comes last.
+        let at = launch_with.args.len().saturating_sub(1);
+        for (i, s) in extra.into_iter().enumerate() {
+            launch_with.args.insert(at + i, s);
+        }
+    }
+    let pid = launch::start(&browser, &launch_with, &dir.path().join("browser.log"))?;
+    Ok(Started {
+        pid,
+        name: browser.process_name()?,
+        port,
+        dir,
+        browser,
+    })
+}
+
+/// Quits a started browser and every helper it has.
+pub(crate) fn stop(started: &Started) {
+    let tree: Vec<(i32, String)> = tandem_memory::measure(started.pid)
+        .map(|r| {
+            r.processes
+                .iter()
+                .map(|p| (p.pid, p.name.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    launch::quit(started.pid, &started.name, &tree);
+}
+
+/// Waits for the browser's first web page and connects to it.
+pub(crate) fn first_page(port: u16) -> anyhow::Result<Page> {
+    let deadline = Instant::now() + FIRST_TAB_WAIT;
+    let target = loop {
+        let found = cdp::pages(port).ok().and_then(|pages| {
+            pages
+                .into_iter()
+                .find(|t| t.url.starts_with("http") && !t.socket.is_empty())
+        });
+        if let Some(target) = found {
+            break target;
+        }
+        if Instant::now() >= deadline {
+            bail!("no web page appeared");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    Page::attach(port, &target)
+}
+
+/// Samples the tree's memory every 250 ms, keeping the peak, until `stop`.
+fn spawn_sampler(
+    pid: i32,
+    peak: Arc<AtomicU64>,
+    stop: Arc<AtomicBool>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::Relaxed) {
+            if let Ok(report) = tandem_memory::measure(pid) {
+                peak.fetch_max(report.total(), Ordering::Relaxed);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    })
+}
+
+/// Waits for the browser's first web page, then visits every site in it.
+/// Returns the navigations and the time from launch to the first page's paint.
+fn visit(port: u16, sites: &[Site], launched: f64) -> anyhow::Result<(Vec<Nav>, Option<f64>)> {
+    let mut page = first_page(port)?;
+    drive::prepare(&mut page)?;
+    let (shown, _, offset) = drive::wait_shown(&mut page, launched)?;
+    // The first page loaded before the probe was in it, so its paint is read
+    // from the buffered entry, on the page's clock.
+    let launch_ms = shown.map(|s| s.ms);
+    let _ = offset;
+    drive::settle(&mut page);
+    let mut navs = Vec::new();
+    for (i, site) in sites.iter().enumerate() {
+        if i > 0 {
+            let input = drive::open(&mut page, &site.start)?;
+            let _ = drive::wait_shown(&mut page, input)?;
+            drive::settle(&mut page);
+        }
+        visit_site(&mut page, site, &mut navs);
+    }
+    Ok((navs, launch_ms))
+}
+
+/// On a site's start page: click its link, go back, go forward.
+fn visit_site(page: &mut Page, site: &Site, navs: &mut Vec<Nav>) {
+    let host = site.host();
+    for source in Source::ALL {
+        let act = match source {
+            Source::Link => drive::click_link(page, &site.link).map(|(_, t)| t),
+            Source::Back => drive::history(page, -1),
+            Source::Forward => drive::history(page, 1),
+        };
+        let nav = act.and_then(|input| {
+            let (shown, reading, offset) = drive::wait_shown(page, input)?;
+            Ok(Nav {
+                site: host.clone(),
+                source,
+                url: reading.url.clone(),
+                ms: shown.map(|s| s.ms),
+                served: shown.map(|s| s.served),
+                visible: reading.vis == "visible",
+                clock_offset_ms: offset,
+                error: shown.is_none().then(|| "never showed".to_owned()),
+                sent: true,
+            })
+        });
+        match nav {
+            Ok(nav) => {
+                tracing::debug!(site = host, ?source, ms = ?nav.ms, served = ?nav.served, "navigation");
+                let failed = nav.ms.is_none();
+                navs.push(nav);
+                drive::settle(page);
+                if failed {
+                    // Back and forward depend on the click, so a miss ends the site.
+                    return;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(site = host, ?source, error = %format!("{error:#}"), "navigation failed");
+                navs.push(Nav {
+                    site: host.clone(),
+                    source,
+                    url: String::new(),
+                    ms: None,
+                    served: None,
+                    visible: false,
+                    clock_offset_ms: 0.0,
+                    error: Some(format!("{error:#}")),
+                    sent: false,
+                });
+                return;
+            }
+        }
+    }
+}
+
+fn free_port() -> anyhow::Result<u16> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").context("finding a free port")?;
+    Ok(listener.local_addr()?.port())
+}

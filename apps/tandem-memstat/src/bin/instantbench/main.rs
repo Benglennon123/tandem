@@ -1,0 +1,206 @@
+//! `tandem-instantbench`: how instant navigations feel, in tandem and Chrome,
+//! in seconds per run.
+//!
+//! Each run launches a browser in the background on a fresh profile, with
+//! DevTools on a free port, and visits a dozen real sites in one tab. On each it
+//! clicks a link as a person does, goes back, then forward. A probe in every
+//! document reads when the new page first painted, or when a page restored from
+//! the back/forward cache drew its first frame, and how it was served. The time
+//! counts from the input. The whole process tree's memory is sampled through
+//! the run. Sites are replayed from a local recording by default, with a fixed
+//! round trip added, so runs are repeatable and need no network.
+//!
+//! `--ab "FLAG=0" "FLAG=1" --rounds 3` runs two tandem variants in turn
+//! and prints B minus A per round. Callers hold the measurement lock, which
+//! `just instant-bench` takes. See docs/performance.md, Instant navigations.
+
+mod drive;
+mod record;
+mod replay;
+mod run;
+mod sites;
+mod summary;
+mod timing;
+
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context as _, bail};
+use clap::Parser;
+use serde::Serialize;
+use tandem_memstat::browser::Browser;
+use tandem_memstat::host::{self, Machine};
+use tracing_subscriber::EnvFilter;
+
+use crate::record::Run;
+
+/// The repo root.
+const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+#[derive(Debug, Parser)]
+#[command(about = "Measure how instant navigations feel, in tandem and Chrome")]
+struct Args {
+    /// The tandem bundle.
+    #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/bundle/tandem-shell.app"))]
+    app: PathBuf,
+    /// Browsers to run, in turn: `tandem`, `chrome`, or a path to a Chromium app.
+    #[arg(long = "browser", default_value = "tandem")]
+    browsers: Vec<String>,
+    /// Two tandem variants to compare, each a space separated list of
+    /// `NAME=value`, such as `--ab "FLAG=0" "FLAG=1"`. Empty quotes run
+    /// tandem as it ships.
+    #[arg(long, num_args = 2, value_names = ["A", "B"], allow_hyphen_values = true)]
+    ab: Option<Vec<String>>,
+    /// Rounds. Each runs every browser, or A and B, once, in a rotating order.
+    #[arg(long, visible_alias = "runs", default_value_t = 1)]
+    rounds: usize,
+    /// Visit the first N sites of `bench/instant-sites.txt`.
+    #[arg(long, default_value_t = 6)]
+    sites: usize,
+    /// Visit only sites whose start page contains this.
+    #[arg(long)]
+    site: Option<String>,
+    /// Load the live sites instead of the recording.
+    #[arg(long)]
+    live: bool,
+    /// Record the live sites again, then exit.
+    #[arg(long)]
+    record: bool,
+    /// The round trip the replay adds to each request, in ms. A new connection
+    /// waits two more, for the TCP and TLS handshakes.
+    #[arg(long, default_value_t = replay::DEFAULT_RTT_MS)]
+    rtt_ms: u64,
+    /// Where to write the results. Defaults to `target/instantbench/<time>.json`.
+    #[arg(long)]
+    out: Option<PathBuf>,
+}
+
+/// Everything a benchmark run wrote.
+#[derive(Debug, Serialize)]
+struct Output<'a> {
+    started: u64,
+    machine: Machine,
+    mode: &'static str,
+    rtt_ms: Option<u64>,
+    sites: Vec<&'a str>,
+    summary: Vec<summary::LabelSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    diff: Option<summary::Diff>,
+    runs: &'a [Run],
+}
+
+fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_writer(std::io::stderr)
+        .init();
+    let args = Args::parse();
+    let started = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    let mut all =
+        sites::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/instant-sites.txt"))?;
+    if let Some(filter) = &args.site {
+        all.retain(|s| s.start.contains(filter.as_str()));
+    }
+    if args.site.is_none() {
+        all.truncate(args.sites);
+    }
+    if all.is_empty() {
+        bail!("no sites to visit");
+    }
+    let archive = replay::archive_dir();
+    if args.record {
+        let chrome = Browser::resolve("chrome", &args.app)?;
+        return replay::record::record(&chrome, &all, &archive);
+    }
+    let replay_switches = if args.live {
+        Vec::new()
+    } else {
+        let server = replay::serve(&archive, args.rtt_ms)?;
+        server.switches()
+    };
+    let log_dir = Path::new(REPO).join("target/instantbench/logs");
+    let plan = run::Plan {
+        sites: &all,
+        replay_switches,
+        log_dir: &log_dir,
+    };
+    // Each entry: label, browser.
+    let mut entries: Vec<(String, Browser)> = Vec::new();
+    if let Some(ab) = &args.ab {
+        for (label, env) in ["A", "B"].iter().zip(ab) {
+            let mut tandem = Browser::resolve("tandem", &args.app)?;
+            tandem.env = env.split_whitespace().map(str::to_owned).collect();
+            entries.push(((*label).to_owned(), tandem));
+        }
+    } else {
+        for spec in &args.browsers {
+            let browser = Browser::resolve(spec, &args.app)?;
+            entries.push((browser.name.clone(), browser));
+        }
+    }
+    let _awake = host::keep_awake();
+    let mut runs = Vec::new();
+    for round in 1..=args.rounds {
+        for (label, browser) in host::rotated(&entries, round - 1) {
+            tracing::info!(label, round, "run starting");
+            match run::run(browser, label, round, &plan) {
+                Ok(run) => {
+                    let missed = run.navs.iter().filter(|n| n.ms.is_none()).count();
+                    tracing::info!(
+                        label,
+                        round,
+                        secs = format!("{:.1}", run.wall_ms / 1000.0),
+                        navs = run.navs.len(),
+                        missed,
+                        "run done"
+                    );
+                    runs.push(run);
+                }
+                Err(error) => {
+                    tracing::error!(label, round, error = %format!("{error:#}"), "run failed");
+                }
+            }
+        }
+    }
+    if !args.live && replay::misses() > 0 {
+        tracing::info!(
+            requests = replay::misses(),
+            "requests not in the recording got a 404. RUST_LOG=debug names them"
+        );
+    }
+    if runs.is_empty() {
+        bail!("no run finished");
+    }
+    let summaries = summary::summarize(&runs);
+    let diff = args.ab.as_ref().map(|_| summary::diff(&runs, "A", "B"));
+    let out = args
+        .out
+        .clone()
+        .unwrap_or_else(|| Path::new(REPO).join(format!("target/instantbench/{started}.json")));
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut text = summary::render(&summaries);
+    if let Some(diff) = &diff {
+        text.push_str(&summary::render_diff(diff, "A", "B"));
+    }
+    let output = Output {
+        started,
+        machine: host::machine(),
+        mode: if args.live { "live" } else { "replay" },
+        rtt_ms: (!args.live).then_some(args.rtt_ms),
+        sites: all.iter().map(|s| s.start.as_str()).collect(),
+        summary: summaries,
+        diff,
+        runs: &runs,
+    };
+    std::fs::write(&out, serde_json::to_string_pretty(&output)?)
+        .with_context(|| format!("writing {}", out.display()))?;
+    let mut stdout = std::io::stdout();
+    std::io::Write::write_all(&mut stdout, text.as_bytes())?;
+    std::io::Write::write_all(
+        &mut stdout,
+        format!("results: {}\n", out.display()).as_bytes(),
+    )?;
+    Ok(())
+}
