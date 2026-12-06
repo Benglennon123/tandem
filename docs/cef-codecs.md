@@ -7,14 +7,17 @@ Dev builds and releases both use our build. The justfile sets `CEF_PATH` to `~/.
 ## Build it
 
 ```sh
-just build-cef-codecs                       # work dir /Volumes/External-ssd/cef-build
+just build-cef-codecs                       # work dir /Volumes/cef-build, see below
+just build-cef-codecs --from gen            # after changing a patch: minutes, not hours
 just build-cef-codecs --work /path --jobs 6 # or CEF_BUILD_DIR and CEF_BUILD_JOBS
 ```
 
-Run it in the background, since it takes hours:
+The work dir is `/Volumes/cef-build`, an APFS image the script attaches when it is not mounted. Without the image it falls back to `/Volumes/External-ssd/cef-build`, where every run is a full build. See Build speed.
+
+Run a full build in the background, since it takes nearly 2 hours:
 
 ```sh
-W=/Volumes/External-ssd/cef-build
+W=/Volumes/cef-build
 mkdir -p "$W/logs" "$W/tools"
 rm -rf "$W/tools/cef-patches"
 cp -R scripts/release/build-cef-codecs.sh scripts/release/cef-patches "$W/tools/"
@@ -78,25 +81,73 @@ Measured on an M4 Pro with 12 cores and 24 GB, 8 jobs, on a Thunderbolt SSD:
 | --- | --- |
 | sync | 15 min |
 | gen | under 1 min |
-| build | 2.5 h |
+| build | 99 min on APFS, under 2 min after a patch change. See Build speed |
 | distrib and install | 1 min |
 
 A first build takes about 3 hours. The build was 149 and 152 minutes in two full runs. With the macOS decoder args, which leave FFmpeg's decoders and OpenH264 out, two full builds in December 2026 took 101 and 110 minutes, and moving the checkout to a new CEF branch from the git cache took 7 minutes.
 
 Disk: 73 GB in the work dir. That is 44 GB of Chromium source with no history, 12 GB of build output and 27 GB of caches, mostly the git cache that speeds up later syncs. The installed distribution is 340 MB, the same as the official one. The script keeps depot_tools, vpython, CIPD, git and siso caches and logs in the work dir, off the home disk. Give a first build 150 GB free.
 
-## Use an APFS work dir for rebuilds
+## Build speed
 
-Chromium builds with siso. Siso compares each output's time on disk with the sub-second time it logged. HFS+ keeps whole seconds only, so on an HFS+ disk every output looks stale and each run rebuilds everything, about 2.5 hours. The script warns when the work dir is not APFS.
+Measured on 2026-12-06, on an M4 Pro with 12 cores and 24 GB, 8 jobs, with the release args (ThinLTO and PGO).
 
-A first build or a new CEF branch is a full build anyway, so HFS+ costs nothing there. For quick re-runs and patch releases, keep the work dir in an APFS sparse bundle on the same disk. It grows as needed and leaves the disk's format alone:
+| What | HFS+ work dir | APFS image |
+| --- | --- | --- |
+| Full build | 100 to 110 min, one stalled after 2.5 h | 99 min |
+| Change one patch, then `--from gen` | the full build again | 101 s build, 57 s distrib, 7 s install |
+| Debug `just bundle-shell` after a new install | 7 s | 7 s |
+
+A one-patch rebuild compiles the few files the patch touches, 14 s here, then relinks the framework. The link is most of it: 81 s with ThinLTO's cache warm, 150 s cold. The cache is on by default in `out/Release_GN_arm64/thinlto-cache` and holds about 1.2 GB. With distrib and install, a patch change goes from 100 minutes to under 3, about 35 times faster.
+
+On the Rust side, cargo watches the files under `CEF_PATH`, so a new install recompiles `cef-dll-sys`, `cef`, `tandem-engine-cef` and `tandem-shell`, 6 s in a debug build. Pointing `CEF_PATH` at a new folder for the first time took 49 s. Neither is worth working around.
+
+### Why APFS
+
+Siso compares each output's time on disk with the sub-second time it logged. HFS+ keeps whole seconds, so every output looks stale and each run rebuilds everything. HFS+ also slows full builds down. On the HFS+ disk a build spent 95% of its CPU time in the kernel and 5% compiling, with memory free, and one stalled for good. In the APFS image the same build spends about 80% of its time compiling.
+
+The image is a sparse bundle on the same SSD. It grows as needed and leaves the disk's format alone. Make it once:
 
 ```sh
 hdiutil create -type SPARSEBUNDLE -fs APFS -size 500g -volname cef-build \
   /Volumes/External-ssd/cef-build.sparsebundle
-hdiutil attach -nobrowse /Volumes/External-ssd/cef-build.sparsebundle
-just build-cef-codecs --work /Volumes/cef-build
 ```
+
+The script attaches it, with `-nobrowse`, when it is not mounted, and uses `/Volumes/cef-build` as the work dir. Copying the git and CIPD caches over from an old work dir and syncing from them took 35 minutes, not a fresh download.
+
+### Iterating on a patch
+
+1. Edit `chromium/src` in the image, or the patch file.
+2. Run `just build-cef-codecs --from gen`. Gen only applies patches not yet applied and reruns `gn gen`, which leaves outputs alone.
+3. Rebuild tandem with `just bundle-shell`.
+
+Don't run the sync phase while iterating. On the pinned commit it would reset every file CEF and we patch, and the next build would recompile all that includes them. The script now skips gclient sync when CEF is already at the pinned commit. `CEF_CODECS_FORCE_SYNC=1` runs it anyway.
+
+To try a patch without touching everyone's CEF, set `CEF_CODECS_INSTALL` to another folder and build tandem with `CEF_PATH` pointing there.
+
+### The development build
+
+`--dev` builds a second configuration in `out/Dev_GN_arm64`. It is not official, so no ThinLTO, no PGO and no DCHECKs, and it builds only the framework. It installs to `~/.local/share/cef-codecs-dev`, with the release install's headers. Release builds refuse it, since its speed and memory are not what we ship.
+
+It is not measured, and with a release rebuild under 2 minutes it is not the default way to iterate. It would cost a second full build, roughly an hour, and its numbers would not reflect the release. Keep it for a long run of patch changes where the link time matters. CEF supports a component build only for debug builds, and it can't make a distribution, so tandem can't use one.
+
+### Parallelism
+
+At 8 jobs the full build kept about 8.3 steps running on average, the CPU was 16% idle, and the Mac barely swapped, 165 MB over the whole build. 10 jobs might take about 15% off a full build. That is not measured, and 8 leaves the Mac usable, so the default stays at 8. A rebuild after a patch change is link bound, so jobs make no difference there.
+
+The full build ran 13.7 hours of steps in 99 minutes. C++ compiles were 12.4 hours of that. The framework link was 2.5 minutes.
+
+### Remote execution
+
+Not worth it for us now. Researched, not tried, and nothing was signed up for.
+
+- Siso talks to any REAPI server: `-reapi_address`, `-reapi_instance` and `-reapi_insecure`, with a `build/config/siso/backend_config/backend.star` that names the worker platform. BuildBuddy, EngFlow and a self-hosted Buildbarn all speak REAPI.
+- Mac targets can compile on Linux workers. Chromium's siso config uploads the macOS SDK headers as inputs and runs a Linux clang. Electron and Vivaldi build Mac Chromium on Linux workers this way. Linking on a Mac stays local: siso's Mac config refuses remote links.
+- What it would give: a full build's compile spread over 64 to 80 remote cores, perhaps 15 to 25 minutes, plus the local link and moving about 10 GB of objects home. So 99 minutes might become 30 to 40. A patch rebuild stays the same, since the link is local and already most of it.
+- Cost: BuildBuddy's free tier has 80 cores and 100 GB of cache transfer a month, about one full build. A self-hosted Buildbarn on a cloud VM costs about $2 to $4 of compute per full build, plus $30 to $60 a month to keep its storage up. Estimates, not quotes.
+- A remote cache would not make a CEF bump cheap. A new Chromium tag changes most compile inputs, so most steps miss. It would help only if another machine had built the same version first.
+
+Full builds happen once per CEF bump, run unattended, and now take 99 minutes. The patch loop, which is what we wait on, is under 3 minutes locally. Revisit remote execution if we build CEF on CI for each bump.
 
 ## Needs
 
