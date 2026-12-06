@@ -441,6 +441,19 @@ pub(crate) fn open_own_tab(url: &str) -> Option<TabId> {
     Some(tab)
 }
 
+/// Brings back a tab [`open_own_tab`] opened: selects it and shows its window.
+/// False when it is closed.
+pub(crate) fn show_own_tab(tab: TabId) -> bool {
+    with_tab(tab, |chrome| {
+        let shown = chrome.select_tab(tab);
+        if shown {
+            chrome.show();
+        }
+        shown
+    })
+    .unwrap_or(false)
+}
+
 /// Closes a tab [`open_own_tab`] opened, in whichever window holds it.
 pub(crate) fn close_own_tab(tab: TabId) {
     if let Some(windows) = windows() {

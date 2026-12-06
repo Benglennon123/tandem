@@ -137,11 +137,28 @@ impl Auth for WorkOs {
         let mut url = url::Url::parse(&self.config.api("/user_management/sessions/logout"))
             .map_err(|e| AccountError::Network(e.to_string()))?;
         url.query_pairs_mut().append_pair("session_id", session_id);
-        self.http
+        let response = self
+            .http
             .get(url)
             .send()
             .map_err(|e| AccountError::Network(e.to_string()))?;
-        Ok(())
+        let status = response.status();
+        // Never the whole URL: WorkOS may put tokens in it.
+        let to = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|l| l.to_str().ok())
+            .and_then(|l| url::Url::parse(l).ok())
+            .and_then(|l| l.host_str().map(str::to_owned));
+        tracing::info!(status = status.as_u16(), to = ?to, "account session logout");
+        if status.is_success() || status.is_redirection() {
+            Ok(())
+        } else {
+            Err(AccountError::Refused {
+                code: format!("http_{}", status.as_u16()),
+                message: "logout".into(),
+            })
+        }
     }
 }
 

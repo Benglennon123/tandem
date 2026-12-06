@@ -17,6 +17,54 @@ pub enum AccountState {
 
 static STATE: AtomicU8 = AtomicU8::new(0);
 static EMAIL: Mutex<Option<String>> = Mutex::new(None);
+static PROBLEM: Mutex<Option<Problem>> = Mutex::new(None);
+
+/// Something that went wrong with the account, which the Account pane says until
+/// the next sign-in, sign-out or restore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Problem {
+    /// A sign-in could not reach the account service.
+    SignInOffline,
+    /// The human turned the sign-in down on the sign-in page.
+    SignInCancelled,
+    /// A sign-in failed some other way, such as an expired page.
+    SignInFailed,
+    /// A kept sign-in could not be restored for want of a network. tandem keeps trying.
+    RestoreOffline,
+    /// The Keychain would not keep, give back or forget the sign-in.
+    Keychain,
+}
+
+impl Problem {
+    /// What the Account pane says.
+    #[must_use]
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::SignInOffline => "Sign-in did not finish. Check your connection and try again.",
+            Self::SignInCancelled => "Sign-in was cancelled.",
+            Self::SignInFailed => "Sign-in did not finish. Try again.",
+            Self::RestoreOffline => {
+                "tandem could not reach your account. It will try again when you are online."
+            }
+            Self::Keychain => "tandem could not use the Keychain for your sign-in.",
+        }
+    }
+}
+
+/// Sets or clears what went wrong.
+pub fn set_problem(problem: Option<Problem>) {
+    *PROBLEM
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = problem;
+}
+
+/// What went wrong last, if it still stands.
+#[must_use]
+pub fn problem() -> Option<Problem> {
+    *PROBLEM
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// Someone signed in, with this email address.
 pub fn set_signed_in(email: String) {
@@ -152,5 +200,24 @@ mod tests {
             let b = shelf_button(state, Some("a@b.c")).unwrap();
             assert!(!b.tip.contains('!'));
         }
+        for problem in [
+            Problem::SignInOffline,
+            Problem::SignInCancelled,
+            Problem::SignInFailed,
+            Problem::RestoreOffline,
+            Problem::Keychain,
+        ] {
+            let m = problem.message();
+            assert!(!m.contains('!'), "{m}");
+            assert!(m.ends_with('.'), "{m}");
+        }
+    }
+
+    #[test]
+    fn a_problem_stands_until_cleared() {
+        set_problem(Some(Problem::SignInOffline));
+        assert_eq!(problem(), Some(Problem::SignInOffline));
+        set_problem(None);
+        assert_eq!(problem(), None);
     }
 }

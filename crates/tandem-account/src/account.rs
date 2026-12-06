@@ -15,6 +15,20 @@ use crate::{AccountError, Result};
 /// Refresh an access token this many seconds before it expires.
 pub const REFRESH_MARGIN_SECS: u64 = 60;
 
+/// How long to wait before restoring a kept session again, after `attempt` tries
+/// failed for want of a network. Soon at first, then every five minutes, for as long
+/// as tandem runs: one small request, and the human is signed in again once online.
+#[must_use]
+pub fn restore_retry_after(attempt: u32) -> std::time::Duration {
+    const SECS: [u64; 4] = [10, 30, 60, 120];
+    let secs = usize::try_from(attempt)
+        .ok()
+        .and_then(|i| SECS.get(i))
+        .copied()
+        .unwrap_or(300);
+    std::time::Duration::from_secs(secs)
+}
+
 /// A sign-in in progress: open [`SignIn::url`], then hand the redirect to
 /// [`Account::finish_sign_in`].
 #[derive(Debug, Clone)]
@@ -22,6 +36,20 @@ pub struct SignIn {
     /// The AuthKit page to open in the sign-in tab.
     pub url: url::Url,
     pkce: Pkce,
+}
+
+impl SignIn {
+    /// Starts a sign-in on `screen`. It needs only the config, never the account, so
+    /// it never waits on a refresh in flight.
+    ///
+    /// # Errors
+    ///
+    /// [`AccountError::Random`] when the system has no randomness.
+    pub fn start(config: &Config, screen: Screen) -> Result<Self> {
+        let pkce = Pkce::new()?;
+        let url = authorize::url(config, &pkce, screen)?;
+        Ok(Self { url, pkce })
+    }
 }
 
 /// The signed-in session in memory.
@@ -36,7 +64,6 @@ struct Session {
 /// The tandem account on this profile.
 #[derive(Debug)]
 pub struct Account<A, S> {
-    config: Config,
     auth: A,
     secrets: S,
     session: Option<Session>,
@@ -44,9 +71,8 @@ pub struct Account<A, S> {
 
 impl<A: Auth, S: Secrets> Account<A, S> {
     /// A signed-out account. Call [`Account::restore`] to pick up a kept session.
-    pub fn new(config: Config, auth: A, secrets: S) -> Self {
+    pub fn new(auth: A, secrets: S) -> Self {
         Self {
-            config,
             auth,
             secrets,
             session: None,
@@ -82,17 +108,6 @@ impl<A: Auth, S: Secrets> Account<A, S> {
             Err(AccountError::SignedOut) => Ok(None),
             Err(e) => Err(e),
         }
-    }
-
-    /// Starts a sign-in on `screen`.
-    ///
-    /// # Errors
-    ///
-    /// [`AccountError::Random`] when the system has no randomness.
-    pub fn start_sign_in(&self, screen: Screen) -> Result<SignIn> {
-        let pkce = Pkce::new()?;
-        let url = authorize::url(&self.config, &pkce, screen)?;
-        Ok(SignIn { url, pkce })
     }
 
     /// Finishes `sign_in` with the redirect its tab went to.
@@ -237,8 +252,11 @@ mod tests {
     }
 
     fn account(auth: FakeAuth) -> Account<FakeAuth, InMemory> {
-        let config = Config::from_client_id(Some("client_01")).expect("config");
-        Account::new(config, auth, InMemory::default())
+        Account::new(auth, InMemory::default())
+    }
+
+    fn config() -> Config {
+        Config::from_client_id(Some("client_01")).expect("config")
     }
 
     fn redirect(sign_in: &SignIn) -> String {
@@ -254,7 +272,7 @@ mod tests {
             exp: 1000,
             ..FakeAuth::default()
         });
-        let sign_in = account.start_sign_in(Screen::SignIn).expect("start");
+        let sign_in = SignIn::start(&config(), Screen::SignIn).expect("start");
         let user = account
             .finish_sign_in(&sign_in, &redirect(&sign_in))
             .expect("finish");
@@ -269,7 +287,7 @@ mod tests {
     #[test]
     fn a_forged_redirect_is_refused() {
         let mut account = account(FakeAuth::default());
-        let sign_in = account.start_sign_in(Screen::SignIn).expect("start");
+        let sign_in = SignIn::start(&config(), Screen::SignIn).expect("start");
         let forged = "tandem://auth/callback?code=c1&state=other";
         assert!(matches!(
             account.finish_sign_in(&sign_in, forged),
@@ -285,7 +303,7 @@ mod tests {
             exp: 1000,
             ..FakeAuth::default()
         });
-        let sign_in = account.start_sign_in(Screen::SignIn).expect("start");
+        let sign_in = SignIn::start(&config(), Screen::SignIn).expect("start");
         account
             .finish_sign_in(&sign_in, &redirect(&sign_in))
             .expect("finish");
@@ -337,12 +355,19 @@ mod tests {
     }
 
     #[test]
+    fn restore_retries_soon_then_every_five_minutes() {
+        let secs: Vec<u64> = (0..7).map(|i| restore_retry_after(i).as_secs()).collect();
+        assert_eq!(secs, [10, 30, 60, 120, 300, 300, 300]);
+        assert_eq!(restore_retry_after(u32::MAX).as_secs(), 300);
+    }
+
+    #[test]
     fn sign_out_forgets_even_offline() {
         let mut account = account(FakeAuth {
             exp: 1000,
             ..FakeAuth::default()
         });
-        let sign_in = account.start_sign_in(Screen::SignIn).expect("start");
+        let sign_in = SignIn::start(&config(), Screen::SignIn).expect("start");
         account
             .finish_sign_in(&sign_in, &redirect(&sign_in))
             .expect("finish");

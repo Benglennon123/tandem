@@ -71,7 +71,11 @@ Dev builds never update. Settings, Updates says so, and Check for updates is hid
    export TANDEM_SITE_URL=https://tandem-browser.com
    export TANDEM_SIGN_IDENTITY="Developer ID Application: <Name> (<TEAM>)"
    export TANDEM_NOTARY_PROFILE=tandem
+   export TANDEM_TELEMETRY_KEY=<PostHog project key>
+   export TANDEM_WORKOS_CLIENT_ID=<production WorkOS client ID>
    ```
+
+   A real release refuses to build without the last two. The client ID is public. It must be the production client, never the staging one in `crates/tandem-account/src/config.rs`. See [ADR 0063](adr/0063-a-tandem-account-through-workos.md).
 
 5. Sign `gh` in with write access to this repo: `gh auth status`.
 
