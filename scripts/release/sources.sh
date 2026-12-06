@@ -74,7 +74,8 @@ fi
 # marker records the GN args it was built with.
 marker="$cef_dir/tandem-codecs.txt"
 if [[ ! -s "$marker" ]] || ! grep -q 'ffmpeg_branding=Chromium' "$marker" \
-  || ! grep -q 'media_use_openh264=false' "$marker"; then
+  || ! grep -q 'media_use_openh264=false' "$marker" \
+  || grep -q 'development build' "$marker"; then
   echo "sources: $cef_dir is not our CEF build that decodes H.264 and AAC through macOS." >&2
   echo "sources: run just build-cef-codecs. See docs/cef-codecs.md." >&2
   exit 1
