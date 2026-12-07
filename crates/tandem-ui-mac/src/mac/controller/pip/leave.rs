@@ -12,7 +12,7 @@ use super::flight::Flight;
 use super::window::PipWindow;
 use super::*;
 use crate::mac::style::reduce_motion;
-use crate::model::pip::Exit;
+use crate::model::pip::{Exit, Kind, VideoSize};
 use crate::tokens::motion::LAYOUT_MIN;
 
 /// A window on its way out, holding its page until it lands.
@@ -70,7 +70,12 @@ impl State {
                 return;
             }
             (Exit::Fly, Some(home)) => {
-                let (from, video) = (window.content_on_screen(), window.video());
+                let from = window.content_on_screen();
+                // A call's whole page grows onto the whole sheet.
+                let video = match window.kind() {
+                    Kind::Video => window.video(),
+                    Kind::Call => page_shape(home),
+                };
                 let flight = Flight::start(
                     self.mtm,
                     &window.page(),
@@ -185,6 +190,20 @@ impl State {
         let clip: &NSView = &self.ui.clip;
         let on_window = clip.convertRect_toView(clip.bounds(), None);
         Some(window.convertRectToScreen(on_window))
+    }
+}
+
+/// The shape of a page at `home`, as a video size.
+fn page_shape(home: NSRect) -> VideoSize {
+    let side = |v: f64| {
+        // Clamped to a sane size first, so the cast neither truncates nor wraps.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let v = v.round().clamp(1.0, 16_384.0) as u32;
+        v
+    };
+    VideoSize {
+        width: side(home.size.width),
+        height: side(home.size.height),
     }
 }
 

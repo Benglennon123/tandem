@@ -1,0 +1,26 @@
+name: Feature request
+description: An idea for tandem, for people or for agents.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: tandem favours a few strong building blocks over many features. Say what you're trying to do, and the idea can find its best shape.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The task, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: dropdown
+    id: for
+    attributes:
+      label: Who it's for
+      options:
+        - People browsing
+        - Agents
+        - Both

@@ -3,7 +3,7 @@
 //! The tab's own page view moves into the window, and the page lifts its video
 //! over the whole view, so the window shows only the video, with its sound. It
 //! starts when the page asks, or when you leave a tab whose video plays with
-//! sound. It ends when you return to the tab, press the back button, close the
+//! sound. Leaving a tab in a call floats its whole page, with nothing lifted. It ends when you return to the tab, press the back button, close the
 //! window, or the page leaves. While the page asked from the tab on screen, the
 //! page sheet says the video plays in picture in picture. The rules live in
 //! [`crate::model::pip`].
@@ -19,7 +19,7 @@ use self::leave::Leaving;
 use self::window::PipWindow;
 use super::*;
 use crate::model::pip::{
-    Answer, Button, End, PLACEHOLDER, PictureInPicture, PipEvent, TabState, window_frame,
+    Answer, Button, End, Kind, PLACEHOLDER, PictureInPicture, PipEvent, TabState, window_frame,
 };
 use crate::tokens::pip::LETTERBOX;
 
@@ -209,10 +209,11 @@ impl State {
                 ..
             } => {
                 window.show_controls(true);
-                let (w, h) = window.size();
-                tracing::debug!(x, y, button = ?Button::at(w, h, x, y), "picture in picture click");
+                let ((w, h), kind) = (window.size(), window.kind());
+                let button = Button::at(kind, w, h, x, y);
+                tracing::debug!(x, y, ?button, "picture in picture click");
                 // Anywhere but a button drags the window.
-                let Some(button) = Button::at(w, h, x, y) else {
+                let Some(button) = button else {
                     return false;
                 };
                 self.pip_button(button);
@@ -283,11 +284,20 @@ impl State {
         let v = screen.visibleFrame();
         let visible = Rect::new(v.origin.x, v.origin.y, v.size.width, v.size.height);
         let frame = ns_rect(window_frame(visible, f.video));
-        let window = PipWindow::open(self.mtm, view, frame, f.video, handler(&controller));
+        let window = PipWindow::open(
+            self.mtm,
+            view,
+            frame,
+            (f.video, f.kind),
+            handler(&controller),
+        );
         self.pip.window = Some(window);
-        self.content.show_pip(tab, LETTERBOX.argb());
+        // A call shows its whole page, so nothing is lifted.
+        if f.kind == Kind::Video {
+            self.content.show_pip(tab, LETTERBOX.argb());
+        }
         self.sync_pip();
-        tracing::info!(%tab, origin = ?f.origin, "picture in picture started");
+        tracing::info!(%tab, origin = ?f.origin, kind = ?f.kind, "picture in picture started");
     }
 
     /// The showing tab's page view, if it is `tab`'s and sits on its sheet.

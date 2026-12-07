@@ -1,6 +1,6 @@
 //! The human's hands on the browser's own interface, where DevTools cannot
-//! reach in tandem: typing an address in a new tab, switching tabs, and a tab
-//! the browser unloaded. tandem is worked through its instant driver, a socket
+//! reach in tandem: typing an address in a new tab, switching tabs, a tab the
+//! browser unloaded, and the back and forward buttons. tandem is worked through its instant driver, a socket
 //! into its chrome (`TANDEM_INSTANT_DRIVER`), and Chrome over DevTools, the
 //! closest it allows. Every act returns the input time on the benchmark's
 //! clock, taken just before the act is sent, the same way in both.
@@ -41,6 +41,11 @@ pub(crate) struct Opened {
     pub(crate) last_frame: bool,
 }
 
+/// The pointer's way to an unloaded tab's row and its rest there before the
+/// press, as a link click's in the link phase: six moves 16 ms apart, then 120
+/// ms. Both browsers wait it. tandem also hears the hover.
+const ROW_REST: Duration = Duration::from_millis(6 * 16 + 120);
+
 /// Reads a reply's note: `ahead` or `frame`, then the frame's time.
 fn opened(input: f64, note: &str) -> Opened {
     let mut words = note.split_whitespace();
@@ -65,6 +70,9 @@ pub(crate) trait Hands {
     fn return_unloaded(&mut self, host: &str, url: &str) -> anyhow::Result<Opened>;
     /// Closes the front tab, `id`.
     fn close(&mut self, id: &str) -> anyhow::Result<()>;
+    /// Steps the front tab, shown in `page`, one entry back or forward through
+    /// its history, as the toolbar buttons do. Returns the input time.
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64>;
     /// The frame that showed a seen frame covering a page since `since`, as
     /// after a link click, if one did.
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>>;
@@ -138,6 +146,8 @@ impl Hands for Tandem {
     }
 
     fn return_unloaded(&mut self, host: &str, _url: &str) -> anyhow::Result<Opened> {
+        self.act(&format!("hover {host}"))?;
+        std::thread::sleep(ROW_REST);
         let (input, note) = self.act(&format!("select {host}"))?;
         Ok(opened(input, &note))
     }
@@ -145,6 +155,10 @@ impl Hands for Tandem {
     fn close(&mut self, _id: &str) -> anyhow::Result<()> {
         self.act("close")?;
         Ok(())
+    }
+
+    fn history(&mut self, _page: &mut Page, forward: bool) -> anyhow::Result<f64> {
+        Ok(self.act(if forward { "forward" } else { "back" })?.0)
     }
 
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>> {
@@ -192,6 +206,8 @@ impl Hands for Chrome {
     }
 
     fn return_unloaded(&mut self, _host: &str, url: &str) -> anyhow::Result<Opened> {
+        // Its tab strip is out of reach, so the pointer's rest is only a wait.
+        std::thread::sleep(ROW_REST);
         let input = drive::now_ms();
         cdp::new_tab(self.port, url)?;
         Ok(Opened {
@@ -202,6 +218,10 @@ impl Hands for Chrome {
 
     fn close(&mut self, id: &str) -> anyhow::Result<()> {
         cdp::close(self.port, id)
+    }
+
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64> {
+        drive::history(page, if forward { 1 } else { -1 })
     }
 
     fn covered(&mut self, _since: f64) -> anyhow::Result<Option<f64>> {

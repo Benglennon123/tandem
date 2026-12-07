@@ -17,7 +17,7 @@ use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
-use crate::{drive, replay, tabs};
+use crate::{drive, replay, tabs, timing, walk};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -48,6 +48,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) tab_sites: usize,
     /// Run the link phase.
     pub(crate) links: bool,
+    /// Run the history walk, after the link phase. See `walk.rs`.
+    pub(crate) walk: bool,
     /// A history file each tandem profile starts with a copy of.
     pub(crate) seed_history: Option<&'a std::path::Path>,
     /// The seed of a human pointer's paths, or `None` for the straight one.
@@ -89,7 +91,9 @@ pub(crate) fn run(
     let stop = Arc::new(AtomicBool::new(false));
     let sampler = spawn_sampler(pid, Arc::clone(&peak), Arc::clone(&stop));
     let hands: Box<dyn Hands> = match browser.kind {
-        Kind::Tandem if plan.tabs => Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?),
+        Kind::Tandem if plan.tabs || plan.walk => {
+            Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?)
+        }
         _ => Box::new(Chrome { port }),
     };
     let result = visit(port, plan, hands, launched, round);
@@ -115,7 +119,16 @@ pub(crate) fn run(
     }
     let (navs, launch_ms, ahead) = result?;
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
-    let end_mb = end.map_or(0.0, |r| mb(r.total()));
+    let end_mb = end.as_ref().map_or(0.0, |r| mb(r.total()));
+    let end_by_role_mb = end
+        .as_ref()
+        .map(|r| {
+            r.by_role()
+                .into_iter()
+                .map(|t| (t.role.label().to_owned(), mb(t.footprint)))
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(Run {
         label: label.to_owned(),
         browser: browser.name.clone(),
@@ -128,6 +141,7 @@ pub(crate) fn run(
             end_mb,
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
             cpu_s,
+            end_by_role_mb,
         },
         ahead,
     })
@@ -167,6 +181,8 @@ pub(crate) fn start(
             browser
                 .env
                 .push(format!("TANDEM_INSTANT_DRIVER={}", socket.display()));
+            // A variant's own switches, from `--ab`.
+            extra.extend(browser.switches.take());
             extra.push(format!("--remote-debugging-port={port}"));
             extra.push("--remote-allow-origins=*".into());
             browser.switches = Some(extra.join(" "));
@@ -288,25 +304,44 @@ fn visit(
         hands.select(&sites[0].host(), &first_id)?;
         drive::settle(&mut page);
     }
-    if !plan.links {
-        return Ok((navs, launch_ms, ahead));
+    if plan.links {
+        ahead = links(&mut page, plan, hands.as_mut(), round, &mut navs)?;
     }
+    if plan.walk
+        && let Err(error) = walk::run(&mut page, hands.as_mut(), sites, &mut navs)
+    {
+        tracing::warn!(error = %format!("{error:#}"), "history walk failed");
+    }
+    Ok((navs, launch_ms, ahead))
+}
+
+/// The link phase: on each site, a link, back and forward, then the link again.
+/// Returns what was loaded ahead.
+fn links(
+    page: &mut Page,
+    plan: &Plan<'_>,
+    hands: &mut dyn Hands,
+    round: usize,
+    navs: &mut Vec<Nav>,
+) -> anyhow::Result<Ahead> {
+    let sites = plan.sites;
+    let mut ahead = Ahead::default();
     // Count only what the link phase loads ahead.
-    let _ = drive::ahead_since(&mut page);
+    let _ = drive::ahead_since(page);
     let mut hand = Hand {
         human: plan.human.map(|seed| seed + round as u64 - 1),
         at: None,
     };
     for (i, site) in sites.iter().enumerate() {
         if i > 0 {
-            let input = drive::open(&mut page, &site.start)?;
-            let _ = drive::wait_shown(&mut page, input)?;
-            drive::settle(&mut page);
+            let input = drive::open(page, &site.start)?;
+            let _ = drive::wait_shown(page, input)?;
+            drive::settle(page);
         }
         // Count only what the site gets from the click on.
         let _ = replay::take_requests();
         let before = navs.len();
-        let clicked = visit_site(&mut page, site, &mut hand, &mut navs);
+        let clicked = visit_site(page, site, &mut hand, navs);
         ahead.prerenders_shown += navs[before..]
             .iter()
             .filter(|n| n.source == Source::Link && n.served == Some(Served::Ahead))
@@ -318,12 +353,12 @@ fn visit(
                 clicked,
             );
             // Its own requests are not the first click's to count.
-            link_again(&mut page, site, &mut hand, hands.as_mut(), &mut navs);
+            link_again(page, site, &mut hand, hands, navs);
             let _ = replay::take_requests();
         }
-        ahead = ahead.plus(drive::ahead_since(&mut page));
+        ahead = ahead.plus(drive::ahead_since(page));
     }
-    Ok((navs, launch_ms, ahead))
+    Ok(ahead)
 }
 
 /// How long a person reads the linked page before going back to click the
@@ -377,12 +412,16 @@ fn visit_site(
                 source,
                 url: reading.url.clone(),
                 ms: shown.map(|s| s.ms),
-                served: shown.map(|s| s.served),
+                served: shown.map(|s| match source {
+                    Source::Back | Source::Forward => timing::history_served(s.served),
+                    _ => s.served,
+                }),
                 visible: reading.vis == "visible",
                 clock_offset_ms: offset,
                 error: shown.is_none().then(|| "never showed".to_owned()),
                 live_ms: None,
                 sent: true,
+                walk: None,
             })
         });
         match nav {
@@ -409,6 +448,7 @@ fn visit_site(
                     error: Some(format!("{error:#}")),
                     live_ms: None,
                     sent: false,
+                    walk: None,
                 });
                 return clicked;
             }
@@ -454,6 +494,7 @@ fn link_again(
             error: shown.is_none().then(|| "never showed".to_owned()),
             live_ms: seen.and(live_ms),
             sent: true,
+            walk: None,
         })
     });
     match nav {

@@ -7,19 +7,28 @@
 
 # tandem
 
-**A fast, calm Mac browser for me and my agents.**
+**A calm Mac browser I share with my coding agents.**
 
 I browse in my tabs. My agents work in theirs, right beside me.<br>
 I can watch them, and I can take over at any moment.
 
-[Website](https://tandem-browser.com) · [Build from source](docs/setup.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+[Try it](#build-from-source) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
 ![macOS](https://img.shields.io/badge/macOS-11%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
 ![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
 ![MCP](https://img.shields.io/badge/agents-MCP-3A5BB8?style=flat-square&labelColor=F4F1EA)
 [![License](https://img.shields.io/badge/license-Apache%202.0-22201C?style=flat-square&labelColor=F4F1EA)](LICENSE)
 
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/hero-working-dark.5f78df02.webp">
+  <img src="site/src/assets/screens/hero-working-light.c07a8442.webp" alt="tandem with Claude booking a table in its own tab. The sidebar shows the agent's tab under mine, and a panel lists each step it took, with a Take over button." width="100%">
+</picture>
+
 </div>
+
+There is no release yet. To try it, [build it from source](#build-from-source). It takes a Mac, Rust and `just`. To point an agent at it, see [for agents](#for-agents).
 
 <br>
 
@@ -41,8 +50,8 @@ I can watch them, and I can take over at any moment.
 ## One browser, shared
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/takeover-dark.png">
-  <img align="right" width="340" src="site/src/assets/screens/takeover-light.png" alt="A pill on an agent's tab: claude is working in this tab, with a Take over button.">
+  <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screens/agent-panel-dark.png">
+  <img align="right" width="340" src="site/src/assets/screens/agent-panel-light.png" alt="The agent panel: Claude is working in this tab, with a Take over button.">
 </picture>
 
 - **Visible.** Every agent tab sits with my other tabs. I can click on it and see what it's doing at any moment.
@@ -91,7 +100,7 @@ Native AppKit around Chromium. It feels like a Mac app, and the sites I use beha
 
 ## Get started
 
-**1. Install.** The first release is on its way. Until then, build tandem from source with [setup](docs/setup.md).
+**1. Install.** There is no release yet. Until there is, [build tandem from source](#build-from-source).
 
 **2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
 
@@ -114,7 +123,7 @@ const { text } = tandem.snapshot({ query: "comments" });
 return text;
 ```
 
-- **Reads pages, not pixels.** A compact accessibility outline, with refs to act on. Far fewer tokens than screenshots.
+- **Reads pages, not pixels.** A compact accessibility outline, with refs to act on, instead of screenshots.
 - **Acts like a person.** `click`, `typeText`, `fillForm`, `selectOption`, `uploadFile`, `waitFor` and the rest, in real Chromium.
 - **Asks for help.** `requestHuman` puts a "needs you" on the tab and waits until I've sorted it.
 - **Follows my rules.** Site rules I write tell every agent how to behave on a site.
@@ -171,11 +180,12 @@ The full map is in [AGENTS.md](AGENTS.md#layout).
 You need a Mac, stable Rust and [just](https://github.com/casey/just). A new Mac is covered in [docs/setup.md](docs/setup.md).
 
 ```sh
-brew install cmake ninja      # cef-dll-sys builds its C++ wrapper with these
-just build-cef-codecs         # once: our CEF build, with H.264 and AAC
+brew install just cmake ninja # cef-dll-sys builds its C++ wrapper with cmake and ninja
 just shell                    # build, bundle and open the dev app
 just connect claude-code      # point an agent at it
 ```
+
+The first `just shell` downloads the official CEF (about 135 MB). It runs everything except H.264 and AAC video, so some video sites won't play. Releases use our own CEF build with those codecs. Building it is optional and takes hours and about 150 GB of disk: see [docs/cef-codecs.md](docs/cef-codecs.md).
 
 `just shell` is a dev build with its own profile, name and badged icon, so it runs beside the everyday app. Each checkout gets its own profile and socket.
 

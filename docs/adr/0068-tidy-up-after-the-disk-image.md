@@ -1,4 +1,4 @@
-# 0067. tandem moves itself to Applications and ejects its disk image
+# 0068. tandem moves itself to Applications and ejects its disk image
 
 - Status: proposed
 - Date: 2026-12-07

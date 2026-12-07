@@ -78,7 +78,17 @@ pub(crate) const DISABLED_FEATURES: &[&str] = &[
 /// stays instant. Going back further loads the page again. On one tab that walked
 /// through six fixture sites, it freed about 280 MB of 1160 MB. See
 /// docs/performance.md.
-pub(crate) const ENABLED_FEATURES: &[&str] = &["BackForwardCacheSize:cache_size/2"];
+///
+/// `UseSCContentSharingPicker` and `SCContentSharingPickerAnySource` make
+/// `getDisplayMedia` show macOS's own screen sharing picker, with every display
+/// and window in it, rather than capturing the whole main display. Both need
+/// tandem's CEF patch 0006. Without it they change nothing. See
+/// docs/adr/0067-screen-sharing-through-the-macos-picker.md.
+pub(crate) const ENABLED_FEATURES: &[&str] = &[
+    "BackForwardCacheSize:cache_size/2",
+    "UseSCContentSharingPicker",
+    "SCContentSharingPickerAnySource",
+];
 
 /// The switch that turns features off.
 const DISABLE_FEATURES: &str = "disable-features";
@@ -253,7 +263,7 @@ mod tests {
                 },
                 Switch {
                     name: "enable-features".into(),
-                    value: Some("BackForwardCacheSize:cache_size/2".into())
+                    value: Some(ENABLED_FEATURES.join(","))
                 },
             ]
         );
@@ -276,7 +286,7 @@ mod tests {
         );
         assert_eq!(
             s[1].value.as_deref(),
-            Some("Cef,BackForwardCacheSize:cache_size/2")
+            Some(format!("Cef,{}", ENABLED_FEATURES.join(",")).as_str())
         );
     }
 
@@ -294,19 +304,29 @@ mod tests {
         );
         assert_eq!(
             s[1].value.as_deref(),
-            Some("BackForwardCacheSize:cache_size/1,Foo,Bar<Trial")
+            Some(
+                "BackForwardCacheSize:cache_size/1,UseSCContentSharingPicker,\
+                 SCContentSharingPickerAnySource,Foo,Bar<Trial"
+            )
         );
     }
 
     #[test]
     fn a_feature_turned_off_is_not_turned_on() {
-        let s = for_browser(Vec::new(), parse("--disable-features=BackForwardCacheSize"));
+        let s = for_browser(
+            Vec::new(),
+            parse(
+                "--disable-features=BackForwardCacheSize,UseSCContentSharingPicker,\
+                 SCContentSharingPickerAnySource",
+            ),
+        );
         assert_eq!(
             s,
             vec![Switch {
                 name: "disable-features".into(),
                 value: Some(format!(
-                    "{},BackForwardCacheSize",
+                    "{},BackForwardCacheSize,UseSCContentSharingPicker,\
+                     SCContentSharingPickerAnySource",
                     DISABLED_FEATURES.join(",")
                 ))
             }]
@@ -328,7 +348,7 @@ mod tests {
                 },
                 Switch {
                     name: "enable-features".into(),
-                    value: Some("BackForwardCacheSize:cache_size/2".into())
+                    value: Some(ENABLED_FEATURES.join(","))
                 },
                 Switch {
                     name: "show-fps-counter".into(),
@@ -365,7 +385,7 @@ mod tests {
                 },
                 Switch {
                     name: "enable-features".into(),
-                    value: Some("BackForwardCacheSize:cache_size/2".into())
+                    value: Some(ENABLED_FEATURES.join(","))
                 },
                 Switch {
                     name: "show-fps-counter".into(),

@@ -62,6 +62,7 @@ pub mod space_menu;
 pub mod split;
 mod split_menu;
 pub mod tab;
+pub mod tab_ahead;
 pub mod tab_menu;
 pub mod tailors;
 pub mod takeover;

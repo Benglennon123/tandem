@@ -389,3 +389,57 @@ Findings:
 Not done: predicting the link from the pointer's path, to start before the hover settles. With 78% under 50 ms, what is left is mostly the heaviest pages and links the pointer rests on for under 120 ms.
 
 Status: shipped on for everyone in the same PR, with `1`'s 120 ms hover, as [ADR 0064](../adr/0064-prerender-links-on-hover.md). The flag and its other values are gone. The patch is now `cef-patches/0005-prerender-links-on-hover.patch`. Before shipping it gained three safety rules: only browsers tandem marks may prerender, so never an agent's tab or a private window; a prerendered page's navigations never reach tandem's handlers, and it opens no popup; and the script asks the browser process before each prerender, which refuses a link a pinned tab would open in a new tab. `just prerender-check` checks them in a background run. A rerun after them, 3 rounds: 75% under 50 ms, 97% under 100 ms, p50 33 ms, p95 98 ms, no missed clicks.
+### Seen frames at almost no memory, 2026-12-07
+
+The +80 MB was not the frames and not the readback. It was the DevTools session around each capture. `instant-bench` now prints the end memory by process role, which showed it: renderers +64 MB, GPU +13 MB, browser +5 MB.
+
+Each step was taken out in turn, flag on against off, 3 rounds each:
+
+| Variant | Renderers | GPU |
+| --- | --- | --- |
+| capture as shipped | +64 MB | +13 MB |
+| no capture on load | +0 MB | +8 MB |
+| capture on load, no screenshot | +41 MB | +2 MB |
+| screenshot without its clip | +41 MB | +16 MB |
+| observer only, then the release messages | +42 MB | -6 MB |
+| observer only, no release messages | +1 MB | +2 MB |
+| a layout call, no release messages | +0 MB | -10 MB |
+| full capture, no release messages | +23 MB | +15 MB |
+
+- About 40 MB came from `devtools::release`, run after every capture. It sends the domain disables an agent's hand-back needs to a page that never had them on. Something in that list keeps renderer memory for good, in every renderer the capture touched. A seen frame captures every page load, so that was every renderer.
+- The rest came from the screenshot's clip. `Page.captureScreenshot` with a clip emulates another viewport and resizes the page's view, so the page lays out and draws twice more.
+- CEF attaches its DevTools client on the first message and keeps it until the browser closes. A patch that detached it again did not help on its own: the memory was already spent.
+
+What changed:
+
+- Patch 0007 answers `Tandem.captureSurface` in CEF's DevTools controller, with no session. It copies the page's surface as Chrome does for its tab thumbnails, scaled in the GPU to at most 1600 pixels wide and one pixel per CSS pixel, and encodes the JPEG on the thread pool. It raises the page's capturer count while it copies, as DevTools does. Without that, a view that has just left the window draws no frame, and every capture as a tab hides timed out.
+- The checks before a capture, at the top and no secret field in use, run in the page's main frame over a process message (`frame_check.rs`), not `Runtime.evaluate`.
+- A capture adds the message observer for the reply, in the browser process only, and removes it. It sends no release messages.
+
+`just instant-bench --rounds 3 --sites 6 --tab-sites 4 --ab "TANDEM_SEEN_FRAMES=0" "TANDEM_SEEN_FRAMES=1"`, release bundle, 6 runs, none failed:
+
+| | A, off | B, on | B minus A, median over rounds (range) |
+| --- | --- | --- | --- |
+| link again p50 | 54 ms | 25 ms | -28 ms (-29 to -21) |
+| link again under 50 ms | 44% | 100% | +67 pts (+33 to +67) |
+| typed revisit p50 | 99 ms | 44 ms | -38 ms (-60 to -28) |
+| typed revisit under 50 ms | 0% | 100% | +100 pts |
+| unloaded return p50 | 18 ms | 28 ms | +10 ms (-1 to +10), 100% under 50 ms in both |
+| memory end | 762 MB | 765 MB | +8 MB (+1 to +21) |
+| renderers, GPU, browser | | | -0, +5, +1 MB |
+
+Before, the same bench gave +80 MB (+58 to +89). The cost is 10 times smaller, not the 100 times aimed for. What is left is about 2 MB of kept JPEGs in the browser process and a few MB in the GPU process. This bench measures as the last page opens, before the GPU's scratch textures are purged after 5 s idle.
+
+`just mem-tabs 20,60 --browser tandem --browser chrome --variant seen= --variant-env seen=TANDEM_SEEN_FRAMES=1 --runs 2`, interleaved, which holds 30 s before it measures:
+
+| | 20 tabs | 60 tabs |
+| --- | --- | --- |
+| tandem, seen frames off | 2343 MB | 5563 MB |
+| tandem, seen frames on | 2325 MB | 5532 MB |
+| Chrome 158 | 2773 MB | 6936 MB |
+
+Seen frames on is level with off, within the runs' ranges. tandem is 16% below Chrome at 20 tabs and 20% below at 60. Chrome's page viewport is 1280x733 against tandem's 1280x820. Last frames ride on the same capture, so their cost went too: ADR 0061 measured them at +66 MB at 20 tabs and +157 MB at 60 over no frames. This run is another session, so it is not compared number for number.
+
+- A CEF built without patch 0007 keeps no frames at all and logs a warning once. Rebuild CEF with `just build-cef-codecs --from gen` before this ships.
+- Not followed up: which of the release messages keeps the memory. Agents' tabs are given back through the same list.
+

@@ -8,7 +8,7 @@
 //! - Copied to Applications, tandem leaves the image mounted, so a "tandem" drive stays
 //!   in Finder. `eject` ejects it once the copy runs.
 //!
-//! See `docs/adr/0067-tidy-up-after-the-disk-image.md`.
+//! See `docs/adr/0068-tidy-up-after-the-disk-image.md`.
 
 use std::path::{Path, PathBuf};
 

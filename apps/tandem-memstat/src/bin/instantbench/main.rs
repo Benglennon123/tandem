@@ -29,6 +29,7 @@ mod sites;
 mod summary;
 mod tabs;
 mod timing;
+mod walk;
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -44,6 +45,10 @@ use crate::record::Run;
 
 /// A/B labels, in order.
 const LABELS: [&str; 8] = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+/// A variant's Chromium switches, such as
+/// `TANDEM_CHROMIUM_SWITCHES=--enable-features=BackForwardCacheSize:cache_size/6`.
+const SWITCHES_PREFIX: &str = "TANDEM_CHROMIUM_SWITCHES=";
 
 /// The repo root.
 const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -85,8 +90,11 @@ struct Args {
     /// waits two more, for the TCP and TLS handshakes.
     #[arg(long, default_value_t = replay::DEFAULT_RTT_MS)]
     rtt_ms: u64,
-    /// Phases to run: `links` (a link, back, forward in one tab) and `tabs`
-    /// (addresses typed in new tabs, returning to loaded and unloaded tabs).
+    /// Phases to run: `links` (a link, back, forward in one tab), `tabs`
+    /// (addresses typed in new tabs, returning to loaded and unloaded tabs) and
+    /// `walk` (every site in one tab, then back through all of them and
+    /// forward again, with why the back/forward cache missed). `walk` is not
+    /// run unless asked for.
     #[arg(long, value_delimiter = ',', default_value = "tabs,links")]
     phases: Vec<String>,
     /// Sites in the tab phase, at most, from the second.
@@ -163,6 +171,7 @@ fn main() -> anyhow::Result<()> {
         tabs: args.phases.iter().any(|p| p == "tabs"),
         tab_sites: args.tab_sites,
         links: args.phases.iter().any(|p| p == "links"),
+        walk: args.phases.iter().any(|p| p == "walk"),
         seed_history: args.seed_history.as_deref(),
         human: (args.pointer == "human").then_some(args.seed),
     };
@@ -171,7 +180,16 @@ fn main() -> anyhow::Result<()> {
     if let Some(ab) = &args.ab {
         for (label, env) in LABELS.iter().zip(ab) {
             let mut tandem = Browser::resolve("tandem", &args.app)?;
-            tandem.env = env.split_whitespace().map(str::to_owned).collect();
+            // Chromium switches join the ones each run sets, never replace them.
+            let (switches, vars): (Vec<&str>, Vec<&str>) = env
+                .split_whitespace()
+                .partition(|v| v.starts_with(SWITCHES_PREFIX));
+            tandem.env = vars.into_iter().map(str::to_owned).collect();
+            let switches: Vec<&str> = switches
+                .iter()
+                .filter_map(|v| v.strip_prefix(SWITCHES_PREFIX))
+                .collect();
+            tandem.switches = (!switches.is_empty()).then(|| switches.join(" "));
             entries.push(((*label).to_owned(), tandem));
         }
     } else {

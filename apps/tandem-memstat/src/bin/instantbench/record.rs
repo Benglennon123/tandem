@@ -25,11 +25,15 @@ pub(crate) enum Source {
     TabReturn,
     /// Returning to a tab the browser unloaded.
     UnloadedReturn,
+    /// A back step in the history walk, one of many in a row.
+    WalkBack,
+    /// A forward step in the history walk.
+    WalkForward,
 }
 
 impl Source {
     /// Every source, in the order the table lists them.
-    pub(crate) const ALL: [Source; 9] = [
+    pub(crate) const ALL: [Source; 11] = [
         Source::Link,
         Source::Back,
         Source::Forward,
@@ -39,6 +43,8 @@ impl Source {
         Source::TypedAgain,
         Source::TabReturn,
         Source::UnloadedReturn,
+        Source::WalkBack,
+        Source::WalkForward,
     ];
 
     /// The sources of one page's link, back and forward.
@@ -56,6 +62,8 @@ impl Source {
             Source::TypedAgain => "typed again",
             Source::TabReturn => "tab return",
             Source::UnloadedReturn => "unloaded return",
+            Source::WalkBack => "walk back",
+            Source::WalkForward => "walk forward",
         }
     }
 }
@@ -128,10 +136,26 @@ pub(crate) struct Nav {
     /// Whether the input was sent. A link the page lacks sends none, and the
     /// navigation does not count.
     pub(crate) sent: bool,
+    /// For a step of the history walk, how deep it went and why the
+    /// back/forward cache did not serve it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) walk: Option<Walk>,
+}
+
+/// A step of the history walk.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Walk {
+    /// Entries between the page shown and the newest one in the tab: 1 for the
+    /// first step back. For a forward step, the depth of the page it left.
+    pub(crate) depth: usize,
+    /// Why Chromium's back/forward cache did not serve the page, as
+    /// `Page.backForwardCacheNotUsed` explained it: `type: reason`, such as
+    /// `Circumstantial: CacheLimit`. Empty when it served it.
+    pub(crate) not_cached: Vec<String>,
 }
 
 /// Memory of the browser's whole process tree, in MB.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Memory {
     /// At the end of the run, before quitting.
     pub(crate) end_mb: f64,
@@ -141,6 +165,9 @@ pub(crate) struct Memory {
     /// end of the run. A process that exited before the end is left out.
     #[serde(default)]
     pub(crate) cpu_s: f64,
+    /// At the end of the run, by process role, in MB.
+    #[serde(default)]
+    pub(crate) end_by_role_mb: std::collections::BTreeMap<String, f64>,
 }
 
 /// One run of one browser, or one variant of tandem.

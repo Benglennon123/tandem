@@ -94,6 +94,7 @@ wrap_client! {
                 || crate::link_ahead::browser::on_process_message(frame, message, |url| {
                     request::leaves_start_page(&self.start_page, url)
                 })
+                || frame_check::on_process_message(browser.as_deref(), frame, message)
                 || crate::page_timing::on_process_message(message).is_some_and(|painted| {
                     if painted {
                         (self.events)(PageEvent::Painted);

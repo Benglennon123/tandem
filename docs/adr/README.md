@@ -71,4 +71,5 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0064](0064-prerender-links-on-hover.md) | Prerender links on hover | Accepted |
 | [0065](0065-agents-wait-for-the-humans-answer.md) | Agents wait for the human's answer | Proposed |
 | [0066](0066-the-human-opens-chrome-pages.md) | The human opens chrome pages | Proposed |
-| [0067](0067-tidy-up-after-the-disk-image.md) | tandem moves itself to Applications and ejects its disk image | Proposed |
+| [0067](0067-screen-sharing-through-the-macos-picker.md) | Screen sharing through the macOS picker, and calls in picture in picture | Proposed |
+| [0068](0068-tidy-up-after-the-disk-image.md) | tandem moves itself to Applications and ejects its disk image | Proposed |

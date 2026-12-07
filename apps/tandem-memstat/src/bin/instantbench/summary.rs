@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use crate::record::{Ahead, Nav, Run, Served, Source};
+use crate::walk;
 
 /// Navigations of one source, summed up.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -131,6 +132,10 @@ pub(crate) struct LabelSummary {
     pub(crate) cpu_s: Option<Spread>,
     /// Pages loaded ahead and the requests clicks cost, over every run.
     pub(crate) ahead: Ahead,
+    /// The history walk's steps and why the back/forward cache missed, if it
+    /// ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) walk: Option<walk::Tally>,
 }
 
 /// Labels in the order they first ran.
@@ -169,6 +174,7 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                 ahead: mine
                     .iter()
                     .fold(Ahead::default(), |sum, r| sum.plus(r.ahead)),
+                walk: walk::tally(mine.iter().copied()),
                 label,
             }
         })
@@ -199,6 +205,8 @@ pub(crate) struct Diff {
     pub(crate) memory_peak_mb: Option<Spread>,
     /// The change in CPU time, in seconds.
     pub(crate) cpu_s: Option<Spread>,
+    /// The change in memory at the end, by process role, in MB.
+    pub(crate) memory_end_by_role_mb: Vec<(String, Option<Spread>)>,
 }
 
 /// B minus A in each round both ran, labels `a` and `b`.
@@ -273,7 +281,29 @@ pub(crate) fn diff(runs: &[Run], a: &str, b: &str) -> Diff {
                 .map(|(ra, rb)| rb.memory.cpu_s - ra.memory.cpu_s)
                 .collect(),
         ),
+        memory_end_by_role_mb: role_diffs(&pairs),
     }
+}
+
+/// B minus A at the end, per process role either run measured.
+fn role_diffs(pairs: &[(&Run, &Run)]) -> Vec<(String, Option<Spread>)> {
+    let roles: std::collections::BTreeSet<&String> = pairs
+        .iter()
+        .flat_map(|(ra, rb)| {
+            ra.memory
+                .end_by_role_mb
+                .keys()
+                .chain(rb.memory.end_by_role_mb.keys())
+        })
+        .collect();
+    roles
+        .into_iter()
+        .map(|role| {
+            let of = |r: &Run| r.memory.end_by_role_mb.get(role).copied().unwrap_or(0.0);
+            let changes = pairs.iter().map(|(ra, rb)| of(rb) - of(ra)).collect();
+            (role.clone(), Spread::of(changes))
+        })
+        .collect()
 }
 
 fn ms(value: Option<f64>) -> String {
@@ -383,6 +413,17 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
             per(a.wasted)
         );
     }
+    if summaries.iter().any(|s| s.walk.is_some()) {
+        let _ = writeln!(
+            out,
+            "\nback/forward cache in the history walk, every run, and why it missed"
+        );
+        for s in summaries {
+            if let Some(t) = &s.walk {
+                out.push_str(&walk::render(&s.label, t));
+            }
+        }
+    }
     out
 }
 
@@ -418,6 +459,9 @@ pub(crate) fn render_diff(diff: &Diff, a: &str, b: &str) -> String {
             |s| format!("{:+.1} s ({:+.1} to {:+.1})", s.median, s.min, s.max)
         )
     );
+    for (role, change) in &diff.memory_end_by_role_mb {
+        let _ = writeln!(out, "{:<11} end {}", role, spread(*change, " MB"));
+    }
     out
 }
 
@@ -438,6 +482,7 @@ mod tests {
             error: None,
             live_ms: None,
             sent: true,
+            walk: None,
         }
     }
 
@@ -454,6 +499,7 @@ mod tests {
                 cpu_s: 0.0,
                 end_mb,
                 peak_mb: end_mb + 10.0,
+                end_by_role_mb: Default::default(),
             },
             ahead: crate::record::Ahead::default(),
         }

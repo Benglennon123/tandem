@@ -33,7 +33,7 @@ cd tandem
 
 ## Check the workspace
 
-This builds and tests everything that does not need CEF. It needs no network beyond crates.io. The repo is private, so sign in with `gh auth login` first if git asks.
+This builds and tests everything that does not need CEF. It needs no network beyond crates.io.
 
 ```sh
 just ci
@@ -45,11 +45,13 @@ just ci
 just shell
 ```
 
-The shell uses our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs`. Build it once with `just build-cef-codecs`, which takes about 3 hours and 150 GB of free disk. See [cef-codecs.md](cef-codecs.md). Without it, the justfile uses `~/.local/share/cef`, and the first run downloads the official CEF there (about 135 MB). That build cannot play H.264 or AAC, but runs everything else, the benchmarks included. The first run also builds CEF's wrapper. Later runs are incremental.
+On a new Mac the justfile uses `~/.local/share/cef`, and the first run downloads the official CEF there (about 135 MB). That build cannot play H.264 or AAC, but runs everything else, the benchmarks included. This is the path to take if you are trying tandem.
+
+Releases use our CEF build with H.264 and AAC, from `~/.local/share/cef-codecs`. When that folder exists, the justfile uses it instead. Building it with `just build-cef-codecs` is optional and takes about 3 hours and 150 GB of free disk. Its default work dir is an APFS image on the maintainer's external disk, so pass `--work DIR` on any other Mac. See [cef-codecs.md](cef-codecs.md). The first run also builds CEF's wrapper. Later runs are incremental.
 
 `just shell` builds `target/bundle/tandem-shell.app` and opens it on the last session. A fresh profile starts on the welcome. Pass a URL to open it in a new tab: `just shell https://github.com`.
 
-`just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. Its first run copies cookies and site storage from your everyday tandem, so a new worktree starts signed in where you are. Agents that drive the dev build can then reach those accounts. `TANDEM_DEV_FRESH=1` starts it signed out. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
+`just shell` is a dev build. It gets its own profile, the name `tandem · <branch>`, and a badged icon, so it runs beside your everyday tandem without sharing cookies or a Dock slot. Its first run copies cookies and site storage from your everyday tandem, if you have one, so a new worktree starts signed in where you are. Agents that drive the dev build can then reach those accounts. `TANDEM_DEV_FRESH=1` starts it signed out. `TANDEM_DEV_SHARED=1 just shell` uses your everyday profile instead, and then keeps the everyday name and icon.
 
 `just shell` runs in the foreground and holds the terminal until the app quits. Press Cmd+Q or close the window to quit.
 
@@ -65,7 +67,7 @@ This builds a release app and writes `target/bundle/tandem-<version>-<commit>.dm
 
 `TANDEM_VERSION=1.2.3 just dmg` stamps a version into Info.plist and the image name. The default is 0.0.0, and the commit is always part of the file name.
 
-Set `TANDEM_TELEMETRY_KEY` to the PostHog project key for a release that sends usage and crash reports. Without it the app sends nothing. See [telemetry](telemetry.md).
+Set `TANDEM_TELEMETRY_KEY` to the PostHog project key for a release that sends usage and crash reports. Only the maintainer has the key. Without it the app sends nothing, so your own builds send nothing. See [telemetry](telemetry.md).
 
 The app has an ad hoc signature, not a Developer ID. On a Mac that downloaded the image, the first open is blocked: open System Settings, Privacy & Security, and choose Open Anyway. A copy carried over on a disk or by `scp` opens normally.
 
@@ -73,7 +75,7 @@ The first run installs a pinned `dmgbuild` into `~/Library/Caches/tandem`, so it
 
 `just dmg --debug` packages a debug build, to check the packaging without waiting for a release build.
 
-A build that updates itself, signed and notarized, comes from `just release`. See [releasing](releasing.md).
+A build that updates itself, signed and notarized, comes from `just release`. It needs the maintainer's Apple account and keychain. See [releasing](releasing.md).
 
 The main app's Info.plist carries a usage string for each device a site can ask for: Bluetooth, camera, microphone, audio capture, location, local network and passkeys. macOS kills an app that reaches one of these without its string. The template is `apps/tandem-shell/bundle/Info.plist`, with the signing entitlements beside it. A new device permission needs a key there and in the `REQUIRED` list in `apps/tandem-shell/tests/bundle_plist.rs`, which fails `cargo test` when a key or its copy is missing. Check the built app with `/usr/libexec/PlistBuddy -c Print target/bundle/dmg-app/tandem-shell.app/Contents/Info.plist`.
 
@@ -91,13 +93,17 @@ The agent entry points into `target/`, so `cargo clean` breaks it until you bund
 /Applications/tandem.app/Contents/MacOS/tandem-mcp setup claude-code
 ```
 
+## Optional: many worktrees at once
+
+`just setup` is for working in many git worktrees side by side, as the maintainer does. It turns on the repo's git hooks, so a new worktree starts from another checkout's build, and installs a background job that frees the `target/` of stale worktrees when disk runs low. You don't need it for one checkout. Build recipes reuse another checkout's build only when one exists, so with a single clone they compile from scratch.
+
 ## Without CEF
 
 `just chrome` opens the native chrome on placeholder pages. It is quick to build and good for UI work.
 
 ## Passkeys
 
-Passkeys need a signed bundle with an entitlement Apple grants per team. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
+Passkeys need a signed bundle with an entitlement Apple grants per team, so they need your own Apple developer team, or the maintainer's. See ADR 0011. Without it the bundle stays unsigned and passkeys stay off. The script needs all three variables below.
 
 ```sh
 TANDEM_PASSKEYS_ENTITLED=1 \
