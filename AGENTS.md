@@ -137,6 +137,10 @@ The goal is the web feeling like a native Mac app, with less memory than other b
 - Start at `bench/README.md`. The method is in `bench/docs/methodology.md`. Kept results go in `bench/baselines/`.
 - Before you try an idea for agent tools, read `bench/experiments/`. If your change is measured and doesn't win, add an entry there. Keep the branch local and never push it. Only experiments that win reach GitHub.
 
+## Merging
+
+`main` needs the `ci` check and one approval from the human, the code owner. Open the pull request and hand it to the human. Never merge one yourself, and never bypass the ruleset with `gh pr merge --admin` or anything else, even though the account allows it. See protecting main in `docs/releasing.md`.
+
 ## Before you finish
 
 Run `just ci`. It runs clippy and tests only on the crates your branch can affect: those you changed and every crate that depends on them, worked out by `scripts/check/changed-crates.py` against `origin/main`, uncommitted work included. A change to `Cargo.lock`, the toolchain or the workspace hack checks everything. Pull requests in CI do the same. Pushes to main check everything.

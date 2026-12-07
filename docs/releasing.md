@@ -18,7 +18,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Check Bluetooth on the signed build: a passkey from a phone by QR code on `https://webauthn.io`. Done 2026-12-05. macOS did not ask for Bluetooth by itself. It worked once Bluetooth was turned on for tandem in System Settings.
 - [ ] Once Apple grants the passkey entitlement, test passkeys on a signed build and ship them in an update. The first release does not wait for it: Apple is slow to answer, may want a released app to look at, and passkeys from a phone by QR code work without it. See ADR 0011.
 - [x] Try a full update on this Mac with `--unsigned` and a local feed. See trying an update below.
-- [x] Protect `main` with the `protect main` ruleset: changes go through a pull request, with no approvals required, and force pushes and deletion are blocked.
+- [x] Protect `main` with the `protect main` ruleset. See protecting main below.
 - [ ] Run the release benchmark, `just bench-release`, and keep its results and report in `bench/baselines/release/`. It has never been run. Until it has, no cost claim may be published: not on the site, in the README or in a launch post. See `bench/docs/release.md`.
 - [x] Decide the open questions in [licenses](licenses.md): adblock-rust under MPL-2.0, FFmpeg under the LGPL, and the codecs in the CEF build. Each release uploads the source of FFmpeg, CEF and adblock-rust.
 - [x] Figure out Widevine. Decided 2026-12-05: off for now. tandem keeps Chromium's CDM out, so no DRM plays. Netflix, Spotify and Vimeo videos served only with Widevine are known limits. We plan to apply for a Google agreement in the future. See Widevine in [licenses](licenses.md).
@@ -39,7 +39,7 @@ Do these right after the repo turns public. Dependabot alerts and the repo homep
 - [x] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo. On since 2026-12-07.
 - [x] Turn on secret scanning with push protection in Settings, Security. On since 2026-12-07.
 - [ ] Fill and save passwords from Apple Passwords, through Apple's iCloud Passwords extension. It needs native messaging and a pull request that adds tandem to Apple's allow list, which wants a public release to check. Decide ADR 0046 first. Until then, people copy from the Passwords app.
-- [ ] Once a CI run on a pull request has passed, make its checks required in the `protect main` ruleset. See required checks below.
+- [x] Make CI required in the `protect main` ruleset, and require a code owner's approval. Done 2026-12-07. See protecting main below.
 
 ## How updates work
 
@@ -185,21 +185,13 @@ The disk image is uploaded as `tandem.dmg` in every release, so `latest` can fin
 
 After changing `RELEASES_URL`, redeploy. Environment changes only reach new deployments.
 
-## Required checks
+## Protecting main
 
-The `protect main` ruleset asks for a pull request with no approvals, so agents can merge their own. CI runs on every pull request but no check is required yet. Once the repo is public and a CI run on a pull request has passed, add the checks to the ruleset:
+The `protect main` ruleset covers the default branch:
 
-```sh
-id=$(gh api repos/Benglennon123/tandem/rulesets --jq '.[] | select(.name == "protect main") | .id')
-gh api repos/Benglennon123/tandem/rulesets/$id --jq '.rules' \
-  | jq '. + [{"type": "required_status_checks", "parameters": {
-      "strict_required_status_checks_policy": false,
-      "required_status_checks": [
-        {"context": "fmt"},
-        {"context": "clippy (ubuntu-latest)"}, {"context": "clippy (macos-latest)"},
-        {"context": "test (ubuntu-latest)"}, {"context": "test (macos-latest)"}
-      ]}}] | {rules: .}' \
-  | gh api -X PUT repos/Benglennon123/tandem/rulesets/$id --input -
-```
+- Every change goes through a pull request. Force pushes and deletion are blocked.
+- The `ci` check must pass. It is one job in `.github/workflows/ci.yml` that waits for every other CI job, so jobs that run only on some pull requests never leave a required check waiting.
+- One approval from a code owner is required. `.github/CODEOWNERS` names the human as owner of every file.
+- The repository admin role may bypass the rules, only when merging a pull request. Direct pushes stay blocked for everyone.
 
-Check the context names against the run first. Matrix jobs report one check per runner.
+Agents open pull requests under the human's GitHub account, and GitHub never lets an author approve their own pull request. So the human merges each one, either by approving through a second account or by bypassing. Agents use the same account, so GitHub cannot stop them from bypassing too. `AGENTS.md` forbids it: an agent never merges with `--admin` or any other bypass.
