@@ -7,10 +7,10 @@
 
 # tandem
 
-**A calm Mac browser I share with my coding agents.**
+**The browser I wish I had.**
 
-I browse in my tabs. My agents work in theirs, right beside me.<br>
-I can watch them, and I can take over at any moment.
+A Mac browser for me and my agents, built to make the web feel instant without eating all my memory.<br>
+It's early, and every change is measured to make it faster, lighter and cheaper.
 
 [Try it](#build-from-source) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
@@ -34,9 +34,10 @@ There is no release yet. To try it, [build it from source](#build-from-source). 
 
 ## Why
 
-- **Agents browse blind.** They get hidden browsers I can't see. They can't get past logins without me, and I can't step in without breaking my flow. The browser built into T3 Code fixed a lot of this for me, but I want it closer to where I actually browse and work.
-- **Browsers are heavy.** They eat memory. tandem should make the web feel like a native Mac app, while using less memory than other browsers. It's built for developers to use every day. It's Mac only for now, since that's where most people who care about performance work. If enough people ask, Linux is likely next.
-- **Agent browsing is wasteful.** Dumping a full Wikipedia page into context is slow and burns tokens. Agents should use the browser the way we do.
+- **The web should feel instant.** Pages render before I click, and we keep shaving time off every step. Mac only for now. Linux if enough people ask.
+- **Browsers are heavy.** tandem aims to use less memory than Chrome, Zen and the rest.
+- **Agents should work with me.** In tabs beside mine, with my logins, in plain view.
+- **Agents should be cheap.** We measure every change to cut what a task costs.
 - **No "AI browser".** No random AI features, nothing moving on its own, no tabs renamed for you. Light, calm and clean, built on strong primitives.
 
 ## What I believe
