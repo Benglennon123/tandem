@@ -327,6 +327,11 @@ build-cef-codecs *ARGS:
 dmg *ARGS: seed
     scripts/release/make-dmg-macos.sh {{ARGS}}
 
+# Draft a release's notes in docs/release-notes/<version>.md from the pull requests
+# since the last tag. Rewrite the draft before `just release`. See docs/release-notes/README.md.
+release-notes VERSION:
+    scripts/release/release-notes.sh {{VERSION}}
+
 # Build a signed, notarized release that updates itself, and its appcast. The human
 # runs it. Pass --unsigned to try updates on this Mac only. See releasing.md in the private tandem-notes repo.
 release VERSION *ARGS: seed
