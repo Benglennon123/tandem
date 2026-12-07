@@ -3,7 +3,7 @@
 // page of its own, never to a spot on the page you are on. It sits flat at the top of
 // the page and lifts into a floating sheet once you scroll, with CSS alone. On a phone it
 // is one row, wordmark and a menu button, and the links open in a sheet below it. There is
-// no Get started there, since tandem has no phone version yet. The menu is a <details>, so it
+// no download there, since tandem has no phone version yet. The menu is a <details>, so it
 // needs no JavaScript.
 import Mark from './Mark.astro';
 import GitHubStars from './GitHubStars.astro';
@@ -13,7 +13,6 @@ const links = [
   ['/how-it-works', 'How it works'],
   ['/compare', 'Compare'],
 ];
-const start = '/start';
 const here = Astro.url.pathname.replace(/\/$/, '') || '/';
 ---
 <header class="bar">
@@ -26,7 +25,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
     </nav>
     <div class="end">
       <span class="github"><GitHubStars /></span>
-      <a class="cta" href={start} aria-current={here === start ? 'page' : undefined}>Get started</a>
+      <a class="cta" href="/download">Download<span class="alpha">alpha</span></a>
       <details class="menu">
         <summary aria-label="Menu"><span class="lines" aria-hidden="true"></span></summary>
         <nav class="sheet" aria-label="Sections">
@@ -122,6 +121,13 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
     transition: opacity var(--fast) var(--ease-out);
   }
   .cta:hover { opacity: 0.88; }
+  .cta .alpha {
+    margin-left: 8px;
+    padding-left: 8px;
+    border-left: 1px solid color-mix(in srgb, var(--paper) 30%, transparent);
+    opacity: 0.72;
+    font-size: 12px;
+  }
 
   .menu { display: none; }
 

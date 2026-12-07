@@ -1,18 +1,18 @@
 ---
-// The closing sheet: tandem is coming soon, open source, and where to follow along.
+// The closing sheet: download the early alpha, and where to send what breaks.
 import Mark from './Mark.astro';
 import GitHubIcon from './GitHubIcon.astro';
-import { repo } from '../lib/links';
+import { issues } from '../lib/links';
 ---
 <section id="download" class="closing">
   <div class="wrap">
     <div class="card end">
       <span class="mark"><Mark size={40} /></span>
-      <h2>Coming soon.</h2>
-      <p class="intro">tandem is still in development. It ships for macOS, open source under Apache 2.0.</p>
+      <h2>Ready for early testing.</h2>
+      <p class="intro">tandem is an early alpha for macOS 11 or later on Apple silicon. Expect rough edges, and tell us what breaks. It checks for updates once a day and installs them when you quit.</p>
       <div class="actions">
-        <a class="button" href={repo}><GitHubIcon />Star on GitHub</a>
-        <a class="button quiet" href="/how-it-works">How it works</a>
+        <a class="button" href="/download">Download for Mac</a>
+        <a class="button quiet" href={issues}><GitHubIcon />Report an issue</a>
       </div>
     </div>
   </div>
