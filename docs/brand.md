@@ -4,11 +4,13 @@ How tandem looks, moves and speaks. Follow this when you build UI, write copy or
 
 ## What tandem is
 
-tandem is a browser you share with your agents. You browse in your tabs. Your agents work in theirs, right beside you. You can watch them, and you can take over at any moment.
+tandem is the browser I wish I had. A Mac browser for you and your agents, built to make the web feel instant without eating all your memory. Pages render before you click, and it aims to use less memory than Chrome, Zen and the rest. Agents work beside you, with your logins, for as little as each task can cost.
 
-It is for developers and vibe coders who run agents all day and still want their own browser.
+It is a work in progress, and the copy should say so. We measure every change to make it faster, lighter and cheaper.
 
-One line: **Your browser, with your agents riding along.**
+Speak of you and your agents together, never agents as an add-on. Lead with speed and feel.
+
+One line: **The browser I wish I had.**
 
 ## Personality
 
