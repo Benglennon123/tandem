@@ -1,6 +1,6 @@
 //! The human's hands on the browser's own interface, where DevTools cannot
-//! reach in tandem: typing an address in a new tab, switching tabs, and a tab
-//! the browser unloaded. tandem is worked through its instant driver, a socket
+//! reach in tandem: typing an address in a new tab, switching tabs, a tab the
+//! browser unloaded, and the back and forward buttons. tandem is worked through its instant driver, a socket
 //! into its chrome (`TANDEM_INSTANT_DRIVER`), and Chrome over DevTools, the
 //! closest it allows. Every act returns the input time on the benchmark's
 //! clock, taken just before the act is sent, the same way in both.
@@ -70,6 +70,9 @@ pub(crate) trait Hands {
     fn return_unloaded(&mut self, host: &str, url: &str) -> anyhow::Result<Opened>;
     /// Closes the front tab, `id`.
     fn close(&mut self, id: &str) -> anyhow::Result<()>;
+    /// Steps the front tab, shown in `page`, one entry back or forward through
+    /// its history, as the toolbar buttons do. Returns the input time.
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64>;
     /// The frame that showed a seen frame covering a page since `since`, as
     /// after a link click, if one did.
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>>;
@@ -154,6 +157,10 @@ impl Hands for Tandem {
         Ok(())
     }
 
+    fn history(&mut self, _page: &mut Page, forward: bool) -> anyhow::Result<f64> {
+        Ok(self.act(if forward { "forward" } else { "back" })?.0)
+    }
+
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>> {
         let (_, note) = self.act(&format!("covered {since:.3}"))?;
         Ok(opened(since, &note).frame)
@@ -211,6 +218,10 @@ impl Hands for Chrome {
 
     fn close(&mut self, id: &str) -> anyhow::Result<()> {
         cdp::close(self.port, id)
+    }
+
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64> {
+        drive::history(page, if forward { 1 } else { -1 })
     }
 
     fn covered(&mut self, _since: f64) -> anyhow::Result<Option<f64>> {

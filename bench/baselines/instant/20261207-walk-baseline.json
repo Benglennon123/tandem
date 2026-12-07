@@ -1,0 +1,2938 @@
+{
+  "started": 1796604862,
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1",
+    "on_battery": false
+  },
+  "mode": "replay",
+  "pointer": "straight",
+  "rtt_ms": 50,
+  "sites": [
+    "https://en.wikipedia.org/wiki/Web_browser",
+    "https://news.ycombinator.com/",
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "https://docs.rs/serde/latest/serde/",
+    "https://lobste.rs/",
+    "https://www.bbc.co.uk/news"
+  ],
+  "summary": [
+    {
+      "label": "tandem",
+      "runs": 2,
+      "sources": {
+        "link": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 0.5833333333333334,
+          "under_100": 1.0,
+          "p50": 42.596923828125,
+          "p95": 79.4755859375,
+          "mean": 45.37823486328125,
+          "served": {
+            "ahead": 12
+          }
+        },
+        "back": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 3.514892578125,
+          "p95": 6.10302734375,
+          "mean": 3.15570068359375,
+          "served": {
+            "back_forward_cache": 12
+          }
+        },
+        "forward": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 4.195068359375,
+          "p95": 10.049072265625,
+          "mean": 4.849283854166667,
+          "served": {
+            "back_forward_cache": 12
+          }
+        },
+        "link_again": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 0.3333333333333333,
+          "under_100": 0.6666666666666666,
+          "p50": 59.119140625,
+          "p95": 141.581298828125,
+          "mean": 79.00551350911458,
+          "served": {
+            "ahead": 2,
+            "prefetch": 10
+          }
+        },
+        "walk_back": {
+          "n": 22,
+          "missed": 0,
+          "under_50": 0.45454545454545453,
+          "under_100": 0.7727272727272727,
+          "p50": 50.08349609375,
+          "p95": 141.603271484375,
+          "mean": 61.80232377485795,
+          "served": {
+            "back_forward_cache": 4,
+            "http_cache": 18
+          }
+        },
+        "walk_forward": {
+          "n": 22,
+          "missed": 0,
+          "under_50": 0.45454545454545453,
+          "under_100": 0.9090909090909091,
+          "p50": 57.290771484375,
+          "p95": 135.7490234375,
+          "mean": 58.75983220880682,
+          "served": {
+            "back_forward_cache": 4,
+            "http_cache": 18
+          }
+        }
+      },
+      "memory_end_mb": {
+        "min": 769.509521484375,
+        "median": 771.1031799316406,
+        "max": 772.6968383789062
+      },
+      "memory_peak_mb": {
+        "min": 944.4353561401367,
+        "median": 955.9518508911133,
+        "max": 967.4683456420898
+      },
+      "cpu_s": {
+        "min": 9.349290207,
+        "median": 9.435924560499998,
+        "max": 9.522558914
+      },
+      "ahead": {
+        "loaded": 24,
+        "opened": 24,
+        "clicks": 12,
+        "requests": 324,
+        "prefetches": 12,
+        "wasted": 0,
+        "prerenders": 14,
+        "prerenders_shown": 12
+      },
+      "walk": {
+        "steps": 44,
+        "cached": 8,
+        "back_by_depth": {
+          "1": [
+            2,
+            2
+          ],
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            0
+          ],
+          "4": [
+            2,
+            0
+          ],
+          "5": [
+            2,
+            0
+          ],
+          "6": [
+            2,
+            0
+          ],
+          "7": [
+            2,
+            0
+          ],
+          "8": [
+            2,
+            0
+          ],
+          "9": [
+            2,
+            0
+          ],
+          "10": [
+            2,
+            0
+          ],
+          "11": [
+            2,
+            0
+          ]
+        },
+        "not_cached": {
+          "Circumstantial: CacheLimit": 34,
+          "Circumstantial: SubframeIsNavigating": 2
+        }
+      }
+    },
+    {
+      "label": "chrome",
+      "runs": 2,
+      "sources": {
+        "link": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 0.08333333333333333,
+          "under_100": 0.16666666666666666,
+          "p50": 153.64599609375,
+          "p95": 188.83984375,
+          "mean": 145.6980183919271,
+          "served": {
+            "prefetch": 2,
+            "warm": 10
+          }
+        },
+        "back": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 3.451416015625,
+          "p95": 9.398193359375,
+          "mean": 4.7559814453125,
+          "served": {
+            "back_forward_cache": 12
+          }
+        },
+        "forward": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 1.0,
+          "under_100": 1.0,
+          "p50": 6.55908203125,
+          "p95": 8.7412109375,
+          "mean": 6.855305989583333,
+          "served": {
+            "back_forward_cache": 12
+          }
+        },
+        "link_again": {
+          "n": 12,
+          "missed": 0,
+          "under_50": 0.16666666666666666,
+          "under_100": 0.3333333333333333,
+          "p50": 118.936279296875,
+          "p95": 188.39453125,
+          "mean": 115.99466959635417,
+          "served": {
+            "prefetch": 2,
+            "http_cache": 2,
+            "warm": 8
+          }
+        },
+        "walk_back": {
+          "n": 22,
+          "missed": 0,
+          "under_50": 0.6363636363636364,
+          "under_100": 1.0,
+          "p50": 8.916259765625,
+          "p95": 96.117431640625,
+          "mean": 35.94117320667613,
+          "served": {
+            "back_forward_cache": 12,
+            "http_cache": 10
+          }
+        },
+        "walk_forward": {
+          "n": 22,
+          "missed": 0,
+          "under_50": 0.6363636363636364,
+          "under_100": 1.0,
+          "p50": 6.3466796875,
+          "p95": 92.6025390625,
+          "mean": 34.85417036576705,
+          "served": {
+            "back_forward_cache": 12,
+            "http_cache": 10
+          }
+        }
+      },
+      "memory_end_mb": {
+        "min": 1131.5935974121094,
+        "median": 1155.0153579711914,
+        "max": 1178.4371185302734
+      },
+      "memory_peak_mb": {
+        "min": 1290.8004760742188,
+        "median": 1298.825366973877,
+        "max": 1306.8502578735352
+      },
+      "cpu_s": {
+        "min": 14.180331953,
+        "median": 14.562461245,
+        "max": 14.944590537
+      },
+      "ahead": {
+        "loaded": 2,
+        "opened": 4,
+        "clicks": 12,
+        "requests": 327,
+        "prefetches": 2,
+        "wasted": 0,
+        "prerenders": 0,
+        "prerenders_shown": 0
+      },
+      "walk": {
+        "steps": 44,
+        "cached": 24,
+        "back_by_depth": {
+          "1": [
+            2,
+            2
+          ],
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            2
+          ],
+          "4": [
+            2,
+            2
+          ],
+          "5": [
+            2,
+            2
+          ],
+          "6": [
+            2,
+            2
+          ],
+          "7": [
+            2,
+            0
+          ],
+          "8": [
+            2,
+            0
+          ],
+          "9": [
+            2,
+            0
+          ],
+          "10": [
+            2,
+            0
+          ],
+          "11": [
+            2,
+            0
+          ]
+        },
+        "not_cached": {
+          "Circumstantial: CacheLimit": 20
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "label": "tandem",
+      "browser": "tandem",
+      "env": [
+        "TANDEM_INSTANT_DRIVER=/var/folders/jc/t72r6c211slgbcx99b9xrpt00000gn/T/instantbench5ka8t1/driver.sock"
+      ],
+      "round": 1,
+      "launch_ms": 2669.05224609375,
+      "wall_ms": 38669.804209,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 74.16455078125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.12060546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 6.10302734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.5830078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 5.140869140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.7021484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "link_again",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 58.821533203125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.112548828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 51.273681640625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.23828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 1.68212890625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.387939453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 2.7626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.564453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link_again",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 141.581298828125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.143798828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 79.4755859375,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.0654296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 3.514892578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.576171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 3.906494140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.381591796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link_again",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 71.836181640625,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 2.596923828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 42.596923828125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.076904296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 1.364990234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.1279296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 4.486083984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.5830078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link_again",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 125.526611328125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.103515625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 22.954345703125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.091796875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 3.7763671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.7197265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 3.98876953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.839111328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link_again",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 37.003173828125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.08203125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 24.4814453125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.12744140625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.04345703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.246337890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 10.049072265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.06298828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link_again",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 37.2158203125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 7.79736328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 7.736572265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.424560546875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 13.498046875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.028076171875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/",
+          "ms": 52.034912109375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.13330078125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 142.162109375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0888671875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 46.188232421875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.02685546875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 107.981201171875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 2.23291015625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 41.3720703125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.013916015625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 113.794189453125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.40576171875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 29.786865234375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.05322265625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 99.118408203125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.025390625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 52.284423828125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 1.41162109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 11,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 2.387939453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.736083984375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/",
+          "ms": 3.974365234375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.94384765625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 91.403076171875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.8037109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 58.209716796875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.095458984375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 44.45703125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 1.22802734375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": [
+              "Circumstantial: SubframeIsNavigating"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 78.160400390625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.056396484375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 136.42578125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.07421875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/",
+          "ms": 80.372314453125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.05859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 25.4599609375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.241943359375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 82.468017578125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 20.51904296875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 38.00439453125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 7.33544921875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 0,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        }
+      ],
+      "memory": {
+        "end_mb": 769.509521484375,
+        "peak_mb": 967.4683456420898,
+        "cpu_s": 9.522558914
+      },
+      "ahead": {
+        "loaded": 12,
+        "opened": 12,
+        "clicks": 6,
+        "requests": 162,
+        "prefetches": 6,
+        "wasted": 0,
+        "prerenders": 7,
+        "prerenders_shown": 6
+      }
+    },
+    {
+      "label": "chrome",
+      "browser": "chrome",
+      "env": [],
+      "round": 1,
+      "launch_ms": 930.28076171875,
+      "wall_ms": 38031.269042,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 161.9052734375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.047607421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 5.51904296875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.970947265625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 7.326416015625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.218505859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "link_again",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 118.936279296875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.139404296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 187.1162109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 12.540771484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 3.078369140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.340576171875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 6.60986328125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.076904296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link_again",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 171.308837890625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 14.26416015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 145.8173828125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.04345703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 5.73876953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.89794921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 8.7412109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.48095703125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link_again",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 76.779052734375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1650390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 186.95751953125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 2.70458984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 1.7626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.33154296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 5.83349609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.404541015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link_again",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 137.873291015625,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.12646484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 53.986328125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.027587890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 8.16259765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.6455078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 5.96142578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.693359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link_again",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 45.526123046875,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.0830078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 131.144287109375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.021484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 7.5205078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -1.004638671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.5283203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.7099609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link_again",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 128.153564453125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 3.07958984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.927734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.465087890625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 3.805419921875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.024169921875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/",
+          "ms": 8.916259765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.124755859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 2.455078125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.07080078125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.348388671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.502685546875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 3.180908203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.647216796875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 62.136474609375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.130615234375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 98.1826171875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 12.960205078125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 42.07666015625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0615234375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 96.117431640625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 3.485595703125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 80.64697265625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 1.281005859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 11,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 6.1357421875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 4.21533203125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/",
+          "ms": 5.582275390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.02783203125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 3.6767578125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.756103515625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 2.90625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.046630859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 3.177978515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.12109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 5.816162109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.573974609375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 80.747314453125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.088623046875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/",
+          "ms": 74.9990234375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.014892578125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 41.56103515625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.166015625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 95.680419921875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 19.7666015625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 59.976318359375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 5.8046875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 0,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        }
+      ],
+      "memory": {
+        "end_mb": 1131.5935974121094,
+        "peak_mb": 1306.8502578735352,
+        "cpu_s": 14.944590537
+      },
+      "ahead": {
+        "loaded": 1,
+        "opened": 2,
+        "clicks": 6,
+        "requests": 164,
+        "prefetches": 1,
+        "wasted": 0,
+        "prerenders": 0,
+        "prerenders_shown": 0
+      }
+    },
+    {
+      "label": "chrome",
+      "browser": "chrome",
+      "env": [],
+      "round": 2,
+      "launch_ms": 770.289306640625,
+      "wall_ms": 37898.010333,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 177.324951171875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.089111328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 3.451416015625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.2607421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 7.66259765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.51513671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "link_again",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 114.7724609375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.060546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 183.660888671875,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 12.1630859375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 2.580322265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.822998046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 7.902099609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.98486328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link_again",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 188.39453125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 12.383544921875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 153.64599609375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": -0.14013671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 1.966064453125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.69482421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 5.175048828125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 4.090087890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link_again",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 94.435546875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0224609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 188.83984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 5.781982421875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.645751953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.874267578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 6.55908203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.968017578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link_again",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 137.931396484375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.010498046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 49.962646484375,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.12939453125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 9.398193359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.850830078125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 7.931884765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.291015625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link_again",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 41.3701171875,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": -0.0029296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 128.014892578125,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 0.01123046875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.248046875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.64892578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.0322265625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.268798828125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link_again",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 136.454833984375,
+          "served": "warm",
+          "visible": true,
+          "clock_offset_ms": 2.59912109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 6.692626953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.13037109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 2.42529296875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.30859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/",
+          "ms": 9.135986328125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.2939453125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 2.161376953125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.800537109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 2.10400390625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.958984375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 3.285888671875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 4.3193359375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 62.169921875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.113037109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 94.406494140625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 12.53271484375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 45.73095703125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.052001953125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 93.588623046875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 1.8212890625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 63.210693359375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 2.71923828125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 11,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 13.782470703125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.119384765625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/",
+          "ms": 6.3466796875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.965087890625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 5.590087890625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 5.695068359375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 1.6005859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.365234375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 5.781494140625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.3125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 4.055908203125,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": -0.121826171875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 85.677490234375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.129638671875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/",
+          "ms": 70.965576171875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.114501953125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 41.751708984375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1484375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 92.6025390625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 18.74658203125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 58.3779296875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 3.468994140625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 0,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        }
+      ],
+      "memory": {
+        "end_mb": 1178.4371185302734,
+        "peak_mb": 1290.8004760742188,
+        "cpu_s": 14.180331953
+      },
+      "ahead": {
+        "loaded": 1,
+        "opened": 2,
+        "clicks": 6,
+        "requests": 163,
+        "prefetches": 1,
+        "wasted": 0,
+        "prerenders": 0,
+        "prerenders_shown": 0
+      }
+    },
+    {
+      "label": "tandem",
+      "browser": "tandem",
+      "env": [
+        "TANDEM_INSTANT_DRIVER=/var/folders/jc/t72r6c211slgbcx99b9xrpt00000gn/T/instantbenchl94Syy/driver.sock"
+      ],
+      "round": 2,
+      "launch_ms": 737.66357421875,
+      "wall_ms": 36191.258708,
+      "navs": [
+        {
+          "site": "en.wikipedia.org",
+          "source": "link",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 50.90625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.089599609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 1.999755859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.5400390625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 3.437255859375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 4.10986328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "link_again",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 59.119140625,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.0927734375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 68.875244140625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": -0.086181640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 0.904052734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.698974609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 3.58349609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.795654296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "link_again",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 133.12841796875,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 0.011474609375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 47.201416015625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.049560546875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 0.35546875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.933837890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 4.195068359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.501953125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "link_again",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 68.99072265625,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": 5.22021484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 39.0244140625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": -0.027587890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 3.70654296875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.5263671875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 4.77099609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 3.635986328125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "docs.rs",
+          "source": "link_again",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 134.048583984375,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": -0.0146484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 17.51220703125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.056640625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "back",
+          "url": "https://lobste.rs/",
+          "ms": 4.30224609375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 1.212890625,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 4.976318359375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 2.83642578125,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "lobste.rs",
+          "source": "link_again",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 37.94580078125,
+          "served": "prefetch",
+          "visible": true,
+          "clock_offset_ms": -0.083984375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 26.07275390625,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 0.12646484375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.115478515625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.83154296875,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 6.894287109375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.050537109375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "bbc.co.uk",
+          "source": "link_again",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 42.848876953125,
+          "served": "ahead",
+          "visible": true,
+          "clock_offset_ms": 5.445068359375,
+          "error": null,
+          "sent": true
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_back",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 5.7734375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.237548828125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 4.8701171875,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.19189453125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_back",
+          "url": "https://lobste.rs/",
+          "ms": 48.0439453125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.23291015625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 141.603271484375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.1826171875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_back",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 50.08349609375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.031494140625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 86.18408203125,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 3.634765625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_back",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 41.285400390625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.04833984375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 102.323974609375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.2109375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_back",
+          "url": "https://news.ycombinator.com/",
+          "ms": 25.24755859375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.013427734375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 95.434326171875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 2.45947265625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_back",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "ms": 52.844482421875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.783447265625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 11,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "en.wikipedia.org",
+          "source": "walk_forward",
+          "url": "https://en.wikipedia.org/wiki/Application_software",
+          "ms": 1.657958984375,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 0.93798828125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 10,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/",
+          "ms": 3.69384765625,
+          "served": "back_forward_cache",
+          "visible": true,
+          "clock_offset_ms": 4.1630859375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 9,
+            "not_cached": []
+          }
+        },
+        {
+          "site": "news.ycombinator.com",
+          "source": "walk_forward",
+          "url": "https://news.ycombinator.com/item?id=50775641",
+          "ms": 92.30419921875,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.0498046875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 8,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+          "ms": 90.093994140625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.06298828125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 7,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "developer.mozilla.org",
+          "source": "walk_forward",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval",
+          "ms": 49.267822265625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.444091796875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 6,
+            "not_cached": [
+              "Circumstantial: SubframeIsNavigating"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/",
+          "ms": 82.04931640625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.008544921875,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 5,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "docs.rs",
+          "source": "walk_forward",
+          "url": "https://docs.rs/serde/latest/serde/trait.Deserialize.html",
+          "ms": 135.7490234375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.0009765625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 4,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/",
+          "ms": 78.99072265625,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": -0.036865234375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 3,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "lobste.rs",
+          "source": "walk_forward",
+          "url": "https://lobste.rs/s/zr7ndo/my_second_hand_5g_router_came_with",
+          "ms": 25.2802734375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 0.08251953125,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 2,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news",
+          "ms": 57.290771484375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 40.2431640625,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 1,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        },
+        {
+          "site": "www.bbc.co.uk",
+          "source": "walk_forward",
+          "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo",
+          "ms": 35.015380859375,
+          "served": "http_cache",
+          "visible": true,
+          "clock_offset_ms": 6.259521484375,
+          "error": null,
+          "sent": true,
+          "walk": {
+            "depth": 0,
+            "not_cached": [
+              "Circumstantial: CacheLimit"
+            ]
+          }
+        }
+      ],
+      "memory": {
+        "end_mb": 772.6968383789062,
+        "peak_mb": 944.4353561401367,
+        "cpu_s": 9.349290207
+      },
+      "ahead": {
+        "loaded": 12,
+        "opened": 12,
+        "clicks": 6,
+        "requests": 162,
+        "prefetches": 6,
+        "wasted": 0,
+        "prerenders": 7,
+        "prerenders_shown": 6
+      }
+    }
+  ]
+}

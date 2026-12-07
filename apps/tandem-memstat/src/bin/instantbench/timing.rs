@@ -92,6 +92,16 @@ pub(crate) fn shown(reading: &Reading, offset: f64, input: f64) -> Option<Shown>
     })
 }
 
+/// How a back or forward step in one tab was served. A page that turned
+/// visible again without painting anew was restored from the back/forward
+/// cache, even when the probe read its unhide before its `pageshow` frame.
+pub(crate) fn history_served(served: Served) -> Served {
+    match served {
+        Served::Live => Served::BackForwardCache,
+        other => other,
+    }
+}
+
 /// How a new document was served, from its navigation timing.
 pub(crate) fn served(nav: &NavTiming) -> Served {
     if nav.activation > 0.0 {
@@ -234,5 +244,11 @@ mod tests {
             "Pending", "Running", "Ready", "Success", "Running", "Failure",
         ];
         assert_eq!(count_prerenders(statuses.map(str::to_owned)), 2);
+    }
+
+    #[test]
+    fn a_history_step_shown_again_came_from_the_cache() {
+        assert_eq!(history_served(Served::Live), Served::BackForwardCache);
+        assert_eq!(history_served(Served::HttpCache), Served::HttpCache);
     }
 }

@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use crate::record::{Ahead, Nav, Run, Served, Source};
+use crate::walk;
 
 /// Navigations of one source, summed up.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -131,6 +132,10 @@ pub(crate) struct LabelSummary {
     pub(crate) cpu_s: Option<Spread>,
     /// Pages loaded ahead and the requests clicks cost, over every run.
     pub(crate) ahead: Ahead,
+    /// The history walk's steps and why the back/forward cache missed, if it
+    /// ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) walk: Option<walk::Tally>,
 }
 
 /// Labels in the order they first ran.
@@ -169,6 +174,7 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                 ahead: mine
                     .iter()
                     .fold(Ahead::default(), |sum, r| sum.plus(r.ahead)),
+                walk: walk::tally(mine.iter().copied()),
                 label,
             }
         })
@@ -383,6 +389,17 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
             per(a.wasted)
         );
     }
+    if summaries.iter().any(|s| s.walk.is_some()) {
+        let _ = writeln!(
+            out,
+            "\nback/forward cache in the history walk, every run, and why it missed"
+        );
+        for s in summaries {
+            if let Some(t) = &s.walk {
+                out.push_str(&walk::render(&s.label, t));
+            }
+        }
+    }
     out
 }
 
@@ -438,6 +455,7 @@ mod tests {
             error: None,
             live_ms: None,
             sent: true,
+            walk: None,
         }
     }
 

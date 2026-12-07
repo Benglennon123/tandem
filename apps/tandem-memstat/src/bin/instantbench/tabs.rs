@@ -201,6 +201,7 @@ fn push(
                     )
                 }),
                 sent: true,
+                walk: None,
             }
         }
         Err(error) => Nav {
@@ -214,6 +215,7 @@ fn push(
             error: Some(format!("{error:#}")),
             live_ms: None,
             sent: true,
+            walk: None,
         },
     };
     tracing::debug!(site = tab.host, ?source, ms = ?nav.ms, served = ?nav.served, "navigation");
