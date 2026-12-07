@@ -184,8 +184,7 @@ mod tests {
         assert_eq!(grid_shape(4, w), (4, 1));
         assert_eq!(grid_shape(5, w), (3, 2), "spread, not 4 and 1");
         assert_eq!(grid_shape(7, w), (4, 2));
-        assert_eq!(grid_shape(9, w), (3, 3));
-        assert_eq!(grid_shape(MAX_ESSENTIALS, w), (4, 4));
+        assert_eq!(grid_shape(MAX_ESSENTIALS, w), (4, 2));
         assert_eq!(grid_shape(8, inner(MAX_WIDTH)), (4, 2));
         assert_eq!(
             grid_shape(7, inner(MAX_WIDTH)),

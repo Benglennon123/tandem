@@ -3,22 +3,24 @@
 //! [`IconService::request`] never blocks. One thread reads the cache and hands
 //! back what it holds at once. Origins with no entry, or a stale one, go on to a
 //! small pool of fetch threads, so at most [`FETCHERS`] sites are asked at a time.
-//! Each origin is looked up once per run. [`IconService::remember`] keeps the
+//! Each origin is looked up once per run. [`IconService::request_first`] puts a
+//! site someone is looking at now ahead of the rest. [`IconService::remember`] keeps the
 //! favicon a page showed, written on the cache thread so the caller never waits
 //! on the disk.
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::cache::{DiskCache, Entry, is_stale, next_entry, origin_key};
 use crate::fetch::Fetcher;
+use crate::queue::FetchQueue;
 use crate::variants::{SiteIcon, Tiles};
 
 /// Most sites fetched at once.
-pub const FETCHERS: usize = 3;
+pub const FETCHERS: usize = 6;
 
 /// Called on a worker thread with an origin key and its icons, each time they
 /// are read from the cache or a fetch finds new ones.
@@ -36,8 +38,11 @@ pub enum Arrived {
 
 /// Work for the cache thread, done in the order sent.
 enum Task {
-    /// Read an origin and fetch it when missing or stale.
-    Lookup(Job),
+    /// Read an origin and fetch it when missing or stale, ahead of the rest
+    /// when `first`.
+    Lookup { job: Job, first: bool },
+    /// Move an origin already asked ahead of the rest.
+    Promote(String),
     /// Keep the favicon a page showed.
     Remember { key: String, icon: Arc<[u8]> },
 }
@@ -62,24 +67,25 @@ impl IconService {
     pub fn start(profile: &Path, tiles: Tiles, deliver: Deliver) -> Self {
         let cache = DiskCache::new(profile);
         let (lookups, lookup_rx) = mpsc::channel::<Task>();
-        let (fetches, fetch_rx) = mpsc::channel::<Job>();
-        let fetch_rx = Arc::new(Mutex::new(fetch_rx));
+        let fetches = Arc::new(FetchQueue::<Job>::new());
         for n in 0..FETCHERS {
-            let (cache, rx, deliver) = (cache.clone(), Arc::clone(&fetch_rx), Arc::clone(&deliver));
+            let (cache, queue, deliver) =
+                (cache.clone(), Arc::clone(&fetches), Arc::clone(&deliver));
             spawn(&format!("tandem-favicon-fetch-{n}"), move || {
-                fetch_loop(&cache, &rx, &tiles, &deliver);
+                fetch_loop(&cache, &queue, &tiles, &deliver);
             });
         }
         spawn("tandem-favicon-cache", move || {
             for task in lookup_rx {
                 match task {
-                    Task::Lookup(job) => {
+                    Task::Lookup { job, first } => {
                         if let Some(job) = lookup(&cache, job, now(), &deliver) {
-                            // The fetchers outlive this thread, so a send only
-                            // fails if none could start. Cached icons still show.
-                            let _ = fetches.send(job);
+                            fetches.push(job.key.clone(), job, first);
                         }
                     }
+                    // Lookups run in the order sent, so an earlier lookup of
+                    // this origin is already queued, or fetched.
+                    Task::Promote(key) => fetches.promote(&key),
                     Task::Remember { key, icon } => {
                         if let Err(error) = cache.store_seen(&key, &icon) {
                             tracing::warn!(%error, %key, "could not keep a page's favicon");
@@ -87,6 +93,8 @@ impl IconService {
                     }
                 }
             }
+            // The service is gone, so the fetchers stop once the queue is empty.
+            fetches.close();
         });
         Self {
             lookups,
@@ -98,6 +106,17 @@ impl IconService {
     /// pages that have no site icon, such as `about:` pages. Asking again for an
     /// origin already asked does nothing.
     pub fn request(&self, page: &str) -> Option<String> {
+        self.ask(page, false)
+    }
+
+    /// Like [`request`](Self::request), but the site is fetched ahead of those
+    /// asked before, even when it was asked already and still waits. For icons
+    /// someone is looking at now.
+    pub fn request_first(&self, page: &str) -> Option<String> {
+        self.ask(page, true)
+    }
+
+    fn ask(&self, page: &str, first: bool) -> Option<String> {
         let key = origin_key(page)?;
         let new = self
             .asked
@@ -110,7 +129,9 @@ impl IconService {
                 page: page.to_owned(),
                 old: None,
             };
-            self.send(Task::Lookup(job));
+            self.send(Task::Lookup { job, first });
+        } else if first {
+            self.send(Task::Promote(key.clone()));
         }
         Some(key)
     }
@@ -149,7 +170,7 @@ fn lookup(cache: &DiskCache, mut job: Job, now: u64, deliver: &Deliver) -> Optio
     fetch.then_some(job)
 }
 
-fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, tiles: &Tiles, deliver: &Deliver) {
+fn fetch_loop(cache: &DiskCache, queue: &FetchQueue<Job>, tiles: &Tiles, deliver: &Deliver) {
     let fetcher = match Fetcher::new() {
         Ok(f) => f,
         Err(error) => {
@@ -158,9 +179,7 @@ fn fetch_loop(cache: &DiskCache, rx: &Mutex<Receiver<Job>>, tiles: &Tiles, deliv
         }
     };
     loop {
-        // Hold the lock only to take a job, so fetches run side by side.
-        let job = rx.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        let Ok(job) = job else { return };
+        let Some(job) = queue.pop() else { return };
         let outcome = fetcher.site_icon(&job.page, tiles);
         let Some(entry) = next_entry(job.old.as_ref(), outcome, now()) else {
             continue;

@@ -46,23 +46,12 @@ pub(super) fn ready_line(source: Source) -> &'static str {
 
 /// What an import added to the sidebar, or `None` when it added nothing.
 pub(super) fn added_line(counts: ImportedCounts) -> Option<String> {
-    let mut parts = Vec::new();
-    if counts.folders > 0 {
-        parts.push(format!(
-            "{} to Pinned",
+    (counts.folders > 0).then(|| {
+        format!(
+            "Added {} to Pinned.",
             plural(counts.folders, "folder", "folders")
-        ));
-    }
-    if counts.essentials > 0 {
-        parts.push(format!(
-            "{} to Essentials",
-            plural(counts.essentials, "page", "pages")
-        ));
-    }
-    if parts.is_empty() {
-        return None;
-    }
-    Some(format!("Added {}.", parts.join(" and ")))
+        )
+    })
 }
 
 #[cfg(test)]
@@ -107,19 +96,10 @@ mod tests {
         let counts = ImportedCounts {
             folders: 2,
             pinned: 9,
-            essentials: 1,
         };
         assert_eq!(
             added_line(counts).as_deref(),
-            Some("Added 2 folders to Pinned and 1 page to Essentials.")
-        );
-        let only = ImportedCounts {
-            essentials: 4,
-            ..ImportedCounts::default()
-        };
-        assert_eq!(
-            added_line(only).as_deref(),
-            Some("Added 4 pages to Essentials.")
+            Some("Added 2 folders to Pinned.")
         );
     }
 }

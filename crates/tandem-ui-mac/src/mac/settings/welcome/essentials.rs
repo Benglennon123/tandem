@@ -1,51 +1,88 @@
-//! The welcome's Essentials step: the human's most visited sites, as checkboxes.
+//! The welcome's Essentials step: the human's most visited sites, as a grid of
+//! tiles to pick from.
 //!
 //! Suggestions come from history on a background thread, through a connection of
-//! the picker's own, so they include what the import just merged. Picking is
-//! `model::welcome::suggest_essentials`.
+//! the picker's own, so they include what the import just merged. Each tile shows
+//! its site's icon, fetched before any visit by the same service the sidebar
+//! uses, and redrawn as icons arrive. Picking is `model::welcome::EssentialPicks`,
+//! which keeps the picks within the room the Essentials grid has left.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSButton, NSControlStateValueOff, NSControlStateValueOn, NSTextField, NSView};
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2::{AllocAnyThread, MainThreadOnly};
+use objc2_app_kit::{NSImage, NSImageScaling, NSImageView, NSTextField, NSView};
+use objc2_foundation::{NSData, NSString};
 
-use super::super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, place_text};
-use crate::mac::main_queue;
-use crate::mac::style::font;
+use super::super::{BODY_WIDTH, Cx, Flipped, place_text};
+use crate::mac::style::{center_text, color, ns_rect, set_text};
+use crate::mac::views::{Fill, Outline, Surface};
+use crate::mac::{CoverHost, IconWatcher, main_queue};
+use crate::model::layout::{Rect, tile_radius};
 use crate::model::welcome::{
-    EssentialSuggestion, MAX_SUGGESTIONS, NO_SUGGESTIONS, PRESELECTED, suggest_essentials,
+    EssentialPicks, EssentialSuggestion, MAX_SUGGESTIONS, NO_SUGGESTIONS, PICK_ICON, pick_grid,
+    suggest_essentials,
 };
-use crate::tokens::{Color, Face, space, text};
+use crate::tokens::{Color, HAIRLINE, space, text};
 
-/// Height of one suggestion row.
-const ROW_HEIGHT: f64 = CONTROL_HEIGHT;
+/// The outline of a picked tile, as on every other picker in tandem.
+const PICKED: f64 = 2.0;
+/// How faint a tile is when the grid has no room for it.
+const NO_ROOM_ALPHA: f64 = 0.4;
+/// Where the icon sits from a tile's top.
+const ICON_TOP: f64 = space::S16;
 
-struct Row {
+/// One suggestion's tile.
+struct Tile {
     suggestion: EssentialSuggestion,
-    check: Retained<NSButton>,
-    host: Retained<NSTextField>,
+    root: Retained<Surface>,
+    icon: Retained<NSImageView>,
+    /// The icon decoded now, so it is only decoded again on change.
+    shown: RefCell<Option<Arc<[u8]>>>,
+    letter: Retained<NSTextField>,
+    name: Retained<NSTextField>,
 }
 
-/// The picker's view and its rows.
+/// The picker's view, its tiles and what is picked.
 pub(super) struct EssentialsPicker {
     cx: Rc<Cx>,
+    host: CoverHost,
     view: Retained<Flipped>,
     empty: Retained<NSTextField>,
-    rows: RefCell<Vec<Row>>,
+    caption: Retained<NSTextField>,
+    tiles: RefCell<Vec<Tile>>,
+    picks: RefCell<EssentialPicks>,
+    /// How many Essentials the window has already.
+    existing: Cell<usize>,
+    /// Redraws icons as they arrive, while the picker lives.
+    watcher: RefCell<Option<IconWatcher>>,
 }
 
 impl EssentialsPicker {
-    pub(super) fn new(cx: &Rc<Cx>) -> Rc<Self> {
+    pub(super) fn new(cx: &Rc<Cx>, host: CoverHost) -> Rc<Self> {
         let this = Rc::new(Self {
             cx: Rc::clone(cx),
+            host,
             view: Flipped::new(cx.mtm),
             empty: cx.paragraph(NO_SUGGESTIONS, text::BODY, Color::Ink2),
-            rows: RefCell::new(Vec::new()),
+            caption: cx.paragraph("", text::SMALL, Color::Ink2),
+            tiles: RefCell::new(Vec::new()),
+            picks: RefCell::new(EssentialPicks::default()),
+            existing: Cell::new(0),
+            watcher: RefCell::new(None),
         });
         this.view.addSubview(&this.empty);
+        this.view.addSubview(&this.caption);
+        let weak: Weak<Self> = Rc::downgrade(&this);
+        let watcher: IconWatcher = Rc::new(move || {
+            if let Some(this) = weak.upgrade() {
+                this.show_icons();
+            }
+        });
+        *this.watcher.borrow_mut() = Some(watcher);
         this.render();
         this
     }
@@ -56,6 +93,7 @@ impl EssentialsPicker {
 
     /// Loads suggestions from history, leaving out the sites in `existing`.
     pub(super) fn load(self: &Rc<Self>, existing: Vec<String>) {
+        self.existing.set(existing.len());
         let profile = self.cx.profile.clone();
         let weak: Weak<Self> = Rc::downgrade(self);
         main_queue::spawn(
@@ -79,89 +117,181 @@ impl EssentialsPicker {
         );
     }
 
-    /// The ticked suggestions, as URL and title, in order.
+    /// The picked suggestions, as URL and title, in order.
     pub(super) fn chosen(&self) -> Vec<(String, String)> {
-        self.rows
+        let tiles = self.tiles.borrow();
+        self.picks
             .borrow()
-            .iter()
-            .filter(|r| r.check.state() == NSControlStateValueOn)
-            .map(|r| (r.suggestion.url.clone(), r.suggestion.title.clone()))
+            .picked()
+            .filter_map(|i| tiles.get(i))
+            .map(|t| (t.suggestion.url.clone(), t.suggestion.title.clone()))
             .collect()
+    }
+
+    /// Every tile's view, in order, for the stage to report clicks on.
+    pub(super) fn tile_views(&self) -> Vec<Retained<Surface>> {
+        self.tiles.borrow().iter().map(|t| t.root.clone()).collect()
+    }
+
+    /// Picks or unpicks tile `i`, when the grid has room for it.
+    pub(super) fn toggle(&self, i: usize) {
+        if self.picks.borrow_mut().toggle(i) {
+            self.show_picks();
+        }
     }
 
     fn show(&self, suggestions: Vec<EssentialSuggestion>) {
         let same = {
-            let rows = self.rows.borrow();
-            rows.len() == suggestions.len()
-                && rows
+            let tiles = self.tiles.borrow();
+            tiles.len() == suggestions.len()
+                && tiles
                     .iter()
                     .zip(&suggestions)
-                    .all(|(r, s)| r.suggestion == *s)
+                    .all(|(t, s)| t.suggestion == *s)
         };
         if same {
             return;
         }
-        for row in self.rows.borrow_mut().drain(..) {
-            row.check.removeFromSuperview();
-            row.host.removeFromSuperview();
+        for tile in self.tiles.borrow_mut().drain(..) {
+            tile.root.removeFromSuperview();
         }
-        let mtm = self.cx.mtm;
-        let rows: Vec<Row> = suggestions
-            .into_iter()
-            .enumerate()
-            .map(|(i, suggestion)| {
-                // SAFETY: a checkbox needs no target. Its state is read on finish.
-                let check = unsafe {
-                    NSButton::checkboxWithTitle_target_action(
-                        &NSString::from_str(&suggestion.title),
-                        None,
-                        None,
-                        mtm,
-                    )
-                };
-                check.setFont(Some(&font(mtm, text::BODY, Face::Ui)));
-                check.setState(if i < PRESELECTED {
-                    NSControlStateValueOn
-                } else {
-                    NSControlStateValueOff
-                });
-                let host = self.cx.label(&suggestion.host, text::SMALL, Color::Ink2);
-                self.view.addSubview(&check);
-                self.view.addSubview(&host);
-                Row {
-                    suggestion,
-                    check,
-                    host,
-                }
-            })
-            .collect();
-        *self.rows.borrow_mut() = rows;
+        let urls: Vec<String> = suggestions.iter().map(|s| s.url.clone()).collect();
+        let tiles: Vec<Tile> = suggestions.into_iter().map(|s| self.build(s)).collect();
+        *self.picks.borrow_mut() = EssentialPicks::new(tiles.len(), self.existing.get());
+        *self.tiles.borrow_mut() = tiles;
+        if let Some(watcher) = self.watcher.borrow().as_ref() {
+            self.host.request_site_icons(&urls, watcher);
+        }
+        self.show_icons();
+        self.show_picks();
         self.render();
         self.cx.relayout();
     }
 
+    fn build(&self, suggestion: EssentialSuggestion) -> Tile {
+        let mtm = self.cx.mtm;
+        let root = Surface::new(
+            mtm,
+            Fill::Tile {
+                selected: false,
+                hovered: false,
+            },
+            0.0,
+        );
+        root.setToolTip(Some(&NSString::from_str(&suggestion.host)));
+        let icon = NSImageView::initWithFrame(
+            NSImageView::alloc(mtm),
+            ns_rect(Rect::new(0.0, 0.0, PICK_ICON, PICK_ICON)),
+        );
+        icon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        icon.setHidden(true);
+        let initial = suggestion
+            .host
+            .chars()
+            .find(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_uppercase().to_string())
+            .unwrap_or_default();
+        let letter = self.cx.label(&initial, text::TITLE, Color::Ink2);
+        center_text(&letter);
+        let name = self.cx.label(&suggestion.title, text::SMALL, Color::Ink2);
+        center_text(&name);
+        root.addSubview(&icon);
+        root.addSubview(&letter);
+        root.addSubview(&name);
+        self.view.addSubview(&root);
+        Tile {
+            suggestion,
+            root,
+            icon,
+            shown: RefCell::new(None),
+            letter,
+            name,
+        }
+    }
+
+    /// Shows each tile's site icon, or its letter until one arrives.
+    fn show_icons(&self) {
+        for tile in self.tiles.borrow().iter() {
+            let png = self.host.site_icon(&tile.suggestion.url);
+            let same = match (tile.shown.borrow().as_ref(), png.as_ref()) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            };
+            if same {
+                continue;
+            }
+            let image = png.as_ref().and_then(|bytes| {
+                let data = NSData::with_bytes(bytes);
+                NSImage::initWithData(NSImage::alloc(), &data)
+            });
+            tile.icon.setImage(image.as_deref());
+            tile.icon.setHidden(image.is_none());
+            tile.letter.setHidden(image.is_some());
+            tile.shown.replace(png);
+        }
+    }
+
+    /// Outlines the picked tiles and fades the ones there is no room for.
+    fn show_picks(&self) {
+        let picks = self.picks.borrow();
+        for (i, tile) in self.tiles.borrow().iter().enumerate() {
+            let on = picks.is_picked(i);
+            tile.root.set_outline(Some(if on {
+                Outline {
+                    color: Color::Ink,
+                    width: PICKED,
+                }
+            } else {
+                Outline {
+                    color: Color::Rule,
+                    width: HAIRLINE,
+                }
+            }));
+            tile.name
+                .setTextColor(Some(&color(if on { Color::Ink } else { Color::Ink2 })));
+            tile.root.setAlphaValue(if picks.can_toggle(i) {
+                1.0
+            } else {
+                NO_ROOM_ALPHA
+            });
+        }
+        set_text(&self.caption, &picks.caption());
+    }
+
     fn render(&self) {
-        let rows = self.rows.borrow();
-        self.empty.setHidden(!rows.is_empty());
-        if rows.is_empty() {
+        let tiles = self.tiles.borrow();
+        self.empty.setHidden(!tiles.is_empty());
+        self.caption.setHidden(tiles.is_empty());
+        if tiles.is_empty() {
             let height = place_text(&self.empty, 0.0, 0.0, BODY_WIDTH);
             self.view.set_height(height);
             return;
         }
-        let half = BODY_WIDTH / 2.0;
-        let mut y = 0.0;
-        for row in rows.iter() {
-            let width = row.check.fittingSize().width.ceil().min(half);
-            row.check.setFrame(NSRect::new(
-                NSPoint::new(0.0, y),
-                NSSize::new(width, ROW_HEIGHT),
-            ));
-            row.host.setFrame(NSRect::new(
-                NSPoint::new(half + space::S8, y + (ROW_HEIGHT - text::SMALL.line) / 2.0),
-                NSSize::new(half - space::S8, text::SMALL.line),
-            ));
-            y += ROW_HEIGHT;
+        let frames = pick_grid(tiles.len(), BODY_WIDTH);
+        let mut bottom: f64 = 0.0;
+        for (tile, frame) in tiles.iter().zip(&frames) {
+            tile.root.setFrame(ns_rect(*frame));
+            tile.root.set_radius(tile_radius(*frame));
+            let x = ((frame.width - PICK_ICON) / 2.0).round();
+            let icon = Rect::new(x, ICON_TOP, PICK_ICON, PICK_ICON);
+            tile.icon.setFrame(ns_rect(icon));
+            let line = text::TITLE.line;
+            tile.letter.setFrame(ns_rect(Rect::new(
+                0.0,
+                ICON_TOP + ((PICK_ICON - line) / 2.0).round(),
+                frame.width,
+                line,
+            )));
+            tile.name.setFrame(ns_rect(Rect::new(
+                space::S8,
+                ICON_TOP + PICK_ICON + space::S8,
+                frame.width - 2.0 * space::S8,
+                text::SMALL.line,
+            )));
+            bottom = bottom.max(frame.max_y());
         }
-        self.view.set_height(y);
+        let height = place_text(&self.caption, 0.0, bottom + space::S16, BODY_WIDTH);
+        self.view.set_height(bottom + space::S16 + height);
     }
 }

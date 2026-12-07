@@ -9,8 +9,7 @@ use crate::model::browser::ImportedCounts;
 use crate::model::import_setup::ImportSetup;
 
 impl State {
-    /// Adds an import's Pinned folders and Essentials to this window. Returns what
-    /// was added.
+    /// Adds an import's Pinned folders to this window. Returns what was added.
     pub(crate) fn apply_import(&mut self, setup: &ImportSetup) -> ImportedCounts {
         let counts = self.browser.apply_import(setup);
         if !counts.is_empty() {

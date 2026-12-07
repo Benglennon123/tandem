@@ -67,6 +67,8 @@ const NEXT: usize = 0;
 const BACK: usize = 1;
 /// The quiet button that leaves. Escape does the same.
 const SKIP: usize = 2;
+/// The first Essentials tile. Tile `i` is `TILE + i`.
+const TILE: usize = 100;
 
 /// A label that wraps, in any face.
 fn paragraph(
@@ -108,7 +110,7 @@ impl Welcome {
             subtitle: paragraph(mtm, subtitle_style, Face::Ui, Color::Ink2),
             privacy: super::privacy::PrivacySection::compact(&cx),
             import: super::import::ImportSection::new(&cx),
-            essentials: essentials::EssentialsPicker::new(&cx),
+            essentials: essentials::EssentialsPicker::new(&cx, host.clone()),
             search: super::search::SearchSection::new(&cx),
             permissions: super::permissions::PermissionsSection::new(&cx),
             default_browser: super::default_browser::DefaultBrowserSection::new(&cx),
@@ -149,6 +151,14 @@ impl Welcome {
                 this.layout();
             }
         });
+        // Suggestions and their icons start loading as soon as an import lands,
+        // so the Essentials step is ready when the human gets there.
+        let weak: Weak<Self> = Rc::downgrade(&this);
+        cx.set_imported(move || {
+            if let Some(this) = weak.upgrade() {
+                this.essentials.load(this.host.essential_urls());
+            }
+        });
         let weak: Weak<Self> = Rc::downgrade(&this);
         this.stage.on_event(move |event| {
             let Some(this) = weak.upgrade() else { return };
@@ -157,6 +167,7 @@ impl Welcome {
                 StageEvent::Pressed(NEXT) | StageEvent::Key(StageKey::Return) => this.go_next(),
                 StageEvent::Pressed(BACK) => this.go_back(),
                 StageEvent::Pressed(SKIP) | StageEvent::Key(StageKey::Escape) => this.skip(),
+                StageEvent::Pressed(id) if id >= TILE => this.essentials.toggle(id - TILE),
                 StageEvent::Pressed(_) | StageEvent::Key(_) => {}
             }
         });
@@ -346,6 +357,12 @@ impl Welcome {
                 NSPoint::new(l.body.x, l.body.y),
                 NSSize::new(own.width, own.height),
             ));
+        }
+        // The picker's tiles change as suggestions load, so their clicks are
+        // registered again on every layout.
+        self.stage.drop_targets(TILE);
+        for (i, tile) in self.essentials.tile_views().iter().enumerate() {
+            self.stage.target(TILE + i, tile);
         }
         let footer = l.footer;
         let next = self.next.width();

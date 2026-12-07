@@ -1,11 +1,10 @@
-//! Putting an import into a window: Pinned folders and Essentials.
+//! Putting an import into a window: Pinned folders.
 //!
 //! `model::import_setup` plans what to add from another browser's bookmarks. This
-//! file adds it: each folder becomes a folder in the active space's Pinned section,
-//! and the planned pages join the Essentials grid.
+//! file adds it: each folder becomes a folder in the active space's Pinned section.
 //!
-//! A page already pinned or in the grid is left out, so importing twice, or from
-//! two browsers that share a favorites folder, adds nothing twice.
+//! A page already pinned is left out, so importing twice, or from two browsers
+//! that share a favorites folder, adds nothing twice.
 
 use super::{Browser, Section};
 use crate::model::import_setup::ImportSetup;
@@ -17,8 +16,6 @@ pub struct ImportedCounts {
     pub folders: usize,
     /// Tabs pinned into them.
     pub pinned: usize,
-    /// Tiles added to the Essentials grid.
-    pub essentials: usize,
 }
 
 impl ImportedCounts {
@@ -30,8 +27,8 @@ impl ImportedCounts {
 }
 
 impl Browser {
-    /// Adds an import's folders to the active space's Pinned section and its pages
-    /// to the Essentials grid. Returns what it added.
+    /// Adds an import's folders to the active space's Pinned section. Returns what
+    /// it added.
     pub fn apply_import(&mut self, setup: &ImportSetup) -> ImportedCounts {
         let mut counts = ImportedCounts::default();
         let space = self.active_space().id();
@@ -65,22 +62,10 @@ impl Browser {
                 counts.pinned += tabs;
             }
         }
-        for page in &setup.essentials {
-            if self.has_essential(&page.url) {
-                continue;
-            }
-            if self
-                .add_essential_page(page.url.clone(), page.title.clone())
-                .is_some()
-            {
-                counts.essentials += 1;
-            }
-        }
         if !counts.is_empty() {
             tracing::info!(
                 folders = counts.folders,
                 pinned = counts.pinned,
-                essentials = counts.essentials,
                 "import added to the window"
             );
         }
@@ -95,14 +80,6 @@ impl Browser {
                     .position(t.id)
                     .is_some_and(|(s, _)| s == Section::Pinned)
         })
-    }
-
-    /// True when a page with this URL is already in the Essentials grid.
-    fn has_essential(&self, url: &str) -> bool {
-        self.essentials()
-            .iter()
-            .filter_map(|id| self.tab(*id))
-            .any(|t| t.url == url)
     }
 }
 
@@ -133,15 +110,11 @@ mod tests {
                     pages: vec![page("https://news.test/", "News")],
                 },
             ],
-            essentials: vec![
-                page("https://github.com/", "GitHub"),
-                page("https://mail.test/", "Mail"),
-            ],
         }
     }
 
     #[test]
-    fn folders_become_pinned_folders_and_pages_become_essentials() {
+    fn folders_become_pinned_folders() {
         let mut b = Browser::default();
         let counts = b.apply_import(&setup());
         assert_eq!(
@@ -149,7 +122,6 @@ mod tests {
             ImportedCounts {
                 folders: 2,
                 pinned: 3,
-                essentials: 2,
             }
         );
         let space = b.active_space();
@@ -157,11 +129,7 @@ mod tests {
         let names: Vec<&str> = space.folders().iter().map(|f| f.name()).collect();
         assert_eq!(names, ["Favorites", "Reading"]);
         assert_eq!(space.folders()[1].tabs().len(), 1);
-        assert_eq!(b.essentials().len(), 2);
-        assert_eq!(
-            b.tab(b.essentials()[0]).map(|t| t.url.as_str()),
-            Some("https://github.com/")
-        );
+        assert!(b.essentials().is_empty(), "the human picks Essentials");
     }
 
     #[test]
@@ -170,31 +138,5 @@ mod tests {
         assert!(!b.apply_import(&setup()).is_empty());
         assert!(b.apply_import(&setup()).is_empty());
         assert_eq!(b.active_space().pinned().len(), 3);
-        assert_eq!(b.essentials().len(), 2);
-    }
-
-    #[test]
-    fn a_page_already_open_but_unpinned_can_still_come_in() {
-        let mut b = Browser::default();
-        b.open_tab("https://github.com/", "GitHub");
-        let counts = b.apply_import(&ImportSetup {
-            folders: Vec::new(),
-            essentials: vec![page("https://github.com/", "GitHub")],
-        });
-        assert_eq!(counts.essentials, 1);
-        assert_eq!(b.essentials().len(), 1);
-    }
-
-    #[test]
-    fn the_grid_holds_one_full_shape() {
-        let mut b = Browser::default();
-        let essentials: Vec<SetupPage> = (0..20)
-            .map(|i| page(&format!("https://e{i}.test/"), "E"))
-            .collect();
-        let counts = b.apply_import(&ImportSetup {
-            folders: Vec::new(),
-            essentials,
-        });
-        assert_eq!(counts.essentials, crate::model::MAX_ESSENTIALS, "4 by 4");
     }
 }

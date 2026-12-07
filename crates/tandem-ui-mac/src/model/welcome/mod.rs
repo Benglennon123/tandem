@@ -10,11 +10,14 @@
 //!
 //! - `layout`: where everything sits in the window, from measured text heights.
 //! - `suggest`: the Essentials to offer.
+//! - `picks`: which of them are picked, and the grid they sit in.
 
 mod layout;
+mod picks;
 mod suggest;
 
 pub use layout::{BUTTON_HEIGHT, COLUMN, PROGRESS_HEIGHT, SHIFT, WelcomeHeights, WelcomeLayout};
+pub use picks::{EssentialPicks, PICK_COLUMNS, PICK_GAP, PICK_ICON, PICK_TILE_HEIGHT, pick_grid};
 pub use suggest::{
     EssentialSuggestion, MAX_SUGGESTIONS, NO_SUGGESTIONS, PRESELECTED, suggest_essentials,
 };
@@ -111,7 +114,7 @@ impl WelcomeStep {
             }
             Self::Import => "Your folders land in the sidebar and your sites in the command bar.",
             Self::Essentials => {
-                "The sites you use most, kept at the top of every space. These come from your history."
+                "The sites you use most, kept at the top of every space. Pick them from your history."
             }
             Self::Search => "You can change this any time in Settings.",
             Self::Permissions => {
