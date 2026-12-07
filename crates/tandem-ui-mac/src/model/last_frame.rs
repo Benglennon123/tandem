@@ -103,6 +103,14 @@ impl LastFrames {
         (now.saturating_duration_since(kept.at) < MAX_AGE).then_some(kept.jpeg)
     }
 
+    /// `tab`'s frame, if young enough to show, kept until the tab shows live.
+    /// A tab loaded ahead on hover may unload again unopened and needs it then.
+    #[must_use]
+    pub fn peek(&self, tab: TabId, now: Instant) -> Option<Vec<u8>> {
+        let kept = self.frames.get(&tab)?;
+        (now.saturating_duration_since(kept.at) < MAX_AGE).then(|| kept.jpeg.clone())
+    }
+
     /// Drops `tab`'s frame: it shows live again, closed, or moved profile.
     pub fn forget(&mut self, tab: TabId) {
         self.frames.remove(&tab);

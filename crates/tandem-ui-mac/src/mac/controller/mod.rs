@@ -103,6 +103,7 @@ mod space_name;
 mod spaces;
 mod split;
 mod strip;
+mod tab_ahead;
 mod tab_drag;
 mod tab_menu;
 mod takeover;
@@ -204,6 +205,8 @@ pub(crate) struct State {
     quick: quick::QuickWindows,
     /// The command bar's top match, warmed and loaded ahead.
     ahead: ahead::AheadRunner,
+    /// Unloaded tabs loading again under a resting pointer.
+    tab_ahead: tab_ahead::TabAheadRunner,
     downloads: downloads::DownloadsView,
     /// The Closed panel the bin opens over the tab list.
     closed: closed::ClosedPanelViews,

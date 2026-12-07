@@ -186,6 +186,7 @@ impl ChromeController {
             glance,
             quick: quick::QuickWindows::new(&this),
             ahead: ahead::AheadRunner::new(&this),
+            tab_ahead: tab_ahead::TabAheadRunner::new(&this),
             downloads,
             closed,
             fullscreen: fullscreen::Fullscreen::new(&this),
