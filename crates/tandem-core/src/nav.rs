@@ -91,10 +91,42 @@ fn parse_url(raw: &str) -> Result<Url, NavArgError> {
         }
         Err(e) => return Err(NavArgError::BadUrl(e.to_string())),
     };
-    if ALLOWED_SCHEMES.contains(&url.scheme()) {
+    if ALLOWED_SCHEMES.contains(&url.scheme()) && !is_browser_page(url.as_str()) {
         Ok(url)
     } else {
         Err(NavArgError::Scheme(url.scheme().to_owned()))
+    }
+}
+
+/// Schemes of the browser's own pages, such as `chrome://webrtc-internals`.
+const BROWSER_SCHEMES: [&str; 5] = [
+    "chrome",
+    "chrome-untrusted",
+    "chrome-extension",
+    "chrome-search",
+    "devtools",
+];
+
+/// `about:` pages that are plain pages. Chromium may load any other `about:` page as
+/// the `chrome://` page of the same name.
+const PLAIN_ABOUT: [&str; 2] = ["about:blank", "about:srcdoc"];
+
+/// True for the browser's own pages: `chrome://` and the like, an `about:` page other
+/// than `about:blank`, and the source of one. They can show other tabs' data, such as
+/// `chrome://webrtc-internals` does, so only the human sees them. Agents never load,
+/// take or read one. Text that is not a URL is not a browser page.
+#[must_use]
+pub fn is_browser_page(url: &str) -> bool {
+    let Ok(parsed) = Url::parse(url.trim()) else {
+        return false;
+    };
+    match parsed.scheme() {
+        "view-source" => is_browser_page(parsed.path()),
+        "about" => {
+            let page = format!("about:{}", parsed.path());
+            !PLAIN_ABOUT.contains(&page.as_str())
+        }
+        scheme => BROWSER_SCHEMES.contains(&scheme),
     }
 }
 
@@ -145,6 +177,47 @@ mod tests {
         let err = action(Some("javascript:alert(1)"), None).unwrap_err();
         assert_eq!(err, NavArgError::Scheme("javascript".into()));
         assert!(err.to_string().contains("http or https"));
+    }
+
+    #[test]
+    fn browser_pages_are_refused() {
+        for url in [
+            "chrome://webrtc-internals",
+            "CHROME://gpu",
+            "chrome://settings/passwords",
+            "devtools://devtools/bundled/inspector.html",
+            "chrome-extension://abc/options.html",
+            "about:gpu",
+            "about:version",
+        ] {
+            let err = action(Some(url), None).unwrap_err();
+            assert!(matches!(err, NavArgError::Scheme(_)), "{url}");
+        }
+        assert_eq!(action(Some("about:blank"), None), Ok(nav("about:blank")));
+    }
+
+    #[test]
+    fn browser_pages_are_told_apart() {
+        for url in [
+            "chrome://webrtc-internals/",
+            "chrome-untrusted://print/",
+            "about:credits",
+            "view-source:chrome://version",
+        ] {
+            assert!(is_browser_page(url), "{url}");
+        }
+        for url in [
+            "https://meet.google.com/abc",
+            "about:blank",
+            "about:srcdoc",
+            "data:text/html,hi",
+            "file:///tmp/a.html",
+            "view-source:https://example.com/",
+            "chrome",
+            "",
+        ] {
+            assert!(!is_browser_page(url), "{url}");
+        }
     }
 
     #[test]

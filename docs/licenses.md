@@ -38,7 +38,7 @@ When a new crate fails the check, don't add its license to `accepted`. Ask the h
 
 ## Chromium's credits page
 
-`chrome://credits` does not open in tandem. Typed in the address bar it becomes a search, because the address bar only treats web, file, about, data, mailto and view-source input as URLs. `about:credits` is blocked by Chromium and shows a blank page. Agents can open neither. The bundled `chromium.html` is the same page.
+Type `chrome://credits` in the address bar to see Chromium's credits page. Agents cannot open it, as with every `chrome://` page ([ADR 0066](adr/0066-the-human-opens-chrome-pages.md)). `about:credits` is blocked by Chromium and shows a blank page. The bundled `chromium.html` is the same page.
 
 ## Source for each release
 

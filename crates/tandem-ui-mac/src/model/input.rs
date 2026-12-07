@@ -4,6 +4,9 @@ use tandem_settings::SearchEngine;
 use url::Url;
 
 /// Schemes accepted as typed, without adding `https://`.
+///
+/// `chrome` opens the browser's own pages, such as `chrome://webrtc-internals`. Only
+/// the human reaches them. Agents never load, take or read one. See ADR 0066.
 const SCHEMES: &[&str] = &[
     "http",
     "https",
@@ -12,7 +15,14 @@ const SCHEMES: &[&str] = &[
     "data",
     "mailto",
     "view-source",
+    "chrome",
 ];
+
+/// True when `url`, in one of [`SCHEMES`], is whole enough to load. A `chrome:`
+/// address needs a page name, so `chrome: tips` stays a search.
+fn loadable(url: &Url) -> bool {
+    url.scheme() != "chrome" || url.host_str().is_some_and(|h| !h.is_empty())
+}
 
 /// What typed input turned into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +85,7 @@ pub fn interpret_with(input: &str, engine: &SearchEngine) -> Interpreted {
     let input = input.trim();
     if let Ok(url) = Url::parse(input)
         && SCHEMES.contains(&url.scheme())
+        && loadable(&url)
     {
         return Interpreted {
             kind: InputKind::Url,
@@ -114,6 +125,29 @@ mod tests {
             "https://example.com/a?b=1"
         );
         assert_eq!(url("about:blank"), "about:blank");
+    }
+
+    #[test]
+    fn browser_pages_open() {
+        assert_eq!(
+            url("chrome://webrtc-internals"),
+            "chrome://webrtc-internals"
+        );
+        assert_eq!(url("  chrome://gpu/  "), "chrome://gpu/");
+        assert_eq!(url("CHROME://version"), "chrome://version");
+        assert_eq!(url("chrome://crash"), "chrome://crash");
+        assert_eq!(
+            url("view-source:chrome://version"),
+            "view-source:chrome://version"
+        );
+    }
+
+    #[test]
+    fn a_chrome_scheme_without_a_page_is_a_search() {
+        assert_eq!(interpret("chrome:").kind, InputKind::Search);
+        assert_eq!(interpret("chrome://").kind, InputKind::Search);
+        assert_eq!(interpret("chrome:tips").kind, InputKind::Search);
+        assert_eq!(interpret("chrome tips").kind, InputKind::Search);
     }
 
     #[test]

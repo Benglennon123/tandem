@@ -392,6 +392,13 @@ mod tests {
     }
 
     #[test]
+    fn browser_pages_never_load_ahead() {
+        let url = "chrome://webrtc-internals";
+        let history = [entry(url, 12, 1, now())];
+        assert!(target(&inputs("chrome://web", url, &history)).is_none());
+    }
+
+    #[test]
     fn a_often_visited_page_typed_from_its_start_loads_ahead() {
         let history = [entry("https://github.com/", 12, 1, now())];
         let t = target(&inputs("git", "https://github.com/", &history)).unwrap();

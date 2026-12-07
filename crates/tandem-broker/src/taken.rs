@@ -8,10 +8,15 @@
 //!
 //! [`Broker::agent_gone`] lets go of every tab an agent held, the ones it opened too.
 //! None of them closes. See ADR 0040.
+//!
+//! A tab on one of the browser's own pages, such as `chrome://webrtc-internals`, is
+//! never listed or taken. See ADR 0066.
 
 use std::sync::Arc;
 
+use tandem_core::nav::is_browser_page;
 use tandem_core::{AgentId, HumanTab, LogEntry, TabId};
+use tandem_engine::EngineError;
 use tandem_engine::OpenPage;
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -19,14 +24,15 @@ use crate::tab::TabEntry;
 use crate::{Broker, BrokerError, PageHandle, control};
 
 impl Broker {
-    /// The human's tabs an agent may take: in normal windows, held by no agent.
+    /// The human's tabs an agent may take: in normal windows, held by no agent, and
+    /// not on one of the browser's own pages.
     pub async fn human_tabs(&self) -> Vec<HumanTab> {
         let Some(backend) = self.backend.as_ref() else {
             return Vec::new();
         };
         let mut tabs = backend.human_tabs().await;
         let state = self.state();
-        tabs.retain(|t| !state.tabs.contains_key(&t.id));
+        tabs.retain(|t| !state.tabs.contains_key(&t.id) && !is_browser_page(&t.url));
         tabs
     }
 
@@ -36,9 +42,19 @@ impl Broker {
     ///
     /// # Errors
     /// [`BrokerError::NotOwner`] if another agent holds it, [`BrokerError::NoBackend`],
-    /// or an engine error if the tab is not one of the human's.
+    /// or an engine error if the tab is not one of the human's or shows a browser page.
     pub async fn take_tab(&self, agent: AgentId, tab: TabId) -> Result<(), BrokerError> {
         let backend = self.backend.as_ref().ok_or(BrokerError::NoBackend)?;
+        let at = backend
+            .human_tabs()
+            .await
+            .into_iter()
+            .find(|entry| entry.id == tab)
+            .map(|entry| entry.url);
+        if at.as_deref().is_some_and(is_browser_page) {
+            tracing::info!(%agent, %tab, "refused to take a tab on a browser page");
+            return Err(EngineError::Refused(BROWSER_PAGE.to_owned()).into());
+        }
         {
             let mut state = self.state();
             state.halts.check(agent)?;
@@ -52,16 +68,7 @@ impl Broker {
             entry.scrub = true;
             state.tabs.insert(tab, entry);
         }
-        let url = if self.site_rules.is_some() {
-            backend
-                .human_tabs()
-                .await
-                .into_iter()
-                .find(|entry| entry.id == tab)
-                .and_then(|entry| url::Url::parse(&entry.url).ok())
-        } else {
-            None
-        };
+        let url = at.and_then(|url| url::Url::parse(&url).ok());
         let request = OpenPage {
             tab,
             owner: self.page_owner(agent, tab),
@@ -148,6 +155,10 @@ impl Broker {
     }
 }
 
+/// Why a tab on a browser page cannot be taken.
+const BROWSER_PAGE: &str =
+    "that tab shows a browser page, which only the human may use. See tandem.listHumanTabs";
+
 /// Takes a tab out of the broker. Dropping its page tells the chrome, which gives a
 /// taken tab back or marks an opened one done, so the hook hears nothing here.
 fn release(state: &mut crate::State, tab: TabId) -> Option<PageHandle> {
@@ -194,6 +205,22 @@ mod tests {
         b.take_tab(AgentId::new(), one).await.unwrap();
         let left: Vec<TabId> = b.human_tabs().await.iter().map(|t| t.id).collect();
         assert_eq!(left, vec![two]);
+    }
+
+    #[tokio::test]
+    async fn tabs_on_browser_pages_are_never_listed_or_taken() {
+        let (b, recorder, _) = broker();
+        let (agent, web, internals) = (AgentId::new(), TabId::new(), TabId::new());
+        recorder.set_human_tabs(&[web, internals]);
+        recorder.set_human_tab_url(internals, "chrome://webrtc-internals/");
+        let listed: Vec<TabId> = b.human_tabs().await.iter().map(|t| t.id).collect();
+        assert_eq!(listed, vec![web]);
+        let err = b.take_tab(agent, internals).await.unwrap_err();
+        assert!(err.to_string().contains("browser page"), "{err}");
+        assert!(b.tabs(agent).is_empty());
+        let calls = recorder.calls().lock().unwrap().clone();
+        assert!(!calls.iter().any(|c| c.starts_with("take")), "{calls:?}");
+        b.take_tab(agent, web).await.unwrap();
     }
 
     #[tokio::test]
