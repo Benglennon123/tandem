@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit reviews a pull request only when asked, with `@coderabbitai review`.
 # It requests changes on real problems and approves once they are fixed.
-# Keep it quiet: no summaries, poems or diagrams. Clippy, tests and fmt run in CI.
+# Keep it quiet: no summaries, poems or diagrams, no "review skipped" comment on
+# every pull request, and no replies unless tagged. Clippy, tests and fmt run in CI.
 language: en-GB
 
 reviews:
@@ -9,7 +10,7 @@ reviews:
   request_changes_workflow: true
   high_level_summary: false
   poem: false
-  review_status: true
+  review_status: false
   in_progress_fortune: false
   collapse_walkthrough: true
   changed_files_summary: false
@@ -72,7 +73,7 @@ reviews:
       enabled: false
 
 chat:
-  auto_reply: true
+  auto_reply: false
   art: false
 
 knowledge_base:
