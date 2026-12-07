@@ -74,6 +74,7 @@ pub use control::ControlHook;
 pub use download_text::{DownloadText, MAX_TEXT_BYTES};
 pub use error::BrokerError;
 pub use frames::FrameHook;
+pub use guard::wait::Answers;
 pub use log::ActionLog;
 pub use tab::TabInfo;
 pub use tailors::{TailorDraft, TailorProposal};

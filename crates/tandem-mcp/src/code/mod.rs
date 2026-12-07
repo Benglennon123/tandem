@@ -14,6 +14,8 @@
 
 pub mod api;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
+mod approval;
+#[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod bytes;
 #[cfg_attr(not(feature = "code-mode"), allow(dead_code))]
 mod fields;

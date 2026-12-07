@@ -248,6 +248,7 @@ impl TandemServer {
     async fn run_recipe(
         &self,
         Parameters(args): Parameters<RunArgs>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let store = self.store()?;
         let site = self.site_of_tab(args.tab)?;
@@ -279,7 +280,9 @@ impl TandemServer {
         if let Err(error) = store.record_run(&recipe.site, &recipe.name, stop.clone()) {
             tracing::warn!(%error, "could not count the recipe run");
         }
-        let mut extra = site_rule_fields(self.broker(), agent);
+        let mut extra = Map::new();
+        super::approval::wait(self.broker(), agent, &context, &mut extra).await;
+        extra.extend(site_rule_fields(self.broker(), agent));
         extra.insert("recipe".into(), json!(recipe.name));
         extra.insert("calls".into(), json!(calls));
         if let Some(stop) = stop {

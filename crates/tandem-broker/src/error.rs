@@ -70,9 +70,9 @@ pub enum BrokerError {
     /// The action cannot be undone, or runs a script on a new site. It waits for the
     /// human.
     #[error(
-        "tab {tab} waits for the human to approve: {what}. Nothing ran yet. End this run and \
-         tell the user. Once they answer, listTabs shows the tab back with \"agent\" and a note \
-         saying what they chose"
+        "tab {tab} waits for the human to approve: {what}. It did not run from your code. \
+         Let this run end: tandem waits for the human's answer and returns it under \
+         \"approval\". Do not end your turn"
     )]
     NeedsApproval {
         /// Tab in question.

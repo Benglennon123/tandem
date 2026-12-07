@@ -69,3 +69,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0061](0061-last-frame-on-for-everyone.md) | Last frame on for everyone | Proposed |
 | [0062](0062-link-ahead-for-everyone.md) | Link ahead for everyone | Accepted |
 | [0064](0064-prerender-links-on-hover.md) | Prerender links on hover | Accepted |
+| [0065](0065-agents-wait-for-the-humans-answer.md) | Agents wait for the human's answer | Proposed |

@@ -13,6 +13,7 @@
 //! Either way, the next action result, and the tab list, say what the human chose.
 
 pub(crate) mod commit;
+pub(crate) mod wait;
 
 use std::collections::HashSet;
 
