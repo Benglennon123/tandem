@@ -217,6 +217,9 @@ fn push(
         },
     };
     tracing::debug!(site = tab.host, ?source, ms = ?nav.ms, served = ?nav.served, "navigation");
+    if source == Source::UnloadedReturn {
+        log_phases(&mut tab.page, &tab.host, opened.input, nav.clock_offset_ms);
+    }
     navs.push(nav);
     drive::settle(&mut tab.page);
 }
@@ -241,4 +244,27 @@ fn find_new(port: u16, known: &HashSet<String>, host: &str) -> Option<Target> {
         std::thread::sleep(Duration::from_millis(10));
     }
     None
+}
+
+/// Reads where an unloaded tab's reload spent its time, on the page's clock:
+/// the document's start, its request, its first byte and its first paint, each
+/// in ms from the input. Logged for finding the wait, not recorded.
+const PHASES: &str = "(() => { const n = performance.getEntriesByType('navigation')[0] || {};\
+ const p = performance.getEntriesByName('first-contentful-paint')[0];\
+ return { origin: performance.timeOrigin, request: n.requestStart ?? null,\
+ response: n.responseStart ?? null, fcp: p ? p.startTime : null }; })()";
+
+/// Logs the phases of a page's load after `input`, with the page clock's `offset`.
+fn log_phases(page: &mut Page, host: &str, input: f64, offset: f64) {
+    let Ok(v) = page.evaluate(PHASES) else { return };
+    let origin = v["origin"].as_f64().unwrap_or(0.0) - offset - input;
+    let at = |k: &str| v[k].as_f64().map(|t| (origin + t).round());
+    tracing::info!(
+        site = host,
+        start = origin.round(),
+        request = ?at("request"),
+        response = ?at("response"),
+        fcp = ?at("fcp"),
+        "unloaded return phases, ms from the input"
+    );
 }
