@@ -1,5 +1,5 @@
-//! Loading an unloaded tab again while the pointer rests on its row, behind
-//! `TANDEM_TAB_AHEAD=1`.
+//! Getting a sidebar row's page ready while the pointer rests on it. See ADR
+//! 0070.
 //!
 //! A tab that unloaded loads again when the human returns to it, about 100 ms
 //! before its live page paints. The pointer gives warning: it rests on the row
@@ -7,15 +7,15 @@
 //! so the press shows a page that already painted. One tab loads ahead at a
 //! time. A tab loaded this way and not opened unloads again [`KEEP`] after the
 //! pointer left its row, or as soon as another row loads ahead.
+//!
+//! A row of the Closed panel has no tab to load: its tab closed. After the same
+//! rest its site's connection warms, so the reopen skips the lookup and the
+//! handshake.
 
 use std::time::{Duration, Instant};
 
 use tandem_core::TabId;
-
-use tandem_core::flags;
-
-/// The flag that turns it on.
-pub const FLAG: flags::Flag = flags::TAB_AHEAD;
+use url::Url;
 
 /// How long the pointer rests on a row before its tab loads again. The same
 /// rest that prerenders a link on hover (ADR 0064).
@@ -32,6 +32,8 @@ pub enum Step {
     Load(TabId),
     /// Unload the tab loaded ahead: it was never opened.
     Unload(TabId),
+    /// Warm the site of this closed tab's row.
+    Warm(TabId),
 }
 
 /// The tab loaded ahead, until it opens or unloads.
@@ -48,6 +50,10 @@ pub struct TabAhead {
     /// The unloaded tab under the pointer, and since when.
     aim: Option<(TabId, Instant)>,
     loaded: Option<Loaded>,
+    /// The Closed panel's row under the pointer, and since when.
+    closed_aim: Option<(TabId, Instant)>,
+    /// The closed row warmed last, so resting on it again warms nothing.
+    warmed: Option<TabId>,
 }
 
 impl TabAhead {
@@ -68,9 +74,24 @@ impl TabAhead {
         }
     }
 
+    /// The pointer is over `row` of the Closed panel now, or over none.
+    pub fn hover_closed(&mut self, row: Option<TabId>, now: Instant) {
+        let row = row.filter(|t| self.warmed != Some(*t));
+        if self.closed_aim.map(|(t, _)| t) != row {
+            self.closed_aim = row.map(|t| (t, now));
+        }
+    }
+
     /// Runs the clock: what is due at `now`.
     pub fn tick(&mut self, now: Instant) -> Vec<Step> {
         let mut steps = Vec::new();
+        if let Some((tab, since)) = self.closed_aim
+            && now.saturating_duration_since(since) >= REST
+        {
+            self.closed_aim = None;
+            self.warmed = Some(tab);
+            steps.push(Step::Warm(tab));
+        }
         if let Some((tab, since)) = self.aim
             && now.saturating_duration_since(since) >= REST
         {
@@ -96,8 +117,9 @@ impl TabAhead {
     #[must_use]
     pub fn next_tick(&self, now: Instant) -> Option<Duration> {
         let aim = self.aim.map(|(_, since)| since + REST);
+        let closed = self.closed_aim.map(|(_, since)| since + REST);
         let keep = self.loaded.and_then(|l| l.left).map(|left| left + KEEP);
-        [aim, keep]
+        [aim, closed, keep]
             .into_iter()
             .flatten()
             .min()
@@ -119,6 +141,19 @@ impl TabAhead {
     pub fn loaded(&self) -> Option<TabId> {
         self.loaded.map(|l| l.tab)
     }
+}
+
+/// The origin to warm for `url`, as `scheme://host[:port]/`: only `http` and
+/// `https` pages have one.
+#[must_use]
+pub fn warm_origin(url: &str) -> Option<String> {
+    let parsed = Url::parse(url).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return None;
+    }
+    let host = parsed.host_str()?;
+    let port = parsed.port().map(|p| format!(":{p}")).unwrap_or_default();
+    Some(format!("{}://{host}{port}/", parsed.scheme()))
 }
 
 #[cfg(test)]
@@ -203,5 +238,42 @@ mod tests {
         ahead.hover(Some(other), true, t0);
         ahead.done_with(other);
         assert!(ahead.tick(t0 + REST).is_empty());
+    }
+
+    #[test]
+    fn a_rest_on_a_closed_row_warms_its_site_once() {
+        let (mut ahead, t0, tab) = (TabAhead::default(), Instant::now(), TabId::new());
+        ahead.hover_closed(Some(tab), t0);
+        assert_eq!(ahead.next_tick(t0), Some(REST));
+        assert!(ahead.tick(t0 + ms(100)).is_empty());
+        assert_eq!(ahead.tick(t0 + REST), vec![Step::Warm(tab)]);
+        // Off and back on: the connection is already warm.
+        ahead.hover_closed(None, t0 + ms(200));
+        ahead.hover_closed(Some(tab), t0 + ms(300));
+        assert!(ahead.tick(t0 + ms(300) + REST).is_empty());
+        assert_eq!(ahead.next_tick(t0 + ms(300)), None);
+    }
+
+    #[test]
+    fn a_pass_over_closed_rows_warms_nothing() {
+        let (mut ahead, t0) = (TabAhead::default(), Instant::now());
+        ahead.hover_closed(Some(TabId::new()), t0);
+        ahead.hover_closed(Some(TabId::new()), t0 + ms(40));
+        ahead.hover_closed(None, t0 + ms(80));
+        assert!(ahead.tick(t0 + ms(400)).is_empty());
+    }
+
+    #[test]
+    fn only_web_pages_have_an_origin_to_warm() {
+        assert_eq!(
+            warm_origin("https://example.com/a?b").as_deref(),
+            Some("https://example.com/")
+        );
+        assert_eq!(
+            warm_origin("http://localhost:8080/x").as_deref(),
+            Some("http://localhost:8080/")
+        );
+        assert_eq!(warm_origin("tandem://settings"), None);
+        assert_eq!(warm_origin("file:///tmp/a.html"), None);
     }
 }

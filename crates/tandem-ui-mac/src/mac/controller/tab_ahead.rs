@@ -1,5 +1,5 @@
-//! Loading an unloaded tab again while the pointer rests on its row, behind
-//! `TANDEM_TAB_AHEAD=1`.
+//! Getting a sidebar row's page ready while the pointer rests on it: an
+//! unloaded tab loads again, a closed tab's site warms. See ADR 0070.
 //!
 //! The model is [`crate::model::tab_ahead`]. This module runs its clock and
 //! makes or drops the tab's page view. A tab loaded ahead is a hidden tab like
@@ -13,25 +13,19 @@ use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 
 use super::*;
 use crate::model::UnloadReason;
-use crate::model::tab_ahead::{FLAG, Step, TabAhead};
+use crate::model::tab_ahead::{Step, TabAhead, warm_origin};
 
 /// One window's tab ahead: the model and its timer.
 pub(super) struct TabAheadRunner {
-    on: bool,
     model: TabAhead,
     controller: Weak<ChromeController>,
     timer: Option<Retained<NSTimer>>,
 }
 
 impl TabAheadRunner {
-    /// Off unless `TANDEM_TAB_AHEAD=1`. Reports to `controller`.
+    /// Reports to `controller`.
     pub(super) fn new(controller: &ChromeController) -> Self {
-        let on = FLAG.is_on();
-        if on {
-            tracing::info!("loading unloaded tabs on hover is on");
-        }
         Self {
-            on,
             model: TabAhead::default(),
             controller: Weak::from(controller),
             timer: None,
@@ -74,9 +68,6 @@ impl TabAheadRunner {
 impl State {
     /// The pointer moved onto `hit` in the sidebar, or off it.
     pub(super) fn aim_tab_ahead(&mut self, hit: Option<SidebarHit>) {
-        if !self.tab_ahead.on {
-            return;
-        }
         let tab = match hit {
             Some(SidebarHit::Item(item)) => item.tab(),
             _ => None,
@@ -95,9 +86,15 @@ impl State {
 
     /// `tab` came on screen or closed: it is an ordinary tab again.
     pub(super) fn tab_ahead_done(&mut self, tab: TabId) {
-        if self.tab_ahead.on {
-            self.tab_ahead.model.done_with(tab);
-        }
+        self.tab_ahead.model.done_with(tab);
+    }
+
+    /// The pointer moved onto the Closed panel's row for `tab`, or off its rows.
+    pub(super) fn aim_closed_ahead(&mut self, tab: Option<TabId>) {
+        let tab = tab.filter(|_| !self.kind().is_private());
+        let now = Instant::now();
+        self.tab_ahead.model.hover_closed(tab, now);
+        self.run_tab_ahead(now);
     }
 
     fn tab_ahead_fired(&mut self) {
@@ -113,10 +110,28 @@ impl State {
                         tracing::info!(%tab, "tab loaded ahead was not opened");
                     }
                 }
+                Step::Warm(tab) => self.warm_closed(tab),
             }
         }
         let next = self.tab_ahead.model.next_tick(Instant::now());
         self.tab_ahead.schedule(next);
+    }
+
+    /// Warms the site the closed `tab` was on, in its space's profile.
+    fn warm_closed(&mut self, tab: TabId) {
+        let Some((url, space)) = self.closed_url(tab) else {
+            return;
+        };
+        let Some(origin) = warm_origin(&url) else {
+            return;
+        };
+        let profile = self
+            .browser
+            .space(space)
+            .unwrap_or_else(|| self.browser.active_space())
+            .profile();
+        tracing::debug!(%tab, %origin, "warming a closed tab's site on hover");
+        self.content.warm(&origin, true, profile);
     }
 
     /// Makes `tab`'s page view, off screen, so it loads again before the press.

@@ -29,14 +29,11 @@ pub(crate) fn keep(tab: TabId, jpeg: Vec<u8>, url: &str) {
     tracing::debug!(%tab, kb, kept, total_kb, "last frame kept");
 }
 
-/// Takes `tab`'s last frame, if it has one young enough to show. With
-/// `TANDEM_TAB_AHEAD`, a tab loading ahead on hover may unload again unopened,
-/// so the frame stays until the tab shows live.
+/// `tab`'s last frame, if it has one young enough to show. A tab loading ahead
+/// on hover may unload again unopened (ADR 0070), so the frame stays until the
+/// tab shows live.
 pub(crate) fn take(tab: TabId) -> Option<Vec<u8>> {
-    if tandem_core::flags::TAB_AHEAD.is_on() {
-        return FRAMES.with(|f| f.borrow().peek(tab, Instant::now()));
-    }
-    FRAMES.with(|f| f.borrow_mut().take(tab, Instant::now()))
+    FRAMES.with(|f| f.borrow().peek(tab, Instant::now()))
 }
 
 /// Drops `tab`'s last frame: it shows live again, closed, or moved profile.

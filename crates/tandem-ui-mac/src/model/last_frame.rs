@@ -97,13 +97,8 @@ impl LastFrames {
         }
     }
 
-    /// Takes `tab`'s frame to show, unless it is older than [`MAX_AGE`].
-    pub fn take(&mut self, tab: TabId, now: Instant) -> Option<Vec<u8>> {
-        let kept = self.frames.remove(&tab)?;
-        (now.saturating_duration_since(kept.at) < MAX_AGE).then_some(kept.jpeg)
-    }
-
-    /// `tab`'s frame, if young enough to show, kept until the tab shows live.
+    /// `tab`'s frame, unless it is older than [`MAX_AGE`], kept until the tab
+    /// shows live.
     /// A tab loaded ahead on hover may unload again unopened and needs it then.
     #[must_use]
     pub fn peek(&self, tab: TabId, now: Instant) -> Option<Vec<u8>> {
@@ -202,15 +197,16 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_shows_once_and_only_while_young() {
+    fn a_frame_shows_until_the_tab_is_live_and_only_while_young() {
         let now = Instant::now();
         let t = tabs(2);
         let mut frames = LastFrames::default();
         frames.keep(t[1], vec![1], "https://bank.example/", now);
-        assert_eq!(frames.take(t[1], now), Some(vec![1]));
-        assert_eq!(frames.take(t[1], now), None);
-        frames.keep(t[1], vec![1], "https://bank.example/", now);
-        assert_eq!(frames.take(t[1], now + MAX_AGE), None);
+        assert_eq!(frames.peek(t[1], now), Some(vec![1]));
+        assert_eq!(frames.peek(t[1], now), Some(vec![1]));
+        assert_eq!(frames.peek(t[1], now + MAX_AGE), None);
+        frames.forget(t[1]);
+        assert_eq!(frames.peek(t[1], now), None);
     }
 
     #[test]
@@ -224,9 +220,9 @@ mod tests {
         }
         assert_eq!(frames.len(), MAX_FRAMES);
         assert_eq!(frames.bytes(), MAX_FRAMES * 10);
-        assert!(frames.take(t[0], now).is_none());
-        assert!(frames.take(t[2], now).is_none());
-        assert!(frames.take(t[3], now).is_some());
+        assert!(frames.peek(t[0], now).is_none());
+        assert!(frames.peek(t[2], now).is_none());
+        assert!(frames.peek(t[3], now).is_some());
     }
 
     #[test]
@@ -259,7 +255,7 @@ mod tests {
             2
         );
         assert_eq!(frames.len(), 1);
-        assert!(frames.take(t[3], now).is_some());
+        assert!(frames.peek(t[3], now).is_some());
     }
 
     #[test]

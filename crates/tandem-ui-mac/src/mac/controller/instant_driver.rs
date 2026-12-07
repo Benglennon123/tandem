@@ -26,7 +26,7 @@
 //! does, `hover <text>` rests the pointer on that tab's row, `close` closes the
 //! front tab, and `back` and `forward` step the front tab through its history,
 //! as the toolbar buttons and their shortcuts do. A select of a tab that loaded
-//! again under the resting pointer (`TANDEM_TAB_AHEAD`) replies `ok <epoch ms>
+//! again under the resting pointer (ADR 0070) replies `ok <epoch ms>
 //! ahead <frame epoch ms>`.
 
 use std::io::{BufRead as _, BufReader, Write as _};
