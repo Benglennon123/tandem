@@ -197,7 +197,7 @@ Should they be reachable? Test runs need them, and every test run uses a temp pr
 
 All of it runs on the release Mac by a human. CI builds and tests on Linux and macOS, and never builds a bundle, signs or publishes.
 
-1. One time: Developer ID certificate, notarytool profile `tandem`, `just update-keys`, and the exports in `~/.zshrc` listed in [releasing](releasing.md#one-time-setup).
+1. One time: Developer ID certificate, notarytool profile `tandem`, `just update-keys`, and the exports in `~/.zshrc` listed in `releasing.md` in the private tandem-notes repo.
 2. `just release <version>` runs `scripts/release/release-macos.sh`. It needs a clean tree and an untagged version. It calls `make-dmg-macos.sh` with `TANDEM_UPDATES=1`, `TANDEM_RELEASE_SIGN=1` and our CEF build from `~/.local/share/cef-codecs`, which calls `bundle-shell-macos.sh --release` then `sign-macos.sh`.
 3. The disk image is signed, notarized with `notarytool --wait` and stapled, and the app is stapled.
 4. The app is zipped into `TANDEM_RELEASES_DIR`. Sparkle's `generate_appcast` writes deltas from the last three releases and signs `appcast.xml` with the key in the login keychain.

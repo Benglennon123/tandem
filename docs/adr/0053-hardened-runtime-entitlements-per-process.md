@@ -33,4 +33,4 @@ The device keys stay on the main app only. macOS checks them on the responsible 
 
 - Library validation is on for the browser process and every renderer. A dylib from outside the bundle cannot load there.
 - Library validation stays off in the plain helper, which every utility process shares. Splitting the CDM into its own helper would need CEF to launch it from another bundle, which it does not support.
-- A CEF update that moves a process to another helper can break it. Run `just media-test --suite drm` and the checks in `docs/releasing.md` on every signed build after a CEF bump.
+- A CEF update that moves a process to another helper can break it. Run `just media-test --suite drm` and the signed build checks in `releasing.md`, in the private tandem-notes repo, on every signed build after a CEF bump.

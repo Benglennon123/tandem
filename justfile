@@ -328,16 +328,16 @@ dmg *ARGS: seed
     scripts/release/make-dmg-macos.sh {{ARGS}}
 
 # Build a signed, notarized release that updates itself, and its appcast. The human
-# runs it. Pass --unsigned to try updates on this Mac only. See docs/releasing.md.
+# runs it. Pass --unsigned to try updates on this Mac only. See releasing.md in the private tandem-notes repo.
 release VERSION *ARGS: seed
     scripts/release/release-macos.sh {{VERSION}} {{ARGS}}
 
 # Upload a release to this repo's GitHub Releases. The human runs it, after
-# `just release` and pushing its tag. Safe to run again. See docs/releasing.md.
+# `just release` and pushing its tag. Safe to run again. See releasing.md in the private tandem-notes repo.
 publish VERSION:
     scripts/release/publish-macos.sh {{VERSION}}
 
-# Make the key that signs updates, once. It lives in the login keychain. See docs/releasing.md.
+# Make the key that signs updates, once. It lives in the login keychain. See releasing.md in the private tandem-notes repo.
 update-keys:
     scripts/release/update-keys.sh
 

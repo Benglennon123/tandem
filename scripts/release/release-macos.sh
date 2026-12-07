@@ -17,7 +17,7 @@
 # Needs:
 #   TANDEM_SITE_URL         the site that serves /appcast.xml and /updates/<file>
 #   TANDEM_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)"
-#   TANDEM_NOTARY_PROFILE   a notarytool keychain profile. See docs/releasing.md.
+#   TANDEM_NOTARY_PROFILE   a notarytool keychain profile. See releasing.md in the private tandem-notes repo.
 #   TANDEM_RELEASES_DIR     where every release's archive is kept, for deltas. Optional.
 #   TANDEM_UPDATE_KEY_FILE  a private EdDSA key file to sign with instead of the
 #                           keychain's. Optional, for trying updates with a throwaway key.

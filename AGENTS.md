@@ -139,7 +139,7 @@ The goal is the web feeling like a native Mac app, with less memory than other b
 
 ## Merging
 
-`main` needs the `ci` check and one approval from the human, the code owner. Open the pull request and hand it to the human. Never merge one yourself, and never bypass the ruleset with `gh pr merge --admin` or anything else, even though the account allows it. See protecting main in `docs/releasing.md`.
+`main` needs the `ci` check and one approval from the human, the code owner. Open the pull request and hand it to the human. Never merge one yourself, and never bypass the ruleset with `gh pr merge --admin` or anything else, even though the account allows it. The `protect main` ruleset also blocks force pushes and direct pushes, and lets only the admin role bypass, when merging a pull request.
 
 ## Before you finish
 

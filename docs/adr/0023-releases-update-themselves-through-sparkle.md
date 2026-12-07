@@ -19,7 +19,7 @@ The repo is private for now and will be public later. A private GitHub release c
 - Updates are signed with an EdDSA key. `just update-keys` makes it once. The private key stays in the login keychain. The public key is committed in `apps/tandem-shell/sparkle-public-key`.
 - Releases are signed with a Developer ID and the hardened runtime, then notarized. `scripts/release/sign-macos.sh` signs inside out, with the runtime exceptions each process needs, set out in ADR 0053. A stable signature also keeps camera, microphone and keychain grants across updates, which an ad hoc signature would lose every time.
 - `CFBundleVersion` is the commit count, so it rises with every release. `CFBundleShortVersionString` is the version people see. A release tags its commit `v<version>`.
-- The app checks `<site>/appcast.xml` and downloads from `<site>/updates/<file>`. Both routes redirect to GitHub Releases, in the repo `RELEASES_URL` names, one release per version. Hosting can move without a new app. See `docs/releasing.md`, Hosting. Each check counts as an anonymous `update_check` in PostHog, by version.
+- The app checks `<site>/appcast.xml` and downloads from `<site>/updates/<file>`. Both routes redirect to GitHub Releases, in the repo `RELEASES_URL` names, one release per version. Hosting can move without a new app. `site/src/lib/releases.ts` holds the mapping. Each check counts as an anonymous `update_check` in PostHog, by version.
 - `just release <version>` builds, signs, notarizes, staples, zips the update, writes deltas and signs the appcast. It stops before uploading. Archives are kept in `TANDEM_RELEASES_DIR`, so each release can make deltas from the last three.
 
 ## Consequences
