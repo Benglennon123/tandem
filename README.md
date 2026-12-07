@@ -12,7 +12,7 @@
 A Mac browser for me and my agents, built to make the web feel instant without eating all my memory.<br>
 It's early, and every change is measured to make it faster, lighter and cheaper.
 
-[Try it](#build-from-source) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+[Download the alpha](https://tandem-browser.com/download) · [For agents](#for-agents) · [Website](https://tandem-browser.com) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
 ![macOS](https://img.shields.io/badge/macOS-11%2B-22201C?style=flat-square&labelColor=F4F1EA&logo=apple&logoColor=22201C)
 ![Chromium](https://img.shields.io/badge/engine-Chromium-22201C?style=flat-square&labelColor=F4F1EA)
@@ -28,7 +28,7 @@ It's early, and every change is measured to make it faster, lighter and cheaper.
 
 </div>
 
-There is no release yet. To try it, [build it from source](#build-from-source). It takes a Mac, Rust and `just`. To point an agent at it, see [for agents](#for-agents).
+tandem is an early alpha for macOS 11 or later on Apple silicon. [Download it](https://tandem-browser.com/download) from [tandem-browser.com](https://tandem-browser.com). Some things will break, so please [tell us what does](https://github.com/Benglennon123/tandem/issues). It keeps itself up to date. To point an agent at it, see [for agents](#for-agents).
 
 <br>
 
@@ -101,7 +101,7 @@ Native AppKit around Chromium. It feels like a Mac app, and the sites I use beha
 
 ## Get started
 
-**1. Install.** There is no release yet. Until there is, [build tandem from source](#build-from-source).
+**1. Install.** [Download the alpha](https://tandem-browser.com/download) and drag it to Applications. It needs macOS 11 or later on Apple silicon. To build it yourself, see [build from source](#build-from-source).
 
 **2. Connect an agent.** tandem speaks MCP. Setup is built in for Claude Code, Claude Desktop, Cursor and Codex, and `print` gives you a config for anything else.
 
