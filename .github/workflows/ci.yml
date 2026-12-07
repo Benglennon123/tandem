@@ -160,3 +160,20 @@ jobs:
       - run: cargo clippy -p tandem-mcp --features code-mode --all-targets -- -D warnings
       - run: cargo test -p tandem-codemode --features v8
       - run: cargo test -p tandem-mcp --features code-mode
+
+  # The one check the main branch ruleset requires. It always runs, and fails if
+  # any job above failed or was cancelled. Skipped jobs count as passed, so a
+  # docs-only change is never stuck waiting on clippy or tests that never ran.
+  ci:
+    if: always()
+    needs: [changes, fmt, clippy, test, hakari, licenses, v8]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) exit 1 ;;
+          esac
