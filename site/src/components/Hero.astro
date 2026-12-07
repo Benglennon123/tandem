@@ -3,9 +3,11 @@
 // CSS, sized so the whole laptop fits the first view. It runs wider than the text, up to
 // 1360 px. The lede, actions and proof follow below it.
 import HeroWindow from './HeroWindow.astro';
+import { issues } from '../lib/links';
 const agents = ['Claude Code', 'Codex', 'Cursor'];
 ---
 <div class="wrap hero">
+  <p class="stage"><span class="pill">Early alpha</span>tandem is in early testing. Expect rough edges.</p>
   <h1>The browser I wish I had.</h1>
 
   <div class="shot">
@@ -17,10 +19,10 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
 
   <p class="lede">A Mac browser for you and your agents, built to make the web feel instant without eating all your memory. Pages render before you click. It's early, and we measure every change to make it faster, lighter and cheaper for agents.</p>
   <div class="actions">
-    <a class="button download" href="/download">Download for Mac</a>
+    <a class="button download" href="/download">Download the alpha</a>
     <a class="button quiet" href="/start">Get started</a>
   </div>
-  <p class="alpha">Early alpha, so expect rough edges. For macOS 11 or later on Apple silicon. It keeps itself up to date.</p>
+  <p class="alpha">An early alpha for macOS 11 or later on Apple silicon. Some things will break, so please <a href={issues}>tell us what does</a>. It keeps itself up to date.</p>
   <p class="phone">tandem is for the Mac today. A phone version is on its way.</p>
 
   <p class="proof">
@@ -69,6 +71,27 @@ const agents = ['Claude Code', 'Codex', 'Cursor'];
     align-items: center;
     gap: 20px;
   }
+  .stage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin: 0 0 20px;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--ink-3);
+    border-radius: var(--r-row);
+    color: var(--ink);
+    font: 500 12px/1 var(--sans);
+  }
+  .alpha a { color: inherit; }
   .alpha { margin: 16px auto 0; color: var(--ink-3); font-size: 14px; text-wrap: balance; }
   /* On a phone there is nothing to download, so it says a phone version is coming instead. */
   .phone { display: none; margin: 16px 0 0; color: var(--ink-3); font-size: 14px; }
