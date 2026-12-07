@@ -27,7 +27,8 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Scan the history GitHub holds for secrets: every branch and pull request head, with `gitleaks git --log-opts=--remotes`. Done 2026-12-05. No keys of ours. Its only hits are third-party tracker tokens inside blocked request URLs in `bench/baselines/sites/`, which those sites send to every visitor. The profile fixtures in `crates/tandem-ui-mac/tests/fixtures/profiles/` hold only `.example` sites.
 - [x] Scan the history for personal details. Done 2026-12-05.
 - [x] Delete merged and abandoned branches, and close stale pull requests. Done 2026-12-05: 140 branches down to 18, keeping `main`, the nightly branches, logged experiments and `pr-assets/`. Closed pull requests stay visible once public, which is fine: none hold anything private.
-- [ ] Make this repo public. Releases are downloaded from its GitHub Releases, which a private repo does not allow.
+- [x] Make this repo public. Releases are downloaded from its GitHub Releases, which a private repo does not allow. Done 2026-12-07.
+- [x] Connect the Vercel project `tandem` to this repo, so each push to `main` deploys the site. Until 2026-12-07 it was deployed by hand, and production still ran a build from 2026-11-28 without `/appcast.xml` or `/updates/<file>`. Both answered 404, not 503. Connected and redeployed 2026-12-07. `/appcast.xml` and `/download` answer 503.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel to `https://github.com/Benglennon123/tandem/releases`, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
 - [ ] Work through the list below once the repo is public.
 
@@ -35,8 +36,8 @@ Do all of these before anyone outside gets a build. Some can never change once a
 
 Do these right after the repo turns public. Dependabot alerts and the repo homepage are already on.
 
-- [ ] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo.
-- [ ] Turn on secret scanning with push protection in Settings, Security.
+- [x] Turn on private vulnerability reporting in Settings, Security. `SECURITY.md` and `CONTRIBUTING.md` send reports there, and GitHub only allows it on a public repo. On since 2026-12-07.
+- [x] Turn on secret scanning with push protection in Settings, Security. On since 2026-12-07.
 - [ ] Fill and save passwords from Apple Passwords, through Apple's iCloud Passwords extension. It needs native messaging and a pull request that adds tandem to Apple's allow list, which wants a public release to check. Decide ADR 0046 first. Until then, people copy from the Passwords app.
 - [ ] Once a CI run on a pull request has passed, make its checks required in the `protect main` ruleset. See required checks below.
 
@@ -157,7 +158,7 @@ Last done on 2026-12-04, with Sparkle 2.10.1. The delta update installed on quit
 
 ## Hosting
 
-The site is the Vercel project `tandem`, with root directory `site`. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
+The site is the Vercel project `tandem`, with root directory `site`, connected to this repo. A push to `main` deploys production, and a pull request gets a preview, but only when something under `site/` changed. See `site/scripts/vercel-ignore.sh`. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
 
 Releases live on GitHub Releases. Each version is its own release, under the tag `v<version>`. Builds only know three site URLs, and the site redirects each one to GitHub:
 
