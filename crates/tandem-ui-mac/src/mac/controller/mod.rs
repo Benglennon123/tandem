@@ -60,6 +60,7 @@ pub(crate) mod agent_center;
 mod agent_rows;
 mod agents_button;
 mod ahead;
+mod alpha_tag;
 mod appearance;
 mod approval;
 mod archive;

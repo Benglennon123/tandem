@@ -43,9 +43,11 @@ The mark is two overlapping circles. The solid one is you. The open one is your 
 
 The app icon is the mark on a flat tile, with no gradient or accent. In light mode it is `ink` on `paper`. In dark mode it is `sheet` on dark `paper`, so the circles turn light and bright. The mark takes the system's glass highlight and a neutral shadow, so it looks lit in the Dock like other macOS 26 icons. This is the one place glass is allowed. The solid circle sits left, the open one right. Where the ring crosses the solid circle it leaves a gap, so both shapes read.
 
+While tandem is in alpha, a rounded ink pill sits in the top right corner, with "Alpha" cut out of it in Geist Medium. It is its own flat layer, `Assets/alpha.svg`, without the glass, so the word stays crisp at Dock size. The mark keeps its size and place. The pill is ink, like the mark, never the accent. It goes when tandem leaves alpha.
+
 The source is `apps/tandem-shell/AppIcon.icon`, an Icon Composer file. Edit it in Icon Composer, or edit `icon.json` and `Assets/mark.svg` by hand. `just bundle-shell` compiles it with `actool`, which needs Xcode.
 
-A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar, on a `wash` tile. The bar is the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
+A dev build uses `apps/tandem-shell/AppIconDev.icon`: the same mark a fifth smaller, over a rounded ink bar with no word in it, on a `wash` tile. The bar and the deeper tile are the clue, so a dev build and the everyday app are told apart in the Dock and Cmd+Tab. It is ink, never the accent. `just shell` compiles this one, and `dev-env.sh` sets `TANDEM_APP_ICON`.
 
 The disk image opens on a sheet of `paper` that retells the mark. The app sits in a solid `wash` circle, you. Applications sits in an open `rule` hairline ring, your agent. Where the ring crosses the solid circle it leaves a paper gap, as in the mark. The arrow runs through the lens where they meet: an `ink` stroke, with a dotted accent stroke riding beside it. Below, one line in the serif in `ink`, "Drag tandem to Applications." Under it the agent replies in mono, in the accent, after its working dot: "I'll meet you there." The mark and wordmark sit top left. The version and commit sit bottom right in mono `ink-3`. The app icon is also the volume icon. `scripts/release/dmg/background.swift` draws it.
 
@@ -272,6 +274,7 @@ The sidebar ends in two shelves, sorted by job. The space row says where you are
 - The Closed row ends the tab list, just above the space row.
 - Web panel icons fill the room after agents from the right, ending in their "+" just before the account button, or at the shelf's right end without it. When they run out of room they wrap into rows above, each ending at the same place, and the space row rises to make room. The tools stay level with the bottom row.
 - No hairline parts the foot from the list. The tone of the rows is enough.
+- After the agents button, a small "Alpha" tag says tandem is early and still getting better. `caption` in `ink-2` on a `wash` pill with the `control` radius, 8 pt either side of the word. Its tooltip says "tandem is early. It gets faster and better with every update." It is ink, never the accent. A private window shows "Private" there instead. It gives way when the shelf runs out of room.
 - The foot holds only places to go and tools: spaces, settings, downloads, agents, panels and the account. Tab actions stay with the tabs.
 
 ### Essentials

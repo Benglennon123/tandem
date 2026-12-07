@@ -30,7 +30,7 @@ pub(super) struct Ui {
     pub(super) pages: HashMap<SpaceId, PageViews>,
     pub(super) tools: Vec<(ToolbarButton, ToolViews)>,
     pub(super) address: AddressViews,
-    /// Holds "Private" after the downloads button in a private window. Empty otherwise.
+    /// Holds "Alpha" after the downloads button, or "Private" in a private window.
     pub(super) bar_tag: Retained<Surface>,
     /// The name of the space you are in, just before the space dots.
     pub(super) space_name: Retained<NSTextField>,
@@ -92,9 +92,11 @@ fn build_bar_button(
     button
 }
 
-/// The empty slot after the downloads button on the tool shelf. A private window puts "Private" in it.
+/// The slot after the downloads button on the tool shelf. It says "Alpha",
+/// and a private window puts "Private" in its place.
 fn build_bar_tag(mtm: MainThreadMarker, parent: &NSView) -> Retained<Surface> {
     let tag = Surface::new(mtm, Fill::Clear, 0.0);
+    super::alpha_tag::build(mtm, &tag);
     parent.addSubview(&tag);
     tag
 }

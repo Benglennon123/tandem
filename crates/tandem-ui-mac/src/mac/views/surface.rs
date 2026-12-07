@@ -75,6 +75,8 @@ pub(crate) enum Fill {
     Scrim,
     /// The `wash` header bar of a card floating over the page, such as Glance.
     Bar,
+    /// A quiet `wash` tag on the tool shelf, such as "Alpha".
+    Tag,
     /// One agent accent, whichever is chosen. For the accent picker's previews.
     Swatch(Accent),
     /// A quiet button on the control pill and its cards: clear at rest.
@@ -148,7 +150,8 @@ impl Fill {
             | Self::Address { hovered: true }
             | Self::Tile { selected: true, .. }
             | Self::Tile { hovered: true, .. }
-            | Self::Bar => Some((Color::Wash, 1.0)),
+            | Self::Bar
+            | Self::Tag => Some((Color::Wash, 1.0)),
             Self::Tile { .. } => Some((Color::Wash, TILE_REST)),
             Self::Row { hovered: true, .. } => Some((Color::Wash, HOVER_WASH)),
             Self::Badge | Self::Separator => Some((Color::Rule, 1.0)),
