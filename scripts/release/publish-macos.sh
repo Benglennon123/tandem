@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes a release made by release-macos.sh on this repo's GitHub Releases. See
-# docs/releasing.md.
+# releasing.md in the private tandem-notes repo.
 #
 # The release goes up as a draft under the tag v<version>, its files are uploaded, and
 # only then is it published and marked latest. So the site's /appcast.xml never points
