@@ -132,6 +132,8 @@ pub(super) struct Cx {
     relayout: RefCell<Option<Box<dyn Fn()>>>,
     /// Leaves the page, as Done does. Set once the page exists.
     leave: RefCell<Option<Box<dyn Fn()>>>,
+    /// Runs after an import finished and merged into history. Set by the welcome.
+    imported: RefCell<Option<Box<dyn Fn()>>>,
 }
 
 impl Cx {
@@ -145,7 +147,21 @@ impl Cx {
             actions: RefCell::new(Vec::new()),
             relayout: RefCell::new(None),
             leave: RefCell::new(None),
+            imported: RefCell::new(None),
         })
+    }
+
+    /// Sets what runs after an import finished, such as loading the welcome's
+    /// Essentials while the human is still on the import step.
+    fn set_imported(&self, f: impl Fn() + 'static) {
+        *self.imported.borrow_mut() = Some(Box::new(f));
+    }
+
+    /// Tells the page an import finished and its history is merged.
+    pub(super) fn imported(&self) {
+        if let Some(f) = self.imported.borrow().as_ref() {
+            f();
+        }
     }
 
     /// Sets what [`Cx::open_page`] runs to leave the page first.

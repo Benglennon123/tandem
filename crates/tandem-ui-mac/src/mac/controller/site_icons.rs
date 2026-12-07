@@ -43,7 +43,13 @@ struct Hub {
 
 /// Calls `watcher` each time a site icon arrives, for as long as it is held.
 pub(super) fn watch_site_icons(watcher: &IconWatcher) {
-    HUB.with(|hub| hub.borrow_mut().watchers.push(Rc::downgrade(watcher)));
+    let weak = Rc::downgrade(watcher);
+    HUB.with(|hub| {
+        let mut hub = hub.borrow_mut();
+        if !hub.watchers.iter().any(|w| RcWeak::ptr_eq(w, &weak)) {
+            hub.watchers.push(weak);
+        }
+    });
 }
 
 thread_local! {
@@ -97,6 +103,23 @@ impl State {
             let service = hub.service();
             for page in pages {
                 service.request(page);
+            }
+        });
+    }
+
+    /// Asks for the icons of `pages`' sites ahead of any already asked, for
+    /// icons someone is looking at now. Never in a private window.
+    pub(super) fn request_icons_first(&self, pages: &[String]) {
+        if self.kind().is_private() || pages.is_empty() {
+            return;
+        }
+        HUB.with(|hub| {
+            let mut hub = hub.borrow_mut();
+            self.join_hub(&mut hub);
+            let service = hub.service();
+            // Last first, so they keep their order at the front of the queue.
+            for page in pages.iter().rev() {
+                service.request_first(page);
             }
         });
     }

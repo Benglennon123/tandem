@@ -17,6 +17,7 @@
 //! - [`cache`]: origin keys, freshness and the on-disk store.
 //! - [`fetch`]: one site's icon over HTTP, with timeouts and size limits.
 //! - [`service`]: background threads that serve the cache and fetch politely.
+//! - `queue`: the fetch queue, with sites in view first.
 
 pub mod cache;
 pub mod fetch;
@@ -27,6 +28,7 @@ pub mod image;
 pub mod legibility;
 pub mod parse;
 pub mod pixels;
+mod queue;
 pub mod service;
 pub mod variants;
 

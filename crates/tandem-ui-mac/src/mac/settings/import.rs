@@ -284,6 +284,7 @@ impl ImportSection {
                         *row.added.borrow_mut() = added;
                     }
                 }
+                self.cx.imported();
                 State::Done(record)
             }
             Err(ImportError::NeedsFullDiskAccess(_)) => State::Blocked,

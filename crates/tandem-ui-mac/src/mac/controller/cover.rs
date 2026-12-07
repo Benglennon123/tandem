@@ -255,11 +255,12 @@ impl CoverHost {
         .unwrap_or_default()
     }
 
-    /// Asks for the site icons of `pages` before any visit. Calls `watcher` each
-    /// time one arrives, while the caller holds it.
+    /// Asks for the site icons of `pages` before any visit, ahead of icons
+    /// asked for the sidebar. Calls `watcher` each time one arrives, while the
+    /// caller holds it.
     pub(crate) fn request_site_icons(&self, pages: &[String], watcher: &IconWatcher) {
         watch_site_icons(watcher);
-        self.with_state(|s| s.request_icons(pages.iter().map(String::as_str)));
+        self.with_state(|s| s.request_icons_first(pages));
     }
 
     /// The icon a tile for `url` shows in this window's appearance, or `None`

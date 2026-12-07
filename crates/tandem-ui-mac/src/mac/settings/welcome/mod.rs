@@ -151,6 +151,14 @@ impl Welcome {
                 this.layout();
             }
         });
+        // Suggestions and their icons start loading as soon as an import lands,
+        // so the Essentials step is ready when the human gets there.
+        let weak: Weak<Self> = Rc::downgrade(&this);
+        cx.set_imported(move || {
+            if let Some(this) = weak.upgrade() {
+                this.essentials.load(this.host.essential_urls());
+            }
+        });
         let weak: Weak<Self> = Rc::downgrade(&this);
         this.stage.on_event(move |event| {
             let Some(this) = weak.upgrade() else { return };
