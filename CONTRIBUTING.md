@@ -8,10 +8,6 @@ tandem is built by one person, in spare time, for fun. Thank you for taking a lo
 - A pull request may wait a while, or not be merged at all. That is not a judgment of the work. Reviewing takes time, and the browser has a clear direction.
 - There is no roadmap or release schedule to promise against.
 
-## Be kind
-
-Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
-
 ## Before you start
 
 - Bug reports are the most useful thing you can send. Say what you did, what you expected and what happened, with your macOS version and tandem version.
