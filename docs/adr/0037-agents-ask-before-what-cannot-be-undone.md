@@ -1,6 +1,6 @@
 # 0037. Agents ask before what cannot be undone
 
-- Status: proposed. Where the ask shows is amended by [0059](0059-approvals-ask-in-the-agent-panel.md)
+- Status: proposed. Where the ask shows is amended by [0059](0059-approvals-ask-in-the-agent-panel.md). How the agent waits is amended by [0065](0065-agents-wait-for-the-humans-answer.md)
 - Date: 2026-11-30
 
 Builds on [0008](0008-page-prompts-pause-the-agent.md) and [0028](0028-agents-take-the-humans-tabs.md).

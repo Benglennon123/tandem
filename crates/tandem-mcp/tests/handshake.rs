@@ -212,3 +212,69 @@ async fn execute_runs_a_whole_task_and_returns_only_the_answer() {
     );
     assert_eq!(out["logs"], json!(["step 1"]));
 }
+
+#[cfg(feature = "code-mode")]
+#[tokio::test]
+async fn execute_waits_for_the_humans_answer_before_it_returns() {
+    let (broker, _) = support::broker(support::sign_in());
+    let served = std::sync::Arc::clone(&broker);
+    let (client, server_io) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(async move {
+        let running = TandemServer::new(served).serve(server_io).await.unwrap();
+        let _ = running.waiting().await;
+    });
+    let (rd, mut wr) = tokio::io::split(client);
+    let mut rd = BufReader::new(rd);
+    send(
+        &mut wr,
+        json!({
+            "jsonrpc": "2.0", "id": 0, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "test", "version": "0" }
+            }
+        }),
+    )
+    .await;
+    recv(&mut rd).await;
+    send(
+        &mut wr,
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+    )
+    .await;
+
+    // The human answers a moment after the agent's script asks.
+    let human = std::sync::Arc::clone(&broker);
+    tokio::spawn(async move {
+        loop {
+            let waiting: Vec<_> = human
+                .all_tabs()
+                .into_iter()
+                .filter(|t| matches!(t.control, tandem_core::Control::AwaitingApproval { .. }))
+                .map(|t| t.id)
+                .collect();
+            if let Some(&tab) = waiting.first() {
+                human.answer(tab, tandem_core::Answer::Once).await.unwrap();
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    });
+    let code = r"
+        const tab = tandem.openTab();
+        return tandem.evaluate(tab, 'document.title');
+    ";
+    let resp = call(&mut rd, &mut wr, 1, "execute", json!({ "code": code })).await;
+    let out = body(&resp);
+    assert!(
+        out["error"]
+            .as_str()
+            .unwrap()
+            .contains("waits for the human to approve"),
+        "{out}"
+    );
+    let answered = out["approval"]["answered"][0].as_str().unwrap();
+    assert!(answered.contains("allowed scripts"), "{out}");
+    assert!(out["approval"].get("still_waiting").is_none(), "{out}");
+}

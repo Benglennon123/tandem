@@ -3,7 +3,8 @@
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
-use rmcp::{ErrorData as McpError, tool, tool_router};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData as McpError, RoleServer, tool, tool_router};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tandem_codemode::Outcome;
@@ -82,6 +83,7 @@ impl TandemServer {
     async fn execute(
         &self,
         Parameters(args): Parameters<ExecuteArgs>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let agent = self.agent();
         if let Some(task) = &args.task {
@@ -115,7 +117,12 @@ impl TandemServer {
             self.broker()
                 .set_proven(agent, trace.proven(args.code, names));
         }
-        let result = render(outcome, site_rule_fields(self.broker(), agent));
+        // A held action waits for the human here, so the agent hears the answer in
+        // this call instead of ending its turn. See ADR 0065.
+        let mut extra = Map::new();
+        super::approval::wait(self.broker(), agent, &context, &mut extra).await;
+        extra.extend(site_rule_fields(self.broker(), agent));
+        let result = render(outcome, extra);
         super::bytes::log(
             "execute",
             agent,
