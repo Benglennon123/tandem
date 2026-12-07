@@ -15,8 +15,6 @@ pub(crate) mod media {
     pub(crate) const AUDIO: u32 = 1 << 0;
     /// Camera.
     pub(crate) const VIDEO: u32 = 1 << 1;
-    /// Audio of a captured screen or tab.
-    pub(crate) const DESKTOP_AUDIO: u32 = 1 << 2;
     /// A captured screen, window or tab.
     pub(crate) const DESKTOP_VIDEO: u32 = 1 << 3;
 }
@@ -36,7 +34,12 @@ pub(crate) mod request {
 }
 
 /// Splits media access bits into permissions, each with the bits it grants.
-/// Unknown bits are dropped.
+/// Unknown bits are dropped, and so is screen audio.
+///
+/// Screen audio is the whole system's output, the call's own included, so
+/// granting it with a share echoes the other side's voice back to them.
+/// Chrome on macOS shares no system audio by default either. A screen share
+/// still goes ahead without it.
 #[must_use]
 pub(crate) fn media_permissions(bits: u32) -> Vec<(SitePermission, u32)> {
     let mut out = Vec::new();
@@ -46,9 +49,8 @@ pub(crate) fn media_permissions(bits: u32) -> Vec<(SitePermission, u32)> {
     if bits & media::AUDIO != 0 {
         out.push((SitePermission::Microphone, media::AUDIO));
     }
-    let screen = bits & (media::DESKTOP_AUDIO | media::DESKTOP_VIDEO);
-    if screen != 0 {
-        out.push((SitePermission::ScreenShare, screen));
+    if bits & media::DESKTOP_VIDEO != 0 {
+        out.push((SitePermission::ScreenShare, media::DESKTOP_VIDEO));
     }
     out
 }
@@ -247,6 +249,9 @@ mod tests {
     use super::*;
     use SitePermission::*;
 
+    /// Audio of a captured screen or tab, which tandem never grants.
+    const DESKTOP_AUDIO: u32 = 1 << 2;
+
     #[test]
     fn media_bits_map_to_permissions() {
         assert_eq!(
@@ -254,9 +259,10 @@ mod tests {
             [(Camera, media::VIDEO), (Microphone, media::AUDIO)]
         );
         assert_eq!(
-            media_permissions(media::DESKTOP_VIDEO | media::DESKTOP_AUDIO | 1 << 9),
-            [(ScreenShare, media::DESKTOP_VIDEO | media::DESKTOP_AUDIO)]
+            media_permissions(media::DESKTOP_VIDEO | DESKTOP_AUDIO | 1 << 9),
+            [(ScreenShare, media::DESKTOP_VIDEO)]
         );
+        assert!(media_permissions(DESKTOP_AUDIO).is_empty());
         assert!(media_permissions(0).is_empty());
     }
 
