@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit reviews pull requests. Its comments are advice, never a required check.
+# CodeRabbit reviews pull requests. It requests changes on real problems and approves once they are fixed.
 # Keep it quiet: no summaries, poems or diagrams. Clippy, tests and fmt run in CI.
 language: en-GB
 
 reviews:
   profile: chill
-  request_changes_workflow: false
+  request_changes_workflow: true
   high_level_summary: false
   poem: false
   review_status: true
