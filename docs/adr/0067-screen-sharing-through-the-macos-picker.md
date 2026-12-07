@@ -26,3 +26,4 @@ Leaving a call's tab hid the call. Automatic picture in picture (ADR 0043) float
 - A floating call is not interactive yet. A click drags the window, as with a video, so muting means going back to the tab. Letting clicks reach the page is a follow-up.
 - A call whose page lays out poorly at a small size looks cramped. The window can be resized.
 - Meet's own picture in picture button stays hidden until Document Picture-in-Picture is supported.
+- A share carries no system audio. When a site asked for it, tandem used to grant the whole system's output, the call's own sound included, so the other side heard themselves echo. Chrome on macOS shares none by default either. Sharing a video's sound would need tab audio, which tandem does not capture yet.
