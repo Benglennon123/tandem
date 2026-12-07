@@ -24,8 +24,8 @@ const SHELF_EDGE: f64 = FAVICON_CENTER - TOOL_SIZE / 2.0;
 const FAVICON_CENTER: f64 = SIDEBAR_PAD + space::S8 + 9.0;
 /// Where text starts in a row with no favicon, such as the Closed row.
 const TEXT_X: f64 = SIDEBAR_PAD + space::S8;
-/// Height of the tag slot after the downloads button. A private window says
-/// "Private" there.
+/// Height of the tag slot after the downloads button. It says "Alpha", and a
+/// private window says "Private" there.
 pub const BAR_TAG_HEIGHT: f64 = 20.0;
 /// Width of the tag slot.
 const BAR_TAG_WIDTH: f64 = 64.0;

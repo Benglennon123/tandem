@@ -272,6 +272,7 @@ The sidebar ends in two shelves, sorted by job. The space row says where you are
 - The Closed row ends the tab list, just above the space row.
 - Web panel icons fill the room after agents from the right, ending in their "+" just before the account button, or at the shelf's right end without it. When they run out of room they wrap into rows above, each ending at the same place, and the space row rises to make room. The tools stay level with the bottom row.
 - No hairline parts the foot from the list. The tone of the rows is enough.
+- After the agents button, a small "Alpha" tag says tandem is early and still getting better. `caption` in `ink-2` on a `wash` pill with the `control` radius, 8 pt either side of the word. Its tooltip says "tandem is early. It gets faster and better with every update." It is ink, never the accent. A private window shows "Private" there instead. It gives way when the shelf runs out of room.
 - The foot holds only places to go and tools: spaces, settings, downloads, agents, panels and the account. Tab actions stay with the tabs.
 
 ### Essentials

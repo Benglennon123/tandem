@@ -60,6 +60,9 @@ impl State {
         }));
         set_text(&self.ui.empty, PRIVATE_EMPTY);
 
+        for old in self.ui.bar_tag.subviews().iter() {
+            old.removeFromSuperview();
+        }
         let tag = label(self.mtm, "Private", text::SMALL, Face::Ui, Color::Ink2);
         place_label(&tag, 0.0, 64.0, layout::BAR_TAG_HEIGHT);
         tag.setToolTip(Some(&NSString::from_str(
