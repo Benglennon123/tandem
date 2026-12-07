@@ -7,12 +7,14 @@
 //! light and dark. It also keeps the favicon each Essential and pinned tab's
 //! page shows, on disk by origin, so tiles keep their icons after the page
 //! unloads or tandem relaunches. Private windows never ask or keep, so they
-//! leave nothing in the profile.
+//! leave nothing in the profile. Views outside the chrome, such as the welcome's
+//! Essentials picker, ask through `CoverHost` and watch for arrivals here.
 //!
 //! What a tile shows is picked in `model::icon_fit`, so every icon reads on its
 //! tile in the current appearance.
 
 use std::cell::RefCell;
+use std::rc::{Rc, Weak as RcWeak};
 use std::sync::Arc;
 
 use objc2_app_kit::NSAppearanceCustomization;
@@ -25,14 +27,23 @@ use crate::model::Tab;
 use crate::model::icon_fit::{Fitted, IconFits, tiles};
 use crate::model::site_icons::{SiteIcons, to_keep, wanted};
 
-/// The icon service, the icons it delivered, how each fits its tile, and the
-/// windows to redraw.
+/// Told when a site icon arrives. Held weakly, so dropping it stops the calls.
+pub(crate) type IconWatcher = Rc<dyn Fn()>;
+
+/// The icon service, the icons it delivered, how each fits its tile, the
+/// windows to redraw and the other views watching.
 #[derive(Default)]
 struct Hub {
     service: Option<IconService>,
     icons: SiteIcons,
     fits: IconFits,
     windows: Vec<Weak<ChromeController>>,
+    watchers: Vec<RcWeak<dyn Fn()>>,
+}
+
+/// Calls `watcher` each time a site icon arrives, for as long as it is held.
+pub(super) fn watch_site_icons(watcher: &IconWatcher) {
+    HUB.with(|hub| hub.borrow_mut().watchers.push(Rc::downgrade(watcher)));
 }
 
 thread_local! {
@@ -187,22 +198,28 @@ impl Hub {
 
 /// Icons came in from the service. Stores them and redraws every window.
 fn arrived(key: String, icon: Arrived) {
-    let windows = HUB.with(|hub| {
+    let (windows, watchers) = HUB.with(|hub| {
         let mut hub = hub.borrow_mut();
         hub.windows.retain(|w| w.load().is_some());
+        hub.watchers.retain(|w| w.strong_count() > 0);
         let changed = match icon {
             Arrived::Site(icon) => hub.icons.set(key, icon),
             Arrived::Seen(icon) => hub.icons.set_seen(key, icon),
         };
         if changed {
-            hub.windows.clone()
+            let watchers: Vec<IconWatcher> =
+                hub.watchers.iter().filter_map(RcWeak::upgrade).collect();
+            (hub.windows.clone(), watchers)
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         }
     });
     for window in windows {
         if let Some(controller) = window.load() {
             controller.with_state(State::site_icons_changed);
         }
+    }
+    for watcher in watchers {
+        watcher();
     }
 }

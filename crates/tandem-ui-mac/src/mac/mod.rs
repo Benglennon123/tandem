@@ -55,6 +55,7 @@ pub use self::app_delegate::{AppHooks, install_app_delegate};
 pub use self::choice_menu::{MenuLine, pop_up_at_pointer};
 pub use self::content::{ContentSource, PlaceholderBrowsers, PlaceholderContent};
 pub(crate) use self::controller::CoverMode;
+pub(crate) use self::controller::IconWatcher;
 pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, TabLabel};
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};

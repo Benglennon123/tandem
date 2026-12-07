@@ -7,8 +7,7 @@
 //! macOS still blocks it, the section offers Full Disk Access as a last resort.
 //!
 //! When the human leaves the checkbox on, an import's bookmark folders also become
-//! Pinned folders and its favorites Essentials, in the window they use. The plan
-//! is `model::import_setup`.
+//! Pinned folders, in the window they use. The plan is `model::import_setup`.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -109,7 +108,7 @@ fn sidebar_checkbox(cx: &Cx) -> Retained<NSButton> {
     // SAFETY: no target or action yet. `on_action` sets both.
     let checkbox = unsafe {
         NSButton::checkboxWithTitle_target_action(
-            &NSString::from_str("Add bookmark folders to Pinned and favorites to Essentials"),
+            &NSString::from_str("Add bookmark folders to Pinned"),
             None,
             None,
             cx.mtm,
@@ -145,7 +144,7 @@ pub(super) struct ImportSection {
     view: Retained<Flipped>,
     intro: Retained<NSTextField>,
     rows: Vec<Row>,
-    /// Turns imported folders into Pinned folders and Essentials.
+    /// Turns imported folders into Pinned folders.
     sidebar: Retained<NSButton>,
     help: Retained<NSTextField>,
     open_settings: Retained<NSButton>,

@@ -14,8 +14,9 @@ use tandem_core::{SessionId, TabId};
 use super::{Browser, Section};
 use crate::UiMacError;
 
-/// Most tiles the grid holds: 4 by 4.
-pub const MAX_ESSENTIALS: usize = 16;
+/// Most tiles the grid holds: 4 by 2 at the default width. A saved session with
+/// more pins the rest.
+pub const MAX_ESSENTIALS: usize = 8;
 
 /// Every profile's grid, by profile. `None` is Default. A profile with no tiles
 /// may have no entry.

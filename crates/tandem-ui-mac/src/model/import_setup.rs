@@ -1,11 +1,14 @@
-//! Turning another browser's bookmarks into Pinned folders and Essentials.
+//! Turning another browser's bookmarks into Pinned folders.
 //!
 //! An import brings bookmarks with the folder path they sat in. Browsers wrap
 //! everything in a few root folders, such as the bookmarks bar or Firefox's toolbar,
-//! so a root is looked through: its own folders become Pinned folders, and the
-//! loose pages of a favorites root become Essentials. Any other top-level folder,
-//! such as an Arc space, becomes one Pinned folder. The human then finds their sites
-//! in the sidebar, not only in the command bar.
+//! so a root is looked through: its own folders become Pinned folders, and its
+//! loose pages become one folder named after it. Any other top-level folder, such
+//! as an Arc space, becomes one Pinned folder. The human then finds their sites in
+//! the sidebar, not only in the command bar.
+//!
+//! An import never fills the Essentials grid. The human picks Essentials
+//! themselves, in the welcome or from a tab's menu.
 //!
 //! This is plain data with no I/O. `model::browser::imported` puts the plan into a
 //! [`Browser`], and the settings import section builds it from what it read.
@@ -20,21 +23,13 @@ use tandem_import::Bookmark;
 pub const MAX_FOLDERS: usize = 20;
 /// Most tabs one imported folder holds.
 pub const MAX_FOLDER_TABS: usize = 50;
-/// Most Essentials one import adds. Matches the largest grid. The window keeps
-/// what fits its shape.
-pub const MAX_ESSENTIALS: usize = crate::model::MAX_ESSENTIALS;
-
-/// Root folders whose loose pages make good Essentials, lowercased.
-const FAVORITES: [&str; 5] = [
+/// Root folders that browsers make on their own, lowercased. They are looked through.
+const ROOTS: [&str; 10] = [
     "favorites",
     "favourites",
     "bookmarks bar",
     "bookmarks toolbar",
     "favorites bar",
-];
-
-/// Root folders that browsers make on their own, lowercased. They are looked through.
-const ROOTS: [&str; 5] = [
     "bookmarks menu",
     "other bookmarks",
     "mobile bookmarks",
@@ -42,7 +37,7 @@ const ROOTS: [&str; 5] = [
     "unsorted bookmarks",
 ];
 
-/// One page to pin or to make an Essential.
+/// One page to pin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetupPage {
     /// The page's URL.
@@ -60,28 +55,18 @@ pub struct SetupFolder {
     pub pages: Vec<SetupPage>,
 }
 
-/// What an import adds to a window: Pinned folders and Essentials.
+/// What an import adds to a window: Pinned folders.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportSetup {
     /// Folders for the Pinned section, in the browser's order.
     pub folders: Vec<SetupFolder>,
-    /// Pages for the Essentials grid, in the browser's order.
-    pub essentials: Vec<SetupPage>,
-}
-
-/// Where one bookmark goes.
-enum Place {
-    /// Into the Pinned folder with this name.
-    Folder(String),
-    /// Into the Essentials grid, or, when it is full, a folder named after the root.
-    Essential(String),
 }
 
 impl ImportSetup {
     /// True when there is nothing to add.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.folders.is_empty() && self.essentials.is_empty()
+        self.folders.is_empty()
     }
 
     /// How many pinned tabs the plan holds.
@@ -91,7 +76,7 @@ impl ImportSetup {
         self.folders.iter().map(|f| f.pages.len()).sum()
     }
 
-    /// Plans the folders and Essentials for an import's bookmarks.
+    /// Plans the folders for an import's bookmarks.
     ///
     /// Loose bookmarks outside any folder, local pages and repeats are left out.
     #[must_use]
@@ -102,7 +87,7 @@ impl ImportSetup {
             if !is_web_url(&bookmark.url) {
                 continue;
             }
-            let Some(place) = place(&bookmark.folder) else {
+            let Some(folder) = folder(&bookmark.folder) else {
                 continue;
             };
             if !seen.insert(bookmark.url.as_str()) {
@@ -112,12 +97,7 @@ impl ImportSetup {
                 url: bookmark.url.clone(),
                 title: bookmark.title.clone(),
             };
-            match place {
-                Place::Essential(_) if setup.essentials.len() < MAX_ESSENTIALS => {
-                    setup.essentials.push(page);
-                }
-                Place::Essential(name) | Place::Folder(name) => setup.pin(name, page),
-            }
+            setup.pin(folder, page);
         }
         setup
     }
@@ -142,19 +122,15 @@ impl ImportSetup {
     }
 }
 
-/// Where a bookmark in `folder` goes, or `None` to leave it in history only.
-fn place(folder: &[String]) -> Option<Place> {
+/// The Pinned folder a bookmark in `folder` goes to, or `None` to leave it in
+/// history only.
+fn folder(folder: &[String]) -> Option<String> {
     let top = folder.first().map(|f| f.trim()).filter(|f| !f.is_empty())?;
-    let lower = top.to_lowercase();
-    let favorite = FAVORITES.contains(&lower.as_str());
-    if !favorite && !ROOTS.contains(&lower.as_str()) {
-        return Some(Place::Folder(top.to_owned()));
+    if !ROOTS.contains(&top.to_lowercase().as_str()) {
+        return Some(top.to_owned());
     }
-    match folder.get(1).map(|f| f.trim()).filter(|f| !f.is_empty()) {
-        Some(inner) => Some(Place::Folder(inner.to_owned())),
-        None if favorite => Some(Place::Essential(top.to_owned())),
-        None => Some(Place::Folder(top.to_owned())),
-    }
+    let inner = folder.get(1).map(|f| f.trim()).filter(|f| !f.is_empty());
+    Some(inner.unwrap_or(top).to_owned())
 }
 
 fn is_web_url(url: &str) -> bool {
@@ -192,50 +168,37 @@ mod tests {
             bookmark("Local", "file:///tmp/a.html", &["Bookmarks bar", "Docs"]),
             bookmark("Again", "https://docs.rs/objc2", &["Other bookmarks"]),
         ]);
-        assert_eq!(names(&setup), ["Docs", "Other bookmarks"]);
+        assert_eq!(names(&setup), ["Bookmarks bar", "Docs", "Other bookmarks"]);
+        assert_eq!(setup.folders[0].pages.len(), 1, "loose pages get their own");
         assert_eq!(
-            setup.folders[0].pages.len(),
+            setup.folders[1].pages.len(),
             2,
             "nested folders join theirs"
         );
-        assert_eq!(setup.folders[1].pages.len(), 1, "repeat drops");
-        assert_eq!(setup.essentials.len(), 1);
-        assert_eq!(setup.essentials[0].url, "https://www.rust-lang.org/");
-        assert_eq!(setup.pinned_count(), 3);
+        assert_eq!(setup.folders[2].pages.len(), 1, "repeat drops");
+        assert_eq!(setup.pinned_count(), 4);
     }
 
     #[test]
-    fn arc_spaces_become_folders_and_favorites_essentials() {
+    fn arc_spaces_and_favorites_become_folders() {
         let setup = ImportSetup::from_bookmarks(&[
             bookmark("GitHub", "https://github.com/", &["Favorites"]),
             bookmark("Linear", "https://linear.app/", &["Work"]),
             bookmark("Docs", "https://docs.rs/", &["Work", "Rust"]),
             bookmark("Figma", "https://figma.com/", &["Design"]),
         ]);
-        assert_eq!(names(&setup), ["Work", "Design"]);
-        assert_eq!(setup.folders[0].pages.len(), 2);
-        assert_eq!(setup.essentials.len(), 1);
+        assert_eq!(names(&setup), ["Favorites", "Work", "Design"]);
+        assert_eq!(setup.folders[1].pages.len(), 2);
     }
 
     #[test]
-    fn firefox_toolbar_pages_are_essentials() {
+    fn firefox_toolbar_pages_are_pinned() {
         let setup = ImportSetup::from_bookmarks(&[
             bookmark("Zen", "https://zen-browser.app/", &["Bookmarks toolbar"]),
             bookmark("Menu", "https://menu.test/", &["Bookmarks menu"]),
         ]);
-        assert_eq!(setup.essentials[0].url, "https://zen-browser.app/");
-        assert_eq!(names(&setup), ["Bookmarks menu"]);
-    }
-
-    #[test]
-    fn a_full_grid_spills_into_a_folder() {
-        let bookmarks: Vec<Bookmark> = (0..MAX_ESSENTIALS + 3)
-            .map(|i| bookmark("P", &format!("https://p{i}.test/"), &["Favorites"]))
-            .collect();
-        let setup = ImportSetup::from_bookmarks(&bookmarks);
-        assert_eq!(setup.essentials.len(), MAX_ESSENTIALS);
-        assert_eq!(names(&setup), ["Favorites"]);
-        assert_eq!(setup.folders[0].pages.len(), 3);
+        assert_eq!(names(&setup), ["Bookmarks toolbar", "Bookmarks menu"]);
+        assert_eq!(setup.folders[0].pages[0].url, "https://zen-browser.app/");
     }
 
     #[test]

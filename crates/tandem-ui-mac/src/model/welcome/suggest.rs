@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use tandem_history::HistoryEntry;
 
-/// Most Essentials the welcome suggests.
-pub const MAX_SUGGESTIONS: usize = 8;
+/// Most Essentials the welcome suggests: three rows of the picker.
+pub const MAX_SUGGESTIONS: usize = 12;
 /// How many of the suggestions start ticked.
 pub const PRESELECTED: usize = 4;
 

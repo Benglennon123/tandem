@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Checks what tandem draws, with nobody at the Mac.
 #
-#   scripts/check/visual-check.sh [--app PATH] [--out DIR] [--steps a,b,c]
+#   scripts/check/visual-check.sh [--app PATH] [--out DIR] [--steps a,b,c] [--seed DIR]
+#
+# --seed copies a profile folder in first, such as one with history.sqlite so the
+# Essentials step has sites to show.
 #
 # Launches the app bundle once per welcome step, in the background, on a fresh
 # temp profile, with TANDEM_PROBE_DIR set. The app writes its windows as PNGs and
@@ -13,11 +16,13 @@ set -euo pipefail
 app=target/bundle/tandem-shell.app
 out=target/visual
 steps=hello,import,essentials,search,permissions,default_browser
+seed=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --app) app="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --steps) steps="$2"; shift 2 ;;
+    --seed) seed="$2"; shift 2 ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -42,6 +47,8 @@ for step in "${list[@]}"; do
   # A short path: a Unix socket path holds at most 104 bytes.
   dir=$(mktemp -d /tmp/tandem-visual.XXXXXX)
   mkdir -p "$dir/profile" "$out/$step"
+  # A profile to start from, such as one with history for the Essentials step.
+  if [[ -n "$seed" ]]; then cp -R "$seed/." "$dir/profile/"; fi
   # A welcome left open at this step, as if tandem quit there.
   printf '{"welcome":{"shown":true,"resume":{"step":"%s","essentials":[]}}}\n' "$step" > "$dir/profile/settings.json"
   log="$out/$step/app.log"

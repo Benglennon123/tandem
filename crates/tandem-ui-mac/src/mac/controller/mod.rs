@@ -129,6 +129,7 @@ pub use self::quick::QuickRoute;
 pub(crate) use self::quick::show_quick_window;
 use self::rows::*;
 use self::sidebar::*;
+pub(crate) use self::site_icons::IconWatcher;
 use self::tab_drag::Drag;
 pub(crate) use self::takeover::InputMonitor;
 use self::toolbar::*;

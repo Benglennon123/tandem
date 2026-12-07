@@ -11,6 +11,7 @@
 //!   The sidebar and the command bar keep working. Showing another tab or space
 //!   leaves the page, and Cmd+W closes it instead of the tab under it.
 
+use super::site_icons::{IconWatcher, watch_site_icons};
 use super::*;
 
 /// Where a covering page sits.
@@ -252,6 +253,19 @@ impl CoverHost {
                 .collect()
         })
         .unwrap_or_default()
+    }
+
+    /// Asks for the site icons of `pages` before any visit. Calls `watcher` each
+    /// time one arrives, while the caller holds it.
+    pub(crate) fn request_site_icons(&self, pages: &[String], watcher: &IconWatcher) {
+        watch_site_icons(watcher);
+        self.with_state(|s| s.request_icons(pages.iter().map(String::as_str)));
+    }
+
+    /// The icon a tile for `url` shows in this window's appearance, or `None`
+    /// for the letter.
+    pub(crate) fn site_icon(&self, url: &str) -> Option<Arc<[u8]>> {
+        self.with_state(|s| s.page_icon(url)).flatten()
     }
 
     /// Adds pages, as URL and title, to the Essentials shown now. Returns how many.

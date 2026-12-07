@@ -280,8 +280,8 @@ The sidebar ends in two shelves, sorted by job. The space row says where you are
 ### Essentials
 
 - Essentials are a grid of favicon tiles under the address bar, the same in every space. Tiles are slim, `essential-tile` high, and squircles with the `tile-radius` corner. Rows span the sidebar's width edge to edge, with nothing left over, so the grid sits in the column's flow like the rows under it.
-- The grid takes the fewest rows that keep tiles at least 48 pt wide, then spreads the tiles evenly over them: 5 tiles are 3 and 2, not 4 and 1. A row holds at least 3 slots, so one tile still reads as a grid. A slot with no tile is a `rule` hairline with no fill, in the same squircle. It holds 16 and no more. An empty grid takes no room but a thin band under the address bar, where a dropped tab starts it.
-- With tabs on top, the tiles sit in one row in the strip, with no empty slots, up to the same 16.
+- The grid takes the fewest rows that keep tiles at least 48 pt wide, then spreads the tiles evenly over them: 5 tiles are 3 and 2, not 4 and 1. A row holds at least 3 slots, so one tile still reads as a grid. A slot with no tile is a `rule` hairline with no fill, in the same squircle. It holds 8 and no more. An empty grid takes no room but a thin band under the address bar, where a dropped tab starts it.
+- With tabs on top, the tiles sit in one row in the strip, with no empty slots, up to the same 8.
 - The grid holds still while spaces slide. Only the pages under it move.
 - A tile at rest sits on `tile-rest`. Hover fills it with `wash` and shows the page title as a tooltip. The active tile gets `wash` and a 1 pt `ink` outline. Tiles are yours, so never the accent.
 - A tile that left its pinned page shows the return arrow in `ink-3` in its top right corner.
