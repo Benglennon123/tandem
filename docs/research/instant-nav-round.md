@@ -49,6 +49,25 @@ Baseline, 2026-12-07. `just instant-bench --browser tandem --browser chrome --ph
 Where the time goes. A loaded hidden tab is a frame or two in both browsers. An unloaded tab is the wait: the live page needs a new browser and renderer (the document starts about 20 ms after the press), one round trip for HN and docs.rs, which revalidate, then layout to first paint (another 45 to 50 ms). The last frame hides it, but the page under it is not live for about 100 ms.
 
 - 2026-12-07, round 1: `TANDEM_TAB_AHEAD`. An unloaded tab loads again, hidden, once the pointer rests on its row for 120 ms. One at a time. One not opened unloads again 10 s after the pointer leaves. The bench now rests the pointer on the row 216 ms before the press, as for a link, in both browsers. `--ab TANDEM_TAB_AHEAD=0 TANDEM_TAB_AHEAD=1 --phases tabs --sites 5 --rounds 3`, live page of the unloaded return: p50 105 to 15 ms, p75 122 to 16 ms, p95 128 to 45 ms, under 50 ms 0% to 100%. The reload starts about 85 ms before the press, so MDN and lobste.rs painted before it. Memory end +7 MB, peak +29 MB. `just mem-tabs 20` with the flag: 2293 MB against 2324 MB off, level, Chrome 2899 MB. Kept, behind the flag, off. Turning it on is the human's call.
+- 2026-12-07, checked, nothing to change: is a loaded tab's 2 ms return honest? A second animation frame after the tab turns visible, read 300 ms later, came 11 to 21 ms after the press in tandem and 8 to 17 ms in Chrome, at 4 tabs and at 10 (more than the 5 frames Chromium keeps saved). The page is on screen within a frame or two in both. Kept local, no PR.
+- 2026-12-07, checked, nothing to change: an unloaded return with no hover. The document starts 26 to 32 ms after the press in tandem against 13 to 18 ms in Chrome (a new tab over DevTools). The browser is made a run loop turn after the press, so at most about 10 ms is there to win. The first byte is at once from the cache, or one round trip for HN and docs.rs, which revalidate. First paint then takes 50 to 80 ms in both browsers: a new renderer and layout. No change gets this under 50 ms without keeping the page, and the last frame already covers it in 11 to 34 ms.
+
+#### Tab switch summary
+
+| | Before | After, `TANDEM_TAB_AHEAD=1` |
+| --- | --- | --- |
+| Loaded tab return, p75 / p95 | 3 / 7 ms | 2 / 5 ms (unchanged path) |
+| Unloaded return, on screen (last frame), p75 / p95 | 31 / 34 ms | 16 / 47 ms (live page) |
+| Unloaded return, live page, p75 / p95 | 122 / 128 ms | 16 / 45 ms |
+| Unloaded return, live page under 50 ms | 0% | 100% |
+| `just mem-tabs 20` | 2324 MB | 2293 MB (Chrome 2899 MB) |
+
+Shipped into this branch: `TANDEM_TAB_AHEAD`, off by default (PR #372), and the bench's rest on the row before an unloaded return, with a log of where each reload spends its time.
+
+For the human:
+- Turning `TANDEM_TAB_AHEAD` on by default. It reloads a tab the pointer rests on for 120 ms, so a pass that stops on a row without clicking reloads that page once, and it unloads again 10 s later. Watch for waste in the trials, as for hover prerender.
+- It only helps the pointer. Keyboard switching onto an unloaded tab still shows the last frame, then the live page about 100 ms later.
+- A faster live page with no warning needs either keeping more pages (memory) or a CEF patch to reload an unloaded tab as a history navigation, from the cache without revalidating, as Chromium does for back and forward. That would save one round trip on pages that revalidate. Not tried.
 
 ### Back and forward, 2026-12-07
 
