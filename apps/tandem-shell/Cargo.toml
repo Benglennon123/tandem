@@ -15,7 +15,7 @@ cef = [
     "tandem-engine-cef/cef", "dep:tokio", "dep:url", "dep:async-trait", "dep:serde_json",
     "dep:tandem-broker", "dep:tandem-mcp", "dep:tandem-session", "dep:tandem-site-rules", "dep:tandem-recipes", "dep:tandem-tailors", "dep:tandem-account",
     "dep:tandem-ui-mac", "dep:tandem-access", "dep:tandem-settings", "dep:tandem-durable", "dep:tandem-history", "dep:tandem-import", "dep:tandem-extensions", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
-    "dep:block2", "dep:objc2-user-notifications", "dep:tandem-passkeys", "dep:tandem-memory", "dep:tandem-adblock",
+    "dep:block2", "dep:objc2-user-notifications", "dep:plist", "dep:tandem-passkeys", "dep:tandem-memory", "dep:tandem-adblock",
     # V8: agents get the code mode `execute` tool.
     "tandem-mcp/code-mode",
 ]
@@ -65,9 +65,10 @@ tandem-import = { workspace = true, optional = true }
 tandem-extensions = { workspace = true, optional = true }
 tandem-passkeys = { workspace = true, optional = true }
 objc2 = { workspace = true, optional = true }
-objc2-app-kit = { workspace = true, optional = true, features = ["NSView", "NSRunningApplication", "NSWindow"] }
+objc2-app-kit = { workspace = true, optional = true, features = ["NSAlert", "NSButton", "NSControl", "NSView", "NSRunningApplication", "NSWindow"] }
 objc2-foundation = { workspace = true, optional = true, features = ["NSGeometry", "NSBundle", "NSError", "NSProcessInfo", "NSString"] }
 block2 = { workspace = true, optional = true }
+plist = { workspace = true, optional = true }
 objc2-user-notifications = { workspace = true, optional = true, features = [
     "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger",
     "UNUserNotificationCenter",
