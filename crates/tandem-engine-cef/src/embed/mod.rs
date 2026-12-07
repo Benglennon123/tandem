@@ -30,6 +30,7 @@ mod display;
 mod download;
 mod favicon_fetch;
 mod find;
+mod frame_check;
 mod hang;
 pub(crate) mod jsdialog;
 mod keyboard;

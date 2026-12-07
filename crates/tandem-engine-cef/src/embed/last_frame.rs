@@ -3,18 +3,22 @@
 //! and once a page has loaded, so it can show while the page loads again later.
 //! See `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
-//! The capture goes through in-process DevTools, the one way to read a windowed
-//! browser's pixels, from the page's compositor surface. The observer it needs is
-//! removed again at once, so a human's page keeps no DevTools session. Pages
-//! that must never be kept are refused, see [`crate::frame_guard`].
+//! The page is first asked from inside its main frame whether it is at its top
+//! and holds a secret field, see [`super::frame_check`]. Pages that must never be
+//! kept are refused, see [`crate::frame_guard`]. The pixels come from the page's
+//! compositor surface through [`CAPTURE`], which tandem's CEF patch answers in the
+//! browser process. `Page.captureScreenshot` cost renderer memory that never came
+//! back: its clip emulates another viewport and draws the page again, and its
+//! DevTools session stayed attached for the browser's life. So the page's
+//! renderer is never touched. The message observer the reply needs lives in the
+//! browser process only and is removed again at once.
 
 use std::time::Duration;
 
 use serde_json::json;
 
-use super::{BrowserHandle, devtools, no_store, post_to_ui};
+use super::{BrowserHandle, devtools, frame_check, no_store, post_to_ui};
 use crate::agent::capture;
-use crate::frame_guard;
 
 /// How long a capture may take before it is given up.
 const TIMEOUT: Duration = Duration::from_millis(400);
@@ -22,8 +26,17 @@ const TIMEOUT: Duration = Duration::from_millis(400);
 /// JPEG quality. The frame shows for a moment, until the page paints.
 const QUALITY: u32 = 70;
 
-/// The widest frame kept, in CSS pixels.
-const MAX_WIDTH: f64 = 1600.0;
+/// The widest frame kept, in pixels.
+const MAX_WIDTH: u32 = 1600;
+
+/// The tallest frame kept, in pixels.
+const MAX_HEIGHT: u32 = 4000;
+
+/// Not a protocol method: tandem's CEF patch copies the page's surface for it,
+/// as Chrome does for its tab thumbnails, scaled in the GPU and encoded off the
+/// UI thread. It opens no DevTools session, so the page's renderer is never
+/// touched. See `scripts/release/cef-patches/0007-capture-surface.patch`.
+const CAPTURE: &str = "Tandem.captureSurface";
 
 /// A captured frame.
 #[derive(Debug, Clone)]
@@ -126,7 +139,7 @@ fn capture(
                         .flatten()
                 })
             });
-            devtools::release(&handle);
+            devtools::unobserve(&handle);
             finish(handle, taken);
         });
     if let Err(error) = spawned {
@@ -135,57 +148,53 @@ fn capture(
 }
 
 async fn capture_now(handle: BrowserHandle, top_only: bool) -> Option<Taken> {
-    let tools = devtools::DevTools::attach(handle).await.ok()?;
-    let metrics = tools.call("Page.getLayoutMetrics", json!({})).await.ok()?;
-    let layout = capture::layout(&metrics)?;
-    let at_top = is_at_top(&layout);
-    if top_only && !at_top {
+    let check = frame_check::ask(&handle).await?;
+    if top_only && !check.at_top {
         return None;
     }
-    let check = tools
-        .call("Runtime.evaluate", frame_guard::secret_check())
-        .await
-        .ok()?;
-    if frame_guard::shows_secret(&check) {
+    if check.secret {
         tracing::debug!("frame refused: a secret field is in use");
         return None;
     }
-    let params = params(&layout);
-    let reply = tools.call("Page.captureScreenshot", params).await.ok()?;
-    let jpeg = capture::image(&reply).ok()?;
-    Some(Taken { jpeg, at_top })
-}
-
-/// True when the page is scrolled to its top left.
-fn is_at_top(layout: &capture::Layout) -> bool {
-    layout.viewport.y.abs() < 1.0 && layout.viewport.x.abs() < 1.0
-}
-
-/// How much the capture shrinks the viewport: to [`MAX_WIDTH`] at most.
-fn shrink(layout: &capture::Layout) -> f64 {
-    (MAX_WIDTH / layout.viewport.width.max(1.0)).min(1.0)
-}
-
-/// The capture: the visible viewport, at most [`MAX_WIDTH`] CSS pixels wide, one
-/// image pixel per CSS pixel or fewer.
-fn params(layout: &capture::Layout) -> serde_json::Value {
-    let view = layout.viewport;
-    let device = if layout.device_scale > 0.0 {
-        layout.device_scale
-    } else {
-        1.0
+    let tools = devtools::DevTools::attach(handle).await.ok()?;
+    let reply = match tools.call(CAPTURE, params()).await {
+        Ok(reply) => reply,
+        Err(error) => {
+            warn_unpatched(&error.to_string());
+            return None;
+        }
     };
-    let shrink = shrink(layout);
-    json!({
-        "format": "jpeg",
-        "quality": QUALITY,
-        "clip": {
-            "x": view.x, "y": view.y, "width": view.width, "height": view.height,
-            "scale": shrink / device,
-        },
-        "fromSurface": true,
-        "optimizeForSpeed": true,
+    let jpeg = capture::image(&reply).ok()?;
+    Some(Taken {
+        jpeg,
+        at_top: check.at_top,
     })
+}
+
+/// A CEF built without patch 0007 sends [`CAPTURE`] on to Chromium, which does
+/// not know it, so no frame is ever kept. Says so once.
+fn warn_unpatched(error: &str) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    if is_unknown_method(error) {
+        WARNED.call_once(|| {
+            tracing::warn!(
+                "frames are off: this CEF lacks tandem's capture patch 0007, rebuild it"
+            );
+        });
+    } else {
+        tracing::debug!(%error, "frame not captured");
+    }
+}
+
+/// True for Chromium's answer to a method it does not know.
+fn is_unknown_method(error: &str) -> bool {
+    error.contains("wasn't found") || error.contains("not found")
+}
+
+/// The capture's parameters: the whole view, at most [`MAX_WIDTH`] pixels wide
+/// and never more than one pixel per CSS pixel.
+fn params() -> serde_json::Value {
+    json!({ "maxWidth": MAX_WIDTH, "maxHeight": MAX_HEIGHT, "quality": QUALITY })
 }
 
 #[cfg(test)]
@@ -193,37 +202,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_frame_is_the_viewport_at_one_pixel_per_css_pixel() {
-        let layout = capture::Layout {
-            viewport: capture::Area {
-                x: 0.0,
-                y: 300.0,
-                width: 1280.0,
-                height: 800.0,
-            },
-            content_width: 1280.0,
-            content_height: 4000.0,
-            device_scale: 2.0,
-        };
-        let p = params(&layout);
-        assert_eq!(p["clip"]["y"], 300.0);
-        assert_eq!(p["clip"]["scale"], 0.5);
-        let wide = capture::Layout {
-            viewport: capture::Area {
-                width: 3200.0,
-                ..layout.viewport
-            },
-            ..layout
-        };
-        assert_eq!(params(&wide)["clip"]["scale"], 0.25);
-        assert!(!is_at_top(&layout));
-        let top = capture::Layout {
-            viewport: capture::Area {
-                y: 0.0,
-                ..layout.viewport
-            },
-            ..layout
-        };
-        assert!(is_at_top(&top));
+    fn the_capture_is_small_and_bounded() {
+        let p = params();
+        assert_eq!(p["maxWidth"], 1600);
+        assert_eq!(p["maxHeight"], 4000);
+        assert_eq!(p["quality"], 70);
+    }
+
+    #[test]
+    fn an_unpatched_cef_is_told_apart() {
+        assert!(is_unknown_method(
+            "Tandem.captureSurface: 'Tandem.captureSurface' wasn't found"
+        ));
+        assert!(!is_unknown_method("Tandem.captureSurface: capture failed"));
     }
 }

@@ -155,7 +155,7 @@ pub(crate) struct Walk {
 }
 
 /// Memory of the browser's whole process tree, in MB.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Memory {
     /// At the end of the run, before quitting.
     pub(crate) end_mb: f64,
@@ -165,6 +165,9 @@ pub(crate) struct Memory {
     /// end of the run. A process that exited before the end is left out.
     #[serde(default)]
     pub(crate) cpu_s: f64,
+    /// At the end of the run, by process role, in MB.
+    #[serde(default)]
+    pub(crate) end_by_role_mb: std::collections::BTreeMap<String, f64>,
 }
 
 /// One run of one browser, or one variant of tandem.
