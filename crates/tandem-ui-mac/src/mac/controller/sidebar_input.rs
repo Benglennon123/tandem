@@ -39,6 +39,8 @@ impl State {
         self.agents_hover(kind, agents.contains(x, y));
         let on_account = foot.account.is_some_and(|r| r.contains(x, y));
         self.account_hover(kind, on_account);
+        let on_update = foot.update.is_some_and(|r| r.contains(x, y));
+        self.update_hover(kind, on_update);
         let in_bar = foot.contains(y);
         if in_bar && kind == Pointer::Down && clicks >= 2 && self.space_name_hit(x, y) {
             // The name sheet needs the state free, so it runs after this event.
@@ -50,6 +52,11 @@ impl State {
             if downloads.contains(x, y) {
                 let duration = self.show_downloads();
                 self.render(duration);
+                return true;
+            }
+            if on_update {
+                // Runs on the next turn of the run loop, after this event.
+                crate::mac::updater::restart_to_update();
                 return true;
             }
             if on_account {

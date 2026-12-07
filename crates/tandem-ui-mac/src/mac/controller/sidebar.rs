@@ -379,6 +379,7 @@ impl State {
         self.place_downloads_button(Some(foot.downloads));
         self.place_agents_button(foot.agents);
         self.place_account_button(foot.account);
+        self.place_update_button(foot.update);
         // The agents button stays lit while the agents page shows.
         ui.agents.set_fill(Fill::Tool {
             hovered: self.agents_in_page(),
@@ -409,6 +410,7 @@ impl State {
             self.browser.spaces().len(),
             self.panel_count(),
             crate::model::account::on(),
+            crate::model::update::ready().is_some(),
         )
     }
 }

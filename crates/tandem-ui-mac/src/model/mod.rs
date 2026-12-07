@@ -68,6 +68,7 @@ pub mod tailors;
 pub mod takeover;
 pub mod trail;
 pub mod unload;
+pub mod update;
 pub mod web_panel;
 pub mod welcome;
 pub mod windows;

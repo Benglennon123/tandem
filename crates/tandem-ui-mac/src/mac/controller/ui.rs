@@ -44,6 +44,8 @@ pub(super) struct Ui {
     pub(super) agents_dot: Retained<Surface>,
     /// The account button alone at the shelf's right end, while the account is on.
     pub(super) account: super::account_button::AccountViews,
+    /// The restart to update button before the account, once an update is ready.
+    pub(super) update: super::update_button::UpdateViews,
     pub(super) pill: PillViews,
     /// What the agent did in the active tab, under the pill.
     pub(super) trail: super::trail::TrailViews,
@@ -207,6 +209,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
     );
     let agents_dot = super::agents_button::build_needs_you_dot(mtm, &sidebar);
     let account = super::account_button::build(mtm, &sidebar);
+    let update = super::update_button::build(mtm, &sidebar);
     let strip = strip::build_strip(mtm, &sidebar);
 
     // Floats over the page, so it casts the one shadow.
@@ -253,6 +256,7 @@ pub(super) fn build_ui(mtm: MainThreadMarker, controller: &ChromeController) -> 
         agents,
         agents_dot,
         account,
+        update,
         pill,
         trail,
         approval,

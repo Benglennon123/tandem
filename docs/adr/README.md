@@ -73,3 +73,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0066](0066-the-human-opens-chrome-pages.md) | The human opens chrome pages | Proposed |
 | [0067](0067-screen-sharing-through-the-macos-picker.md) | Screen sharing through the macOS picker, and calls in picture in picture | Proposed |
 | [0068](0068-tidy-up-after-the-disk-image.md) | tandem moves itself to Applications and ejects its disk image | Proposed |
+| [0069](0069-an-update-ready-says-so.md) | An update that is ready says so | Proposed |

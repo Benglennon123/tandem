@@ -13,8 +13,8 @@ use tandem_settings::{
     AppearanceSettings, OtherAppLinks, PanelSettings, SearchSettings, SettingsStore,
 };
 use tandem_ui_mac::mac::{
-    AppHooks, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
-    set_automatic_updates, start_updater,
+    AppHooks, BrowserChrome, SettingsUi, apply_shortcuts, apply_theme, install_app_delegate,
+    on_update_ready, rebuild_menu_bar, set_automatic_updates, start_updater,
 };
 use tandem_ui_mac::model::{Appearance, UnloadPolicy};
 
@@ -75,6 +75,16 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     crate::blocking::apply(store.get().blocking);
     crate::chrome::start_unloader();
     // Release builds carry Sparkle. Dev builds log that updates are off. See ADR 0023.
+    // Once an update is staged, every window, the menu and settings say so. ADR 0069.
+    on_update_ready(move |version| {
+        crate::chrome::each_window(|chrome: &BrowserChrome| chrome.update_ready(version));
+        rebuild_menu_bar(mtm);
+        SETTINGS.with(|s| {
+            if let Some(window) = s.borrow().as_ref() {
+                window.refresh();
+            }
+        });
+    });
     start_updater(mtm, store.get().updates.automatic);
 
     let home = std::env::var_os("HOME")

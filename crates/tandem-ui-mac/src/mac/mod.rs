@@ -59,14 +59,15 @@ pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, T
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
-pub use self::menu::apply_shortcuts;
+pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
 pub use self::page_veil::{PageVeil, appears_dark};
 pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
 pub use self::settings::{SettingsUi, is_default_browser, open_system_settings, set_tailor_store};
 pub use self::updater::{
-    app_version, check_for_updates, set_automatic_updates, start_updater, updates_available,
+    app_version, check_for_updates, on_update_ready, restart_to_update, set_automatic_updates,
+    start_updater, updates_available,
 };
 pub use self::windows::{BrowserWindows, ContentFactory};
 pub use self::zoom_badge::ZoomBadge;
@@ -575,6 +576,12 @@ impl BrowserChrome {
     /// sign-out, or the account turning on. See [`crate::model::account`].
     pub fn account_changed(&self) {
         self.controller.with_state(|s| s.account_changed());
+    }
+
+    /// Shows that `version` has downloaded and waits to install: a button on the
+    /// tool shelf and a toast. See [`crate::model::update`].
+    pub fn update_ready(&self, version: &str) {
+        self.controller.with_state(|s| s.update_ready(version));
     }
 
     /// Sets how long closed tabs stay in the Closed list. `None` keeps them until

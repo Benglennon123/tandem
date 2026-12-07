@@ -237,6 +237,7 @@ fn menu_name(action: SystemAction) -> &'static str {
     match action {
         SystemAction::Settings => "Settings",
         SystemAction::CheckForUpdates => "Check for updates",
+        SystemAction::RestartToUpdate => "Restart to update",
         SystemAction::Welcome => "Welcome to tandem",
         SystemAction::Hide => "Hide tandem",
         SystemAction::Quit => "Quit tandem",

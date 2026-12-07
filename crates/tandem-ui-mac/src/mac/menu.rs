@@ -24,12 +24,18 @@ pub fn apply_shortcuts(mtm: MainThreadMarker, settings: &ShortcutSettings) {
         return;
     }
     set_active(keymap);
+    rebuild_menu_bar(mtm);
+    tracing::info!("menu bar rebuilt for new shortcuts");
+}
+
+/// Builds the menu bar again from [`crate::model::keys::menu_bar`], such as once an
+/// update is ready and the app menu gains Restart to update.
+pub fn rebuild_menu_bar(mtm: MainThreadMarker) {
     let app = NSApplication::sharedApplication(mtm);
     let Some(target) = app.mainMenu().as_deref().and_then(chrome_target) else {
         return;
     };
     app.setMainMenu(Some(&main_menu(mtm, &target)));
-    tracing::info!("menu bar rebuilt for new shortcuts");
 }
 
 /// The object chrome commands go to in `menu`: the target of its first item that
@@ -119,6 +125,7 @@ fn selector(action: SystemAction) -> Sel {
         // `showSettings:` travels the responder chain to the app delegate.
         SystemAction::Settings => sel!(showSettings:),
         SystemAction::CheckForUpdates => sel!(checkForUpdates:),
+        SystemAction::RestartToUpdate => sel!(restartToUpdate:),
         SystemAction::Welcome => sel!(showWelcome:),
         SystemAction::Hide => sel!(hide:),
         SystemAction::Quit => sel!(terminate:),

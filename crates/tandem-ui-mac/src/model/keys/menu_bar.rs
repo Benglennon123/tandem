@@ -33,6 +33,9 @@ pub enum SystemAction {
     /// Check for a new version now. The app delegate answers it, and hides it in
     /// builds that cannot update.
     CheckForUpdates,
+    /// Restart into a new version that has downloaded. The app delegate answers it.
+    /// The menu has it only once an update is ready. See ADR 0069.
+    RestartToUpdate,
     /// Show the welcome window again.
     Welcome,
     /// Hide the app.
@@ -152,15 +155,26 @@ pub fn menu_bar() -> Vec<BarMenu> {
             .collect()
     };
 
-    let app = vec![
+    let mut app = vec![
         system(S::Settings, "Settings\u{2026}", ",", M::CMD),
         system(S::CheckForUpdates, "Check for updates\u{2026}", "", M::NONE),
+    ];
+    // Only once an update is ready. The app builds the menu bar again then.
+    if crate::model::update::ready().is_some() {
+        app.push(system(
+            S::RestartToUpdate,
+            crate::model::update::RESTART_MENU,
+            "",
+            M::NONE,
+        ));
+    }
+    app.extend([
         system(S::Welcome, "Welcome to tandem", "", M::NONE),
         BarEntry::Separator,
         system(S::Hide, "Hide tandem", "h", M::CMD),
         BarEntry::Separator,
         system(S::Quit, "Quit tandem", "q", M::CMD),
-    ];
+    ]);
     // The command bar's text field needs these to cut, copy and paste.
     let mut edit = vec![
         system(S::Undo, "Undo", "z", M::CMD),

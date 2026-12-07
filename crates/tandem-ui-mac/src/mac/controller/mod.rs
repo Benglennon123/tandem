@@ -113,6 +113,7 @@ mod trail;
 mod type_probe;
 mod ui;
 mod unload;
+mod update_button;
 mod updates;
 mod web_panels;
 
