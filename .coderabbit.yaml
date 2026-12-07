@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit reviews pull requests. It requests changes on real problems and approves once they are fixed.
+# CodeRabbit reviews a pull request only when asked, with `@coderabbitai review`.
+# It requests changes on real problems and approves once they are fixed.
 # Keep it quiet: no summaries, poems or diagrams. Clippy, tests and fmt run in CI.
 language: en-GB
 
@@ -26,7 +27,7 @@ reviews:
     description:
       mode: "off"
   auto_review:
-    enabled: true
+    enabled: false
     drafts: false
 
   path_filters:
