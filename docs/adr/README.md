@@ -77,4 +77,4 @@ Records are not edited once accepted. A later record supersedes an earlier one i
 | [0070](0070-sidebar-rows-load-ahead-on-hover.md) | Sidebar rows load ahead on hover | Accepted |
 | [0071](0071-pages-that-route-their-own-links-load-nothing-ahead.md) | Pages that route their own links load nothing ahead | Accepted |
 | [0072](0072-seen-frames-are-kept-on-disk.md) | Seen frames are kept on disk | Proposed |
-| [0070](0070-import-and-fill-saved-passwords.md) | Import and fill saved passwords | Proposed |
+| [0070](0070-import-and-fill-saved-passwords.md) | Import and fill saved passwords with Chromium's password manager | Proposed |

@@ -1,4 +1,4 @@
-# 0070. Import and fill saved passwords
+# 0070. Import and fill saved passwords with Chromium's password manager
 
 - Status: proposed. A draft for the human to decide on.
 - Date: 2026-12-07
@@ -9,49 +9,67 @@ Would replace decision 4 of [0011](0011-passwords-and-passkeys-through-the-syste
 
 Most people switching to tandem keep their passwords in the browser they leave, usually Chrome's own password manager. Today none of them fill in tandem. ADR 0019 offers a guided move into the Passwords app, three or four steps per browser, and even then tandem does not fill them. ADR 0046 fills through password manager extensions, which helps people who use 1Password or Bitwarden and nobody else yet.
 
-Other browsers solve this with a one-click import into a store of their own:
+### What other browsers do
+
+Importing another browser's passwords in one click is standard.
 
 - Brave, Edge, Vivaldi, Opera, Arc and Dia are Chromium forks with Chrome's password manager built in. Their importers decrypt Chrome's store after the macOS Keychain prompt.
 - Firefox, and so Zen, imports Chrome's passwords into its own store the same way. Orion does too.
 - Safari imports Chrome's passwords into iCloud Keychain, again after the prompt.
 
-ADR 0019 rejected this partly because the Keychain prompt is the one malware uses. Every major browser shows it on import, and people read it as part of switching. The stronger reasons were that tandem had nowhere good to keep the passwords and no way to fill them. This record answers both.
+ADR 0019 rejected this partly because the Keychain prompt is the one malware uses. Every major browser shows it on import. The stronger reasons were that tandem had nowhere good to keep the passwords and no way to fill them. Writing our own fill would be the riskiest part, since most password manager bugs are fill bugs: filling into a hidden form or a cross-site frame, matching the wrong subdomain, filling over plain HTTP.
 
-tandem embeds Chromium through CEF and is not a fork. Its tabs are Alloy style (ADR 0047), so Chrome's password manager, its save bubble and its fill menu are not there. Whether CEF can attach Chromium's password manager to Alloy tabs is unknown. Work item 1 finds out.
+### Chromium's password manager already runs in tandem
+
+Checked on 2026-12-07 against tandem's CEF (156.0.31), CEF's source and Chromium's.
+
+- In Chromium, `TabFeatures::Init` creates the autofill client and `ChromePasswordManagerClient` for each tab (`chrome/browser/ui/tabs/tab_features.cc`). CEF's `alloy_tab_features.patch` splits `Init` so Alloy tabs skip only the features that need a browser window. The password manager client comes before that split, so tandem's Alloy tabs get it (`libcef/browser/alloy/alloy_tab_interface.cc`).
+- `ChromePasswordManagerClient` is in the shipped framework.
+- tandem's profile already holds Chromium's password store: `cef/Default/Login Data` and `Login Data For Account`, with the schema, both empty.
+- What is missing is the UI. The save bubble and the fill menu are Views UI anchored to a Chrome browser window. Alloy tabs have none. CEF's `chrome_autofill_bubble_3796.patch` makes these calls return early when there is no window, which is why nothing is ever saved or offered.
+
+So form parsing, matching by origin, the save and update logic and the store all exist and are Chromium's tested code. tandem would draw only the two prompts.
+
+The store is encrypted with a key in the login keychain. The framework names that item `Chromium Safe Storage`, which other Chromium based apps on the Mac share by name. This Mac already has one, created 2026-07-26, before tandem.
 
 ## Decision
 
-1. **tandem keeps saved passwords.** It imports them from other browsers, fills them in login forms, and offers to save new ones. This is a store of the human's own, in tandem, as in Firefox or Brave.
-2. **Stored in the macOS Keychain, never in a file.** One internet password item per login, in tandem's own access group, local to this Mac. tandem keeps no password database of its own and writes no password to the profile. iCloud sync of these items is later, and only if Apple lets a Developer ID app do it.
-3. **One-click import, with the Keychain prompt.** For Chrome, Arc and Brave, tandem reads `<Browser> Safe Storage` from the login keychain, derives the key as Chromium's `os_crypt` does on macOS, and decrypts `Login Data` and `Login Data For Account`, read only and `immutable`, as `logins.rs` already opens them. Each password goes straight from the decrypted row into a Keychain item. Plaintext lives only in memory, is zeroed after the write, and is never logged, sent or written to disk. Firefox and Zen follow later, since their `key4.db` needs NSS decryption and may have a primary password. Safari is never imported, since its passwords are already in iCloud Keychain.
-4. **Setup asks first.** The setup step shows the count `saved_logins` already finds ("Chrome has 156 saved passwords") and says the next screen is a macOS prompt for the Mac's password. The human chooses import. Nothing reads a keychain item before that click. Declining leaves the step, and Settings offers it again.
-5. **Fill in human tabs only.** A small script in each frame of a human tab finds login forms. The browser process matches logins by the frame's committed origin, never by what the page says. tandem draws the suggestion menu in the chrome, not in the page, so a page cannot read or click it. Filling needs a click or a key from the human. Nothing fills on load.
-6. **Agents never get a password.** Agent tabs and agent windows get no fill script and no menu. The ADR 0046 guards still hold: password fields are cleared when an agent gains a tab, and snapshots leave password values out. The broker never sees a saved login, and no MCP or code mode call reads one.
-7. **Extensions stay.** People who use 1Password, Bitwarden or Apple Passwords keep the ADR 0046 route. Settings has a switch that turns tandem's own fill and save off, for people who want their manager alone.
+1. **tandem fills and saves passwords with Chromium's password manager.** No form detection, matching or store of our own.
+2. **tandem draws the two prompts natively.** A small CEF patch hands the save or update prompt and the fill suggestions to the embedder through a callback, instead of returning early. tandem shows them in the chrome, in AppKit, never in the page, so a page cannot read or click them. The human's choice goes back through the same callback. Filling still needs the human's click or key, as in Chrome.
+3. **tandem's own keychain item.** The same patch names the encryption key `tandem Safe Storage`, so tandem never shares a key with another Chromium app. With a Developer ID signature, the item stays readable across updates without a prompt.
+4. **One-click import, with the Keychain prompt.** For Chrome, Arc and Brave, tandem reads `<Browser> Safe Storage`, derives the key as Chromium's `os_crypt` does on macOS, and decrypts `Login Data` and `Login Data For Account`, opened read only and `immutable` as `logins.rs` already does. Each login goes into tandem's Chromium store through Chromium's own API. Plaintext lives only in memory, is zeroed after the write, and is never logged, sent or written to disk. Firefox and Zen follow later, since their `key4.db` needs NSS decryption and may have a primary password. Safari is never imported, since its passwords are already in iCloud Keychain.
+5. **Setup asks first.** The setup step shows the count `saved_logins` already finds ("Chrome has 156 saved passwords") and says the next screen is a macOS prompt for the Mac's password. It asks the human to choose Allow, not Always Allow. Nothing reads another browser's keychain item before that click. Declining leaves the step, and Settings offers it again.
+6. **Agents never get a password.** The patch turns filling and saving off for any browser the embedder marks as an agent's: agent tabs and agent windows. The ADR 0046 guards still hold: password fields are cleared when an agent gains a tab, and snapshots leave password values out. No MCP or code mode call reads a saved login.
+7. **Extensions stay.** People who use 1Password, Bitwarden or Apple Passwords keep the ADR 0046 route. A setting turns tandem's fill and save off, through Chromium's own `credentials_enable_service` pref.
 8. **Telemetry.** At most that an import ran, from which browser, with a count bucket. No site, username or password. A row in `docs/telemetry.md` comes first.
 
 ## Work items
 
-1. **Spike: Chromium's password manager in Alloy tabs.** Check whether CEF can attach `ChromePasswordManagerClient` to tandem's tabs and whether its fill and save logic works without Chrome's Views UI. If it can, use its form parsing and matching, and swap only its store and UI. If not, build the fill script of decision 5. Record the answer here.
-2. **Spike: the Chrome decrypt on this Mac.** Confirm Chrome on macOS still uses the `v10` scheme: PBKDF2-SHA1 over the Safe Storage secret, AES-128-CBC. This shows the Keychain prompt on the human's screen, so ask before running it. Check Arc's and Brave's item names.
-3. **Store.** A new crate, `tandem-passwords`: the Keychain item format, add, find by origin, update and delete, behind a small trait so tests use an in-memory store. Plain data, no engine.
-4. **Import.** In `tandem-import`, the Chromium decrypt in a pure module with fixture tests: a known key and known ciphertext, no Keychain. The Keychain read goes behind a trait.
+1. **Spike: the client is live.** In a background run on a local fixture login form, confirm `ChromePasswordManagerClient` parses the form and reaches the save prompt call that returns early. Log only that it was reached.
+2. **The CEF patch.** Callbacks for save or update and for fill suggestions, the agent switch, and the keychain item name. Small, behind a switch, measured as other patches are.
+3. **The two prompts.** Each a new chrome module under `crates/tandem-ui-mac/src/mac/controller/`, with its model in `src/model/` and unit tests.
+4. **Import.** In `tandem-import`, the Chromium decrypt in a pure module with fixture tests: a known key and known ciphertext, no Keychain. The Keychain read goes behind a trait. Check that Chrome on macOS still uses the `v10` scheme (PBKDF2-SHA1, AES-128-CBC). That check shows the Keychain prompt on the human's screen, so ask first.
 5. **Setup step.** The model in `crates/tandem-ui-mac/src/model/`, unit tested, then its view in the welcome flow.
-6. **Fill and save.** From the spike's answer. The suggestion menu is a new chrome module under `controller/`.
-7. **Settings.** A passwords page: list, search, reveal with Touch ID or the Mac's password, delete, and the switch from decision 7.
-8. **Docs.** Update the site's "not yet", `docs/smoke-test.md` and `docs/telemetry.md`.
+6. **Settings.** A passwords page: list, search, reveal with Touch ID or the Mac's password, delete, and the switch from decision 7.
+7. **Docs.** Update the site's "not yet", `docs/smoke-test.md` and `docs/telemetry.md`.
 
 ## Consequences
 
 Easier:
 
 - A Chrome user's logins fill in tandem after one click and one macOS prompt, as in every other browser they might switch to.
+- Filling, matching and saving are Chromium's code, with Chromium's security fixes, not ours.
 - No CSV of plaintext passwords on disk, which the ADR 0019 route left behind.
-- Passwords sit in the macOS Keychain, so the system encrypts them and gates them behind the login.
 
 Harder:
 
-- tandem becomes a password manager: form detection, matching, a save prompt and a settings page, all of it ours to keep working on real sites.
+- A CEF patch to keep across CEF updates, in code Chromium changes often.
 - A browser shared with agents now holds passwords. Every new agent capability must be checked against decision 6.
 - tandem's passwords do not appear in Apple's Passwords app or on the human's iPhone. People who want that keep using Apple Passwords through ADR 0046.
 - The import shows the same prompt malware uses. Setup must explain it before it appears.
+
+## Sources
+
+- Chromium `chrome/browser/ui/tabs/tab_features.cc`, `TabFeatures::Init`.
+- CEF `libcef/browser/alloy/alloy_tab_interface.cc`, `patch/patches/alloy_tab_features.patch` and `patch/patches/chrome_autofill_bubble_3796.patch`.
+- [Chromium `components/os_crypt`](https://chromium.googlesource.com/chromium/src/+/HEAD/components/os_crypt/) for the Safe Storage key on macOS.
