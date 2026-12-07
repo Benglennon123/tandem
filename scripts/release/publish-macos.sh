@@ -14,6 +14,9 @@
 #   appcast.xml               the feed, listing every version
 #   source-*                  the source of FFmpeg, CEF and adblock-rust, see sources.sh
 #
+# The release text is the notes the appcast carries, tandem-<version>.md in the
+# releases folder, copied there from docs/release-notes/ by release-macos.sh.
+#
 # Usage: scripts/release/publish-macos.sh <version>
 #
 # Needs:
@@ -66,11 +69,18 @@ shopt -s nullglob
 files+=("$releases/tandem$build-"*.delta)
 shopt -u nullglob
 
+# The same notes as the update window, then how to install.
+body="$work/notes.md"
+if [[ -s "$releases/tandem-$version.md" ]]; then
+  cat "$releases/tandem-$version.md" >"$body"
+  printf '\n' >>"$body"
+fi
+echo "tandem $version for macOS. New installs: download tandem.dmg." >>"$body"
+
 # The tag is the release commit, pushed by hand. Never let gh make one.
 if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   gh release create "$tag" --repo "$repo" --draft --title "tandem $version" \
-    --notes "tandem $version for macOS. New installs: download tandem.dmg." \
-    --verify-tag
+    --notes-file "$body" --verify-tag
 fi
 
 # Uploads the files not already there at the same size. $@: paths.
@@ -91,6 +101,6 @@ upload_missing() {
 # The feed goes last, once every file it names is up.
 upload_missing "${files[@]}"
 upload_missing "$appcast"
-gh release edit "$tag" --repo "$repo" --draft=false --latest >/dev/null
+gh release edit "$tag" --repo "$repo" --notes-file "$body" --draft=false --latest >/dev/null
 echo "published $tag on $repo" >&2
 gh release view "$tag" --repo "$repo" --json url --jq .url

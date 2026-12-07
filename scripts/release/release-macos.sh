@@ -27,6 +27,10 @@
 #   TANDEM_WORKOS_CLIENT_ID the production WorkOS client the tandem account signs in
 #                           with. A real release refuses to build without it, or with
 #                           the staging client. See docs/adr/0063.
+#   docs/release-notes/<version>.md  the release notes, committed and no longer a
+#                           draft. A real release refuses to build without them. Draft
+#                           them with `just release-notes <version>`. See
+#                           docs/release-notes/README.md.
 set -euo pipefail
 
 version="${1:?usage: scripts/release/release-macos.sh <version> [--unsigned | --try]}"
@@ -56,6 +60,8 @@ if [[ "$unsigned" == 0 ]]; then
   fi
 fi
 
+notes="docs/release-notes/$version.md"
+
 # Only a real release counts as one in telemetry. --try and --unsigned builds say dev.
 if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   : "${TANDEM_TELEMETRY_KEY:?set TANDEM_TELEMETRY_KEY to the PostHog project key. See docs/telemetry.md.}"
@@ -63,6 +69,16 @@ if [[ "$unsigned" == 0 && "$try" == 0 ]]; then
   staging_client="$(sed -n 's/^pub const STAGING_CLIENT_ID: &str = "\(.*\)";$/\1/p' crates/tandem-account/src/config.rs)"
   if [[ -z "$staging_client" || "$TANDEM_WORKOS_CLIENT_ID" == "$staging_client" ]]; then
     echo "TANDEM_WORKOS_CLIENT_ID is the staging client. A release signs in with production." >&2
+    exit 1
+  fi
+  # The notes go into the appcast, so Sparkle's update window shows them, and onto the
+  # GitHub release. An --unsigned try borrows them only if they exist.
+  if [[ ! -s "$notes" ]]; then
+    echo "no release notes in $notes. Draft them with: just release-notes $version" >&2
+    exit 1
+  fi
+  if grep -q '<!-- draft:' "$notes"; then
+    echo "$notes is still a draft. Rewrite it and delete its first line." >&2
     exit 1
   fi
   export TANDEM_TELEMETRY_CHANNEL=release
@@ -136,6 +152,14 @@ rm -f "$archive"
 ditto -c -k --sequesterRsrc --keepParent "$stage/tandem.app" "$archive"
 rm -rf "$stage"
 
+# Release notes sit beside the archive under the same name, so generate_appcast embeds
+# them in this version's entry as Markdown. Older entries keep their own.
+release_notes="$releases/tandem-$version.md"
+rm -f "$release_notes"
+if [[ -s "$notes" ]]; then
+  cp "$notes" "$release_notes"
+fi
+
 # Writes appcast.xml and deltas from the last few archives. It signs each entry with
 # the private key `just update-keys` put in the login keychain.
 sparkle_dir="$(scripts/release/sparkle.sh)"
@@ -146,6 +170,7 @@ fi
 "$sparkle_dir/bin/generate_appcast" ${key_args[@]+"${key_args[@]}"} \
   --download-url-prefix "${TANDEM_SITE_URL%/}/updates/" \
   --maximum-deltas 3 \
+  --embed-release-notes \
   "$releases"
 
 if [[ "$unsigned" == 0 ]]; then
