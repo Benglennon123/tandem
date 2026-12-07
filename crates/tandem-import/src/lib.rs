@@ -29,6 +29,7 @@ mod chrome;
 mod firefox;
 mod logins;
 mod merge;
+mod passwords;
 mod safari;
 mod sqlite;
 
@@ -40,6 +41,9 @@ use serde::{Deserialize, Serialize};
 
 pub use logins::{SavedLogins, browsers_with_saved_logins, saved_logins};
 pub use merge::merge_saved;
+pub use passwords::{
+    Keychain, PasswordImport, SafeStorage, SavedPassword, can_import_passwords, read_passwords,
+};
 
 /// Format version of the files in `<profile>/import/`.
 pub const VERSION: u32 = 1;
@@ -250,6 +254,23 @@ pub enum ImportError {
         path: PathBuf,
         /// Why.
         reason: String,
+    },
+    /// tandem cannot import this browser's passwords yet.
+    #[error("importing passwords from {0} is not supported yet")]
+    PasswordsUnsupported(Source),
+    /// The human declined the macOS prompt for the browser's Safe Storage key.
+    #[error("access to {0}'s saved passwords was not allowed")]
+    KeychainDenied(Source),
+    /// The browser has no Safe Storage key in the login keychain.
+    #[error("{0} has no Safe Storage key in the keychain")]
+    KeychainMissing(Source),
+    /// The keychain could not be read.
+    #[error("reading {browser}'s Safe Storage key failed with code {code}")]
+    Keychain {
+        /// The browser.
+        browser: Source,
+        /// The Keychain Services status code.
+        code: i32,
     },
     /// tandem's history could not be written.
     #[error("writing history: {0}")]

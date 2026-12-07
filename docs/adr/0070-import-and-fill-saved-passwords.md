@@ -21,12 +21,14 @@ ADR 0019 rejected this partly because the Keychain prompt is the one malware use
 
 ### Chromium's password manager already runs in tandem
 
-Checked on 2026-12-07 against tandem's CEF (156.0.31), CEF's source and Chromium's.
+Checked on 2026-12-07 against tandem's CEF (158.0.6), CEF's source and Chromium's.
 
 - In Chromium, `TabFeatures::Init` creates the autofill client and `ChromePasswordManagerClient` for each tab (`chrome/browser/ui/tabs/tab_features.cc`). CEF's `alloy_tab_features.patch` splits `Init` so Alloy tabs skip only the features that need a browser window. The password manager client comes before that split, so tandem's Alloy tabs get it (`libcef/browser/alloy/alloy_tab_interface.cc`).
 - `ChromePasswordManagerClient` is in the shipped framework.
 - tandem's profile already holds Chromium's password store: `cef/Default/Login Data` and `Login Data For Account`, with the schema, both empty.
 - What is missing is the UI. The save bubble and the fill menu are Views UI anchored to a Chrome browser window. Alloy tabs have none. CEF's `chrome_autofill_bubble_3796.patch` makes these calls return early when there is no window, which is why nothing is ever saved or offered.
+
+A background run on 2026-12-07 confirmed it. On a local login page, with no change to CEF, `navigator.credentials.get({password: true, mediation: "silent"})` answered `null` and `navigator.credentials.store(...)` resolved, in under 200 ms. The page's Credential Management API binds only through `ChromePasswordManagerClient`, so the client is live in the tab. The store call reached the save prompt and stopped there: `Login Data` stayed empty.
 
 So form parsing, matching by origin, the save and update logic and the store all exist and are Chromium's tested code. tandem would draw only the two prompts.
 
@@ -35,7 +37,7 @@ The store is encrypted with a key in the login keychain. The framework names tha
 ## Decision
 
 1. **tandem fills and saves passwords with Chromium's password manager.** No form detection, matching or store of our own.
-2. **tandem draws the two prompts natively.** A small CEF patch hands the save or update prompt and the fill suggestions to the embedder through a callback, instead of returning early. tandem shows them in the chrome, in AppKit, never in the page, so a page cannot read or click them. The human's choice goes back through the same callback. Filling still needs the human's click or key, as in Chrome.
+2. **tandem draws the two prompts natively.** A small CEF patch hands the save or update prompt and the fill suggestions to the embedder, instead of returning early. It talks over the channel patch 0007 already uses: events and `Tandem.*` methods that CEF's DevTools controller answers itself, without attaching a DevTools session. So no new CEF API and no change to the `cef` crate. The messages stay inside `tandem-engine-cef`, as every DevTools message does. tandem shows them in the chrome, in AppKit, never in the page, so a page cannot read or click them. The human's choice goes back through the same callback. Filling still needs the human's click or key, as in Chrome.
 3. **tandem's own keychain item.** The same patch names the encryption key `tandem Safe Storage`, so tandem never shares a key with another Chromium app. With a Developer ID signature, the item stays readable across updates without a prompt.
 4. **One-click import, with the Keychain prompt.** For Chrome, Arc and Brave, tandem reads `<Browser> Safe Storage`, derives the key as Chromium's `os_crypt` does on macOS, and decrypts `Login Data` and `Login Data For Account`, opened read only and `immutable` as `logins.rs` already does. Each login goes into tandem's Chromium store through Chromium's own API. Plaintext lives only in memory, is zeroed after the write, and is never logged, sent or written to disk. Firefox and Zen follow later, since their `key4.db` needs NSS decryption and may have a primary password. Safari is never imported, since its passwords are already in iCloud Keychain.
 5. **Setup asks first.** The setup step shows the count `saved_logins` already finds ("Chrome has 156 saved passwords") and says the next screen is a macOS prompt for the Mac's password. It asks the human to choose Allow, not Always Allow. Nothing reads another browser's keychain item before that click. Declining leaves the step, and Settings offers it again.
@@ -45,10 +47,10 @@ The store is encrypted with a key in the login keychain. The framework names tha
 
 ## Work items
 
-1. **Spike: the client is live.** In a background run on a local fixture login form, confirm `ChromePasswordManagerClient` parses the form and reaches the save prompt call that returns early. Log only that it was reached.
-2. **The CEF patch.** Callbacks for save or update and for fill suggestions, the agent switch, and the keychain item name. Small, behind a switch, measured as other patches are.
+1. Done: the client is live in tandem's tabs. See Context.
+2. **The CEF patch.** A `Tandem.addLogins` method for the import, and the save and fill events with their answers. Callbacks for save or update and for fill suggestions, the agent switch, and the keychain item name. Small, behind a switch, measured as other patches are.
 3. **The two prompts.** Each a new chrome module under `crates/tandem-ui-mac/src/mac/controller/`, with its model in `src/model/` and unit tests.
-4. **Import.** In `tandem-import`, the Chromium decrypt in a pure module with fixture tests: a known key and known ciphertext, no Keychain. The Keychain read goes behind a trait. Check that Chrome on macOS still uses the `v10` scheme (PBKDF2-SHA1, AES-128-CBC). That check shows the Keychain prompt on the human's screen, so ask first.
+4. **Import.** Done in `tandem-import/src/passwords/`: the decrypt as a pure module, tested against a vector made with OpenSSL, the Keychain read behind `SafeStorage`, and the read of every profile's stores. Still to check on a real Chrome profile that it uses `v10`, which shows the Keychain prompt on the human's screen, so ask first.
 5. **Setup step.** The model in `crates/tandem-ui-mac/src/model/`, unit tested, then its view in the welcome flow.
 6. **Settings.** A passwords page: list, search, reveal with Touch ID or the Mac's password, delete, and the switch from decision 7.
 7. **Docs.** Update the site's "not yet", `docs/smoke-test.md` and `docs/telemetry.md`.
