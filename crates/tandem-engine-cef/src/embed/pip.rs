@@ -44,8 +44,9 @@ pub(super) fn pip_message(events: &PageEvents, message: &str) -> bool {
     true
 }
 
-/// The main frame moved to a new page. Its video went with it.
+/// The main frame moved to a new page. Its video and its call went with it.
 pub(super) fn pip_page_changed(events: &PageEvents) {
     events(PageEvent::PictureInPicture(PipReport::Video(None)));
     events(PageEvent::PictureInPicture(PipReport::Exit));
+    events(PageEvent::PictureInPicture(PipReport::Call(false)));
 }

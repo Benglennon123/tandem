@@ -40,6 +40,9 @@ pub enum PipReport {
     Video(Option<VideoSize>),
     /// The video in picture in picture started or stopped playing.
     Playing(bool),
+    /// The page started or stopped using the camera, microphone or screen, as
+    /// CEF's display handler reports it, not the script.
+    Call(bool),
 }
 
 /// A video's natural size, in pixels. Never zero.
