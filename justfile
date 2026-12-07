@@ -293,7 +293,7 @@ clean-stale *ARGS:
     scripts/dev/clean-stale.sh {{ARGS}}
     @scripts/dev/auto-clean.sh status
 
-# Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space|agent|trail|notice, --dark or --light.
+# Open the macOS browser chrome with placeholder pages. Pass --demo compact|peek|command|edit|space|agent|trail|notice, --update-ready, --dark or --light.
 chrome *ARGS: seed
     cargo run -p tandem-ui-mac --example chrome -- {{ARGS}}
 

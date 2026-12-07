@@ -21,7 +21,8 @@
 //! `--side left|right|top` puts the sidebar on that edge, or across the top as
 //! the tab strip. `--account out|in` turns the tandem account on, signed out or
 //! signed in, for its button on the tool shelf. `--needs-you` puts the needs-you
-//! dot on the agents button. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
+//! dot on the agents button. `--update-ready` shows tandem 0.2.0 ready to install:
+//! its button on the tool shelf and its toast. `--snapshot <path>` draws the window to a PNG and quits. It never shows the
 //! window or takes focus, and needs no screen recording permission.
 
 #[cfg(target_os = "macos")]
@@ -160,7 +161,15 @@ fn main() -> anyhow::Result<()> {
         ),
         _ => {}
     }
+    // A new version downloaded and waiting, as the updater marks it. See ADR 0069.
+    let update_ready = args.iter().any(|a| a == "--update-ready");
+    if update_ready {
+        tandem_ui_mac::model::update::set_ready("0.2.0");
+    }
     let chrome = BrowserChrome::new(mtm, browser, Box::new(content));
+    if update_ready {
+        chrome.update_ready("0.2.0");
+    }
     if args.iter().any(|a| a == "--needs-you") {
         chrome.set_agents_need_you(true);
     }
