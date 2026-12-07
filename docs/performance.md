@@ -348,7 +348,7 @@ The sidebar row diff test runs `layout_space` for every space and the same keyed
 
 ### Hung pages
 
-A visible page whose renderer does not answer a ping within 8 seconds logs at warn as `what=hang` with `waited_ms`, and the tab offers to reload it. When it answers again, one `what=hang` line logs at info. Lines from Chromium's own hang monitor carry `source=chromium`. See [architecture](architecture.md#page-prompt-flow).
+A visible page whose renderer does not answer a ping within 8 seconds logs at warn as `what=hang` with `waited_ms`, and the tab offers to reload it. When it answers again, one `what=hang` line logs at info. Lines from Chromium's own hang monitor carry `source=chromium`. See [architecture](architecture/pages.md#request-flow).
 
 ### Chromium switches
 
@@ -1207,9 +1207,9 @@ At 2 ms per page it is not worth it. Measure again if lists grow a lot, or if `s
 
 ### Idle tabs
 
-- Background tabs held a renderer forever. Human tabs now unload after 10 minutes off screen. See [architecture](architecture.md#idle-tabs).
+- Background tabs held a renderer forever. Human tabs now unload after 10 minutes off screen. See [architecture](architecture/chrome.md#idle-tabs).
 - Not yet measured: how much an unload frees. `what=memory unload` now logs it. See [memory per tab](#memory-per-tab-and-idle-unloading).
-- Under memory pressure, the largest hidden tabs unload without waiting. See [architecture](architecture.md#idle-tabs). Each unload logs `what=memory pressure` with the tab's `mb`. Measured on December 4 2026 with `just mem-quick --hold 200 --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn`, 2 runs: 727 MB (722 to 732) against 1011 MB (977 to 1044), -284 MB, -28%. The app and article tabs, the two largest, unloaded at the second and third minute checks, and renderers fell from 324 to 121 MB. Real pressure was not tried. The cost is the same as an idle unload, sooner: the tab loads again when the human opens it.
+- Under memory pressure, the largest hidden tabs unload without waiting. See [architecture](architecture/chrome.md#idle-tabs). Each unload logs `what=memory pressure` with the tab's `mb`. Measured on December 4 2026 with `just mem-quick --hold 200 --variant squeeze= --variant-env squeeze=TANDEM_MEMORY_PRESSURE=warn`, 2 runs: 727 MB (722 to 732) against 1011 MB (977 to 1044), -284 MB, -28%. The app and article tabs, the two largest, unloaded at the second and third minute checks, and renderers fell from 324 to 121 MB. Real pressure was not tried. The cost is the same as an idle unload, sooner: the tab loads again when the human opens it.
 - Since December 2026 an unloaded tab loads again at the scroll position it was left at. Checked on December 4 2026 in a background run: a Wikipedia article scrolled to 3000 px, hidden, unloaded under pretend pressure and loaded again came back at 3000 px of 6253. Reading the place is one process message as the tab hides, so switching tabs costs nothing more.
 
 #### What unloading costs, December 2026
@@ -1271,7 +1271,7 @@ Measured November 29 2026 on a release bundle, on the quick loop's fixture pages
 
 #### An action reads only what it changed
 
-Since November 29 2026 an action's result reads only the parts of the page that changed, and the whole tree only after a new document (`agent/update.rs`, see [architecture](architecture.md#snapshots)). Measured the same day on a release bundle, with the fixtures served by `python3 -m http.server` on 127.0.0.1, in one `scripts/check/agent-check.py` call, two runs each. Times are from inside the `execute` script.
+Since November 29 2026 an action's result reads only the parts of the page that changed, and the whole tree only after a new document (`agent/update.rs`, see [architecture](architecture/agents.md#snapshots)). Measured the same day on a release bundle, with the fixtures served by `python3 -m http.server` on 127.0.0.1, in one `scripts/check/agent-check.py` call, two runs each. Times are from inside the `execute` script.
 
 | Step on `article.html`, after a snapshot | Before | After |
 | --- | --- | --- |
