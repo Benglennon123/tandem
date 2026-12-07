@@ -1,0 +1,3 @@
+# Every change to main needs an approval from a code owner. The `protect main` ruleset
+# requires it. See docs/releasing.md, Protecting main.
+* @Benglennon123
