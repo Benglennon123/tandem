@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tandem_memstat::cdp::Page;
 
-use crate::drive;
+use crate::{drive, timing};
 use crate::record::{Nav, Run, Served, Source, Walk};
 use crate::sites::Site;
 
@@ -84,13 +84,7 @@ fn step(page: &mut Page, source: Source, depth: usize, navs: &mut Vec<Nav>) -> b
         source,
         url: reading.url.clone(),
         ms: shown.map(|s| s.ms),
-        // In one tab, a page that turns visible again without painting anew was
-        // restored from the cache: the probe read its unhide before its
-        // `pageshow` frame.
-        served: shown.map(|s| match s.served {
-            Served::Live if not_cached.is_empty() => Served::BackForwardCache,
-            other => other,
-        }),
+        served: shown.map(|s| timing::history_served(s.served)),
         visible: reading.vis == "visible",
         clock_offset_ms: offset,
         error: shown.is_none().then(|| "never showed".to_owned()),

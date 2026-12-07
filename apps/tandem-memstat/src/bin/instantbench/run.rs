@@ -17,7 +17,7 @@ use crate::hands::{Chrome, Hands, Tandem};
 use crate::pointer::{Point, Rng};
 use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
-use crate::{drive, replay, tabs, walk};
+use crate::{drive, replay, tabs, timing, walk};
 
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
@@ -400,7 +400,10 @@ fn visit_site(
                 source,
                 url: reading.url.clone(),
                 ms: shown.map(|s| s.ms),
-                served: shown.map(|s| s.served),
+                served: shown.map(|s| match source {
+                    Source::Back | Source::Forward => timing::history_served(s.served),
+                    _ => s.served,
+                }),
                 visible: reading.vis == "visible",
                 clock_offset_ms: offset,
                 error: shown.is_none().then(|| "never showed".to_owned()),
