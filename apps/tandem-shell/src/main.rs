@@ -38,6 +38,9 @@ mod control;
 mod extensions;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
+#[cfg(any(test, all(feature = "cef", target_os = "macos")))]
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+mod installer;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod last_frames;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
@@ -166,6 +169,12 @@ fn run() -> anyhow::Result<()> {
                 "telemetry sent for quit"
             );
         });
+        // Opened straight from its disk image, tandem offers to move to Applications
+        // first. When it moves, the copy opens once this run quits.
+        if installer::offer_move() {
+            tandem_engine_cef::runtime::request_quit();
+            return;
+        }
         let reporter = control::ControlReporter::default();
         let attach = reporter.clone();
         launch::step("startup agents", || {
@@ -197,6 +206,7 @@ fn run() -> anyhow::Result<()> {
         launch::step("startup tailors", tailors::start);
         launch::step("startup account", account::start);
         extensions::check_updates_in_background();
+        installer::eject_in_background();
         if let Err(error) = chrome::open(given.as_ref().map(url::Url::as_str), reporter) {
             tracing::error!(error = %format!("{error:#}"), "could not open the browser window");
             tandem_engine_cef::runtime::request_quit();
