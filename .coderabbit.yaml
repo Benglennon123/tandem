@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews pull requests. Its comments are advice, never a required check.
+# Keep it quiet: no summaries, poems or diagrams. Clippy, tests and fmt run in CI.
+language: en-GB
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: false
+  poem: false
+  review_status: true
+  in_progress_fortune: false
+  collapse_walkthrough: true
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  pre_merge_checks:
+    docstrings:
+      mode: "off"
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+  auto_review:
+    enabled: true
+    drafts: false
+
+  path_filters:
+    - "!crates/tandem-workspace-hack/**"
+    - "!crates/tandem-adblock/lists/**"
+    - "!bench/baselines/**"
+    - "!Cargo.lock"
+    - "!site/pnpm-lock.yaml"
+    - "!docs/flags.md"
+
+  path_instructions:
+    - path: "**/*.rs"
+      instructions: |
+        Follow AGENTS.md. Flag: unwrap or expect outside tests, println or eprintln,
+        anyhow in a library crate, a public item without a doc comment, a TANDEM_*
+        variable read without an entry in crates/tandem-core/src/flags.rs, and a file
+        that has grown a second responsibility. Clippy and tests already run in CI,
+        so do not repeat what they catch.
+    - path: "crates/tandem-ui-mac/**"
+      instructions: |
+        Follow docs/brand.md. Flag hard-coded colors or sizes that have a token, the
+        accent color on anything that is not agent activity, pure white or black,
+        blur or gradients, motion outside 120 to 380 ms or ignoring Reduce Motion,
+        and model logic in the AppKit layer instead of src/model/.
+    - path: "crates/tandem-telemetry/**"
+      instructions: |
+        Every event must be listed in docs/telemetry.md and must never carry a URL,
+        title, search, typed text or path.
+    - path: "crates/tandem-engine-cef/**"
+      instructions: |
+        DevTools JSON never leaves this crate. Code that reads or builds DevTools
+        messages belongs in a pure module with tests that run without CEF.
+    - path: "**/*.md"
+      instructions: |
+        Short sentences, sentence case headings, no em dashes. The wordmark is
+        always lowercase tandem. No exclamation marks or emoji.
+
+  tools:
+    clippy:
+      enabled: false
+    languagetool:
+      enabled: false
+
+chat:
+  auto_reply: true
+  art: false
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/brand.md"
+      - "docs/architecture.md"

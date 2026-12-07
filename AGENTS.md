@@ -153,6 +153,8 @@ If a test reads a file outside its own crate, add the path to `EXTRA` in `script
 
 `cargo test` includes the perf budgets in `crates/tandem-ui-mac/tests/perf/`. If one fails, treat it as a regression. Don't raise the budget to make it pass. See `docs/performance.md`.
 
+CodeRabbit reviews pull requests, set up in `.coderabbit.yaml`. Its comments are advice, not a gate. Read each one on your PR, fix what is right, and reply briefly to what you leave and why. While the repo has under 10 stars, comment `@coderabbitai review` to start a review.
+
 For a UI change, build it and ask the human to check. Name the items of [`docs/smoke-test.md`](docs/smoke-test.md) the change touches, or the whole list for a change to the shell, engine or session.
 
 After deleting or moving code, run `just dead-code`. It asks the linker which workspace functions nothing reachable from `main` calls, and sorts them into dead, tests only and dev tools only. Delete what it finds, or add it to `scripts/check/dead-code-keep.txt` with the reason.
