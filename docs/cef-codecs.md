@@ -12,7 +12,7 @@ just build-cef-codecs --from gen            # after changing a patch: minutes, n
 just build-cef-codecs --work /path --jobs 6 # or CEF_BUILD_DIR and CEF_BUILD_JOBS
 ```
 
-The work dir is `/Volumes/cef-build`, an APFS image the script attaches when it is not mounted. Without the image it falls back to `/Volumes/External-ssd/cef-build`, where every run is a full build. See Build speed.
+The work dir is `/Volumes/cef-build`, an APFS image the script attaches when it is not mounted. Without the image it falls back to `/Volumes/External-ssd/cef-build`, where every run is a full build. See Build speed. Both are on the maintainer's Mac. On any other Mac, pass `--work DIR` with a folder on a disk with 150 GB free.
 
 Run a full build in the background, since it takes nearly 2 hours:
 
