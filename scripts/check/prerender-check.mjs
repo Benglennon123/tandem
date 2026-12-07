@@ -1,4 +1,5 @@
-// Checks links prerendered on hover in a background tandem run. See ADR 0064.
+// Checks links prerendered on hover in a background tandem run. See ADR 0064
+// and, for a page that routes its own links, ADR 0071.
 //
 //   just prerender-check            # after just bundle-shell
 //   node scripts/check/prerender-check.mjs <tandem-shell.app>
@@ -28,7 +29,8 @@ const check = (ok, what, detail = '') => {
 };
 
 // Pages. `a` links to `b` and to `opener`, whose scripts try to open a popup,
-// another app and a tandem link while it is prerendered.
+// another app and a tandem link while it is prerendered. `b` routes its link
+// to `c` itself, as YouTube and GitHub do, and links to `d` plainly.
 const HOST = 'prerender.test';
 const SRV = `http://${HOST}`;
 const reqs = [];
@@ -46,6 +48,13 @@ window.open('/popup.html');
 const f = (src) => { const i = document.createElement('iframe'); i.src = src; document.body.append(i); };
 addEventListener('DOMContentLoaded', () => { f('zoommtg://prerender.test/join'); f('tandem://settings'); });
 </script>`;
+const ROUTER = `<a id=route href="/c.html">to c</a><a id=d href="/d.html">to d</a>
+<script>
+document.getElementById('route').addEventListener('click', (e) => {
+  e.preventDefault();
+  history.pushState({}, '', '/c.html');
+});
+</script>`;
 const server = http.createServer((req, res) => {
   // As a proxy, the request line holds the whole URL.
   const full = new URL(req.url, `http://${req.headers.host}`);
@@ -53,7 +62,9 @@ const server = http.createServer((req, res) => {
   const html = (s) => { res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }); res.end(s); };
   switch (full.pathname) {
     case '/a.html': return html(page('a', '<a id=b href="/b.html">to b</a><a id=opener href="/opener.html">to opener</a>'));
-    case '/b.html': return html(page('b'));
+    case '/b.html': return html(page('b', ROUTER));
+    case '/c.html': return html(page('c'));
+    case '/d.html': return html(page('d'));
     case '/opener.html': return html(page('opener', OPENER));
     case '/popup.html': return html(page('popup'));
     case '/self.html': return html(page('self', `<script type=speculationrules>{"prerender":[{"source":"list","urls":["/b.html?from=self"],"eagerness":"immediate"}]}</script>`));
@@ -195,7 +206,40 @@ check(shown && human[0]?.title === 'b', 'the address and title show the clicked 
 // Chromium's `Success` goes to the shown page's session, not this one.
 check(reqs.some((r) => r.path.startsWith('/beacon?page=b&ev=activated')), 'the click showed the prerender: the page heard prerenderingchange');
 
-console.log('5. an agent tab never prerenders');
+console.log('5. a page that routes its own links loads nothing ahead');
+// The shown page is the prerendered one, a new page target.
+const bPage = (await call('Target.getTargets', { filter: [{ type: 'page' }] })).result.targetInfos
+  .find((t) => t.url === `${SRV}/b.html`);
+// Its session through the tab target: a page attached on its own never prerenders.
+const bS = bPage && events.filter((e) => e.method === 'Target.attachedToTarget' && e.sessionId === tabS
+  && e.params.targetInfo.targetId === bPage.targetId).at(-1)?.params.sessionId;
+if (bS) {
+  await call('Preload.enable', {}, bS);
+  const evB = async (expr) => (await call('Runtime.evaluate', { expression: expr, returnByValue: true }, bS)).result?.result?.value;
+  const mouseB = (type, x, y) => call('Input.dispatchMouseEvent', {
+    type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1,
+  }, bS);
+  const at = async (sel) => JSON.parse(await evB(`JSON.stringify((() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; })())`));
+  const route = await at('#route');
+  const d = await at('#d');
+  await mouseB('mouseMoved', route.x, route.y);
+  check(await waitFor(() => prerendered('/c.html'), 3000), 'before it routes, a rested-on link is prerendered');
+  await mouseB('mousePressed', route.x, route.y); await sleep(100); await mouseB('mouseReleased', route.x, route.y);
+  await sleep(300);
+  check((await evB('location.pathname')) === '/c.html', 'the page routed the click itself');
+  const routedFrom = reqs.length;
+  await mouseB('mouseMoved', d.x, d.y);
+  await sleep(1500);
+  await mouseB('mousePressed', d.x, d.y); await sleep(100);
+  await mouseB('mouseMoved', away.x, away.y); await mouseB('mouseReleased', away.x, away.y);
+  await sleep(500);
+  check(!prerendered('/d.html'), 'after it routes, a rested-on link is not prerendered');
+  check(!reqs.slice(routedFrom).some((r) => r.path.startsWith('/d.html')), 'after it routes, a pressed link is not fetched');
+} else {
+  check(false, 'the shown page has a session');
+}
+
+console.log('6. an agent tab never prerenders');
 const agentFrom = reqs.length;
 await mcp(`await tandem.navigate("${SRV}/self.html"); return "ok"`);
 await sleep(2500);

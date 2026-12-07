@@ -12,7 +12,9 @@ use std::collections::{HashMap, HashSet};
 use cef::*;
 
 use super::prerender;
-use super::{ANSWER_MESSAGE, ASK_MESSAGE, EXTRA_KEY, HELD_MESSAGE, NATIVE, rules, script};
+use super::{
+    ANSWER_MESSAGE, ASK_MESSAGE, EXTRA_KEY, HELD_MESSAGE, NATIVE, ROUTES_MESSAGE, rules, script,
+};
 
 /// A page's script, by the switch it evaluated to.
 struct Live {
@@ -137,6 +139,7 @@ pub(crate) fn on_process_message(
             v8_value_create_bool(1),
             v8_value_create_string(Some(&href)),
             v8_value_create_bool(args.bool(1)),
+            v8_value_create_bool(args.bool(2)),
         ]
     };
     LIVE.with(|l| {
@@ -178,6 +181,7 @@ wrap_v8_handler! {
         // `native(href, prerender)` asks the browser process to load `href`
         // ahead, or to drop what it holds when `href` is empty.
         // `native(href, false, true)` asks whether `href` may be prerendered.
+        // `native(page, false, false, true)` says the page routed a link itself.
         fn execute(
             &self,
             _name: Option<&CefString>,
@@ -203,10 +207,16 @@ wrap_v8_handler! {
                 .get(2)
                 .and_then(Option::as_ref)
                 .is_some_and(|v| v.is_bool() != 0 && v.bool_value() != 0);
+            let routes = args
+                .get(3)
+                .and_then(Option::as_ref)
+                .is_some_and(|v| v.is_bool() != 0 && v.bool_value() != 0);
             let Some(href) = href else {
                 return 1;
             };
-            let name = CefString::from(if ask {
+            let name = CefString::from(if routes {
+                ROUTES_MESSAGE
+            } else if ask {
                 ASK_MESSAGE
             } else {
                 prerender::SPECULATION_MESSAGE
