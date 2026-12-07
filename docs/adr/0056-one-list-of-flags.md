@@ -12,7 +12,7 @@ Each crate reads its own variable, so:
 - There is no one place that says what a flag gates, its default, or when it goes away. Adding a flag means reading code to see how the last one was done.
 - Values differ. `TANDEM_EXTENSIONS=true` does nothing, while `TANDEM_RECIPES=true` turns recipes on.
 - A shipped release honours every switch. `tandem-mcp` passes on every `TANDEM_*` variable it has when it starts the app. So whatever wrote an agent's environment can start the human's tandem with `TANDEM_APPROVALS=off`, or with `TANDEM_CHROMIUM_SWITCHES=--remote-debugging-port=9222`. Both act on the human's own profile and sign-ins.
-- A feature can only be tried from a terminal. A colleague on the trial cannot turn on web panels.
+- A feature can only be tried from a terminal. Someone who does not use one cannot turn on web panels.
 - Nothing says how a flag ends. "One clear way" means a feature that ships loses its flag and its off path, but nothing prompts it.
 
 Every test launcher already uses a temp profile and CEF cache: `launch-test.sh`, `visual-check.sh`, `media-test.sh`, `ahead-test.sh`, `agent-check.py`, the bench runner and `membench`. The human's everyday tandem never sets either.
