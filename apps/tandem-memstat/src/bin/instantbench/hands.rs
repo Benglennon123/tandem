@@ -41,6 +41,11 @@ pub(crate) struct Opened {
     pub(crate) last_frame: bool,
 }
 
+/// The pointer's way to an unloaded tab's row and its rest there before the
+/// press, as a link click's in the link phase: six moves 16 ms apart, then 120
+/// ms. Both browsers wait it. tandem also hears the hover.
+const ROW_REST: Duration = Duration::from_millis(6 * 16 + 120);
+
 /// Reads a reply's note: `ahead` or `frame`, then the frame's time.
 fn opened(input: f64, note: &str) -> Opened {
     let mut words = note.split_whitespace();
@@ -141,6 +146,8 @@ impl Hands for Tandem {
     }
 
     fn return_unloaded(&mut self, host: &str, _url: &str) -> anyhow::Result<Opened> {
+        self.act(&format!("hover {host}"))?;
+        std::thread::sleep(ROW_REST);
         let (input, note) = self.act(&format!("select {host}"))?;
         Ok(opened(input, &note))
     }
@@ -199,6 +206,8 @@ impl Hands for Chrome {
     }
 
     fn return_unloaded(&mut self, _host: &str, url: &str) -> anyhow::Result<Opened> {
+        // Its tab strip is out of reach, so the pointer's rest is only a wait.
+        std::thread::sleep(ROW_REST);
         let input = drive::now_ms();
         cdp::new_tab(self.port, url)?;
         Ok(Opened {

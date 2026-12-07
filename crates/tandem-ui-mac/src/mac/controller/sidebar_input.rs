@@ -170,12 +170,14 @@ impl State {
                 if hit != self.hover {
                     self.hover = hit;
                     self.update_fills();
+                    self.aim_tab_ahead(hit);
                 }
                 true
             }
             Pointer::Exited => {
                 if self.hover.take().is_some() {
                     self.update_fills();
+                    self.aim_tab_ahead(None);
                 }
                 self.leave_chrome();
                 true

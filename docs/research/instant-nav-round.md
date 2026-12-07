@@ -32,6 +32,24 @@ The shared worker rules in `docs/research/instant-round.md` still hold: the meas
 
 Workers append here: date, change, before, after, memory, kept or not.
 
+### Tab switch
+
+Baseline, 2026-12-07. `just instant-bench --browser tandem --browser chrome --phases tabs --sites 5 --rounds 3`, release bundle from the nightly branch. 12 returns each.
+
+| | Source | p50 | p95 | Under 50 ms |
+| --- | --- | --- | --- | --- |
+| tandem | tab return (loaded, hidden) | 2 ms | 7 ms | 100% |
+| tandem | unloaded return, last frame on screen | 24 ms | 34 ms | 100% |
+| tandem | unloaded return, live page | 105 ms | 136 ms | 0% |
+| chrome | tab return | 4 ms | 8 ms | 100% |
+| chrome | unloaded return (new tab, from cache) | 91 ms | 120 ms | 0% |
+
+`just mem-tabs 20 --browser tandem --browser chrome`: tandem 2285 MB, Chrome 2899 MB (+27%).
+
+Where the time goes. A loaded hidden tab is a frame or two in both browsers. An unloaded tab is the wait: the live page needs a new browser and renderer (the document starts about 20 ms after the press), one round trip for HN and docs.rs, which revalidate, then layout to first paint (another 45 to 50 ms). The last frame hides it, but the page under it is not live for about 100 ms.
+
+- 2026-12-07, round 1: `TANDEM_TAB_AHEAD`. An unloaded tab loads again, hidden, once the pointer rests on its row for 120 ms. One at a time. One not opened unloads again 10 s after the pointer leaves. The bench now rests the pointer on the row 216 ms before the press, as for a link, in both browsers. `--ab TANDEM_TAB_AHEAD=0 TANDEM_TAB_AHEAD=1 --phases tabs --sites 5 --rounds 3`, live page of the unloaded return: p50 105 to 15 ms, p75 122 to 16 ms, p95 128 to 45 ms, under 50 ms 0% to 100%. The reload starts about 85 ms before the press, so MDN and lobste.rs painted before it. Memory end +7 MB, peak +29 MB. `just mem-tabs 20` with the flag: 2293 MB against 2324 MB off, level, Chrome 2899 MB. Kept, behind the flag, off. Turning it on is the human's call.
+
 ### Back and forward, 2026-12-07
 
 Release bundle of `t3/instant-back-forward` on `nightly/instant-nav-20261207`, Chrome as installed. M4 Pro, 24 GB. Sites replayed with a 50 ms round trip unless marked live.

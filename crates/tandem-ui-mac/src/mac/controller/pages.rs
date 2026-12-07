@@ -54,6 +54,7 @@ impl State {
         self.idle.shown(tab.id);
         self.stale.seen(tab.id, Instant::now());
         self.content.tab_shown(tab.id);
+        self.tab_ahead_done(tab.id);
         tracing::debug!(tab = %tab.id, title = %tab.display_title(), "tab view mounted");
     }
 
@@ -84,6 +85,7 @@ impl State {
 
     /// Tells everything else that held on to a closed tab's page.
     fn forget_page(&mut self, tab: TabId) {
+        self.tab_ahead_done(tab);
         self.pip_forget(tab);
         self.idle.forget(tab);
         self.content.tab_closed(tab);

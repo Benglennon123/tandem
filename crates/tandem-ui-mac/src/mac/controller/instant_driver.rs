@@ -23,8 +23,11 @@
 //! as typing does, `return` picks the top row, `escape` closes the bar, `select
 //! <text>` brings the first tab whose URL contains `<text>` to the front, as
 //! clicking its row does, `unload <text>` unloads that tab as idle unloading
-//! does, `close` closes the front tab, and `back` and `forward` step the front
-//! tab through its history, as the toolbar buttons and their shortcuts do.
+//! does, `hover <text>` rests the pointer on that tab's row, `close` closes the
+//! front tab, and `back` and `forward` step the front tab through its history,
+//! as the toolbar buttons and their shortcuts do. A select of a tab that loaded
+//! again under the resting pointer (`TANDEM_TAB_AHEAD`) replies `ok <epoch ms>
+//! ahead <frame epoch ms>`.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -50,6 +53,7 @@ enum Act {
     Escape,
     Select(String),
     Unload(String),
+    Hover(String),
     Close,
     Back,
     Forward,
@@ -68,6 +72,7 @@ fn parse(line: &str) -> Option<Act> {
         "escape" => Act::Escape,
         "select" => Act::Select(needs(rest)?),
         "unload" => Act::Unload(needs(rest)?),
+        "hover" => Act::Hover(needs(rest)?),
         "close" => Act::Close,
         "back" => Act::Back,
         "forward" => Act::Forward,
@@ -217,11 +222,23 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
             }
             Act::Select(text) => {
                 let covers = crate::mac::page_veil::frame_covers();
+                let ahead = s.driver_tab(text).ok() == s.tab_ahead.loaded();
                 s.driver_select(text)?;
                 let covered = crate::mac::page_veil::frame_covers() > covers;
-                Ok(if covered { " frame" } else { "" })
+                Ok(if ahead {
+                    " ahead"
+                } else if covered {
+                    " frame"
+                } else {
+                    ""
+                })
             }
             Act::Unload(text) => s.driver_unload(text).map(|()| ""),
+            Act::Hover(text) => {
+                let tab = s.driver_tab(text)?;
+                s.aim_tab_ahead(Some(SidebarHit::Item(SidebarItem::Tab(tab))));
+                Ok("")
+            }
             Act::Close => {
                 s.perform(Command::CloseTab);
                 Ok("")
@@ -314,6 +331,7 @@ mod tests {
         assert_eq!(parse("type \n"), Some(Act::Type(String::new())));
         assert_eq!(parse("select bbc.co"), Some(Act::Select("bbc.co".into())));
         assert_eq!(parse("unload x y"), Some(Act::Unload("x y".into())));
+        assert_eq!(parse("hover x"), Some(Act::Hover("x".into())));
         assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
         assert_eq!(parse("back"), Some(Act::Back));
         assert_eq!(parse("forward\n"), Some(Act::Forward));
