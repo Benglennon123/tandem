@@ -12,7 +12,7 @@ use objc2_foundation::{NSRect, NSSize, NSString};
 
 use crate::mac::style::{animate, animate_then, color, ns_rect, symbol};
 use crate::mac::views::{ClickPanel, EventView, Fill, Handler, Source, Surface};
-use crate::model::pip::{Button, VideoSize, min_size};
+use crate::model::pip::{Button, Kind, VideoSize, min_size};
 use crate::tokens::motion::{Ease, FAST};
 use crate::tokens::pip::{BUTTON, LETTERBOX, SYMBOL};
 use crate::tokens::{Color, Weight};
@@ -36,15 +36,17 @@ pub(super) struct PipWindow {
     controls: Vec<Control>,
     shown: bool,
     video: VideoSize,
+    kind: Kind,
 }
 
 impl PipWindow {
-    /// Opens a window at `frame`, in screen coordinates, and moves `page` into it.
+    /// Opens a window at `frame`, in screen coordinates, and moves `page` into it,
+    /// with the buttons over `kind`.
     pub(super) fn open(
         mtm: MainThreadMarker,
         page: &NSView,
         frame: NSRect,
-        video: VideoSize,
+        (video, kind): (VideoSize, Kind),
         handler: Handler,
     ) -> Self {
         let style = NSWindowStyleMask::Titled
@@ -58,7 +60,11 @@ impl PipWindow {
         let panel = ClickPanel::create(mtm, frame, style);
         // The back and close buttons sit in the title bar's band, which would
         // otherwise take the first click on a panel that is not key.
-        panel.send_clicks_to(&overlay, |w, h, x, y| Button::at(w, h, x, y).is_some());
+        let claims: fn(f64, f64, f64, f64) -> bool = match kind {
+            Kind::Video => |w, h, x, y| Button::at(Kind::Video, w, h, x, y).is_some(),
+            Kind::Call => |w, h, x, y| Button::at(Kind::Call, w, h, x, y).is_some(),
+        };
+        panel.send_clicks_to(&overlay, claims);
         let panel = Retained::into_super(panel);
         // SAFETY: the panel is owned here, so AppKit must not free it on close.
         unsafe { panel.setReleasedWhenClosed(false) };
@@ -91,9 +97,9 @@ impl PipWindow {
         panel.setContentMinSize(NSSize::new(min_w, min_h));
         panel.setBackgroundColor(Some(&letterbox()));
 
-        let controls = Button::ALL
-            .into_iter()
-            .map(|button| {
+        let controls = Button::over(kind)
+            .iter()
+            .map(|&button| {
                 let surface = Surface::new(mtm, Fill::Sheet, BUTTON / 2.0);
                 surface.setAlphaValue(0.0);
                 let icon = NSImageView::initWithFrame(NSImageView::alloc(mtm), NSRect::ZERO);
@@ -125,6 +131,7 @@ impl PipWindow {
             controls,
             shown: false,
             video,
+            kind,
         };
         this.set_playing(true);
         this.layout();
@@ -191,6 +198,11 @@ impl PipWindow {
     /// The video's size, for the window's shape.
     pub(super) fn video(&self) -> VideoSize {
         self.video
+    }
+
+    /// A video or a whole call.
+    pub(super) fn kind(&self) -> Kind {
+        self.kind
     }
 
     /// The tab's page view.

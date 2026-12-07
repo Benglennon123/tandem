@@ -237,6 +237,7 @@ fn pip_event(report: PipReport) -> PipEvent {
         PipReport::Exit => PipEvent::Exit,
         PipReport::Video(s) => PipEvent::Video(s.map(size)),
         PipReport::Playing(on) => PipEvent::Playing(on),
+        PipReport::Call(on) => PipEvent::Call(on),
     }
 }
 

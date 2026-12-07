@@ -1,0 +1,273 @@
+Shows macOS's screen sharing picker for getDisplayMedia in Alloy browsers.
+
+CEF's Alloy runtime grants getDisplayMedia the whole main display, with no
+choice of screen or window. Chrome shows its own dialog, which Alloy lacks.
+
+With UseSCContentSharingPicker on, an allowed getDisplayMedia call opens
+macOS's SCContentSharingPicker through content's native picker, as Chrome
+does on macOS 15 and later, and captures what the human picks. Cancelling
+the picker rejects the call with NotAllowedError. It needs macOS 15.2, which
+reports a picked display's id. Older systems keep the whole main display.
+
+With SCContentSharingPickerAnySource on, that one picker offers displays and
+windows, as Safari's does.
+
+Without the features nothing changes. See
+docs/adr/0067-screen-sharing-through-the-macos-picker.md.
+
+diff --git a/cef/libcef/browser/media_access_query.cc b/cef/libcef/browser/media_access_query.cc
+index 65b52df5e..8d12b1140 100644
+--- a/cef/libcef/browser/media_access_query.cc
++++ b/cef/libcef/browser/media_access_query.cc
+@@ -4,8 +4,11 @@
+ 
+ #include "cef/libcef/browser/media_access_query.h"
+ 
++#include <optional>
++
+ #include "base/command_line.h"
+ #include "base/functional/callback_helpers.h"
++#include "build/build_config.h"
+ #include "cef/include/cef_permission_handler.h"
+ #include "cef/libcef/browser/browser_host_base.h"
+ #include "cef/libcef/browser/media_stream_registrar.h"
+@@ -14,6 +17,17 @@
+ #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+ #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+ 
++#if BUILDFLAG(IS_MAC)
++#include "base/feature_list.h"
++#include "base/mac/mac_util.h"
++#include "base/memory/ref_counted.h"
++#include "base/task/bind_post_task.h"
++#include "content/public/browser/browser_task_traits.h"
++#include "content/public/browser/browser_thread.h"
++#include "content/public/browser/desktop_capture.h"
++#include "media/base/media_switches.h"
++#endif
++
+ namespace media_access_query {
+ 
+ namespace {
+@@ -67,6 +81,14 @@ void GetRequestedDevice(const std::string& requested_device_id,
+   }
+ }
+ 
++class CefMediaAccessQuery;
++
++#if BUILDFLAG(IS_MAC)
++// tandem: shows macOS's screen sharing picker for a getDisplayMedia call, then
++// runs `query` with what was picked.
++void OpenNativePicker(CefMediaAccessQuery query, uint32_t allowed_permissions);
++#endif
++
+ class CefMediaAccessQuery {
+  public:
+   using CallbackType = content::MediaResponseCallback;
+@@ -79,11 +101,13 @@ class CefMediaAccessQuery {
+   CefMediaAccessQuery(CefMediaAccessQuery&& query)
+       : browser_(query.browser_),
+         request_(query.request_),
+-        callback_(std::move(query.callback_)) {}
++        callback_(std::move(query.callback_)),
++        picked_(query.picked_) {}
+   CefMediaAccessQuery& operator=(CefMediaAccessQuery&& query) {
+     browser_ = query.browser_;
+     request_ = query.request_;
+     callback_ = std::move(query.callback_);
++    picked_ = query.picked_;
+     return *this;
+   }
+ 
+@@ -116,6 +140,13 @@ class CefMediaAccessQuery {
+   void ExecuteCallback(uint32_t allowed_permissions) {
+     CEF_REQUIRE_UIT();
+ 
++#if BUILDFLAG(IS_MAC)
++    if (WantsNativePicker(allowed_permissions)) {
++      OpenNativePicker(std::move(*this), allowed_permissions);
++      return;
++    }
++#endif
++
+     blink::mojom::MediaStreamRequestResult result;
+     blink::mojom::StreamDevicesSetPtr stream_devices_set;
+ 
+@@ -149,7 +180,35 @@ class CefMediaAccessQuery {
+                              std::move(media_stream_ui));
+   }
+ 
++  // tandem: the source picked in macOS's screen sharing picker.
++  void SetPicked(const content::DesktopMediaID& picked) { picked_ = picked; }
++
++  // tandem: ends the request with `result` and no devices.
++  void Fail(blink::mojom::MediaStreamRequestResult result) {
++    CEF_REQUIRE_UIT();
++    std::move(callback_).Run(blink::mojom::StreamDevicesSet(), result,
++                             /*ui=*/nullptr);
++  }
++
+  private:
++  // tandem: with UseSCContentSharingPicker on, an allowed getDisplayMedia call
++  // shows macOS's own picker, as Chrome does, rather than capturing the whole
++  // main display. It needs macOS 15.2, which reports a picked display's id.
++  bool WantsNativePicker(uint32_t allowed_permissions) const {
++#if BUILDFLAG(IS_MAC)
++    return !picked_ &&
++           (allowed_permissions & CEF_MEDIA_PERMISSION_DESKTOP_VIDEO_CAPTURE) &&
++           request_.video_type ==
++               blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE &&
++           (request_.requested_video_device_ids.empty() ||
++            request_.requested_video_device_ids.front().empty()) &&
++           base::mac::MacOSVersion() >= 15'02'00 &&
++           base::FeatureList::IsEnabled(media::kUseSCContentSharingPicker);
++#else
++    return false;
++#endif
++  }
++
+   bool device_audio_requested() const {
+     return request_.audio_type ==
+            blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE;
+@@ -205,7 +264,9 @@ class CefMediaAccessQuery {
+ 
+     if (desktop_video_requested()) {
+       content::DesktopMediaID media_id;
+-      if (!request_.requested_video_device_ids.empty() &&
++      if (picked_) {
++        media_id = *picked_;
++      } else if (!request_.requested_video_device_ids.empty() &&
+           !request_.requested_video_device_ids.front().empty()) {
+         media_id = content::DesktopMediaID::Parse(
+             request_.requested_video_device_ids.front());
+@@ -288,8 +349,95 @@ class CefMediaAccessQuery {
+   CefRefPtr<CefBrowserHostBase> browser_;
+   content::MediaStreamRequest request_;
+   CallbackType callback_;
++  std::optional<content::DesktopMediaID> picked_;
+ };
+ 
++#if BUILDFLAG(IS_MAC)
++// tandem: one getDisplayMedia call waiting on macOS's picker. Exactly one of
++// its picked, cancelled or error callbacks runs, on the UI thread.
++class NativePickerRequest
++    : public base::RefCountedThreadSafe<NativePickerRequest> {
++ public:
++  NativePickerRequest(CefMediaAccessQuery query, uint32_t allowed_permissions)
++      : query_(std::move(query)), allowed_permissions_(allowed_permissions) {}
++
++  NativePickerRequest(const NativePickerRequest&) = delete;
++  NativePickerRequest& operator=(const NativePickerRequest&) = delete;
++
++  void Open() {
++    scoped_refptr<NativePickerRequest> self(this);
++    auto ui = content::GetUIThreadTaskRunner({});
++    content::GetIOThreadTaskRunner({})->PostTask(
++        FROM_HERE,
++        base::BindOnce(
++            &content::desktop_capture::OpenNativeScreenCapturePicker,
++            content::DesktopMediaID::TYPE_SCREEN,
++            base::BindPostTask(
++                ui, base::BindOnce(&NativePickerRequest::OnCreated, self)),
++            base::BindPostTask(
++                ui, base::BindOnce(&NativePickerRequest::OnPicked, self)),
++            base::BindPostTask(
++                ui, base::BindOnce(
++                        &NativePickerRequest::Fail, self,
++                        blink::mojom::MediaStreamRequestResult::
++                            PERMISSION_DENIED_BY_USER)),
++            base::BindPostTask(
++                ui, base::BindOnce(
++                        &NativePickerRequest::Fail, self,
++                        blink::mojom::MediaStreamRequestResult::
++                            PERMISSION_DENIED_BY_SYSTEM))));
++  }
++
++ private:
++  friend class base::RefCountedThreadSafe<NativePickerRequest>;
++  ~NativePickerRequest() = default;
++
++  void OnCreated(content::DesktopMediaID::Id id) { session_ = id; }
++
++  void OnPicked(webrtc::DesktopCapturer::Source source) {
++    CEF_REQUIRE_UIT();
++    if (query_.is_null()) {
++      return;
++    }
++    // A picked display reports its id. Anything else is a window.
++    const auto type = source.display_id != webrtc::kInvalidDisplayId
++                          ? content::DesktopMediaID::TYPE_SCREEN
++                          : content::DesktopMediaID::TYPE_WINDOW;
++    content::DesktopMediaID picked(type, source.id);
++    picked.id_type = content::DesktopMediaID::IdType::kNativePickerSession;
++    query_.SetPicked(picked);
++    query_.ExecuteCallback(allowed_permissions_);
++  }
++
++  void Fail(blink::mojom::MediaStreamRequestResult result) {
++    CEF_REQUIRE_UIT();
++    if (session_ != content::DesktopMediaID::kNullId) {
++      content::DesktopMediaID session(content::DesktopMediaID::TYPE_SCREEN,
++                                      session_);
++      session.id_type = content::DesktopMediaID::IdType::kNativePickerSession;
++      content::GetIOThreadTaskRunner({})->PostTask(
++          FROM_HERE,
++          base::BindOnce(
++              &content::desktop_capture::CloseNativeScreenCapturePicker,
++              session));
++    }
++    if (!query_.is_null()) {
++      query_.Fail(result);
++    }
++  }
++
++  CefMediaAccessQuery query_;
++  const uint32_t allowed_permissions_;
++  content::DesktopMediaID::Id session_ = content::DesktopMediaID::kNullId;
++};
++
++void OpenNativePicker(CefMediaAccessQuery query, uint32_t allowed_permissions) {
++  base::MakeRefCounted<NativePickerRequest>(std::move(query),
++                                            allowed_permissions)
++      ->Open();
++}
++#endif  // BUILDFLAG(IS_MAC)
++
+ class CefMediaAccessCallbackImpl : public CefMediaAccessCallback {
+  public:
+   using CallbackType = CefMediaAccessQuery;
+diff --git a/content/browser/media/capture/native_screen_capture_picker_mac.mm b/content/browser/media/capture/native_screen_capture_picker_mac.mm
+index dccb796835..0a71a7eaa4 100644
+--- a/content/browser/media/capture/native_screen_capture_picker_mac.mm
++++ b/content/browser/media/capture/native_screen_capture_picker_mac.mm
+@@ -43,6 +43,11 @@
+ // stable for a few milestones.
+ BASE_FEATURE(kAllowChangingSelectedContent, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
++// tandem: a screen picker offers windows too, in one picker as Safari's does,
++// rather than Chrome's own dialog choosing the kind first.
++BASE_FEATURE(kSCContentSharingPickerAnySource,
++             base::FEATURE_DISABLED_BY_DEFAULT);
++
+ using Source = webrtc::DesktopCapturer::Source;
+ using PickerErrorCallback = base::RepeatingCallback<void(NSError*)>;
+ 
+@@ -478,7 +483,17 @@ void NativeScreenCapturePickerMac::Open(
+     }
+     config.excludedWindowIDs = excluded_window_ids;
+     NSNumber* max_stream_count = @(kMaxContentShareCountValue.Get());
+-    if (type == DesktopMediaID::Type::TYPE_SCREEN) {
++    if (type == DesktopMediaID::Type::TYPE_SCREEN &&
++        base::FeatureList::IsEnabled(kSCContentSharingPickerAnySource)) {
++      config.allowedPickerModes = SCContentSharingPickerModeSingleDisplay |
++                                  SCContentSharingPickerModeSingleWindow;
++      picker.defaultConfiguration = config;
++      picker.maximumStreamCount = max_stream_count;
++      [picker present];
++      VLOG(1) << "NSCPM::Open: Show screen or window picker for source id = "
++              << active_picker_source_id_;
++      LogToUma(SCContentSharingPickerOperation::kPresentScreen_Start);
++    } else if (type == DesktopMediaID::Type::TYPE_SCREEN) {
+       config.allowedPickerModes = SCContentSharingPickerModeSingleDisplay;
+       picker.defaultConfiguration = config;
+       picker.maximumStreamCount = max_stream_count;

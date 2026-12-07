@@ -2,7 +2,9 @@
 //!
 //! A page asks for it with `requestPictureInPicture()`, or it starts by itself when
 //! you leave a tab whose video plays with sound, unless that is turned off in
-//! settings. One video floats at a time. The window closes, and the video goes
+//! settings. Leaving a tab in a call, one using the camera, microphone or screen,
+//! floats its whole page instead, so you still see the call. One tab floats at a
+//! time. The window closes, and the video goes
 //! back to its page, when you return to its tab, press its back button, close it,
 //! or the page leaves picture in picture. Closing it pauses the video.
 //!
@@ -10,7 +12,7 @@
 //! shape. Its buttons show while the pointer is over it. The AppKit side is
 //! `mac::controller::pip`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use tandem_core::TabId;
 
@@ -35,7 +37,24 @@ pub enum PipEvent {
     Video(Option<VideoSize>),
     /// The video in picture in picture started or stopped playing.
     Playing(bool),
+    /// The page started or stopped using the camera, microphone or screen.
+    Call(bool),
 }
+
+/// What floats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// One video, lifted over the page.
+    Video,
+    /// A call: the whole page, as it lays out at the window's size.
+    Call,
+}
+
+/// The shape a call's window opens at.
+pub const CALL_SHAPE: VideoSize = VideoSize {
+    width: 16,
+    height: 10,
+};
 
 /// A video's natural size, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +146,8 @@ pub enum Exit {
 pub struct Floating {
     /// Its tab.
     pub tab: TabId,
+    /// A video or a whole call.
+    pub kind: Kind,
     /// How it started.
     pub origin: Origin,
     /// The video's size, for the window's shape.
@@ -165,6 +186,8 @@ pub enum Answer {
 pub struct PictureInPicture {
     /// The video each tab would float if you left it.
     videos: HashMap<TabId, VideoSize>,
+    /// The tabs in a call. Each floats its whole page if you leave it.
+    calls: HashSet<TabId>,
     floating: Option<Floating>,
     /// Automatic picture in picture is off.
     auto_off: bool,
@@ -212,6 +235,20 @@ impl PictureInPicture {
                 }
                 None
             }
+            PipEvent::Call(true) => {
+                self.calls.insert(tab);
+                None
+            }
+            PipEvent::Call(false) => {
+                self.calls.remove(&tab);
+                let call = self.floating.is_some_and(|f| f.kind == Kind::Call);
+                if call {
+                    self.end_if(tab, End::PageLeft)
+                } else {
+                    None
+                }
+            }
+            PipEvent::Exit if self.floating.is_some_and(|f| f.kind == Kind::Call) => None,
             PipEvent::Exit => self.end_if(tab, End::PageLeft),
             // Answered with `request`.
             PipEvent::Request(_) => None,
@@ -224,13 +261,14 @@ impl PictureInPicture {
         if state.agent || !state.shown || state.split || state.fullscreen {
             return Answer::Refuse;
         }
-        let replaces = self.start(tab, Origin::Asked, video);
+        let replaces = self.start(tab, Kind::Video, Origin::Asked, video);
         Answer::Show { replaces }
     }
 
     /// You left `tab` for another. Returns the floating video it replaces, as
-    /// `Some(old)`, when the tab's video starts floating, and `None` when it does not.
-    /// `Some(None)` means it floats and nothing was floating before.
+    /// `Some(old)`, when the tab starts floating, and `None` when it does not.
+    /// `Some(None)` means it floats and nothing was floating before. A call
+    /// floats its whole page, ahead of any video.
     pub fn left(&mut self, tab: TabId, state: TabState) -> Option<Option<Floating>> {
         if self.auto_off || state.agent || state.split || state.fullscreen {
             return None;
@@ -238,8 +276,11 @@ impl PictureInPicture {
         if self.tab() == Some(tab) {
             return None;
         }
+        if self.calls.contains(&tab) {
+            return Some(self.start(tab, Kind::Call, Origin::Auto, CALL_SHAPE));
+        }
         let video = *self.videos.get(&tab)?;
-        Some(self.start(tab, Origin::Auto, video))
+        Some(self.start(tab, Kind::Video, Origin::Auto, video))
     }
 
     /// `tab` came on screen. Its floating video comes back to it.
@@ -255,13 +296,21 @@ impl PictureInPicture {
     /// The tab closed, unloaded or moved away. Forgets its video.
     pub fn forget(&mut self, tab: TabId) -> Option<End> {
         self.videos.remove(&tab);
+        self.calls.remove(&tab);
         self.end_if(tab, End::TabGone)
     }
 
-    fn start(&mut self, tab: TabId, origin: Origin, video: VideoSize) -> Option<Floating> {
+    fn start(
+        &mut self,
+        tab: TabId,
+        kind: Kind,
+        origin: Origin,
+        video: VideoSize,
+    ) -> Option<Floating> {
         let before = self.floating.take().filter(|f| f.tab != tab);
         self.floating = Some(Floating {
             tab,
+            kind,
             origin,
             video,
             playing: true,
@@ -355,6 +404,16 @@ impl Button {
     /// Every button, in drawing order.
     pub const ALL: [Self; 3] = [Self::Close, Self::Back, Self::Play];
 
+    /// The buttons over `kind`, in drawing order. A call has nothing to play or
+    /// pause.
+    #[must_use]
+    pub fn over(kind: Kind) -> &'static [Self] {
+        match kind {
+            Kind::Video => &Self::ALL,
+            Kind::Call => &Self::ALL[..2],
+        }
+    }
+
     /// Where the button sits in a window `width` by `height`, top-left origin.
     #[must_use]
     pub fn frame(self, width: f64, height: f64) -> Rect {
@@ -370,10 +429,11 @@ impl Button {
         }
     }
 
-    /// The button under a point, top-left origin. `None` drags the window.
+    /// The button over `kind` under a point, top-left origin. `None` drags the
+    /// window.
     #[must_use]
-    pub fn at(width: f64, height: f64, x: f64, y: f64) -> Option<Self> {
-        Self::ALL.into_iter().find(|b| {
+    pub fn at(kind: Kind, width: f64, height: f64, x: f64, y: f64) -> Option<Self> {
+        Self::over(kind).iter().copied().find(|b| {
             let r = b.frame(width, height);
             x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
         })
@@ -659,13 +719,75 @@ mod tests {
     #[test]
     fn buttons_sit_in_the_corners_and_middle() {
         let (w, h) = (400.0, 225.0);
-        assert_eq!(Button::at(w, h, PAD + 1.0, PAD + 1.0), Some(Button::Close));
+        let at = |x, y| Button::at(Kind::Video, w, h, x, y);
+        assert_eq!(at(PAD + 1.0, PAD + 1.0), Some(Button::Close));
+        assert_eq!(at(w - PAD - 1.0, PAD + 1.0), Some(Button::Back));
+        assert_eq!(at(w / 2.0, h / 2.0), Some(Button::Play));
+        assert_eq!(at(w / 4.0, h - PAD), None);
+    }
+
+    #[test]
+    fn a_call_has_no_play_button() {
+        let (w, h) = (400.0, 250.0);
+        assert_eq!(Button::over(Kind::Call), &[Button::Close, Button::Back]);
+        assert_eq!(Button::at(Kind::Call, w, h, w / 2.0, h / 2.0), None);
         assert_eq!(
-            Button::at(w, h, w - PAD - 1.0, PAD + 1.0),
-            Some(Button::Back)
+            Button::at(Kind::Call, w, h, PAD + 1.0, PAD + 1.0),
+            Some(Button::Close)
         );
-        assert_eq!(Button::at(w, h, w / 2.0, h / 2.0), Some(Button::Play));
-        assert_eq!(Button::at(w, h, w / 4.0, h - PAD), None);
+    }
+
+    #[test]
+    fn leaving_a_tab_in_a_call_floats_the_whole_page() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Call(true));
+        assert_eq!(pip.left(tab, TabState::default()), Some(None));
+        let f = pip.floating().unwrap_or_else(|| unreachable!());
+        assert_eq!(
+            (f.kind, f.origin, f.video),
+            (Kind::Call, Origin::Auto, CALL_SHAPE)
+        );
+    }
+
+    #[test]
+    fn a_call_floats_ahead_of_a_video() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Video(Some(HD)));
+        pip.report(tab, PipEvent::Call(true));
+        pip.left(tab, TabState::default());
+        assert_eq!(pip.floating().map(|f| f.kind), Some(Kind::Call));
+    }
+
+    #[test]
+    fn hanging_up_ends_a_floating_call() {
+        let mut pip = PictureInPicture::default();
+        let (tab, other) = (TabId::new(), TabId::new());
+        pip.report(tab, PipEvent::Call(true));
+        pip.left(tab, TabState::default());
+        // The page's own video leaving is not the call ending.
+        assert_eq!(pip.report(tab, PipEvent::Exit), None);
+        assert_eq!(pip.report(other, PipEvent::Call(false)), None);
+        assert_eq!(pip.report(tab, PipEvent::Call(false)), Some(End::PageLeft));
+        assert_eq!(pip.left(tab, TabState::default()), None);
+    }
+
+    #[test]
+    fn a_call_follows_the_same_rules_as_a_video() {
+        let mut pip = PictureInPicture::default();
+        let tab = TabId::new();
+        pip.report(tab, PipEvent::Call(true));
+        pip.set_auto(false);
+        assert_eq!(pip.left(tab, TabState::default()), None);
+        pip.set_auto(true);
+        let agent = TabState {
+            agent: true,
+            ..TabState::default()
+        };
+        assert_eq!(pip.left(tab, agent), None);
+        pip.forget(tab);
+        assert_eq!(pip.left(tab, TabState::default()), None);
     }
 
     #[test]

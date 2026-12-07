@@ -1,5 +1,5 @@
-//! Display handler: titles, addresses, favicon changes, fullscreen, media watcher messages
-//! and the link under the pointer.
+//! Display handler: titles, addresses, favicon changes, fullscreen, media watcher messages,
+//! calls and the link under the pointer.
 
 use super::*;
 use crate::agent::journal::{Console, Level};
@@ -65,6 +65,17 @@ wrap_display_handler! {
                 .unwrap_or_else(PoisonError::into_inner)
                 .set(&page, urls.clone());
             fetch_favicon(browser, urls, 0, self.favicon.clone(), self.events.clone());
+        }
+
+        fn on_media_access_change(
+            &self,
+            _browser: Option<&mut Browser>,
+            has_video_access: i32,
+            has_audio_access: i32,
+        ) {
+            // Camera, microphone or screen in use: a call, which floats whole.
+            let call = has_video_access != 0 || has_audio_access != 0;
+            (self.events)(PageEvent::PictureInPicture(crate::pip::PipReport::Call(call)));
         }
 
         fn on_status_message(&self, _browser: Option<&mut Browser>, value: Option<&CefString>) {

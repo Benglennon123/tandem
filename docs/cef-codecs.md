@@ -60,7 +60,7 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## The patches
 
-Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback. It decodes AAC through FFmpeg, except xHE-AAC. Four small patches make macOS the only decoder. A fifth, not about codecs, lets tandem prerender links. Each file starts with a note on what it changes and why.
+Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback. It decodes AAC through FFmpeg, except xHE-AAC. Four small patches make macOS the only decoder. A fifth, not about codecs, lets tandem prerender links. A sixth shows macOS's screen sharing picker. Each file starts with a note on what it changes and why.
 
 | Patch | What it does |
 | --- | --- |
@@ -69,6 +69,7 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0003` | Lets FFmpeg demux AAC in MP4 that it cannot decode, for a plain `<video src>` |
 | `0004` | Lets VideoToolbox use Apple's software H.264 decoder for what the hardware rejects, such as video under 64 pixels |
 | `0005` | Lets the human's tabs prerender links, behind `--enable-cef-prerender`, which tandem always passes. Keeps a prerendered page out of the tab's main frame and its handlers until it is shown. See [ADR 0064](adr/0064-prerender-links-on-hover.md) |
+| `0006` | Shows macOS's screen sharing picker for `getDisplayMedia`, behind `UseSCContentSharingPicker`, rather than capturing the whole main display. `SCContentSharingPickerAnySource` lets it offer windows too. tandem turns both on. See [ADR 0067](adr/0067-screen-sharing-through-the-macos-picker.md) |
 
 The sync and gen phases apply them, and skip one already applied. A patch that applies neither way stops the build there, before hours of compiling.
 
