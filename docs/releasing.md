@@ -28,7 +28,7 @@ Do all of these before anyone outside gets a build. Some can never change once a
 - [x] Scan the history for personal details. Done 2026-12-05.
 - [x] Delete merged and abandoned branches, and close stale pull requests. Done 2026-12-05: 140 branches down to 18, keeping `main`, the nightly branches, logged experiments and `pr-assets/`. Closed pull requests stay visible once public, which is fine: none hold anything private.
 - [x] Make this repo public. Releases are downloaded from its GitHub Releases, which a private repo does not allow. Done 2026-12-07.
-- [ ] Connect the Vercel project `tandem` to this repo, so each push to `main` deploys the site. Until 2026-12-07 it was deployed by hand, and production still ran a build from 2026-11-28 without `/appcast.xml` or `/updates/<file>`. Both answered 404, not 503. Check that `/appcast.xml` answers 503 once it deploys.
+- [x] Connect the Vercel project `tandem` to this repo, so each push to `main` deploys the site. Until 2026-12-07 it was deployed by hand, and production still ran a build from 2026-11-28 without `/appcast.xml` or `/updates/<file>`. Both answered 404, not 503. Connected and redeployed 2026-12-07. `/appcast.xml` and `/download` answer 503.
 - [ ] Publish the first release with `just publish`. Then set `RELEASES_URL` on Vercel to `https://github.com/Benglennon123/tandem/releases`, redeploy, and check that `/appcast.xml`, `/download` and `/updates/tandem-<version>.zip` redirect to files that download.
 - [ ] Work through the list below once the repo is public.
 
