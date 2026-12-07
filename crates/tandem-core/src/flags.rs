@@ -195,15 +195,6 @@ pub const LOAD_AHEAD: Flag = flag(
     "crates/tandem-ui-mac/src/model/ahead.rs",
     Some(54),
 );
-/// Loads an unloaded tab again while the pointer rests on its row.
-pub const TAB_AHEAD: Flag = flag(
-    "TANDEM_TAB_AHEAD",
-    Kind::Product,
-    "An unloaded tab loads again, hidden, once the pointer rests on its row for 120 ms, so the press shows a page already painted.",
-    Unset::Off,
-    "crates/tandem-ui-mac/src/mac/controller/tab_ahead.rs",
-    None,
-);
 /// Shows a page opened again as it looked on an earlier visit while it loads.
 pub const SEEN_FRAMES: Flag = flag(
     "TANDEM_SEEN_FRAMES",
@@ -505,7 +496,6 @@ pub const ALL: &[Flag] = &[
     WEB_PANELS,
     LOAD_AHEAD,
     SEEN_FRAMES,
-    TAB_AHEAD,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

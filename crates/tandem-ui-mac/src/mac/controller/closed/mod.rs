@@ -384,7 +384,10 @@ impl State {
 
     /// A pointer event on the panel.
     pub(super) fn closed_pointer(&mut self, kind: Pointer, x: f64, y: f64) -> bool {
-        match self.closed.pointer(kind, x, y) {
+        let pressed = self.closed.pointer(kind, x, y);
+        let over = self.closed.hover.get().and_then(ClosedHit::tab);
+        self.aim_closed_ahead(over);
+        match pressed {
             Some(ClosedHit::Row(tab) | ClosedHit::Reopen(tab)) => {
                 self.reopen_picked(tab);
                 self.render(ROWS_DURATION);
@@ -402,6 +405,15 @@ impl State {
             self.apply_closed_frames(frame);
         }
         true
+    }
+
+    /// The URL a closed tab in the panel was on, and the space it closed in.
+    pub(super) fn closed_url(&self, tab: TabId) -> Option<(String, SpaceId)> {
+        self.closed
+            .entries
+            .iter()
+            .find(|e| e.tab == tab)
+            .map(|e| (e.url.clone(), e.space))
     }
 
     /// Reopens one closed tab, from the panel or the command bar, in its own
