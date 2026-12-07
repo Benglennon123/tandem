@@ -23,7 +23,8 @@
 //! as typing does, `return` picks the top row, `escape` closes the bar, `select
 //! <text>` brings the first tab whose URL contains `<text>` to the front, as
 //! clicking its row does, `unload <text>` unloads that tab as idle unloading
-//! does, and `close` closes the front tab.
+//! does, `close` closes the front tab, and `back` and `forward` step the front
+//! tab through its history, as the toolbar buttons and their shortcuts do.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -50,6 +51,8 @@ enum Act {
     Select(String),
     Unload(String),
     Close,
+    Back,
+    Forward,
     Covered(f64),
 }
 
@@ -66,6 +69,8 @@ fn parse(line: &str) -> Option<Act> {
         "select" => Act::Select(needs(rest)?),
         "unload" => Act::Unload(needs(rest)?),
         "close" => Act::Close,
+        "back" => Act::Back,
+        "forward" => Act::Forward,
         "covered" => Act::Covered(rest.trim().parse().ok()?),
         _ => return None,
     })
@@ -221,6 +226,14 @@ fn run(this: &ChromeController, act: &Act) -> (String, Option<(f64, f64)>) {
                 s.perform(Command::CloseTab);
                 Ok("")
             }
+            Act::Back => {
+                s.perform(Command::Back);
+                Ok("")
+            }
+            Act::Forward => {
+                s.perform(Command::Forward);
+                Ok("")
+            }
             Act::Covered(_) => Ok(""),
         })
     });
@@ -302,6 +315,8 @@ mod tests {
         assert_eq!(parse("select bbc.co"), Some(Act::Select("bbc.co".into())));
         assert_eq!(parse("unload x y"), Some(Act::Unload("x y".into())));
         assert_eq!(parse("covered 12.5"), Some(Act::Covered(12.5)));
+        assert_eq!(parse("back"), Some(Act::Back));
+        assert_eq!(parse("forward\n"), Some(Act::Forward));
         assert_eq!(parse("covered x"), None);
         assert_eq!(parse("select"), None);
         assert_eq!(parse("jump"), None);

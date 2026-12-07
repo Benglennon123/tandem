@@ -91,7 +91,9 @@ pub(crate) fn run(
     let stop = Arc::new(AtomicBool::new(false));
     let sampler = spawn_sampler(pid, Arc::clone(&peak), Arc::clone(&stop));
     let hands: Box<dyn Hands> = match browser.kind {
-        Kind::Tandem if plan.tabs => Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?),
+        Kind::Tandem if plan.tabs || plan.walk => {
+            Box::new(Tandem::connect(&dir.path().join(DRIVER_SOCKET))?)
+        }
         _ => Box::new(Chrome { port }),
     };
     let result = visit(port, plan, hands, launched, round);
@@ -296,7 +298,7 @@ fn visit(
         ahead = links(&mut page, plan, hands.as_mut(), round, &mut navs)?;
     }
     if plan.walk
-        && let Err(error) = walk::run(&mut page, sites, &mut navs)
+        && let Err(error) = walk::run(&mut page, hands.as_mut(), sites, &mut navs)
     {
         tracing::warn!(error = %format!("{error:#}"), "history walk failed");
     }

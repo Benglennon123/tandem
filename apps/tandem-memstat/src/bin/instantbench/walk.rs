@@ -9,8 +9,10 @@
 //! 2. Back, one step at a time, to the first page: `walk back`.
 //! 3. Forward, one step at a time, to the last page: `walk forward`.
 //!
-//! Each step is timed from the history call to the first frame of the page, as
-//! the link phase's back and forward are. A step the cache did not serve keeps
+//! Each step is timed from the input to the first frame of the page. tandem
+//! steps through its chrome, as its back and forward buttons do, through the
+//! instant driver. Chrome steps over DevTools, the closest it allows, as the link
+//! phase's back and forward do in both. A step the cache did not serve keeps
 //! Chromium's reasons, from `Page.backForwardCacheNotUsed`, the same event in
 //! every Chromium browser.
 
@@ -21,16 +23,22 @@ use serde::Serialize;
 use serde_json::Value;
 use tandem_memstat::cdp::Page;
 
-use crate::{drive, timing};
+use crate::hands::Hands;
 use crate::record::{Nav, Run, Served, Source, Walk};
 use crate::sites::Site;
+use crate::{drive, timing};
 
 /// The DevTools event Chromium sends for a history step the back/forward cache
 /// did not serve.
 const NOT_USED: &str = "Page.backForwardCacheNotUsed";
 
 /// Runs the walk over `sites` in `page`'s tab.
-pub(crate) fn run(page: &mut Page, sites: &[Site], navs: &mut Vec<Nav>) -> anyhow::Result<()> {
+pub(crate) fn run(
+    page: &mut Page,
+    hands: &mut dyn Hands,
+    sites: &[Site],
+    navs: &mut Vec<Nav>,
+) -> anyhow::Result<()> {
     let mut entries = 0usize;
     for site in sites {
         let input = drive::open(page, &site.start)?;
@@ -52,12 +60,12 @@ pub(crate) fn run(page: &mut Page, sites: &[Site], navs: &mut Vec<Nav>) -> anyho
     let _ = page.take_events();
     let deepest = entries.saturating_sub(1);
     for depth in 1..=deepest {
-        if !step(page, Source::WalkBack, depth, navs) {
+        if !step(page, hands, Source::WalkBack, depth, navs) {
             return Ok(());
         }
     }
     for depth in (0..deepest).rev() {
-        if !step(page, Source::WalkForward, depth, navs) {
+        if !step(page, hands, Source::WalkForward, depth, navs) {
             return Ok(());
         }
     }
@@ -65,9 +73,17 @@ pub(crate) fn run(page: &mut Page, sites: &[Site], navs: &mut Vec<Nav>) -> anyho
 }
 
 /// One step to the page at `depth`. Returns whether the walk can go on.
-fn step(page: &mut Page, source: Source, depth: usize, navs: &mut Vec<Nav>) -> bool {
-    let delta = if source == Source::WalkBack { -1 } else { 1 };
-    let shown = drive::history(page, delta).and_then(|input| drive::wait_shown(page, input));
+fn step(
+    page: &mut Page,
+    hands: &mut dyn Hands,
+    source: Source,
+    depth: usize,
+    navs: &mut Vec<Nav>,
+) -> bool {
+    let forward = source == Source::WalkForward;
+    let shown = hands
+        .history(page, forward)
+        .and_then(|input| drive::wait_shown(page, input));
     let (shown, reading, offset) = match shown {
         Ok(found) => found,
         Err(error) => {
