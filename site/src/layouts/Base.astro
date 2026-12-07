@@ -9,9 +9,16 @@ import sans from '../fonts/geist-400.woff2?url';
 interface Props {
   title: string;
   description: string;
+  /** Keeps the page out of search results, as the 404 page is. */
+  noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, noindex = false } = Astro.props;
+// Absolute, as link unfurlers need. `site` in astro.config.mjs sets the origin. No trailing
+// slash, to match the sitemap and the links between pages.
+const path = Astro.url.pathname.replace(/(.)\/$/, '$1');
+const canonical = new URL(path, Astro.site);
+const card = new URL('/og.png', Astro.site);
 ---
 <!doctype html>
 <html lang="en">
@@ -22,7 +29,23 @@ const { title, description } = Astro.props;
     <meta name="description" content={description} />
     <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1A1917" media="(prefers-color-scheme: dark)" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    <!-- The card a link to this page shows in Slack, iMessage, X and the rest.
+         scripts/social/render.sh draws og.png. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="tandem" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The tandem mark and wordmark over the line: The browser I wish I had." />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- The hero headline and body text. The rest load as the page needs them. -->
     <link rel="preload" href={serif} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={sans} as="font" type="font/woff2" crossorigin />

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- The share card and icons, drawn in the site's own fonts and tokens. render.sh screenshots
+     it at each size with headless Chrome. ?kind=card for the link preview and the GitHub
+     social preview, ?kind=tile for the app icon tile, ?kind=small for the favicon. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Newsreader"; src: url("../../src/fonts/newsreader-400.woff2") format("woff2"); }
+  @font-face { font-family: "Geist"; font-weight: 400; src: url("../../src/fonts/geist-400.woff2") format("woff2"); }
+  @font-face { font-family: "Geist"; font-weight: 500; src: url("../../src/fonts/geist-500.woff2") format("woff2"); }
+  @font-face { font-family: "Geist Mono"; src: url("../../src/fonts/geist-mono-400.woff2") format("woff2"); }
+  :root {
+    --paper: #F4F1EA;
+    --rule: #E2DDD2;
+    --ink: #22201C;
+    --ink-2: #6B665D;
+    --ink-3: #857F74;
+    --accent: #3A5BB8;
+  }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; }
+  body { background: var(--paper); color: var(--ink); font-family: "Geist", sans-serif; -webkit-font-smoothing: antialiased; }
+  svg path { fill: currentColor; }
+
+  .card { box-sizing: border-box; height: 100%; padding: 72px 88px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 500; letter-spacing: -0.01em; }
+  .brand svg { width: 62px; height: 38px; }
+  h1 { margin: auto 0 0; font: 400 92px/1.02 "Newsreader", serif; letter-spacing: -0.015em; }
+  .lede { margin: 24px 0 0; max-width: 30ch; font-size: 32px; line-height: 1.35; color: var(--ink-2); }
+  .foot { margin-top: auto; padding-top: 28px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; font-size: 24px; color: var(--ink-3); }
+  .agent { font-family: "Geist Mono", monospace; font-size: 22px; color: var(--accent); display: flex; align-items: center; gap: 12px; }
+  .agent::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+
+  .tile { height: 100%; display: grid; place-items: center; }
+  .tile svg { width: 72vw; height: auto; }
+  .small { height: 100%; display: grid; place-items: center; border-radius: 22%; }
+  .small svg { width: 86vw; height: auto; }
+</style>
+</head>
+<body>
+<template id="mark"><svg viewBox="160 300 704 424" aria-hidden="true"><path fill-rule="evenodd" d="M175.4 512A204 204 0 1 0 583.4 512A204 204 0 1 0 175.4 512ZM440.6 512A204 204 0 1 0 848.6 512A204 204 0 1 0 440.6 512ZM483.8 512A160.8 160.8 0 1 0 805.4 512A160.8 160.8 0 1 0 483.8 512Z"/></svg></template>
+<script>
+  const kind = new URLSearchParams(location.search).get('kind') ?? 'card';
+  const mark = document.getElementById('mark').innerHTML;
+  if (kind === 'card') {
+    document.body.innerHTML = `
+      <div class="card">
+        <div class="brand">${mark}<span>tandem</span></div>
+        <h1>The browser I wish I had.</h1>
+        <p class="lede">A Mac browser for you and your agents, built to make the web feel instant.</p>
+        <div class="foot"><span>tandem-browser.com</span><span class="agent">works with any MCP agent</span></div>
+      </div>`;
+  } else if (kind === 'tile') {
+    document.body.innerHTML = `<div class="tile">${mark}</div>`;
+  } else {
+    document.body.style.background = 'transparent';
+    document.body.innerHTML = `<div class="small" style="background: var(--paper)">${mark}</div>`;
+  }
+</script>
+</body>
+</html>
