@@ -158,7 +158,7 @@ Last done on 2026-12-04, with Sparkle 2.10.1. The delta update installed on quit
 
 ## Hosting
 
-The site is the Vercel project `tandem`, with root directory `site`, connected to this repo. Each push to `main` deploys production, and each pull request gets a preview. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
+The site is the Vercel project `tandem`, with root directory `site`, connected to this repo. A push to `main` deploys production, and a pull request gets a preview, but only when something under `site/` changed. See `site/scripts/vercel-ignore.sh`. It serves `tandem-browser.com` and `www.tandem-browser.com`. DNS is on Cloudflare: an A record for each name to `76.76.21.21`, with the proxy off so Vercel can issue the certificate.
 
 Releases live on GitHub Releases. Each version is its own release, under the tag `v<version>`. Builds only know three site URLs, and the site redirects each one to GitHub:
 

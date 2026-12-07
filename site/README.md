@@ -36,7 +36,7 @@ The benchmarks page shows memory next to other browsers from `just mem-bench`. A
 
 ## Deploy
 
-Make a Vercel project with its root directory set to `site`, and connect it to this repo so each push to `main` deploys. Set the variables in `.env.example`. For local runs, copy it to `.env`.
+Make a Vercel project with its root directory set to `site`, and connect it to this repo so each push to `main` deploys. `vercel.json` skips the deploy when nothing under `site/` changed, through `scripts/vercel-ignore.sh`. If the build ever reads a file outside `site/`, add its path there. Set the variables in `.env.example`. For local runs, copy it to `.env`.
 
 ## Rules
 
