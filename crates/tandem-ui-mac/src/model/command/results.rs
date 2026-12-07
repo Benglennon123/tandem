@@ -531,6 +531,8 @@ mod tests {
         bar.open(CommandMode::NewTab, &b);
         bar.set_query("example.com", &b);
         assert_eq!(bar.suggestion_query(), None);
+        bar.set_query("chrome://webrtc-internals", &b);
+        assert_eq!(bar.suggestion_query(), None);
         bar.set_query("calm", &b);
         bar.set_private(true);
         assert_eq!(bar.suggestion_query(), None);

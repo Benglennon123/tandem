@@ -18,8 +18,12 @@
 //! replay, planned and marked in `replay`, taken in `see`. See ADR 0034.
 //! Password fields are emptied when an agent gains control (`secrets`). See ADR 0050.
 //! The page's console messages and requests are kept in `journal`. See ADR 0058.
+//! The browser's own pages, such as `chrome://webrtc-internals`, are refused in
+//! `browser_page`. See ADR 0066.
 #![cfg_attr(not(all(feature = "cef", target_os = "macos")), allow(dead_code))]
 
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod browser_page;
 pub(crate) mod capture;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod devlog;

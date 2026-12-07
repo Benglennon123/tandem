@@ -141,6 +141,8 @@ mod tests {
         link.url_committed(&b, tab);
         b.set_url(tab, "data:text/html,hi")?;
         link.url_committed(&b, tab);
+        b.set_url(tab, "chrome://webrtc-internals")?;
+        link.url_committed(&b, tab);
         assert!(link.flushed().recent("", 10)?.is_empty());
         Ok(())
     }

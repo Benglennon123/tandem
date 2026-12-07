@@ -225,6 +225,7 @@ mod tests {
             vec![
                 cand("https://a.test/logout", 0.9),
                 cand("file:///etc/hosts", 0.9),
+                cand("chrome://webrtc-internals", 0.9),
                 cand("https://b.test/x", 0.8),
                 cand("https://b.test/x/", 0.7),
                 cand("https://c.test/?token=1", 0.6),

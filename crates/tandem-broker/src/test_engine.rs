@@ -86,6 +86,14 @@ impl Recorder {
             .collect();
     }
 
+    /// One of the human's tabs is at `url`.
+    pub(crate) fn set_human_tab_url(&self, tab: tandem_core::TabId, url: &str) {
+        let mut human = self.human.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(t) = human.iter_mut().find(|t| t.id == tab) {
+            url.clone_into(&mut t.url);
+        }
+    }
+
     fn page(&self, owner: PageOwner) -> Box<dyn Page> {
         self.page_of(owner, false)
     }

@@ -390,6 +390,22 @@ impl Page for AgentPage {
         } else {
             self.blocked().await?;
         }
+        // Going elsewhere leaves a browser page, so it is let through. Where it lands
+        // is checked once it ran.
+        if !matches!(
+            action,
+            Action::Back | Action::Forward | Action::Navigate { .. }
+        ) {
+            self.off_browser_pages().await?;
+        }
+        if let Action::Navigate { url } = &action
+            && tandem_core::nav::is_browser_page(url.as_str())
+        {
+            return Err(EngineError::Refused(format!(
+                "{}: URLs are not allowed. Pass an http or https URL",
+                url.scheme()
+            )));
+        }
         let events = self.page_events().await?.events()?;
         let browser = self.browser.clone();
         // A click on a dead button. Scrolls, keys and clicks at a point can do what
@@ -402,6 +418,8 @@ impl Page for AgentPage {
             }
             ran => ran?,
         };
+        // Nothing of a browser page the action reached goes back to the agent.
+        self.off_browser_pages().await?;
         let mut result = match ran {
             Some(result) => result,
             // A dialog opened mid-action. The page is held until the agent answers.
@@ -437,6 +455,7 @@ impl Page for AgentPage {
     }
 
     async fn snapshot(&mut self, options: SnapshotOptions) -> Result<Snapshot, EngineError> {
+        self.off_browser_pages().await?;
         if let Some(snapshot) = self.dialog_snapshot().await? {
             // Nothing can be clicked while a dialog holds the page.
             return Ok(if options.at.is_some() {
@@ -458,10 +477,12 @@ impl Page for AgentPage {
     }
 
     async fn screenshot(&mut self, options: ScreenshotOptions) -> Result<Screenshot, EngineError> {
+        self.off_browser_pages().await?;
         self.capture(options).await
     }
 
     async fn evaluate(&mut self, script: Evaluate) -> Result<Value, EngineError> {
+        self.off_browser_pages().await?;
         self.run_script(script).await
     }
 
@@ -477,6 +498,7 @@ impl Page for AgentPage {
         &mut self,
         query: tandem_core::DevLogQuery,
     ) -> Result<tandem_core::DevLog, EngineError> {
+        self.off_browser_pages().await?;
         self.read_log(&query).await
     }
 
@@ -488,6 +510,7 @@ impl Page for AgentPage {
         &mut self,
         tailor: Option<tandem_core::ActiveTailor>,
     ) -> Result<Vec<String>, EngineError> {
+        self.off_browser_pages().await?;
         self.preview(tailor).await
     }
 }

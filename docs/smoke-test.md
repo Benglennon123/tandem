@@ -98,6 +98,10 @@ These need tandem set as the default browser.
 
 20f. **Quick window.** Check Settings > Tabs > "Open links from other apps" reads "In a quick window". Click a link in another app, such as Notes or Mail. Correct: a small window opens over that app, with the site and page title in its bar and "Open in" naming your current space. The main window stays where it was. Scroll and click in the page: it works. Press Command W: it closes and nothing was added to the sidebar. Click another link, then press "Open in" (or Command Return). Correct: the main window comes forward on that space, the page is a new tab at the bottom of Tabs, and it did not reload. Click a link from a space with a Work profile showing: it stays signed in as in Work. Set the menu to "As a new tab" and click a link: it opens as a tab, as before.
 
+## Browser pages
+
+20k. **Chrome pages.** Open a new tab, type `chrome://webrtc-internals` and press Return. Correct: the WebRTC Internals page shows, not a search. Join a Google Meet call in another tab: the call appears on the page. Type `chrome:` alone: it searches. Ask an agent to list your tabs: the WebRTC Internals tab is not among them. See [ADR 0066](adr/0066-the-human-opens-chrome-pages.md).
+
 ## Recovery
 
 21. **Crash.** Open a new tab, type `chrome://crash` and press Return. Correct: the tab shows "This page stopped working". Try again loads a page. Other tabs keep working and tandem does not quit.
