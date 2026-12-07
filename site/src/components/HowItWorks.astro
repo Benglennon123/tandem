@@ -2,8 +2,12 @@
 // How tandem works, part by part, for the reader who wants to know before trusting it.
 // Each part is in docs/architecture.md or an ADR: 0026 Chromium only, 0005 one app hosts
 // the MCP server, 0031 code mode, 0027 actions and snapshots, 0028 taking tabs,
-// 0048 ad blocking, 0055 profile files that survive any exit, docs/telemetry.md.
+// 0048 ad blocking, 0055 profile files that survive any exit, docs/telemetry.md,
+// 0054, 0062, 0064 and 0070 loading ahead, 0061 last frame, scripts/release/cef-patches.
+// Each part links to its explainer under docs/architecture/.
 import { repo } from '../lib/links';
+
+const doc = (path: string) => `${repo}/blob/main/docs/architecture/${path}`;
 
 const path = [
   ['Your agent', 'Claude Code, Codex, Cursor or any MCP client'],
@@ -21,6 +25,7 @@ const parts = [
       'Every tab, yours and your agents’, runs in Chromium, the engine inside Chrome, Arc and Edge. So a site that works for you works for them, and they share one set of logins.',
       'Around it, the window, sidebar and command bar are native AppKit, so tandem feels like a Mac app. Ads and trackers are blocked with EasyList and EasyPrivacy, built in. Tabs you haven’t looked at in 10 minutes unload and wake when you come back.',
     ],
+    more: [doc('chromium.md'), 'How tandem reaches into Chromium'],
   },
   {
     id: 'connection',
@@ -28,6 +33,7 @@ const parts = [
     body: [
       'Your agent runs `tandem-mcp`, which pipes its requests to the tandem app over a Unix socket on your Mac. If tandem isn’t open, it starts it. Each connection is one agent, so three Claude Code sessions and a Codex each get their own tabs, with no profile locks.',
     ],
+    more: [doc('agents.md#one-app'), 'How an agent connects'],
   },
   {
     id: 'scripts',
@@ -36,6 +42,7 @@ const parts = [
       'Most browser tools give the agent one tool per action: click, type, scroll, and dozens more, each described to the model on every turn. tandem gives it two. `execute` runs a short JavaScript program against the `tandem` API, and `screenshot` returns an image for the rare time it needs one.',
       'So an agent can open a page, fill a form, check the result and loop over a list in a single call. Each script runs in a fresh V8 isolate with limits on time and memory, and reaches the browser only through the API.',
     ],
+    more: [doc('agents.md#code-mode'), 'Code mode in full'],
   },
   {
     id: 'pages',
@@ -43,6 +50,16 @@ const parts = [
     body: [
       'An agent reads a page as a compact outline of its controls and text, built from Chromium’s accessibility tree, far smaller than a screenshot. After an action it gets back only what changed. Agents find things by role and name, such as the button called Send, so their scripts survive a redesign.',
     ],
+    more: [doc('agents.md#snapshots'), 'How snapshots are built'],
+  },
+  {
+    id: 'speed',
+    title: 'Pages before you click',
+    body: [
+      'tandem reads where you are going and starts early. A link you rest the pointer on is prerendered, so the page is laid out before you click. The command bar warms a connection while you type. A tab you come back to shows its last frame at once while it loads. None of it runs in private windows or agents’ tabs.',
+      'Stock Chromium embeds can’t prerender or copy a page’s frame cheaply, so tandem builds Chromium with a few small patches of its own. They also play H.264 and AAC through macOS and open the macOS screen picker. Each patch is in the repo with a note on why.',
+    ],
+    more: [doc('speed.md'), 'How pages load ahead'],
   },
   {
     id: 'control',

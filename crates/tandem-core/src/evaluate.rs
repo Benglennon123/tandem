@@ -1,5 +1,5 @@
 //! Page JavaScript an agent runs with `tandem.evaluate`. It has no guard rails yet:
-//! see `docs/architecture.md`, page JavaScript.
+//! see `docs/architecture/agents.md`, page JavaScript.
 //!
 //! The script runs in the page's main frame, in the page's own world, with the page's
 //! rights. Its answer comes back as JSON.
