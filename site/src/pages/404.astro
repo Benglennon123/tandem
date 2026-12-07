@@ -1,0 +1,32 @@
+---
+// The page for a link that leads nowhere. Vercel serves it for any unknown path.
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import PageHead from '../components/PageHead.astro';
+import Footer from '../components/Footer.astro';
+---
+<Base
+  title="Page not found, tandem"
+  description="There is no page at this address."
+  noindex
+>
+  <Nav />
+  <main>
+    <PageHead
+      eyebrow="404"
+      title="Nothing lives here."
+      intro="The link may be old, or the address mistyped. Everything on the site is a click away from home."
+    >
+      <div class="actions">
+        <a class="button" href="/">Go home</a>
+        <a class="button quiet" href="/start">Get started</a>
+      </div>
+    </PageHead>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .actions { justify-content: flex-start; margin-top: 32px; }
+  main { min-height: 56vh; }
+</style>

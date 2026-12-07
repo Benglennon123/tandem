@@ -4,6 +4,8 @@ import vercel from '@astrojs/vercel';
 
 // Static pages on Vercel's CDN. Only routes that set `prerender = false` run as functions.
 export default defineConfig({
+  // Canonical URLs, share cards and the sitemap are built from this.
+  site: 'https://tandem-browser.com',
   adapter: vercel(),
   build: {
     // One request for the first paint: every stylesheet goes inline.

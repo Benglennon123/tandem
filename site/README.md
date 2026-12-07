@@ -25,6 +25,10 @@ To stay under it:
 
 Screenshots of the chrome come from `just snapshot`, which draws the real window offscreen. They live in `src/assets/screens`, in a light and a dark version each, and `Screen.astro` shows the one that matches the visitor. The hero is a short tour, five frames from `--demo site-you` to `site-working`: you read the tandem site, then Hacker News, while Claude books a table on OpenTable in its own tab and asks before it completes the booking. Snapshots have no web content, so `scripts/hero/capture.sh` screenshots the real pages into `scripts/hero/pages/` with a headless Chrome, and `scripts/hero/make.sh` draws them into the frames. Both need Pillow. OpenTable turns headless Chrome away, so its page is taken by hand, as `capture.sh` describes. Check new captures for anything personal before you commit them: sites guess where you are from your network. `HeroWindow.astro` plays the frames with CSS, and holds still with Reduce Motion. The tandem page in the first frame is this site, so the hero shows itself one level deep.
 
+## Share card and icons
+
+`scripts/social/card.html` draws the card a shared link shows (`public/og.png`), the GitHub social preview (`scripts/social/github-social-preview.png`, uploaded by hand under the repo's Settings, Social preview), the Apple touch icon and `favicon.ico`. After changing the card, the headline or the mark, run `scripts/social/render.sh`. It needs Google Chrome, run headless, and ImageMagick. `Base.astro` sets the `og:` and `twitter:` tags from each page's title and description.
+
 ## Benchmark numbers
 
 The benchmarks page shows memory next to other browsers from `just mem-bench`. After a run, `pnpm bench:import` writes `src/data/membench.json` from the newest results in `../target/membench/`, or from a path you pass. Until that file exists the section shows only the method. The agent benchmark section states the method only, until a release run (`just bench-release`) gives numbers to publish. See `docs/performance.md` at the repo root.
