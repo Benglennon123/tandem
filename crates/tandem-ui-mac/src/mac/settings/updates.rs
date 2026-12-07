@@ -1,16 +1,17 @@
 //! The updates section: automatic updates, the version, a check now button, and the
-//! open source licenses the app ships with.
+//! open source licenses the app ships with. Once an update is ready, the version line
+//! names it and the button restarts into it. See ADR 0069.
 
 use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSButton, NSTextField, NSView};
-use objc2_foundation::{NSBundle, NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSBundle, NSPoint, NSRect, NSSize, NSString};
 
 use super::rows::{ROW_STEP, checkbox, hint, set_checked};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section};
-use crate::mac::updater::{app_version, check_for_updates, updates_available};
-use crate::model::licenses;
+use crate::mac::updater::{app_version, check_for_updates, restart_to_update, updates_available};
+use crate::model::{licenses, update};
 use crate::tokens::{Color, space, text};
 
 /// Under the checkbox, when this build can update.
@@ -20,15 +21,12 @@ const AUTOMATIC_HINT: &str = "tandem checks once a day and downloads new version
 /// Under the checkbox, in a build that cannot update.
 const OFF_HINT: &str = "This build does not update itself. Builds from the download do.";
 
-/// The version line.
-fn version_line(version: &str) -> String {
-    format!("You have tandem {version}.")
-}
-
 pub(super) struct UpdatesSection {
     cx: Rc<Cx>,
     view: Retained<Flipped>,
     automatic: Retained<NSButton>,
+    version: Retained<NSTextField>,
+    check: Retained<NSButton>,
 }
 
 impl UpdatesSection {
@@ -44,8 +42,11 @@ impl UpdatesSection {
         let note = if available { AUTOMATIC_HINT } else { OFF_HINT };
         y += hint(cx, &view, note, y) + space::S16;
 
-        let version: Retained<NSTextField> =
-            cx.label(&version_line(&app_version()), text::BODY, Color::Ink);
+        let version: Retained<NSTextField> = cx.label(
+            &update::settings_line(&app_version(), None),
+            text::BODY,
+            Color::Ink,
+        );
         version.setFrame(NSRect::new(
             NSPoint::new(0.0, y),
             NSSize::new(BODY_WIDTH, text::BODY.line),
@@ -53,12 +54,17 @@ impl UpdatesSection {
         view.addSubview(&version);
         y += text::BODY.line + space::S12;
 
-        let check = cx.button("Check now", check_for_updates);
+        let check = cx.button(update::settings_button(false), || {
+            if update::ready().is_some() {
+                restart_to_update();
+            } else {
+                check_for_updates();
+            }
+        });
         check.setEnabled(available);
-        let width = check.fittingSize().width.ceil();
         check.setFrame(NSRect::new(
             NSPoint::new(0.0, y),
-            NSSize::new(width, CONTROL_HEIGHT),
+            NSSize::new(check.fittingSize().width.ceil(), CONTROL_HEIGHT),
         ));
         view.addSubview(&check as &NSView);
         y += CONTROL_HEIGHT + space::S24;
@@ -70,6 +76,8 @@ impl UpdatesSection {
             cx: Rc::clone(cx),
             view,
             automatic,
+            version,
+            check,
         });
         this.refresh();
         this
@@ -108,6 +116,16 @@ impl Section for UpdatesSection {
     fn refresh(&self) {
         let on = self.cx.prefs.get().updates.automatic && updates_available();
         set_checked(&self.automatic, on);
+        let ready = update::ready();
+        let line = update::settings_line(&app_version(), ready.as_deref());
+        self.version.setStringValue(&NSString::from_str(&line));
+        self.check
+            .setTitle(&NSString::from_str(update::settings_button(
+                ready.is_some(),
+            )));
+        let mut frame = self.check.frame();
+        frame.size.width = self.check.fittingSize().width.ceil();
+        self.check.setFrame(frame);
     }
 }
 
@@ -117,7 +135,6 @@ mod tests {
 
     #[test]
     fn copy_is_calm() {
-        assert_eq!(version_line("0.2.0"), "You have tandem 0.2.0.");
         for line in [AUTOMATIC_HINT, OFF_HINT] {
             assert!(!line.contains('!'));
         }

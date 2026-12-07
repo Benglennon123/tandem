@@ -7,7 +7,13 @@
 //!
 //! With automatic updates on, Sparkle checks once a day, downloads in the background
 //! and installs when tandem quits. It never restarts the app on its own, so an agent
-//! mid task is never cut off.
+//! mid task is never cut off. Once an update is staged, [`ready`] says so in the
+//! chrome, and the human can restart into it. See ADR 0069.
+
+mod ready;
+
+use self::ready::UpdaterDelegate;
+pub use self::ready::{on_update_ready, restart_to_update};
 
 use std::cell::RefCell;
 
@@ -22,6 +28,8 @@ const REQUIRED_KEYS: [&str; 2] = ["SUFeedURL", "SUPublicEDKey"];
 /// Sparkle's controller, which owns the updater and its standard windows.
 struct Sparkle {
     controller: Retained<AnyObject>,
+    /// Sparkle holds its delegate weakly. This keeps it alive.
+    _delegate: Retained<UpdaterDelegate>,
 }
 
 thread_local! {
@@ -31,8 +39,7 @@ thread_local! {
 /// Starts the updater if this bundle ships one. `automatic` is the human's setting.
 /// Call once, on the main thread, before the run loop gets busy.
 pub fn start_updater(mtm: MainThreadMarker, automatic: bool) {
-    let _ = mtm;
-    match load() {
+    match load(mtm) {
         Ok(sparkle) => {
             sparkle.set_automatic(automatic);
             // SAFETY: startUpdater is a no-argument method on SPUStandardUpdaterController.
@@ -91,7 +98,7 @@ impl Sparkle {
 
 /// Loads Sparkle from the bundle's Frameworks folder and builds its controller,
 /// not started yet. The error says why updates are off.
-fn load() -> Result<Sparkle, &'static str> {
+fn load(mtm: MainThreadMarker) -> Result<Sparkle, &'static str> {
     if REQUIRED_KEYS.iter().any(|key| info_string(key).is_none()) {
         return Err("no feed or signing key in Info.plist");
     }
@@ -108,19 +115,24 @@ fn load() -> Result<Sparkle, &'static str> {
     }
     let class = AnyClass::get(c"SPUStandardUpdaterController")
         .ok_or("Sparkle has no SPUStandardUpdaterController")?;
-    // SAFETY: the designated initializer of SPUStandardUpdaterController. Both
-    // delegates are optional and nil here.
+    let delegate = UpdaterDelegate::new(mtm);
+    // SAFETY: the designated initializer of SPUStandardUpdaterController. The updater
+    // delegate answers the one SPUUpdaterDelegate method it implements. The user
+    // driver delegate is optional and nil here.
     let controller: Option<Retained<AnyObject>> = unsafe {
         let alloc: Allocated<AnyObject> = msg_send![class, alloc];
         msg_send![
             alloc,
             initWithStartingUpdater: false,
-            updaterDelegate: None::<&AnyObject>,
+            updaterDelegate: Some(&*delegate as &AnyObject),
             userDriverDelegate: None::<&AnyObject>
         ]
     };
     let controller = controller.ok_or("Sparkle would not start")?;
-    Ok(Sparkle { controller })
+    Ok(Sparkle {
+        controller,
+        _delegate: delegate,
+    })
 }
 
 /// A non-empty string from the main bundle's Info.plist.

@@ -4,7 +4,7 @@
 //! When tandem is the default browser, macOS sends links clicked elsewhere to
 //! `application:openURLs:`. HTML files opened from Finder arrive the same way as
 //! `file:` URLs. The Settings menu item sends `showSettings:` down the responder
-//! chain, which ends here, and so does Check for updates.
+//! chain, which ends here, and so do Check for updates and Restart to update.
 //!
 //! tandem restores its own session, so AppKit neither saves nor restores window
 //! state. Its restoration ran at every launch before the first frame, and after a
@@ -76,6 +76,11 @@ define_class!(
         #[unsafe(method(checkForUpdates:))]
         fn check_for_updates(&self, _sender: Option<&AnyObject>) {
             super::updater::check_for_updates();
+        }
+
+        #[unsafe(method(restartToUpdate:))]
+        fn restart_to_update(&self, _sender: Option<&AnyObject>) {
+            super::updater::restart_to_update();
         }
 
         /// Hides Check for updates in builds that cannot update, such as dev builds.
