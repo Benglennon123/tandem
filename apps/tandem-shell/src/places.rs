@@ -27,8 +27,19 @@ pub(crate) fn noted(tab: TabId, place: Option<Place>) {
 }
 
 /// The tab's page is loading again. Hands over its place, once.
+///
+/// With `TANDEM_TAB_AHEAD`, a tab loading ahead on hover may unload again
+/// unopened, so the place stays. Hiding the tab reads it again.
 pub(crate) fn take(tab: TabId) -> Option<Place> {
-    let place = PLACES.with(|p| p.borrow_mut().remove(&tab));
+    let keep = tandem_core::flags::TAB_AHEAD.is_on();
+    let place = PLACES.with(|p| {
+        let mut places = p.borrow_mut();
+        if keep {
+            places.get(&tab).cloned()
+        } else {
+            places.remove(&tab)
+        }
+    });
     if let Some(place) = &place {
         tracing::debug!(%tab, y = place.y, "page returns to its place");
     }
