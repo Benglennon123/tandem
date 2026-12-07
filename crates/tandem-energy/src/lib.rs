@@ -80,7 +80,17 @@ mod tests {
         window.add(&before, &after, 1.0);
         let total = window.total();
         assert!(total.cpu_percent > 0.0, "{total:?}");
-        assert!(total.milliwatts > 0.0, "{total:?}");
+        // A virtual Mac, such as a CI runner, reports no energy at all.
+        if !in_virtual_machine() {
+            assert!(total.milliwatts > 0.0, "{total:?}");
+        }
         Ok(())
+    }
+
+    fn in_virtual_machine() -> bool {
+        std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "kern.hv_vmm_present"])
+            .output()
+            .is_ok_and(|out| out.stdout.trim_ascii() == b"1")
     }
 }
