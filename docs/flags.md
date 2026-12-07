@@ -237,4 +237,4 @@ What blocks each gated feature from turning on, from its ADR, docs and branches.
 4. The mock keychain ships in release builds, against its own comment and the README.
 5. A release can ship without telemetry by mistake.
 6. All seven ADRs behind the product flags are still "proposed", including approvals, which is on. Their status does not say whether the feature has shipped.
-7. No feature has a way to be tried by a person outside a terminal. A colleague on the trial cannot turn on panels or load ahead.
+7. No feature has a way to be tried by a person outside a terminal. Someone who does not use one cannot turn on panels or load ahead.
