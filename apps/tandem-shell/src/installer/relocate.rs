@@ -178,6 +178,8 @@ mod tests {
         );
     }
 
+    // ditto and xattr exist only on macOS.
+    #[cfg(target_os = "macos")]
     #[test]
     fn copies_into_place_and_trashes_an_older_copy() {
         let root = std::env::temp_dir().join(format!("tandem-move-{}", std::process::id()));
