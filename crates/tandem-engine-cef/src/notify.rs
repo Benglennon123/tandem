@@ -130,6 +130,7 @@ wrap_render_process_handler! {
             let handled = crate::renderer_ping::on_process_message(frame.as_deref(), message)
                 || crate::renderer_pid::on_process_message(frame.as_deref(), message)
                 || crate::place::on_process_message(frame.as_deref(), message)
+                || crate::frame_check::on_process_message(frame.as_deref(), message)
                 || crate::passkeys::renderer::on_process_message(message)
                 || crate::link_ahead::renderer::on_process_message(browser.as_deref(), message)
                 || crate::tailors::renderer::on_process_message(

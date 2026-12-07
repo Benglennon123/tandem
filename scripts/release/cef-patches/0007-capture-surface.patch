@@ -1,0 +1,209 @@
+Lets tandem capture a page's frame without a DevTools session.
+
+tandem shows a page's last frame while the page loads again, and captures it
+through in-process DevTools. Page.captureScreenshot needs a DevTools session,
+which CEF attaches on the first message and keeps until the browser closes.
+Its clip emulates another viewport, so the page draws again, and the session
+had to be wound down after each capture. Both left renderer and GPU memory
+that never came back.
+
+"Tandem.captureSurface" is no protocol method. The DevTools controller answers
+it itself, without attaching: it copies the page's surface as Chrome does for
+its tab thumbnails, scaled in the GPU to at most maxWidth by maxHeight and
+never above one pixel per DIP, encodes a JPEG of the given quality on the
+thread pool and answers through the message observers, as a protocol reply
+with the JPEG base64 in result.data. Nothing changes for a browser that never
+sends it.
+
+diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/browser/devtools/devtools_controller.cc
+index c60f22d1a..d4d896164 100644
+--- a/cef/libcef/browser/devtools/devtools_controller.cc
++++ b/cef/libcef/browser/devtools/devtools_controller.cc
+@@ -4,11 +4,48 @@
+ 
+ #include "cef/libcef/browser/devtools/devtools_controller.h"
+ 
++#include <algorithm>
++
++#include "base/base64.h"
++#include "base/functional/callback_helpers.h"
+ #include "base/json/json_reader.h"
+ #include "base/json/json_writer.h"
++#include "base/task/thread_pool.h"
+ #include "cef/libcef/browser/devtools/devtools_util.h"
+ #include "cef/libcef/browser/thread_util.h"
++#include "components/viz/common/frame_sinks/copy_output_result.h"
++#include "content/public/browser/browser_task_traits.h"
++#include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/render_widget_host_view.h"
++#include "content/public/browser/web_contents.h"
++#include "third_party/skia/include/core/SkBitmap.h"
++#include "ui/gfx/codec/jpeg_codec.h"
++#include "ui/gfx/geometry/size_conversions.h"
++
++namespace {
++
++// tandem: the reply to a Tandem.captureSurface call with |jpeg|, or an error.
++std::string CaptureReply(int message_id,
++                         std::optional<std::vector<uint8_t>> jpeg) {
++  base::DictValue reply;
++  reply.Set("id", message_id);
++  if (jpeg) {
++    base::DictValue result;
++    result.Set("data", base::Base64Encode(*jpeg));
++    reply.Set("result", std::move(result));
++  } else {
++    base::DictValue error;
++    error.Set("code", -32000);
++    error.Set("message", "capture failed");
++    reply.Set("error", std::move(error));
++  }
++  std::string json;
++  base::JSONWriter::Write(reply, &json);
++  return json;
++}
++
++}  // namespace
+ 
+ CefDevToolsController::CefDevToolsController(
+     content::WebContents* inspected_contents)
+@@ -30,6 +67,9 @@ CefDevToolsController::~CefDevToolsController() {
+ bool CefDevToolsController::SendDevToolsMessage(
+     const std::string_view& message) {
+   CEF_REQUIRE_UIT();
++  if (HandleTandemMessage(message)) {
++    return true;
++  }
+   if (!EnsureAgentHost()) {
+     return false;
+   }
+@@ -127,6 +167,110 @@ void CefDevToolsController::DispatchProtocolMessage(
+   }
+ }
+ 
++// tandem: "Tandem." methods are no protocol methods. They are answered here,
++// so the page gets no DevTools session in its renderers.
++//
++// Tandem.captureSurface copies the page's surface as Chrome does for its tab
++// thumbnails, scaled in the GPU to at most |maxWidth| by |maxHeight| pixels,
++// and answers with the frame as a JPEG of |quality|, base64 in result.data.
++bool CefDevToolsController::HandleTandemMessage(
++    const std::string_view& message) {
++  if (message.find("\"Tandem.") == std::string_view::npos) {
++    return false;
++  }
++  auto parsed = base::JSONReader::ReadDict(message, base::JSON_PARSE_RFC);
++  if (!parsed) {
++    return false;
++  }
++  const std::string* method = parsed->FindString("method");
++  if (!method || !method->starts_with("Tandem.")) {
++    return false;
++  }
++  const int message_id = parsed->FindInt("id").value_or(0);
++  if (*method != "Tandem.captureSurface") {
++    DeliverMessage(CaptureReply(message_id, std::nullopt));
++    return true;
++  }
++  const base::DictValue* params = parsed->FindDict("params");
++  const int max_width =
++      params ? params->FindInt("maxWidth").value_or(0) : 0;
++  const int max_height =
++      params ? params->FindInt("maxHeight").value_or(0) : 0;
++  const int quality =
++      std::clamp(params ? params->FindInt("quality").value_or(70) : 70, 1, 100);
++  content::RenderWidgetHostView* view =
++      inspected_contents_->GetRenderWidgetHostView();
++  if (!view || max_width <= 0 || max_height <= 0) {
++    DeliverMessage(CaptureReply(message_id, std::nullopt));
++    return true;
++  }
++  // The view's size in DIPs. The frame is never larger than that, so a
++  // Retina surface is scaled down to one pixel per DIP.
++  const gfx::Size bounds = view->GetViewBounds().size();
++  if (bounds.IsEmpty()) {
++    DeliverMessage(CaptureReply(message_id, std::nullopt));
++    return true;
++  }
++  const float scale = std::min(
++      {1.0f, static_cast<float>(max_width) / bounds.width(),
++       static_cast<float>(max_height) / bounds.height()});
++  const gfx::Size output = gfx::ScaleToFlooredSize(bounds, scale);
++  auto weak = weak_ptr_factory_.GetWeakPtr();
++  // As DevTools and Chrome's tab thumbnails do: the page keeps producing
++  // frames while it is copied, even when its view has just left the window.
++  base::ScopedClosureRunner capturing =
++      inspected_contents_->IncrementCapturerCount(
++          gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/true,
++          /*is_activity=*/false);
++  view->CopyFromSurface(
++      gfx::Rect(), output, base::Seconds(1),
++      base::BindOnce(
++          [](base::WeakPtr<CefDevToolsController> weak, int message_id,
++             int quality, base::ScopedClosureRunner capturing,
++             const content::CopyFromSurfaceResult& result) {
++            // The count goes back down on the UI thread.
++            content::GetUIThreadTaskRunner({})->PostTask(
++                FROM_HERE, base::BindOnce([](base::ScopedClosureRunner) {},
++                                          std::move(capturing)));
++            std::optional<SkBitmap> bitmap;
++            if (result.has_value() && !result->bitmap.drawsNothing()) {
++              bitmap = result->bitmap;
++            }
++            base::ThreadPool::PostTask(
++                FROM_HERE,
++                {base::TaskPriority::USER_VISIBLE,
++                 base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
++                base::BindOnce(
++                    [](base::WeakPtr<CefDevToolsController> weak,
++                       std::optional<SkBitmap> bitmap, int message_id,
++                       int quality) {
++                      std::optional<std::vector<uint8_t>> jpeg;
++                      if (bitmap) {
++                        jpeg = gfx::JPEGCodec::Encode(*bitmap, quality);
++                      }
++                      content::GetUIThreadTaskRunner({})->PostTask(
++                          FROM_HERE,
++                          base::BindOnce(
++                              [](base::WeakPtr<CefDevToolsController> weak,
++                                 std::string reply) {
++                                if (weak) {
++                                  weak->DeliverMessage(reply);
++                                }
++                              },
++                              weak, CaptureReply(message_id, std::move(jpeg))));
++                    },
++                    weak, std::move(bitmap), message_id, quality));
++          },
++          weak, message_id, quality, std::move(capturing)));
++  return true;
++}
++
++void CefDevToolsController::DeliverMessage(const std::string& reply) {
++  CEF_REQUIRE_UIT();
++  DispatchProtocolMessage(agent_host_.get(),
++                          base::as_bytes(base::span(reply)));
++}
++
+ bool CefDevToolsController::EnsureAgentHost() {
+   if (!agent_host_) {
+     agent_host_ =
+diff --git a/cef/libcef/browser/devtools/devtools_controller.h b/cef/libcef/browser/devtools/devtools_controller.h
+index 81fa2b04b..0cefa07bf 100644
+--- a/cef/libcef/browser/devtools/devtools_controller.h
++++ b/cef/libcef/browser/devtools/devtools_controller.h
+@@ -69,6 +69,13 @@ class CefDevToolsController : public content::DevToolsAgentHostClient {
+ 
+   bool EnsureAgentHost();
+ 
++  // tandem: handles a "Tandem." message without a DevTools session. Returns
++  // false if the message is not one.
++  bool HandleTandemMessage(const std::string_view& message);
++  // tandem: answers |message_id| with |reply|, a protocol message, as if the
++  // agent host had sent it.
++  void DeliverMessage(const std::string& reply);
++
+   const raw_ptr<content::WebContents> inspected_contents_;
+   scoped_refptr<content::DevToolsAgentHost> agent_host_;
+   int next_message_id_ = 1;

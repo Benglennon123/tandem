@@ -19,7 +19,7 @@ The flag goes. The picture is on for every human tab in a normal window. The rul
 
 ### What is captured
 
-- A tab is captured as it leaves the screen, as a JPEG of about 100 KB, through in-process DevTools.
+- A tab is captured as it leaves the screen, as a JPEG of about 100 KB. CEF patch 0007 copies the page's surface without a DevTools session, and the page's main frame answers the checks below over a process message.
 - Never in a private window.
 - Never while an agent drives the tab. The agent reads pages through snapshots and needs no picture. A capture would open a second DevTools session beside the agent's, and the human may never have seen the page.
 - Never when the main document said `Cache-Control: no-store`. The site asked not to be kept, and Safari agrees. A handler on each main frame navigation notes the header (`embed/no_store.rs`).
@@ -40,6 +40,8 @@ The flag goes. The picture is on for every human tab in a normal window. The rul
 ### Memory
 
 PR #346 traced the capture's cost to the readback itself, not the kept JPEGs or the DevTools session, and could not remove it. Capping the kept frames at 12 bounds what they hold, about 1.2 MB, and memory pressure drops them all. The readback cost stays. The bar is that tandem stays below Chrome on `just mem-tabs` at 20 and 60 tabs.
+
+Update, 2026-12-07: the cost was not the readback. It was the DevTools session around each capture: the release messages sent after it, and the screenshot's clip, which draws the page again at another viewport. Patch 0007 captures without either. Seen frames, which capture every page load, then cost +8 MB on the instant bench in place of +80 MB, and nothing measurable on `just mem-tabs`. See `docs/research/instant-experiments.md`.
 
 `just mem-tabs 20,60`, 2 runs each, interleaved, 2026-12-06:
 

@@ -1,4 +1,4 @@
-//! Which pages must never have their last frame captured, read without CEF. See
+//! Which pages must never have their frame captured, read without CEF. See
 //! `docs/adr/0061-last-frame-on-for-everyone.md`.
 //!
 //! A page whose main document says `Cache-Control: no-store` asked not to be
@@ -6,8 +6,10 @@
 //! with a password or one-time code typed, or its field focused, may show the
 //! secret or the moment it was typed. Neither is captured. A check that cannot
 //! answer counts as a refusal.
-
-use serde_json::{Value, json};
+//!
+//! The page is checked from inside its main frame, over a process message, so a
+//! capture opens no DevTools session in the page's renderer (see
+//! [`crate::frame_check`]).
 
 /// True when a `Cache-Control` header value has the `no-store` directive.
 pub(crate) fn forbids_storing(cache_control: &str) -> bool {
@@ -19,26 +21,50 @@ pub(crate) fn forbids_storing(cache_control: &str) -> bool {
     })
 }
 
-/// Script that answers true when the page holds a secret field in use: the
-/// focused element is a password or one-time code field, or one has a value.
-const SECRET_FIELDS: &str = r#"(() => {
+/// Script run in the page's main frame before a capture. Answers its scroll
+/// offset and whether a secret field is in use, the focused element is a
+/// password or one-time code field or one has a value, as `x,y,secret`.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub(crate) const CHECK_SCRIPT: &str = r#"(() => {
   const secret = (e) => e instanceof HTMLInputElement &&
     (e.type === 'password' || /\bone-time-code\b/i.test(e.autocomplete || ''));
-  if (secret(document.activeElement)) return true;
-  for (const e of document.querySelectorAll('input')) {
-    if (secret(e) && e.value) return true;
+  let shows = secret(document.activeElement);
+  if (!shows) {
+    for (const e of document.querySelectorAll('input')) {
+      if (secret(e) && e.value) { shows = true; break; }
+    }
   }
-  return false;
+  return scrollX + ',' + scrollY + ',' + (shows ? 1 : 0);
 })()"#;
 
-/// The `Runtime.evaluate` parameters for the secret field check.
-pub(crate) fn secret_check() -> Value {
-    json!({ "expression": SECRET_FIELDS, "returnByValue": true, "silent": true })
+/// What the page said before a capture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Check {
+    /// The page is scrolled to its top left.
+    pub(crate) at_top: bool,
+    /// A password or one-time code field is in use.
+    pub(crate) secret: bool,
 }
 
-/// True unless the check's reply says plainly that no secret field is in use.
-pub(crate) fn shows_secret(reply: &Value) -> bool {
-    reply["result"]["value"].as_bool() != Some(false)
+/// Reads the page's answer to [`CHECK_SCRIPT`]. `None` when it is not one,
+/// which refuses the capture.
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+pub(crate) fn parse_check(text: &str) -> Option<Check> {
+    let mut parts = text.split(',');
+    let x: f64 = parts.next()?.trim().parse().ok()?;
+    let y: f64 = parts.next()?.trim().parse().ok()?;
+    let secret = match parts.next()?.trim() {
+        "0" => false,
+        "1" => true,
+        _ => return None,
+    };
+    if parts.next().is_some() || !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    Some(Check {
+        at_top: x.abs() < 1.0 && y.abs() < 1.0,
+        secret,
+    })
 }
 
 #[cfg(test)]
@@ -55,25 +81,42 @@ mod tests {
     }
 
     #[test]
-    fn only_a_plain_false_allows_the_capture() {
-        assert!(!shows_secret(
-            &json!({"result": {"type": "boolean", "value": false}})
-        ));
-        assert!(shows_secret(
-            &json!({"result": {"type": "boolean", "value": true}})
-        ));
-        assert!(shows_secret(&json!({"exceptionDetails": {}})));
-        assert!(shows_secret(&json!({})));
+    fn reads_the_pages_answer() {
+        assert_eq!(
+            parse_check("0,0,0"),
+            Some(Check {
+                at_top: true,
+                secret: false
+            })
+        );
+        assert_eq!(
+            parse_check("0,0.5,1"),
+            Some(Check {
+                at_top: true,
+                secret: true
+            })
+        );
+        assert_eq!(
+            parse_check("0,300,0"),
+            Some(Check {
+                at_top: false,
+                secret: false
+            })
+        );
     }
 
     #[test]
-    fn the_check_returns_its_value() {
-        let p = secret_check();
-        assert_eq!(p["returnByValue"], true);
-        assert!(
-            p["expression"]
-                .as_str()
-                .is_some_and(|s| s.contains("password"))
-        );
+    fn anything_else_refuses() {
+        assert_eq!(parse_check(""), None);
+        assert_eq!(parse_check("0,0"), None);
+        assert_eq!(parse_check("0,0,true"), None);
+        assert_eq!(parse_check("0,0,0,0"), None);
+        assert_eq!(parse_check("NaN,0,0"), None);
+    }
+
+    #[test]
+    fn the_script_looks_for_secrets() {
+        assert!(CHECK_SCRIPT.contains("password"));
+        assert!(CHECK_SCRIPT.contains("one-time-code"));
     }
 }

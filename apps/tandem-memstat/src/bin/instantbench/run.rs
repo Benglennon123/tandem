@@ -115,7 +115,16 @@ pub(crate) fn run(
     }
     let (navs, launch_ms, ahead) = result?;
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
-    let end_mb = end.map_or(0.0, |r| mb(r.total()));
+    let end_mb = end.as_ref().map_or(0.0, |r| mb(r.total()));
+    let end_by_role_mb = end
+        .as_ref()
+        .map(|r| {
+            r.by_role()
+                .into_iter()
+                .map(|t| (t.role.label().to_owned(), mb(t.footprint)))
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(Run {
         label: label.to_owned(),
         browser: browser.name.clone(),
@@ -128,6 +137,7 @@ pub(crate) fn run(
             end_mb,
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
             cpu_s,
+            end_by_role_mb,
         },
         ahead,
     })

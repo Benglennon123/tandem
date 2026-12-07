@@ -268,6 +268,20 @@ pub(crate) fn release(browser: &BrowserHandle) {
     });
 }
 
+/// Removes the page's message observer after a frame capture, unless an agent
+/// took the page meanwhile and now uses it. A capture sends no protocol message,
+/// so there is nothing to turn off. Safe from any thread.
+pub(crate) fn unobserve(browser: &BrowserHandle) {
+    let slot = browser.slot.clone();
+    let owner = browser.owner.clone();
+    post_to_ui(move || {
+        let owned = owner.lock().map(|o| o.is_some()).unwrap_or(true);
+        if !owned {
+            slot.run(|live| forget(live.id()));
+        }
+    });
+}
+
 /// Keeps a console message of a page an agent drives. A page with no observer, such
 /// as a human's, keeps nothing. Runs on the UI thread.
 pub(crate) fn console(browser: i32, message: Console) {
