@@ -1,0 +1,111 @@
+Lets tandem unload a hidden tab and keep its back and forward history.
+
+tandem unloads a tab left off screen by closing its browser. The tab keeps
+its URL and loads it again on return, but its back and forward history and
+the page state in it, such as scroll and form fields, are gone. Chrome's tab
+discarding keeps them: WebContents::Discard frees the page and its renderer
+and keeps the NavigationController, which loads the current entry again when
+the tab is shown. CEF has no call for it.
+
+"Tandem.discard" is no protocol method. As with Tandem.captureSurface, the
+DevTools controller answers it itself, without a session: it discards a
+hidden page and answers result.discarded. "Tandem.restore" loads a
+discarded page's entry again at once, even while hidden, as showing it
+would, so tandem can load a tab ahead when the pointer rests on it.
+
+Discarding needs the WebContentsDiscard feature, which tandem turns on with
+--enable-features only behind TANDEM_DISCARD_KEEPS_HISTORY. Without the
+feature it answers false and nothing changes.
+
+diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/browser/devtools/devtools_controller.cc
+--- a/cef/libcef/browser/devtools/devtools_controller.cc
++++ b/cef/libcef/browser/devtools/devtools_controller.cc
+@@ -17,8 +17,11 @@
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/render_widget_host_view.h"
++#include "content/public/browser/visibility.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/common/content_features.h"
+ #include "third_party/skia/include/core/SkBitmap.h"
+ #include "ui/gfx/codec/jpeg_codec.h"
+ #include "ui/gfx/geometry/size_conversions.h"
+@@ -45,6 +48,18 @@
+   return json;
+ }
+ 
++// tandem: the reply to a Tandem.discard call, true if the page is discarded.
++std::string DiscardReply(int message_id, bool discarded) {
++  base::DictValue result;
++  result.Set("discarded", discarded);
++  base::DictValue reply;
++  reply.Set("id", message_id);
++  reply.Set("result", std::move(result));
++  std::string json;
++  base::JSONWriter::Write(reply, &json);
++  return json;
++}
++
+ }  // namespace
+ 
+ CefDevToolsController::CefDevToolsController(
+@@ -187,6 +202,17 @@
+     return false;
+   }
+   const int message_id = parsed->FindInt("id").value_or(0);
++  if (*method == "Tandem.discard") {
++    DeliverMessage(DiscardReply(message_id, DiscardContents()));
++    return true;
++  }
++  if (*method == "Tandem.restore") {
++    // tandem: loads a discarded page's entry again now, shown or not, with
++    // its cached state, as showing it would. Nothing for a page not discarded.
++    inspected_contents_->GetController().LoadIfNecessary();
++    DeliverMessage(DiscardReply(message_id, inspected_contents_->WasDiscarded()));
++    return true;
++  }
+   if (*method != "Tandem.captureSurface") {
+     DeliverMessage(CaptureReply(message_id, std::nullopt));
+     return true;
+@@ -265,6 +291,27 @@
+   return true;
+ }
+ 
++// tandem: Tandem.discard frees a hidden page as Chrome's tab discarding does.
++// The main frame commits an empty document and its renderer ends once nothing
++// else uses it. The WebContents and its NavigationController stay, so the tab
++// keeps its back and forward history, and the current entry loads again, with
++// its scroll and form state, the next time the page is shown. Needs the
++// WebContentsDiscard feature. False if the page is visible, the feature is off
++// or a navigation is about to commit.
++bool CefDevToolsController::DiscardContents() {
++  if (!base::FeatureList::IsEnabled(features::kWebContentsDiscard)) {
++    return false;
++  }
++  if (inspected_contents_->WasDiscarded()) {
++    return true;
++  }
++  if (inspected_contents_->GetVisibility() == content::Visibility::VISIBLE) {
++    return false;
++  }
++  inspected_contents_->Discard(base::DoNothing());
++  return inspected_contents_->WasDiscarded();
++}
++
+ void CefDevToolsController::DeliverMessage(const std::string& reply) {
+   CEF_REQUIRE_UIT();
+   DispatchProtocolMessage(agent_host_.get(),
+diff --git a/cef/libcef/browser/devtools/devtools_controller.h b/cef/libcef/browser/devtools/devtools_controller.h
+--- a/cef/libcef/browser/devtools/devtools_controller.h
++++ b/cef/libcef/browser/devtools/devtools_controller.h
+@@ -75,6 +75,8 @@
+   // tandem: handles a "Tandem." message without a DevTools session. Returns
+   // false if the message is not one.
+   bool HandleTandemMessage(const std::string_view& message);
++  // tandem: discards the page, keeping its history. True if it is discarded.
++  bool DiscardContents();
+   // tandem: answers |message_id| with |reply|, a protocol message, as if the
+   // agent host had sent it.
+   void DeliverMessage(const std::string& reply);

@@ -46,6 +46,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) tabs: bool,
     /// Sites in the tab phase, at most.
     pub(crate) tab_sites: usize,
+    /// Step back after each unloaded return. See `tabs.rs`.
+    pub(crate) back_after_return: bool,
     /// Run the link phase.
     pub(crate) links: bool,
     /// Run the history walk, after the link phase. See `walk.rs`.
@@ -305,7 +307,13 @@ fn visit(
     let mut ahead = Ahead::default();
     if plan.tabs {
         let tab_sites = &sites[1.min(sites.len())..sites.len().min(plan.tab_sites + 1)];
-        if let Err(error) = tabs::run(hands.as_mut(), port, tab_sites, &mut navs) {
+        if let Err(error) = tabs::run(
+            hands.as_mut(),
+            port,
+            tab_sites,
+            plan.back_after_return,
+            &mut navs,
+        ) {
             tracing::warn!(error = %format!("{error:#}"), "tab phase failed");
         }
         hands.select(&sites[0].host(), &first_id)?;
