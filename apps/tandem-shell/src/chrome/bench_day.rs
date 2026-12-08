@@ -37,7 +37,7 @@ const AFTER_ENV: &str = "TANDEM_BENCH_UNLOAD_AFTER_SECS";
 /// Day-time seconds off screen before a tab can unload under pressure.
 const PRESSURE_AFTER_ENV: &str = "TANDEM_BENCH_PRESSURE_AFTER_SECS";
 /// Day-time seconds off screen before a quiet tab unloads with
-/// `TANDEM_ONE_LIVE_PAGE`, over its 30.
+/// `TANDEM_ONE_LIVE_PAGE`, over its 120.
 const SOON_AFTER_ENV: &str = "TANDEM_BENCH_SOON_AFTER_SECS";
 /// The least a tab must hold to unload under pressure, in megabytes.
 const PRESSURE_MIN_ENV: &str = "TANDEM_BENCH_PRESSURE_MIN_MB";

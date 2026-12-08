@@ -313,7 +313,7 @@ pub(crate) fn start_unloader() {
 }
 
 /// How often to look for quiet tabs with `TANDEM_ONE_LIVE_PAGE`. A tab may unload
-/// up to this long after its 30 s.
+/// up to this long after its 120 s.
 const SOON_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// With `TANDEM_ONE_LIVE_PAGE`, checks every window for quiet tabs to unload every
