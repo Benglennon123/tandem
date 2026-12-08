@@ -19,6 +19,7 @@ mod controller;
 mod cover_watch;
 mod cursor;
 mod frame_watch;
+mod history_swipe;
 mod input_field;
 mod latest;
 mod main_queue;
@@ -35,6 +36,7 @@ mod quit;
 mod replay;
 mod settings;
 mod style;
+mod swipe_veil;
 mod timing;
 mod updater;
 mod usage;
@@ -61,6 +63,7 @@ pub use self::controller::agent_center::{AgentsAction, AgentsPage, AgentsView, T
 pub use self::controller::sign_in::SignInSpot;
 use self::controller::{ChromeController, InputMonitor};
 pub use self::controller::{CoverHost, QuickRoute};
+pub use self::history_swipe::{SwipeWatch, watch_history_swipes};
 pub use self::menu::{apply_shortcuts, rebuild_menu_bar};
 pub use self::page_veil::{PageVeil, appears_dark};
 pub use self::picture::Picture;
@@ -68,6 +71,7 @@ pub use self::problem::{OnProblemAction, ProblemPage};
 pub use self::prompt::{Choice, OnAnswer, PromptField, PromptSpec, TabPrompt};
 pub use self::quit::hide_for_quit;
 pub use self::settings::{SettingsUi, is_default_browser, open_system_settings, set_tailor_store};
+pub use self::swipe_veil::SwipeVeil;
 pub use self::updater::{
     app_version, check_for_updates, on_update_ready, restart_to_update, set_automatic_updates,
     start_updater, updates_available,

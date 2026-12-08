@@ -157,6 +157,10 @@ pub(crate) struct Walk {
     /// `Page.backForwardCacheNotUsed` explained it: `type: reason`, such as
     /// `Circumstantial: CacheLimit`. Empty when it served it.
     pub(crate) not_cached: Vec<String>,
+    /// tandem covered the step with the entry's picture, its ghost, so the
+    /// step's time is the frame that showed it and `live_ms` the page's paint.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) ghost: bool,
 }
 
 /// Memory of the browser's whole process tree, in MB.

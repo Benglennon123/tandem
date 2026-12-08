@@ -90,6 +90,11 @@ pub(crate) const ENABLED_FEATURES: &[&str] = &[
     "SCContentSharingPickerAnySource",
 ];
 
+/// Hands a trackpad history swipe to the app as notifications, in place of
+/// Chromium's arrow and navigation. Needs tandem's CEF patch 0008; Chromium
+/// without it ignores the switch.
+pub(crate) const HISTORY_SWIPE: &str = "tandem-history-swipe";
+
 /// The switch that turns features off.
 const DISABLE_FEATURES: &str = "disable-features";
 
@@ -210,6 +215,43 @@ pub(crate) fn with_extensions(mut switches: Vec<Switch>, dirs: &[String]) -> Vec
         value: Some(load.join(",")),
     });
     switches
+}
+
+/// The back/forward cache's size per tab that `switches` give Chromium: the
+/// last `BackForwardCacheSize:cache_size/N` turned on, or Chromium's 6 when the
+/// feature is on without it. 0 when the cache is turned off.
+#[must_use]
+pub(crate) fn back_forward_cache_size(switches: &[Switch]) -> usize {
+    const FEATURE: &str = "BackForwardCacheSize";
+    fn features<'a>(switches: &'a [Switch], name: &'a str) -> impl Iterator<Item = &'a str> {
+        switches
+            .iter()
+            .filter(move |s| s.name == name)
+            .flat_map(|s| s.value.as_deref().unwrap_or_default().split(','))
+    }
+    if features(switches, DISABLE_FEATURES).any(|f| feature_name(f) == "BackForwardCache") {
+        return 0;
+    }
+    features(switches, ENABLE_FEATURES)
+        .filter(|f| feature_name(f) == FEATURE)
+        .filter_map(|f| {
+            let params = f.split_once(':')?.1;
+            params
+                .split('/')
+                .collect::<Vec<_>>()
+                .chunks(2)
+                .find(|kv| kv[0] == "cache_size")
+                .and_then(|kv| kv.get(1)?.parse().ok())
+        })
+        .last()
+        .unwrap_or(6)
+}
+
+/// The back/forward cache's size per tab in this process, from the switches
+/// tandem starts Chromium with and [`ENV`].
+#[must_use]
+pub fn back_forward_cache_size_now() -> usize {
+    back_forward_cache_size(&for_browser(Vec::new(), from_env()))
 }
 
 /// The switches set in [`ENV`], if any.
@@ -418,6 +460,25 @@ mod tests {
                 .as_str()
             )
         );
+    }
+
+    #[test]
+    fn the_cache_size_is_read_from_the_switches() {
+        assert_eq!(
+            back_forward_cache_size(&for_browser(Vec::new(), Vec::new())),
+            2
+        );
+        let wider = parse("--enable-features=BackForwardCacheSize:cache_size/4");
+        assert_eq!(back_forward_cache_size(&for_browser(Vec::new(), wider)), 4);
+        let both =
+            parse("--enable-features=BackForwardCacheSize:foreground_cache_size/1/cache_size/3");
+        assert_eq!(back_forward_cache_size(&both), 3);
+        assert_eq!(
+            back_forward_cache_size(&parse("--enable-features=BackForwardCacheSize")),
+            6
+        );
+        let off = parse("--disable-features=BackForwardCache");
+        assert_eq!(back_forward_cache_size(&for_browser(Vec::new(), off)), 0);
     }
 
     #[test]

@@ -33,6 +33,7 @@ mod favicon_fetch;
 mod find;
 mod frame_check;
 mod hang;
+mod history_entries;
 pub(crate) mod jsdialog;
 mod keyboard;
 mod last_frame;
@@ -63,6 +64,7 @@ pub(crate) use self::discard::discard_feature;
 pub use self::discard::{SetAside, keeps_history};
 pub use self::download::cancel_download;
 pub(crate) use self::download::started_in;
+pub use self::history_entries::{History, HistoryEntry};
 pub use self::last_frame::PageFrame;
 pub use self::live::{BrowserHandle, LiveBrowser};
 

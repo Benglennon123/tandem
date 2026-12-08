@@ -1,0 +1,144 @@
+Hands a trackpad history swipe to the app, for tandem's swipe back and forward.
+
+CEF's Alloy tabs get Chrome's RenderWidgetHostViewMacDelegate, and with it
+Chrome's HistorySwiper. A two-finger swipe past a page's edge then shows
+Chrome's arrow bubble and navigates the WebContents on its own, out of the
+app's sight. tandem wants to show the entry's picture under the finger and to
+step through its own back and forward, which cover a deep step with that
+picture.
+
+With --tandem-history-swipe, a trackpad swipe draws nothing and navigates
+nowhere. The swiper posts `TandemHistorySwipe` on the default notification
+center instead, with the page's view as the object. userInfo: `phase` is
+`began`, `progress`, `navigate` or `ended`, `forward` a bool, and `progress`
+from 0 to 1, 1 once the swipe would go. `navigate` comes before `ended` when
+the swipe completes. A Magic Mouse swipe keeps Chromium's own path.
+
+Without the switch nothing changes. See tandem's
+docs/research/instant-everything/ghost-history.md.
+
+diff --git a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.mm b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.mm
+index 97a9e990f7..3c4e845b3e 100644
+--- a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.mm
++++ b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.mm
+@@ -9,6 +9,7 @@
+ 
+ #include <optional>
+ 
++#include "base/command_line.h"
+ #import "chrome/browser/ui/cocoa/history_overlay_controller.h"
+ #include "third_party/blink/public/common/input/web_gesture_event.h"
+ #include "ui/events/blink/did_overscroll_params.h"
+@@ -31,6 +32,21 @@ constexpr CGFloat kCancelEventVerticalThreshold = 0.24;
+ // horizontal motion, the gesture can't be intended for history swiping.
+ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+ 
++// tandem: with --tandem-history-swipe, a trackpad history swipe draws nothing
++// and navigates nowhere. It posts kTandemSwipe on the default notification
++// center instead, with the page's view as the object, so the app can draw the
++// page it goes to under the finger and step through its own back and forward.
++// userInfo: "phase" is "began", "progress", "navigate" or "ended",
++// "forward" a bool, and "progress" from 0 to 1, 1 once the swipe would go.
++// A Magic Mouse swipe keeps Chromium's own path.
++NSString* const kTandemSwipe = @"TandemHistorySwipe";
++
++bool TandemSwipes() {
++  static const bool on = base::CommandLine::ForCurrentProcess()->HasSwitch(
++      "tandem-history-swipe");
++  return on;
++}
++
+ }  // namespace
+ 
+ @interface HistorySwiper ()
+@@ -100,6 +116,10 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+   // This controller will exist if and only if the UI is in history swipe mode.
+   HistoryOverlayController* __strong _historyOverlay;
+ 
++  // tandem: the view a --tandem-history-swipe swipe is over, while it lasts.
++  NSView* __weak _tandemView;
++  BOOL _tandemSwiping;
++
+   // Tracks `-touches*WithEvent:` messages. Set to YES when a "begin" event is
+   // received, and set to NO when an "ended" or "cancelled" event is received.
+   BOOL _receivingTouchEvents;
+@@ -266,7 +286,7 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+     return;
+   }
+ 
+-  if (_historyOverlay) {
++  if (_historyOverlay || _tandemSwiping) {
+     BOOL finished = [self updateProgressBar];
+ 
+     // If the gesture was completed, perform a navigation.
+@@ -321,7 +341,7 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+     }
+   }
+ 
+-  if (_historyOverlay) {
++  if (_historyOverlay || _tandemSwiping) {
+     [self updateProgressBar];
+   }
+   return YES;
+@@ -360,6 +380,26 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+ - (void)removeHistoryOverlay {
+   [_historyOverlay dismiss];
+   _historyOverlay = nil;
++  if (_tandemSwiping) {
++    _tandemSwiping = NO;
++    [self postTandemSwipe:@"ended" progress:0];
++  }
++}
++
++// tandem: tells the app where a swipe is. See kTandemSwipe.
++- (void)postTandemSwipe:(NSString*)phase progress:(CGFloat)progress {
++  NSView* view = _tandemView;
++  if (!view) {
++    return;
++  }
++  NSDictionary* info = @{
++    @"phase" : phase,
++    @"forward" : @(_historySwipeDirection == history_swiper::kForwards),
++    @"progress" : @(progress),
++  };
++  [NSNotificationCenter.defaultCenter postNotificationName:kTandemSwipe
++                                                    object:view
++                                                  userInfo:info];
+ }
+ 
+ // Returns whether the progress bar has been 100% filled.
+@@ -389,6 +429,9 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+   progress = std::clamp(progress, 0.0, 1.0);
+ 
+   [_historyOverlay setProgress:progress finished:finished];
++  if (_tandemSwiping) {
++    [self postTandemSwipe:@"progress" progress:progress];
++  }
+ 
+   return finished;
+ }
+@@ -399,6 +442,13 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+   // devices simultaneously, which confuses Cocoa.
+   [self removeHistoryOverlay];
+ 
++  if (TandemSwipes()) {
++    _tandemView = [_delegate viewThatWantsHistoryOverlay];
++    _tandemSwiping = YES;
++    [self postTandemSwipe:@"began" progress:0];
++    return;
++  }
++
+   HistoryOverlayController* historyOverlay = [[HistoryOverlayController alloc]
+       initForMode:(direction == history_swiper::kForwards)
+                       ? kHistoryOverlayModeForward
+@@ -409,6 +459,10 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
+ 
+ - (void)navigateBrowserInDirection:
+     (history_swiper::NavigationDirection)direction {
++  if (_tandemSwiping) {
++    [self postTandemSwipe:@"navigate" progress:1];
++    return;
++  }
+   [_delegate navigateInDirection:direction
+                         onWindow:_historyOverlay.view.window];
+ }

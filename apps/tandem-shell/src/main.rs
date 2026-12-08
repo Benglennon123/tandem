@@ -37,6 +37,10 @@ mod control;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod extensions;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod ghost_history;
+#[cfg(all(feature = "cef", target_os = "macos"))]
+mod history_swipe;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod imports;
 #[cfg(any(test, all(feature = "cef", target_os = "macos")))]
 #[cfg_attr(not(feature = "cef"), allow(dead_code))]

@@ -231,6 +231,15 @@ pub const PRERENDER_EARLY_PAINT: Flag = flag(
     "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
     Some(64),
 );
+/// Shows a history entry's picture at once on back and forward, while it loads.
+pub const GHOST_HISTORY: Flag = flag(
+    "TANDEM_GHOST_HISTORY",
+    Kind::Product,
+    "Back and forward to a page the back/forward cache let go show its picture at once, from the picture book or as it was left scrolled, until it paints. Needs `TANDEM_PICTURE_BOOK` for pages left at their top.",
+    Unset::Off,
+    "apps/tandem-shell/src/ghost_history.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -535,6 +544,7 @@ pub const ALL: &[Flag] = &[
     ONE_LIVE_PAGE,
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
+    GHOST_HISTORY,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

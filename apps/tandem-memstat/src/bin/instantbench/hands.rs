@@ -71,8 +71,9 @@ pub(crate) trait Hands {
     /// Closes the front tab, `id`.
     fn close(&mut self, id: &str) -> anyhow::Result<()>;
     /// Steps the front tab, shown in `page`, one entry back or forward through
-    /// its history, as the toolbar buttons do. Returns the input time.
-    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64>;
+    /// its history, as the toolbar buttons do. Returns the input time, and for
+    /// a step tandem covered with the entry's picture, the frame that showed it.
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<Opened>;
     /// The frame that showed a seen frame covering a page since `since`, as
     /// after a link click, if one did.
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>>;
@@ -157,8 +158,9 @@ impl Hands for Tandem {
         Ok(())
     }
 
-    fn history(&mut self, _page: &mut Page, forward: bool) -> anyhow::Result<f64> {
-        Ok(self.act(if forward { "forward" } else { "back" })?.0)
+    fn history(&mut self, _page: &mut Page, forward: bool) -> anyhow::Result<Opened> {
+        let (input, note) = self.act(if forward { "forward" } else { "back" })?;
+        Ok(opened(input, &note))
     }
 
     fn covered(&mut self, since: f64) -> anyhow::Result<Option<f64>> {
@@ -220,8 +222,12 @@ impl Hands for Chrome {
         cdp::close(self.port, id)
     }
 
-    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<f64> {
-        drive::history(page, if forward { 1 } else { -1 })
+    fn history(&mut self, page: &mut Page, forward: bool) -> anyhow::Result<Opened> {
+        let input = drive::history(page, if forward { 1 } else { -1 })?;
+        Ok(Opened {
+            input,
+            ..Opened::default()
+        })
     }
 
     fn covered(&mut self, _since: f64) -> anyhow::Result<Option<f64>> {
