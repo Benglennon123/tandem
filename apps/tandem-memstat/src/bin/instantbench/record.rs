@@ -168,6 +168,9 @@ pub(crate) struct Memory {
     /// At the end of the run, by process role, in MB.
     #[serde(default)]
     pub(crate) end_by_role_mb: std::collections::BTreeMap<String, f64>,
+    /// CPU time by process role, in seconds, as [`Memory::cpu_s`] counts it.
+    #[serde(default)]
+    pub(crate) cpu_by_role_s: std::collections::BTreeMap<String, f64>,
 }
 
 /// One run of one browser, or one variant of tandem.

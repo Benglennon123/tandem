@@ -100,9 +100,14 @@ pub(crate) fn run(
     };
     let result = visit(port, plan, hands, launched, round);
     let end = tandem_memory::measure(pid).ok();
-    let cpu_s = tandem_energy::snapshot(pid).map_or(0.0, |s| {
-        s.processes.iter().map(|p| p.counters.cpu_ns).sum::<u64>() as f64 / 1e9
-    });
+    let cpu = tandem_energy::snapshot(pid);
+    let mut cpu_by_role_s = std::collections::BTreeMap::<String, f64>::new();
+    for process in cpu.iter().flat_map(|s| &s.processes) {
+        *cpu_by_role_s
+            .entry(process.role.label().to_owned())
+            .or_default() += process.counters.cpu_ns as f64 / 1e9;
+    }
+    let cpu_s = cpu_by_role_s.values().sum();
     stop.store(true, Ordering::Relaxed);
     let _ = sampler.join();
     let tree: Vec<(i32, String)> = end
@@ -144,6 +149,7 @@ pub(crate) fn run(
             peak_mb: mb(peak.load(Ordering::Relaxed)).max(end_mb),
             cpu_s,
             end_by_role_mb,
+            cpu_by_role_s,
         },
         ahead,
         app,
