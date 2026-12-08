@@ -288,10 +288,9 @@ fn append_browser_switches(command_line: &mut CommandLine) {
         .collect();
     // Lets tandem's CEF prerender links in the human's tabs. See ADR 0064.
     let mut extra = crate::switches::from_env();
-    extra.push(crate::switches::Switch {
-        name: crate::link_ahead::prerender::SWITCH.to_owned(),
-        value: None,
-    });
+    extra.extend(crate::link_ahead::prerender::switches(
+        tandem_core::flags::PRERENDER_EARLY_PAINT.is_on(),
+    ));
     // Lets an unloaded tab keep its history. See `embed::discard`.
     if crate::embed::keeps_history() {
         extra.push(crate::switches::Switch {

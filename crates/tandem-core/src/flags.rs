@@ -222,6 +222,15 @@ pub const DISCARD_KEEPS_HISTORY: Flag = flag(
     "crates/tandem-engine-cef/src/embed/discard.rs",
     None,
 );
+/// Lays out and paints a prerendered page before the click.
+pub const PRERENDER_EARLY_PAINT: Flag = flag(
+    "TANDEM_PRERENDER_EARLY_PAINT",
+    Kind::Product,
+    "A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/link_ahead/prerender.rs",
+    Some(64),
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -525,6 +534,7 @@ pub const ALL: &[Flag] = &[
     PICTURE_BOOK,
     ONE_LIVE_PAGE,
     DISCARD_KEEPS_HISTORY,
+    PRERENDER_EARLY_PAINT,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,
@@ -869,6 +879,7 @@ const ADR_FILES: &[(u16, &str)] = &[
     (53, "0053-hardened-runtime-entitlements-per-process.md"),
     (54, "0054-load-ahead-from-the-command-bar.md"),
     (63, "0063-a-tandem-account-through-workos.md"),
+    (64, "0064-prerender-links-on-hover.md"),
     (72, "0072-seen-frames-are-kept-on-disk.md"),
 ];
 

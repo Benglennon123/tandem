@@ -55,11 +55,19 @@ pub(crate) fn record(chrome: &Browser, sites: &[Site], dir: &Path) -> anyhow::Re
             }
             wait_loaded(&mut page);
             recorder.collect(&mut page);
+            // The human pointer may click another link than the straight one.
+            let human = drive::human_href(&mut page, &site.link).ok().flatten();
             match drive::click_link(&mut page, &site.link) {
                 Ok((href, _)) => {
                     tracing::info!(href, "clicked");
                     wait_loaded(&mut page);
                     recorder.collect(&mut page);
+                    if let Some(other) = human.filter(|h| *h != href) {
+                        tracing::info!(href = other, "opened, as the human pointer clicks it");
+                        drive::open(&mut page, &other)?;
+                        wait_loaded(&mut page);
+                        recorder.collect(&mut page);
+                    }
                 }
                 Err(error) => tracing::warn!(site = site.start, %error, "no link to record"),
             }
