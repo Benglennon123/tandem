@@ -7,6 +7,15 @@ discarding keeps them: WebContents::Discard frees the page and its renderer
 and keeps the NavigationController, which loads the current entry again when
 the tab is shown. CEF has no call for it.
 
+On macOS a windowed browser's visibility follows its view's window, and CEF's
+WasHidden does nothing for it. A view taken out of the window makes the page
+hidden, and putting it back in a parent outside any window, as tandem does to
+load a tab ahead, leaves it hidden. A hidden page loads but does not paint, so
+it painted only once the tab was opened, 50 to 100 ms later than a new
+browser's page, which starts visible. So Tandem.restore shows the page before
+it loads, and Tandem.discard hides it first: tandem asks only once it has
+taken the view out of every window.
+
 "Tandem.discard" is no protocol method. As with Tandem.captureSurface, the
 DevTools controller answers it itself, without a session: it discards a
 hidden page and answers result.discarded. "Tandem.restore" loads a
@@ -51,7 +60,7 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
  }  // namespace
  
  CefDevToolsController::CefDevToolsController(
-@@ -187,6 +202,17 @@
+@@ -187,6 +202,20 @@
      return false;
    }
    const int message_id = parsed->FindInt("id").value_or(0);
@@ -60,8 +69,11 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
 +    return true;
 +  }
 +  if (*method == "Tandem.restore") {
-+    // tandem: loads a discarded page's entry again now, shown or not, with
-+    // its cached state, as showing it would. Nothing for a page not discarded.
++    // tandem: shows the page and loads a discarded page's entry again now,
++    // with its cached state. Showing it lets it paint while tandem loads it
++    // ahead out of any window, as a new browser's page does. Its view's
++    // window sets its visibility again once it is in one.
++    inspected_contents_->WasShown();
 +    inspected_contents_->GetController().LoadIfNecessary();
 +    DeliverMessage(DiscardReply(message_id, inspected_contents_->WasDiscarded()));
 +    return true;
@@ -69,17 +81,19 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
    if (*method != "Tandem.captureSurface") {
      DeliverMessage(CaptureReply(message_id, std::nullopt));
      return true;
-@@ -265,6 +291,27 @@
+@@ -265,6 +294,29 @@
    return true;
  }
  
-+// tandem: Tandem.discard frees a hidden page as Chrome's tab discarding does.
-+// The main frame commits an empty document and its renderer ends once nothing
-+// else uses it. The WebContents and its NavigationController stay, so the tab
-+// keeps its back and forward history, and the current entry loads again, with
-+// its scroll and form state, the next time the page is shown. Needs the
-+// WebContentsDiscard feature. False if the page is visible, the feature is off
-+// or a navigation is about to commit.
++// tandem: Tandem.discard frees a page as Chrome's tab discarding does. tandem
++// asks only once it has taken the page's view out of every window, so the
++// page is hidden first: a page Tandem.restore showed while out of any window
++// still counts as visible. The main frame commits an empty document and its
++// renderer ends once nothing else uses it. The WebContents and its
++// NavigationController stay, so the tab keeps its back and forward history,
++// and the current entry loads again, with its scroll and form state, the next
++// time the page is shown. Needs the WebContentsDiscard feature. False if the
++// feature is off or a navigation is about to commit.
 +bool CefDevToolsController::DiscardContents() {
 +  if (!base::FeatureList::IsEnabled(features::kWebContentsDiscard)) {
 +    return false;
@@ -87,8 +101,8 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
 +  if (inspected_contents_->WasDiscarded()) {
 +    return true;
 +  }
-+  if (inspected_contents_->GetVisibility() == content::Visibility::VISIBLE) {
-+    return false;
++  if (inspected_contents_->GetVisibility() != content::Visibility::HIDDEN) {
++    inspected_contents_->WasHidden();
 +  }
 +  inspected_contents_->Discard(base::DoNothing());
 +  return inspected_contents_->WasDiscarded();

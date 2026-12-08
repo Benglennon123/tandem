@@ -313,12 +313,32 @@ fn find_new(port: u16, known: &HashSet<String>, host: &str) -> Option<Target> {
 }
 
 /// Reads where an unloaded tab's reload spent its time, on the page's clock:
-/// the document's start, its request, its first byte and its first paint, each
-/// in ms from the input. Logged for finding the wait, not recorded.
+/// the document's start, its request, its first byte, its first paint and its
+/// visibility changes, each in ms from the input. Logged for finding the wait, not recorded.
 const PHASES: &str = "(() => { const n = performance.getEntriesByType('navigation')[0] || {};\
  const p = performance.getEntriesByName('first-contentful-paint')[0];\
+ const v = performance.getEntriesByType('visibility-state').map(e => [e.name, e.startTime]);\
  return { origin: performance.timeOrigin, request: n.requestStart ?? null,\
- response: n.responseStart ?? null, fcp: p ? p.startTime : null }; })()";
+ response: n.responseStart ?? null, fcp: p ? p.startTime : null, vis: v }; })()";
+
+/// The page's visibility changes, as `visible@12 hidden@40`, in ms from the
+/// input, given the page's `origin` there.
+fn visibility(changes: &serde_json::Value, origin: f64) -> String {
+    let Some(changes) = changes.as_array() else {
+        return String::new();
+    };
+    changes
+        .iter()
+        .map(|c| {
+            format!(
+                "{}@{}",
+                c[0].as_str().unwrap_or("?"),
+                (origin + c[1].as_f64().unwrap_or(0.0)).round()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 /// Logs the phases of a page's load after `input`, with the page clock's `offset`.
 fn log_phases(page: &mut Page, host: &str, input: f64, offset: f64) {
@@ -331,6 +351,7 @@ fn log_phases(page: &mut Page, host: &str, input: f64, offset: f64) {
         request = ?at("request"),
         response = ?at("response"),
         fcp = ?at("fcp"),
+        visibility = %visibility(&v["vis"], origin),
         "unloaded return phases, ms from the input"
     );
 }

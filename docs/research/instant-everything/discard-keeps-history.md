@@ -47,6 +47,38 @@ The peak is +91 MB (67 to 97). The bench takes its peak while tabs open, before 
 
 The first build had only `Tandem.discard`, and Chromium loaded the page again only when shown. The hover's load ahead then did nothing for a kept tab, since a hidden discarded page does not load, and a load ahead of the URL would have added a history entry. Unloaded return was slower: p50 146 ms against 73, 1 round. `Tandem.restore` fixed it.
 
+## Why the unloaded return got slower, and the fix
+
+2026-12-08, branch `t3/discard-restore-speed`. On the rebuilt shared CEF the flag made the unloaded return slower: p50 about 47-78 to 68-107 ms, Hacker News about twice as slow.
+
+Cause: the restored page was hidden from Chromium while it loaded ahead, so it could not paint until the tab was opened.
+
+- On macOS a windowed browser's visibility follows its view's window (`WebContentsViewCocoa updateWebContentsVisibility`). A view out of any window counts as hidden.
+- A new browser starts visible and keeps that until its view first moves to a window, so a page loading ahead on hover paints out of the window, under the tab's picture.
+- A kept browser's view had been in the window, so taking it out made the page hidden. `Tandem.restore` loaded it from the HTTP cache at once, about 95 ms before the click, but it laid out and painted only once the click put the view in the window, 50 to 130 ms later.
+- `LiveBrowser::set_hidden` cannot fix this from tandem's side: CEF's `WasHidden` returns at once for a windowed browser (`AlloyBrowserHostImpl::WasHidden`). Tried, no change.
+
+`just instant-bench` now logs each unloaded return's visibility changes next to its phases. Before the fix, every kept page read `hidden@-100 visible@2..57`. A new browser's page read `visible@-90`.
+
+Fix, in patch 0009: `Tandem.restore` calls `WasShown()` before `LoadIfNecessary()`, and `Tandem.discard` calls `WasHidden()` first, since a page shown while out of any window would otherwise count as visible and be refused. tandem asks for a discard only after it has taken the view out of every window. The cache mode was not the cause: the kept page's first byte came from the cache in every return, and the new browser's revalidated HN and docs.rs over the network.
+
+`just instant-bench --phases tabs --sites 5 --rounds 3 --back-after-return --ab "$BOTH" "$BOTH TANDEM_DISCARD_KEEPS_HISTORY=1"`, then `--rounds 5`, release bundle, M4 Pro, display on throughout (`pmset -g log`). Live page first paint, ms from the press:
+
+| | Returns | p50 | Mean | p95 | Under 100 ms | Back after return |
+| --- | --- | --- | --- | --- | --- | --- |
+| without the flag | 32 | 48 | 56 | 130 | 24 | 0 of 32 |
+| with the flag, before (3 rounds) | 12 | 53 | | 126 | 9 | 12 of 12 |
+| with the flag, fixed | 32 | 40 | 41 | 94 | 31 | 32 of 32 |
+
+Before the fix, B minus A per round was p50 +27 ms (+18 to +40). Per site, median of 5 rounds, without the flag against fixed: Hacker News 71 to 39, docs.rs 105 to 77, lobste.rs 11 to 12, MDN 29 to 42.
+
+Still open:
+
+- MDN stays slower with the flag. Its kept page is visible from the start now but still paints after the click. Not chased.
+- Peak memory +59 MB (+39 to +104) over 5 rounds, against +33 before the fix. The kept page now paints while hidden, as a new browser's page already did.
+- The shared CEF needs one more rebuild with this 0009.
+- `set_hidden` does nothing for tandem's windowed browsers, so the throttling `docs/performance.md` credits to `was_hidden` comes from the view leaving the window. Worth checking on its own.
+
 ## Memory
 
 `just mem-tabs 20 --hold 75 --fixtures-cacheable`, 1 run each:
