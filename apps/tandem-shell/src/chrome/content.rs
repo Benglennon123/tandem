@@ -269,6 +269,9 @@ struct PageStart {
     tab: TabId,
     private: Option<Rc<PrivateSession>>,
     profile: Option<SessionId>,
+    /// Tabs this window shows, whose views have the content area's size. A new
+    /// view has not been sized yet.
+    shown: Arc<Mutex<HashSet<TabId>>>,
 }
 
 impl PageStart {
@@ -285,7 +288,9 @@ impl PageStart {
             if self.private.is_some() || crate::places::scrolled(self.tab) {
                 return None;
             }
-            crate::picture_book::picture_for(self.profile, url, &self.view)
+            let shown: Vec<TabId> = lock(&self.shown).iter().copied().collect();
+            let sized = shown.into_iter().find_map(crate::picture_book::view_of)?;
+            crate::picture_book::picture_for(self.profile, url, &sized)
         };
         crate::veils::cover(self.tab, &self.view, self.view.mtm(), picture);
         let made =
@@ -360,6 +365,7 @@ impl ContentSource for CefContent {
             tab: tab.id,
             private: self.private.clone(),
             profile,
+            shown: Arc::clone(&self.shown),
         };
         if start.start(url_of(tab)) {
             crate::picture_book::shown(tab.id, lock(&self.shown).contains(&tab.id));

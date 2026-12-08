@@ -210,6 +210,12 @@ pub(crate) fn cover_for(tab: TabId, url: &str) -> Option<(Retained<NSImage>, Ret
     Some((image?, view))
 }
 
+/// The view the tab's browser fills, if the tab has one, for sizing a picture
+/// for a view not yet laid out.
+pub(crate) fn view_of(tab: TabId) -> Option<Retained<NSView>> {
+    TABS.with(|t| t.borrow().get(&tab).map(|bound| bound.view.clone()))
+}
+
 /// The picture of `url` in `profile` that fits `view`, if one is kept. For a
 /// page about to load in `view`: a new tab, a tab loading again, or a history
 /// step. Never call it for a private window.
