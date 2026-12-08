@@ -102,6 +102,8 @@ block2 = { version = "0.6.2", default-features = false, features = ["std"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }
+# Pictures decoded at once by the hardware JPEG decoder (tandem-ui-mac).
+objc2-image-io = { version = "0.3.2", default-features = false, features = ["std"] }
 # The bundled brand faces, registered for the chrome example's snapshots (tandem-ui-mac).
 objc2-core-text = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std"] }

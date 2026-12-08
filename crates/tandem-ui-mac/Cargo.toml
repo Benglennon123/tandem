@@ -57,8 +57,9 @@ objc2-quartz-core = { workspace = true, features = [
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { workspace = true, features = [
     "CGColor", "CGPath", "CGAffineTransform", "CGBitmapContext", "CGColorSpace", "CGContext",
-    "CGDataProvider", "CGImage",
+    "CGDataProvider", "CGDirectDisplay", "CGDisplayConfiguration", "CGImage", "libc",
 ] }
+objc2-image-io = { workspace = true, features = ["objc2-core-graphics", "CGImageSource"] }
 # The replay: an MP4 written with AVFoundation, and played in a card. See ADR 0034.
 objc2-av-foundation = { workspace = true, features = [
     "block2", "objc2-core-media", "objc2-core-video", "objc2-quartz-core",
