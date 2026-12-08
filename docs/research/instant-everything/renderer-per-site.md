@@ -8,7 +8,7 @@ Goal: a site's tabs share one renderer process, so three tabs from one site cost
 
 Not on. `--process-per-site` is the only way this CEF shares a renderer between a site's tabs, and it does: 3 tabs of one site took 1 renderer in place of 3, and the other site kept its own. But it has no cap, so a crash or a hung page sheet's End takes every tab of the site, and one busy tab stalls the rest, the tab in front included. Chromium's safer mode, which shares at most 2 pages a process under a memory check, is on in this Chromium but never acts in tandem (below). It needs a CEF patch, so it is left for the human.
 
-Memory and speed numbers: see below. The measurement lock was held by other workers' benches most of the night.
+Memory, 20 tabs: -251 MB (-11%) and 22 renderers to 12 on a session where 20 tabs sit on 10 sites. +85 MB (+4%) on the usual session, where every tab has its own site and nothing can share. `just instant-bench`: -111 MB (-12%) at the end, speed level within the noise, with link clicks under 50 ms down 17 points in two of three rounds. The display was off, so frame times are a direction only.
 
 ## What this Chromium offers
 
@@ -26,7 +26,25 @@ So the threshold mode is the safer design, capped at 2 or a few pages a process,
 
 ## Memory
 
-MEMORY
+`tandem-membench --quick --off-screen --steps 20 --hold 30 --runs 2 --variant pps=--process-per-site`, which is `just mem-tabs 20 --runs 2` with the variant, release bundle, M4 Pro, 24 GB. Without `--fixtures-cacheable` (see [not done](#not-done)).
+
+`session.txt` gives every tab its own site, so it cannot show this. `session-same-site.txt`, new in this branch, has the same 20 pages and seeds, with each kind of page on one site: 6 articles on `wiki.localhost`, 3 forum threads, 2 documents, 2 feeds and 2 photo pages, 10 sites in all. That is more sharing than many people have and less than someone with a dozen tabs of one tool. Both arms get the same pages, so the comparison is fair. Only how much it saves depends on the mix.
+
+`--process-per-site` lets localhost sites share, unlike the threshold mode, so the fixtures are fine here.
+
+| Session | Arm | 20 tabs, median (range) | Peak | Renderers | Renderer MB | GPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| Same site | as shipped | 2275 MB (2260 to 2289) | 3086 MB | 22 | 1041 | 720 |
+| Same site | `--process-per-site` | 2024 MB (2007 to 2041), -251 MB, -11% | 2730 MB | 12 | 811 | 717 |
+| Own sites, `session.txt` | as shipped | 2282 MB (2278 to 2287) | 3114 MB | 22 | 1030 | 726 |
+| Own sites, `session.txt` | `--process-per-site` | 2367 MB (2344 to 2391), +85 MB, +4% | 3094 MB | 22 | 1079 | 760 |
+
+Results in `bench/baselines/memory/20261208-process-per-site-same-site.json` and `-own-sites.json`.
+
+With one tab per site, nothing shares and the renderer count is the same, yet the switch read 85 MB higher, with ranges that do not overlap: renderers +49 MB, GPU +35 MB, browser +17 MB. Not explained tonight. Two runs each, with other workers' benches before and after, so it may be noise. If it holds, a person with few same-site tabs pays a little for the switch.
+
+
+In the same-site runs the six articles each took about 69 MB alone, 414 MB together, and about 285 MB in one process, so each extra article tab costs about 43 MB in place of 69 MB. The saving is the renderer's fixed cost, about 25 MB a process here, times the tabs that share. The GPU and browser processes do not change.
 
 ## Speed
 

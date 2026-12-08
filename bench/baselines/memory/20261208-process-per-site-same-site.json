@@ -1,0 +1,1962 @@
+{
+  "started": 1796712961,
+  "mode": "quick",
+  "machine": {
+    "model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 24,
+    "macos": "27.2.1",
+    "on_battery": false
+  },
+  "pages": [
+    "http://mail.localhost:52776/mail.html?seed=1",
+    "http://wiki.localhost:52776/article.html?seed=2",
+    "http://video.localhost:52776/video.html?seed=3",
+    "http://docs.localhost:52776/docs.html?seed=4",
+    "http://news.localhost:52776/feed.html?seed=5",
+    "http://chat.localhost:52776/chat.html?seed=6",
+    "http://forum.localhost:52776/forum.html?seed=7",
+    "http://app.localhost:52776/app.html?seed=8",
+    "http://wiki.localhost:52776/article.html?seed=9",
+    "http://photos.localhost:52776/photos.html?seed=10",
+    "http://wiki.localhost:52776/article.html?seed=11",
+    "http://forum.localhost:52776/forum.html?seed=12",
+    "http://wiki.localhost:52776/article.html?seed=13",
+    "http://docs.localhost:52776/docs.html?seed=14",
+    "http://news.localhost:52776/feed.html?seed=15",
+    "http://wiki.localhost:52776/article.html?seed=16",
+    "http://photos.localhost:52776/photos.html?seed=17",
+    "http://forum.localhost:52776/forum.html?seed=18",
+    "http://wiki.localhost:52776/article.html?seed=19",
+    "http://maps.localhost:52776/map.html?seed=20"
+  ],
+  "fixtures": true,
+  "dwell_ms": 1000,
+  "hold_secs": 30,
+  "idle_secs": [],
+  "interval_secs": 3,
+  "marks": [
+    {
+      "label": "20 tabs",
+      "tabs": 20,
+      "secs": 50
+    }
+  ],
+  "summaries": [
+    {
+      "browser": "tandem",
+      "version": "0.0.0",
+      "switches": null,
+      "runs": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "median": 2385052244,
+          "min": 2370003408,
+          "max": 2400101080
+        }
+      ],
+      "peak": 3235778180,
+      "renderers": 22,
+      "roles": [
+        [
+          "browser",
+          416770688
+        ],
+        [
+          "renderer",
+          1091078332
+        ],
+        [
+          "gpu",
+          754624084
+        ],
+        [
+          "utility",
+          21874728
+        ]
+      ],
+      "viewport": [
+        1280,
+        820
+      ]
+    },
+    {
+      "browser": "pps",
+      "version": "0.0.0",
+      "switches": "--process-per-site",
+      "runs": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "median": 2122082440,
+          "min": 2104190968,
+          "max": 2139973912
+        }
+      ],
+      "peak": 2862724484,
+      "renderers": 12,
+      "roles": [
+        [
+          "browser",
+          419687028
+        ],
+        [
+          "renderer",
+          849964844
+        ],
+        [
+          "gpu",
+          751633956
+        ],
+        [
+          "utility",
+          22169580
+        ]
+      ],
+      "viewport": [
+        1280,
+        820
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "browser": "tandem",
+      "run": 1,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "total": 2370003408
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 1055619016,
+          "renderers": 6,
+          "browser": 107939616,
+          "gpu": 330876272,
+          "largest_renderer": 290277248
+        },
+        {
+          "secs": 6,
+          "total": 1492735096,
+          "renderers": 11,
+          "browser": 129468216,
+          "gpu": 521799168,
+          "largest_renderer": 287704984
+        },
+        {
+          "secs": 9,
+          "total": 1632167400,
+          "renderers": 14,
+          "browser": 169199512,
+          "gpu": 563693056,
+          "largest_renderer": 171722264
+        },
+        {
+          "secs": 12,
+          "total": 2133752360,
+          "renderers": 17,
+          "browser": 295159944,
+          "gpu": 660604488,
+          "largest_renderer": 174081536
+        },
+        {
+          "secs": 15,
+          "total": 2459372632,
+          "renderers": 20,
+          "browser": 369559856,
+          "gpu": 758679136,
+          "largest_renderer": 177112624
+        },
+        {
+          "secs": 18,
+          "total": 2875383840,
+          "renderers": 23,
+          "browser": 451234240,
+          "gpu": 760448608,
+          "largest_renderer": 223774592
+        },
+        {
+          "secs": 21,
+          "total": 3223039776,
+          "renderers": 25,
+          "browser": 526649984,
+          "gpu": 966313568,
+          "largest_renderer": 184141360
+        },
+        {
+          "secs": 24,
+          "total": 3095653672,
+          "renderers": 25,
+          "browser": 417368704,
+          "gpu": 961857120,
+          "largest_renderer": 188810824
+        },
+        {
+          "secs": 27,
+          "total": 3006016808,
+          "renderers": 25,
+          "browser": 417073792,
+          "gpu": 878118496,
+          "largest_renderer": 198329928
+        },
+        {
+          "secs": 30,
+          "total": 2880367768,
+          "renderers": 25,
+          "browser": 417090176,
+          "gpu": 807028320,
+          "largest_renderer": 203146824
+        },
+        {
+          "secs": 33,
+          "total": 2757059072,
+          "renderers": 23,
+          "browser": 416778880,
+          "gpu": 807028320,
+          "largest_renderer": 212698720
+        },
+        {
+          "secs": 36,
+          "total": 2658804296,
+          "renderers": 23,
+          "browser": 416647808,
+          "gpu": 782026336,
+          "largest_renderer": 217433696
+        },
+        {
+          "secs": 39,
+          "total": 2526929504,
+          "renderers": 23,
+          "browser": 416582272,
+          "gpu": 780748384,
+          "largest_renderer": 105006664
+        },
+        {
+          "secs": 42,
+          "total": 2472976896,
+          "renderers": 23,
+          "browser": 416582272,
+          "gpu": 780699232,
+          "largest_renderer": 108791368
+        },
+        {
+          "secs": 45,
+          "total": 2370003408,
+          "renderers": 23,
+          "browser": 416533120,
+          "gpu": 755549792,
+          "largest_renderer": 108791368
+        },
+        {
+          "secs": 48,
+          "total": 2343969208,
+          "renderers": 23,
+          "browser": 416533120,
+          "gpu": 755549792,
+          "largest_renderer": 112559688
+        },
+        {
+          "secs": 51,
+          "total": 2290622856,
+          "renderers": 23,
+          "browser": 416516736,
+          "gpu": 755549792,
+          "largest_renderer": 110413360
+        },
+        {
+          "secs": 54,
+          "total": 2283561304,
+          "renderers": 23,
+          "browser": 416516736,
+          "gpu": 755549792,
+          "largest_renderer": 112985648
+        }
+      ],
+      "last": {
+        "root": 87176,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 87176,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 416516736,
+            "peak": 549128808
+          },
+          {
+            "pid": 87256,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 112985648,
+            "peak": 222545504
+          },
+          {
+            "pid": 87199,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 102434352,
+            "peak": 175261208
+          },
+          {
+            "pid": 87373,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 73041456,
+            "peak": 135399056
+          },
+          {
+            "pid": 87198,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72746496,
+            "peak": 135546464
+          },
+          {
+            "pid": 87420,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72451704,
+            "peak": 134956712
+          },
+          {
+            "pid": 87434,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72156672,
+            "peak": 134104696
+          },
+          {
+            "pid": 87363,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 71960208,
+            "peak": 134596288
+          },
+          {
+            "pid": 87388,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 71271984,
+            "peak": 134432376
+          },
+          {
+            "pid": 87223,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45991472,
+            "peak": 65947160
+          },
+          {
+            "pid": 87424,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 43288112,
+            "peak": 346507112
+          },
+          {
+            "pid": 87438,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33375744,
+            "peak": 97715832
+          },
+          {
+            "pid": 87417,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 31622680,
+            "peak": 105858512
+          },
+          {
+            "pid": 87208,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 31442528,
+            "peak": 291260288
+          },
+          {
+            "pid": 87220,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 30672408,
+            "peak": 105678312
+          },
+          {
+            "pid": 87379,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 29197704,
+            "peak": 34391408
+          },
+          {
+            "pid": 87239,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28722520,
+            "peak": 34964800
+          },
+          {
+            "pid": 87430,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27985312,
+            "peak": 33359240
+          },
+          {
+            "pid": 87403,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27968952,
+            "peak": 34669936
+          },
+          {
+            "pid": 87214,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27772248,
+            "peak": 34620736
+          },
+          {
+            "pid": 87371,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27100696,
+            "peak": 362612656
+          },
+          {
+            "pid": 87222,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 21955928,
+            "peak": 39109952
+          },
+          {
+            "pid": 87221,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 21759416,
+            "peak": 39224736
+          },
+          {
+            "pid": 87440,
+            "parent": 87176,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11666632,
+            "peak": 12534984
+          },
+          {
+            "pid": 87178,
+            "parent": 87176,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 755549792,
+            "peak": 1157269136
+          },
+          {
+            "pid": 87179,
+            "parent": 87176,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 13796456,
+            "peak": 13796456
+          },
+          {
+            "pid": 87181,
+            "parent": 87176,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 8127448,
+            "peak": 8127448
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 87256,
+          "role": "renderer",
+          "mb": 108,
+          "peak_mb": 212,
+          "sites": [
+            "app.localhost"
+          ]
+        },
+        {
+          "pid": 87199,
+          "role": "renderer",
+          "mb": 98,
+          "peak_mb": 167,
+          "sites": [
+            "mail.localhost"
+          ]
+        },
+        {
+          "pid": 87373,
+          "role": "renderer",
+          "mb": 70,
+          "peak_mb": 129,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87198,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 129,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87420,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 129,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87434,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87363,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87388,
+          "role": "renderer",
+          "mb": 68,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87223,
+          "role": "renderer",
+          "mb": 44,
+          "peak_mb": 63,
+          "sites": [
+            "chat.localhost"
+          ]
+        },
+        {
+          "pid": 87424,
+          "role": "renderer",
+          "mb": 41,
+          "peak_mb": 330,
+          "sites": [
+            "photos.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          0,
+          0
+        ],
+        "freed_mb": [
+          0,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "pps",
+      "run": 1,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "total": 2104190968
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 1056684072,
+          "renderers": 6,
+          "browser": 108103504,
+          "gpu": 331105672,
+          "largest_renderer": 290277272
+        },
+        {
+          "secs": 6,
+          "total": 1247024176,
+          "renderers": 11,
+          "browser": 129681256,
+          "gpu": 512345552,
+          "largest_renderer": 171492912
+        },
+        {
+          "secs": 9,
+          "total": 1605148744,
+          "renderers": 13,
+          "browser": 168773576,
+          "gpu": 562316800,
+          "largest_renderer": 173016528
+        },
+        {
+          "secs": 12,
+          "total": 2098948448,
+          "renderers": 14,
+          "browser": 295962832,
+          "gpu": 691357208,
+          "largest_renderer": 233391784
+        },
+        {
+          "secs": 15,
+          "total": 2312809040,
+          "renderers": 14,
+          "browser": 366528840,
+          "gpu": 762758704,
+          "largest_renderer": 319031000
+        },
+        {
+          "secs": 18,
+          "total": 2538368192,
+          "renderers": 14,
+          "browser": 444008944,
+          "gpu": 706905672,
+          "largest_renderer": 339838776
+        },
+        {
+          "secs": 21,
+          "total": 2828711120,
+          "renderers": 15,
+          "browser": 504023680,
+          "gpu": 918717952,
+          "largest_renderer": 387516240
+        },
+        {
+          "secs": 24,
+          "total": 2738909912,
+          "renderers": 15,
+          "browser": 410634880,
+          "gpu": 914228736,
+          "largest_renderer": 383371088
+        },
+        {
+          "secs": 27,
+          "total": 2664608496,
+          "renderers": 15,
+          "browser": 410503808,
+          "gpu": 830424576,
+          "largest_renderer": 383387472
+        },
+        {
+          "secs": 30,
+          "total": 2552361568,
+          "renderers": 15,
+          "browser": 410454656,
+          "gpu": 759105024,
+          "largest_renderer": 383371088
+        },
+        {
+          "secs": 33,
+          "total": 2391123960,
+          "renderers": 13,
+          "browser": 409963136,
+          "gpu": 759121408,
+          "largest_renderer": 322471808
+        },
+        {
+          "secs": 36,
+          "total": 2352883776,
+          "renderers": 13,
+          "browser": 409881216,
+          "gpu": 759268864,
+          "largest_renderer": 324601728
+        },
+        {
+          "secs": 39,
+          "total": 2171430952,
+          "renderers": 13,
+          "browser": 409881216,
+          "gpu": 757958144,
+          "largest_renderer": 324601728
+        },
+        {
+          "secs": 42,
+          "total": 2134386704,
+          "renderers": 13,
+          "browser": 409881216,
+          "gpu": 757925376,
+          "largest_renderer": 313624448
+        },
+        {
+          "secs": 45,
+          "total": 2104190968,
+          "renderers": 13,
+          "browser": 409848448,
+          "gpu": 757925376,
+          "largest_renderer": 306825088
+        },
+        {
+          "secs": 48,
+          "total": 2091395088,
+          "renderers": 13,
+          "browser": 409848448,
+          "gpu": 757892608,
+          "largest_renderer": 301090688
+        },
+        {
+          "secs": 51,
+          "total": 2027415304,
+          "renderers": 13,
+          "browser": 409832064,
+          "gpu": 757892608,
+          "largest_renderer": 295864192
+        },
+        {
+          "secs": 54,
+          "total": 2029299464,
+          "renderers": 13,
+          "browser": 409832064,
+          "gpu": 757892608,
+          "largest_renderer": 295864192
+        }
+      ],
+      "last": {
+        "root": 87715,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 87715,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 409832064,
+            "peak": 541657728
+          },
+          {
+            "pid": 87737,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 295864192,
+            "peak": 431785808
+          },
+          {
+            "pid": 87886,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 109233664,
+            "peak": 293684832
+          },
+          {
+            "pid": 87738,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 104285768,
+            "peak": 174868016
+          },
+          {
+            "pid": 87882,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 50791840,
+            "peak": 56984968
+          },
+          {
+            "pid": 87878,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 45975064,
+            "peak": 65652200
+          },
+          {
+            "pid": 87889,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 38766176,
+            "peak": 558434536
+          },
+          {
+            "pid": 87837,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 38061640,
+            "peak": 123405848
+          },
+          {
+            "pid": 87751,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 36029880,
+            "peak": 43107744
+          },
+          {
+            "pid": 87750,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33441472,
+            "peak": 290981784
+          },
+          {
+            "pid": 87950,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33342928,
+            "peak": 97764936
+          },
+          {
+            "pid": 87877,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 22201808,
+            "peak": 40256952
+          },
+          {
+            "pid": 87876,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 21333432,
+            "peak": 39863712
+          },
+          {
+            "pid": 87973,
+            "parent": 87715,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11748528,
+            "peak": 12567728
+          },
+          {
+            "pid": 87717,
+            "parent": 87715,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 757892608,
+            "peak": 1086785144
+          },
+          {
+            "pid": 87718,
+            "parent": 87715,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 13222968,
+            "peak": 13222968
+          },
+          {
+            "pid": 87720,
+            "parent": 87715,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 7275432,
+            "peak": 7275432
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 87737,
+          "role": "renderer",
+          "mb": 282,
+          "peak_mb": 412,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 87886,
+          "role": "renderer",
+          "mb": 106,
+          "peak_mb": 280,
+          "sites": [
+            "app.localhost"
+          ]
+        },
+        {
+          "pid": 87738,
+          "role": "renderer",
+          "mb": 99,
+          "peak_mb": 167,
+          "sites": [
+            "mail.localhost"
+          ]
+        },
+        {
+          "pid": 87882,
+          "role": "renderer",
+          "mb": 48,
+          "peak_mb": 54,
+          "sites": [
+            "forum.localhost"
+          ]
+        },
+        {
+          "pid": 87878,
+          "role": "renderer",
+          "mb": 44,
+          "peak_mb": 63,
+          "sites": [
+            "chat.localhost"
+          ]
+        },
+        {
+          "pid": 87889,
+          "role": "renderer",
+          "mb": 37,
+          "peak_mb": 533,
+          "sites": [
+            "photos.localhost"
+          ]
+        },
+        {
+          "pid": 87837,
+          "role": "renderer",
+          "mb": 36,
+          "peak_mb": 118,
+          "sites": [
+            "news.localhost"
+          ]
+        },
+        {
+          "pid": 87751,
+          "role": "renderer",
+          "mb": 34,
+          "peak_mb": 41,
+          "sites": [
+            "docs.localhost"
+          ]
+        },
+        {
+          "pid": 87750,
+          "role": "renderer",
+          "mb": 32,
+          "peak_mb": 278,
+          "sites": [
+            "video.localhost"
+          ]
+        },
+        {
+          "pid": 87950,
+          "role": "renderer",
+          "mb": 32,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          0,
+          0
+        ],
+        "freed_mb": [
+          0,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "pps",
+      "run": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "total": 2139973912
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 1056979056,
+          "renderers": 6,
+          "browser": 107824952,
+          "gpu": 330843504,
+          "largest_renderer": 290326424
+        },
+        {
+          "secs": 6,
+          "total": 1242846472,
+          "renderers": 11,
+          "browser": 129550184,
+          "gpu": 507299352,
+          "largest_renderer": 172115504
+        },
+        {
+          "secs": 9,
+          "total": 1612210536,
+          "renderers": 13,
+          "browser": 168675248,
+          "gpu": 560907776,
+          "largest_renderer": 180209200
+        },
+        {
+          "secs": 12,
+          "total": 2122787384,
+          "renderers": 14,
+          "browser": 292767880,
+          "gpu": 704824880,
+          "largest_renderer": 231524080
+        },
+        {
+          "secs": 15,
+          "total": 2327440192,
+          "renderers": 14,
+          "browser": 365988144,
+          "gpu": 779683400,
+          "largest_renderer": 319506208
+        },
+        {
+          "secs": 18,
+          "total": 2508172552,
+          "renderers": 14,
+          "browser": 450791896,
+          "gpu": 680281696,
+          "largest_renderer": 341297024
+        },
+        {
+          "secs": 21,
+          "total": 2896737848,
+          "renderers": 15,
+          "browser": 520112744,
+          "gpu": 932267592,
+          "largest_renderer": 414910360
+        },
+        {
+          "secs": 24,
+          "total": 2783130448,
+          "renderers": 15,
+          "browser": 410765928,
+          "gpu": 923551304,
+          "largest_renderer": 410142616
+        },
+        {
+          "secs": 27,
+          "total": 2708370280,
+          "renderers": 15,
+          "browser": 410520168,
+          "gpu": 839812680,
+          "largest_renderer": 409946008
+        },
+        {
+          "secs": 30,
+          "total": 2719200104,
+          "renderers": 15,
+          "browser": 410536552,
+          "gpu": 837994056,
+          "largest_renderer": 409929624
+        },
+        {
+          "secs": 33,
+          "total": 2501486776,
+          "renderers": 13,
+          "browser": 410012264,
+          "gpu": 811042376,
+          "largest_renderer": 320866248
+        },
+        {
+          "secs": 36,
+          "total": 2351933576,
+          "renderers": 13,
+          "browser": 409979496,
+          "gpu": 744080968,
+          "largest_renderer": 324683720
+        },
+        {
+          "secs": 39,
+          "total": 2162190520,
+          "renderers": 13,
+          "browser": 409979496,
+          "gpu": 742786632,
+          "largest_renderer": 324683720
+        },
+        {
+          "secs": 42,
+          "total": 2165516568,
+          "renderers": 13,
+          "browser": 429541992,
+          "gpu": 745408072,
+          "largest_renderer": 315295688
+        },
+        {
+          "secs": 45,
+          "total": 2139973912,
+          "renderers": 13,
+          "browser": 429558376,
+          "gpu": 745375304,
+          "largest_renderer": 310593480
+        },
+        {
+          "secs": 48,
+          "total": 2128750872,
+          "renderers": 13,
+          "browser": 429558376,
+          "gpu": 745375304,
+          "largest_renderer": 306857928
+        },
+        {
+          "secs": 51,
+          "total": 2057857112,
+          "renderers": 13,
+          "browser": 429541992,
+          "gpu": 745375304,
+          "largest_renderer": 302122952
+        },
+        {
+          "secs": 54,
+          "total": 2057611352,
+          "renderers": 13,
+          "browser": 429541992,
+          "gpu": 745375304,
+          "largest_renderer": 302122952
+        }
+      ],
+      "last": {
+        "root": 88525,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 88525,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 429541992,
+            "peak": 542231144
+          },
+          {
+            "pid": 88547,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 302122952,
+            "peak": 453920712
+          },
+          {
+            "pid": 88575,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 111085176,
+            "peak": 292619944
+          },
+          {
+            "pid": 88548,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 103335496,
+            "peak": 173475376
+          },
+          {
+            "pid": 88569,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 52020664,
+            "peak": 57050504
+          },
+          {
+            "pid": 88567,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46761520,
+            "peak": 65504768
+          },
+          {
+            "pid": 88583,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 40240712,
+            "peak": 557451448
+          },
+          {
+            "pid": 88556,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 38618792,
+            "peak": 123160160
+          },
+          {
+            "pid": 88553,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 37193120,
+            "peak": 43074952
+          },
+          {
+            "pid": 88552,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34490048,
+            "peak": 291309464
+          },
+          {
+            "pid": 88633,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33736168,
+            "peak": 97683040
+          },
+          {
+            "pid": 88566,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 23823824,
+            "peak": 40338848
+          },
+          {
+            "pid": 88565,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 23102856,
+            "peak": 39699800
+          },
+          {
+            "pid": 88638,
+            "parent": 88525,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 12321968,
+            "peak": 12551344
+          },
+          {
+            "pid": 88527,
+            "parent": 88525,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 745375304,
+            "peak": 1084638840
+          },
+          {
+            "pid": 88528,
+            "parent": 88525,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 14959672,
+            "peak": 14959672
+          },
+          {
+            "pid": 88530,
+            "parent": 88525,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 8881088,
+            "peak": 8881088
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 88547,
+          "role": "renderer",
+          "mb": 288,
+          "peak_mb": 433,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 88575,
+          "role": "renderer",
+          "mb": 110,
+          "peak_mb": 279,
+          "sites": [
+            "app.localhost"
+          ]
+        },
+        {
+          "pid": 88548,
+          "role": "renderer",
+          "mb": 99,
+          "peak_mb": 165,
+          "sites": [
+            "mail.localhost"
+          ]
+        },
+        {
+          "pid": 88569,
+          "role": "renderer",
+          "mb": 50,
+          "peak_mb": 54,
+          "sites": [
+            "forum.localhost"
+          ]
+        },
+        {
+          "pid": 88567,
+          "role": "renderer",
+          "mb": 45,
+          "peak_mb": 62,
+          "sites": [
+            "chat.localhost"
+          ]
+        },
+        {
+          "pid": 88583,
+          "role": "renderer",
+          "mb": 38,
+          "peak_mb": 532,
+          "sites": [
+            "photos.localhost"
+          ]
+        },
+        {
+          "pid": 88556,
+          "role": "renderer",
+          "mb": 37,
+          "peak_mb": 117,
+          "sites": [
+            "news.localhost"
+          ]
+        },
+        {
+          "pid": 88553,
+          "role": "renderer",
+          "mb": 35,
+          "peak_mb": 41,
+          "sites": [
+            "docs.localhost"
+          ]
+        },
+        {
+          "pid": 88552,
+          "role": "renderer",
+          "mb": 33,
+          "peak_mb": 278,
+          "sites": [
+            "video.localhost"
+          ]
+        },
+        {
+          "pid": 88633,
+          "role": "renderer",
+          "mb": 32,
+          "peak_mb": 93,
+          "sites": [
+            "maps.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          0,
+          0
+        ],
+        "freed_mb": [
+          0,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    },
+    {
+      "browser": "tandem",
+      "run": 2,
+      "marks": [
+        {
+          "label": "20 tabs",
+          "tabs": 20,
+          "secs": 50,
+          "total": 2400101080
+        }
+      ],
+      "samples": [
+        {
+          "secs": 3,
+          "total": 1054472112,
+          "renderers": 6,
+          "browser": 107677520,
+          "gpu": 330876248,
+          "largest_renderer": 290359144
+        },
+        {
+          "secs": 6,
+          "total": 1490375896,
+          "renderers": 11,
+          "browser": 129763176,
+          "gpu": 518489576,
+          "largest_renderer": 287737704
+        },
+        {
+          "secs": 9,
+          "total": 1641342776,
+          "renderers": 14,
+          "browser": 169641928,
+          "gpu": 569001472,
+          "largest_renderer": 171689664
+        },
+        {
+          "secs": 12,
+          "total": 2158771160,
+          "renderers": 17,
+          "browser": 293750992,
+          "gpu": 669320776,
+          "largest_renderer": 176522992
+        },
+        {
+          "secs": 15,
+          "total": 2491305336,
+          "renderers": 20,
+          "browser": 370002272,
+          "gpu": 769787464,
+          "largest_renderer": 184321800
+        },
+        {
+          "secs": 18,
+          "total": 2868339056,
+          "renderers": 23,
+          "browser": 446417416,
+          "gpu": 720586312,
+          "largest_renderer": 231327640
+        },
+        {
+          "secs": 21,
+          "total": 3248516584,
+          "renderers": 25,
+          "browser": 522160768,
+          "gpu": 968623688,
+          "largest_renderer": 209504032
+        },
+        {
+          "secs": 24,
+          "total": 3141463528,
+          "renderers": 25,
+          "browser": 417843840,
+          "gpu": 959972936,
+          "largest_renderer": 223790880
+        },
+        {
+          "secs": 27,
+          "total": 3056348648,
+          "renderers": 25,
+          "browser": 417221248,
+          "gpu": 876201544,
+          "largest_renderer": 238044960
+        },
+        {
+          "secs": 30,
+          "total": 2940677488,
+          "renderers": 25,
+          "browser": 417237632,
+          "gpu": 805127752,
+          "largest_renderer": 252380984
+        },
+        {
+          "secs": 33,
+          "total": 2822054616,
+          "renderers": 23,
+          "browser": 417024640,
+          "gpu": 805144136,
+          "largest_renderer": 266651448
+        },
+        {
+          "secs": 36,
+          "total": 2733761384,
+          "renderers": 23,
+          "browser": 417008256,
+          "gpu": 780142152,
+          "largest_renderer": 280921912
+        },
+        {
+          "secs": 39,
+          "total": 2542756808,
+          "renderers": 23,
+          "browser": 417008256,
+          "gpu": 778847816,
+          "largest_renderer": 110561128
+        },
+        {
+          "secs": 42,
+          "total": 2487329568,
+          "renderers": 23,
+          "browser": 417008256,
+          "gpu": 778847816,
+          "largest_renderer": 110905144
+        },
+        {
+          "secs": 45,
+          "total": 2400101080,
+          "renderers": 23,
+          "browser": 417041024,
+          "gpu": 767854152,
+          "largest_renderer": 112068408
+        },
+        {
+          "secs": 48,
+          "total": 2363384536,
+          "renderers": 23,
+          "browser": 417041024,
+          "gpu": 753698376,
+          "largest_renderer": 111609656
+        },
+        {
+          "secs": 51,
+          "total": 2284823064,
+          "renderers": 23,
+          "browser": 417024640,
+          "gpu": 753698376,
+          "largest_renderer": 112330552
+        },
+        {
+          "secs": 54,
+          "total": 2285134360,
+          "renderers": 23,
+          "browser": 417024640,
+          "gpu": 753698376,
+          "largest_renderer": 113674040
+        }
+      ],
+      "last": {
+        "root": 88941,
+        "name": "tandem-shell",
+        "processes": [
+          {
+            "pid": 88941,
+            "parent": 1,
+            "name": "tandem-shell",
+            "role": "browser",
+            "footprint": 417024640,
+            "peak": 549325464
+          },
+          {
+            "pid": 88986,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 113674040,
+            "peak": 292030288
+          },
+          {
+            "pid": 88964,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 103171584,
+            "peak": 173999616
+          },
+          {
+            "pid": 89088,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 73008664,
+            "peak": 134694520
+          },
+          {
+            "pid": 89011,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72648192,
+            "peak": 134874720
+          },
+          {
+            "pid": 89003,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72599088,
+            "peak": 135218832
+          },
+          {
+            "pid": 88963,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 72402504,
+            "peak": 135857808
+          },
+          {
+            "pid": 89033,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 71452208,
+            "peak": 134252176
+          },
+          {
+            "pid": 88990,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 71239216,
+            "peak": 134727312
+          },
+          {
+            "pid": 88983,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 46466536,
+            "peak": 65766888
+          },
+          {
+            "pid": 88997,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 34637336,
+            "peak": 334497640
+          },
+          {
+            "pid": 88967,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33556088,
+            "peak": 291342184
+          },
+          {
+            "pid": 89124,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 33375768,
+            "peak": 97781392
+          },
+          {
+            "pid": 89017,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 32753128,
+            "peak": 105383352
+          },
+          {
+            "pid": 88979,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 32720480,
+            "peak": 105711128
+          },
+          {
+            "pid": 89057,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 31344152,
+            "peak": 342329216
+          },
+          {
+            "pid": 89010,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 29263264,
+            "peak": 34751880
+          },
+          {
+            "pid": 88984,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28460520,
+            "peak": 35194296
+          },
+          {
+            "pid": 89016,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 28050848,
+            "peak": 35046792
+          },
+          {
+            "pid": 89084,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27985264,
+            "peak": 33375576
+          },
+          {
+            "pid": 88972,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 27805064,
+            "peak": 34555200
+          },
+          {
+            "pid": 88982,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 22332904,
+            "peak": 39667128
+          },
+          {
+            "pid": 88981,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 21841264,
+            "peak": 39372120
+          },
+          {
+            "pid": 89130,
+            "parent": 88941,
+            "name": "tandem-shell Helper (Renderer)",
+            "role": "renderer",
+            "footprint": 11797680,
+            "peak": 12616880
+          },
+          {
+            "pid": 88943,
+            "parent": 88941,
+            "name": "tandem-shell Helper",
+            "role": "gpu",
+            "footprint": 753698376,
+            "peak": 1113327224
+          },
+          {
+            "pid": 88944,
+            "parent": 88941,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "network",
+            "footprint": 13714488,
+            "peak": 13714488
+          },
+          {
+            "pid": 88946,
+            "parent": 88941,
+            "name": "tandem-shell Helper",
+            "role": "utility",
+            "service": "storage",
+            "footprint": 8111064,
+            "peak": 8111064
+          }
+        ]
+      },
+      "viewport": [
+        1280,
+        820
+      ],
+      "visible_pages": 1,
+      "sites": [
+        {
+          "pid": 88986,
+          "role": "renderer",
+          "mb": 113,
+          "peak_mb": 279,
+          "sites": [
+            "app.localhost"
+          ]
+        },
+        {
+          "pid": 88964,
+          "role": "renderer",
+          "mb": 98,
+          "peak_mb": 166,
+          "sites": [
+            "mail.localhost"
+          ]
+        },
+        {
+          "pid": 89088,
+          "role": "renderer",
+          "mb": 70,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 89011,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 129,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 89003,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 129,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 88963,
+          "role": "renderer",
+          "mb": 69,
+          "peak_mb": 130,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 89033,
+          "role": "renderer",
+          "mb": 68,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 88990,
+          "role": "renderer",
+          "mb": 68,
+          "peak_mb": 128,
+          "sites": [
+            "wiki.localhost"
+          ]
+        },
+        {
+          "pid": 88983,
+          "role": "renderer",
+          "mb": 44,
+          "peak_mb": 63,
+          "sites": [
+            "chat.localhost"
+          ]
+        },
+        {
+          "pid": 88997,
+          "role": "renderer",
+          "mb": 33,
+          "peak_mb": 319,
+          "sites": [
+            "photos.localhost"
+          ]
+        }
+      ],
+      "day": {
+        "unloads": [
+          0,
+          0
+        ],
+        "freed_mb": [
+          0,
+          0
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "return_ms": [],
+        "commit_ms": [],
+        "steps": 0,
+        "miss_ms": [],
+        "switches": 0
+      }
+    }
+  ],
+  "failures": []
+}
