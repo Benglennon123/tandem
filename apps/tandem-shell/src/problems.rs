@@ -137,8 +137,31 @@ pub(crate) fn unresponsive(tab: TabId) {
         with_tab(tab, |t| {
             t.hung_since.get_or_insert_with(std::time::Instant::now);
         });
-        show(tab, PageProblem::unresponsive(&url));
+        let others = sharing_renderer(tab).len();
+        show(tab, PageProblem::unresponsive_sharing(&url, others));
     }
+}
+
+/// The other tabs whose page runs in `tab`'s renderer process, with their
+/// browser and address. Ending the process ends them too. Only with
+/// `TANDEM_SHARE_RENDERERS` can there be any.
+fn sharing_renderer(tab: TabId) -> Vec<(TabId, String)> {
+    let Some(ids) = with_tab(tab, |t| {
+        t.browser.as_ref().map(LiveBrowser::sharing_renderer)
+    })
+    .flatten()
+    .filter(|ids| !ids.is_empty()) else {
+        return Vec::new();
+    };
+    TABS.with(|tabs| {
+        tabs.borrow()
+            .iter()
+            .filter(|(id, t)| {
+                **id != tab && t.browser.as_ref().is_some_and(|b| ids.contains(&b.id()))
+            })
+            .map(|(id, t)| (*id, t.url.clone()))
+            .collect()
+    })
 }
 
 /// Records how a hang ended and how long it lasted, if the tab was hung.
@@ -228,8 +251,14 @@ fn act(tab: TabId, action: ProblemAction) {
 /// keeps the tab's history, once its own monitor has called the page hung. Before
 /// that, the tab starts over with a new browser.
 fn reload_hung(tab: TabId, browser: &LiveBrowser, url: String) {
+    let others = sharing_renderer(tab);
     if browser.end_unresponsive() {
         with_tab(tab, |t| t.ending_hung = Some(url));
+        // The tabs that shared its process end with it, and load again too, as
+        // the sheet said, rather than tell of a crash.
+        for (other, url) in others {
+            with_tab(other, |t| t.ending_hung = Some(url));
+        }
         return;
     }
     let Some(restart) = with_tab(tab, |t| Rc::clone(&t.restart)) else {

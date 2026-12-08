@@ -240,6 +240,15 @@ pub const GHOST_HISTORY: Flag = flag(
     "apps/tandem-shell/src/ghost_history.rs",
     None,
 );
+/// A site's tabs share a renderer, a few at a time, with CEF patch 0011.
+pub const SHARE_RENDERERS: Flag = flag(
+    "TANDEM_SHARE_RENDERERS",
+    Kind::Product,
+    "Up to 3 tabs of one site share a renderer process while it stays under 2 GB, so a crash or End reaches at most 3 tabs. Agents' tabs never share. Needs CEF patch 0011.",
+    Unset::Off,
+    "crates/tandem-engine-cef/src/share_renderers.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -545,6 +554,7 @@ pub const ALL: &[Flag] = &[
     DISCARD_KEEPS_HISTORY,
     PRERENDER_EARLY_PAINT,
     GHOST_HISTORY,
+    SHARE_RENDERERS,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

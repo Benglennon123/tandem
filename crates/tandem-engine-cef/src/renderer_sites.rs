@@ -83,6 +83,22 @@ impl Frames {
             .map(|(_, hosted)| hosted.pid)
     }
 
+    /// The other browsers whose page runs in the same process as `browser`'s,
+    /// sorted. A crash or an End there ends them too. Empty until `browser`'s
+    /// main frame has answered.
+    pub(crate) fn sharing_page_process(&self, browser: i32) -> Vec<i32> {
+        let Some(pid) = self.page_process(browser) else {
+            return Vec::new();
+        };
+        let others: BTreeSet<i32> = self
+            .frames
+            .iter()
+            .filter(|((id, _), hosted)| *id != browser && hosted.main && hosted.pid == pid)
+            .map(|((id, _), _)| *id)
+            .collect();
+        others.into_iter().collect()
+    }
+
     /// Sites by process ID. A site a process runs as a page is not listed again
     /// among its frames.
     fn by_pid(&self) -> BTreeMap<i32, RendererSites> {
@@ -132,6 +148,23 @@ pub(crate) fn site_of(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tabs_sharing_a_page_process_are_the_other_pages_in_it() {
+        let mut frames = Frames::default();
+        frames.note(1, "m1", true, 100, "https://mail.example.com/");
+        frames.note(2, "m2", true, 100, "https://example.com/inbox");
+        frames.note(3, "m3", true, 200, "https://example.com/other");
+        // A frame of browser 4 in process 100 is not a page there.
+        frames.note(4, "m4", true, 300, "https://news.test/");
+        frames.note(4, "f4", false, 100, "https://example.com/embed");
+        assert_eq!(frames.sharing_page_process(1), vec![2]);
+        assert_eq!(frames.sharing_page_process(2), vec![1]);
+        assert!(frames.sharing_page_process(3).is_empty());
+        assert!(frames.sharing_page_process(9).is_empty());
+        frames.forget(2);
+        assert!(frames.sharing_page_process(1).is_empty());
+    }
 
     #[test]
     fn sites_are_registrable_domains_only() {

@@ -1,0 +1,27 @@
+# The first 20 tabs of `session.txt`, the same pages and seeds, with each kind of
+# page on one site: six articles on wiki.localhost, three threads on
+# forum.localhost, two documents, two feeds and two photo pages. People keep
+# several tabs of one site, which `session.txt` never does, since it gives every
+# tab a site of its own. Used to measure renderers shared by a site's tabs
+# (docs/research/instant-everything/renderer-per-site.md). The benchmark fills in
+# {port}.
+http://mail.localhost:{port}/mail.html?seed=1
+http://wiki.localhost:{port}/article.html?seed=2
+http://video.localhost:{port}/video.html?seed=3
+http://docs.localhost:{port}/docs.html?seed=4
+http://news.localhost:{port}/feed.html?seed=5
+http://chat.localhost:{port}/chat.html?seed=6
+http://forum.localhost:{port}/forum.html?seed=7
+http://app.localhost:{port}/app.html?seed=8
+http://wiki.localhost:{port}/article.html?seed=9
+http://photos.localhost:{port}/photos.html?seed=10
+http://wiki.localhost:{port}/article.html?seed=11
+http://forum.localhost:{port}/forum.html?seed=12
+http://wiki.localhost:{port}/article.html?seed=13
+http://docs.localhost:{port}/docs.html?seed=14
+http://news.localhost:{port}/feed.html?seed=15
+http://wiki.localhost:{port}/article.html?seed=16
+http://photos.localhost:{port}/photos.html?seed=17
+http://forum.localhost:{port}/forum.html?seed=18
+http://wiki.localhost:{port}/article.html?seed=19
+http://maps.localhost:{port}/map.html?seed=20
