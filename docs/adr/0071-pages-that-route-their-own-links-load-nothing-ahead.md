@@ -21,4 +21,4 @@ It tells the browser process, which keeps the site's origin for the session, in 
 
 - On a site that routes itself, clicks no longer race a prerender. The first click of a session on such a site still may: its push comes after the click.
 - A site that pushes addresses but also has plain links, such as a news page with infinite scroll, loses link ahead for the session. It loads as it would in Chrome.
-- The instant bench still cannot time a click that stays in its document. A phase for those, timed to the next paint after the push, is the way to measure this and the rest of in-app navigation.
+- The instant bench's app phase (`--phases app --live`) times these clicks. On GitHub and YouTube, before and after this change, settled clicks were within noise of each other and of Chrome at the median. Before, every GitHub click prefetched a document it never used. After, only the first did. The bench saw no prerender start on either site, so the prerender cost above is reasoned from the rules, not measured. See [clicks inside apps](../performance.md#clicks-inside-apps).

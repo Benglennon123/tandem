@@ -192,6 +192,9 @@ pub(crate) struct Run {
     /// Pages the browser loaded ahead, as Chromium reports them.
     #[serde(default)]
     pub(crate) ahead: Ahead,
+    /// Clicks of the app phase, which stay in their document. See `app.rs`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) app: Vec<crate::app::AppNav>,
 }
 
 /// Pages loaded ahead in a run: prefetched or prerendered before an input.

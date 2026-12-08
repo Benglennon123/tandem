@@ -19,6 +19,7 @@
 //! compared with A. Callers hold the measurement lock, which
 //! `just instant-bench` takes. See docs/performance.md, Instant navigations.
 
+mod app;
 mod drive;
 mod hands;
 mod pointer;
@@ -94,7 +95,9 @@ struct Args {
     /// (addresses typed in new tabs, returning to loaded and unloaded tabs) and
     /// `walk` (every site in one tab, then back through all of them and
     /// forward again, with why the back/forward cache missed). `walk` is not
-    /// run unless asked for.
+    /// run unless asked for. `app` clicks through sites that route their own
+    /// links, such as YouTube and GitHub, from `bench/instant-app-sites.txt`,
+    /// and needs `--live`. See `app.rs`.
     #[arg(long, value_delimiter = ',', default_value = "tabs,links")]
     phases: Vec<String>,
     /// Sites in the tab phase, at most, from the second.
@@ -148,7 +151,19 @@ fn main() -> anyhow::Result<()> {
     } else {
         all.retain(|s| args.site.iter().any(|f| s.start.contains(f.as_str())));
     }
-    if all.is_empty() {
+    let want_app = args.phases.iter().any(|p| p == "app");
+    let mut apps = if want_app {
+        app::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/instant-app-sites.txt"))?
+    } else {
+        Vec::new()
+    };
+    if want_app && !args.site.is_empty() {
+        apps.retain(|s| args.site.iter().any(|f| s.start.contains(f.as_str())));
+    }
+    if want_app && !args.live && !args.record {
+        bail!("the app phase needs --live: a recording cannot answer an app's API calls");
+    }
+    if all.is_empty() && apps.is_empty() {
         bail!("no sites to visit");
     }
     let archive = replay::archive_dir();
@@ -172,6 +187,7 @@ fn main() -> anyhow::Result<()> {
         tab_sites: args.tab_sites,
         links: args.phases.iter().any(|p| p == "links"),
         walk: args.phases.iter().any(|p| p == "walk"),
+        apps: &apps,
         seed_history: args.seed_history.as_deref(),
         human: (args.pointer == "human").then_some(args.seed),
     };

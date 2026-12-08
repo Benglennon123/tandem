@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use crate::record::{Ahead, Nav, Run, Served, Source};
-use crate::walk;
+use crate::{app, walk};
 
 /// Navigations of one source, summed up.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -136,6 +136,9 @@ pub(crate) struct LabelSummary {
     /// ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) walk: Option<walk::Tally>,
+    /// The app phase's clicks, if it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) app: Option<app::Tally>,
 }
 
 /// Labels in the order they first ran.
@@ -175,6 +178,7 @@ pub(crate) fn summarize(runs: &[Run]) -> Vec<LabelSummary> {
                     .iter()
                     .fold(Ahead::default(), |sum, r| sum.plus(r.ahead)),
                 walk: walk::tally(mine.iter().copied()),
+                app: app::tally(mine.iter().flat_map(|r| &r.app)),
                 label,
             }
         })
@@ -424,6 +428,17 @@ pub(crate) fn render(summaries: &[LabelSummary]) -> String {
             }
         }
     }
+    if summaries.iter().any(|s| s.app.is_some()) {
+        let _ = writeln!(
+            out,
+            "\nclicks that stay in their document, in ms from the button going up"
+        );
+        for s in summaries {
+            if let Some(t) = &s.app {
+                out.push_str(&app::render(&s.label, t));
+            }
+        }
+    }
     out
 }
 
@@ -502,6 +517,7 @@ mod tests {
                 end_by_role_mb: Default::default(),
             },
             ahead: crate::record::Ahead::default(),
+            app: Vec::new(),
         }
     }
 
