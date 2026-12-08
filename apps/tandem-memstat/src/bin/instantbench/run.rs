@@ -19,7 +19,6 @@ use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
 use crate::{app, drive, replay, tabs, timing, walk};
 
-
 /// How long a traced click keeps tracing after the page is read as shown.
 const TRACE_TAIL: std::time::Duration = std::time::Duration::from_millis(300);
 
