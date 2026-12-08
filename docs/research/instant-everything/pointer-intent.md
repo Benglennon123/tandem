@@ -98,3 +98,17 @@ B minus A, link clicks: p50 +5 ms (+1 to +5), slower in every round, under 50 ms
 - Cheaper activation of a prerendered page, the 20 to 60 ms after the click. That is the floor every link click now sits on.
 - Why lobste.rs never loads ahead.
 - If intent returns, as a bigger hover budget on slow networks only, where it helped: start the prerender at the guess only when this page's own document took longer than about 150 ms to its first byte, as hover prefetch does with `slow()`.
+
+## What would change this
+
+The result holds under these conditions: `just instant-bench` on 12 recorded sites, a scripted pointer that rests 50 to 250 ms on a link, round trips of 50 and 150 ms, an M4 Pro, hover prerender (ADR 0064) on, and the display asleep, so first paints count and frame times do not.
+
+New data that would reopen it:
+
+- **Real pointer traces that rest less than about 120 ms on a link before the click.** Then hover prerender is not ready by the click, and starting earlier would pay. The bench pointer always rested long enough.
+- **Slow networks being common for real people.** At 150 ms round trips intent made the slow clicks faster (MDN 109 to 42 ms, go.dev 196 to 57 ms). It did not raise the share under 50 ms. Telemetry showing many first bytes over about 150 ms would justify intent gated to slow pages only.
+- **Activation getting much cheaper.** Patch 0010 (early paint) cuts the 20 to 60 ms after the click. If activation falls far enough, load time becomes the floor again, and loading earlier matters.
+- **Hover prerender getting a longer delay or turning off,** for example to save data or memory. Intent would then be the trigger that gets pages ready.
+- **A lower cost for a wrong guess.** Intent wasted 0.1 to 0.25 more prefetches per click than hover. If wasted loads stop mattering, the tail gain at slow round trips could be worth it.
+
+The code to retry it is on the local branch `t3/instant-pointer-intent-code`.
