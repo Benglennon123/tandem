@@ -204,6 +204,15 @@ pub const PICTURE_BOOK: Flag = flag(
     "apps/tandem-shell/src/picture_book/mod.rs",
     Some(72),
 );
+/// Unloads quiet background tabs after 30 seconds, keeping the one left last.
+pub const ONE_LIVE_PAGE: Flag = flag(
+    "TANDEM_ONE_LIVE_PAGE",
+    Kind::Product,
+    "Quiet background tabs unload after 30 s off screen, except the tab left last, pinned tabs, Essentials, calls and pages with unsent input.",
+    Unset::Off,
+    "apps/tandem-shell/src/settings.rs",
+    None,
+);
 /// Forces the passkey bridge on without the entitlement.
 pub const PASSKEYS: Flag = flag(
     "TANDEM_PASSKEYS",
@@ -496,6 +505,7 @@ pub const ALL: &[Flag] = &[
     WEB_PANELS,
     LOAD_AHEAD,
     PICTURE_BOOK,
+    ONE_LIVE_PAGE,
     PASSKEYS,
     APPROVALS,
     CHROMIUM_SWITCHES,

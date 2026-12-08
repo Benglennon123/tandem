@@ -112,6 +112,7 @@ pub(crate) fn policy(policy: UnloadPolicy) -> UnloadPolicy {
             .unwrap_or(policy.pressure_after)
             .div_f64(scale),
         pressure_min_bytes: min_mb.map_or(policy.pressure_min_bytes, |mb| mb << 20),
+        soon: policy.soon.map(|s| s.div_f64(scale)),
     }
 }
 

@@ -351,6 +351,14 @@ impl EmbeddedBrowser {
         crate::renderer_sites::with(|frames| frames.page_process(id))
     }
 
+    /// Whether the page held input the human has not sent, such as a changed form
+    /// field, when it last left the screen. `None` when it was not asked since, as
+    /// for a page that said `no-store` or one an agent drives.
+    #[must_use]
+    pub fn holds_input(&self) -> Option<bool> {
+        frame_check::holds_input(self.slot.live()?.id())
+    }
+
     /// Runs `f` on the browser now if it has arrived, or as soon as it does.
     /// Dropped if the page is dropped first.
     pub fn with_live(&self, f: impl FnOnce(&LiveBrowser) + Send + 'static) {

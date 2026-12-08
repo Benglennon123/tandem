@@ -121,6 +121,14 @@ pub trait ContentSource {
         None
     }
 
+    /// True when the tab's page must not unload early: it may hold input the
+    /// human has not sent, or there is no picture to show when they come back.
+    /// Such a tab waits for the usual time off screen. See
+    /// [`crate::model::IdleTabs::due_soon`].
+    fn must_stay_live(&self, _tab: TabId) -> bool {
+        true
+    }
+
     /// A command for the page itself: history, reload, zoom, print or DevTools.
     /// See [`Command::is_page_command`].
     fn page_command(&mut self, _tab: TabId, _command: Command) {}

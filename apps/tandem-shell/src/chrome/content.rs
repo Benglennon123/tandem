@@ -624,6 +624,18 @@ impl ContentSource for CefContent {
         self.pages.borrow().get(&tab)?.renderer()
     }
 
+    fn must_stay_live(&self, tab: TabId) -> bool {
+        // A page that did not answer may hold anything, and one with no picture
+        // would come back to the sheet.
+        let quiet = self
+            .pages
+            .borrow()
+            .get(&tab)
+            .and_then(|page| page.holds_input())
+            == Some(false);
+        !quiet || !crate::last_frames::has(tab)
+    }
+
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {
         crate::blocking::site_blocking(&tab.url, self.private.is_some())
     }
