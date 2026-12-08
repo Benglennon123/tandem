@@ -1,6 +1,8 @@
 # Ghost history
 
-Worker of the "page is already here" round, 2026-12-08. Deep back and forward. Branch `t3/instant-ghost-history`, stacked on `t3/instant-picture-book`.
+Worker of the "page is already here" round, 2026-12-08. Deep back and forward. Branch `t3/instant-ghost-history`, on main since the picture book merged (#416).
+
+Decision, 2026-12-08 13:40 UTC: keep. With the display on, deep steps show on screen within 50 ms 91% of the time against 50%, for no measurable memory. See "Daytime run" below.
 
 Known before: one step back is always the back/forward cache and under 50 ms. tandem keeps 2 pages per tab, Chrome 6. `cache_size/6` took the walk's hit rate from 18% to 55% for +313 MB, which the human called too much.
 
@@ -25,7 +27,29 @@ App side: `apps/tandem-shell/src/history_swipe.rs` hears them (`tandem_ui_mac::m
 
 CEF build: done overnight. `just build-cef-codecs --from gen` with all eight patches built, packaged and installed in 4 minutes, to a scratch install so the shared CEF stayed as it was. The framework holds `TandemHistorySwipe` and `tandem-history-swipe`. tandem was not bundled against it, and no swipe could be made, so the swipe is untested end to end. Shipping the patch is the human's call.
 
-## Measurements
+## Daytime run, display on. Kept
+
+2026-12-08, 13:28 to 13:37 UTC. `pmset -g log` showed the display on from 13:22 and still on after the run. Release bundle of this branch rebased on main, on the shared CEF with patches 0001 to 0007, 0009 and 0010 (not 0008, so no swipe). `just instant-bench --phases walk --rounds 3 --ab "TANDEM_PICTURE_BOOK=1" "TANDEM_PICTURE_BOOK=1 TANDEM_GHOST_HISTORY=1"`, six sites, 22 steps a run, arms interleaved.
+
+| | A: picture book | B: book and ghosts |
+| --- | --- | --- |
+| Walk back, on screen under 50 ms | 48% | 94% |
+| Walk forward, on screen under 50 ms | 52% | 88% |
+| Walk back p50 / p95 | 51 / 141 ms | 16 / 50 ms |
+| Walk forward p50 / p95 | 49 / 131 ms | 16 / 74 ms |
+| Steps the cache let go, on screen under 50 ms | 39% | 89% |
+| Those steps, on screen p50 / p95 | 57 / 135 ms | 18 / 69 ms |
+| Those steps, live page p50 / p95 | 57 / 135 ms | 65 / 144 ms |
+| End / peak memory | 779 / 853 MB | 768 / 853 MB |
+| CPU | 6.1 s | 6.3 s |
+
+B minus A, medians over rounds: on screen under 50 ms +45 points (+27 to +50), p50 -35 ms, memory end -3 MB, peak +4 MB, CPU +0.3 s. The bench counted 42 ghosts over three runs, 14 of the 18 deep steps a run. The rest had no picture that fit.
+
+The night's cost on the live page holds in part: the live page under a ghost paints 8 ms later at p50 (57 to 65 ms). The CPU cost at night (+1.1 s) is down to +0.3 s with the display on, so most of it was the driver's frame wait polling a sleeping display. The goal was the page on screen, and that went from about half the deep steps to nine in ten, for none of the +35 to +46 MB a cache of 3 costs.
+
+What would change the decision: a look by eye that finds the switch from picture to live page jarring, or a site where the picture often does not match the page that loads (a feed that changes between visits).
+
+## Measurements, overnight
 
 The Mac's display was off from 23:55 UTC, so no display link ticked all night. Every on-screen picture time is unmeasured: the bench counts `ghosts 0` though the app's log shows a ghost on every deep step but one. What holds is each step's first paint, from the probe, and memory. A morning run with the display on must time the pictures: `just instant-bench --phases walk --rounds 3 --ab "TANDEM_PICTURE_BOOK=1" "TANDEM_PICTURE_BOOK=1 TANDEM_GHOST_HISTORY=1"`.
 
@@ -66,15 +90,14 @@ Chromium has no way to load a history entry ahead while the current page stays: 
 
 ## Summary
 
-- Deep back and forward, on screen: a picture within a frame at every depth the picture book covers, for no cache memory. Unmeasured tonight, the display was off.
-- Live page: ghosts do not make it faster. They cost 6 to 11 ms on its paint and 1.1 s CPU per 22-step walk, cause still open.
-- Memory: ghosts about +2.4 MB at most. Cache 3: +35 to +46 MB end, hit rate 18% to 27%. Cache 4: +145 MB, 36%. Cache 6: +320 MB, 55%.
-- Swipe: patch 0008 builds. The app side is written, behind the flag, untested by hand.
+- Deep back and forward, on screen: steps the cache let go show within 50 ms 89% of the time against 39%, p50 18 ms against 57 ms, with the display on. All walk steps: 91% against 50%.
+- Memory: no change measured (end -3 MB, peak +4 MB). Ghosts hold at most 24 scrolled pictures, about 2.4 MB. For comparison, cache 3 costs +35 to +46 MB, cache 4 +145 MB, cache 6 +320 MB.
+- Live page: 8 ms later at p50 under a ghost. CPU +0.3 s per 22-step walk.
+- Swipe: patch 0008 builds but is not in today's shared CEF. The app side is written, behind the flag, untested by hand.
 
 ## For the human
 
-- **Look, display on.** Run the morning A/B above. Then with `TANDEM_PICTURE_BOOK=1 TANDEM_GHOST_HISTORY=1`, open six sites and a link on each in one tab, then go back eleven times with Cmd-[. From depth 3 on, the page should show at once, then turn live without a jump. Check in light and dark.
-- **Swipe today, without the patch.** On a build without these flags, two-finger swipe right on a page. If Chrome's round arrow appears and the page goes back, CEF's own swiper already works and the earlier round's note was wrong. If nothing happens, something in tandem stops it, and patch 0008 alone will not help.
-- **Swipe with the patch.** Bundle against `scripts/release/cef-patches/0008-history-swipe-to-the-app.patch`, turn ghosts on, and swipe back: the previous page's picture should slide in from the left under the fingers, and let go early it slides back out. The motion is not checked against `docs/brand.md` by eye.
-- **Cache size.** If ghosts hold up by eye, 3 pages is the cheap step: +35 to +46 MB for depth 3 live at once. 4 costs +145 MB. Defaults are yours.
-- **The cover's cost.** 6 to 11 ms on the live paint and about 60 ms of CPU per covered step, cause open. Worth a profile before the flag goes on.
+- **Look.** Build this branch, run it with `TANDEM_PICTURE_BOOK=1 TANDEM_GHOST_HISTORY=1`, open six sites and a link on each in one tab, then go back eleven times with Cmd-[. From depth 3 on, the page should show at once, then turn live without a jump. Check in light and dark, and on a page you left scrolled.
+- **Swipe today, without the patch.** On today's build, two-finger swipe right on a page. If Chrome's round arrow appears and the page goes back, CEF's own swiper already works and the earlier round's note was wrong. If nothing happens, something in tandem stops it, and patch 0008 alone will not help.
+- **Swipe with the patch.** 0008 needs a CEF rebuild with it in (`just build-cef-codecs --from gen`, after the rebuild with 0009 and 0010). Then turn ghosts on and swipe back: the previous page's picture should slide in from the left under the fingers, and let go early it slides back out. Swipe forward the same way from the right. The motion is not checked against `docs/brand.md` by eye.
+- **Turning it on.** The flag's default is yours. The live page's 8 ms is the cost to weigh.
