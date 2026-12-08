@@ -169,8 +169,20 @@ fn frame_wait(last: f64, now: f64, (uptime, epoch): (f64, f64)) -> FrameWait {
     }
 }
 
+/// True while the main display sleeps. No frame reaches the screen then, so a
+/// reply waiting for one would only poll for [`FRAME_WAIT`], about 250 times,
+/// each on a new thread with a hop to the main thread. In an overnight run
+/// with the display off that polling cost more CPU than the cover it waited
+/// on, and landed on the live page's first paint. See
+/// `docs/research/instant-everything/picture-cost.md`.
+fn display_asleep() -> bool {
+    use objc2_core_graphics::{CGDisplayIsAsleep, CGMainDisplayID};
+    CGDisplayIsAsleep(CGMainDisplayID())
+}
+
 /// Sends `reply`, once a frame after `frame` (input uptime and epoch ms) showed,
-/// with that frame's time, then reads the next act.
+/// with that frame's time, then reads the next act. With the display asleep it
+/// replies at once, without a frame.
 fn reply_after_frame(
     controller: Weak<ChromeController>,
     reader: BufReader<UnixStream>,
@@ -178,7 +190,7 @@ fn reply_after_frame(
     mut reply: String,
     frame: Option<(f64, f64)>,
 ) {
-    if let Some(input) = frame {
+    if let Some(input) = frame.filter(|_| !display_asleep()) {
         let last = crate::mac::frame_watch::last_frame();
         let now = NSProcessInfo::processInfo().systemUptime();
         match frame_wait(last, now, input) {
