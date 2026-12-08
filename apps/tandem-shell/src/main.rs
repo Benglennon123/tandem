@@ -58,6 +58,8 @@ mod page_tools;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod passkeys;
 #[cfg(all(feature = "cef", target_os = "macos"))]
+mod passwords;
+#[cfg(all(feature = "cef", target_os = "macos"))]
 mod picture_book;
 #[cfg(all(feature = "cef", target_os = "macos"))]
 mod places;

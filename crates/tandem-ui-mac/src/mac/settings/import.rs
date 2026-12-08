@@ -21,7 +21,8 @@ use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSURL};
 use tandem_import::{ImportError, Imported, Source};
 use tandem_settings::{ImportRecord, Settings};
 
-use super::import_access::{self, Access};
+use super::import_access::{self, Access, Reads};
+use super::import_passwords::PasswordRows;
 use super::import_sources::{added_line, ready_line, record, set_record};
 use super::{BODY_WIDTH, CONTROL_HEIGHT, Cx, Flipped, Section, place_right, place_text, plural};
 use crate::mac::main_queue;
@@ -148,6 +149,8 @@ pub(super) struct ImportSection {
     sidebar: Retained<NSButton>,
     help: Retained<NSTextField>,
     open_settings: Retained<NSButton>,
+    /// Saved passwords from Chromium browsers, below the browsers. See ADR 0070.
+    passwords: Rc<PasswordRows>,
 }
 
 impl ImportSection {
@@ -185,7 +188,7 @@ impl ImportSection {
                 intro: cx.paragraph(
                     "Bring your bookmarks and history over from another browser on this Mac. \
                      macOS asks you to choose the browser's folder, so tandem reads only what \
-                     you allow. Cookies and passwords stay where they are.",
+                     you allow. Cookies stay where they are.",
                     text::BODY,
                     Color::Ink2,
                 ),
@@ -193,6 +196,7 @@ impl ImportSection {
                 sidebar: sidebar_checkbox(cx),
                 help: cx.paragraph(FULL_DISK_ACCESS_HELP, text::SMALL, Color::Ink2),
                 open_settings,
+                passwords: PasswordRows::new(cx),
             }
         });
         this.view.addSubview(&this.intro);
@@ -211,6 +215,7 @@ impl ImportSection {
         }
         this.view.addSubview(&this.help);
         this.view.addSubview(&this.open_settings);
+        this.passwords.add_to(&this.view);
         this.render();
         this
     }
@@ -234,7 +239,12 @@ impl ImportSection {
         {
             return;
         }
-        match import_access::ask(self.cx.mtm, source, &self.cx.home) {
+        match import_access::ask(
+            self.cx.mtm,
+            source,
+            &self.cx.home,
+            Reads::BookmarksAndHistory,
+        ) {
             Access::Granted => {}
             Access::Cancelled => return,
             Access::WrongFolder => {
@@ -343,10 +353,9 @@ impl ImportSection {
                 NSPoint::new(0.0, y),
                 NSSize::new(width, CONTROL_HEIGHT),
             ));
-            y += CONTROL_HEIGHT;
-        } else {
-            y -= space::S12;
+            y += CONTROL_HEIGHT + space::S12;
         }
+        y = self.passwords.render(y);
         self.view.set_height(y);
     }
 }

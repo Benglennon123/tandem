@@ -87,6 +87,12 @@ wrap_life_span_handler! {
                 Arrival::Kept => {
                     live.fill_parent();
                     hang::track(browser, self.events.clone());
+                    // The human's tabs fill and save passwords. A tab an agent opened
+                    // names its agent already, and stays off. See `passwords`.
+                    let owned = self.owner.lock().map(|o| o.is_some()).unwrap_or(true);
+                    if !owned {
+                        crate::passwords::watch(&live, self.events.clone());
+                    }
                     tracing::info!(browser = live.id(), "embedded browser created");
                 }
                 Arrival::Close => {
@@ -117,6 +123,7 @@ wrap_life_span_handler! {
                 frame_check::forget(browser.identifier());
                 no_store::forget(browser.identifier());
                 devtools::forget(browser.identifier());
+                crate::passwords::forget(browser.identifier());
                 crate::live::closed(crate::live::Kind::Embedded);
                 browsers::unregister_browser(browser.identifier(), QUITTING.load(Ordering::SeqCst));
                 // An agent's tab the human closed leaves the broker too.

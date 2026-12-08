@@ -118,6 +118,8 @@ impl AgentPage {
         browser.set_owner(owner);
         // An agent's clicks land at once, so its tab loads no link ahead.
         crate::link_ahead::browser::hold(&browser, true);
+        // An agent never fills or saves a password. See `passwords`.
+        crate::passwords::hold(&browser, true);
         Self {
             browser,
             devtools: None,

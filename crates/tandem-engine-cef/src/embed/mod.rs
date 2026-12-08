@@ -178,6 +178,9 @@ pub enum PageEvent {
     /// A back or forward step finished: shown from the back/forward cache, or
     /// loaded again. See [`crate::history_step`].
     HistoryStep(crate::history_step::HistoryStep),
+    /// The password manager wants to save or update the login the human just used.
+    /// Answer with [`crate::passwords::answer`]. See [`crate::passwords`].
+    PasswordSaveOffered(crate::passwords::SaveOffer),
 }
 
 /// Receives [`PageEvent`]s. Most come on the CEF UI thread, and

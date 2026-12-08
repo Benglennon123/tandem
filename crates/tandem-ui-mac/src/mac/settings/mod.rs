@@ -15,6 +15,7 @@ mod appearance;
 mod default_browser;
 mod import;
 mod import_access;
+mod import_passwords;
 mod import_sources;
 mod page;
 mod permissions;
@@ -75,7 +76,14 @@ pub(super) struct Prefs {
     on_import: RefCell<Option<ImportHook>>,
     /// Opens a page in a tab, such as the open source licenses.
     on_open: RefCell<Option<OpenHook>>,
+    /// Adds imported passwords to tandem's password store.
+    on_passwords: RefCell<Option<PasswordsHook>>,
 }
+
+/// Adds imported passwords to tandem's password store and returns how many it took,
+/// or `None` when it took none. Called off the main thread, and may block.
+pub(super) type PasswordsHook =
+    std::sync::Arc<dyn Fn(Vec<tandem_import::SavedPassword>) -> Option<usize> + Send + Sync>;
 
 /// Adds an import's Pinned folders and Essentials to the window the human uses.
 type ImportHook = Box<dyn Fn(&ImportSetup) -> ImportedCounts>;
@@ -106,6 +114,11 @@ impl Prefs {
             .as_ref()
             .map(|f| f(setup))
             .unwrap_or_default()
+    }
+
+    /// The hook that adds imported passwords, once the app set one.
+    pub(super) fn passwords_hook(&self) -> Option<PasswordsHook> {
+        self.on_passwords.borrow().clone()
     }
 
     /// Opens `url` in a tab. Opens nothing before the app set a hook.
@@ -392,6 +405,7 @@ impl SettingsUi {
             on_change: Box::new(on_change),
             on_import: RefCell::new(None),
             on_open: RefCell::new(None),
+            on_passwords: RefCell::new(None),
         });
         Self {
             cx: Cx::new(mtm, prefs, home, profile),
@@ -458,6 +472,14 @@ impl SettingsUi {
     /// Pinned folders and its favorites Essentials, when the human allows it.
     pub fn set_import_hook(&self, hook: impl Fn(&ImportSetup) -> ImportedCounts + 'static) {
         *self.cx.prefs.on_import.borrow_mut() = Some(Box::new(hook));
+    }
+
+    /// Sets how imported passwords reach tandem's password store. See ADR 0070.
+    pub fn set_passwords_hook(
+        &self,
+        hook: impl Fn(Vec<tandem_import::SavedPassword>) -> Option<usize> + Send + Sync + 'static,
+    ) {
+        *self.cx.prefs.on_passwords.borrow_mut() = Some(std::sync::Arc::new(hook));
     }
 
     /// Sets how settings open a page in a tab, such as the open source licenses.

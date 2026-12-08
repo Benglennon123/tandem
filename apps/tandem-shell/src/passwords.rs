@@ -1,0 +1,133 @@
+//! Offers to save the login the human just used, in a card over the tab's page.
+//!
+//! Chromium's password manager finds the login and decides when to offer. The
+//! engine reports [`PageEvent::PasswordSaveOffered`], this module draws the prompt
+//! card near the top of the tab's page, and the answer goes back to Chromium. The
+//! card never shows a password, does not block the page and does not take focus.
+//! Chromium offers once the sign-in's next page loads, so a load leaves the card
+//! alone. A newer offer replaces it. See ADR 0070. Main thread only.
+//!
+//! [`PageEvent::PasswordSaveOffered`]: tandem_engine_cef::embed::PageEvent::PasswordSaveOffered
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use objc2::MainThreadMarker;
+use tandem_core::TabId;
+use tandem_engine_cef::embed::LiveBrowser;
+use tandem_engine_cef::passwords::{SaveAnswer, SaveOffer};
+use tandem_ui_mac::mac::{Choice, PromptSpec, TabPrompt};
+use tandem_ui_mac::model::password_save;
+
+#[derive(Default)]
+struct State {
+    /// Each tab's browser, to draw over its view and answer through.
+    browsers: HashMap<TabId, LiveBrowser>,
+    /// The card on screen in each tab, and the offer it answers.
+    cards: HashMap<TabId, (TabPrompt, i32)>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+/// Records a tab's browser once it arrives.
+pub(crate) fn set_browser(tab: TabId, browser: LiveBrowser) {
+    STATE.with(|s| s.borrow_mut().browsers.insert(tab, browser));
+}
+
+/// The tab closed or its page unloaded.
+pub(crate) fn detach(tab: TabId) {
+    let card = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.browsers.remove(&tab);
+        s.cards.remove(&tab)
+    });
+    if let Some((card, _)) = card {
+        card.dismiss();
+    }
+}
+
+/// The password manager offers to save or update a login. Shows the card, in place
+/// of any older one in the tab.
+pub(crate) fn offered(tab: TabId, offer: SaveOffer) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(view) = STATE.with(|s| s.borrow().browsers.get(&tab).and_then(LiveBrowser::view))
+    else {
+        tracing::debug!(%tab, "no page view for the password card");
+        return;
+    };
+    let copy = password_save::copy(&offer.origin, &offer.username, offer.update);
+    let spec = PromptSpec {
+        code: None,
+        agent: None,
+        title: copy.title,
+        message: copy.message,
+        fields: Vec::new(),
+        accept: copy.accept.to_owned(),
+        decline: copy.decline.map(str::to_owned),
+        also: None,
+        modal: false,
+        takes_focus: false,
+    };
+    let id = offer.offer;
+    let on_answer = Box::new(move |choice: Choice, _: Vec<String>| {
+        let answer = if choice.accepted() {
+            SaveAnswer::Save
+        } else {
+            SaveAnswer::NotNow
+        };
+        let browser = STATE.with(|s| {
+            let mut s = s.borrow_mut();
+            if s.cards.get(&tab).is_some_and(|(_, shown)| *shown == id) {
+                s.cards.remove(&tab);
+            }
+            s.browsers.get(&tab).cloned()
+        });
+        if let Some(browser) = browser {
+            tandem_engine_cef::passwords::answer(&browser, id, answer);
+        }
+        tracing::info!(%tab, saved = answer == SaveAnswer::Save, "password card answered");
+    });
+    let card = TabPrompt::show(mtm, &view, &spec, on_answer);
+    let old = STATE.with(|s| s.borrow_mut().cards.insert(tab, (card, id)));
+    if let Some((old, _)) = old {
+        old.dismiss();
+    }
+}
+
+/// Adds passwords another browser saved to tandem's password store, and returns how
+/// many it took. Blocks, so it runs on the import's own thread, never the main one.
+pub(crate) fn import(passwords: Vec<tandem_import::SavedPassword>) -> Option<usize> {
+    let logins: Vec<_> = passwords
+        .into_iter()
+        .map(|p| tandem_engine_cef::passwords::ImportedLogin {
+            url: p.url,
+            signon_realm: p.signon_realm,
+            username: p.username,
+            password: p.password,
+        })
+        .collect();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build();
+    let runtime = match runtime {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            tracing::warn!(%error, "no runtime for the password import");
+            return None;
+        }
+    };
+    match runtime.block_on(tandem_engine_cef::passwords::add_logins(logins)) {
+        Ok(added) => {
+            tracing::info!(added, "passwords imported");
+            Some(added)
+        }
+        Err(error) => {
+            tracing::warn!(%error, "passwords not imported");
+            None
+        }
+    }
+}

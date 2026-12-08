@@ -26,18 +26,37 @@ pub(super) enum Access {
     WrongFolder,
 }
 
+/// What an import reads from the browser's folder, named in the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reads {
+    /// Bookmarks and history.
+    BookmarksAndHistory,
+    /// Saved passwords. See ADR 0070.
+    Passwords,
+}
+
+impl Reads {
+    fn words(self) -> &'static str {
+        match self {
+            Self::BookmarksAndHistory => "bookmarks and history",
+            Self::Passwords => "saved passwords",
+        }
+    }
+}
+
 /// The panel's title.
 pub(super) fn title(source: Source) -> String {
     format!("Import from {}", source.name())
 }
 
 /// The lines shown in the open panel: why macOS asks, and what to do.
-pub(super) fn message(source: Source) -> String {
+pub(super) fn message(source: Source, reads: Reads) -> String {
     format!(
         "macOS asks before one app reads another app's files. \
-         Select {PROMPT} to let tandem read your {name} bookmarks and history from \
+         Select {PROMPT} to let tandem read your {name} {what} from \
          this folder. tandem only reads it and never changes it.",
-        name = source.name()
+        name = source.name(),
+        what = reads.words()
     )
 }
 
@@ -52,7 +71,7 @@ pub(super) fn start_dir(source: Source, home: &Path) -> PathBuf {
 }
 
 /// Shows an open panel on `source`'s folder and waits for the human.
-pub(super) fn ask(mtm: MainThreadMarker, source: Source, home: &Path) -> Access {
+pub(super) fn ask(mtm: MainThreadMarker, source: Source, home: &Path, reads: Reads) -> Access {
     let panel = NSOpenPanel::openPanel(mtm);
     panel.setCanChooseDirectories(true);
     panel.setCanChooseFiles(false);
@@ -60,7 +79,7 @@ pub(super) fn ask(mtm: MainThreadMarker, source: Source, home: &Path) -> Access 
     panel.setCanCreateDirectories(false);
     panel.setTitle(Some(&NSString::from_str(&title(source))));
     panel.setPrompt(Some(&NSString::from_str(PROMPT)));
-    panel.setMessage(Some(&NSString::from_str(&message(source))));
+    panel.setMessage(Some(&NSString::from_str(&message(source, reads))));
     if let Some(path) = start_dir(source, home).to_str() {
         let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path), true);
         panel.setDirectoryURL(Some(&url));
@@ -94,10 +113,12 @@ mod tests {
     #[test]
     fn panel_copy_names_the_browser_and_stays_calm() {
         for source in Source::ALL {
-            let line = message(source);
+            let line = message(source, Reads::BookmarksAndHistory);
             assert!(line.starts_with("macOS asks"));
             assert!(line.contains(&format!("your {} bookmarks", source.name())));
             assert!(!line.contains('!'));
+            let line = message(source, Reads::Passwords);
+            assert!(line.contains(&format!("your {} saved passwords", source.name())));
             assert_eq!(title(source), format!("Import from {}", source.name()));
         }
     }

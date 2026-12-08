@@ -71,6 +71,7 @@ mod notify;
 pub mod page_timing;
 #[cfg(feature = "cef")]
 pub mod passkeys;
+pub mod passwords;
 pub mod pip;
 pub mod place;
 #[cfg(all(feature = "cef", target_os = "macos"))]
