@@ -45,7 +45,15 @@ With `TANDEM_PICTURE_BOOK=1` too, a tab's last frame goes to the picture book on
 
 `just instant-bench --phases tabs --sites 5 --rounds 3 --ab "TANDEM_LOAD_AHEAD=0" "TANDEM_LOAD_AHEAD=0 TANDEM_PICTURE_BOOK=1" "TANDEM_LOAD_AHEAD=0 TANDEM_PICTURE_BOOK=1 TANDEM_ONE_LIVE_PAGE=1"`. Load ahead is off in every arm, since the tab phase hangs on it tonight.
 
-RESULTS
+Unloaded return, live page, ms from the press, 12 returns an arm. Sidebar hover (ADR 0070) loads each one ahead.
+
+| | p50 | p75 | p95 | Timed | Memory end | Peak |
+| --- | --- | --- | --- | --- | --- | --- |
+| as shipped | 22 | 34 | 49 | 8 | 477 MB | 781 MB |
+| picture book | 18 | 32 | 47 | 7 | 478 MB | 778 MB |
+| both | 17 | 22 | 40 | 8 | 476 MB | 778 MB |
+
+The returns not timed in every arm, lobste.rs and one or two more, painted before the press, which the bench cannot time with the display off. The differences are within the range between rounds (C minus A, unloaded return p50 -4 ms, -13 to +10). Level, as expected: the flag changes how many tabs unload, not how a return goes. Results in `target/instantbench/1796695612.json`, not kept.
 
 The display was off all night, so nothing tied to a frame ticks. The live page times hold. The picture's on-screen times need a run in the morning with the display on.
 
@@ -60,7 +68,14 @@ The bench unloads its tabs itself, so the flag does not change how a return goes
 
 ## Day benchmark
 
-DAY
+`just mem-day --runs 1 --fixtures-cacheable`, seed 1, 30 times faster, so the 30 s rule is 1 s and the 10 minute rule 20 s of real time. 1 run each.
+
+| | Mean | p95 | Idle unloads | Freed | Returns to an unloaded tab | Wait, median / p90 | Back steps missed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| as shipped | 831 MB | 1363 MB | 32 | 1864 MB | 22, 3.7 an hour | 154 / 193 ms | 1 of 15 |
+| both | 768 MB, -8% | 1283 MB | 37 | 2295 MB | 26, 4.3 an hour, +18% | 151 / 192 ms | 1 of 15 |
+
+The day saves far less than 20 tabs at once: most of its tabs already unload under the 10 minute rule, and it keeps only a few open at any time. The price is 4 more reloads a day. One seed and one run, so a direction, not a number. Fixture waits are about 150 ms where real pages take seconds.
 
 ## The fixtures said `no-store`
 
