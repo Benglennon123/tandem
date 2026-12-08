@@ -220,6 +220,7 @@ impl LiveBrowser {
             host.was_hidden(i32::from(hidden));
         }
         hang::set_visible(self.id(), !hidden);
+        super::quiet_neighbours::shown(self.id(), !hidden);
     }
 
     /// Makes the browser's view fill the app view it was made in, and follow it as

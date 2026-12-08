@@ -46,6 +46,7 @@ mod no_store;
 mod pip;
 mod place;
 mod process_sites;
+pub(crate) mod quiet_neighbours;
 mod request;
 
 use self::client::*;

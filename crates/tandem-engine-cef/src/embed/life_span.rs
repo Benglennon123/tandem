@@ -112,6 +112,7 @@ wrap_life_span_handler! {
                 load::forget(browser.identifier());
                 crate::link_ahead::browser::forget(browser.identifier());
                 process_sites::forget(browser.identifier());
+                quiet_neighbours::closed(browser.identifier());
                 place::forget(browser.identifier());
                 frame_check::forget(browser.identifier());
                 no_store::forget(browser.identifier());

@@ -16,9 +16,16 @@
 //! it, the first page joins a process of its site that has room, as a link or a
 //! typed address in an open tab does.
 //!
+//! Two things keep sharing from slowing the page in front. A page prerendered
+//! for a click never joins another tab's process, so it lays out on a main
+//! thread of its own. And while a page is shown, the hidden pages in its process
+//! are frozen, so a busy one adds no input lag to it. See [`quiet`].
+//!
 //! Behind `TANDEM_SHARE_RENDERERS`. Without patch 0011 the
 //! switches change nothing, since tandem's frame capture and every agent keep the
 //! mode off.
+
+pub(crate) mod quiet;
 
 use crate::switches::Switch;
 
