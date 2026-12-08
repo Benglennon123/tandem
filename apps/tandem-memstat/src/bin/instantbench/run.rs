@@ -19,6 +19,10 @@ use crate::record::{Ahead, Memory, Nav, Run, Served, Source};
 use crate::sites::Site;
 use crate::{app, drive, replay, tabs, timing, walk};
 
+
+/// How long a traced click keeps tracing after the page is read as shown.
+const TRACE_TAIL: std::time::Duration = std::time::Duration::from_millis(300);
+
 /// Switches every browser gets, tandem through `TANDEM_CHROMIUM_SWITCHES`: no
 /// throttling of a window the human's covers, as the shared rules ask.
 const SWITCHES: [&str; 2] = [
@@ -447,6 +451,10 @@ fn visit_site(
         let nav = act.and_then(|input| {
             let (shown, reading, offset) = drive::wait_shown(page, input)?;
             if let (Some(tracer), Some(t)) = (tracer, traces) {
+                // The probe can read a page shown at the start of its first
+                // frame, before that frame is drawn and swapped. Keep tracing
+                // a little longer so the swap is in the trace.
+                std::thread::sleep(TRACE_TAIL);
                 let file = t.dir.join(format!("{host}.json"));
                 if let Err(error) = tracer.finish(&file) {
                     tracing::warn!(%error, "trace not written");
