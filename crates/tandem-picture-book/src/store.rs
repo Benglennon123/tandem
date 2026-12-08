@@ -40,12 +40,6 @@ impl Store {
         }
     }
 
-    /// The store in `dir` itself.
-    #[must_use]
-    pub fn at(dir: PathBuf) -> Self {
-        Self { dir }
-    }
-
     /// The folder.
     #[must_use]
     pub fn dir(&self) -> &Path {

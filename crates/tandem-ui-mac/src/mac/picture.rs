@@ -61,13 +61,6 @@ impl Picture {
         )
     }
 
-    /// The bytes its pixels hold in memory.
-    #[must_use]
-    pub fn bytes(&self) -> usize {
-        let (w, h) = self.pixels();
-        w * h * 4
-    }
-
     /// An image of it drawn at one point per pixel, as page frames are taken.
     #[must_use]
     pub fn image(&self) -> Retained<NSImage> {

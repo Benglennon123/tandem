@@ -82,6 +82,7 @@ fn run(store: &Store, job: FileJob) {
     match job {
         FileJob::Open => {
             let index = store.open();
+            tracing::debug!(kb = store.disk_bytes() >> 10, "picture book on disk");
             post_to_ui(move || super::book::opened(index));
         }
         FileJob::Write { file, jpeg } => {

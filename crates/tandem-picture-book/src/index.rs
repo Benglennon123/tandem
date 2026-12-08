@@ -139,12 +139,6 @@ impl Index {
         serde_json::to_vec(self)
     }
 
-    /// Sets the most bytes kept. Returns the files pushed out.
-    pub fn set_cap(&mut self, cap: u64) -> Vec<u64> {
-        self.cap = cap;
-        self.evict(None)
-    }
-
     /// True when the page at `key` is worth capturing at `now`: it has no
     /// picture taken in the last [`FRESH_FOR`] seconds.
     #[must_use]
@@ -181,13 +175,13 @@ impl Index {
         if let Some(old) = old {
             gone.push(old.file);
         }
-        gone.extend(self.evict(Some(key)));
+        gone.extend(self.evict(key));
         Kept { file, gone }
     }
 
     /// Drops the least recently used pictures, other than `keep`, until the
     /// book fits its cap. Returns their files.
-    fn evict(&mut self, keep: Option<&str>) -> Vec<u64> {
+    fn evict(&mut self, keep: &str) -> Vec<u64> {
         let mut total = self.bytes();
         if total <= self.cap {
             return Vec::new();
@@ -195,7 +189,7 @@ impl Index {
         let mut order: Vec<(u64, u64, String)> = self
             .entries
             .iter()
-            .filter(|(k, _)| Some(k.as_str()) != keep)
+            .filter(|(k, _)| k.as_str() != keep)
             .map(|(k, e)| (e.used, e.file, k.clone()))
             .collect();
         order.sort_unstable();
@@ -236,22 +230,6 @@ impl Index {
     /// Drops every picture of `site`, at a sign-out there. Returns their files.
     pub fn forget_site(&mut self, site: &str) -> Vec<u64> {
         self.drop_where(|e| e.site.as_deref() == Some(site))
-    }
-
-    /// Drops every picture of a profile, given as it is in [`key_of`]. Returns
-    /// their files.
-    pub fn forget_profile(&mut self, profile: &str) -> Vec<u64> {
-        let prefix = format!("{profile}{SEPARATOR}");
-        let gone: Vec<String> = self
-            .entries
-            .keys()
-            .filter(|k| k.starts_with(&prefix))
-            .cloned()
-            .collect();
-        gone.iter()
-            .filter_map(|k| self.entries.remove(k))
-            .map(|e| e.file)
-            .collect()
     }
 
     /// Drops every picture: history was cleared. Returns their files.
@@ -430,15 +408,6 @@ mod tests {
     }
 
     #[test]
-    fn a_smaller_cap_pushes_out_at_once() {
-        let mut index = Index::default();
-        index.keep(&key("https://a.com/"), 100, VIEW, None, 1);
-        index.keep(&key("https://b.com/"), 100, VIEW, None, 2);
-        assert_eq!(index.set_cap(100).len(), 1);
-        assert_eq!(index.len(), 1);
-    }
-
-    #[test]
     fn a_sign_out_drops_its_site_only() {
         let mut index = Index::default();
         index.keep(
@@ -451,15 +420,6 @@ mod tests {
         index.keep(&key("https://b.com/"), 1, VIEW, Some("b.com".into()), 1);
         assert_eq!(index.forget_site("a.com").len(), 1);
         assert_eq!(index.len(), 1);
-    }
-
-    #[test]
-    fn a_profile_drops_alone() {
-        let mut index = Index::default();
-        index.keep(&key_of("work", "https://a.com/").unwrap(), 1, VIEW, None, 1);
-        index.keep(&key("https://a.com/"), 1, VIEW, None, 1);
-        assert_eq!(index.forget_profile("work").len(), 1);
-        assert!(index.get(&key("https://a.com/")).is_some());
     }
 
     #[test]
