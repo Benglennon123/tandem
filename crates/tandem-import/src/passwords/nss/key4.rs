@@ -15,6 +15,10 @@ use super::pbe::{self, Failed};
 use crate::logins::uri_path;
 use crate::{ImportError, Source};
 
+/// The most keys read from one profile. Firefox keeps one or two. Each costs a key
+/// derivation, so a damaged or hostile file must not hold the import for long.
+const MAX_KEYS: i64 = 8;
+
 /// What the check value decrypts to.
 const CHECK: &[u8] = b"password-check";
 
@@ -64,7 +68,8 @@ pub(super) fn unlock(
     let conn = Connection::open_with_flags(uri, flags).map_err(sql)?;
     let meta: Option<(Vec<u8>, Vec<u8>)> = conn
         .query_row(
-            "SELECT item1, item2 FROM metaData WHERE id = 'password'",
+            "SELECT item1, item2 FROM metaData \
+             WHERE id = 'password' AND typeof(item1) = 'blob' AND typeof(item2) = 'blob'",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
@@ -80,10 +85,13 @@ pub(super) fn unlock(
         Err(Failed::Unknown) => return Err(unknown()),
     }
     let mut stmt = conn
-        .prepare("SELECT a11, a102 FROM nssPrivate WHERE a11 IS NOT NULL AND a102 IS NOT NULL")
+        .prepare(
+            "SELECT a11, a102 FROM nssPrivate \
+             WHERE typeof(a11) = 'blob' AND typeof(a102) = 'blob' LIMIT ?1",
+        )
         .map_err(sql)?;
     let rows = stmt
-        .query_map([], |row| {
+        .query_map([MAX_KEYS], |row| {
             Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Vec<u8>>(1)?))
         })
         .map_err(sql)?;

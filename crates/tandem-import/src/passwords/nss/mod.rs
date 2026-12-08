@@ -11,21 +11,21 @@ mod key4;
 mod pbe;
 mod sdr;
 
-use std::collections::HashSet;
 use std::path::Path;
 
 use serde::Deserialize;
 
-use super::{PasswordImport, SavedPassword};
+use super::{Candidate, PasswordImport, SavedPassword, newest};
 use crate::logins::profiles;
 use crate::{ImportError, Source};
 use key4::Unlocked;
 
-/// `logins.json`, as far as the import reads it.
+/// `logins.json`, as far as the import reads it. Each login is read on its own, so
+/// one damaged entry does not cost the rest.
 #[derive(Deserialize)]
 struct Store {
     #[serde(default)]
-    logins: Vec<Entry>,
+    logins: Vec<serde_json::Value>,
 }
 
 /// One login. The encrypted values are base64 and never logged.
@@ -49,10 +49,10 @@ pub(super) fn read(
     home: &Path,
     found: &mut PasswordImport,
 ) -> Result<(), ImportError> {
-    let mut seen = HashSet::new();
+    let mut candidates = Vec::new();
     let mut locked = 0;
     for profile in profiles(source, &source.data_dir(home))? {
-        let mut entries = entries(source, &profile)?;
+        let entries = entries(source, &profile, found)?;
         if entries.is_empty() {
             continue;
         }
@@ -63,8 +63,6 @@ pub(super) fn read(
                 continue;
             }
         };
-        // The login used last wins when two profiles hold the same one.
-        entries.sort_by_key(|e| std::cmp::Reverse(e.time_last_used));
         for entry in entries {
             let username = sdr::decrypt(&keys, &entry.encrypted_username);
             let password = sdr::decrypt(&keys, &entry.encrypted_password);
@@ -72,17 +70,23 @@ pub(super) fn read(
                 found.unreadable += 1;
                 continue;
             };
-            let url = format!("{}/", entry.hostname.trim_end_matches('/'));
-            if password.is_empty() || !seen.insert((url.clone(), username.to_string())) {
+            if password.is_empty() {
                 continue;
             }
-            found.passwords.push(SavedPassword {
-                url,
-                username: username.to_string(),
-                password,
+            let url = format!("{}/", entry.hostname.trim_end_matches('/'));
+            candidates.push(Candidate {
+                site: url.clone(),
+                used: entry.time_last_used,
+                login: SavedPassword {
+                    url,
+                    username: username.to_string(),
+                    password,
+                },
             });
         }
     }
+    // The login used last wins when two profiles hold the same one.
+    found.passwords.extend(newest(candidates));
     if locked > 0 && found.passwords.is_empty() {
         return Err(ImportError::PrimaryPassword(source));
     }
@@ -90,22 +94,32 @@ pub(super) fn read(
     Ok(())
 }
 
-/// The form logins in one profile's `logins.json`.
-fn entries(source: Source, profile: &Path) -> Result<Vec<Entry>, ImportError> {
+/// The form logins in one profile's `logins.json`. An entry that is not a login is
+/// counted in `found` as unreadable.
+fn entries(
+    source: Source,
+    profile: &Path,
+    found: &mut PasswordImport,
+) -> Result<Vec<Entry>, ImportError> {
     let path = profile.join("logins.json");
     let bytes = std::fs::read(&path).map_err(|e| source.io_error(&path, e))?;
     let store: Store = serde_json::from_slice(&bytes).map_err(|e| ImportError::Logins {
         path: path.clone(),
         reason: e.to_string(),
     })?;
-    Ok(store
-        .logins
-        .into_iter()
-        .filter(|e| {
-            e.http_realm.is_none()
-                && (e.hostname.starts_with("https://") || e.hostname.starts_with("http://"))
-        })
-        .collect())
+    let mut entries = Vec::new();
+    for value in store.logins {
+        let Ok(entry) = serde_json::from_value::<Entry>(value) else {
+            found.unreadable += 1;
+            continue;
+        };
+        if entry.http_realm.is_none()
+            && (entry.hostname.starts_with("https://") || entry.hostname.starts_with("http://"))
+        {
+            entries.push(entry);
+        }
+    }
+    Ok(entries)
 }
 
 #[cfg(test)]
@@ -383,8 +397,8 @@ mod tests {
         profile(home.path(), Source::Firefox, "a", &NSS_3DES);
         let path = Source::Firefox.data_dir(home.path()).join("a/logins.json");
         let (user, pass) = (NSS_3DES.logins[0].1, NSS_3DES.logins[0].2);
-        // An HTTP sign-in, a login another key encrypted, one cut short, and a
-        // sync record with no site.
+        // An HTTP sign-in, a login another key encrypted, one cut short, a sync
+        // record with no site, and two entries that are no logins at all.
         let json = serde_json::json!({ "logins": [
             { "hostname": "https://router.example", "httpRealm": "admin",
               "encryptedUsername": user, "encryptedPassword": pass },
@@ -394,6 +408,8 @@ mod tests {
               "encryptedUsername": user, "encryptedPassword": &pass[..pass.len() - 8] },
             { "hostname": "chrome://FirefoxAccounts", "httpRealm": null,
               "encryptedUsername": user, "encryptedPassword": pass },
+            { "hostname": "https://no-password.example", "encryptedUsername": user },
+            "not a login",
             { "hostname": "https://example.com", "httpRealm": null,
               "encryptedUsername": user, "encryptedPassword": pass },
         ]});
@@ -407,7 +423,7 @@ mod tests {
                 "hunter2".into()
             )]
         );
-        assert_eq!(found.unreadable, 2);
+        assert_eq!(found.unreadable, 4);
     }
 
     #[test]

@@ -4,14 +4,13 @@
 //! Stores are opened read only and `immutable`, in place, as the count in `logins`
 //! does.
 
-use std::collections::HashSet;
 use std::path::Path;
 
 use rusqlite::{Connection, OpenFlags};
 
 use super::keychain::SafeStorage;
 use super::os_crypt::{self, Key};
-use super::{PasswordImport, SavedPassword};
+use super::{Candidate, PasswordImport, SavedPassword, newest};
 use crate::logins::{CHROMIUM_DBS, profiles, uri_path};
 use crate::{ImportError, Source};
 
@@ -32,27 +31,37 @@ pub(super) fn read(
         return Ok(());
     }
     let key = Key::derive(&storage.secret(source)?);
-    let mut seen = HashSet::new();
+    let mut candidates = Vec::new();
     for db in dbs {
-        read_db(source, &db, &key, &mut seen, found)?;
+        read_db(source, &db, &key, &mut candidates, found)?;
     }
+    found.passwords.extend(newest(candidates));
     Ok(())
 }
 
-/// One row of a Chromium `logins` table, before decryption.
-struct Row {
-    url: String,
-    signon_realm: String,
-    username: String,
-    value: Vec<u8>,
+/// A text column as a string. `None` when it is not text or not UTF-8, which a
+/// damaged store can hold. The row is then counted, and the import goes on.
+fn text(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    let bytes = row.get_ref(column)?.as_bytes().ok();
+    Ok(bytes.and_then(|b| std::str::from_utf8(b).ok().map(str::to_owned)))
 }
 
-/// Reads one Chromium store into `found`, skipping logins already seen.
+/// One row of a Chromium `logins` table, before decryption. `None` where a column
+/// did not hold what it should.
+struct Row {
+    url: Option<String>,
+    signon_realm: Option<String>,
+    username: Option<String>,
+    value: Option<Vec<u8>>,
+    used: i64,
+}
+
+/// Reads one Chromium store into `candidates`, and counts what it could not read.
 fn read_db(
     source: Source,
     db: &Path,
     key: &Key,
-    seen: &mut HashSet<(String, String)>,
+    candidates: &mut Vec<Candidate>,
     found: &mut PasswordImport,
 ) -> Result<(), ImportError> {
     std::fs::File::open(db).map_err(|e| source.io_error(db, e))?;
@@ -69,34 +78,45 @@ fn read_db(
     // from a form come across: an HTTP sign-in's would be filed as a form's.
     let mut stmt = conn
         .prepare(
-            "SELECT origin_url, signon_realm, username_value, password_value FROM logins \
-             WHERE blacklisted_by_user = 0 AND scheme = 0 AND length(password_value) > 0 \
-             ORDER BY date_last_used DESC",
+            "SELECT origin_url, signon_realm, username_value, password_value, date_last_used \
+             FROM logins \
+             WHERE blacklisted_by_user = 0 AND scheme = 0 AND length(password_value) > 0",
         )
         .map_err(err)?;
     let rows = stmt
         .query_map([], |row| {
             Ok(Row {
-                url: row.get(0)?,
-                signon_realm: row.get(1)?,
-                username: row.get(2)?,
-                value: row.get(3)?,
+                url: text(row, 0)?,
+                signon_realm: text(row, 1)?,
+                username: text(row, 2)?,
+                value: row.get_ref(3)?.as_bytes().ok().map(<[u8]>::to_vec),
+                used: row.get_ref(4)?.as_i64().unwrap_or(0),
             })
         })
         .map_err(err)?;
     for row in rows {
         let row = row.map_err(err)?;
-        let Some(password) = os_crypt::decrypt(key, &row.value) else {
+        let (Some(url), Some(site), Some(username), Some(value)) =
+            (row.url, row.signon_realm, row.username, row.value)
+        else {
             found.unreadable += 1;
             continue;
         };
-        if password.is_empty() || !seen.insert((row.signon_realm.clone(), row.username.clone())) {
+        let Some(password) = os_crypt::decrypt(key, &value) else {
+            found.unreadable += 1;
+            continue;
+        };
+        if password.is_empty() {
             continue;
         }
-        found.passwords.push(SavedPassword {
-            url: row.url,
-            username: row.username,
-            password,
+        candidates.push(Candidate {
+            site,
+            used: row.used,
+            login: SavedPassword {
+                url,
+                username,
+                password,
+            },
         });
     }
     Ok(())
@@ -256,6 +276,61 @@ mod tests {
         assert!(fs::create_dir_all(Source::Chrome.data_dir(home.path()).join("Default")).is_ok());
         let found = read_passwords(Source::Chrome, home.path(), &Denied);
         assert!(found.is_ok_and(|f| f.passwords.is_empty()));
+    }
+
+    #[test]
+    fn the_copy_used_last_wins_across_stores_and_profiles() {
+        let home = chrome_home(&[
+            (
+                "Default",
+                "Login Data",
+                &[("https://a.test/", "ann", encrypt("older"), 0, 5)],
+            ),
+            (
+                "Default",
+                "Login Data For Account",
+                &[("https://a.test/", "ann", encrypt("newest"), 0, 9)],
+            ),
+            (
+                "Profile 1",
+                "Login Data",
+                &[("https://a.test/", "ann", encrypt("oldest"), 0, 1)],
+            ),
+        ]);
+        let found = read_passwords(Source::Chrome, home.path(), &Fixed);
+        let found = found.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            summary(&found),
+            [("https://a.test/".into(), "ann".into(), "newest".into())]
+        );
+    }
+
+    #[test]
+    fn a_damaged_row_is_counted_and_the_rest_comes_across() {
+        let home = chrome_home(&[(
+            "Default",
+            "Login Data",
+            &[("https://a.test/", "ann", encrypt("one"), 0, 1)],
+        )]);
+        let db = Source::Chrome
+            .data_dir(home.path())
+            .join("Default/Login Data");
+        let conn = Connection::open(db).unwrap_or_else(|e| panic!("{e}"));
+        // A username that is not UTF-8, and a password column holding a number.
+        let added = conn.execute(
+            "INSERT INTO logins VALUES ('https://b.test/', 'https://b.test/', CAST(x'ff00fe' AS TEXT), ?1, 0, 9, 0), \
+             ('https://c.test/', 'https://c.test/', 'cy', 12345, 0, 9, 0)",
+            rusqlite::params![encrypt("two")],
+        );
+        assert!(added.is_ok(), "{added:?}");
+        drop(conn);
+        let found = read_passwords(Source::Chrome, home.path(), &Fixed);
+        let found = found.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            summary(&found),
+            [("https://a.test/".into(), "ann".into(), "one".into())]
+        );
+        assert_eq!(found.unreadable, 2);
     }
 
     #[test]

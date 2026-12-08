@@ -53,6 +53,31 @@ pub struct PasswordImport {
     pub unreadable: usize,
 }
 
+/// A login read from one store or profile, before the same login in another is
+/// weighed against it.
+pub(crate) struct Candidate {
+    /// The site it belongs to, such as `https://example.com/`.
+    pub(crate) site: String,
+    /// When the other browser last used it. Any scale, as long as one browser keeps
+    /// to it.
+    pub(crate) used: i64,
+    /// The login.
+    pub(crate) login: SavedPassword,
+}
+
+/// One login per site and username: the one used last, wherever it was kept. A
+/// browser can hold the same login in several profiles or stores, with an old
+/// password in one of them.
+pub(crate) fn newest(mut candidates: Vec<Candidate>) -> Vec<SavedPassword> {
+    candidates.sort_by_key(|c| std::cmp::Reverse(c.used));
+    let mut seen = std::collections::HashSet::new();
+    candidates
+        .into_iter()
+        .filter(|c| seen.insert((c.site.clone(), c.login.username.clone())))
+        .map(|c| c.login)
+        .collect()
+}
+
 /// Whether tandem can import `source`'s passwords.
 #[must_use]
 pub fn can_import_passwords(source: Source) -> bool {

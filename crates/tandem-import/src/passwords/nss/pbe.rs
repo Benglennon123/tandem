@@ -30,8 +30,9 @@ const SHA1_3DES: &[u8] = &[
 ];
 
 /// The most PBKDF2 rounds a value may ask for. NSS uses 1 with no primary password
-/// and 10,000 with one. A damaged file must not hang the import.
-const MAX_ROUNDS: u32 = 10_000_000;
+/// and 10,000 with one. A damaged file must not hang the import: with the cap on
+/// keys in `key4`, the worst profile costs a few seconds.
+const MAX_ROUNDS: u32 = 1_000_000;
 
 /// Why a value did not decrypt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
