@@ -13,7 +13,7 @@
 //! Shift-clicked link previewed over the page, or `notice` and
 //! `notice-more`, the protected media notice and its explanation, `downloads`, one
 //! of your downloads running, one done and one failed, with a few closed tabs, or
-//! `downloads-list`, the same with the Downloads list open. `--icons <dir>`
+//! `downloads-list`, the same with the Downloads list open, `many-tabs`, thirty more tabs than fit, or `many-tabs-end`, the same scrolled to the last. `--icons <dir>`
 //! gives the website hero's tabs favicons from `<dir>/<host>.png`. `--agent <name>` names the
 //! agent in `trail`, `rail` and the approval demos, as its MCP client would. `--query <text>` types
 //! `<text>` into the `command` demo's bar. `--dark` and `--light` force an appearance.
@@ -107,6 +107,9 @@ fn main() -> anyhow::Result<()> {
     } else {
         demo_browser().context("could not build the demo tabs")?
     };
+    if let Some(which @ ("many-tabs" | "many-tabs-end")) = demo.as_deref() {
+        many_tabs(&mut browser, which == "many-tabs-end")?;
+    }
     // The agent the trail demo shows, as its MCP client names it.
     let agent = args
         .iter()
@@ -248,7 +251,8 @@ fn main() -> anyhow::Result<()> {
         Some(
             "agent" | "trail" | "site-you" | "site-news" | "site-asks" | "site-card"
             | "site-working" | "quick" | "notice" | "notice-more" | "shortcuts" | "updates"
-            | "site-rules" | "agents" | "approval" | "approval-answered",
+            | "site-rules" | "agents" | "approval" | "approval-answered" | "many-tabs"
+            | "many-tabs-end",
         ) => {}
         Some(which @ ("panel" | "panel-float")) => {
             panel_demo::open(&chrome, which == "panel-float");
@@ -371,6 +375,21 @@ fn main() -> anyhow::Result<()> {
         }
         .context("could not encode the PNG")?;
         std::fs::write(path, data.to_vec()).context("could not write the snapshot")?;
+        Ok(())
+    }
+
+    // Thirty more tabs than the sidebar shows. `end` makes the last one active,
+    // so the list scrolls down to it.
+    fn many_tabs(b: &mut Browser, end: bool) -> anyhow::Result<()> {
+        let space = b.active_space().id();
+        let mut last = None;
+        for i in 1..=30 {
+            let url = format!("https://example.com/page-{i}");
+            last = Some(b.add_tab(space, Section::Tabs, &url, format!("Page {i}"), false)?);
+        }
+        if let (true, Some(last)) = (end, last) {
+            b.activate(last)?;
+        }
         Ok(())
     }
 

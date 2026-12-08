@@ -14,6 +14,7 @@ mod foot;
 mod hold;
 mod listed;
 mod page;
+mod scroll;
 mod strip;
 
 pub use self::agents::{AGENT_ROW_HEIGHT, AGENT_RULE_BAND};
@@ -29,6 +30,7 @@ pub use self::listed::FOLDER_INDENT;
 pub use self::page::{
     CLEAR_WIDTH, DROP_LINE, DropTarget, SidebarHit, SidebarItem, SpaceLayout, layout_space,
 };
+pub use self::scroll::{LIST_SCROLLER_MIN, LIST_SCROLLER_WIDTH};
 pub use self::strip::{
     STRIP_GROUP_WIDTH, STRIP_HEIGHT, STRIP_ICON, STRIP_SPACE_MAX, STRIP_TAB_HEIGHT, STRIP_TAB_MAX,
     STRIP_TAB_MIN, StripBar, layout_strip, strip_bar, strip_page_frame,

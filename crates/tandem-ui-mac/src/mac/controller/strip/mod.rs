@@ -92,7 +92,8 @@ impl State {
             Some(bar) => {
                 layout::layout_strip(space, self.browser.essentials(), bar.tabs.width, bar.center)
             }
-            None => layout::layout_space(space, self.browser.essentials(), width),
+            None => layout::layout_space(space, self.browser.essentials(), width)
+                .scrolled(self.list_scroll.of(space.id())),
         }
     }
 
@@ -133,6 +134,8 @@ impl State {
 
         let bar = self.strip_bar();
         ui.pages_clip.setFrame(ns_rect(bar.tabs));
+        ui.list_scroller.setHidden(true);
+        ui.list_edge.setHidden(true);
         ui.essentials.setFrame(ns_rect(bar.tabs));
         let active = self.browser.active_space_index();
         let offset = self.swipe_offset();
@@ -144,8 +147,12 @@ impl State {
             page.view.setFrame(ns_rect(layout::strip_page_frame(
                 index, active, bar.tabs, offset,
             )));
+            // Nothing scrolls in the strip: the list covers the whole page.
+            page.list.setFrame(page.view.bounds());
+            page.list.setBoundsOrigin(NSPoint::new(0.0, 0.0));
             // The space button names the space.
             let layout = self.space_layout(space, sb.width, Some(&bar));
+            super::sidebar::hang_rows(page, &layout, dragged);
             self.apply_agent_frames(page, space, &layout, chrome, dragged);
             if index == active {
                 self.apply_tile_frames(&layout, dragged);

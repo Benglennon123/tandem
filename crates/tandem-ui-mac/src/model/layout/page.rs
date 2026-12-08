@@ -125,6 +125,15 @@ pub struct SpaceLayout {
     pub items: Vec<(SidebarItem, Rect)>,
     /// Bottom of the last item.
     pub height: f64,
+    /// Where your tabs' list starts, under the "New tab" row. Everything above
+    /// it holds still. Rows scrolled above it are hidden and take no clicks.
+    pub list_top: f64,
+    /// How far the list is scrolled, already applied to every row in it.
+    pub scroll: f64,
+    /// How many of `items` hold still above the list. The rest scroll.
+    pub fixed: usize,
+    /// How many of the drop gaps hold still above the list.
+    pub(super) fixed_gaps: usize,
     /// The "Clear" button, on a clearable group with tabs in it.
     pub clear: Option<(Section, Rect)>,
     /// The Essentials grid, when the window has any.
@@ -198,6 +207,11 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
         Rect::new(SIDEBAR_PAD, y, inner, ROW_HEIGHT),
     ));
     y += ROW_HEIGHT + ROW_GAP;
+    // Your tabs scroll under the "New tab" row. Everything above holds still.
+    let list_top = y - ROW_GAP;
+    let fixed = items.len();
+    // The first gap aims at the hairline, so it holds still too.
+    let fixed_gaps = gaps.len() + 1;
     let first = Some((rule.max_y(), y - ROW_GAP / 2.0));
     y = listed::lay_out(page, Section::Tabs, first, y, inner, &mut items, &mut gaps);
     y += GROUP_GAP - ROW_GAP;
@@ -212,6 +226,10 @@ pub fn layout_space(page: &Space, essentials: &[TabId], width: f64) -> SpaceLayo
     SpaceLayout {
         items,
         height: y,
+        list_top,
+        scroll: 0.0,
+        fixed,
+        fixed_gaps,
         clear,
         grid,
         agents: agents_rect,
@@ -234,6 +252,16 @@ impl SpaceLayout {
         if self.is_across() { x } else { y }
     }
 
+    /// The drop gaps in view: those above the list, and those in it not
+    /// scrolled above its top.
+    fn shown_gaps(&self) -> impl Iterator<Item = &Gap> {
+        self.gaps
+            .iter()
+            .enumerate()
+            .filter(|(i, g)| *i < self.fixed_gaps || g.aim >= self.list_top)
+            .map(|(_, g)| g)
+    }
+
     /// Frame of an item.
     #[must_use]
     pub fn rect_of(&self, item: SidebarItem) -> Option<Rect> {
@@ -248,7 +276,13 @@ impl SpaceLayout {
         {
             return Some(SidebarHit::Clear(section));
         }
-        let (item, rect) = self.items.iter().find(|(_, r)| r.contains(x, y))?;
+        // Above the list, rows scrolled under it take no clicks.
+        let in_list = y >= self.list_top;
+        let (_, (item, rect)) = self
+            .items
+            .iter()
+            .enumerate()
+            .find(|(i, (_, r))| (in_list || *i < self.fixed) && r.contains(x, y))?;
         match item {
             // A tab too narrow for its title, a pinned icon in the strip, has no close.
             SidebarItem::Tab(id)
@@ -291,8 +325,7 @@ impl SpaceLayout {
         }
         let at = self.along(x, y);
         let gap = self
-            .gaps
-            .iter()
+            .shown_gaps()
             .filter(|g| g.section.accepts(agent))
             .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
         let index = settle(gap.section, gap.index, gap.folder, from, from_folder)?;
@@ -320,8 +353,7 @@ impl SpaceLayout {
     ) -> Option<DropTarget> {
         let at = self.along(x, y);
         let gap = self
-            .gaps
-            .iter()
+            .shown_gaps()
             .filter(|g| g.top)
             .min_by(|a, b| (a.aim - at).abs().total_cmp(&(b.aim - at).abs()))?;
         let (section, start) = from;

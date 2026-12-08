@@ -178,6 +178,7 @@ impl ChromeController {
             hold: hold::Holding::new(&this),
             menu: tab_menu::TabMenu::default(),
             swipe: None,
+            list_scroll: Default::default(),
             shown_space,
             quit_on_close: false,
             session: None,

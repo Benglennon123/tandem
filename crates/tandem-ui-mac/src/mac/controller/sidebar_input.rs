@@ -290,12 +290,13 @@ impl State {
             }
             ScrollPhase::Changed => {
                 let Some(total) = self.swipe else {
-                    return false;
+                    // A vertical gesture scrolls the tab list.
+                    return self.scroll_list(dy);
                 };
                 if total == 0.0 && dy.abs() > dx.abs() {
                     // Vertical scroll, not a space swipe.
                     self.swipe = None;
-                    return false;
+                    return self.scroll_list(dy);
                 }
                 self.swipe = Some(total + dx);
                 self.render(0.0);
@@ -316,7 +317,8 @@ impl State {
                 self.render(SPACE_DURATION);
                 true
             }
-            ScrollPhase::Other => false,
+            // Momentum and mouse wheels scroll the list when they run up or down.
+            ScrollPhase::Other => dy.abs() > dx.abs() && self.scroll_list(dy),
         }
     }
 

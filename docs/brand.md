@@ -195,9 +195,11 @@ Tab handling is yours, so it stays in ink.
 | `tile-rest` | `wash` at 50 percent | An Essentials tile at rest, so it reads as a tile |
 | `icon-plate` | `ink`, radius 5 on the 20 pt icon, icon at 70 percent | Behind a site icon that reads on neither appearance's tile any other way |
 | `folder-indent` | 16 pt | How far tabs in a folder sit in from loose tabs |
+| `list-scroller` | 3 pt wide, `ink-3`, fully round, at least 24 pt long | The scroll bar at the sidebar's right edge while your tabs overflow |
 
 - The active tab is cut from the page. Its row is `sheet`, and while the sidebar sits beside the page the row runs flat into the page's left edge, like a folder tab. Only its left corners are round. When the sidebar floats over the page it is a plain `sheet` row.
 - Hover is `wash` at 60 percent, so it never looks like the active tab.
+- Essentials, pinned tabs, the hairline and the "New tab" row hold still. Your tabs and the agent tabs under them scroll beneath the "New tab" row once they run past the foot. While they overflow, the `list-scroller` shows how far down you are. While any are scrolled under, a `rule` hairline runs along the list's top, inset like the tabs hairline. The newly active tab scrolls into view.
 - The active tab's title is `ink` in medium weight. Every other tab title is `ink-2`, so the tab you are on reads first.
 - Hold a dragged tab on the middle of another tab for `hold` and that row takes `wash` and a 1 pt `ink` outline, and the drop line hides. Letting go makes a folder of the two and asks for its name. Holding on a folded folder opens it. The row edges still aim between rows.
 - A dragged row follows the pointer. The other rows hold still and the line shows where it lands. Over a space dot, that dot fills as the active one does. Letting go settles rows with `base`.

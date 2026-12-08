@@ -45,6 +45,9 @@ impl Drag {
     }
 }
 
+/// A lifted view, its parent while lifted, and where page coordinates start in it.
+type Lifted = (Retained<Surface>, Retained<NSView>, (f64, f64));
+
 impl State {
     /// The pointer moved with a tab pressed.
     pub(super) fn drag_moved(&mut self, layout: &layout::SpaceLayout, x: f64, y: f64) -> bool {
@@ -55,7 +58,7 @@ impl State {
         if !drag.active && dx.hypot(dy) >= DRAG_SLOP {
             drag.active = true;
             // Lift the dragged row or tile above its neighbours.
-            if let Some((view, parent)) = self.lifted_view(drag.item) {
+            if let Some((view, parent, _)) = self.lifted_view(drag.item) {
                 view.removeFromSuperview();
                 parent.addSubview(&view);
             }
@@ -83,8 +86,8 @@ impl State {
             y - drag.grab.1
         };
         let frame = Rect::new(left, top, rect.width, rect.height);
-        if let Some((view, _)) = self.lifted_view(drag.item) {
-            view.setFrame(ns_rect(frame));
+        if let Some((view, _, (ox, oy))) = self.lifted_view(drag.item) {
+            view.setFrame(ns_rect(frame.offset(ox, oy)));
         }
         let (cx, cy) = frame.center();
         drag.space = None;
@@ -118,18 +121,36 @@ impl State {
         true
     }
 
-    /// The view a drag moves, and the view it sits in: a row in the active page,
-    /// or a tile in the Essentials view.
-    fn lifted_view(&self, item: SidebarItem) -> Option<(Retained<Surface>, Retained<Surface>)> {
+    /// The view a drag moves, the view it sits in while lifted, and where page
+    /// coordinates start in that view. A tile stays in the Essentials view. A
+    /// row lifts out of its page into the sidebar, so the list's clip under the
+    /// grid never hides it. [`State::drag_ended`] puts it back.
+    fn lifted_view(&self, item: SidebarItem) -> Option<Lifted> {
         match item {
             SidebarItem::Essential(tab) => {
                 let tile = self.ui.tiles.get(&tab)?;
-                Some((tile.root.clone(), self.ui.essentials.clone()))
+                let parent = Retained::into_super(self.ui.essentials.clone());
+                Some((tile.root.clone(), parent, (0.0, 0.0)))
             }
-            _ => Some((
-                self.active_row(item)?.root.clone(),
-                self.active_page_view()?,
-            )),
+            _ => {
+                let parent = Retained::into_super(self.ui.sidebar.clone());
+                Some((
+                    self.active_row(item)?.root.clone(),
+                    parent,
+                    self.page_origin(),
+                ))
+            }
+        }
+    }
+
+    /// Puts a lifted row back in the active page, where the next render frames it.
+    fn set_down(&self, item: SidebarItem) {
+        if item.is_tile() {
+            return;
+        }
+        if let (Some(row), Some(page)) = (self.active_row(item), self.active_page_view()) {
+            row.root.removeFromSuperview();
+            page.addSubview(&row.root);
         }
     }
 
@@ -139,6 +160,9 @@ impl State {
         let Some(drag) = self.drag.take() else {
             return;
         };
+        if drag.active {
+            self.set_down(drag.item);
+        }
         let held = self.end_hold();
         if let (true, Some(held), Some(tab)) = (drag.active, held, drag.item.tab()) {
             self.ui.drop_line.setHidden(true);

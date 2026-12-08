@@ -31,8 +31,12 @@ impl SpaceLayout {
     #[must_use]
     pub fn hold_target(&self, x: f64, y: f64, dragged: SidebarItem) -> Option<HoldTarget> {
         let across = self.is_across();
-        let (item, rect) = self.items.iter().find(|(i, r)| {
-            *i != dragged && (r.contains(x, y) || (across && x >= r.x && x < r.max_x()))
+        // Rows scrolled above the list hold nothing.
+        let in_list = y >= self.list_top;
+        let (_, (item, rect)) = self.items.iter().enumerate().find(|(n, (i, r))| {
+            *i != dragged
+                && (in_list || *n < self.fixed)
+                && (r.contains(x, y) || (across && x >= r.x && x < r.max_x()))
         })?;
         let (at, start, size) = if across {
             (x, rect.x, rect.width)
