@@ -166,6 +166,27 @@ pub(super) fn keep(key: &str, jpeg: Vec<u8>, fit: Fit, site: Option<String>) {
     }
 }
 
+/// True when `key` has a picture young enough to show in some view.
+pub(super) fn has(key: &str) -> bool {
+    with_index(|book| {
+        let now = now();
+        book.index()
+            .get(key)
+            .is_some_and(|e| now.saturating_sub(e.taken) < tandem_picture_book::index::MAX_AGE)
+    })
+    .unwrap_or(false)
+}
+
+/// Drops the picture of `key`, if there is one.
+pub(super) fn forget(key: &str) {
+    with_index(|book| {
+        if let Some(file) = book.index().forget(key) {
+            book.remove(vec![file]);
+            book.changed();
+        }
+    });
+}
+
 /// The picture of `key` for a view `place`, if one fits: decoded ahead if it
 /// was, else read now to decode when drawn. Counts as a use.
 pub(super) fn image(key: &str, place: Fit) -> Option<Retained<NSImage>> {

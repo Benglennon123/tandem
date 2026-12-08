@@ -477,12 +477,18 @@ mod tests {
     fn soon_is_off_unless_the_policy_sets_it() {
         let (b, mut idle, _, start) = soon_setup(3);
         idle.set_policy(UnloadPolicy::default());
-        assert!(idle.due_soon(&b, |_| true, |_| false, start + MIN).is_empty());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
         idle.set_policy(UnloadPolicy {
             soon: Some(SOON_AFTER),
             ..UnloadPolicy::after(None)
         });
-        assert!(idle.due_soon(&b, |_| true, |_| false, start + MIN).is_empty());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
     }
 
     #[test]
@@ -499,7 +505,10 @@ mod tests {
         let (mut b, mut idle, hidden, start) = soon_setup(3);
         assert!(b.set_pinned(hidden[0], true).is_ok());
         assert!(b.add_essential(hidden[1], 0).is_ok());
-        assert!(idle.due_soon(&b, |_| true, |_| false, start + MIN).is_empty());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
     }
 
     #[test]
@@ -507,6 +516,9 @@ mod tests {
         let (mut b, mut idle, hidden, start) = soon_setup(3);
         assert!(b.set_audio_playing(hidden[0], true).is_ok());
         idle.download(hidden[1], DownloadId(1), true);
-        assert!(idle.due_soon(&b, |_| true, |_| false, start + MIN).is_empty());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
     }
 }

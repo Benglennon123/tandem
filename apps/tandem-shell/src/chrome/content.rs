@@ -285,7 +285,15 @@ impl PageStart {
         // A page that loads again scrolled down would jump from a picture of its
         // top, so only a page that opens at its top shows one.
         let picture = || {
-            if self.private.is_some() || crate::places::scrolled(self.tab) {
+            if self.private.is_some() {
+                return None;
+            }
+            // The tab's own picture shows it as it was left, scrolled or not.
+            if let Some(own) = crate::picture_book::tab_picture(self.profile, self.tab, &self.view)
+            {
+                return Some(own);
+            }
+            if crate::places::scrolled(self.tab) {
                 return None;
             }
             let shown: Vec<TabId> = lock(&self.shown).iter().copied().collect();
@@ -471,6 +479,7 @@ impl ContentSource for CefContent {
     fn tab_closed(&mut self, tab: TabId) {
         crate::places::forget(tab);
         crate::last_frames::forget(tab);
+        crate::picture_book::forget_tab(tab);
         super::reloads::closed(tab);
         self.drop_page(tab);
     }
@@ -483,6 +492,7 @@ impl ContentSource for CefContent {
         if reason == UnloadReason::Profile {
             // It loads again in another profile: its picture belongs to this one.
             crate::last_frames::forget(tab);
+            crate::picture_book::forget_tab(tab);
         }
         self.drop_page(tab);
     }
@@ -526,7 +536,13 @@ impl ContentSource for CefContent {
                         let Some(frame) = frame else { return };
                         crate::picture_book::taken(tab, &frame);
                         // Shown again meanwhile: the tab is live, keep no last frame.
-                        if !lock(&again).contains(&tab) {
+                        if lock(&again).contains(&tab) {
+                            return;
+                        }
+                        // With one live page, the frame goes to disk, not memory.
+                        let on_disk = tandem_core::flags::ONE_LIVE_PAGE.is_on()
+                            && crate::picture_book::keep_tab(tab, &frame);
+                        if !on_disk {
                             crate::last_frames::keep(tab, frame.jpeg, &frame.url);
                         }
                     },
@@ -633,7 +649,8 @@ impl ContentSource for CefContent {
             .get(&tab)
             .and_then(|page| page.holds_input())
             == Some(false);
-        !quiet || !crate::last_frames::has(tab)
+        let picture = crate::last_frames::has(tab) || crate::picture_book::has_tab_picture(tab);
+        !quiet || !picture
     }
 
     fn site_blocking(&self, tab: &Tab) -> Option<bool> {

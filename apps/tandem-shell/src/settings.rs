@@ -31,6 +31,7 @@ thread_local! {
 /// when you leave its tab, in every window open now and later.
 fn apply_tabs(tabs: tandem_settings::TabSettings) {
     let mut policy = UnloadPolicy::after(tabs.unload_after());
+    // `TANDEM_ONE_LIVE_PAGE`: quiet hidden tabs unload after 30 s.
     if tandem_core::flags::ONE_LIVE_PAGE.is_on() {
         policy.soon = Some(tandem_ui_mac::model::unload::SOON_AFTER);
     }

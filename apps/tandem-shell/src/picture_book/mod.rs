@@ -31,7 +31,7 @@ use objc2_app_kit::{NSImage, NSView};
 use tandem_core::flags::PICTURE_BOOK;
 use tandem_core::{SessionId, TabId};
 use tandem_engine_cef::embed::{BrowserHandle, PageFrame, post_to_ui_after};
-use tandem_picture_book::{Fit, key_of};
+use tandem_picture_book::{Fit, key_of, tab_key_of};
 use tandem_ui_mac::mac::appears_dark;
 use tandem_ui_mac::model::last_frame::{is_sign_out, site_of};
 
@@ -53,6 +53,8 @@ struct Bound {
 thread_local! {
     static ON: Cell<Option<bool>> = const { Cell::new(None) };
     static TABS: RefCell<HashMap<TabId, Bound>> = RefCell::new(HashMap::new());
+    /// Tabs with a picture of their own, and the profile it is kept in.
+    static TAB_PICTURES: RefCell<HashMap<TabId, Option<SessionId>>> = RefCell::new(HashMap::new());
 }
 
 /// True when the picture book is on.
@@ -75,6 +77,12 @@ pub(crate) fn open() {
 fn key(profile: Option<SessionId>, url: &str) -> Option<String> {
     let profile = profile.map(|p| p.to_string()).unwrap_or_default();
     key_of(&profile, url)
+}
+
+/// The key of `tab`'s own picture in `profile`.
+fn tab_key(profile: Option<SessionId>, tab: TabId) -> String {
+    let profile = profile.map(|p| p.to_string()).unwrap_or_default();
+    tab_key_of(&profile, &tab.to_string())
 }
 
 /// Where a picture would show in `view`: its size and appearance.
@@ -152,6 +160,54 @@ pub(crate) fn taken(tab: TabId, frame: &PageFrame) {
         "picture taken"
     );
     book::keep(&key, frame.jpeg.clone(), fit, site_of(&frame.url));
+}
+
+/// Keeps `frame` as the tab's own picture, wherever its page was scrolled, for
+/// when it comes back after unloading. With `TANDEM_ONE_LIVE_PAGE` this takes
+/// the place of the last frame kept in memory. Returns false if it was not
+/// kept: the book is off or the tab is not bound.
+pub(crate) fn keep_tab(tab: TabId, frame: &PageFrame) -> bool {
+    if !on() {
+        return false;
+    }
+    let Some((profile, fit, _)) = place_of(tab) else {
+        return false;
+    };
+    tracing::debug!(%tab, kb = frame.jpeg.len() >> 10, "tab picture taken");
+    TAB_PICTURES.with(|t| t.borrow_mut().insert(tab, profile));
+    book::keep(
+        &tab_key(profile, tab),
+        frame.jpeg.clone(),
+        fit,
+        site_of(&frame.url),
+    );
+    true
+}
+
+/// True when the tab has its own picture to show if it unloads.
+pub(crate) fn has_tab_picture(tab: TabId) -> bool {
+    let profile = TAB_PICTURES.with(|t| t.borrow().get(&tab).copied());
+    on() && profile.is_some_and(|profile| book::has(&tab_key(profile, tab)))
+}
+
+/// The tab's own picture in `profile`, for a new browser filling `view`.
+pub(crate) fn tab_picture(
+    profile: Option<SessionId>,
+    tab: TabId,
+    view: &NSView,
+) -> Option<Retained<NSImage>> {
+    if !on() {
+        return None;
+    }
+    book::image(&tab_key(profile, tab), fit_of(view))
+}
+
+/// The tab closed or moved profile: its own picture goes.
+pub(crate) fn forget_tab(tab: TabId) {
+    let profile = TAB_PICTURES.with(|t| t.borrow_mut().remove(&tab));
+    if let Some(profile) = profile {
+        book::forget(&tab_key(profile, tab));
+    }
 }
 
 /// The tab's page finished loading. Captures it a moment later if it is still
