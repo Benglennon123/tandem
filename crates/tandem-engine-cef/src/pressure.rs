@@ -12,6 +12,11 @@
 //!
 //! The notification goes through one page's DevTools, but Chromium sends it to
 //! every process, so one page is enough. A level of `critical` freed less.
+//!
+//! A protocol message opens a DevTools session on that page for its life, and
+//! with CEF patch 0011 a page with one never shares its renderer. So when a
+//! site's tabs share renderers ([`crate::share_renderers`]), the notification
+//! goes as `Tandem.relieveMemory`, which the patched controller answers itself.
 
 use cef::*;
 use serde_json::json;
@@ -28,11 +33,32 @@ pub fn relieve_memory() -> bool {
     };
     let message = crate::cdp::encode(
         CALL,
-        "Memory.simulatePressureNotification",
+        method(tandem_core::flags::SHARE_RENDERERS.is_on()),
         json!({ "level": "moderate" }),
         None,
     );
     host.send_dev_tools_message(Some(&message));
     tracing::debug!(target: "tandem::perf", what = "memory relief", "asked chromium to free caches");
     true
+}
+
+/// The method that sends the notification: tandem's own when renderers are
+/// shared, so no page gets a DevTools session for it.
+fn method(sharing: bool) -> &'static str {
+    if sharing {
+        "Tandem.relieveMemory"
+    } else {
+        "Memory.simulatePressureNotification"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_renderers_relieve_memory_without_a_session() {
+        assert_eq!(method(true), "Tandem.relieveMemory");
+        assert_eq!(method(false), "Memory.simulatePressureNotification");
+    }
 }

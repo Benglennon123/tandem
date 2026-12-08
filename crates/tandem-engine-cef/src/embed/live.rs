@@ -176,6 +176,14 @@ impl LiveBrowser {
         hang::end_hung(self.id())
     }
 
+    /// The other browsers whose page shares this page's renderer process, so a
+    /// crash or [`Self::end_unresponsive`] ends them too. Empty when it shares
+    /// with none, or before its page has loaded. See [`crate::share_renderers`].
+    #[must_use]
+    pub fn sharing_renderer(&self) -> Vec<i32> {
+        crate::renderer_sites::with(|frames| frames.sharing_page_process(self.id()))
+    }
+
     /// Gives a page that stopped responding more time before it counts as hung again.
     pub fn wait_unresponsive(&self) {
         hang::wait_more(self.id());

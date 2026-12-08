@@ -1,0 +1,207 @@
+Lets a site's tabs share a renderer, a few at a time, with agents' tabs kept out.
+
+Chromium's ProcessPerSiteUpToMainFrameThreshold lets a new main frame reuse a
+process of its site while that process holds fewer than N main frames and
+stays under 2 GB. tandem cannot use it as it stands: a DevTools host on any
+frame of a process keeps the process from being reused, and once DevTools has
+ever attached anywhere the mode is off for the rest of the run. A target
+listing or a remote debugging client makes such hosts on every tab, and tandem's
+in-process DevTools makes them on agents' tabs.
+
+TandemProcessReuse, off by default, replaces both DevTools checks with a mark
+CEF's DevTools controller puts on a tab the first time it sends a protocol
+message for it, which happens for every tab an agent drives. A marked tab, or a
+popup it opened, never joins another tab's process, and no tab joins a process
+that holds a marked tab. Tandem.* methods never reach the agent host, so a frame
+capture or a discard does not mark a tab. Tandem.relieveMemory sends the moderate
+memory pressure notification Memory.simulatePressureNotification sends, without
+a session, so freeing caches marks no tab either. Nothing else changes with the
+feature off.
+
+--- a/content/public/browser/devtools_agent_host.h
++++ b/content/public/browser/devtools_agent_host.h
+@@ -263,6 +263,19 @@
+   virtual ~DevToolsAgentHost() {}
+ };
+ 
++// tandem: with the TandemProcessReuse feature on, a tab the embedder drives
++// through its own in-process DevTools, such as an agent's, never shares a
++// renderer process with another tab's main frame, and DevTools no longer turns
++// off main frame process reuse for the other tabs. Marks |web_contents| as
++// driven. The mark stays for the tab's life.
++CONTENT_EXPORT void SetDrivenByEmbedderDevTools(WebContents* web_contents);
++
++// tandem: whether |web_contents|, or the tab that opened it, is marked.
++CONTENT_EXPORT bool IsDrivenByEmbedderDevTools(WebContents* web_contents);
++
++// tandem: whether the TandemProcessReuse feature is on.
++CONTENT_EXPORT bool IsTandemProcessReuseEnabled();
++
+ }  // namespace content
+ 
+ #endif  // CONTENT_PUBLIC_BROWSER_DEVTOOLS_AGENT_HOST_H_
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -147,6 +147,7 @@
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/child_process_host.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/web_contents.h"
+ #include "content/public/browser/global_routing_id.h"
+ #include "content/public/browser/gpu_client.h"
+ #include "content/public/browser/isolated_context_util.h"
+@@ -569,6 +570,12 @@
+   }
+   return false;
+ }
++
++// tandem: see IsTandemProcessReuseEnabled().
++BASE_FEATURE(kTandemProcessReuse, base::FEATURE_DISABLED_BY_DEFAULT);
++
++// tandem: the WebContents user data key that marks a tab the embedder drives.
++const char kDrivenByEmbedderDevToolsKey[] = "tandem_driven_by_embedder_devtools";
+ 
+ bool IsBelowReuseResourceThresholds(RenderProcessHost* host,
+                                     ProcessReusePolicy process_reuse_policy,
+@@ -584,16 +591,25 @@
+   size_t main_frame_count = 0;
+   size_t total_frame_count = 0;
+   bool devtools_attached = false;
++  // tandem: with TandemProcessReuse, only tabs the embedder's own DevTools
++  // drives keep a process from being reused. A DevTools host made by a target
++  // listing or a remote debugging client does not.
++  const bool tandem_reuse = IsTandemProcessReuseEnabled();
+   host->ForEachRenderFrameHost(
+-      [&main_frame_count, &total_frame_count,
+-       &devtools_attached](RenderFrameHost* render_frame_host) {
++      [&main_frame_count, &total_frame_count, &devtools_attached,
++       tandem_reuse](RenderFrameHost* render_frame_host) {
+         ++total_frame_count;
+         if (static_cast<RenderFrameHostImpl*>(render_frame_host)
+                 ->IsOutermostMainFrame()) {
+           ++main_frame_count;
+         }
+ 
+-        if (DevToolsAgentHost::GetForId(
++        if (tandem_reuse) {
++          if (IsDrivenByEmbedderDevTools(
++                  WebContents::FromRenderFrameHost(render_frame_host))) {
++            devtools_attached = true;
++          }
++        } else if (DevToolsAgentHost::GetForId(
+                 render_frame_host->GetDevToolsFrameToken().ToString())) {
+           devtools_attached = true;
+         }
+@@ -1465,6 +1481,33 @@
+ 
+ }  // namespace
+ 
++void SetDrivenByEmbedderDevTools(WebContents* web_contents) {
++  if (web_contents &&
++      !web_contents->GetUserData(kDrivenByEmbedderDevToolsKey)) {
++    web_contents->SetUserData(
++        kDrivenByEmbedderDevToolsKey,
++        std::make_unique<base::SupportsUserData::Data>());
++  }
++}
++
++bool IsDrivenByEmbedderDevTools(WebContents* web_contents) {
++  if (!web_contents) {
++    return false;
++  }
++  if (web_contents->GetUserData(kDrivenByEmbedderDevToolsKey)) {
++    return true;
++  }
++  // A popup an agent's page opens is the agent's too, before the embedder
++  // attaches to it.
++  WebContents* opener =
++      web_contents->GetFirstWebContentsInLiveOriginalOpenerChain();
++  return opener && opener->GetUserData(kDrivenByEmbedderDevToolsKey);
++}
++
++bool IsTandemProcessReuseEnabled() {
++  return base::FeatureList::IsEnabled(kTandemProcessReuse);
++}
++
+ RenderProcessHostImpl::IOThreadHostImpl::IOThreadHostImpl(
+     ChildProcessId render_process_id,
+     base::WeakPtr<RenderProcessHostImpl> weak_host,
+--- a/content/browser/renderer_host/render_frame_host_manager.cc
++++ b/content/browser/renderer_host/render_frame_host_manager.cc
+@@ -74,6 +74,7 @@
+ #include "content/public/browser/child_process_security_policy.h"
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/web_contents.h"
+ #include "content/public/browser/disallow_activation_reason.h"
+ #include "content/public/browser/render_process_host_observer.h"
+ #include "content/public/browser/render_widget_host_iterator.h"
+@@ -419,8 +420,11 @@
+         MainFrameProcessReuseBlockReason::kDisableProcessReuse);
+   }
+ 
++  // tandem: with TandemProcessReuse, tabs the embedder's own DevTools drives
++  // are kept out one by one instead.
+   if (!base::FeatureList::IsEnabled(
+           features::kMainFrameProcessReuseAllowDevToolsAttached) &&
++      !IsTandemProcessReuseEnabled() &&
+       RenderFrameDevToolsAgentHost::WasEverAttachedToAnyFrame()) {
+     return base::unexpected(
+         MainFrameProcessReuseBlockReason::kDevToolsWasEverAttached);
+@@ -516,6 +520,15 @@
+     return;
+   }
+ 
++  // tandem: a tab the embedder's own DevTools drives, such as an agent's,
++  // never moves into another tab's process.
++  if (IsTandemProcessReuseEnabled() &&
++      IsDrivenByEmbedderDevTools(
++          WebContents::FromRenderFrameHost(
++              frame_tree_node->current_frame_host()))) {
++    return;
++  }
++
+   // This policy applies only to new main frame SiteInstances. This ensures
+   // contextual checks (like embedder preference via original_url) are reliable
+   // and avoids conflicts with existing SiteInstance process logic (e.g., DSE).
+--- a/cef/libcef/browser/devtools/devtools_controller.cc
++++ b/cef/libcef/browser/devtools/devtools_controller.cc
+@@ -10,6 +10,7 @@
+ #include "base/functional/callback_helpers.h"
+ #include "base/json/json_reader.h"
+ #include "base/json/json_writer.h"
++#include "base/memory/memory_pressure_listener.h"
+ #include "base/task/thread_pool.h"
+ #include "cef/libcef/browser/devtools/devtools_util.h"
+ #include "cef/libcef/browser/thread_util.h"
+@@ -204,6 +205,20 @@
+   const int message_id = parsed->FindInt("id").value_or(0);
+   if (*method == "Tandem.discard") {
+     DeliverMessage(DiscardReply(message_id, DiscardContents()));
++    return true;
++  }
++  if (*method == "Tandem.relieveMemory") {
++    // tandem: Memory.simulatePressureNotification at a moderate level. A
++    // protocol message would open a session, which keeps the tab from sharing
++    // its renderer.
++    base::MemoryPressureListener::SimulatePressureNotification(
++        base::MEMORY_PRESSURE_LEVEL_MODERATE);
++    base::DictValue reply;
++    reply.Set("id", message_id);
++    reply.Set("result", base::DictValue());
++    std::string json;
++    base::JSONWriter::Write(reply, &json);
++    DeliverMessage(json);
+     return true;
+   }
+   if (*method == "Tandem.restore") {
+@@ -322,6 +337,9 @@
+   if (!agent_host_) {
+     agent_host_ =
+         content::DevToolsAgentHost::GetOrCreateFor(inspected_contents_);
++    // tandem: a tab driven through in-process DevTools never shares its
++    // renderer with another tab. Tandem.* methods never get here.
++    content::SetDrivenByEmbedderDevTools(inspected_contents_);
+     if (agent_host_) {
+       agent_host_->AttachClient(this);
+       for (auto& observer : observers_) {

@@ -234,6 +234,23 @@ impl PageProblem {
         Self::new(ProblemKind::Unresponsive, url, false)
     }
 
+    /// The page stopped responding, and `others` more tabs share its process, so
+    /// reloading it reloads them too. The sheet says so.
+    #[must_use]
+    pub fn unresponsive_sharing(url: &str, others: usize) -> Self {
+        let mut problem = Self::unresponsive(url);
+        match others {
+            0 => {}
+            1 => problem
+                .message
+                .push_str(" 1 other tab of this site reloads with it."),
+            n => problem
+                .message
+                .push_str(&format!(" {n} other tabs of this site reload with it.")),
+        }
+        problem
+    }
+
     /// The copy and choices for `kind`. `can_go_back` offers Go back where it helps.
     #[must_use]
     pub fn new(kind: ProblemKind, url: &str, can_go_back: bool) -> Self {
@@ -565,5 +582,22 @@ mod tests {
         assert_eq!(p.actions(), [ProblemAction::Reload, ProblemAction::Wait]);
         assert!(!p.kind.process_ended());
         copy_is_calm(&p);
+    }
+
+    #[test]
+    fn a_hung_page_names_the_tabs_that_reload_with_it() {
+        let alone = PageProblem::unresponsive_sharing("https://a.test/", 0);
+        assert_eq!(alone, PageProblem::unresponsive("https://a.test/"));
+        let one = PageProblem::unresponsive_sharing("https://a.test/", 1);
+        assert!(
+            one.message
+                .ends_with(" 1 other tab of this site reloads with it.")
+        );
+        let two = PageProblem::unresponsive_sharing("https://a.test/", 2);
+        assert!(
+            two.message
+                .ends_with(" 2 other tabs of this site reload with it.")
+        );
+        assert_eq!(two.actions(), alone.actions());
     }
 }
