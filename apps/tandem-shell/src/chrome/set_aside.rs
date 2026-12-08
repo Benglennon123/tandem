@@ -22,6 +22,11 @@ pub(super) fn keep(tab: TabId, kept: SetAside) {
     KEPT.with(|k| k.borrow_mut().insert(tab, kept));
 }
 
+/// True when `tab`'s browser is kept.
+pub(super) fn holds(tab: TabId) -> bool {
+    KEPT.with(|k| k.borrow().contains_key(&tab))
+}
+
 /// Takes `tab`'s kept browser, to show it again.
 pub(super) fn take(tab: TabId) -> Option<SetAside> {
     KEPT.with(|k| k.borrow_mut().remove(&tab))

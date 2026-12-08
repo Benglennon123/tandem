@@ -9,17 +9,22 @@ the tab is shown. CEF has no call for it.
 
 "Tandem.discard" is no protocol method. As with Tandem.captureSurface, the
 DevTools controller answers it itself, without a session: it discards a
-hidden page and answers result.discarded. It needs the WebContentsDiscard
-feature, which tandem turns on with --enable-features only behind
-TANDEM_DISCARD_KEEPS_HISTORY. Without the feature it answers false and
-nothing changes.
+hidden page and answers result.discarded. "Tandem.restore" loads a
+discarded page's entry again at once, even while hidden, as showing it
+would, so tandem can load a tab ahead when the pointer rests on it.
+
+Discarding needs the WebContentsDiscard feature, which tandem turns on with
+--enable-features only behind TANDEM_DISCARD_KEEPS_HISTORY. Without the
+feature it answers false and nothing changes.
 
 diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/browser/devtools/devtools_controller.cc
 --- a/cef/libcef/browser/devtools/devtools_controller.cc
 +++ b/cef/libcef/browser/devtools/devtools_controller.cc
-@@ -18,7 +18,9 @@
+@@ -17,8 +17,11 @@
+ #include "content/public/browser/browser_task_traits.h"
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/render_widget_host_view.h"
 +#include "content/public/browser/visibility.h"
  #include "content/public/browser/web_contents.h"
@@ -27,7 +32,7 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
  #include "third_party/skia/include/core/SkBitmap.h"
  #include "ui/gfx/codec/jpeg_codec.h"
  #include "ui/gfx/geometry/size_conversions.h"
-@@ -45,6 +47,18 @@
+@@ -45,6 +48,18 @@
    return json;
  }
  
@@ -46,7 +51,7 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
  }  // namespace
  
  CefDevToolsController::CefDevToolsController(
-@@ -187,6 +201,10 @@
+@@ -187,6 +202,17 @@
      return false;
    }
    const int message_id = parsed->FindInt("id").value_or(0);
@@ -54,10 +59,17 @@ diff --git a/cef/libcef/browser/devtools/devtools_controller.cc b/cef/libcef/bro
 +    DeliverMessage(DiscardReply(message_id, DiscardContents()));
 +    return true;
 +  }
++  if (*method == "Tandem.restore") {
++    // tandem: loads a discarded page's entry again now, shown or not, with
++    // its cached state, as showing it would. Nothing for a page not discarded.
++    inspected_contents_->GetController().LoadIfNecessary();
++    DeliverMessage(DiscardReply(message_id, inspected_contents_->WasDiscarded()));
++    return true;
++  }
    if (*method != "Tandem.captureSurface") {
      DeliverMessage(CaptureReply(message_id, std::nullopt));
      return true;
-@@ -265,6 +283,27 @@
+@@ -265,6 +291,27 @@
    return true;
  }
  

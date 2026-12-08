@@ -6,10 +6,11 @@
 //! only its page goes: its view leaves the window and Chromium discards the
 //! page. The main frame commits an empty document, its renderer ends once
 //! nothing else uses it, and the navigation entries stay in the browser
-//! process. Showing the tab again puts the same view in the new parent, and
-//! Chromium loads the current entry again.
+//! process. Showing the tab again, or loading it ahead, puts the same view in
+//! the new parent and asks Chromium to load the current entry again at once,
+//! with its cached state, through [`RESTORE`].
 //!
-//! [`DISCARD`] is no protocol method: the patched DevTools controller answers it
+//! [`DISCARD`] and [`RESTORE`] are no protocol methods: the patched DevTools controller answers it
 //! in the browser process without a session. See
 //! `scripts/release/cef-patches/0009-discard-keeps-history.patch`. A CEF without
 //! it answers with an error, and the tab closes as before.
@@ -24,6 +25,9 @@ use super::{BrowserHandle, EmbeddedBrowser, devtools, post_to_ui};
 
 /// Not a protocol method. See the module doc.
 const DISCARD: &str = "Tandem.discard";
+
+/// Not a protocol method. Loads a discarded page's entry again, shown or not.
+const RESTORE: &str = "Tandem.restore";
 
 /// The Chromium feature `WebContents::Discard` needs. tandem turns it on only
 /// with the flag.
@@ -73,19 +77,32 @@ impl EmbeddedBrowser {
 }
 
 impl SetAside {
-    /// Puts the browser back to fill `parent`. Chromium loads the page again,
-    /// at the entry it was on, once the page is shown.
+    /// Puts the browser back to fill `parent`, and has Chromium load the page
+    /// again now, at the entry it was on, shown or not.
     #[must_use]
     pub fn return_to(self, parent: &NSView) -> EmbeddedBrowser {
         parent.addSubview(&self.view);
         self.page.with_live(super::LiveBrowser::fill_parent);
+        send(self.page.handle(), RESTORE, |_| {});
         self.page
     }
 }
 
-/// Sends [`DISCARD`] on a thread of its own and calls `refused` on the UI
-/// thread unless Chromium answers that the page is discarded.
+/// Sends [`DISCARD`] and calls `refused` on the UI thread unless Chromium
+/// answers that the page is discarded.
 fn ask(handle: BrowserHandle, refused: impl FnOnce() + Send + 'static) {
+    send(handle, DISCARD, move |discarded| {
+        if discarded {
+            tracing::debug!("page discarded, history kept");
+        } else {
+            post_to_ui(refused);
+        }
+    });
+}
+
+/// Sends `method` on a thread of its own, then calls `answered` there with
+/// whether the page is discarded now, false on any failure.
+fn send(handle: BrowserHandle, method: &'static str, answered: impl FnOnce(bool) + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("tandem-discard".to_owned())
         .spawn(move || {
@@ -94,32 +111,29 @@ fn ask(handle: BrowserHandle, refused: impl FnOnce() + Send + 'static) {
                 .build();
             let discarded = runtime.is_ok_and(|rt| {
                 rt.block_on(async {
-                    tokio::time::timeout(TIMEOUT, discard(handle.clone()))
+                    tokio::time::timeout(TIMEOUT, call(handle.clone(), method))
                         .await
                         .unwrap_or(false)
                 })
             });
             devtools::unobserve(&handle);
-            if discarded {
-                tracing::debug!("page discarded, history kept");
-            } else {
-                post_to_ui(refused);
-            }
+            answered(discarded);
         });
     if let Err(error) = spawned {
-        tracing::debug!(%error, "page not discarded");
+        tracing::debug!(%error, method, "not sent");
     }
 }
 
-/// Asks Chromium to discard the page. True if it did.
-async fn discard(handle: BrowserHandle) -> bool {
+/// Sends `method` to the patched DevTools controller. True if it answers that
+/// the page is discarded.
+async fn call(handle: BrowserHandle, method: &str) -> bool {
     let Ok(tools) = devtools::DevTools::attach(handle).await else {
         return false;
     };
-    match tools.call(DISCARD, json!({})).await {
+    match tools.call(method, json!({})).await {
         Ok(reply) => discarded(&reply),
         Err(error) => {
-            tracing::debug!(%error, "page not discarded, is CEF patch 0009 missing?");
+            tracing::debug!(%error, method, "no answer, is CEF patch 0009 missing?");
             false
         }
     }

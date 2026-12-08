@@ -500,6 +500,10 @@ impl ContentSource for CefContent {
         profile: Option<SessionId>,
         mtm: MainThreadMarker,
     ) -> Retained<NSView> {
+        // A tab that kept its browser loads its own entry again, history and all.
+        if super::set_aside::holds(tab.id) {
+            return self.view_for_tab(tab, profile, mtm);
+        }
         // Its first request must already say it loads ahead, so the page starts
         // blank and loads its URL once it is held.
         let blank = Tab {
