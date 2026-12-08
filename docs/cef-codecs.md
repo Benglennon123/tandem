@@ -51,7 +51,7 @@ In a tab, `MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')` and `
 
 ## What it builds
 
-- CEF 158.0.6, branch 8127, commit `23f1736`, the release cef-rs `=158.0.0` pins.
+- CEF 158.0.7, branch 8127, commit `8900448`, the release cef-rs `=158.1.0` pins.
 - arm64, Release only, minimal distribution.
 - `is_official_build=true proprietary_codecs=true ffmpeg_branding=Chromium media_use_openh264=false`, with ThinLTO and PGO as Chrome ships. `proprietary_codecs` turns on Chromium's MP4, ADTS and MPEG-2 TS parsers and the macOS decoder paths. The `Chromium` FFmpeg config has no H.264 or AAC decoder. `media_use_openh264=false` leaves out OpenH264 and WebRTC's FFmpeg H.264 decoder.
 - Our patches from `scripts/release/cef-patches/`, applied after CEF's own. See below.
@@ -73,7 +73,7 @@ Chromium decodes H.264 through VideoToolbox already, with FFmpeg as its fallback
 | `0007` | Answers `Tandem.captureSurface` in CEF's DevTools controller with a copy of the page's surface, so last and seen frames open no DevTools session in the page's renderer. See `docs/research/instant-experiments.md` |
 | `0009` | Answers `Tandem.discard` in CEF's DevTools controller: discards a hidden page as Chrome's tab discarding does, keeping its browser and back and forward history. Needs the `WebContentsDiscard` feature, which tandem turns on only with `TANDEM_DISCARD_KEEPS_HISTORY`. See `docs/research/instant-everything/discard-keeps-history.md` |
 
-The sync and gen phases apply them, and skip one already applied. A patch that applies neither way stops the build there, before hours of compiling.
+The sync and gen phases apply them, and skip one already applied. A later patch can edit lines an earlier one added, as `0009` does on `0007`, so the script finds the applied ones on copies of the files, taking them off from the last down. The tree and its file times stay as they are. A patch that applies neither way stops the build there, before hours of compiling.
 
 What still does not play, as in Safari: H.264 High 10, 4:2:2 and 4:4:4. H.264 needs the GPU process, so with `--disable-accelerated-video-decode` it does not play. A raw `.aac` file in a plain `<audio>` element does not play, since FFmpeg's ADTS demuxer is not in the `Chromium` config. AAC through Media Source does.
 
@@ -169,7 +169,9 @@ When cef-rs moves to a new CEF version:
 4. Run the script again with the same work dir.
 5. If a patch no longer applies, the sync phase stops. Make the same change by hand in `chromium/src`, write the patch again with `git -C chromium/src diff -- <files>` under its note, and run `--from gen`.
 
-A patch release on the same branch reuses the checkout and the build output, so only what changed compiles. A new branch moves Chromium too. The script passes `--force-update`, so CEF's `automate-git.py` deletes the old checkout and checks the new tag out from the git cache. That and the build are close to a full first build.
+A CEF release that keeps the Chromium tag reuses the checkout and the build output, so only what changed compiles. Most CEF releases move to a new Chromium tag, even on the same branch, as 158.0.7 did. The script passes `--force-update`, so CEF's `automate-git.py` deletes the old checkout, build output included, and checks the new tag out from the git cache. That and the build are a full first build.
+
+If that sync dies partway, `automate-git.py` sees the new tag already checked out and does not sync again, so the dependencies stay half fetched. Finish it by hand in `chromium_git/chromium`, with the script's environment: `gclient sync --nohooks --no-history`, then `gclient runhooks`, then run the script with `--from gen`. Or delete `chromium_git/chromium/src` and run the script again.
 
 ## Licensing
 

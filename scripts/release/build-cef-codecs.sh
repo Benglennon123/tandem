@@ -41,10 +41,10 @@
 # Runs unattended. Exits non-zero on the first failure. Logs go to $WORK/logs.
 set -euo pipefail
 
-# The CEF release cef-rs pins (cef-dll-sys 158.0.0+158.0.6). Bump all three together.
-cef_version="${CEF_CODECS_VERSION:-158.0.6}"
+# The CEF release cef-rs pins (cef-dll-sys 158.1.0+158.0.7). Bump all three together.
+cef_version="${CEF_CODECS_VERSION:-158.0.7}"
 cef_branch="${CEF_CODECS_BRANCH:-8127}"
-cef_commit="${CEF_CODECS_COMMIT:-23f1736e2d5e65155607a588e09ab3efd254dd38}"
+cef_commit="${CEF_CODECS_COMMIT:-89004482e7003e635a6178275ac8c294c1512103}"
 
 apfs_image=/Volumes/External-ssd/cef-build.sparsebundle
 apfs_work=/Volumes/cef-build
@@ -228,6 +228,9 @@ phase_sync() {
     apply_patches
     return 0
   fi
+  # automate-git moves CEF to the new commit before gclient sync, so a sync that dies
+  # partway must not leave the old stamp to skip the next run.
+  rm -f "$work/.done-sync"
   fetch_automate
   # --no-build and --no-distrib: this phase only syncs and patches. The later phases
   # run gn, ninja and make_distrib themselves, so we control parallelism and resume.
@@ -262,11 +265,35 @@ phase_sync() {
 # build here, before hours of compiling. After a CEF bump, refresh it by hand.
 apply_patches() {
   [[ -d "$patches" ]] || die "no patches folder at $patches. Copy cef-patches/ next to the script."
-  local patch name count=0
-  for patch in "$patches"/*.patch; do
-    [[ -e "$patch" ]] || continue
+  local list
+  list=("$(cd "$patches" && pwd)"/*.patch)
+  [[ -e "${list[0]}" ]] || die "no patches in $patches"
+  # A later patch can edit lines an earlier one added, so the earlier one only reverses
+  # once the later is off. Work out which are applied on copies of the files they
+  # touch, taking them off from the last down, so the tree and its file times stay.
+  local scratch rel i
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/cef-patches.XXXXXX")"
+  for i in "${!list[@]}"; do
+    git apply --numstat "${list[i]}" | cut -f3
+  done | sort -u | while IFS= read -r rel; do
+    if [[ -e "$src/$rel" ]]; then
+      mkdir -p "$scratch/$(dirname "$rel")"
+      cp -p "$src/$rel" "$scratch/$rel"
+    fi
+  done
+  local applied=()
+  for (( i = ${#list[@]} - 1; i >= 0; i-- )); do
+    if (cd "$scratch" && git apply --reverse --check "${list[i]}" 2>/dev/null); then
+      (cd "$scratch" && git apply --reverse "${list[i]}")
+      applied[i]=1
+    fi
+  done
+  rm -rf "$scratch"
+  local patch name
+  for i in "${!list[@]}"; do
+    patch="${list[i]}"
     name="$(basename "$patch")"
-    if git -C "$src" apply --reverse --check "$patch" 2>/dev/null; then
+    if [[ "${applied[i]:-}" == 1 ]]; then
       log "patch $name: already applied"
     elif git -C "$src" apply --check "$patch" 2>/dev/null; then
       git -C "$src" apply "$patch"
@@ -275,9 +302,7 @@ apply_patches() {
       git -C "$src" apply --check "$patch" 2>&1 | sed 's/^/  /' >&2 || true
       die "patch $name does not apply to this Chromium. Refresh it for the new CEF."
     fi
-    count=$((count + 1))
   done
-  [[ "$count" -gt 0 ]] || die "no patches in $patches"
 }
 
 # DEPOT_TOOLS_UPDATE=0 also skips depot_tools' own Python setup, which gn and
