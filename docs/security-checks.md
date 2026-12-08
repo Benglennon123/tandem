@@ -1,6 +1,6 @@
 # Security checks
 
-The security suite looks for known holes in what tandem ships and how it is built. It runs every night at 04:00 UTC in `.github/workflows/security.yml`, and on pull requests that touch what it checks. Each check takes about a minute and none of them builds the app.
+The security suite looks for known holes in what tandem ships and how it is built. It runs in `.github/workflows/security.yml` on every pull request and push to main, and every night at 04:00 UTC, since new advisories and CEF releases land on code that has not changed. The checks run side by side, the suite takes about 15 seconds, and none of them builds the app.
 
 Run it locally with `just security`. It needs `uv`, `gitleaks` and `pnpm`.
 
@@ -23,7 +23,7 @@ The Chromium check matters most. Chromium is most of what tandem ships, and each
 
 ## When a check fails
 
-GitHub emails a failed nightly run. Fix the cause rather than silence it.
+A failed check shows on the pull request. GitHub emails a failed nightly run. Fix the cause rather than silence it.
 
 - An advisory: update the crate or package. If no fix exists and tandem is not affected, ignore it in `deny.toml` with its id and a reason.
 - A false positive from gitleaks: add the path to `.gitleaks.toml` only when that file can never hold one of tandem's secrets. A real secret must be revoked first, since the history is public.

@@ -1,32 +1,14 @@
 name: security
 
 # The security suite: dependency advisories, workflow flaws, secrets in history, the
-# website's npm packages, and whether CEF is behind on Chromium's security fixes. Each job
-# takes about a minute. Runs every night, since new advisories land on code that has not
-# changed, and on pull requests that touch what it checks. Run it locally with
-# `just security`. See docs/security-checks.md.
+# website's npm packages, and whether CEF is behind on Chromium's security fixes. The jobs
+# run side by side and the suite takes about 15 seconds. Runs on every pull request and
+# push to main, and every night, since new advisories and CEF releases land on code that
+# has not changed. Run it locally with `just security`. See docs/security-checks.md.
 on:
   pull_request:
-    paths:
-      - Cargo.lock
-      - "**/Cargo.toml"
-      - deny.toml
-      - .gitleaks.toml
-      - .github/**
-      - site/package.json
-      - site/pnpm-lock.yaml
-      - scripts/check/chromium-fresh.sh
   push:
     branches: [main]
-    paths:
-      - Cargo.lock
-      - "**/Cargo.toml"
-      - deny.toml
-      - .gitleaks.toml
-      - .github/**
-      - site/package.json
-      - site/pnpm-lock.yaml
-      - scripts/check/chromium-fresh.sh
   schedule:
     # Every night at 04:00 UTC.
     - cron: "0 4 * * *"
@@ -48,12 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Runs on the runner, not in cargo-deny-action's container, so rustup can install
-      # the toolchain rust-toolchain.toml names.
       - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-deny
+      # The runner's own Rust is enough to read the dependency graph, and skips installing
+      # the toolchain rust-toolchain.toml pins.
       - run: cargo deny check advisories sources
+        env:
+          RUSTUP_TOOLCHAIN: stable
 
   workflows:
     # zizmor: injection, credential leaks and unpinned actions in our GitHub workflows.
@@ -102,9 +86,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 11.24.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
+      # The runner's own Node is enough for an audit, which reads only the lockfile.
       - run: pnpm --dir site audit --audit-level moderate
 
   chromium:
