@@ -1,0 +1,34 @@
+Lays out and paints a prerendered page before the click.
+
+A prerendered page is hidden, so it gets no frames: it parses and runs its
+scripts, but its first style, layout and paint wait for the click. On the
+instant bench that main frame took 3 to 25 ms after activation, on every link
+click served by a prerender.
+
+Chromium already has the fix, behind the feature
+Prerender2EarlyDocumentLifecycleUpdate: at DOMContentLoaded a prerendered
+page runs its lifecycle to pre-paint and paints into its persistent paint
+data, so the first frame after activation repaints only what changed. But
+speculation rules never ask for it: PrerendererImpl passes
+should_prepare_paint_tree=false. With this patch they ask for it when the
+feature is on. It is off by default, so nothing changes until tandem turns
+it on.
+
+diff --git a/content/browser/preloading/prerenderer_impl.cc b/content/browser/preloading/prerenderer_impl.cc
+index 7e8a0a0b9a..cf549a64d3 100644
+--- a/content/browser/preloading/prerenderer_impl.cc
++++ b/content/browser/preloading/prerenderer_impl.cc
+@@ -502,7 +502,12 @@ bool PrerendererImpl::MaybePrerender(
+           ? ui::PAGE_TRANSITION_FORM_SUBMIT
+           : ui::PAGE_TRANSITION_LINK,
+       should_warm_up_compositor,
+-      /*should_prepare_paint_tree=*/false, candidate->action,
++      // tandem: lay out and paint a prerendered page at DOMContentLoaded,
++      // before the click, when the feature is on. Off by default.
++      /*should_prepare_paint_tree=*/
++      base::FeatureList::IsEnabled(
++          blink::features::kPrerender2EarlyDocumentLifecycleUpdate),
++      candidate->action,
+       /*url_match_predicate=*/{},
+       /*prerender_navigation_handle_callback=*/{},
+       PreloadPipelineInfoImpl::Create(

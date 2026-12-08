@@ -37,6 +37,7 @@ Also built in: the cargo feature `cef`, which embeds Chromium and with it code m
 | `TANDEM_TAILORS` | Tailors: the store, the review card, the page menu and the agent's tailor tools. | Off | `crates/tandem-tailors/src/lib.rs` | [0052](adr/0052-tailors-fit-a-site-to-you.md) |
 | `TANDEM_WEB_PANELS` | Web panels: the icons, menu items, commands and panel pages. | Off | `crates/tandem-settings/src/panels.rs` | [0049](adr/0049-web-panels.md) |
 | `TANDEM_SEEN_FRAMES` | A page opened again shows its frame from an earlier visit, kept in memory, until it paints. | Off | `apps/tandem-shell/src/seen_frames.rs` |  |
+| `TANDEM_PRERENDER_EARLY_PAINT` | A prerendered link lays out and paints at DOMContentLoaded, before the click, so its first frame after the click is cheaper. Needs CEF patch 0010. | Off | `crates/tandem-engine-cef/src/link_ahead/prerender.rs` | [0064](adr/0064-prerender-links-on-hover.md) |
 | `TANDEM_PASSKEYS` | Forces the passkey bridge on without the entitlement. Requests then fail with `NotAllowedError`. A build signed with the entitlement has it on anyway. | Off | `apps/tandem-shell/src/passkeys.rs` | [0011](adr/0011-passwords-and-passkeys-through-the-system-manager.md) |
 | `TANDEM_APPROVALS` | Agents ask before what cannot be undone. Test runs on fixture sites turn it off with `0`. | On | `apps/tandem-shell/src/agents.rs` | [0037](adr/0037-agents-ask-before-what-cannot-be-undone.md) |
 

@@ -70,6 +70,17 @@ pub(crate) fn ahead_since(page: &mut Page) -> Ahead {
                 "Preload.prerenderStatusUpdated" => true,
                 _ => return None,
             };
+            let p = &e["params"];
+            if p["status"] == "Failure" {
+                // Chromium's reason, such as `ActivationNavigationParameterMismatch`.
+                tracing::info!(
+                    url = %p["key"]["url"].as_str().unwrap_or(""),
+                    prerender,
+                    reason = %p["prerenderStatus"].as_str().or(p["prefetchStatus"].as_str()).unwrap_or(""),
+                    detail = %p["disallowedMojoInterface"].as_str().unwrap_or(""),
+                    "loaded ahead failed"
+                );
+            }
             Some((prerender, e["params"]["status"].as_str()?.to_owned()))
         })
         .collect();
@@ -235,6 +246,15 @@ struct Scene {
     /// The view.
     vw: f64,
     vh: f64,
+}
+
+/// The address the human pointer would click for `selector` on this page,
+/// before any scroll, if it differs from the first visible match. It skips
+/// links near the top and bottom of the view, so it may pick another link than
+/// `click_link`, and the recording must hold that page too.
+pub(crate) fn human_href(page: &mut Page, selector: &str) -> anyhow::Result<Option<String>> {
+    let found = scene(page, selector)?;
+    Ok(found.target.is_some().then_some(found.href))
 }
 
 /// Reads the scene for `selector`, never scrolling.

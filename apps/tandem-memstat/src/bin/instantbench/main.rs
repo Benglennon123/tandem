@@ -30,6 +30,7 @@ mod sites;
 mod summary;
 mod tabs;
 mod timing;
+mod trace;
 mod walk;
 
 use std::path::{Path, PathBuf};
@@ -119,6 +120,11 @@ struct Args {
     /// Where to write the results. Defaults to `target/instantbench/<time>.json`.
     #[arg(long)]
     out: Option<PathBuf>,
+    /// Writes a Chromium trace of each link click into this folder, one file per
+    /// click, for `scripts/dev/activation-breakdown.py`. Tracing costs time, so
+    /// a traced run's numbers are not results. See `trace.rs`.
+    #[arg(long)]
+    trace: Option<PathBuf>,
 }
 
 /// Everything a benchmark run wrote.
@@ -190,6 +196,7 @@ fn main() -> anyhow::Result<()> {
         apps: &apps,
         seed_history: args.seed_history.as_deref(),
         human: (args.pointer == "human").then_some(args.seed),
+        trace: args.trace.as_deref(),
     };
     // Each entry: label, browser.
     let mut entries: Vec<(String, Browser)> = Vec::new();
