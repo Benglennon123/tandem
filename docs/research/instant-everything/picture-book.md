@@ -55,7 +55,27 @@ The memory-only seen frames measured on 2026-12-07 give the expected shape: link
 
 - With the display off the "live" column for link again and typed revisit is the page's first paint, not the picture.
 - The live paint looks 14 to 30 ms later with a picture up. Part may be the picture's draw, part the display being off. Check with the display on before reading anything into it.
-- The memory drop is in renderers (-75 MB). In A three link-again clicks were prerendered on hover, in B none. A likely cause: the picture catches the pointer, so a hover over the picture is not a hover over a link. Not followed up.
+- The memory drop is in renderers (-75 MB). It did not hold with load ahead on, below. In A three link-again clicks were prerendered on hover, in B none. A likely cause: the picture catches the pointer, so a hover over the picture is not a hover over a link. Not followed up.
+
+### Live pages and memory, load ahead on
+
+After the instant driver's frame wait fix (#406), the same bench with shipping defaults: `just instant-bench --rounds 3 --ab "TANDEM_PICTURE_BOOK=0" "TANDEM_PICTURE_BOOK=1"`, display off, every run finished.
+
+| | B minus A, median over rounds (range) |
+| --- | --- |
+| link click p50 | +0 ms (-2 to +4) |
+| link again p50, live | -0 ms (-4 to +25) |
+| typed revisit p50, live | +4 ms (-4 to +22) |
+| typed again p50 | -1 ms (-74 to +29) |
+| back, forward, tab return, unloaded return | within noise |
+| memory end | +17 MB (+11 to +94) |
+| memory peak | +17 MB (+11 to +90) |
+| GPU, renderers, browser at the end | +14, +6, +3 MB |
+| CPU | +1.0 s (+0.0 to +2.8) |
+
+- Live paints are level. The +14 to +30 ms of the run above was noise or load ahead being off, and so was its -67 MB.
+- The cost is about 17 MB, most of it GPU, as the capture cost in 0061's update. The JPEGs held in memory before are gone, the decoded pictures waiting to show replace them.
+- CPU +1 s over a 75 s run: the capture on each page load, the disk write and the decodes ahead.
 
 ### Memory at 20 tabs
 
@@ -91,7 +111,7 @@ HEIC saves 5% of disk and triples the decode, plus a second encode on every capt
 
 - With the display off, no frame-timed result is valid: seen and last frame covers and chrome frames. First paint probes still work.
 - `--ab` takes every argument after it, so `--rounds 3` there becomes two more arms. Put `--rounds` first. `just` drops an empty `""` arm.
-- The tab phase fails in every arm, flag on or off, when Return opens a page the command bar loaded ahead: the driver's reply never comes and the bench times out after 10 s (os error 35). `TANDEM_LOAD_AHEAD=0` avoids it. Not fixed here.
+- The tab phase failed in every arm, flag on or off, when Return opened a page the command bar loaded ahead (os error 35). The driver waited for a frame that never came with the display off. Fixed on the nightly branch in #406, which caps the wait at 500 ms.
 
 ## Rounds
 
