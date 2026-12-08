@@ -6,7 +6,8 @@
 //! the URL again.
 //!
 //! Under memory pressure, [`State::unload_largest_tabs`] unloads the hidden tabs
-//! whose pages hold the most memory first.
+//! whose pages hold the most memory first. With `TANDEM_ONE_LIVE_PAGE`, quiet
+//! hidden tabs unload soon, see [`crate::model::IdleTabs::due_soon`].
 
 use std::collections::HashMap;
 
@@ -26,12 +27,23 @@ impl State {
     /// how many unloaded.
     pub(crate) fn unload_idle_tabs(&mut self) -> usize {
         let views = &self.tab_views;
-        let due = self
-            .idle
-            .due(&self.browser, |id| views.contains(id), Instant::now());
-        self.unload(due, UnloadReason::Idle, |tab| {
+        let now = Instant::now();
+        let due = self.idle.due(&self.browser, |id| views.contains(id), now);
+        let (content, pip) = (&self.content, &self.pip);
+        let mut soon = self.idle.due_soon(
+            &self.browser,
+            |id| views.contains(id),
+            |id| pip.in_call(id) || content.must_stay_live(id),
+            now,
+        );
+        soon.retain(|id| !due.contains(id));
+        let unloaded = self.unload(due, UnloadReason::Idle, |tab| {
             tracing::info!(%tab, "idle tab unloaded");
-        })
+        });
+        unloaded
+            + self.unload(soon, UnloadReason::Idle, |tab| {
+                tracing::info!(%tab, "quiet tab unloaded soon");
+            })
     }
 
     /// Under memory pressure: unloads up to `count` hidden tabs, those whose pages

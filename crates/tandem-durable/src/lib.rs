@@ -245,6 +245,26 @@ pub fn set_aside(path: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Replaces the file at `path` with `bytes` for a cache: a crash leaves the old
+/// file or the new, never a torn one, but a power loss may lose the write.
+///
+/// No backup and no sync, so it costs about what a plain write does. For files
+/// that can be made again, such as the picture book's pictures. Creates the folder
+/// if needed.
+///
+/// # Errors
+/// The folder, the temp file or the rename failed. The old file is then untouched.
+pub fn replace_cached(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let temp = temp_path(path);
+    fs::write(&temp, bytes)?;
+    fs::rename(&temp, path).inspect_err(|_| {
+        let _ = fs::remove_file(&temp);
+    })
+}
+
 /// Removes the file at `path` and its backup, so a read cannot bring it back.
 ///
 /// # Errors
@@ -417,5 +437,16 @@ mod tests {
             write(&path, b"after.").unwrap();
             assert_eq!(read(&path, text).value.as_deref(), Some("after"));
         }
+    }
+
+    #[test]
+    fn a_cached_replace_keeps_no_backup_and_no_temp() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pictures").join("1.jpg");
+        replace_cached(&path, b"one").unwrap();
+        replace_cached(&path, b"two").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"two");
+        assert!(!backup_path(&path).exists());
+        assert!(!temp_path(&path).exists());
     }
 }

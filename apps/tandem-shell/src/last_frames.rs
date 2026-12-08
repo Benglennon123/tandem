@@ -36,6 +36,11 @@ pub(crate) fn take(tab: TabId) -> Option<Vec<u8>> {
     FRAMES.with(|f| f.borrow().peek(tab, Instant::now()))
 }
 
+/// True when `tab` has a last frame young enough to show.
+pub(crate) fn has(tab: TabId) -> bool {
+    FRAMES.with(|f| f.borrow().has(tab, Instant::now()))
+}
+
 /// Drops `tab`'s last frame: it shows live again, closed, or moved profile.
 pub(crate) fn forget(tab: TabId) {
     FRAMES.with(|f| f.borrow_mut().forget(tab));

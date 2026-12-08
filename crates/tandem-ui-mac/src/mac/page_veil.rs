@@ -20,11 +20,11 @@
 //! with the tab.
 
 use objc2::rc::Retained;
-use objc2::{AnyThread as _, MainThreadMarker, MainThreadOnly as _, Message as _};
+use objc2::{MainThreadMarker, MainThreadOnly as _, Message as _};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSImage, NSImageScaling, NSImageView, NSView, NSWindowOrderingMode,
 };
-use objc2_foundation::{NSData, NSPoint, NSRect};
+use objc2_foundation::{NSPoint, NSRect};
 use objc2_quartz_core::CADisplayLink;
 
 use super::cursor::{Cursor, set_cursor};
@@ -102,11 +102,23 @@ impl PageVeil {
         jpeg: &[u8],
         touched: impl Fn() + 'static,
     ) -> Self {
+        match super::Picture::lazy_image(jpeg) {
+            Some(image) => Self::cover_with_image(mtm, page, &image, touched),
+            None => Self::cover(mtm, page),
+        }
+    }
+
+    /// Covers `page` with a picture of it, `image`, as
+    /// [`PageVeil::cover_with_frame`] does. A [`super::Picture`] decoded ahead
+    /// shows without decoding on the main thread.
+    #[must_use]
+    pub fn cover_with_image(
+        mtm: MainThreadMarker,
+        page: &NSView,
+        image: &NSImage,
+        touched: impl Fn() + 'static,
+    ) -> Self {
         let mut veil = Self::cover(mtm, page);
-        let data = NSData::with_bytes(jpeg);
-        let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
-            return veil;
-        };
         let Some(sheet) = &veil.view else {
             return veil;
         };
@@ -143,7 +155,7 @@ impl PageVeil {
         // The event view is flipped, so the picture pins to its top left.
         let frame = NSRect::new(NSPoint::new(0.0, 0.0), image.size());
         let view = NSImageView::initWithFrame(NSImageView::alloc(mtm), frame);
-        view.setImage(Some(&image));
+        view.setImage(Some(image));
         view.setImageScaling(NSImageScaling::ScaleNone);
         view.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewMaxYMargin | NSAutoresizingMaskOptions::ViewMaxXMargin,

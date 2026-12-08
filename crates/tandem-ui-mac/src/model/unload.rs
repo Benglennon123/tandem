@@ -12,13 +12,19 @@
 //!
 //! Under memory pressure, [`IdleTabs::largest`] picks the hidden tabs whose pages
 //! hold the most memory, without waiting for the usual time off screen.
+//!
+//! With `TANDEM_ONE_LIVE_PAGE`, [`IdleTabs::due_soon`] unloads quiet hidden tabs
+//! after [`SOON_AFTER`] instead, so memory pays for the tab in front and the one
+//! the human most likely returns to, the tab they left last. A tab stays on the
+//! usual time when it is pinned or an Essential, or when the window says it must
+//! stay live: a call, unsent input, or no picture to show on return.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use tandem_core::TabId;
 
-use super::browser::Browser;
+use super::browser::{Browser, Section};
 use super::downloads::DownloadId;
 
 /// How long a tab stays loaded off screen when the human has not set a time.
@@ -32,6 +38,11 @@ pub const PRESSURE_AFTER: Duration = Duration::from_secs(60);
 /// is not worth losing the page's state for.
 pub const PRESSURE_MIN_BYTES: u64 = 32 << 20;
 
+/// With `TANDEM_ONE_LIVE_PAGE`, how long a quiet hidden tab stays loaded. Long
+/// enough for a quick look at another tab and back, short enough that a tab left
+/// for a while holds no renderer.
+pub const SOON_AFTER: Duration = Duration::from_secs(30);
+
 /// When tabs unload. `None` keeps every tab loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnloadPolicy {
@@ -41,6 +52,9 @@ pub struct UnloadPolicy {
     pub pressure_after: Duration,
     /// Under memory pressure, the least a tab's page must hold to unload, in bytes.
     pub pressure_min_bytes: u64,
+    /// Time off screen before a quiet tab unloads, ahead of `after`. `None` waits
+    /// for `after`. See [`IdleTabs::due_soon`].
+    pub soon: Option<Duration>,
 }
 
 impl Default for UnloadPolicy {
@@ -49,6 +63,7 @@ impl Default for UnloadPolicy {
             after: Some(DEFAULT_AFTER),
             pressure_after: PRESSURE_AFTER,
             pressure_min_bytes: PRESSURE_MIN_BYTES,
+            soon: None,
         }
     }
 }
@@ -150,6 +165,44 @@ impl IdleTabs {
         };
         let mut due: Vec<(Instant, TabId)> = self
             .eligible(browser, after, now)
+            .map(|(id, at)| (at, id))
+            .collect();
+        due.sort();
+        due.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// The loaded tabs to unload early at `now`, oldest first: off screen for the
+    /// policy's `soon`, and quiet. Never the tab left last, which is the likeliest
+    /// next, a pinned tab or an Essential, or a tab `stay_live` names, such as one
+    /// in a call or holding unsent input. Those wait for [`Self::due`]. With
+    /// unloading turned off, or no `soon`, none.
+    pub fn due_soon(
+        &mut self,
+        browser: &Browser,
+        loaded: impl Fn(TabId) -> bool,
+        stay_live: impl Fn(TabId) -> bool,
+        now: Instant,
+    ) -> Vec<TabId> {
+        self.hidden_at
+            .retain(|id, _| browser.tab(*id).is_some() && loaded(*id));
+        let (Some(soon), Some(_)) = (self.policy.soon, self.policy.after) else {
+            return Vec::new();
+        };
+        let next = self
+            .hidden_at
+            .iter()
+            .max_by_key(|(id, at)| (**at, **id))
+            .map(|(id, _)| *id);
+        let mut due: Vec<(Instant, TabId)> = self
+            .eligible(browser, soon, now)
+            .filter(|(id, _)| Some(*id) != next)
+            .filter(|(id, _)| {
+                let pinned = browser
+                    .position(*id)
+                    .is_some_and(|(section, _)| section == Section::Pinned);
+                !pinned && !browser.is_essential(*id)
+            })
+            .filter(|(id, _)| !stay_live(*id))
             .map(|(id, at)| (at, id))
             .collect();
         due.sort();
@@ -385,5 +438,87 @@ mod tests {
         }
         idle.hidden(older, start - MIN);
         assert_eq!(idle.due(&b, |_| true, start + 60 * MIN), vec![older, old]);
+    }
+
+    /// A browser with an active tab and `n` other human tabs, hidden one second
+    /// apart from `start`, oldest first, with unloading soon on.
+    fn soon_setup(n: usize) -> (Browser, IdleTabs, Vec<TabId>, Instant) {
+        let mut b = Browser::default();
+        let hidden: Vec<TabId> = (0..n)
+            .map(|i| b.open_tab(format!("https://t{i}.test/"), ""))
+            .collect();
+        let active = b.open_tab("https://front.test/", "Front");
+        let mut idle = IdleTabs::default();
+        idle.set_policy(UnloadPolicy {
+            soon: Some(SOON_AFTER),
+            ..UnloadPolicy::default()
+        });
+        let start = Instant::now();
+        for (i, tab) in hidden.iter().enumerate() {
+            idle.hidden(*tab, start + Duration::from_secs(i as u64));
+        }
+        idle.shown(active);
+        (b, idle, hidden, start)
+    }
+
+    #[test]
+    fn quiet_tabs_unload_soon_except_the_one_left_last() {
+        let (b, mut idle, hidden, start) = soon_setup(3);
+        let now = start + Duration::from_secs(10);
+        assert!(idle.due_soon(&b, |_| true, |_| false, now).is_empty());
+        let now = start + SOON_AFTER + Duration::from_secs(5);
+        assert_eq!(
+            idle.due_soon(&b, |_| true, |_| false, now),
+            vec![hidden[0], hidden[1]]
+        );
+    }
+
+    #[test]
+    fn soon_is_off_unless_the_policy_sets_it() {
+        let (b, mut idle, _, start) = soon_setup(3);
+        idle.set_policy(UnloadPolicy::default());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
+        idle.set_policy(UnloadPolicy {
+            soon: Some(SOON_AFTER),
+            ..UnloadPolicy::after(None)
+        });
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn tabs_the_window_keeps_live_wait_for_the_usual_time() {
+        let (b, mut idle, hidden, start) = soon_setup(3);
+        let keep = hidden[0];
+        let soon = idle.due_soon(&b, |_| true, |t| t == keep, start + MIN);
+        assert_eq!(soon, vec![hidden[1]]);
+        assert_eq!(idle.due(&b, |_| true, start + 11 * MIN), hidden);
+    }
+
+    #[test]
+    fn pinned_tabs_and_essentials_wait_for_the_usual_time() {
+        let (mut b, mut idle, hidden, start) = soon_setup(3);
+        assert!(b.set_pinned(hidden[0], true).is_ok());
+        assert!(b.add_essential(hidden[1], 0).is_ok());
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn sound_and_downloads_still_keep_a_tab_soon() {
+        let (mut b, mut idle, hidden, start) = soon_setup(3);
+        assert!(b.set_audio_playing(hidden[0], true).is_ok());
+        idle.download(hidden[1], DownloadId(1), true);
+        assert!(
+            idle.due_soon(&b, |_| true, |_| false, start + MIN)
+                .is_empty()
+        );
     }
 }

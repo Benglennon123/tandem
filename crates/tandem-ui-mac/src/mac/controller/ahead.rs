@@ -121,6 +121,10 @@ impl State {
         if self.ahead.ahead.aims_at(target.as_ref()) {
             return;
         }
+        if let Some(target) = &target {
+            let profile = self.browser.active_space().profile();
+            self.content.intent(&target.url, profile);
+        }
         let now = Instant::now();
         let steps = self.ahead.ahead.aim(target, now);
         self.run_ahead(steps, now);

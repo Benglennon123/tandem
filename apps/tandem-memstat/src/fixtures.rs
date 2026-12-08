@@ -12,6 +12,18 @@ use std::sync::Mutex;
 
 use anyhow::Context as _;
 
+/// Whether pages are served storable, `Cache-Control: no-cache`, rather than
+/// `no-store`. See [`set_cacheable`].
+static CACHEABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Serves pages with `Cache-Control: no-cache` instead of `no-store`, for every
+/// browser alike. A browser still asks for each page again, but may keep it, as
+/// it may most real pages. tandem keeps no picture of a `no-store` page (ADR
+/// 0061), so a benchmark of pictures or of unloading behind them needs this.
+pub fn set_cacheable(on: bool) {
+    CACHEABLE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// The placeholder for the server's port in a pages file.
 pub const PORT: &str = "{port}";
 
@@ -158,8 +170,13 @@ fn respond(root: &Path, mut stream: TcpStream) -> std::io::Result<()> {
     }
     match resolve(root, path).and_then(|file| Some((std::fs::read(&file).ok()?, file))) {
         Some((body, file)) => {
+            let cache = if CACHEABLE.load(std::sync::atomic::Ordering::Relaxed) {
+                "no-cache"
+            } else {
+                "no-store"
+            };
             let head = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: {cache}\r\nConnection: close\r\n\r\n",
                 content_type(&file),
                 body.len()
             );

@@ -211,6 +211,8 @@ pub(crate) struct Diff {
     pub(crate) cpu_s: Option<Spread>,
     /// The change in memory at the end, by process role, in MB.
     pub(crate) memory_end_by_role_mb: Vec<(String, Option<Spread>)>,
+    /// The change in CPU time, by process role, in seconds.
+    pub(crate) cpu_by_role_s: Vec<(String, Option<Spread>)>,
 }
 
 /// B minus A in each round both ran, labels `a` and `b`.
@@ -285,25 +287,25 @@ pub(crate) fn diff(runs: &[Run], a: &str, b: &str) -> Diff {
                 .map(|(ra, rb)| rb.memory.cpu_s - ra.memory.cpu_s)
                 .collect(),
         ),
-        memory_end_by_role_mb: role_diffs(&pairs),
+        memory_end_by_role_mb: role_diffs(&pairs, |m| &m.end_by_role_mb),
+        cpu_by_role_s: role_diffs(&pairs, |m| &m.cpu_by_role_s),
     }
 }
 
-/// B minus A at the end, per process role either run measured.
-fn role_diffs(pairs: &[(&Run, &Run)]) -> Vec<(String, Option<Spread>)> {
+/// B minus A, per process role either run measured, of the figures `pick`
+/// reads from a run's memory.
+fn role_diffs(
+    pairs: &[(&Run, &Run)],
+    pick: impl Fn(&crate::record::Memory) -> &BTreeMap<String, f64>,
+) -> Vec<(String, Option<Spread>)> {
     let roles: std::collections::BTreeSet<&String> = pairs
         .iter()
-        .flat_map(|(ra, rb)| {
-            ra.memory
-                .end_by_role_mb
-                .keys()
-                .chain(rb.memory.end_by_role_mb.keys())
-        })
+        .flat_map(|(ra, rb)| pick(&ra.memory).keys().chain(pick(&rb.memory).keys()))
         .collect();
     roles
         .into_iter()
         .map(|role| {
-            let of = |r: &Run| r.memory.end_by_role_mb.get(role).copied().unwrap_or(0.0);
+            let of = |r: &Run| pick(&r.memory).get(role).copied().unwrap_or(0.0);
             let changes = pairs.iter().map(|(ra, rb)| of(rb) - of(ra)).collect();
             (role.clone(), Spread::of(changes))
         })
@@ -477,6 +479,17 @@ pub(crate) fn render_diff(diff: &Diff, a: &str, b: &str) -> String {
     for (role, change) in &diff.memory_end_by_role_mb {
         let _ = writeln!(out, "{:<11} end {}", role, spread(*change, " MB"));
     }
+    for (role, change) in &diff.cpu_by_role_s {
+        let _ = writeln!(
+            out,
+            "{:<11} cpu {}",
+            role,
+            change.map_or_else(
+                || "-".into(),
+                |s| format!("{:+.1} s ({:+.1} to {:+.1})", s.median, s.min, s.max)
+            )
+        );
+    }
     out
 }
 
@@ -515,6 +528,7 @@ mod tests {
                 end_mb,
                 peak_mb: end_mb + 10.0,
                 end_by_role_mb: Default::default(),
+                cpu_by_role_s: Default::default(),
             },
             ahead: crate::record::Ahead::default(),
             app: Vec::new(),

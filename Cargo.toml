@@ -19,6 +19,7 @@ tandem-engine = { path = "crates/tandem-engine" }
 tandem-engine-cef = { path = "crates/tandem-engine-cef" }
 tandem-session = { path = "crates/tandem-session" }
 tandem-durable = { path = "crates/tandem-durable" }
+tandem-picture-book = { path = "crates/tandem-picture-book" }
 tandem-site-rules = { path = "crates/tandem-site-rules" }
 tandem-mcp = { path = "crates/tandem-mcp" }
 tandem-ui-mac = { path = "crates/tandem-ui-mac" }
@@ -101,6 +102,8 @@ block2 = { version = "0.6.2", default-features = false, features = ["std"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }
+# Pictures decoded at once by the hardware JPEG decoder (tandem-ui-mac).
+objc2-image-io = { version = "0.3.2", default-features = false, features = ["std"] }
 # The bundled brand faces, registered for the chrome example's snapshots (tandem-ui-mac).
 objc2-core-text = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std"] }

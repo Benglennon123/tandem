@@ -83,6 +83,11 @@ pub(crate) struct Args {
     /// `PUT /json/new` alone. Each run prints how many pages said they were visible.
     #[arg(long)]
     off_screen: bool,
+    /// Serve fixture pages with `Cache-Control: no-cache`, not `no-store`, for
+    /// every browser. tandem keeps no picture of a `no-store` page, so a run that
+    /// measures pictures or unloading behind them needs this.
+    #[arg(long)]
+    pub(crate) fixtures_cacheable: bool,
     /// Start without asking first. On with --quick when only tandem runs.
     #[arg(long, short)]
     yes: bool,

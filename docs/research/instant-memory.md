@@ -80,6 +80,6 @@ By role at 60 tabs: browser 1006 against 1893, renderers 3180 against 3726, GPU 
 What it says:
 
 - The speed work kept tandem well below Chrome. Last frame's ADR run read 2456 and 5825 MB. This one reads lower, within the 100 MB the headline total moves between sessions.
-- Last frame is fully exercised here: each tab hides as the next opens, so its capture runs.
+- Last frame is fully exercised here: each tab hides as the next opens, so its capture runs. Corrected on 2026-12-08: it was not. The fixture server sends `no-store`, so no frame was ever kept. See [one live page](instant-everything/one-live-page.md).
 - Link ahead is not. The benchmark opens tabs over DevTools and never points at a link, so nothing is prefetched. Its cost is at most one document per visible page, measured on `just instant-bench`.
 - Pages get 1280x820 in tandem and 1280x733 in Chrome, so tandem paints about 12% more area.
