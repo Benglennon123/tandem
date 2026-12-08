@@ -30,7 +30,34 @@ MEMORY
 
 ## Speed
 
-SPEED
+`just instant-bench --rounds 3 --ab "" "TANDEM_CHROMIUM_SWITCHES=--process-per-site"`, release bundle, default phases, 12 sites. Results in `bench/baselines/instant/20261208-process-per-site.json`.
+
+The display was off, so frame-timed numbers are not valid tonight. Memory and the served column hold.
+
+| | A, as shipped | B, `--process-per-site` |
+| --- | --- | --- |
+| Memory at the end, median (range) | 881 MB (813 to 897) | 775 MB (770 to 783) |
+| Peak | 881 MB | 790 MB |
+| Renderers' share, B minus A | | -85 MB (-88 to -22) |
+| GPU, B minus A | | -21 MB |
+| CPU | 17.3 s | 17.0 s |
+| Prerendered, shown, wasted | 20, 18, 2 | 24, 18, 6 |
+
+B minus A, median over 3 rounds (range):
+
+| | p50 | Under 50 ms |
+| --- | --- | --- |
+| All | +1 ms (-1 to +11) | +0 pts (-5 to +0) |
+| Link click | -1 ms (-14 to +4) | -17 pts (-17 to +0) |
+| Back | +2 ms (+2 to +4) | +0 |
+| Link again | -3 ms (-6 to -2) | +0 to +17 pts |
+| Typed revisit | +7 ms (-17 to +24) | +0 |
+| Typed again | +20 ms (-5 to +41) | +0 |
+| Unloaded return | +13 ms (+7 to +14) | -25 to +0 pts |
+
+Memory: -111 MB (-114 to -38), -12%, on a bench where each site has one tab. Likely from pages loaded ahead of a click, which run in a hidden tab of the same site, and prerendered pages, which now go to the site's one process in place of a process of their own. Not broken down by process tonight. The GPU share falls a little with fewer renderers.
+
+Speed: level within the range between rounds, apart from two that lean slower. Link clicks under 50 ms fell 17 points in two of three rounds, and unloaded returns were 7 to 14 ms slower at p50 in all three. Both fit the cost below: a prerender or a load ahead now runs on the same main thread as the page the human is on. With the display off this is a direction, not a number.
 
 ## What it costs
 
