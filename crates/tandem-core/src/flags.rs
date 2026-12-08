@@ -200,7 +200,7 @@ pub const PICTURE_BOOK: Flag = flag(
     "TANDEM_PICTURE_BOOK",
     Kind::Product,
     "Every page shown keeps a picture of its screen on disk, and a page opened again shows it until the live page paints.",
-    Unset::Off,
+    Unset::On,
     "apps/tandem-shell/src/picture_book/mod.rs",
     Some(72),
 );
@@ -236,7 +236,7 @@ pub const GHOST_HISTORY: Flag = flag(
     "TANDEM_GHOST_HISTORY",
     Kind::Product,
     "Back and forward to a page the back/forward cache let go show its picture at once, from the picture book or as it was left scrolled, until it paints. Needs `TANDEM_PICTURE_BOOK` for pages left at their top.",
-    Unset::Off,
+    Unset::On,
     "apps/tandem-shell/src/ghost_history.rs",
     None,
 );
