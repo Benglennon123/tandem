@@ -183,8 +183,8 @@ mem-bench *ARGS:
 mem-quick *ARGS:
     cargo run -q --release -p tandem-memstat --bin tandem-membench -- --quick {{ARGS}}
 
-# A quick memory check at many tabs, in under a minute a browser: the first N session
-# fixtures, 1 s each, then 30 s to settle, every window off screen and none activated, so
+# A quick memory check at many tabs, in about a minute a browser: the first N session
+# fixtures, 1.5 s each, then 30 s to settle, every window off screen and none activated, so
 # agents may run it with Chrome too. Holds the measurement lock. Pass --browser tandem
 # --browser chrome, or --variant b= --variant-env b=FLAG=1 for a TANDEM_ flag, --runs 2.
 # Build first with `just bundle-shell --release`. See docs/performance.md.

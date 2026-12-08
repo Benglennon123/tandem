@@ -626,7 +626,7 @@ Keep in mind:
 
 ### A quick check at many tabs
 
-`just mem-tabs N` checks a change's memory at many tabs, in under a minute a browser. It opens the first N session fixtures one by one, 1 s each, waits 30 s, and measures the whole process tree by role. It is `tandem-membench --quick --off-screen`: every window stays off screen and no browser is activated, so agents may run it with Chrome too. It holds the measurement lock.
+`just mem-tabs N` checks a change's memory at many tabs, in about a minute a browser. It opens the first N session fixtures one by one, 1.5 s each, waits 30 s, and measures the whole process tree by role. It is `tandem-membench --quick --off-screen`: every window stays off screen and no browser is activated, so agents may run it with Chrome too. It holds the measurement lock.
 
 ```sh
 just bundle-shell --release
@@ -638,8 +638,9 @@ just mem-tabs 60 --browser chrome --browser tandem --runs 2
 
 - `--off-screen` puts tandem off screen with `TANDEM_BENCH_OFF_SCREEN=1`, and Chrome with `--window-position` and a move over DevTools, as the energy benchmark does. Tabs open with `PUT /json/new` alone. Each run prints how many fixture pages said they were `visible` at the end. It must be 1.
 - Fixtures are served `Cache-Control: no-store`, and tandem keeps no picture of a `no-store` page. To measure pictures or unloading behind them, pass `--fixtures-cacheable`, which serves `no-cache` to every browser. `just mem-day` takes it too.
+- Off screen, each tab is in front for 1.5 s, not 1 s, in every browser. With the display asleep, Chrome hides the tab it leaves only about 1 s later, and a tab that opens before then leaves the last one visible for good. At 1 s every tab stayed visible. See [Chrome at 20 tabs](research/instant-everything/chrome-mem-tabs.md).
 - A later flag replaces an earlier one, so `--runs 2` or `--hold 60` override the recipe's. `--steps` adds to the list, so pass the tab count as N instead.
-- 20 tabs takes about 51 s a browser, 60 tabs about 90 s.
+- 20 tabs takes about 61 s a browser, 60 tabs about 120 s.
 - On December 6 2026, with link ahead and last frame on, tandem used 17% less than Chrome at 20 tabs and 22% less at 60. See [instant memory](research/instant-memory.md).
 
 ### Energy
